@@ -23,6 +23,8 @@ pub struct Content {
     /// When each good begins: `Begins::Start` for a good every run has from the
     /// start (no `begins` in the file), or an idea (docs/rules/goods.md).
     pub good_begins: Vec<Begins>,
+    /// Household goods that wait on discovery, by good and idea.
+    pub shop_when_known: Vec<(usize, usize)>,
     pub good_name: Vec<String>,
     pub good_label: Vec<String>,
     pub good_color: Vec<String>,
@@ -52,6 +54,8 @@ pub struct Content {
     pub shares_lean: Vec<f64>,
     /// (G, S): how much of each service one unit of each good provides.
     pub props: Mat,
+    /// For each need, the goods that serve it and how much, in goods order.
+    pub servers: Vec<Vec<(usize, f64)>>,
     pub heat: Vec<f64>,
     pub fuel_goods: Vec<usize>,
     pub NS: usize,
@@ -151,6 +155,15 @@ pub struct Content {
     pub opens_dear: Vec<bool>,
     /// The logit's width within each need; empty is `P.logit_theta` for all.
     pub theta: Vec<f64>,
+    /// WANTS (docs/rules/wants.md): each need's end, the quantity a head a
+    /// month at which one more unit is worth nothing (`[services] ends`);
+    /// infinite where the content gives none. Read only under `wants.ends`.
+    pub ends: Vec<f64>,
+    /// WANTS: the life of room in years (`[services.room] life`; nought where
+    /// the content says none), and the goods that put up room with the m² of
+    /// floor a unit puts up (`builds`). Read only under `wants.room`.
+    pub room_life: f64,
+    pub room_builds: Vec<(usize, f64)>,
     /// The family trade a method belongs to, by its name ("" where the content
     /// does not say, and the families' own list of the port's methods is used).
     pub method_group: Vec<String>,
@@ -403,6 +416,34 @@ impl Content {
         self.sector_outputs[s].iter().any(|&(o, _)| o == g)
     }
 
+    fn not_yet_for_sale<'a>(&'a self, tech_year: &'a [i64]) -> impl Iterator<Item = usize> + 'a {
+        self.shop_when_known.iter().filter_map(move |&(g, t)| {
+            (!self.tech_known[t] && !tech_year.get(t).is_some_and(|&y| y >= 0)).then_some(g)
+        })
+    }
+
+    /// The household basket at this point in the island's history. A new
+    /// product can enter the choice of goods only once its idea is known.
+    /// Borrow the ordinary table unless a row actually has to be left out.
+    pub fn household_props(&self, tech_year: &[i64]) -> std::borrow::Cow<'_, Mat> {
+        let mut props = std::borrow::Cow::Borrowed(&self.props);
+        for g in self.not_yet_for_sale(tech_year) {
+            props.to_mut().row_mut(g).fill(0.0);
+        }
+        props
+    }
+
+    /// The same basket in list form for the comparison of rural and town prices.
+    pub fn household_servers(&self, tech_year: &[i64]) -> std::borrow::Cow<'_, [Vec<(usize, f64)>]> {
+        let mut lists = std::borrow::Cow::Borrowed(self.servers.as_slice());
+        for g in self.not_yet_for_sale(tech_year) {
+            for list in lists.to_mut() {
+                list.retain(|&(i, _)| i != g);
+            }
+        }
+        lists
+    }
+
     /// Whether good `g` has begun by `year` (with the ideas found so far in
     /// `tech_year`, `State::tech_year`: a year, or -1 while not found). The
     /// goods every run has from the start always have.
@@ -500,6 +541,7 @@ pub(crate) struct RawGood {
     pub(crate) traded: Option<bool>,
     pub(crate) stock_months: Option<f64>,
     pub(crate) opens_dear: Option<bool>,
+    pub(crate) shop_when_known: Option<bool>,
     /// goods (docs/rules/goods.md): the name of an idea
     #[serde(default)]
     pub(crate) begins: Option<RawBegins>,
@@ -527,6 +569,20 @@ pub(crate) struct RawServices {
     // tree
     pub(crate) theta: Option<Vec<f64>>,
     pub(crate) props: BTreeMap<String, BTreeMap<String, f64>>,
+    // wants (docs/rules/wants.md)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ends: Option<BTreeMap<String, f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) room: Option<RawRoom>,
+}
+
+/// WANTS: room's table (`[services.room]`): its life in years and the m² of
+/// floor a unit of each good that builds puts up.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawRoom {
+    pub(crate) life: f64,
+    pub(crate) builds: BTreeMap<String, f64>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -696,6 +752,50 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
     };
 
+    // wants (docs/rules/wants.md): each need's end, above its floor; and where
+    // any need has one, some need with no end keeps a share in every set
+    let mut ends = vec![f64::INFINITY; S];
+    if let Some(e) = &svc.ends {
+        for (name, &v) in e {
+            let Some(s) = sname.iter().position(|n| n == name) else {
+                return Err(format!("content: [services] ends names {name:?}, which is not a need"));
+            };
+            if !(v.is_finite() && v > svc.subsistence[s]) {
+                return Err(format!("content: the end of {name} ({v}) must be above its floor ({})", svc.subsistence[s]));
+            }
+            ends[s] = v;
+        }
+    }
+    if ends.iter().any(|e| e.is_finite()) {
+        let lord = svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone());
+        for (what, set) in [("shares", &svc.shares), ("shares_rich", &shares_rich), ("shares_lean", &shares_lean), ("lord_shares", &lord)] {
+            // Room takes shelter out of the flow budget. It cannot be the
+            // sole open need carrying a share when there are ends.
+            if !(0..S).any(|s| (svc.room.is_none() || sname[s] != "shelter") && !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
+                return Err(format!("content: every need with a share in {what} has an end, so its money would have nowhere to go"));
+            }
+        }
+    }
+    let (room_life, room_builds) = match &svc.room {
+        None => (0.0, Vec::new()),
+        Some(r) => {
+            if !(r.life.is_finite() && r.life > 0.0) {
+                return Err(format!("content: [services.room] life must be above nought, not {}", r.life));
+            }
+            let mut b = Vec::new();
+            for (g, &m2) in &r.builds {
+                if !(m2.is_finite() && m2 > 0.0) {
+                    return Err(format!("content: [services.room] builds {g} at {m2} m2 a unit; it must be above nought"));
+                }
+                b.push((good(g)?, m2));
+            }
+            if b.is_empty() {
+                return Err("content: [services.room] names no good that builds room".to_string());
+            }
+            (r.life, b)
+        }
+    };
+
     let mut heat = vec![0.0; G];
     for (g, v) in &raw.heat {
         heat[good(g)?] = *v;
@@ -765,11 +865,31 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         });
     }
 
+    let mut shop_when_known = Vec::new();
+    for (g, item) in goods.iter().enumerate().filter(|(_, item)| item.shop_when_known == Some(true)) {
+        let Begins::Idea(t) = good_begins[g] else {
+            return Err(format!("content: {:?} needs begins for shop_when_known", item.name));
+        };
+        shop_when_known.push((g, t));
+    }
+    // The household price divides by the sum of the weights. Leave at
+    // least one choice for each need before the first discovery.
+    for &(g, _) in &shop_when_known {
+        for s in 0..S {
+            if props[(g, s)] > 0.0 && !(0..G).any(|i| props[(i, s)] > 0.0
+                && !shop_when_known.iter().any(|&(j, t)| i == j && !tech_list[t].0.known))
+            {
+                return Err(format!("content: shop_when_known leaves {:?} without a supplier at the opening", sname[s]));
+            }
+        }
+    }
+
     let mut c = Content {
         start_year: raw.meta.start_year,
         end_year: raw.meta.end_year,
         G,
         good_begins,
+        shop_when_known,
         good_name: gname.clone(),
         good_label: goods.iter().map(|g| g.label.clone()).collect(),
         good_color: goods.iter().map(|g| g.color.clone()).collect(),
@@ -786,6 +906,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         lord_shares: svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone()),
         shares_rich,
         shares_lean,
+        servers: (0..S).map(|s| (0..G).filter(|&g| props[(g, s)] > 0.0).map(|g| (g, props[(g, s)])).collect()).collect(),
         props,
         heat,
         fuel_goods,
@@ -833,6 +954,9 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         stock_months: goods.iter().map(|g| g.stock_months).collect(),
         opens_dear: goods.iter().map(|g| g.opens_dear.unwrap_or(false)).collect(),
         theta: svc.theta.clone().unwrap_or_default(),
+        ends,
+        room_life,
+        room_builds,
         method_group: methods.iter().map(|d| d.group.clone().unwrap_or_default()).collect(),
         method_seed: methods.iter().map(|d| d.seed).collect(),
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),

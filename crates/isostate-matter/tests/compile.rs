@@ -305,6 +305,119 @@ fn the_comparison_offers_the_same_oven_but_keeps_both_furnace_bills() {
     assert_eq!(oven(&control)["name"].as_str(), Some("coke_oven"));
 }
 
+const MULE: &str = include_str!("../data/trades/spinning_mule.toml");
+
+#[test]
+fn the_mule_joins_the_cloth_market_when_the_island_learns_it() {
+    let extra = with_trades(MULE).unwrap();
+    let file = |w: &compile::Written, name| -> toml::Value {
+        toml::from_str(&w.files.iter().find(|(k, _)| k == name).unwrap().1).unwrap()
+    };
+    let before = file(&world(&Arm::default()), "content.toml");
+    let overlay = file(&extra, "content.toml");
+    assert_eq!(overlay["meta"]["goods"], before["meta"]["goods"]);
+    let methods = overlay["method"].as_array().unwrap();
+    assert_eq!(&methods[..methods.len() - 1], before["method"].as_array().unwrap());
+    let m = methods.last().unwrap();
+    assert_eq!(m["name"].as_str(), Some("spinning_mule"));
+    assert_eq!(m["output"].as_str(), Some("cloth"));
+    assert_eq!(m["known"].as_bool(), Some(false));
+    assert_eq!(m["discover"]["cloth"].as_str(), Some("x40"));
+    assert!(m.get("found_after").is_none() && m.get("target").is_none());
+    assert!(m["capital"]["machinery"].as_float().unwrap() > 0.0);
+    let card = |name| extra.cards.iter().find(|c| c.method == name).unwrap();
+    let c = card("spinning_mule");
+    assert_eq!(c.year, 1780);
+    assert!(card("hand_loom").acc.labour_h() > c.acc.labour_h());
+    assert!(c.acc.labour_h() > card("textile_mill").acc.labour_h());
+    // The bill is in square metres per year. The card is in loads per month.
+    assert!((m["K0"].as_float().unwrap() * 12.0 * c.per_unit - 483835.0).abs() <= 0.5 * 12.0 * c.per_unit);
+    let tasks = file(&extra, "tasks.toml");
+    assert_eq!(tasks["kind"].as_array().unwrap().iter().filter(|k| k["name"].as_str() == Some("spinning_mule")).count(), 1);
+}
+
+#[test]
+fn a_new_technique_can_wait_on_an_earlier_method_and_keep_its_ingredients() {
+    let t = texts();
+    let h = format!("fixed_inputs = [\"spinning_mule\"]\n{}\n{COKE}\n{MULE}\nneeds = [\"hand_loom\"]", t.hand);
+    let w = compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit).unwrap();
+    let s = &w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1;
+    let overlay: toml::Value = toml::from_str(s).unwrap();
+    let m = overlay["method"].as_array().unwrap().last().unwrap();
+    assert_eq!(m["needs"][0].as_str(), Some("hand_loom"));
+    assert_eq!(m["fixed_inputs"].as_bool(), Some(true));
+    assert_eq!(m["inputs"]["wool"].as_float().unwrap(), 0.4991);
+}
+
+#[test]
+fn only_distinct_later_processes_for_the_named_good_can_be_learned() {
+    for h in [
+        MULE.replace("spinning_mule", "textile_mill"),
+        MULE.replace("spinning_mule", "steam_pumping"),
+        MULE.replace("wool spun and woven by mule and hand loom", "wool spun and woven by hand"),
+        MULE.replace("cloth\"", "iron\""),
+        MULE.replace("40.0", "nan"),
+        MULE.replace("40.0", "0.0"),
+        format!("{MULE}\nneeds = [\"spinning_mule\"]"),
+        format!("{MULE}\nneeds = [\"hand_loom\", \"hand_loom\"]"),
+        format!("{MULE}\n{}", MULE.replace("spinning_mule", "second_mule")),
+    ] {
+        assert!(with_trades(&h).is_err(), "{h}");
+    }
+}
+
+// A second fibre makes a market of its own. Use it as a fixture for
+// the transition from a single composite household good to two trades.
+const SECOND_CLOTH: &str = r##"
+[[trade]]
+good = "cotton_cloth"
+label = "Cotton cloth"
+color = "#cecfcc"
+decay = 0.003
+kg = 5.44
+method = "cotton_mill"
+works = "Cotton mill"
+group = "textiles"
+row = "cotton spun and woven by mule and power loom"
+needs = ["textile_mill"]
+fold = { "prod:dye" = "grow madder and woad for dye" }
+wares = { value = 1.3, replaces = "chemicals" }
+"##;
+
+#[test]
+fn the_first_method_for_a_new_market_can_be_learned() {
+    let written = with_trades(SECOND_CLOTH).unwrap();
+    let s = &written.files.iter().find(|(k, _)| k == "content.toml").unwrap().1;
+    let overlay: toml::Value = toml::from_str(s).unwrap();
+    let method = overlay["method"].as_array().unwrap().last().unwrap();
+    assert_eq!(method["known"].as_bool(), Some(false));
+    assert_eq!(method["needs"][0].as_str(), Some("textile_mill"));
+    assert!(method.get("found_after").is_none());
+    let good = overlay["meta"]["goods"].as_array().unwrap().last().unwrap();
+    assert_eq!(good["begins"].as_str(), Some("cotton_mill"));
+    assert!(good["price"].as_float().unwrap() > 0.0);
+    let services = &overlay["services"]["props"];
+    assert_eq!(services["chemicals"]["wares"].as_float(), Some(0.0));
+    assert_eq!(services["cotton_cloth"]["wares"].as_float(), Some(1.3));
+    let c = written.cards.last().unwrap();
+    assert_eq!(c.acc.folds["prod:dye"].0, "grow madder and woad for dye");
+}
+
+#[test]
+fn a_new_trade_cannot_rely_on_unknown_parents_or_an_unused_process() {
+    for h in [
+        SECOND_CLOTH.replace("textile_mill", "cotton_mill"),
+        SECOND_CLOTH.replace("textile_mill", "missing"),
+        SECOND_CLOTH.replace("needs = [\"textile_mill\"]", "needs = []"),
+        SECOND_CLOTH.replace("prod:dye", "nat:grass"),
+        SECOND_CLOTH.replace("chemicals", "wool"),
+        SECOND_CLOTH.replace("1.3,", "-1.0,"),
+        SECOND_CLOTH.replace("prod:dye", "nat:grass").replace("grow madder and woad for dye", "hay at 3 t a hectare by plough and sickle"),
+    ] {
+        assert!(with_trades(&h).is_err(), "{h}");
+    }
+}
+
 #[test]
 fn a_new_trade_has_its_own_price_plant_and_tasks() {
     let new = with_trades(COKE).unwrap();

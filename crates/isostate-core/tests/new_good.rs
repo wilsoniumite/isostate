@@ -187,7 +187,10 @@ fn differences(a: &Sweep, b: &Sweep) -> (Vec<String>, usize) {
         if da.facts.news != db.facts.news {
             wrong.push(format!("island {seed}: the news differ: {:?} against {:?}", da.facts.news, db.facts.news));
         }
-        let built_b: Vec<&String> = db.facts.never_built.iter().filter(|n| !own(n)).collect();
+        // A comparison of two uses for a new good has the same method
+        // on both sides. Only ignore an extra method absent from a.
+        let built_b: Vec<&String> = db.facts.never_built.iter()
+            .filter(|n| !own(n) || fa.contains_key(format!("discovered_{n}").as_str())).collect();
         if da.facts.never_built.iter().collect::<Vec<_>>() != built_b {
             wrong.push(format!("island {seed}: the methods never built differ"));
         }
@@ -360,6 +363,49 @@ fn one_good_against_main() {
 
 /// A good that begins later stands where the file puts it (until 3 December
 /// 2026 it was moved after every good of the start, for numpy's order).
+#[test]
+fn shopping_waits_for_an_idea_only_when_the_good_says_so() {
+    // At any price a loaf not yet invented gets no share of the basket.
+    let goods = good_lines(1, "\"test_works\"").replace("begins =", "shop_when_known = true, begins =");
+    let plain = game_with(&goods, true);
+    let mut over = with_goods(DEFAULT_CONTENT_TOML, &goods)
+        .replace("[services.change.props]", "[services.change.props]\ntest_good0 = { food = 20.0 }");
+    over.push_str(TEST_METHOD);
+    let c = game_of(&over);
+    let g = c.gi("test_good0");
+    let s = c.service_name.iter().position(|k| k == "food").unwrap();
+    let t = c.tech_name.iter().position(|k| k == "test_works").unwrap();
+    assert_eq!(c.shop_when_known, vec![(g, t)]);
+    let mut years = vec![-1; c.NT];
+    assert_eq!(c.household_props(&years)[(g, s)], 0.0);
+    assert!(c.household_servers(&years)[s].iter().all(|&(i, _)| i != g));
+    years[t] = 1960;
+    assert_eq!(c.household_props(&years)[(g, s)], 20.0);
+    assert!(c.household_servers(&years)[s].contains(&(g, 20.0)));
+    assert!(matches!(c.household_servers(&years), std::borrow::Cow::Borrowed(_)));
+    assert_eq!(c.props[(g, s)], 20.0);
+    let off = game_of(&over.replace("shop_when_known = true", "shop_when_known = false"));
+    assert_eq!(off.household_props(&[])[(g, s)], 20.0);
+    assert!(matches!(off.household_servers(&[]), std::borrow::Cow::Borrowed(_)));
+    // Compare the same good with and without a household use. This
+    // exercises the opening workshops, the warm-up and the rural prices.
+    let old = sweep_of("game", "7", 1752, Some(plain));
+    let late = sweep_of("game", "7", 1752, Some(c));
+    assert!(hold_equal("before the baker", &old, &late) > 100);
+}
+
+#[test]
+fn shopping_cannot_wait_for_the_only_way_to_meet_a_need() {
+    let extra = "shop_when_known = true, begins = \"bessemer\", ";
+    let s = DEFAULT_CONTENT_TOML.replacen("{ name = \"grain\",", &format!("{{ {extra}name = \"grain\","), 1);
+    let error = content_from_str(&s).unwrap_err();
+    assert!(error.contains("shop_when_known") && error.contains("food"), "{error}");
+    let missing = s.replace("begins = \"bessemer\", ", "");
+    assert!(content_from_str(&missing).unwrap_err().contains("needs begins"));
+    let start = content_from_str(&s.replace("begins = \"bessemer\"", "begins = \"smithy\"")).unwrap();
+    assert_eq!(start.household_props(&[])[(start.gi("grain"), 0)], 1.0);
+}
+
 #[test]
 fn a_good_that_begins_stands_where_the_file_puts_it() {
     // written before the last of the first sixteen goods, it stays there

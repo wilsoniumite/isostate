@@ -194,8 +194,41 @@ pub fn sector_fields(st: &State, C: &Content) -> Vec<Vec<f64>> {
     C.sector_field.iter().map(|name| if name == crate::world::FOREST { st.cover.clone() } else { st.world.field(name).map_or_else(|| vec![0.0; st.N], <[f64]>::to_vec) }).collect()
 }
 
+/// A clear cell earns B x^(1-a) - w x for x units of work. At its
+/// unconstrained optimum, (1-a) times the bid equals a times the work
+/// bill. Keep that bid exactly if the work fits. At a binding limit the
+/// land earns the surplus on the work actually possible.
+fn feasible_bid(bid: f64, a: f64, B: f64, w: f64, work: f64) -> f64 {
+    if work <= 0.0 {
+        return 0.0;
+    }
+    if (1.0 - a) * bid <= a * w * work {
+        return bid;
+    }
+    (B * crate::util::pow_ln(work, 1.0 - a) - w * work).max(0.0)
+}
+
+/// With rented housing, a whole field bidding on imaginary hands can
+/// swamp the town's money in ground rents. Price only feasible work
+/// there. The separate switch lets the old households face the same bids.
+fn bound_bids(C: &Content, P: &Params) -> bool {
+    P.hands.feasible_bids || crate::wants::room_on(C, P)
+}
+
 /// Monthly land rent each land-based sector could pay on every cell.
 pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]) -> Mat {
+    // At the town before allowing for the journey to each cell. The
+    // same mix gives both the price of work and how much can be done.
+    #[derive(Clone, Copy)]
+    struct Terms {
+        A: f64,
+        in_unit: f64,
+        hands: f64,
+        machine: f64,
+        cost: f64,
+        wage_term: f64,
+    }
+
     let (N, NS, T) = (st.N, C.NS, st.T_max);
     let catch = &st.catch;
     let d = &st.dcatch;
@@ -206,30 +239,24 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     // does 1/(1 + c) of a hand's work, so the hands' part of an hour's work costs
     // 1 + c times as much there (None while the rule is off)
     let far = crate::far::read(st, P);
+    // A hypothetical whole cell may bid for every hand in its town.
+    // Which employers actually get them is settled each month.
+    let limits = bound_bids(C, P).then(|| (crate::who_works::supply(st, P), crate::tasks::yield_limits(st, C, P)));
     for s in 0..NS {
         let outs = &C.sector_outputs[s];
         let a = C.sector_alpha[s];
-        // sector_tfp and the wage factor depend only on the town
-        let mut per_town: Vec<Option<(f64, f64, f64)>> = vec![None; T];
-        // (the far cost: each town's hands' part of an hour's work, and its machines')
-        let mut parts: Vec<Option<(f64, f64)>> = vec![None; T];
+        let mut per_town = vec![None; T];
         let f = &fields[s];
         for c in 0..N {
             let ok = catch[c] >= 0;
             let t = ct[c];
-            let (A, in_unit, wage_term) = match per_town[t] {
-                Some(v) => v,
-                None => {
-                    let (mult, bill) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
-                    let in_unit = bill.cost;
-                    // tasks (docs/rules/tasks.md, "On the land"): the cost of an hour's
-                    // work, hands and machine units, where machines hold part of it
-                    let w = crate::tasks::land_cost(st, C, P, t, s, wbar[t], &|g| pbar[(t, g)]).max(1e-6);
-                    let v = (C.sector_A[s] * mult, in_unit, a * m::powf((1.0 - a) / w, (1.0 - a) / a));
-                    per_town[t] = Some(v);
-                    v
-                }
-            };
+            let Terms { A, in_unit, hands, machine, cost, wage_term } = *per_town[t].get_or_insert_with(|| {
+                let (mult, bill) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
+                let (hands, machine) = crate::tasks::land_work_parts(st, C, P, t, s, &|g| pbar[(t, g)]);
+                let cost = (hands * wbar[t] + machine).max(1e-6);
+                let wage_term = a * m::powf((1.0 - a) / cost, (1.0 - a) / a);
+                Terms { A: C.sector_A[s] * mult, in_unit: bill.cost, hands, machine, cost, wage_term }
+            });
             let dd = if ok { d[c] } else { 1e9 };
             // a run's revenue here: each output's price less its carriage to market
             // (joint, docs/rules/joint.md: at the merchants' take of each)
@@ -237,19 +264,23 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
             let good = ok && npr > 0.0 && f[c] > 0.0;
             if good {
                 let base = A * f[c] * npr;
-                let wage_term = match far {
-                    Some(cv) if cv[c] > 0.0 => {
-                        let (hw, m) = *parts[t].get_or_insert_with(|| {
-                            let w = wbar[t].max(1e-6);
-                            let (h, m) = crate::tasks::land_work_parts(st, C, P, t, s, &|g| pbar[(t, g)]);
-                            (h * w, m)
-                        });
-                        let w = crate::far::work_cost(hw, m, 1.0 + cv[c]).max(1e-6);
-                        a * crate::util::pow_ln((1.0 - a) / w, (1.0 - a) / a)
-                    }
-                    _ => wage_term,
+                let away = far.map_or(0.0, |cv| cv[c].max(0.0));
+                let (w, wage_term) = if away > 0.0 {
+                    let w = crate::far::work_cost(hands * wbar[t].max(1e-6), machine, 1.0 + away).max(1e-6);
+                    (w, a * crate::util::pow_ln((1.0 - a) / w, (1.0 - a) / a))
+                } else {
+                    (cost, wage_term)
                 };
-                bids[(s, c)] = wage_term * crate::util::pow_ln(base, 1.0 / a);
+                let bid = wage_term * crate::util::pow_ln(base, 1.0 / a);
+                bids[(s, c)] = if let Some((supply, yields)) = &limits {
+                    let mut work = if hands > 0.0 { supply[t] / (hands * (1.0 + away)) } else { f64::INFINITY };
+                    if let Some(y) = yields.as_ref().and_then(|limit| limit(s, c)) {
+                        work = work.min(m::powf(y / (A * f[c]), 1.0 / (1.0 - a)));
+                    }
+                    feasible_bid(bid, a, base, w, work)
+                } else {
+                    bid
+                };
             }
         }
     }
@@ -519,4 +550,54 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
     st.cell_rent = rent;
     st.bids = bids;
     crate::towns::price_ground(st, P, wbar); // towns: what ground costs a works, on town ground and where works hold the cell
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bid_stops_at_the_best_feasible_amount_of_work() {
+        // 12 sqrt(x) - 3 x earns 12 at x = 4, or 9 if only one
+        // worker is available. More hands than four add nothing.
+        let rent = |x| feasible_bid(12.0, 0.5, 12.0, 3.0, x);
+        assert_eq!(rent(0.0), 0.0);
+        assert_eq!(rent(1.0), 9.0);
+        assert_eq!(rent(4.0), 12.0);
+        assert_eq!(rent(10.0), 12.0);
+    }
+
+    #[test]
+    fn charging_for_room_always_uses_a_feasible_bid() {
+        let raw = crate::content::default_content();
+        let mut c = crate::tree::lay(&raw, crate::content::DEFAULT_CONTENT_TOML, crate::tree::GAME_STAGE).unwrap();
+        let mut p = crate::params::default_params();
+        assert!(!bound_bids(&c, &p));
+        p.wants.facts = true;
+        assert!(!bound_bids(&c, &p));
+        p.wants.enabled = true;
+        // The housing table is added when the game's tree is laid.
+        assert!(!bound_bids(&raw, &p));
+        assert!(bound_bids(&c, &p));
+        p.wants.room = false;
+        assert!(!bound_bids(&c, &p));
+        p.wants.room = true;
+        c.room_builds.clear();
+        assert!(!bound_bids(&c, &p));
+        p.hands.feasible_bids = true;
+        assert!(bound_bids(&c, &p));
+    }
+
+    #[test]
+    fn feasible_bids_are_opt_in_and_unwritten_when_off() {
+        let off = crate::params::default_params();
+        let text = serde_json::to_string(&off).unwrap();
+        assert!(!off.hands.feasible_bids && !text.contains("feasible_bids"));
+        assert!(crate::rulebook::rulebook(&off).iter().any(|e| e.name == "hands.feasible_bids" && e.value.as_bool() == Some(false)));
+        let set = |p, value| crate::sweep::set_field::<Params>(p, "hands.feasible_bids", &serde_json::json!(value)).unwrap();
+        let on = set(&off, true);
+        assert!(on.hands.feasible_bids);
+        assert_eq!(Params::from_json_str(&serde_json::to_string(&on).unwrap()).unwrap(), on);
+        assert_eq!(serde_json::to_string(&set(&on, false)).unwrap(), text);
+    }
 }

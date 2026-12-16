@@ -197,6 +197,7 @@ fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
         "trade" => vec![("local_first", json!(P.trade.local_first))],
         "woods" => vec![("orders", json!(P.woods.orders))],
         "works" => vec![("plant_parts", json!(P.works.plant_parts))],
+        "hands" => vec![("feasible_bids", json!(P.hands.feasible_bids))],
         "tasks" => vec![("land", json!(P.tasks.land)), ("yield_cap", json!(P.tasks.yield_cap)), ("freeze_from", json!(P.tasks.freeze_from)), ("tending", json!(P.tasks.tending)), ("lorry", json!(P.tasks.lorry)), ("tending_wide", json!(P.tasks.tending_wide)), ("own_run", json!(P.tasks.own_run))],
         _ => Vec::new(),
     }

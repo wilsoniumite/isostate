@@ -1,11 +1,14 @@
 //! Take an intermediate product out of the works that consume it. For
-//! now each new trade adds one product and one known way of making it.
+//! now each new trade adds one product and one way of making it. With
+//! parents the trade starts only after the method has been learned.
+//! A technique adds a later process for a good already on sale.
 //! The row supplies the inputs and the size of the works comes from
 //! the same bill as the materials used to put it up. A product that
 //! used to share another's name may already have makers of its own.
 
 use super::{GGood, GMethod, Game, Hand, HandGood, HandMethod, Matter, sig};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +23,25 @@ pub struct Trade {
     pub group: String,
     pub row: String,
     pub separate_from: Option<Separation>,
+    /// No parents means the trade must be possible in 1750.
+    #[serde(default)]
+    pub needs: Vec<String>,
+    /// A named way to make an input within the works, as on a hand card.
+    #[serde(default)]
+    pub fold: BTreeMap<String, String>,
+    /// Household use of a unit of the new good, if any.
+    pub wares: Option<Wares>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wares {
+    pub value: f64,
+    /// Do not offer this product in the household basket before discovery.
+    #[serde(default)]
+    pub shop_when_known: bool,
+    /// Remove this older good's household use. Its industrial uses stay.
+    pub replaces: Option<String>,
 }
 
 /// A former joint market. Its principal product keeps the old key.
@@ -30,10 +52,86 @@ pub struct Separation {
     pub label: String,
 }
 
+fn id(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+}
+
+fn parents_ok(game: &Game, parents: &[String]) -> bool {
+    parents.iter().enumerate().all(|(i, p)| id(p) && game.methods.iter().any(|m| m.name == *p) && !parents[..i].contains(p))
+}
+
+/// An extra way to supply an existing market, learned by making that good.
+/// Its plant sets the scale. The discovery is the hand choice in this file.
+/// The date of the row in matter is only a comparison for the reader.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Technique {
+    pub method: String,
+    pub works: String,
+    pub row: String,
+    pub good: String,
+    pub group: String,
+    /// Years of the island's own opening output of the good.
+    pub experience: f64,
+    /// Parents must already be in the world. File order rules out cycles.
+    #[serde(default)]
+    pub needs: Vec<String>,
+}
+
+impl Technique {
+    pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
+        let err = |why: &str| format!("technique {} ({}): {why}", self.method, self.good);
+        if !id(&self.method) || !id(&self.group) || !id(&self.good)
+            || self.works.trim().is_empty() || self.works.chars().any(char::is_control)
+            || !self.experience.is_finite() || self.experience <= 0.0
+        {
+            return Err(err("check the names and years of experience"));
+        }
+        let method = |name: &str| game.methods.iter().any(|m| m.name == name);
+        if method(&self.method) || hand.method.contains_key(&self.method) || hand.method.values().any(|h| h.row.as_ref() == Some(&self.row)) {
+            return Err(err("duplicate method or process"));
+        }
+        if !parents_ok(game, &self.needs) {
+            return Err(err("needs must name earlier methods once each"));
+        }
+        let mut rows = mx.hm.rows.iter().enumerate().filter(|(_, row)| row.name == self.row);
+        let (r, row) = rows.next().ok_or_else(|| err("no such row"))?;
+        if rows.next().is_some() || row.outs.len() != 1 || row.in_of(row.main) != 0.0 || row.out_of(row.main) <= 0.0
+            || mx.first_year(r).is_none_or(|y| y <= 1750) || row.ins.iter().any(|&(g, _)| !mx.p.p[g].is_finite())
+        {
+            return Err(err("need one later single-product row whose inputs can be supplied in 1750"));
+        }
+        let key = mx.key(row.main);
+        if !hand.good.get(&self.good).is_some_and(|h| h.counterpart.iter().chain(&h.also).any(|s| s == &key))
+            || !game.methods.iter().any(|m| m.output == self.good && m.known)
+        {
+            return Err(err("need the product of a market with a known maker"));
+        }
+        game.methods.push(GMethod {
+            name: self.method.clone(), output: self.good.clone(), a0: 1.0, known: false,
+            ..Default::default()
+        });
+        hand.method.insert(self.method.clone(), HandMethod { row: Some(self.row.clone()), ..Default::default() });
+        Ok(())
+    }
+
+    pub(super) fn size(&self, mx: &Matter, card: &super::Card) -> Result<f64, String> {
+        let r = mx.row(&self.row).unwrap();
+        let err = || format!("technique {} needs a complete bill and a positive least plant", self.method);
+        let b = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r).ok_or_else(err)?;
+        let k0 = b.least / (12.0 * card.per_unit);
+        if !k0.is_finite() || k0 <= 0.0 || !card.acc.dropped.is_empty() || card.inputs.contains_key(&self.good)
+            || card.capital.as_ref().is_none_or(|k| k.is_empty())
+        {
+            return Err(err());
+        }
+        Ok(k0)
+    }
+}
+
 impl Trade {
     pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
         let err = |why: &str| format!("trade {} ({}): {why}", self.good, self.method);
-        let id = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_');
         if !id(&self.good) || !id(&self.method) || !id(&self.group)
             || [self.label.as_str(), self.works.as_str()].iter().any(|s| s.trim().is_empty() || s.chars().any(char::is_control))
             || self.color.strip_prefix('#').is_none_or(|s| s.len() != 6 || !s.bytes().all(|c| c.is_ascii_hexdigit()))
@@ -48,10 +146,32 @@ impl Trade {
         }
         let mut rows = mx.hm.rows.iter().enumerate().filter(|(_, row)| row.name == self.row);
         let (r, row) = rows.next().ok_or_else(|| err("no such row"))?;
-        if rows.next().is_some() || row.outs.len() != 1 || row.in_of(row.main) != 0.0 || row.out_of(row.main) <= 0.0
-            || mx.first_year(r).is_none_or(|y| y > 1750) || row.ins.iter().any(|&(g, _)| !mx.p.p[g].is_finite())
-        {
-            return Err(err("need one unambiguous single-product row available in 1750"));
+        if rows.next().is_some() || row.outs.len() != 1 || row.in_of(row.main) != 0.0 || row.out_of(row.main) <= 0.0 {
+            return Err(err("need one unambiguous single-product row"));
+        }
+        let known = self.needs.is_empty();
+        if known {
+            if mx.first_year(r).is_none_or(|y| y > 1750) || row.ins.iter().any(|&(g, _)| !mx.p.p[g].is_finite()) {
+                return Err(err("a trade known at the opening must be available in 1750"));
+            }
+        } else if !parents_ok(game, &self.needs) || mx.first_year(r).is_none() || self.separate_from.is_some() {
+            return Err(err("a learned trade needs a process and distinct earlier methods, without splitting another market"));
+        }
+        for (k, name) in &self.fold {
+            let g = mx.good(k).ok_or_else(|| err("no such input to fold"))?;
+            let r = mx.row(name).ok_or_else(|| err("no such process to fold"))?;
+            let f = &mx.hm.rows[r];
+            if f.out_of(g) <= f.in_of(g) || mx.first_year(r).is_none_or(|y| y > 1750) {
+                return Err(err("a fold must supply that ingredient at the opening"));
+            }
+        }
+        if let Some(w) = &self.wares {
+            if known && w.shop_when_known {
+                return Err(err("shop_when_known needs a learned trade"));
+            }
+            if !w.value.is_finite() || w.value <= 0.0 || w.replaces.as_ref().is_some_and(|s| !id(s) || game.good(s).is_none()) {
+                return Err(err("expected a positive wares value and an existing good to replace"));
+            }
         }
         let key = mx.key(row.main);
         let folded = hand.keep_folded || hand.fold_good.contains(&self.good);
@@ -94,11 +214,11 @@ impl Trade {
             ..Default::default()
         });
         game.methods.push(GMethod {
-            name: self.method.clone(), output: self.good.clone(), a0: 1.0, known: true, k0,
+            name: self.method.clone(), output: self.good.clone(), a0: 1.0, known, k0,
             ..Default::default()
         });
         hand.good.insert(self.good.clone(), HandGood { counterpart: (!kept).then_some(key), ..Default::default() });
-        hand.method.insert(self.method.clone(), HandMethod { row: Some(self.row.clone()), ..Default::default() });
+        hand.method.insert(self.method.clone(), HandMethod { row: Some(self.row.clone()), fold: self.fold.clone(), ..Default::default() });
         Ok(())
     }
 }

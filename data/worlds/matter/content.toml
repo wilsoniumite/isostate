@@ -13,7 +13,7 @@
 # hand from data/hand.toml; every key not written is today's, by name. No entry says `stage`: a world's entry
 # at stage 0 would be passed over.
 # Base prices use established works at A0 without the size premium. The physical cards still use K0.
-# Opening stocks from this world's sales on both starts (160a74975e217f16). The core opens with twice stock0 per head.
+# Opening stocks from this world's sales on both starts (49b367f513b611bd). The core opens with twice stock0 per head.
 
 [meta]
 goods = [

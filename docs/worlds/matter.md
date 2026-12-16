@@ -1022,8 +1022,8 @@ markets apart.
 
 ### Where the first bar comes from
 
-The first forge has to buy bars to build with. The opening can
-get round this by having works already built and stock on hand.
+The first forge's building bill calls for bars. The opening can
+provide works already built and stock on hand.
 The island still guarantees a maker of `iron`, which now means
 cast iron. It makes no such promise for bars. Count a trade as
 under way when it averages at least a load a month for a year.
@@ -1038,6 +1038,31 @@ the rails made by works with their own refining still refer to
 the old good. Before making this the usual world, try providing
 the tools and bars that founding a works actually takes and
 check each of those uses.
+
+### The first three bloomeries on landfall 4
+
+With the irons apart, Larkness starts the warm-up with a smithy,
+a charcoal furnace and 0.352 loads of bars. The smiths use up the
+bars in October 1740. In February 1745 three bloomeries make
+0.0215 loads between them from ore brought ashore. The builders
+have received lumber and a little lime, with both irons still
+entirely on order. The game lets a works start in proportion to
+the value of plant delivered, even with an essential part
+missing. By May 1746 the ore is gone too.
+
+With one iron Penport opens a pit on cell 383 in 1777. The town
+builds over it after 1786, when 0.63 hands raised 65 loads of ore
+a month. The island raises none in 1787–1834. With two irons
+Stonewell opens the first pit on cell 272 in 1822. In 1833 it
+raises 431 loads a month with 0.90 hands. That is its tenth year
+running below one hand, so it closes. The town builds over its
+successor on 271 after 1837, when 0.52 hands raised 454 loads
+a month.
+
+With one iron the smiths reach a load a month in 1781–87, then
+fall short for fifty years. With two they reach it in 1837 and
+fall short again. They keep it up through 1850 from 1838 with
+one iron and from 1840 with two.
 
 ## Does a larger works need less limestone?
 
@@ -1078,3 +1103,91 @@ the stone. It still leaves households buying bulk chemicals
 as soap. It also leaves discovery in the island's hands.
 Landfall 7 makes its first Solvay soda in 1852. The date of
 1870 on the row in matter is no bar to finding it earlier.
+
+## A machine the island knows and never builds, 16 December 2026
+
+Add [mule spinning with hand weaving](../designs/matter-compile.md#learning-a-further-method)
+to the cloth trade. Keep the existing mill that drives the
+looms too. In a second run ask for `experience = 1e30` on
+the mule so that the island never learns it. The two sets
+of opening orders and the records of the warm-up agreed
+to the byte.
+
+All sixteen islands learnt the mule, between 1759 and 1815.
+None used it by 2050. All sixteen made cloth at the powered
+mill. Even an unused idea changes the comparison. The first
+annual differences appeared between the year the idea was
+found and two years later. Cloth was cheaper on nine islands
+and dearer on seven in 1881–1900. No cloth from a mule
+explains those changes.
+
+### Can anyone afford the mill?
+
+On settled 7, between learning the mule in 1775 and learning
+the powered mill in 1815, the founders had 550 occasions to
+consider a site in a town. Only 41 offered a surplus after
+rent. None of those was within the town's means. Even the
+best return was 4.90% against the 12% required. The families
+did no better. Machinery accounted for a median 96.7% of
+the cost of putting up the works. By 1818 the powered mill,
+with the same cost of plant per unit of capacity and less
+labour per load, offered 23.03%.
+
+Try the mule with the usual size `K0` set to 150 loads a
+month in place of 2,335. Now the first successful offer comes
+in 1855 and production begins in 1856. At its best, in 1858,
+it makes just under 1% of the island's cloth.
+
+That first offer was for 1,485 loads a month, already above
+the old minimum of 934. Hold its site, output capacity, rent,
+prices and skill fixed. Restoring the old scale in the costs
+alone raises labour from 1.04 to 1.66 and wool from 0.48
+to 0.52 a load. The expected return goes from 12.62% to
+−10.98%. Changing the usual size changes both the smallest
+works and what a works of any size must pay to make a load.
+
+## When a bar of soap reaches the shops
+
+Add the [soap works](../designs/matter-compile.md#a-trade-that-starts-with-an-invention)
+and try them four ways. Use the same plant and fixed recipe each
+time. Take a new survey of the opening sales for each basket. The
+older good, chemicals, stands for both the industrial alkali and soap
+for the home.
+
+| What counts towards wares | Islands making bars by 1900 | First year different from the first row |
+|---|---:|---|
+| Chemicals alone | 9 | — |
+| Chemicals, and bars once known | 16 | The year after discovery |
+| Chemicals and bars from the opening | 16 | 1750 |
+| Bars alone from the opening | 16 | 1750 |
+
+Each row covers the eight islands on both starts. In the first two
+rows the new method was found between 1802 and 1849. All 1,187
+annual records through the year of discovery agreed on the printed
+figures, counting a missing share as zero. In the second row, actual
+output took another one to four years. In the last two rows the
+households had set aside money for the bar even in the warm-up.
+That changes the whole course of the island before the method is
+known.
+
+### When a buyer asks for soap alone
+
+In [the washing example](../designs/matter-compile.md#soap-for-washing-at-home)
+on settled 7, the island learnt to make the bar in 1840.
+The first sale came in 1843. With the larger share for
+washing, buyers first got nine tenths of their order in
+1846. On landfall 7 the corresponding years were 1826,
+1827 and 1830.
+
+| Purchases per resident per year, 1891–1900 | Settled | Landfall |
+|---|---:|---:|
+| Bars, kg, with one point for washing | 4.23 | 4.42 |
+| Bars, kg, with two points for washing | 5.19 | 5.23 |
+| Cloth those households could wash, kg, at two points | 223 | 225 |
+
+These are means of the ten annual figures. Purchases include
+landlords and families. The cloth row counts ordinary households
+alone. In the comparison without a budget for washing, nobody
+bought a bar, yet on landfall the works made 16,101 kg by 1900.
+A founder can try the smallest works even when no orders have
+come in.

@@ -299,15 +299,22 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 /// each takes a cell no works of its trade in its town has (`works::first_sites`).
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
-    let (share, unit) = econ::service_mix_widths(pbar, &C.props, &crate::tree::widths(C, P)); // tree: a width for each need
-    let (q, _) = econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares);
-    let d = econ::goods_from_services(&q, &share, &C.props);
+    let props = C.household_props(&st.tech_year);
+    let (share, unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
+    // wants (docs/rules/wants.md): without shelter, less the room's rent, and bent toward the ends
+    let q = match crate::wants::seed_choice(C, P, &unit, pbar) {
+        Some(q) => q,
+        None => econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0,
+    };
+    let d = econ::goods_from_services(&q, &share, &props);
     let mut need = Mat::zeros(T, C.G);
     for t in 0..T {
         for g in 0..C.G {
             need[(t, g)] = d[(t, g)] * st.pop[t];
         }
     }
+    // wants: and the building work the room at rest is renewed and repaired with
+    crate::wants::seed_building(st, C, P, &unit, pbar, &mut need);
     let (iron, tools, charcoal, bricks) = (C.gi("iron"), C.gi("tools"), C.gi("charcoal"), C.gi("bricks"));
     for t in 0..T {
         need[(t, iron)] += 0.55 * need[(t, tools)];
@@ -692,6 +699,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     st.cumprod_1750 = st.cumprod.clone();
     // joint: the warm-up threw nothing away that any year counts
     crate::joint::after_warmup(&mut st);
+    // wants (docs/rules/wants.md): the towns open at rest again, at the warm-up's prices
+    crate::wants::after_warmup(&mut st, &C, P);
     let rate: Vec<f64> = st.cumprod.iter().map(|v| v / P.warmup_years.max(1) as f64).collect();
     let mut disc = C.tech_disc.clone();
     for t in 0..C.NT {
@@ -805,6 +814,11 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
 /// the island's money is what it started with, and what was issued, and what the
 /// hand made or unmade, and nothing else.
 pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
+    // A town's house owners cannot borrow from another town's purse. A
+    // shortfall in one is an error even if the island's total still agrees.
+    if let Some(t) = st.wants.purse.iter().position(|&p| !(p >= 0.0 && p.is_finite())) {
+        return Err(format!("invalid houses' purse of town {t} in {year}-{month}: {}", st.wants.purse[t]));
+    }
     // A value that is not a number (NaN) compares false with everything, so the
     // two tests below would let it through, and an island whose money had become
     // one would run on with it. Every term is looked at first, and a purse that

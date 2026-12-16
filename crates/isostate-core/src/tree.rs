@@ -185,6 +185,7 @@ struct OverGood {
     traded: Option<bool>,
     stock_months: Option<f64>,
     opens_dear: Option<bool>,
+    shop_when_known: Option<bool>,
     /// When it begins (`Content::good_begins`, docs/rules/goods.md).
     begins: Option<RawBegins>,
     stage: Option<u32>,
@@ -205,6 +206,10 @@ struct OverServices {
     shares_lean: Option<Vec<f64>>,
     lord_shares: Option<Vec<f64>>,
     theta: Option<Vec<f64>>,
+    /// wants (docs/rules/wants.md): each need's end, by its name
+    ends: Option<BTreeMap<String, f64>>,
+    /// wants: room's life and the goods that build it
+    room: Option<crate::content::RawRoom>,
     stage: Option<u32>,
     change: Vec<OverServices>,
     props: BTreeMap<String, BTreeMap<String, f64>>,
@@ -365,6 +370,7 @@ fn raw_of(C: &Content) -> RawContent {
                     traded: C.traded.get(g).copied().filter(|&t| !t),
                     stock_months: C.stock_months.get(g).copied().flatten(),
                     opens_dear: C.opens_dear.get(g).copied().filter(|&d| d),
+                    shop_when_known: C.shop_when_known.iter().any(|&(i, _)| i == g).then_some(true),
                     begins: match C.good_begins.get(g).copied().unwrap_or_default() {
                         Begins::Start => None,
                         Begins::Idea(t) => Some(RawBegins::Idea(C.tech_name[t].clone())),
@@ -390,6 +396,14 @@ fn raw_of(C: &Content) -> RawContent {
                     (!row.is_empty()).then(|| (C.good_name[g].clone(), row))
                 })
                 .collect(),
+            // wants (docs/rules/wants.md): the ends and room's table, where the content has them
+            ends: C.ends.iter().any(|e| e.is_finite()).then(|| {
+                (0..C.S).filter(|&s| C.ends[s].is_finite()).map(|s| (C.service_name[s].clone(), C.ends[s])).collect()
+            }),
+            room: (C.room_life > 0.0).then(|| crate::content::RawRoom {
+                life: C.room_life,
+                builds: C.room_builds.iter().map(|&(g, m2)| (C.good_name[g].clone(), m2)).collect(),
+            }),
         },
         heat: (0..C.G).filter(|&g| C.heat[g] != 0.0).map(|g| (C.good_name[g].clone(), C.heat[g])).collect(),
         sector: (0..C.NS)
@@ -544,6 +558,8 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
             shares_lean: None,
             theta: None,
             props: BTreeMap::new(),
+            ends: None,
+            room: None,
         },
         heat: BTreeMap::new(),
         sector: Vec::new(),
@@ -597,6 +613,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.traded = g.traded.or(r.traded);
                 r.stock_months = g.stock_months.or(r.stock_months);
                 r.opens_dear = g.opens_dear.or(r.opens_dear);
+                r.shop_when_known = g.shop_when_known.or(r.shop_when_known);
                 r.begins = g.begins.clone().or(r.begins.take());
             }
             None => raw.meta.goods.push(RawGood {
@@ -612,6 +629,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 traded: g.traded,
                 stock_months: g.stock_months,
                 opens_dear: g.opens_dear,
+                shop_when_known: g.shop_when_known,
                 begins: g.begins.clone(),
             }),
         }
@@ -826,6 +844,19 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
         }
         if let Some(v) = &o.theta {
             s.theta = Some(v.clone());
+        }
+        if let Some(v) = &o.ends {
+            s.ends = Some(v.clone());
+        }
+        if let Some(r) = &o.room {
+            // a good that builds and is not in the content is passed over, as a row of props is
+            let mut room = crate::content::RawRoom { life: r.life, builds: BTreeMap::new() };
+            for (g, &m2) in &r.builds {
+                if known("a good of [services.room] builds", g)? {
+                    room.builds.insert(g.clone(), m2);
+                }
+            }
+            s.room = Some(room);
         }
         for (g, row) in &o.props {
             if !known("a row of [services.props]", g)? {

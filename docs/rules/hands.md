@@ -6,6 +6,9 @@ is `hands.rs` and two marked calls in `econ::step_month`. It is stage 2 of
 the pass over all the rules (`docs/designs/rules-pass.md`, section 4.1), and
 it mends a fault rather than choosing a number: it has no numbers.
 
+There is a separate experiment on [what a whole field can bid](#what-a-whole-field-can-bid),
+`hands.feasible_bids`, off under the game's rules.
+
 ## What was wrong
 
 Each month the labour market looks for a town's wage between half and twice
@@ -277,3 +280,77 @@ the stage is read on three histories and not one.
   (`labor_adjust_ex` 0.15) is what makes a town short at all; stage 9 of the
   pass speeds the woods', pits' and quarries' hiring, and should be read with
   this rule in.
+
+## What a whole field can bid
+
+The monthly ration comes too late to stop an impossible bid at the annual
+review. In the 500,000-place Matter experiment with wants on landfall 39,
+Ethermouth had 84,415 people in 1963. Pasture won three cells at monthly
+rents of 9.57 × 10¹⁴ to 2.03 × 10¹⁵. At the town's cost of work (0.01012104
+before the journey), those bids implied 4.09 × 10¹⁷ to 8.68 × 10¹⁷ units
+of work on a single cell. Works taking more ground faced the resulting
+quotes even though pasture could never employ those hands.
+
+With `--set hands.feasible_bids=true`, `land::sector_bids` asks what
+each sector could earn on a whole clear cell if it could hire **all** the
+town's working people. The month's reservations for other jobs and the
+sharing of hands among employers still happen when people go to work.
+The switch is independent of `hands.ration`. [Rented housing](wants.md)
+always uses this limit. Switch `hands.feasible_bids` on to give the old
+households the same land auction, or to test it with the food limit alone.
+
+For a cell with land share `a` in the production function, write the
+monthly surplus on `x` units of work as `B x^(1−a) − w x`. Here `B` is
+the field's productivity times its receipts per unit of output after
+freight and inputs. The cost `w` uses the wage and the sector's intended
+[mix of tasks](tasks.md). The [journey](far-cost.md) multiplies the hands
+required, including machine minders, and their pay. The machine goods
+cost the same.
+
+- Divide the town's supply of hands by hands per unit of work on that
+  cell. A task needing no hands has no limit from labour.
+- Where [the ceiling on yield](tasks.md) is in force, allow at most
+  the work needed for that yield. As in monthly production a new field
+  takes the sector's mean best yield if there is one. A sector without
+  any record has no such limit.
+- The old bid `R` requires `(1−a) R / (a w)` units of work. Keep it
+  exactly if that much work fits. Otherwise bid the surplus at the
+  smaller limit, or zero if nothing can be earned. A higher selling
+  price can still raise the rent on every unit the field can produce.
+
+This is a loose bound. Many rival cells can each count the same hands.
+After the auction a fraction of a cell may support more intensive work
+per acre than the whole field could. The bid still prices the whole
+field before anyone knows who wins a fraction. The switch leaves
+existing leases, the charge for extra space and both sides of the rent
+payment alone. It adds no fitted number.
+
+The `bid` tests in `land.rs` and `tasks.rs` check a binding and a slack
+limit, the wage floor, a tractor on a distant pasture, yield records and
+the cases of no people and no required hands. The earlier sweeps on this
+page concern monthly hiring alone.
+
+### When a pasture bids with hands it cannot hire
+
+In the first [housing comparison](wants.md#what-a-sweep-showed)
+on Matter landfall 39, a pasture in Ethermouth bid on the
+strength of work for 1.2 × 10¹⁸ hands. The town had about
+42,050. Three works faced rents of about 211 trillion a
+month in an island with 3.78 million in money. The monthly
+money check failed in April 1964.
+
+Repeat both starts in both worlds with six families and both
+parts of the housing trial on. As a check, lifting just the
+limit on land bids gave the same annual readings on each of
+the 31 islands that had finished before, and the same failure
+on the last. With the limit all 32 reached 2050. In the game
+one history changed, landfall 3 from 1899. In Matter all
+fifteen completed histories changed. The limit also changes
+Matter in the absence of the housing trial. In the game
+alone all 4,816 annual readings were the same with and
+without it.
+
+The limit prevents one impossible rent. It does not keep a
+town prosperous. On Matter landfall 39 the population fell
+from 2,706,655 in 2000 to 433,157 in 2050. In 25 of the
+150 years after 1900 there was hunger.
