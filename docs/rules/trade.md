@@ -5,6 +5,9 @@
 `crates/isostate-core/tests/trade_routes.rs`. Built on 16 December 2026 to mend a fault the sweep's watcher
 counts ([faults.md](faults.md), "Prices apart by more than carriage"), with no number of its own.
 
+There is a separate trial of [a month's trade at home](#a-months-trade-at-home),
+`trade.local_first`, off too.
+
 ## What was wrong
 
 Each month the trade sends from a cheaper town to a dearer one a share of the cheaper town's stock: the gap
@@ -134,3 +137,106 @@ No band was aimed at and no number tuned.
   two years (`tests/trade_routes.rs`'s case): 254 pairs apart off, 182 with the routes and their orders;
   in an exploration with the first build's orders, 168 with the routes and 187 with `exports_ask` beside
   them, so the two do not simply add.
+
+## A month's trade at home
+
+The separate experiment `trade.local_first` is off in the game. It
+asks whether a merchant already sending goods to a well stocked town
+could fill another town's shortage out of those shipments. Goods the
+merchants do not store keep their ordinary trade.
+
+### How a market lost its farms
+
+On landfall 17 with six families, in the 500,000-place Matter trial
+with the horse reaper, Wyrford farmed 48,487 units of grain in December
+1865 and 1,504 in January. Of the December crop, 47,044 had come from
+fields reassigned to Redgate at the review. Recomputing the same paths
+with the previous year's canal links instead left Wyrford all but 0.18
+of its crop. The stores [moved with the people](shelves.md), but the
+people remaining in Wyrford needed a new supply.
+
+By June 1866 Redgate had 139,964 units after sales and production. A
+unit brought from there cost 0.00743 delivered and sold for 0.01861 in
+Wyrford. The gap exceeded half the selling price there and at all 17
+other destinations. Each therefore wanted three tenths of Redgate's
+stock. Between them they got three tenths, 2,333 each. Wyrford sold out,
+made 2,007, sent 602 away again and brought in 5,642 from all sources.
+July opened with 7,046 against requests of 19,209. Households asked for
+14,999 and got 5,502 for 7,840 people.
+
+### The experiment
+
+With `--set trade.local_first=true`, first work out the ordinary
+shipments. A town is short if it would close with less than its own
+buyers asked for this month. This forecasts the next month's local
+demand. A destination can give up only the deliveries above that line.
+Divide that surplus among its suppliers in proportion to their deliveries.
+
+Each seller offers its movable shipments to short towns in proportion
+to its unfilled orders from them. Each buyer accepts at most its
+shortfall, sharing that across suppliers. If some offers come back,
+repeat with the remaining orders and shipments. Each refusal removes
+at least one short town. If a seller is still short itself, it keeps
+only what it needs out of the remaining movable shipments.
+
+A seller never ships more than planned or forwards an arrival that
+month. No route exceeds its original order. If no market is short the
+shipments are unchanged. The price gaps, freight and optional
+`trade.routes` memory and orders are calculated as before. The revised
+quantities govern the actual stocks, payments, carting, and exports
+under `prices.exports_ask`. No new number or persistent state is needed.
+
+### Checks and costs
+
+On landfall 17 the off run reproduced all 22,764 town-months in the
+original food trace from 1770 to 1900. Switching on at January 1866
+in that same history took Wyrford's months below 0.82 of need from 19
+to none over three years. January imports rose from 2,216 to 14,783 and
+stock closed at the 24,686 asked. Dalwell, Redgate and Brindelf shipped
+the same amounts in total as before that January. No other town fell
+below the line in those three years. At Stratstead from January 1851
+the same test took 12 months to 8. In February even the cheapest inward
+route cost more than the local price.
+
+A first version reserved a month on every trade and then filled stores.
+On this reaper trial it took December 1900's trade in money from 55,254
+to 19,974. The narrower experiment above left 56,170. In the game's
+usual world on the same landfall, neither arm had a hungry older town in
+1770–75. Trade for all of 1775 rose from 11,982 to 13,445.
+
+There is a serious risk. With the narrower switch on from the start,
+months below 0.82 in towns past their first two years fell from 46 to
+10 on that one reaper island, but the worst month fell from 0.320 of
+need to 0.015. Keeping enough to repeat this month's requests cannot
+guarantee the next month's food, and a short town whose price is still
+low may have no route willing to sell to it.
+
+### Following the same islands
+
+Take the eight areas of the landing check, each with six families.
+Run each start with the game's rules, then repeat with just
+`--set trade.local_first=true`. These are years in which a town
+more than two years old fell below 0.82 of need in at least one
+month. Count each island at most once in a year. Sum over the
+eight islands of a start. The arrow shows the move from ordinary
+trade to the experiment.
+
+| Island | Settled 1770–1900 | Landfall 1770–1900 | Settled 1901–2050 | Landfall 1901–2050 |
+|---|---:|---:|---:|---:|
+| Game | 0 → 0 | 0 → 1 | 1 → 3 | 0 → 0 |
+| Thirty-good Matter | 8 → 8 | 14 → 12 | 22 → 24 | 12 → 26 |
+| Sickle | 12 → 14 | 14 → 9 | — | — |
+| Horse reaper | 11 → 16 | 21 → 10 | — | — |
+
+The [two harvest trials](../worlds/matter.md) end in 1900.
+On landfall 17 with the reaper the count fell from ten to three.
+The other four years saved across the eight landfalls came on
+3 and 39. Yet settled 11 alone went from two to six. After
+1900 on the thirty-good island all fourteen extra landfall
+years came on 4 and 39, five and nine respectively.
+
+The same thirty-good landfalls saw the mean grain price fall
+from 17.39 hours of work to 9.11 in 2031–50. Each year's
+price is reckoned at that year's mean wage and each area
+counts equally. A lower island price can go together with
+more years when a town runs out. Keep the experiment off.

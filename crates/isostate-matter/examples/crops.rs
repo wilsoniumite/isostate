@@ -12,6 +12,9 @@ use isostate_matter::crops::{self, Names, service, staple};
 use isostate_matter::history;
 use std::path::PathBuf;
 
+#[path = "common/trials.rs"]
+mod trials;
+
 const CONTENT: &str = include_str!("../../../data/content.toml");
 
 fn main() -> Result<(), String> {
@@ -68,7 +71,7 @@ fn main() -> Result<(), String> {
             std::fs::write(&path, bill.text()?).map_err(|e| format!("{}: {e}", path.display()))?;
         }
         if let Some(dir) = trial {
-            trials(&dir, &field, &bill)?;
+            write_trials(&dir, &field, &bill)?;
         }
     }
     if let Some(path) = out {
@@ -79,12 +82,9 @@ fn main() -> Result<(), String> {
 
 /// Paths in the two parameter files, like those of the compiled world,
 /// are read from the repository root. Leave the source world untouched.
-fn trials(dir: &std::path::Path, field: &staple::Field, bill: &service::Bill) -> Result<(), String> {
-    use std::fs;
-    let read = |file: &str| fs::read_to_string(format!("data/worlds/matter/{file}")).map_err(|e| format!("{file}: {e}"));
-    let content = read("content.toml")?;
-    let table = |s: &str| toml::from_str::<toml::Table>(s).map_err(|e| e.to_string());
-    let world = table(&content)?;
+fn write_trials(dir: &std::path::Path, field: &staple::Field, bill: &service::Bill) -> Result<(), String> {
+    let base = trials::Frozen::read(std::path::Path::new("data/worlds/matter/params.toml"))?;
+    let world = &base.world;
     let sector = field.basket.sector.as_str();
     let alpha = world.get("sector").and_then(|v| v.as_array())
         .and_then(|rows| rows.iter().find(|r| r.get("name").and_then(|x| x.as_str()) == Some(sector)))
@@ -93,20 +93,8 @@ fn trials(dir: &std::path::Path, field: &staple::Field, bill: &service::Bill) ->
         rows.iter().any(|r| r.get("name").and_then(|x| x.as_str()) == Some("farm machinery"))) {
         return Err("this world already replaces farm machinery".into());
     }
-    let mut params = table(&read("params.toml")?)?;
-    params.insert("end_year".into(), 1900.into());
     for (name, line) in ["sickle", "reaper"].into_iter().zip(crops::trial::pair(field, bill, alpha)?) {
-        let root = dir.join(name);
-        let path = root.join("content.toml");
-        let text = path.to_str().ok_or("the trial needs a path that TOML can write")?.replace('\\', "/");
-        let tree = params.get_mut("tree").and_then(|v| v.as_table_mut()).ok_or("no tree in the compiled world")?;
-        tree.insert("world".into(), text.into());
-        let settings = toml::to_string(&params).map_err(|e| e.to_string())?;
-        let body = content.clone() + &line.text()?;
-        fs::create_dir_all(&root).map_err(|e| format!("{}: {e}", root.display()))?;
-        fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
-        fs::write(root.join("params.toml"), settings).map_err(|e| format!("{}: {e}", root.display()))?;
-        println!("{name}: {}", root.display());
+        base.write(dir, name, &line.text()?)?;
     }
     Ok(())
 }

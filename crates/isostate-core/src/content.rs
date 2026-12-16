@@ -198,6 +198,9 @@ pub struct Content {
     /// (`m_ground` 2,000, today's books): it waits for the stage that lays the
     /// old towns out anew. 0 where the books already use history's number.
     pub m_ground_history: Vec<f64>,
+    /// Water power reserved at the usual capacity K0, gross kW of the
+    /// cell's flow and fall. Zero unless a world requires the method's site.
+    pub m_water_kw: Vec<f64>,
     /// TASKS (docs/rules/tasks.md): the classes of task and the machines for
     /// them (`data/tasks.toml`), filled by `default_content`; empty in a
     /// content read from a file alone.
@@ -626,6 +629,9 @@ pub(crate) struct RawMethod {
     // works' ground (docs/rules/works.md, "The ground a works takes")
     pub(crate) ground: Option<f64>,
     pub(crate) ground_history: Option<f64>,
+    pub(crate) site: Option<toml::Value>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) require_site: bool,
 }
 
 /// Parse content from TOML text: its stage 0 (`tree::content_of`). An entry
@@ -833,6 +839,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_medicine: tech_list.iter().map(|(d, _)| d.medicine.unwrap_or([0.0; 3])).collect(),
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
+        m_water_kw: Vec::with_capacity(M),
         tasks: Default::default(),
         abroad: crate::abroad::table().clone(),
         improvements: Vec::new(),
@@ -852,7 +859,25 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     }
     for d in methods {
         c.m_labor.push(need(d.labor, "labor", &d.name)?);
-        c.m_K0.push(need(d.k0, "K0", &d.name)?);
+        let k0 = need(d.k0, "K0", &d.name)?;
+        c.m_K0.push(k0);
+        let kw = if d.require_site {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Site {
+                field: String,
+                kw: f64,
+            }
+            let err = || format!("method {:?} requires a power site with positive kW and K0", d.name);
+            let site: Site = d.site.clone().ok_or_else(err)?.try_into().map_err(|_| err())?;
+            if site.field != "power" || !(site.kw.is_finite() && site.kw > 0.0 && k0.is_finite() && k0 > 0.0) {
+                return Err(err());
+            }
+            site.kw
+        } else {
+            0.0
+        };
+        c.m_water_kw.push(kw);
     }
     // machines (docs/rules/machines.md): the land's lines, and its ladder
     c.improvements = crate::machines::lines_of(&c, &raw.improvement)?;

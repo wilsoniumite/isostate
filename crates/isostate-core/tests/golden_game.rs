@@ -92,9 +92,12 @@
 //! (the run to 2050) under that directory, and `landfall6/` and
 //! `landfall6-2050/` for landfall, each with `series_monthly.csv`,
 //! `events.json` and `run.bin` (the last with its date blanked, as hashed),
-//! ready for a diff.
+//! ready for a diff. The second long run goes to `game6-2050-again/`
+//! or `landfall6-2050-again/`. A disagreement within the pair also
+//! reports the first different monthly reading before rounding.
 
 use isostate_core::cli::{events_json, label_for, python_json_pretty, series_csv};
+use isostate_core::observer::Series;
 use isostate_core::record;
 use isostate_core::sim::{self, RunResult};
 use isostate_core::{accounts, default_content, default_params, landfall};
@@ -386,7 +389,7 @@ fn first_era(start: &Start, dump_to: Option<&std::path::Path>) -> ([u64; FIRST],
 /// The run to 2050: the second era's four (its months and news after 1900,
 /// and its whole run.bin), and, to set against the run to 1900, the hashes of
 /// its months up to 1900 and of its news up to 1900 without the marks.
-fn to_2050(start: &Start, dump_to: Option<&std::path::Path>) -> ([u64; 4], [u64; 3]) {
+fn to_2050(start: &Start, dump_to: Option<&std::path::Path>) -> ([u64; 4], [u64; 3], Series) {
     let r = run(start, true);
     let csv = series_csv(&r);
     let bin = run_bin(&r);
@@ -397,7 +400,52 @@ fn to_2050(start: &Start, dump_to: Option<&std::path::Path>) -> ([u64; 4], [u64;
     let late = [fnv1a(economy.as_bytes()), fnv1a(books.as_bytes()), fnv1a(era_news(&r, true).as_bytes()), fnv1a(&bin)];
     let (economy, books) = split_series(&era_rows(&csv, false));
     let early = [fnv1a(economy.as_bytes()), fnv1a(books.as_bytes()), news_unmarked(&r)];
-    (late, early)
+    (late, early, r.state.series)
+}
+
+/// Keep the two series already collected, without another copy or another
+/// simulation. The published series round to six significant digits. An
+/// earlier difference in the underlying numbers can be much smaller.
+fn first_difference(a: &Series, b: &Series) -> Option<String> {
+    if a.names != b.names || a.data.len() != b.data.len() {
+        return Some("Different monthly columns.".to_owned());
+    }
+    let mut first = None;
+    for (i, (xs, ys)) in a.data.iter().zip(&b.data).enumerate() {
+        if xs.len() != ys.len() {
+            return Some(format!("Different numbers of months for {} ({} and {}).", a.names[i], xs.len(), ys.len()));
+        }
+        let before = first.map_or(xs.len(), |(t, _)| t);
+        if let Some(t) = xs.iter().zip(ys).take(before).position(|(x, y)| x.to_bits() != y.to_bits()) {
+            first = Some((t, i));
+        }
+    }
+    first.map(|(t, i)| {
+        let (x, y) = (a.data[i][t], b.data[i][t]);
+        format!(
+            "First different monthly reading in {}-{:02}, {}. First {x:?} ({:#018x}), second {y:?} ({:#018x}).",
+            1750 + t / 12, 1 + t % 12, a.names[i], x.to_bits(), y.to_bits()
+        )
+    })
+}
+
+#[test]
+fn the_first_month_can_differ_before_the_printed_figures_do() {
+    let a = Series {
+        names: vec!["people".into(), "wage".into()],
+        data: vec![vec![42.0; 14], vec![1.0; 14]],
+        ..Series::default()
+    };
+    let mut b = a.clone();
+    assert_eq!(first_difference(&a, &b), None);
+    b.data[0][13] = 41.0;
+    b.data[1][12] = 1.0 + f64::EPSILON;
+    let diff = first_difference(&a, &b).unwrap();
+    assert!(diff.contains("1751-01, wage") && diff.contains("0x3ff0000000000001"), "{diff}");
+    b.data[0][12] = 40.0;
+    assert!(first_difference(&a, &b).unwrap().contains("1751-01, people"));
+    b.data[0].pop();
+    assert!(first_difference(&a, &b).unwrap().contains("numbers of months"));
 }
 
 /// Which of the seven differ, in words, by era.
@@ -489,10 +537,10 @@ fn check(start: &Start) {
     let dump_to = std::env::var("ISOSTATE_GOLDEN_DUMP").ok().map(std::path::PathBuf::from);
     // the run to 1900 and two runs to 2050 at once: each has its own state, so the two
     // runs to 2050 must agree to the last bit
-    let ((early, early_strict), (late, late_early), (again, again_early)) = std::thread::scope(|s| {
+    let ((early, early_strict), (late, late_early, one_series), (again, again_early, two_series)) = std::thread::scope(|s| {
         let a = s.spawn(|| first_era(start, dump_to.as_ref().map(|d| d.join(start.dump)).as_deref()));
         let b = s.spawn(|| to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050", start.dump))).as_deref()));
-        let c = s.spawn(|| to_2050(start, None));
+        let c = s.spawn(|| to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050-again", start.dump))).as_deref()));
         (
             a.join().expect("the run to 1900 finished"),
             b.join().expect("the first run to 2050 finished"),
@@ -501,18 +549,21 @@ fn check(start: &Start) {
     });
     let glue = |e: [u64; FIRST], l: [u64; 4]| -> Hashes { std::array::from_fn(|i| if i < FIRST { e[i] } else { l[i - FIRST] }) };
     let first = glue(early, late);
-    if (late, late_early) != (again, again_early) {
+    let difference = first_difference(&one_series, &two_series);
+    if (late, late_early) != (again, again_early) || difference.is_some() {
         let one = glue(late_early, late);
         let two = glue(again_early, again);
         panic!(
             "\n\nThe game's run is not repeatable: two runs of {what} to 2050, side by side in one process, \
-             disagree: {}.\n\
+             disagree. {}\n\
+             Differences in the stored series and records: {}.\n\
              first\n{}second\n{}\n\
              (The first era's three are here each run's months and news to 1900, hashed strictly, the news without \
              the chronicle's marks.)\n\
              This is a fault whatever the stored hashes say. Something in the run reads what is not the rules and the \
              island: a clock, a thread, an environment variable, a global, or the order of a hash map that is walked. \
              The date in run.bin is already set aside. Find it before taking any hash.\n",
+            difference.as_deref().unwrap_or("All unrounded monthly readings agree."),
             which(&one, &two),
             lines(&one),
             lines(&two)
