@@ -1575,6 +1575,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     crate::mines::note_month(st, P, &Y, &Lex, &rent_ex, &w); // mines: each working's books for the year
 
+    // The warmth bill needs the sale prices, before they move.
+    if crate::wants::watched(P) {
+        crate::wants::note_warmth(st, C, &q_hh, &share, fill);
+    }
     // engel: what households spent on each need, noted for the observer before prices move
     if P.engel.enabled {
         engel::note_month(st, C, &pc, &subcost, &q_hh, &share, fill);

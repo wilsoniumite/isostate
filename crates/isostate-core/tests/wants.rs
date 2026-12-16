@@ -219,6 +219,8 @@ fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought
         let mut last_money: Option<f64> = None;
         for (y, seen) in r.state.acct.years.iter().zip(&w.years) {
             assert_eq!(y.year, seen.year);
+            let heat = r.content.service_name.iter().position(|v| v == "warmth").unwrap();
+            assert!((y.need_households[heat] - seen.warmth_paid).abs() < 1e-10 * seen.warmth_paid.max(1.0));
             assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9,
                 "{} failed to close: {}, {}, {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
             assert!(y.house_repairs >= 0.0 && y.dwellings >= 0.0 && y.dwellings <= y.invest);
@@ -245,6 +247,16 @@ fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought
         assert!(get("wants_room_hh_1760") > 0.0);
         assert!(get("wants_food_1760") <= get("wants_food_asked_1760") * (1.0 + 1e-12));
         assert!(get("wants_food_asked_1760") < 1.7);
+        let floor = r.content.subsistence[r.content.service_name.iter().position(|v| v == "warmth").unwrap()];
+        let delivered = get("wants_warmth_1760");
+        assert!(delivered > 0.0 && delivered <= get("wants_warmth_asked_1760") * (1.0 + 1e-12));
+        assert!((get("wants_warmth_floor_ratio_1760") - delivered / floor).abs() < 1e-12);
+        assert!(get("wants_warmth_paid_1760") > 0.0);
+        for what in ["floor_ratio", "budget", "below"] {
+            let v = get(&format!("wants_warmth_{what}_1760"));
+            assert_eq!(v, get(&format!("wants_d_warmth_{what}_1760")));
+            if what != "floor_ratio" { assert!((0.0..=1.0).contains(&v)); }
+        }
         // households buy no stone to live in
         assert!(get("wants_stone_hh_1760") == 0.0, "households bought stone: {}", get("wants_stone_hh_1760"));
     }
@@ -323,6 +335,57 @@ fn brewing_at_home_does_not_supply_a_second_supper() {
         assert_eq!(a.st.merch_cash, b.st.merch_cash);
     }
     assert!(found, "the comparison needs some grain bought for brewing");
+}
+
+#[test]
+fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices() {
+    use isostate_core::ledger::{Buyer, Trade};
+    let mut p = params(1751, false);
+    p.wants.facts = true;
+    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    let c = &sim.content;
+    let wood = c.gi("timber");
+    let coal = c.gi("coal");
+    let heat = c.service_name.iter().position(|v| v == "warmth").unwrap();
+    let cold = sim.st.town_active.iter().position(|&a| a).unwrap();
+    // The first order is entirely coal. One town has none, with only
+    // timber to spare. Some timber is already needed for other purposes.
+    for t in 0..sim.st.T_max {
+        for &(g, v) in &c.servers[heat] {
+            sim.st.price[(t, g)] = if g == coal { 0.0001 * v } else { 0.3 * v };
+            sim.st.inv[(t, g)] = if g == wood || (g == coal && t != cold) { 1e7 * sim.st.pop[t] } else { 0.0 };
+        }
+    }
+    let month = |p: &Params| {
+        let mut st = sim.st.clone();
+        let ledger = econ::month_ledger(&mut st, c, p);
+        let got = ledger.got((Buyer::Households, Trade::Day)).unwrap().clone();
+        (st.wants.years.pop().unwrap(), got)
+    };
+    let (a, first) = month(&p);
+    p.fuel.ration = true;
+    let (b, primary) = month(&p);
+    p.fuel.fallback = true;
+    let (d, extra) = month(&p);
+    let close = |u: f64, v: f64| assert!((u - v).abs() <= 1e-10 * u.abs().max(v.abs()).max(1.0), "{u} != {v}");
+    assert!(primary[(cold, wood)] > 0.0 && extra[(cold, wood)] > primary[(cold, wood)]);
+    for (year, got) in [(&a, &first), (&b, &primary), (&d, &extra)] {
+        let (mut service, mut bill, mut short) = (0.0, 0.0, 0.0);
+        for t in 0..sim.st.T_max {
+            if !sim.st.town_active[t] { continue; }
+            let firewood = got[(t, wood)] - primary[(t, wood)];
+            let actual = got[(t, coal)] * c.props[(coal, heat)] + firewood * c.props[(wood, heat)];
+            service += actual;
+            bill += got[(t, coal)] * sim.st.price[(t, coal)] + firewood * sim.st.price[(t, wood)];
+            if actual < sim.st.pop[t] * c.subsistence[heat] { short += sim.st.pop[t]; }
+        }
+        close(year.warmth, service);
+        close(year.warmth_paid, bill);
+        close(year.warmth_below, short);
+        close(year.warmth_asked, a.warmth_asked);
+        assert!(year.warmth < year.warmth_asked);
+    }
+    assert!(d.warmth > b.warmth && d.warmth_paid > b.warmth_paid);
 }
 
 #[test]

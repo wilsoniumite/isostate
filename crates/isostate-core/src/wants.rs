@@ -200,6 +200,12 @@ pub struct WantsYear {
     pub food: f64,
     pub food_asked: f64,
     pub food_all: f64,
+    /// Household fuel and light in units of the warmth need, its original
+    /// order, the money actually paid, and person-months below its floor.
+    pub warmth: f64,
+    pub warmth_asked: f64,
+    pub warmth_paid: f64,
+    pub warmth_below: f64,
     /// Money the owners paid the builders.
     pub houses_paid: f64,
     /// The houses' value (m² standing at the price of a m² put up) and the
@@ -785,6 +791,39 @@ pub struct Seen<'a> {
     pub w: &'a [f64],
 }
 
+/// Households alone, at the sale prices. Timber taken for shelter or
+/// wares does not warm the house. Use the credit for household fuel and
+/// light, which can differ from a works' heat value. Under fallback the
+/// settled share includes extra fuel only where the first fill is one.
+pub(crate) fn note_warmth(st: &mut State, C: &Content, q: &Mat, share: &Mat, fill: &Mat) {
+    let Some(s) = C.service_name.iter().position(|v| v == "warmth") else { return };
+    let (mut asked, mut got, mut paid, mut below) = (0.0, 0.0, 0.0, 0.0);
+    for t in 0..st.T_max {
+        let n = st.pop[t];
+        if !st.town_active[t] || !(n > 0.0) {
+            continue;
+        }
+        let order = q[(t, s)] * n;
+        let mut delivered = 0.0;
+        for &(g, credit) in &C.servers[s] {
+            let amount = order * share[(t, g * C.S + s)] * fill[(t, g)];
+            delivered += amount;
+            paid += amount / credit * st.price[(t, g)];
+        }
+        asked += order;
+        got += delivered;
+        // A complete order at the floor can round a few ulps short.
+        if delivered < C.subsistence[s] * n * (1.0 - 1e-12) {
+            below += n;
+        }
+    }
+    let y = year_mut(st, st.T_max);
+    y.warmth_asked += asked;
+    y.warmth += got;
+    y.warmth_paid += paid;
+    y.warmth_below += below;
+}
+
 /// What a line of the ledger got of good `g`, summed over its rows (its
 /// columns of `g` found first, so a wide line costs a column, not a sweep).
 fn got_of(l: &crate::ledger::Line, g: usize) -> f64 {
@@ -983,6 +1022,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     let y0 = ys.first().unwrap().year;
     let y1 = ys.iter().rev().find(|y| y.months >= 12.0).map_or(y0, |y| y.year);
     let room = !st.wants.rent.is_empty();
+    let floor = r.content.service_name.iter().position(|v| v == "warmth").map(|s| r.content.subsistence[s]);
     for yr in fact_years(y0, y1) {
         let Some(y) = ys.iter().find(|y| y.year == yr) else { continue };
         // a head a year: summed over the months, over the heads summed over the months, times 12
@@ -996,6 +1036,16 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         out.push((format!("wants_food_{yr}"), Kind::Real, ratio(y.food, y.pop)));
         out.push((format!("wants_food_asked_{yr}"), Kind::Real, ratio(y.food_asked, y.pop)));
         out.push((format!("wants_food_all_{yr}"), Kind::Real, ratio(y.food_all, y.pop)));
+        if let Some(f) = floor {
+            out.push((format!("wants_warmth_asked_{yr}"), Kind::Real, ratio(y.warmth_asked, y.pop)));
+            out.push((format!("wants_warmth_{yr}"), Kind::Real, ratio(y.warmth, y.pop)));
+            out.push((format!("wants_warmth_paid_{yr}"), Kind::Real, ratio(y.warmth_paid, y.pop)));
+            out.push((format!("wants_warmth_budget_{yr}"), Kind::Share, ratio(y.warmth_paid, y.budget_hh)));
+            if f > 0.0 {
+                out.push((format!("wants_warmth_floor_ratio_{yr}"), Kind::Ratio, ratio(y.warmth, y.pop * f)));
+                out.push((format!("wants_warmth_below_{yr}"), Kind::Share, ratio(y.warmth_below, y.pop)));
+            }
+        }
         out.push((format!("wants_baskets_{yr}"), Kind::Real, ratio(y.baskets, y.pop)));
         out.push((format!("wants_building_made_{yr}"), Kind::Real, a_head_year(y.building_made)));
         // Match the trace's land-to-market component of the whole carting
@@ -1060,6 +1110,11 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         out.push((format!("wants_d_stone_{yr}"), Kind::Real, a_head_year(y.stone_made)));
         out.push((format!("wants_d_material_{yr}"), Kind::Real, a_head_year(y.material_t)));
         out.push((format!("wants_d_food_{yr}"), Kind::Real, ratio(y.food, y.pop)));
+        if let Some(f) = floor.filter(|&f| f > 0.0) {
+            out.push((format!("wants_d_warmth_floor_ratio_{yr}"), Kind::Ratio, ratio(y.warmth, y.pop * f)));
+            out.push((format!("wants_d_warmth_below_{yr}"), Kind::Share, ratio(y.warmth_below, y.pop)));
+            out.push((format!("wants_d_warmth_budget_{yr}"), Kind::Share, ratio(y.warmth_paid, y.budget_hh)));
+        }
         out.push((format!("wants_d_building_{yr}"), Kind::Real, a_head_year(y.building_made)));
         if room {
             out.push((format!("wants_d_room_{yr}"), Kind::Real, ratio(y.room_hh, y.pop)));
