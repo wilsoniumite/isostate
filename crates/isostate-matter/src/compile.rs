@@ -27,7 +27,7 @@ use crate::{history, kinds, worlds};
 // Shared with the small core program that measures the provisional world's sales.
 mod fingerprint;
 mod trade;
-pub use trade::Trade;
+pub use trade::{Separation, Trade};
 
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
 pub const HOURS_A_MONTH: f64 = 208.0;
@@ -1453,7 +1453,15 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     if !trades.is_empty() && (!arm.methods || !arm.land || arm.prices == Prices::Today) {
         return Err("a new trade needs the whole world and prices from the cards".into());
     }
+    let mut renamed = BTreeMap::new();
     for t in &trades {
+        if let Some(s) = &t.separate_from {
+            if !hand.keep_folded && !hand.fold_good.contains(&t.good)
+                && renamed.insert(&s.good, &s.label).is_some_and(|label| label != &s.label)
+            {
+                return Err(format!("separate_from: conflicting names for the remaining {}", s.good));
+            }
+        }
         t.add(mx, &mut game, &mut hand)?;
     }
     let opening = sales.map(toml::from_str::<Opening>).transpose().map_err(|e| format!("opening sales: {e}"))?;
@@ -1654,6 +1662,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let _ = writeln!(ct, "\n[meta]\ngoods = [");
     for g in &game.goods {
         let mut keys = vec![format!("name = \"{}\"", g.name)];
+        if let Some(label) = renamed.get(&g.name) {
+            keys.push(format!("label = {label:?}"));
+        }
         if let Some(t) = g.unit_t {
             keys.push(format!("weight = {}", fmt(sig(t / 0.0181, 2))));
         }
@@ -1737,6 +1748,8 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                     return Err(format!("trade {} needs a complete bill without its own output", t.good));
                 }
                 let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = true\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, fmt(gm.k0));
+            } else if base.methods.iter().any(|m| m.name == c.method && m.output != c.output) {
+                let _ = writeln!(ct, "output = {:?}", c.output);
             }
             if let Some(k) = &c.capital {
                 let _ = writeln!(ct, "capital = {}", table(k));

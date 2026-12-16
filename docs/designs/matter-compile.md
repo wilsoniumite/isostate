@@ -1129,6 +1129,48 @@ usual prices. The opening quote explains the very different first
 orders. It does little to explain how much stays on the shelves.
 Keep this comparison separate from the thirty-good world.
 
+### Cast and wrought iron
+
+Add `--trades crates/isostate-matter/data/trades/bar_iron.toml` to
+the two compile commands in the firebrick trial. Make another world
+with the same three trades and `--fold bar_iron`. Measure sales
+afresh in both. Each now has 33 goods. The finery has a place in
+both lists of works, even in the comparison where no buyer asks
+for its bars.
+
+The old `iron` market accepts cast and wrought iron alike. To take
+one of them out, `separate_from` names the market it is leaving and
+gives the remaining good a label. The product leaving must be a
+second name on that card, sold by the same weight. The bloomery
+now makes wrought iron straight from ore. The finery makes it
+from pig. The blast furnaces still sell cast iron. At the estimated
+size of a forge the finery can turn out 2,339 loads of 18.1 kg
+a month.
+
+Smiths, millwrights, engine builders and crucible steelmakers buy
+bars. So do the builders of the furnaces themselves. Reuniting
+the irons recovers the former quantities on every old works bill,
+including the iron to build it. A rail works that does its own
+refining still takes pig. So does the Bessemer converter.
+
+| First quote per load | Together | Apart |
+|---|---:|---:|
+| Cast iron | 0.1110 | 0.2497 |
+| Wrought iron | 0.1110 | 0.1117 |
+| Tools | 0.2448 | 0.2451 |
+| Rails | 0.1639 | 0.3420 |
+| Steel | 0.1103 | 0.2468 |
+
+A smith can still buy from a bloomery. A buyer who needs cast
+iron has lost the cheap offer. Take care with the figures. The
+core's founding plan, purchases by name and the history of the
+iron trade still follow `iron`. On the separate islands the
+bloomery no longer counts towards that output. The first forge
+itself needs some bars to build, and the opening allowance comes
+from actual sales on the provisional islands. Check the first
+years of production before reading a high price as a shortage
+of ore.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
