@@ -1100,6 +1100,58 @@ the finished brick pays for the kiln's work as well. The base
 price of gas rises from 0.002769 to 0.002980, that of coke from
 0.01129 to 0.01153.
 
+### Two trades from the quarry
+
+Keep coke and firebrick. Add these arguments to both compiles
+and measure opening sales afresh in each world. For the comparison
+also add `--fold crushed_limestone --fold calcium_carbonate` to both
+compiles. The two makers are still known, but their customers do
+the work themselves.
+
+```
+--trades crates/isostate-matter/data/trades/crushed_limestone.toml
+--trades crates/isostate-matter/data/trades/calcium_carbonate.toml
+```
+
+A load weighs 39.9 kg, the same as stone. The crusher takes the
+row called rich. The cap on valuable minerals gives it exactly the
+quarry's typical composition of 90% calcite, 6% dolomite and 4%
+quartz. The island still has one stone market for limestone,
+dolomite and silica sand. Hand sorting yields 0.45 kg of calcite
+per kg crushed, purification 0.98 kg of carbonate per kg of calcite.
+Three blast furnaces, the lime kiln, cement works and carbonate
+works buy crushed stone. The glasshouses and soda works buy the
+purified compound. No plant bill changes.
+
+Both worlds have 34 goods. With six families on the eight gate
+areas, both suppliers produced on every traded island by 1900.
+On landfall 5 both started in 1753. On landfall 39 the carbonate
+works stopped for 34 years and resumed in 1790.
+
+The table gives median output per resident in 1900 to the nearest
+kilogram.
+
+| Start | Where made | Crushed limestone | Calcium carbonate | Soap and chemicals | Glass |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Settled | Separate works | 1,412 | 229 | 393 | 333 |
+| Settled | Inside the buyer | 0 | 0 | 1,983 | 700 |
+| Landfall | Separate works | 2,626 | 567 | 1,111 | 395 |
+| Landfall | Inside the buyer | 0 | 0 | 2,717 | 515 |
+
+With separate works, glass per resident was lower in all 16
+comparisons, soap and chemicals in 15 and the real wage in 14.
+The soap and chemicals total counts
+16.3 kg loads for every use. In 1900 over 99.9% came from the
+Leblanc and Solvay works in every run. With separate works on
+area 7, households, landlords and families bought 93% of that
+trade settled and 94% on landfall. Bulk soda itself serves as
+household wares.
+
+Scale and skill still reduce material inputs. In those two runs
+the Solvay works used 8.52 and 8.26 kg of calcium carbonate per
+load of soda against 15.39 kg in the recipe. Keep the two sales
+as a comparison while those quantities are in question.
+
 ### A price for something nobody can yet make
 
 The game starts some goods at the highest price the market allows.

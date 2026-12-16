@@ -1,0 +1,16 @@
+# The quarry sells stone. Its typical limestone and the rich row chosen
+# by the cost recursion both have 90% calcite, 6% dolomite and 4% quartz.
+# deposits.rs caps the valuable fraction of both grades at nine tenths.
+# The two rows still have distinct keys. Only this one feeds the calcite
+# used by the furnaces, lime kilns and chemical works. The stone market
+# itself pools grades and deposits. Use stone's load and storage loss.
+[[trade]]
+good = "crushed_limestone"
+label = "Crushed limestone"
+color = "#afa16a"
+decay = 0.002
+kg = 39.9
+method = "limestone_crusher"
+works = "Limestone crusher"
+group = "building"
+row = "crush limestone ore, rich"
