@@ -10,7 +10,9 @@
 //! Append --warmup FILE.csv to play the pooled estimate through the warm-up.
 //! This diagnostic never supplies a number to the measurement.
 
-#[path = "opening_sales/fingerprint.rs"]
+// Use the compiler's exact definition of a matching world without building
+// the whole compiler into the game or its diagnostics.
+#[path = "../../isostate-matter/src/compile/fingerprint.rs"]
 mod fingerprint;
 #[path = "opening_sales/warmup.rs"]
 mod warmup;

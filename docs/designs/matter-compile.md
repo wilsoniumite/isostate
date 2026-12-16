@@ -514,6 +514,33 @@ of finished china, with no second allowance for shaping it. A wall buys
 sheet glass and still takes work to fit the panes. When the material
 itself has a market, the two stages can be sold separately.
 
+### Prices and opening stocks, 16 December 2026
+
+The physical card still describes a new works of size K0. A base price
+sets the terms on which a town buys a good long after the works has grown.
+The cost recursion now uses the large-works limit of `econ::unit_factors`
+at the method's initial skill. This drops the extra labour, materials and
+heat of a small works. The wage, margin and charge for plant stay. Care
+homes use their stated labour at every scale. The comparison at K0 keeps
+this correction too. A delivered `import_price` in the hand file can price
+a good independently of its domestic card. The present island has no such
+seller of oil. It can turn coal into oil and its ports bring knowledge.
+
+The compiler takes one measurement from the core, made on this very
+world before warm-up. Measure the first month's orders with the shelves
+empty. Start that month again with each town supplied for its orders and
+read actual sales. If supplying an input causes a new order that exhausts
+stock, restore the start and increase that town's stock of that good.
+Fail if four such retries still leave a shortage. Goods unavailable at
+the start and goods the town cannot store get no stock. Average the
+sales per resident with equal weight for each area and each start.
+At the two-month target the core opens with twice that amount on the
+shelves and once that amount as the estimated monthly outflow.
+
+The [world page](../worlds/matter.md#the-files) gives the commands.
+The table can be measured again from the finished world. The probe
+clears the inherited stocks before it does anything with them.
+
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"

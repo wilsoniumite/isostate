@@ -493,6 +493,68 @@ fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
     }
 }
 
+fn opening() -> String {
+    read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/opening.toml")).replace("\r\n", "\n")
+}
+
+fn measured_world(sales: &str) -> Result<compile::Written, String> {
+    let t = texts();
+    compile::compile_with_opening(matter(), &t.content, &t.tasks, &t.hand, &Arm::default(), &t.commit, Some(sales))
+}
+
+#[test]
+fn incomplete_invalid_or_stale_sales_are_never_silently_inherited() {
+    let table = opening();
+    let bad = |text: &str, message: &str| {
+        let err = measured_world(text).err().unwrap();
+        assert!(err.contains(message), "{err}");
+    };
+    bad(table.rsplit_once("[[sale]]").unwrap().0, "missing good");
+    bad(&format!("{table}\n[[sale]]\ngood = \"grain\"\nper_head = 0.0\ntarget_months = 2.0"), "duplicate good");
+    bad(&table.replacen("good = \"grain\"", "good = \"unlisted\"", 1), "unknown good");
+    for v in ["nan", "inf", "-1.0"] {
+        bad(&table.replacen("target_months = 2.0", &format!("target_months = {v}"), 1), "invalid rate or target");
+    }
+    let rate = table.lines().find(|line| line.starts_with("per_head = ")).unwrap();
+    for v in ["nan", "inf", "-1.0", "1.79e308"] {
+        bad(&table.replacen(rate, &format!("per_head = {v}"), 1), "invalid rate or target");
+    }
+    bad(&table.replacen("fingerprint = \"", "fingerprint = \"stale-", 1), "stale table");
+}
+
+#[test]
+#[ignore = "the recorded sales must match the full world, checked with the generated files"]
+fn opening_inventory_is_the_target_number_of_months_once() {
+    let table = opening();
+    let rates: toml::Value = toml::from_str(&table).unwrap();
+    let world = measured_world(&table).unwrap();
+    let content = &world.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+    let v: toml::Value = toml::from_str(content).unwrap();
+    let goods = v["meta"]["goods"].as_array().unwrap();
+    for r in rates["sale"].as_array().unwrap() {
+        let k = r["good"].as_str().unwrap();
+        let g = goods.iter().find(|g| g["name"].as_str() == Some(k)).unwrap();
+        let stock = g["stock0"].as_float().unwrap();
+        let sales = r["per_head"].as_float().unwrap();
+        let months = r["target_months"].as_float().unwrap();
+        assert!((2.0 * stock - sales * months).abs() <= 1e-11 * sales, "{k}");
+        if matches!(k, "care" | "electricity" | "oil" | "steel") {
+            assert_eq!(stock, 0.0, "{k}");
+        }
+        if k == "grain" {
+            assert!(sales > 0.0);
+            assert_eq!(stock, sales);
+        }
+    }
+    // The fingerprint excludes stock itself, so a change of target needs no simulation here.
+    let one = table.replacen("target_months = 2.0", "target_months = 1.0", 1);
+    let shifted = measured_world(&one).unwrap();
+    let changed = &shifted.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+    let v1: toml::Value = toml::from_str(changed).unwrap();
+    let grain = |v: &toml::Value| v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some("grain")).unwrap()["stock0"].as_float().unwrap();
+    assert!((2.0 * grain(&v1) - grain(&v)).abs() < 1e-11);
+}
+
 /// The world in data/worlds/matter/ is what the compile writes now. Not in the gate: a core piece that changes
 /// data/content.toml or data/tasks.toml would fail here, in a crate its builder never opened, and every content
 /// mend of matter's data would leave the gate's fast path. Run it with `--ignored` before landing a piece that
@@ -501,7 +563,7 @@ fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
 #[ignore = "the world is recompiled in batches by whoever measures it; run with --ignored before such a landing"]
 fn the_world_is_what_the_compile_writes_now() {
     let dir = root().join("data").join("worlds").join("matter");
-    let w = world(&Arm::default());
+    let w = measured_world(&opening()).unwrap();
     for (name, text) in &w.files {
         let p = dir.join(name);
         let on_disk = std::fs::read_to_string(&p).unwrap_or_default().replace("\r\n", "\n");

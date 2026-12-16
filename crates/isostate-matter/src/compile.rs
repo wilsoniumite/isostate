@@ -24,6 +24,9 @@ use crate::solve::{self, Joint};
 use crate::tasks::{self, RowSplit};
 use crate::{history, kinds, worlds};
 
+// Shared with the small core program that measures the provisional world's sales.
+mod fingerprint;
+
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
 pub const HOURS_A_MONTH: f64 = 208.0;
 
@@ -1369,13 +1372,62 @@ fn shares_text(s: &[f64; 5]) -> String {
     format!("[{}]", s.iter().map(|x| format!("{x:.4}")).collect::<Vec<_>>().join(", "))
 }
 
-/// Compile the world (see the module's head). `tasks_commit` names the commit `data/tasks.toml` was last
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opening {
+    fingerprint: String,
+    sale: Vec<Sale>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sale {
+    good: String,
+    per_head: f64,
+    target_months: f64,
+}
+
+impl Opening {
+    fn stocks(&self, game: &Game) -> Result<BTreeMap<String, f64>, String> {
+        let mut stocks = BTreeMap::new();
+        for s in &self.sale {
+            if game.good(&s.good).is_none() {
+                return Err(format!("opening sales: unknown good {}", s.good));
+            }
+            // sim::init_state sets inventory to twice stock0 per resident. For a two-month
+            // target, stock0 is one month's sales. A good that cannot be kept has target zero.
+            let stock = s.per_head * s.target_months / 2.0;
+            if !stock.is_finite() || s.per_head < 0.0 || s.target_months < 0.0 {
+                return Err(format!("opening sales: invalid rate or target for {}", s.good));
+            }
+            if stocks.insert(s.good.clone(), stock).is_some() {
+                return Err(format!("opening sales: duplicate good {}", s.good));
+            }
+        }
+        for g in &game.goods {
+            if !stocks.contains_key(&g.name) {
+                return Err(format!("opening sales: missing good {}", g.name));
+            }
+        }
+        Ok(stocks)
+    }
+}
+
+/// Compile the provisional world. `tasks_commit` names the commit `data/tasks.toml` was last
 /// changed in, for the comment above the uses copied from it.
 pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &Arm, tasks_commit: &str) -> Result<Written, String> {
+    compile_with_opening(mx, content, tasks, hand_text, arm, tasks_commit, None)
+}
+
+/// Compile with the measured opening of this exact world. Omitting the table keeps the
+/// game's opening stocks for comparison and for producing a new measurement.
+pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &Arm, tasks_commit: &str, sales: Option<&str>) -> Result<Written, String> {
     // the same bytes whatever line endings the checkout gave the texts
     let (content, tasks, hand_text) = (&content.replace("\r\n", "\n"), &tasks.replace("\r\n", "\n"), &hand_text.replace("\r\n", "\n"));
     let hand = read_hand(hand_text)?;
     let game = read_game(content)?;
+    let opening = sales.map(toml::from_str::<Opening>).transpose().map_err(|e| format!("opening sales: {e}"))?;
+    let stocks = opening.as_ref().map(|o| o.stocks(&game)).transpose()?;
     let (map, map_notes) = build_map(mx, &game, &hand)?;
     let cache = std::cell::RefCell::new(BTreeMap::new());
     let ch = &hand.chosen;
@@ -1542,6 +1594,11 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     if arm.prices == Prices::Compiled {
         let _ = writeln!(ct, "# Base prices use established works at A0 without the size premium. The physical cards still use K0.");
     }
+    if let Some(o) = &opening {
+        let _ = writeln!(ct, "# Opening stocks from this world's sales on both starts ({}). The core opens with twice stock0 per head.", o.fingerprint);
+    } else {
+        let _ = writeln!(ct, "# Opening stocks inherited from the game. Use --opening game for this comparison.");
+    }
     let _ = writeln!(ct, "\n[meta]\ngoods = [");
     for g in &game.goods {
         let mut keys = vec![format!("name = \"{}\"", g.name)];
@@ -1550,6 +1607,9 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
         }
         let price = if arm.prices == Prices::Today { g.price } else { p_world[&g.name] };
         keys.push(format!("price = {}", fmt(price)));
+        if let Some(values) = &stocks {
+            keys.push(format!("stock0 = {:.12e}", values[&g.name]));
+        }
         let why = if arm.prices == Prices::Today { "price today's, by name (hand)".into() } else { format!("price by the cards' recursion ({})", by_world.get(&g.name).map(|s| s.as_str()).unwrap_or("-")) };
         let wt = if g.unit_t.is_some() { "weight its unit_t over grain's" } else { "weight today's (hand: no mass)" };
         let _ = writeln!(ct, "  {{ {} }},  # {why}; {wt}", keys.join(", "));
@@ -1747,6 +1807,13 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     }
     let _ = writeln!(pt, "\n[tree]\n# the overlay: each of today's goods, sectors and methods, by name\nworld = \"data/worlds/matter/content.toml\"");
     let _ = writeln!(pt, "\n[tasks]\n# one kind for each method, with matter's split by class\nfile = \"data/worlds/matter/tasks.toml\"");
+
+    if let Some(o) = &opening {
+        let found = fingerprint::fingerprint(content, tasks, &ct, &tt, &pt)?;
+        if o.fingerprint != found {
+            return Err(format!("opening sales: stale table for {} (world {found}). Compile with --opening game and measure it with the core's opening_sales example", o.fingerprint));
+        }
+    }
 
     // ---------------------------------------------------------------- the gap table
     let gap = gap_table(mx, &game, &world, &cards, &land, &kept, arm, (&p_world, &p_game), (&h_world, &h_game), (&by_world, &by_game), &map_notes, &weights, &mass, est_share);
