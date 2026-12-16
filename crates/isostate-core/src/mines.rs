@@ -38,7 +38,8 @@
 //!   off and leaves it standing; it is abandoned when it has stood idle for
 //!   `idle_years`, and its neighbours take over what they can reach. A town
 //!   goes round a pit head at work, and works may fill the cell beside it
-//!   without ending it; an idle one is lost to a town that wants its cell.
+//!   without ending it. An idle one is lost to a town that wants its cell
+//!   unless `mines.tenure` lets it keep the site until the usual idle review.
 //! - E. it goes deeper. Each unit raised from a cell lowers the richness the
 //!   hands meet there, `f / (1 + dug / (reserve * f))`, so the near deposits
 //!   are worked first and the workings move on as they tire.
@@ -111,6 +112,10 @@ pub struct MineParams {
     /// written out while off, so that the game's parameters read as they did.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub glut: bool,
+    /// D. When towns grow or find a new centre, a working with deposit
+    /// keeps its pit head until the review would give it up for idleness.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub tenure: bool,
 }
 
 impl crate::params::Rule for MineParams {
@@ -138,6 +143,7 @@ impl Default for MineParams {
             reserve: 2.0e7,
             hands_per_cell: 8000.0,
             glut: false,
+            tenure: false,
         }
     }
 }
@@ -147,6 +153,16 @@ impl MineParams {
     pub fn game() -> MineParams {
         MineParams { enabled: true, ..MineParams::default() }
     }
+
+    fn idle_too_long(&self, idle: u8) -> bool {
+        idle as u32 >= self.idle_years.max(1)
+    }
+}
+
+/// Count the year just ended, both when a town looks for land and at the
+/// review of the workings that follows it.
+fn idle_after(idle: u8, hands: f64) -> u8 {
+    if hands < 1.0 { idle.saturating_add(1) } else { 0 }
 }
 
 /// A sector that works a deposit: one whose card in the content says `digs`
@@ -477,8 +493,8 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         for h in 0..N {
             if open[h] {
                 let k = r * N + h;
-                st.mine_idle[k] = if st.mine_hands[(r, h)] < 1.0 { st.mine_idle[k].saturating_add(1) } else { 0 };
-                if st.catch[h] < 0 || st.urban[h] || st.mine_idle[k] as u32 >= m.idle_years.max(1) {
+                st.mine_idle[k] = idle_after(st.mine_idle[k], st.mine_hands[(r, h)]);
+                if st.catch[h] < 0 || st.urban[h] || m.idle_too_long(st.mine_idle[k]) {
                     (open[h], shut[h]) = (false, true);
                 }
             }
@@ -670,22 +686,26 @@ pub fn add_royalties(st: &State, P: &Params, rent: &mut [f64]) {
 /// pits, which were a slice of every cell and lost a slice. A working is one
 /// place with the lease of a dozen cells behind it, and a town that took the
 /// pit head's cell would end all of it; so the town goes round, as it went
-/// round the mines. A working that stands idle is no obstacle: the town takes
-/// the cell and the working is given up (`review`).
+/// round the mines. Normally an idle working is lost to a town that wants
+/// its cell. With tenure the town waits for the working's own idle review.
 pub fn blocks_town(st: &State, P: &Params, c: usize) -> bool {
-    P.mines.enabled && (0..st.mine_sectors.len()).any(|r| at_work(st, r, c))
+    P.mines.enabled && (0..st.mine_sectors.len()).any(|r| keeps_site(st, &P.mines, r, c))
 }
 
-/// Whether the working of row r on cell c has a hand or more: on the books of
-/// the year now running if it has any months, or else on last year's; and a
-/// working being sunk is at work.
-fn at_work(st: &State, r: usize, c: usize) -> bool {
-    let opened = st.mine_opened[r * st.N + c];
+fn keeps_site(st: &State, m: &MineParams, r: usize, c: usize) -> bool {
+    let k = r * st.N + c;
+    let opened = st.mine_opened[k];
     if opened == 0 {
         return false;
     }
     let hands = if st.mine_months > 0 { st.mine_acc[(r, c)] / st.mine_months as f64 } else { st.mine_hands[(r, c)] };
-    hands >= 1.0 || opened as i64 == st.mine_year
+    if !m.tenure {
+        return hands >= 1.0 || opened as i64 == st.mine_year;
+    }
+    // At year's end the town chooses before close_books. Between reviews
+    // with no new months the last year's hands have already been counted.
+    let idle = if st.mine_months > 0 { idle_after(st.mine_idle[k], hands) } else { st.mine_idle[k] };
+    st.catch[c] >= 0 && st.mine_rich[(r, c)] > 0.0 && !m.idle_too_long(idle)
 }
 
 // ---------------------------------------------------------------- the month (econ::step_month)

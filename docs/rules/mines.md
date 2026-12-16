@@ -104,21 +104,56 @@ abandoned when it has stood idle (under one hand on a year's average) for
 `idle_years` (10); its cells are then free, and a neighbour that can reach
 them takes them over.
 
-Nothing else ends a working that has hands. **A town goes round a pit head
-at work**: under the port a town kept off a cell that was mostly iron mine
-or colliery and built freely over quarries and clay pits, which were a slice
-of every cell and lost a slice; a working is one place with the lease of a
-dozen cells behind it, so the port's rule for mines is kept for all four
-(`mines::blocks_town`). An idle working is no obstacle: the town takes the
-cell and the working is given up, as is one on the cell a new town is
-founded on. **Works may fill the cell beside it**: the pit head was there
-first, the works came for the coal, and its surface is what room they leave
-it. (The first build gave a working up when works filled six tenths of its
-cell or a closed works left it derelict. See "What the review found".)
+**A town goes round a pit head at work.** Under the port a town kept off
+a cell that was mostly iron mine or colliery and built freely over
+quarries and clay pits, which were a slice of every cell and lost a slice.
+A working is one place with the lease of a dozen cells behind it, so the
+port's rule for mines is kept for all four (`mines::blocks_town`). Under
+the game's rules a town may take an idle working's cell. The centre of a
+new town can displace even a busy pit. **Works may fill the cell beside
+it.** The pit head was there first, the works came for the coal, and its
+surface is what room they leave it. (The first build gave a working up
+when works filled six tenths of its cell or a closed works left it
+derelict. See "What the review found".)
 
 A working raises from its first month. The sinkers are the price of opening
 it, not a wait: the year of sinking and the first year of raising are the
 same year.
+
+**Tenure during a slump** (`mines.tenure`, off). A pit that has paid for
+its shaft can still lose it in a single quiet year. The town chooses its
+ground before the workings are reviewed. At less than one hand the pit
+head no longer stands in the town's way. If the town builds there the
+whole lease goes, even when the pit has been raising ore.
+
+On landfall 4, in the trial where the furnaces bought their firebrick,
+Oakham's iron mine on square 271 opened in 1834. In 1929 it
+employed 0.63 hands on average and raised 7,246 units of ore a month.
+Oakham took the square that December. The town used up its stocks in
+1930 and made no iron in 1931. Repeating that one decision from the
+same December, with the town kept off that square for one review, the
+mine employed 18.86 hands in 1930 and raised 79,545 units a month.
+Oakham made 62,050 units of iron a month in 1931. This was an
+intervention at one pit. Turning on tenure for the whole island from
+the start can change where even the first new towns grow.
+
+With tenure, the town waits as long as the ordinary review would keep
+the working. The town reads the idle count including the year just
+ended. At ten idle years running it may take the site that December.
+A year averaging at least one hand breaks the run. Only the review
+writes the count. The test applies to each pit head with a market and
+a positive deposit, including a working with no hands this year.
+Wear makes a deposit poorer by degrees. There is no new minimum
+grade. A deposit [taken away by hand](#deposits-laid-down-or-taken-away-by-hand)
+loses the protection once the review records its richness as zero.
+
+Only the pit head is protected. A town can still grow over the deposit
+beside it. A new market can form around the pit's work, but the
+automatic choice of a centre skips the pit head too. A town ordered
+by hand still goes where it was put. The rules for rent, royalties,
+sinking and hiring stay the same. A pit that never works again may keep a
+valuable building site for several years. The trial asks what that
+costs alongside the cost of sinking a replacement.
 
 **E. Depth.** Everything raised from a cell is counted against it, and the
 richness the hands meet falls as they go deeper: `f / (1 + dug / (reserve *
@@ -204,6 +239,7 @@ these.
 | `year_room` | 0.15 | new workings a year, as a share of the town's monthly trade in the good; 0 for no limit |
 | `reserve` | 20,000,000 | output, per unit of richness, at which a cell's richness has halved; 0 and a deposit never tires |
 | `hands_per_cell` | 8,000 | hands that fill a cell with pit heads, yards and spoil |
+| `tenure` | false | a town leaves a working its pit head until the usual idle review |
 
 Two settings went in stage 5 of the pass over the rules
 (`docs/designs/rules-pass.md`, section 4.5). `payback` (4) was the years in
