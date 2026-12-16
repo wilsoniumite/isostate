@@ -189,6 +189,14 @@ impl MarketNews {
             .is_none_or(|m| m.public[cell])
     }
 
+    /// A deposit laid by hand is known even on ground with no natural seam.
+    /// It tells surveyors nothing about other squares of the same rock.
+    pub(crate) fn laid(&mut self, row: usize, cell: usize) {
+        if let Some(m) = self.surveys.minerals.iter_mut().find(|m| m.sector_row == row) {
+            m.public[cell] = true;
+        }
+    }
+
     fn evidence(&self, i: usize) -> Log {
         let mut total = self.surveys.local[i];
         for j in 0..self.towns {

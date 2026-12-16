@@ -12,6 +12,8 @@ Every active market sends the opening prices of its goods, the skills its people
 
 Only after selection does the probe see the physical deposit. A square with a positive economic field and a workable node within 150 m proves that mineral. The original economic grade is then public for the whole square, and the next annual review may lease it. A square with either mineral found is one hit. A miss remains in the tally. Existing leases and surface shows are public at the opening. The rule clears remembered promises for unopened coal and ore heads. Other minerals are unaffected. Where the map or mines have no such sectors, price reports and teaching still work.
 
+A sandbox player who lays coal or iron ore by hand makes just that mineral public on the squares changed. It can be worked at the next review even where the original ground held none. A stroke adds no survey to the log and tells prospectors nothing about similar rock elsewhere.
+
 ## Evidence and limits
 
 In the five settled Matter worlds in the 1750–1779 comparison, the mean age of quotes weighted by the value shipped was one month by post and 1.99 months by quarterly carrier. The share shipped without a positive current price gap after carriage was 9.35% and 17.21% respectively. The old rule gives merchants the current price. The price-gap check measures the exposure of orders sent on old news. It does not measure resale losses.
