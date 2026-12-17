@@ -146,13 +146,13 @@ fn a_bent_schedule_adds_and_inverts() {
     close(share_at(flat, worth(flat, 0.65)), 0.65, 1e-9, "share_at past the flat piece");
 }
 
-/// The game's table of years abroad, data/abroad_history.toml at the root, read at test time (never with
+/// The table of years abroad, the crate's data/abroad_history.toml (the game's until 17 December 2026), read at test time (never with
 /// `include_str!`: an exception to matter's rule of reading only its own copy, made by the pit-machines
 /// piece, so that each rung's year is history's as the game writes it).
 fn game_years() -> toml::Table {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("data").join("abroad_history.toml");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join("abroad_history.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let t: toml::Table = toml::from_str(&text).expect("the game's data/abroad_history.toml");
+    let t: toml::Table = toml::from_str(&text).expect("its data/abroad_history.toml (the game's until 17 December 2026)");
     t["idea"].as_table().expect("[idea]").clone()
 }
 
