@@ -4,7 +4,7 @@ An economy that builds itself, on a region of a small planet, from 1750 to 2050.
 
 Nothing on the map is placed by hand. Households, shops, merchants and mine owners act on the prices they can see. The farms, towns, works, roads and railways come out of what they choose. The game is for watching it happen, looking inside, and asking of anything you see: why is that there?
 
-![A market town in the new game, with its lanes, fields, outlying villages and woods](docs/shots/town.jpg)
+![Bramham in the summer of 1900: a market town round its church, a railway winding through it, villages, works in their yards, fields and woods](docs/shots/town.jpg)
 
 The name is von Thünen's. *Der isolierte Staat* (1826) is where the rings of land use around a market town were first worked out. Here they form by themselves, and bend around rivers, roads and rails.
 
@@ -33,7 +33,7 @@ The first build takes some minutes, and a new planet takes about two more the fi
 - Click a town, a works or a field to look into it. **M** lays a view over the map: prices, traffic, deposits and more.
 - **H** shows every key. **N** takes a note with a picture.
 
-![What the roads and rivers carry](docs/shots/traffic.jpg)
+![The same district as the Traffic view shows it: railways in black, carts in brown, boats in blue, each as wide as what it carries](docs/shots/traffic.jpg)
 
 ## Inside
 
