@@ -315,9 +315,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     }
     groups.push(g);
 
-    if P.engel.preview_meals {
-        groups.extend(short_meal(&st.engel.meals.month, t, C.start_year, sim.t));
-    }
+    groups.extend(short_meal(&st.engel.meals.month, t, C.start_year, sim.t));
 
     let mut g = Group::new("Money and prices");
     g.row("the wage", format!("{} a month", amount(st.wage[t])));
@@ -793,9 +791,7 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
     }
     groups.push(g);
 
-    if P.engel.preview_meals {
-        groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t, &st.town_name));
-    }
+    groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t, &st.town_name));
 
     let mut g = Group::new("Works");
     g.row("standing", whole((0..st.F_count).filter(|&f| st.f_alive[f]).count() as f64));

@@ -3,9 +3,8 @@
 //! ride on a chained cost of living the simulation keeps for itself.
 //!
 //! The runs here are short islands under the game's rules with the switches
-//! they lean on set by name: `longrun.freight_from`, and
-//! `engel.enabled`, whose observer keeps the chain the anchor is checked
-//! against. Nothing here leans on how a later rule shapes an island's history.
+//! they lean on set by name: `longrun.freight_from`. The Engel curve's
+//! observer keeps the chain the anchor is checked against. Nothing here leans on how a later rule shapes an island's history.
 #![allow(non_snake_case)]
 
 use isostate_core::longrun::{self, LongrunParams, WAGE_HI, WAGE_LO};
@@ -16,7 +15,6 @@ fn params(seed: u64) -> Params {
     P.seed = seed;
     P.n_families = 0;
     P.longrun = LongrunParams::game();
-    P.engel.enabled = true;
     P
 }
 

@@ -129,11 +129,7 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
 /// Whether some group somewhere ate under the famine line in the month just played.
 fn hungry_month(sim: &Sim) -> bool {
     let st = &sim.st;
-    if sim.params.engel.preview_meals {
-        st.engel.meals.month.hungry > 0.0
-    } else {
-        (0..st.T_max).any(|t| st.town_active[t] && st.food_min_acc[t] < crate::people::FAMINE_LINE)
-    }
+    st.engel.meals.month.hungry > 0.0
 }
 
 /// The parameters of planet `seed` on a start, to `end_year`, as `run` makes them.

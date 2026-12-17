@@ -402,7 +402,7 @@ pub struct State {
     #[cfg(feature = "wage-trace")]
     pub wage_trace: Vec<crate::econ::WageTrace>,
 
-    // ---------------- engel (empty while `engel.enabled` is off)
+    // ---------------- engel
     /// What the observer keeps for the chained price index and the budget shares.
     pub engel: crate::engel::EngelState,
 

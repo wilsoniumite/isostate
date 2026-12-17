@@ -160,7 +160,7 @@ pub struct Content {
     pub theta: Vec<f64>,
     /// Each need's end, the quantity a head a month at which one more unit
     /// is worth nothing (`[services] ends`); infinite where the content gives
-    /// none. Read by the five kitchens (`engel.preview_meals`).
+    /// none. Read by the five kitchens (`preview_meals`).
     pub ends: Vec<f64>,
     /// The family trade a method belongs to, by its name ("" where the content
     /// does not say, and the families' own list of the port's methods is used).

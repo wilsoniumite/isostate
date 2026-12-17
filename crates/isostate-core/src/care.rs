@@ -100,10 +100,10 @@ pub fn is_idea(C: &Content, t: usize) -> bool {
     C.tech_kind.get(t).is_some_and(|k| k == "method") && C.tech_name[t] == METHOD
 }
 
-/// Whether care's idea may be sought: the rule and the Engel rule are on (care is
-/// wanted through the Engel rule's richer set, so with it off nobody would buy it).
+/// Whether care's idea may be sought: the rule is on (care is wanted through
+/// the Engel rule's richer set).
 pub fn sought(P: &Params) -> bool {
-    P.care.enabled && P.engel.enabled
+    P.care.enabled
 }
 
 /// Whether the content has care: its method and its need (the game's, at stage 6).
@@ -234,7 +234,7 @@ pub const BASE_AFTER: i64 = 10;
 
 /// The month's sums, at the end of the month (`observer::record_month`).
 pub fn record_month(st: &mut State, C: &Content, P: &Params, s: &mut crate::observer::Series, t: usize) {
-    if !present(C) || !P.engel.enabled {
+    if !present(C) {
         return;
     }
     if !active(C, P) {
@@ -357,11 +357,10 @@ pub fn end_year(st: &mut State, C: &Content, P: &Params, year: i64) {
 
 /// The rule's series, after the others so that theirs keep their places.
 ///
-/// Kept wherever the content has care and the Engel rule is on, the rule on or
-/// off, so that two runs with it on and off have the same series (nought while
+/// Kept wherever the content has care, the rule on or off, so that two runs with it on and off have the same series (nought while
 /// off; its price nought while nothing of it is bought).
-pub fn add_series(reg: &mut crate::observer::Series, C: &Content, P: &Params, n_months: usize) {
-    if !present(C) || !P.engel.enabled {
+pub fn add_series(reg: &mut crate::observer::Series, C: &Content, _P: &Params, n_months: usize) {
+    if !present(C) {
         return;
     }
     reg.add("care_hands", "Hands in care, of all at work", "people", "share", n_months);

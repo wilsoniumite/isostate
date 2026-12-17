@@ -669,7 +669,7 @@ pub struct Month<'a> {
     /// The hired managers' share of each works' profit (None without families).
     pub cut: Option<&'a [f64]>,
     /// Material quantities for this month's output, before furnace fuel.
-    /// Under fuel.ration this includes only the drive inputs bought.
+    /// This includes only the drive inputs bought.
     pub materials: &'a Mat,
     pub pin: &'a Mat,
     // buyers

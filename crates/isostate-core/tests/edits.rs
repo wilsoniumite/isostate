@@ -471,7 +471,7 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     let list: Vec<Dated> = serde_json::from_str(
         r#"[{"before": [1760, 1], "edit": {"what": "rule", "name": "money.growth", "value": 0}},
             {"before": [1755, 7], "edit": {"what": "money", "purse": "households", "factor": 2.0}},
-            {"before": [1762, 4], "edit": {"what": "rule", "name": "hands.ration", "value": false}}]"#,
+            {"before": [1762, 4], "edit": {"what": "rule", "name": "harvest.enabled", "value": false}}]"#,
     )
     .unwrap();
     let edited = edits::play(&P, test_content(), &list).unwrap();
@@ -480,8 +480,8 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     assert_eq!(hand.len(), 3);
     assert!((hand[0].0 - (1755.0 + 6.5 / 12.0)).abs() < 1e-9 && hand[0].1.contains("households'"));
     assert!((hand[1].0 - (1760.0 + 0.5 / 12.0)).abs() < 1e-9 && hand[1].1.contains("growth of the money supply"));
-    assert!(hand[2].1.contains("hands.ration, true to false"), "{}", hand[2].1);
-    assert!(!edited.params.hands.ration);
+    assert!(hand[2].1.contains("harvest.enabled, true to false"), "{}", hand[2].1);
+    assert!(!edited.params.harvest.enabled);
     assert_ne!(save::check(&edited), save::check(&plain));
     let run = edits::run_with(&P, test_content(), &list).unwrap();
     assert_eq!(run.params, P, "the run's parameters are those it began with");

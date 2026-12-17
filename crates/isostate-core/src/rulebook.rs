@@ -215,12 +215,10 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
 /// rules and left out of the port's file.
 fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
     match rule {
-        "engel" => vec![("preview_meals", json!(P.engel.preview_meals))],
         "mines" => vec![("royalty_activity", json!(P.mines.royalty_activity))],
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
         ],
-        "hands" => vec![("feasible_bids", json!(P.hands.feasible_bids))],
         "machines" => vec![("donor_stock", json!(P.machines.donor_stock))],
         "tasks" => vec![("land", json!(P.tasks.land)), ("lorry", json!(P.tasks.lorry)), ("own_run", json!(P.tasks.own_run))],
         _ => Vec::new(),

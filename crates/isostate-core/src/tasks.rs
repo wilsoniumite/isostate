@@ -2711,9 +2711,10 @@ mod tests {
         prices[(t, C.sector_outputs[s][0].0)] = 100.0;
         let wages = vec![2.5; st.T_max];
         let bid = |st: &State, C: &Content, P: &Params| land::sector_bids(st, C, P, &prices, &wages)[(s, c)];
-        P.hands.feasible_bids = false;
+        // with hands enough the labour fits, and the bid is the whole cell's
+        st.pop[t] = 1e12;
         let old = bid(&st, &C, &P);
-        P.hands.feasible_bids = true;
+        st.pop[t] = 20.0;
         let (h, goods) = land_work_parts(&st, &C, &P, t, s, &|g| prices[(t, g)]);
         assert!(h > 0.0 && h < 1.0 && goods > 0.0);
         let cost = 2.0 * h * wages[t] + goods;
@@ -2748,8 +2749,6 @@ mod tests {
         assert_eq!(land_work_parts(&st, &C, &P, t, s, &|g| prices[(t, g)]).0, 0.0);
         let automated = bid(&st, &C, &P);
         assert!(automated.is_finite() && automated > 0.0);
-        P.hands.feasible_bids = false;
-        assert_eq!(automated, bid(&st, &C, &P));
     }
 
     /// Two uses on one class (the office machines, reaching a quarter of

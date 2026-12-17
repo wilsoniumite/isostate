@@ -232,7 +232,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     let far = crate::far::read(st, P);
     // A hypothetical whole cell may bid for every hand in its town.
     // Which employers actually get them is settled each month.
-    let limits = P.hands.feasible_bids.then(|| crate::who_works::supply(st, P));
+    let limits = Some(crate::who_works::supply(st, P));
     for s in 0..NS {
         let outs = &C.sector_outputs[s];
         let a = C.sector_alpha[s];
@@ -555,18 +555,4 @@ mod tests {
         assert_eq!(rent(10.0), 12.0);
     }
 
-    #[test]
-    fn feasible_bids_are_on_in_the_game_and_unwritten_when_off() {
-        assert!(crate::params::default_params().hands.feasible_bids);
-        let mut off = crate::params::default_params();
-        off.hands.feasible_bids = false;
-        let text = serde_json::to_string(&off).unwrap();
-        assert!(!text.contains("feasible_bids"));
-        assert!(crate::rulebook::rulebook(&off).iter().any(|e| e.name == "hands.feasible_bids" && e.value.as_bool() == Some(false)));
-        let set = |p, value| crate::params::set_field::<Params>(p, "hands.feasible_bids", &serde_json::json!(value)).unwrap();
-        let on = set(&off, true);
-        assert!(on.hands.feasible_bids);
-        assert_eq!(Params::from_json_str(&serde_json::to_string(&on).unwrap()).unwrap(), on);
-        assert_eq!(serde_json::to_string(&set(&on, false)).unwrap(), text);
-    }
 }

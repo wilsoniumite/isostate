@@ -26,7 +26,7 @@
 //!   a working's sinkers and its bad months come out of it, as they come out
 //!   of a town's landlords. Under the game's rules the fund carries such a
 //!   loss as a debt against its rents and charges it to nobody
-//!   (`commons::fund_to_share`, on its own switch).
+//!   (`commons::fund_to_share`).
 //! - C. a working has to be sunk: `sink` hands for a year at the town's wage,
 //!   who raise nothing, paid out of the royalty (the landowner's outlay). So
 //!   nobody opens a pit head for a few tons, and the workings stand apart.

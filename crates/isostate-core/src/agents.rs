@@ -4,27 +4,16 @@
 use crate::mat::Mat;
 use crate::params::Params;
 use isostate_globe::m;
-use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct AgentParams {
-    /// Merchants divide exportable stock by the marginal return to each route.
-    pub trade: bool,
-    /// Works bid for labour with a falling marginal return to operating capacity.
-    pub works: bool,
-}
-
-impl crate::params::Rule for AgentParams {}
-
+/// Merchants divide exportable stock by the marginal return to each route,
+/// and works bid for labour with a falling marginal return to operating
+/// capacity: the numbers each leans on.
 pub(crate) fn check(p: &Params) -> Result<(), &'static str> {
-    if p.agents.trade {
-        if !(0.0..=1.0).contains(&p.trade_cap) || !p.trade_k.is_finite() || p.trade_k < 0.0 {
-            return Err("agents.trade needs trade_cap between zero and one and nonnegative trade_k");
-        }
+    if !(0.0..=1.0).contains(&p.trade_cap) || !p.trade_k.is_finite() || p.trade_k < 0.0 {
+        return Err("the merchants need trade_cap between zero and one and nonnegative trade_k");
     }
-    if p.agents.works && (!p.util_band.is_finite() || p.util_band <= 0.0 || !p.util_target_margin.is_finite() || p.util_target_margin >= 1.0) {
-        return Err("agents.works needs a positive util_band and util_target_margin below one");
+    if !p.util_band.is_finite() || p.util_band <= 0.0 || !p.util_target_margin.is_finite() || p.util_target_margin >= 1.0 {
+        return Err("the works need a positive util_band and util_target_margin below one");
     }
     Ok(())
 }
@@ -177,25 +166,19 @@ pub(crate) fn accept_imports(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{default_params, rulebook::rulebook};
+    use crate::default_params;
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-8, "{a} vs {b}");
     }
 
     #[test]
-    fn both_decisions_are_part_of_the_game() {
+    fn the_numbers_the_decisions_lean_on_are_checked() {
         let p = default_params();
-        assert!(p.agents.trade && p.agents.works);
-        let book = rulebook(&p);
-        for field in ["agents.trade", "agents.works"] {
-            assert!(book.iter().any(|e| e.name == field && e.value == true));
-            assert!(crate::edits::fixed_by_game(field));
-        }
         assert_eq!(Params::from_json_str(&serde_json::to_string(&p).unwrap()).unwrap(), p);
         let mut both = p;
         both.util_band = 0.0;
-        assert!(both.check().unwrap_err().contains("agents.works"));
+        assert!(both.check().unwrap_err().contains("util_band"));
     }
 
     #[test]

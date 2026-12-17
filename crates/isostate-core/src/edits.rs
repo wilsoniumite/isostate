@@ -90,7 +90,7 @@ pub enum Edit {
     /// town, as `tech::discovery` finds one once it has chosen, with no draw.
     Discover { tech: String, town: usize },
     /// One of the rules' numbers or switches set, by the dotted name `--set`
-    /// takes (`money.growth`, `hurdle`, `rent_regime`, `hands.ration`).
+    /// takes (`money.growth`, `hurdle`, `rent_regime`, `harvest.enabled`).
     Rule { name: String, value: serde_json::Value },
     /// A town founded on a square at the year's end, by the hook the founding
     /// rule already has (`State::pp_found_next`).
@@ -624,11 +624,10 @@ pub fn fixed_by_game(name: &str) -> bool {
     matches!(name.split('.').next(), Some("immigration"))
         || matches!(name,
             "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
-            | "firms.by_month" | "ports.enabled" | "agents.trade" | "agents.works"
-            | "engel.enabled" | "engel.preview_meals"
+            | "firms.by_month" | "ports.enabled"
             | "mines.glut" | "mines.royalty_activity"
-            | "machines.donor_stock" | "commons.carry_debt" | "fuel.ration"
-            | "market_news.enabled" | "hands.feasible_bids")
+            | "machines.donor_stock"
+            | "market_news.enabled")
 }
 
 /// Whether a name is fixed when the island is made (section 2.7), as the rules

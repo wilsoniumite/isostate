@@ -326,11 +326,6 @@ pub struct Params {
     /// books and not at the end, since it belongs with them.)
     #[serde(default, skip_serializing_if = "is_default")]
     pub gauges: crate::gauges::GaugesParams,
-    /// A common fund in debt that charges nobody and pays no dividend until its
-    /// rents repay it (see docs/rules/commons.md). Under the
-    /// landlords the fund never holds a penny.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub commons: crate::commons::CommonsParams,
     /// A town cannot hire hands it does not have (see
     /// docs/rules/hands.md).
     #[serde(default, skip_serializing_if = "is_default")]
@@ -479,12 +474,6 @@ pub struct Params {
     /// docs/rules/joint.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub joint: crate::joint::JointParams,
-    /// Limit each fuel a works burns to its share of that fuel in store.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub fuel: crate::fuel::FuelParams,
-    /// Optional decisions for works and merchants from the agent study.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub agents: crate::agents::AgentParams,
     /// Monthly post for prices, skills and survey reports (docs/rules/market-news.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub market_news: crate::market_news::MarketNewsParams,
@@ -513,16 +502,15 @@ impl Rule for Params {
 
 /// What a rule says of itself, beside its struct: its own switch, and which of
 /// its names are fixed when the island is made. Every rule's struct says it, in
-/// an `impl Rule` next to its own (`impl Rule for HandsParams { const SWITCH:
-/// Option<&str> = Some("ration"); }`, or `{}` for a rule that says neither),
+/// an `impl Rule` next to its own (`impl Rule for CanalParams { const SWITCH:
+/// Option<&str> = Some("enabled"); }`, or `{}` for a rule that says neither),
 /// and [`RULES`] lists each rule once by its field. The Rules tab
 /// (`rulebook`), and an edit by hand (`edits::rule_refused`)
 /// read the rules' own word and keep no list of their own, so a new
 /// switch is written only in its own struct. Neither word moves the simulation:
 /// it is read only by the sandbox and the tab.
 pub trait Rule {
-    /// The rule's own switch, by its field's name: `enabled` for most, and the
-    /// one switch of a rule with no `enabled` (`hands.ration`). It is the
+    /// The rule's own switch, by its field's name (`enabled`). It is the
     /// switch the Rules tab shows beside the rule's name, the one the core's
     /// table turns off in turn, and one an edit by hand may throw in a running
     /// game unless it is fixed when the game begins (`AT_START`). Each is thrown
@@ -600,7 +588,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::tree::TreeParams>("tree"),
     said::<crate::accounts::AccountsParams>("accounts"),
     said::<crate::gauges::GaugesParams>("gauges"),
-    said::<crate::commons::CommonsParams>("commons"),
     said::<crate::hands::HandsParams>("hands"),
     said::<crate::money::MoneyParams>("money"),
     said::<crate::longrun::LongrunParams>("longrun"),
@@ -631,8 +618,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
-    said::<crate::fuel::FuelParams>("fuel"),
-    said::<crate::agents::AgentParams>("agents"),
     said::<crate::market_news::MarketNewsParams>("market_news"),
 ];
 
@@ -641,7 +626,7 @@ pub fn rule_named(name: &str) -> Option<&'static RuleSaid> {
     RULES.iter().find(|r| r.name == name)
 }
 
-/// The dotted name of the own switch of the rule `rule` (`hands.ration`), if it has one.
+/// The dotted name of the own switch of the rule `rule` (`canals.enabled`), if it has one.
 pub fn own_switch(rule: &str) -> Option<String> {
     rule_named(rule).and_then(|r| r.switch).map(|s| format!("{rule}.{s}"))
 }
@@ -935,7 +920,7 @@ pub fn default_params() -> Params {
         prices: crate::prices::PriceParams::game(),
         // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
         // further shilling leans from shelter and clothing to comfort, complete in 1970
-        engel: crate::engel::EngelParams { lean: true, preview_meals: true, ..crate::engel::EngelParams::game() },
+        engel: crate::engel::EngelParams::game(),
         machines: crate::machines::MachineParams::game(),
         harvest: crate::harvest::HarvestParams::game(),
         chronicle: crate::chronicle::ChronicleParams::game(),
@@ -950,8 +935,7 @@ pub fn default_params() -> Params {
         tree: crate::tree::TreeParams { causes: true, ..crate::tree::TreeParams::game() },
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
-        commons: crate::commons::CommonsParams::carrying(),
-        hands: crate::hands::HandsParams { feasible_bids: true, ..crate::hands::HandsParams::game() },
+        hands: crate::hands::HandsParams::game(),
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
         owners: crate::owners::OwnersParams::game(),
@@ -985,8 +969,6 @@ pub fn default_params() -> Params {
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
         // The merchants below make the shipping decisions.
-        fuel: crate::fuel::FuelParams::game(),
-        agents: crate::agents::AgentParams { trade: true, works: true },
         market_news: crate::market_news::MarketNewsParams::game(),
     }
 }
@@ -1143,13 +1125,25 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// carries no markup and is not stocked), `longrun.enabled` (off held the
 /// port's constant bounds and freight), `money.true_total` with the port's
 /// rate `money_growth` (off issued on the money counted mid-month), and
-/// `harvest.rent_as_paid` (off priced land on an average year's rent).
+/// `harvest.rent_as_paid` (off priced land on an average year's rent), and
+/// `engel.enabled`, `engel.lean` and `engel.preview_meals` (off, the content's
+/// shares at every income, no lean after 1900, one budget without the five
+/// kitchens). And `agents`, whose two switches went the same way (off, the
+/// port's merchants shipped on the price gap and the port's works hired on a
+/// sigmoid of their margin): the merchants and works of the agent study are
+/// the only ones. And `fuel` (its one switch, `fuel.ration`: off, a works
+/// burned the mix it ordered, not the mix delivered), `hands.ration` (off,
+/// everyone asked for was hired) and `hands.feasible_bids` (off, a cell bid
+/// for more hands than its town has), and `commons` (its one switch,
+/// `commons.carry_debt`: off, a fund in debt levied every household).
 /// A name with a dot is a setting inside a
 /// rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
     "money.true_total", "money_growth", "harvest.rent_as_paid",
+    "engel.enabled", "engel.lean", "engel.preview_meals", "agents",
+    "fuel", "hands.ration", "hands.feasible_bids", "commons",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
