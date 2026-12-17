@@ -571,7 +571,10 @@ mod tests {
     fn charging_for_room_always_uses_a_feasible_bid() {
         let raw = crate::content::default_content();
         let mut c = crate::tree::lay(&raw, crate::content::DEFAULT_CONTENT_TOML, crate::tree::GAME_STAGE).unwrap();
+        // the game bids what is feasible (hands.feasible_bids); the rest is read with it off
         let mut p = crate::params::default_params();
+        assert!(p.hands.feasible_bids);
+        p.hands.feasible_bids = false;
         assert!(!bound_bids(&c, &p));
         p.wants.facts = true;
         assert!(!bound_bids(&c, &p));
@@ -589,12 +592,14 @@ mod tests {
     }
 
     #[test]
-    fn feasible_bids_are_opt_in_and_unwritten_when_off() {
-        let off = crate::params::default_params();
+    fn feasible_bids_are_on_in_the_game_and_unwritten_when_off() {
+        assert!(crate::params::default_params().hands.feasible_bids);
+        let mut off = crate::params::default_params();
+        off.hands.feasible_bids = false;
         let text = serde_json::to_string(&off).unwrap();
-        assert!(!off.hands.feasible_bids && !text.contains("feasible_bids"));
+        assert!(!text.contains("feasible_bids"));
         assert!(crate::rulebook::rulebook(&off).iter().any(|e| e.name == "hands.feasible_bids" && e.value.as_bool() == Some(false)));
-        let set = |p, value| crate::sweep::set_field::<Params>(p, "hands.feasible_bids", &serde_json::json!(value)).unwrap();
+        let set = |p, value| crate::params::set_field::<Params>(p, "hands.feasible_bids", &serde_json::json!(value)).unwrap();
         let on = set(&off, true);
         assert!(on.hands.feasible_bids);
         assert_eq!(Params::from_json_str(&serde_json::to_string(&on).unwrap()).unwrap(), on);

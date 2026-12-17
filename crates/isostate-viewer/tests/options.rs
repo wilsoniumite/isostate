@@ -161,10 +161,10 @@ fn a_good_a_game_lacks_is_refused_before_its_island_is_made() {
     let ran = game(&dir, &["--overlay", "price:Cole", "--describe", "30,30"], &[]);
     refused(&ran, "--overlay: \"Cole\" is not a good of this run: use one of ", "");
     // a good the game has, by its name in any case, goes through to the island
-    let ran = game(&dir, &["--families", "1", "--overlay", "price:COAL", "--describe", "30,30"], &[]);
+    let ran = game(&dir, &["--overlay", "price:COAL", "--describe", "30,30"], &[]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     // (a new game is played to 2050 unless --to says otherwise)
-    assert!(ran.err.contains("a new game on planet 7 with 1 family, to be played to 2050\u{2026}"), "{}", ran.err);
+    assert!(ran.err.contains("a new game on planet 7, to be played to 2050\u{2026}"), "{}", ran.err);
     assert!(!ran.out.is_empty(), "nothing was described");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -175,7 +175,7 @@ fn a_measuring_tool_does_its_work_and_the_program_stops_where_the_options_are_re
     let plan = dir.join("plan.ppm");
     // the plan of a small piece of the island (plan.rs), asked for beside a square to describe:
     // the plan is written, and the program stops before it would describe the square
-    let ran = game(&dir, &["--families", "1", "--describe", "30,30"], &[("ISOSTATE_PLAN", &text(&plan)), ("ISOSTATE_PLAN_VIEW", "20,20,24,24,2")]);
+    let ran = game(&dir, &["--describe", "30,30"], &[("ISOSTATE_PLAN", &text(&plan)), ("ISOSTATE_PLAN_VIEW", "20,20,24,24,2")]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     assert!(ran.err.contains("wrote the plan to "), "{}", ran.err);
     assert!(!ran.err.contains("prepared the game") && ran.out.is_empty(), "the program went on past the plan:\n{}\n{}", ran.out, ran.err);

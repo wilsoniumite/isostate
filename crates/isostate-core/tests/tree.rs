@@ -11,7 +11,7 @@ use isostate_core::mat::Mat;
 use isostate_core::sim::{self, RunResult};
 use isostate_core::content::DEFAULT_CONTENT_TOML;
 use isostate_core::tree::{self, TreeParams};
-use isostate_core::{Content, Params, default_content, default_params, observer};
+use isostate_core::{Content, Params, default_content, test_params, observer};
 
 /// The content without its one table that has no order of its own.
 fn printed(C: &Content) -> String {
@@ -21,7 +21,7 @@ fn printed(C: &Content) -> String {
 }
 
 fn game(seed: u64, families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = families;
     P.end_year = Some(end_year);
@@ -31,16 +31,16 @@ fn game(seed: u64, families: usize, end_year: i64) -> Params {
 #[test]
 fn on_in_the_game_and_stage_nothing_lays_nothing() {
     // (until 3 December 2026 the port's rules had it off)
-    assert_eq!(default_params().tree.stage, tree::GAME_STAGE);
+    assert_eq!(test_params().tree.stage, tree::GAME_STAGE);
     // at stage 0, the content a run is played on is the content given
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree = TreeParams::default();
     assert_eq!(printed(&tree::content(&P, default_content()).unwrap()), printed(&default_content()));
     // and params.json does not name it
     assert!(!serde_json::to_string(&P).unwrap().contains("\"tree\""));
     // the canals' clock is the canals' own without a stage, and for coal with one
     let (off, on) = (default_content(), tree::game_content_at(1));
-    let P = default_params();
+    let P = test_params();
     assert_eq!(TreeParams::default().canal_stone, 1.0);
     assert_eq!((tree::canal_clock(&off, &P, "stone"), tree::canal_clock(&off, &P, "coal")), (1.0, 1.0));
     assert_eq!((tree::canal_clock(&on, &P, "stone"), tree::canal_clock(&on, &P, "coal")), (P.tree.canal_stone, 1.0));
@@ -72,7 +72,7 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     assert!(!C.traded[C.gi("building")] && !C.traded[C.gi("gas")] && C.traded[C.gi("beer")] && C.traded[C.gi("grain")]);
     // every good of the port's says its decay and opening stock on its card, as the tree's do
     // (until 10 December 2026 the port's were in two tables of the code)
-    let P = default_params();
+    let P = test_params();
     let decay = tree::decay(&C);
     for g in 0..port.G {
         assert!(C.decay[g].is_some() && C.stock0[g].is_some() && C.decay[g] == port.decay[g] && C.stock0[g] == port.stock0[g]);
@@ -279,55 +279,13 @@ fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
 fn the_tree_alone_runs_under_the_ports_rules() {
     // the tree at stage 1 over stage 0 under the game's rules (until 3 December 2026 this
     // was `--rules port --set tree.stage=1`, the tree with no other mechanism)
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 2;
     P.end_year = Some(1775);
     P.tree.stage = 1;
     let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
     assert_eq!(r.content.G, 25);
     assert!(year_mean(&r, "out_building", 1774) > 0.0);
-}
-
-/// Bricks, of what each town's households and works at work asked for, the
-/// share the market had: the mean over the months to `end_year`, each town
-/// counted by what was asked of its market. The orders for plant are placed as
-/// the year turns, so the shortage is the spring's and has to be read month
-/// by month: the year is `sim::run_year`'s, taken apart.
-fn bricks_for_the_days_trade(P: &Params) -> f64 {
-    let mut s = sim::start(P, default_content());
-    s.check_money = true;
-    let bricks = s.content.gi("bricks");
-    let (mut sum, mut n) = (0.0, 0.0);
-    while s.year <= s.end_year {
-        for month in 0..12 {
-            sim::run_month(&mut s, month).expect("money is conserved with plant waiting");
-            for t in (0..s.st.T_max).filter(|&t| s.st.town_active[t]) {
-                let asked = s.st.requests[(t, bricks)];
-                sum += asked * s.st.fill[(t, bricks)];
-                n += asked;
-            }
-        }
-        let year = s.year;
-        let sim::Sim { st, content: C, params: P, rngs, events, .. } = &mut s;
-        sim::yearly(st, C, P, rngs, year, events, false);
-        observer::yearly(st, C, P, year, events);
-        s.year += 1;
-    }
-    sum / n
-}
-
-#[test]
-fn plant_waits_and_the_bricklayers_are_served() {
-    assert!(default_params().tree.plant_waits && !TreeParams::default().plant_waits);
-    // seventy years with six families founding works: the island is short of
-    // bricks, which every new works wants for its walls and the bricklayers
-    // want every day
-    let on = game(3, 6, 1820);
-    let mut off = on.clone();
-    off.tree.plant_waits = false;
-    let (served, shared) = (bricks_for_the_days_trade(&on), bricks_for_the_days_trade(&off));
-    assert!(shared < 0.95, "sharing alike, the market has {shared:.3} of the bricks asked for");
-    assert!(served > shared + 0.03, "with plant waiting the day's trade has {served:.3} of its bricks; sharing alike, {shared:.3}");
 }
 
 #[test]

@@ -2,9 +2,10 @@
 //! All quantities below are monthly rations. One load supplies the
 //! good's food service divided by the size of one ration.
 //!
-//! The appetite and cupboard come from tools/farm_trial. Its one good
+//! The appetite and cupboard come from the farm trial (tools/farm_trial,
+//! in git before 17 December 2026). Its one good
 //! stood in for a whole basket. Here an upgrade replaces part of the
-//! staple with milk or meat, using the tastes in tools/food_trial.
+//! staple with milk or meat, using the tastes of the food trial (tools/food_trial).
 //! One ration counts once, whatever its price.
 
 use crate::{content::Content, mat::Mat, peopling::{PeopleParams, dearth_depth}};
@@ -438,7 +439,7 @@ impl Meals {
                 if heads > 0. {
                     let eat = eaten_from(available / heads);
                     month.eaten[i] += heads * eat;
-                    if eat < crate::facts::FAMINE_LINE {
+                    if eat < crate::people::FAMINE_LINE {
                         month.hungry += heads;
                         month.short.push(ShortMeal {
                             town: t, budget: i, people: heads, opening: *stock / heads,

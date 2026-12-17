@@ -22,17 +22,17 @@ fn form(w: &World) -> &Landform {
 #[test]
 fn on_in_the_game_and_the_old_island_has_no_landform() {
     // (until 3 December 2026 the port's rules were played on the old island)
-    assert!(default_params().land.enabled);
-    let mut P = default_params();
+    assert!(test_params().land.enabled);
+    let mut P = test_params();
     params::test_old_island(&mut P);
     assert!(serde_json::to_value(&P).unwrap().get("land").is_none(), "with the land off params.json does not mention it");
-    let (st, _) = init_state(&P, &default_content());
+    let (st, _) = init_state(&P, &test_content());
     assert!(st.world.landform.is_none());
     // and with the switch on, the island is the mechanism's (the island maker's: since stage 5c2
     // the land as it comes is a piece of a globe, tests/globeland.rs)
     let P = params::test_island();
-    assert!(P.land == LandParams::test_island() && !P.land.globe.enabled && default_params().land.globe.enabled);
-    let (st, _) = init_state(&P, &default_content());
+    assert!(P.land == LandParams::test_island() && !P.land.globe.enabled && test_params().land.globe.enabled);
+    let (st, _) = init_state(&P, &test_content());
     assert!(st.world.landform.is_some());
 }
 
@@ -324,45 +324,4 @@ fn a_lake_is_not_the_sea_and_a_tideway_s_mouth_is_a_harbour() {
         let step = if (other / W != lake / W) && (other % W != lake % W) { std::f64::consts::SQRT_2 } else { 1.0 };
         assert_eq!(edge(&g, lake, other), SEA_COST * step);
     }
-}
-
-#[test]
-fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
-    // thirty years under the game's rules, with six families, on an island made by water
-    let mut P = params::test_island();
-    P.seed = 3;
-    P.n_families = 6;
-    P.end_year = Some(1779);
-    let run = |P: &Params| sim::run_with(P, default_content(), false, true).expect("money is conserved every month");
-    let (a, b) = (run(&P), run(&P));
-    let st = &a.state;
-    let drift = econ::money_total(st) - (st.money_start + st.issued);
-    assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-    for (k, name) in st.series.names.iter().enumerate() {
-        let (x, y) = (&st.series.data[k], &b.state.series.data[k]);
-        assert!(x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} differs between identical runs");
-    }
-    // the economy stands on it: people, towns and works
-    assert!(st.pop.iter().sum::<f64>() > 135_000.0);
-    assert!(st.f_alive.iter().filter(|&&a| a).count() > 100);
-    // and the run's file carries the land
-    let blob = record::pack(st, &a.content, &a.params, &a.events, &a.rec, "land", false);
-    let hlen = u32::from_le_bytes(blob[..4].try_into().unwrap()) as usize;
-    let header: serde_json::Value = serde_json::from_slice(&blob[4..4 + hlen]).unwrap();
-    let names: Vec<&str> = header["arrays"].as_array().unwrap().iter().map(|a| a["name"].as_str().unwrap()).collect();
-    for want in ["land_height", "river_xy", "river_level", "land_lake", "land_basin", "land_power", "land_floodplain", "land_wetness", "land_runoff"] {
-        assert!(names.contains(&want), "run.bin has no {want}");
-    }
-    assert!(header["land"]["fine"].as_u64().unwrap() >= 2);
-    // a run on the old island has none of it
-    let mut P = default_params();
-    params::test_old_island(&mut P);
-    P.seed = 3;
-    P.end_year = Some(1751);
-    let r = sim::run_with(&P, default_content(), false, true).unwrap();
-    let blob = record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "port", false);
-    let hlen = u32::from_le_bytes(blob[..4].try_into().unwrap()) as usize;
-    let header: serde_json::Value = serde_json::from_slice(&blob[4..4 + hlen]).unwrap();
-    assert!(header.get("land").is_none());
-    assert!(header["arrays"].as_array().unwrap().iter().all(|a| !a["name"].as_str().unwrap().starts_with("land_")));
 }

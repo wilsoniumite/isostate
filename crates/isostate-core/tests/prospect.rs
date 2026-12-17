@@ -85,7 +85,7 @@ fn small_globes() -> std::path::PathBuf {
 fn a_planets_deposits_are_handed_over_with_its_fields() {
     globeland::set_cache_dir(small_globes());
     let seed = 1;
-    let P = default_params();
+    let P = test_params();
     if !globeland::cached(seed, &P.land.globe) {
         let a = globeland::make(seed, &globeland::small_planet()).expect("a played area on the small planet");
         globeland::keep(seed, &P.land.globe, &a).unwrap();

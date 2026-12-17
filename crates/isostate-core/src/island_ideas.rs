@@ -3,9 +3,8 @@
 //! island's ideas as a timeline"). It only reads.
 //!
 //! The designer asked on 19 November 2026: "Can I see a tech timeline? Move
-//! things around in it?" The atlas's page answers the first half for eight or
-//! sixteen islands from the command line (`atlas_ideas.rs`). This is the same
-//! plate for the one island being played, as it stands: every idea of the data
+//! things around in it?" This is a
+//! plate of the island being played, as it stands: every idea of the data
 //! the run plays (the tree's methods and techniques, and the uses of the tasks
 //! rule), each a row, in groups as a town's card groups them (the trades of
 //! the works, the ways of working, the machines for tasks), and in each group

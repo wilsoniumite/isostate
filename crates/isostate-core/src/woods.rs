@@ -151,24 +151,3 @@ pub fn record_month(st: &State, C: &Content, P: &Params, s: &mut crate::observer
     s.set("timber_in_wages", t, if wage > 0.0 { timber / wage } else { f64::NAN });
 }
 
-/// The facts: `woods_cover_Y` and `timber_in_wages_Y` at the marks (every
-/// fifty years to 1900 and every ten after), the year's means; nothing in a run
-/// that did not record them.
-pub fn facts(r: &crate::sim::RunResult) -> Vec<(String, crate::facts::Kind, f64)> {
-    use crate::facts::Kind;
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !st.series.index.contains_key("woods_cover") {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |name: &str, y: i64| st.series.index.get(name).map_or(f64::NAN, |&k| crate::observer::annual(&st.series.data[k], y0, y));
-    for y in crate::facts::marks(y0, y1) {
-        out.push((format!("woods_cover_{y}"), Kind::Share, at("woods_cover", y)));
-    }
-    for y in crate::facts::marks(y0, y1) {
-        out.push((format!("timber_in_wages_{y}"), Kind::Real, at("timber_in_wages", y)));
-    }
-    out
-}

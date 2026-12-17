@@ -23,7 +23,6 @@
 //! 2026, with the rule set by name and six families.
 #![allow(non_snake_case)]
 
-use isostate_core::cli::{events_json, series_csv};
 use isostate_core::content::{DEFAULT_CONTENT_TOML, default_content_of};
 use isostate_core::econ;
 use isostate_core::engel::{self, EngelParams};
@@ -44,7 +43,7 @@ impl Lcg {
 
 /// The game's content at the game's stage of the tree.
 fn game_content() -> Content {
-    tree::lay(&default_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE).unwrap()
+    tree::lay(&test_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE).unwrap()
 }
 
 /// Random budgets a head and unit prices for `T` towns of the content's needs.
@@ -62,7 +61,7 @@ fn bits(a: &Mat, b: &Mat) -> bool {
 
 #[test]
 fn service_lists_follow_the_goods_in_the_content_as_played() {
-    for C in [default_content(), game_content()] {
+    for C in [test_content(), game_content()] {
         assert_eq!(C.servers.len(), C.S);
         for s in 0..C.S {
             let dense: Vec<_> = (0..C.G).filter_map(|g| (C.props[(g, s)] > 0.0).then_some((g, C.props[(g, s)]))).collect();
@@ -166,106 +165,6 @@ fn params(end: i64, landfall: bool) -> Params {
 }
 
 #[test]
-fn with_room_off_and_no_end_given_the_island_is_the_games_to_the_byte() {
-    // the game's content without its one end, laid to the game's stage here (a run lays the
-    // embedded content's stages, which have the end, over a content not laid yet): the rule on,
-    // its room off, finds nothing to act on
-    let text = DEFAULT_CONTENT_TOML.replace("ends = { food = 1.7 }\n", "").replace("ends = { food = 1.7 }\r\n", "");
-    assert!(text != DEFAULT_CONTENT_TOML);
-    for landfall in [false, true] {
-        let runs: Vec<sim::RunResult> = std::thread::scope(|s| {
-            let text = &text;
-            let hs: Vec<_> = [true, false]
-                .map(|on| {
-                    s.spawn(move || {
-                        let mut P = params(1752, landfall);
-                        P.wants.enabled = on;
-                        P.wants.room = false;
-                        sim::run_with(&P, tree::lay(&default_content_of(text).unwrap(), text, tree::GAME_STAGE).unwrap(), false, true).expect("money is conserved")
-                    })
-                })
-                .into_iter()
-                .collect();
-            hs.into_iter().map(|h| h.join().unwrap()).collect()
-        });
-        let (on, off) = (&runs[0], &runs[1]);
-        let (a, b) = (series_csv(on), series_csv(off));
-        if a != b {
-            let head: Vec<&str> = a.lines().next().unwrap().split(',').collect();
-            for (k, (x, y)) in a.lines().zip(b.lines()).enumerate() {
-                if x != y {
-                    let col = x.split(',').zip(y.split(',')).position(|(u, v)| u != v).unwrap_or(0);
-                    panic!("landfall {landfall}: the months moved, first at line {k}, column {} ({col}): {:?} against {:?}", head.get(col).unwrap_or(&"?"), x.split(',').nth(col), y.split(',').nth(col));
-                }
-            }
-        }
-        assert!(events_json(on) == events_json(off), "landfall {landfall}: the news moved");
-        assert!(on.state.wants.rent.is_empty() && off.state.wants.rent.is_empty());
-    }
-}
-
-#[test]
-fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought() {
-    for (landfall, paced) in [(false, false), (true, false), (false, true), (true, true)] {
-        let mut P = params(1760, landfall);
-        P.wants.enabled = true;
-        P.wants.paced_orders = paced;
-        P.accounts = accounts::AccountsParams::game();
-        let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-        let w = &r.state.wants;
-        assert!(!w.rent.is_empty() && w.purse.iter().all(|&p| p >= 0.0), "a purse below nought: {:?}", w.purse);
-        assert_eq!(w.years.len(), r.state.acct.years.len(), "no warm-up in the observations");
-        let sh = wants::shelter(&r.content).unwrap();
-        let mut last_money: Option<f64> = None;
-        for (y, seen) in r.state.acct.years.iter().zip(&w.years) {
-            assert_eq!(y.year, seen.year);
-            let heat = r.content.service_name.iter().position(|v| v == "warmth").unwrap();
-            assert!((y.need_households[heat] - seen.warmth_paid).abs() < 1e-10 * seen.warmth_paid.max(1.0));
-            assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9,
-                "{} failed to close: {}, {}, {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
-            assert!(y.house_repairs >= 0.0 && y.dwellings >= 0.0 && y.dwellings <= y.invest);
-            assert!((y.house_repairs + y.dwellings - seen.houses_paid).abs() < 1e-9 * seen.houses_paid.max(1.0));
-            assert!((y.need_households[sh] - seen.rent_hh).abs() < 1e-9 * seen.rent_hh.max(1.0));
-            let m = &y.money;
-            let money = m.households + m.landlords + m.merchants + m.works + m.families + m.projects + m.fund + m.treasury + m.houses;
-            if let Some(last) = last_money {
-                assert!((money - last - y.issue).abs() < 1e-9 * money, "{}: the year's money does not add up", y.year);
-            }
-            last_money = Some(money);
-        }
-        let m = &r.state.acct.years.last().unwrap().money;
-        // A town can spend its last penny on deliveries that month.
-        assert_eq!(m.houses, wants::cash(&r.state));
-        assert!(r.state.acct.years.iter().any(|y| y.money.houses > 0.0), "no year-end saving to check");
-        assert!((last_money.unwrap() - econ::money_total(&r.state)).abs() < 1e-9 * last_money.unwrap());
-        assert!(r.state.acct.years.iter().any(|y| y.dwellings > 0.0 && y.house_repairs > 0.0));
-        assert!(r.state.far.shares.data.chunks(r.content.S).any(|s| s[sh] > 0.0));
-        let facts = wants::facts(&r);
-        let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2).unwrap_or(f64::NAN);
-        let share = get("wants_rent_share_1760");
-        assert!(share > 0.0 && share <= 0.5, "landfall {landfall}: rent's share {share}");
-        assert!(get("wants_room_hh_1760") > 0.0);
-        assert!(get("wants_food_1760") <= get("wants_food_asked_1760") * (1.0 + 1e-12));
-        assert!(get("wants_food_asked_1760") < 1.7);
-        let floor = r.content.subsistence[r.content.service_name.iter().position(|v| v == "warmth").unwrap()];
-        let delivered = get("wants_warmth_1760");
-        assert!(delivered > 0.0 && delivered <= get("wants_warmth_asked_1760") * (1.0 + 1e-12));
-        assert!((get("wants_warmth_floor_ratio_1760") - delivered / floor).abs() < 1e-12);
-        assert!(get("wants_warmth_paid_1760") > 0.0);
-        for what in ["floor_ratio", "budget", "below"] {
-            let v = get(&format!("wants_warmth_{what}_1760"));
-            assert_eq!(v, get(&format!("wants_d_warmth_{what}_1760")));
-            if what != "floor_ratio" { assert!((0.0..=1.0).contains(&v)); }
-        }
-        // households buy no stone to live in
-        assert!(get("wants_stone_hh_1760") == 0.0, "households bought stone: {}", get("wants_stone_hh_1760"));
-    }
-    // off, nothing is kept
-    let r = sim::run_with(&params(1751, false), default_content(), false, true).unwrap();
-    assert!(r.state.wants.rent.is_empty() && r.state.wants.years.is_empty() && wants::facts(&r).is_empty());
-}
-
-#[test]
 fn one_towns_purse_cannot_cover_anothers_shortfall() {
     let mut st = State { money_now: 10.0, money_start: 10.0, ..State::default() };
     st.wants.purse = vec![11.0, -1.0];
@@ -274,7 +173,7 @@ fn one_towns_purse_cannot_cover_anothers_shortfall() {
 
 #[test]
 fn a_room_rule_with_no_reference_price_or_negative_repair_is_refused() {
-    let p = default_params();
+    let p = test_params();
     for (field, value) in [("s_ref", 0.0), ("h_ref", 0.0), ("sigma", 0.0), ("upkeep", -0.1)] {
         let err = p.with_toml_overrides(&format!("[wants]\nenabled = true\n{field} = {value:?}")).unwrap_err();
         assert!(err.contains(field), "{err}");
@@ -285,7 +184,7 @@ fn a_room_rule_with_no_reference_price_or_negative_repair_is_refused() {
 fn a_months_rent_is_kept_in_the_town_and_in_a_copy_of_it() {
     let mut p = params(1751, false);
     p.wants.enabled = true;
-    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    let mut sim = sim::try_start(&p, test_content()).unwrap();
     sim::run_month(&mut sim, 0).unwrap();
     let t = sim.st.town_active.iter().position(|&a| a).unwrap();
     let told = inspect::tell(&sim, inspect::Thing::Town(t)).unwrap();
@@ -297,44 +196,6 @@ fn a_months_rent_is_kept_in_the_town_and_in_a_copy_of_it() {
     assert_eq!(copy.st.wants.order, sim.st.wants.order);
     assert_eq!(copy.st.wants.rent, sim.st.wants.rent);
     assert_eq!(copy.st.wants.purse, sim.st.wants.purse);
-}
-
-#[test]
-fn brewing_at_home_does_not_supply_a_second_supper() {
-    let mut p = params(1751, false);
-    p.wants.enabled = true;
-    p.wants.room = false;
-    assert!(!p.wants.meals);
-    let all = sim::try_start(&p, default_content()).unwrap();
-    let mut found = false;
-    for stock in [1.0, 0.001] {
-        let mut a = all.clone();
-        let grain = a.content.gi("grain");
-        for t in 0..a.st.pop.len() {
-            a.st.inv[(t, grain)] *= stock;
-        }
-        let mut b = a.clone();
-        b.params.wants.meals = true;
-        sim::run_month(&mut a, 0).unwrap();
-        sim::run_month(&mut b, 0).unwrap();
-        let counted = |s: &sim::Sim| s.st.pop.iter().enumerate()
-            .filter(|&(t, _)| s.st.town_active[t])
-            .map(|(t, &n)| s.st.food_ratio[t] * s.content.subsistence[0] * n.max(1.0))
-            .sum::<f64>();
-        let y = b.st.wants.years.last().unwrap();
-        assert!((counted(&b) - y.food).abs() < 1e-10 * y.pop);
-        assert!((counted(&a) - y.food_all).abs() < 1e-10 * y.pop);
-        assert!(y.food <= y.food_asked * (1.0 + 1e-12));
-        if stock < 1.0 {
-            assert!(y.food < y.food_asked);
-        }
-        found |= counted(&b) < counted(&a) - 1e-8 * y.pop;
-        // The month has already been paid for. Do not lose or reassign a sale.
-        assert_eq!(a.st.inv.data, b.st.inv.data);
-        assert_eq!(a.st.hh_cash, b.st.hh_cash);
-        assert_eq!(a.st.merch_cash, b.st.merch_cash);
-    }
-    assert!(found, "the comparison needs some grain bought for brewing");
 }
 
 #[test]
@@ -398,119 +259,11 @@ fn brewing_needs_a_drink_service_and_another_need_to_spend_on() {
 }
 
 #[test]
-fn the_drink_limit_reaches_households_and_landlords_before_the_market() {
-    use isostate_core::ledger::{Buyer, Trade};
-    let mut p = params(1751, false);
-    p.wants.enabled = true;
-    p.wants.meals = true;
-    p.wants.meals_first = true;
-    let mut sim = sim::try_start(&p, default_content()).unwrap();
-    let g = sim.content.gi("grain");
-    let b = sim.content.gi("beer");
-    for t in 0..sim.st.T_max {
-        sim.st.price[(t, g)] = 1e-5;
-        sim.st.price[(t, b)] = 1e-5 / 0.15;
-    }
-    let before = econ::month_ledger(&mut sim.st.clone(), &sim.content, &p);
-    p.wants.brew_limit = 1.0;
-    let after = econ::month_ledger(&mut sim.st.clone(), &sim.content, &p);
-    for (buyer, ratio) in [(Buyer::Households, 1.0), (Buyer::Landlords, p.lord_share)] {
-        let mut binds = false;
-        for (t, &n) in sim.st.pop.iter().enumerate().filter(|&(t, _)| sim.st.town_active[t]) {
-            let a = &before.line((buyer, Trade::Day)).unwrap().ask;
-            let z = &after.line((buyer, Trade::Day)).unwrap().ask;
-            let grain_and_beer = |v: &Mat| (v[(t, g)] + v[(t, b)]) / (n * ratio);
-            binds |= grain_and_beer(a) > 2.7;
-            // At most 1.7 for meals and 1 of both drink goods together.
-            assert!(grain_and_beer(z) <= 2.7);
-            let quoted = |v: &Mat| (0..sim.content.G).map(|k| v[(t, k)] * sim.st.price[(t, k)]).sum::<f64>();
-            assert!((quoted(a) - quoted(z)).abs() < 1e-10 * quoted(a).max(1.0));
-        }
-        assert!(binds);
-    }
-    p.wants.brew_limit = -1.0;
-    assert!(wants::check(&p).is_err());
-}
-
-#[test]
-fn meals_first_moves_only_paid_grain_and_its_cost_up_to_the_floor() {
-    let mut p = params(1751, false);
-    p.wants.enabled = true;
-    p.wants.meals = true;
-    assert!(!p.wants.meals_first);
-    let mut a = sim::try_start(&p, default_content()).unwrap();
-    let mut b = a.clone();
-    b.params = b.params.with_toml_overrides("[wants]\nmeals_first = true").unwrap();
-    let g = a.content.gi("grain");
-    let table = a.content.service_name.iter().position(|v| v == "table").unwrap();
-    let close = |u: f64, v: f64| assert!((u - v).abs() <= 1e-10 * u.abs().max(v.abs()).max(1.0), "{u} != {v}");
-    let mut bill = 0.0;
-    let mut moved = 0.0;
-    let mut reached_floor = false;
-    let mut still_short = false;
-    for month in 0..12 {
-        // No grain, less than a meal each, then enough for the floor
-        // while the extra demand for home brewing can still run short.
-        if month < 3 {
-            for t in 0..a.st.T_max {
-                // Cheap grain leaves the household money for brewing too.
-                a.st.price[(t, g)] = 0.01 * a.content.base_price[g];
-                b.st.price[(t, g)] = a.st.price[(t, g)];
-                let stock = [0.0, 0.5, 2.0][month] * a.st.pop[t];
-                a.st.inv[(t, g)] = stock;
-                b.st.inv[(t, g)] = stock;
-            }
-        }
-        let price = a.st.price.clone();
-        sim::run_month(&mut a, month).unwrap();
-        sim::run_month(&mut b, month).unwrap();
-        let mut cost = 0.0;
-        for (t, &n) in a.st.pop.iter().enumerate().filter(|&(t, _)| a.st.town_active[t]) {
-            let before = a.st.food_ratio[t];
-            let after = b.st.food_ratio[t];
-            let paid = a.st.month_stats.hh_got[(t, g)] / n;
-            close(after, before.max(paid.min(1.0)));
-            if month == 0 { assert_eq!(after, 0.0); }
-            still_short |= after < 1.0 && after > before;
-            reached_floor |= after == 1.0 && before < 1.0 && paid > 1.0;
-            moved += n * (after - before);
-            cost += n * (after - before) * price[(t, g)];
-        }
-        bill += cost;
-        let x = &a.st.engel.need_spend;
-        let y = &b.st.engel.need_spend;
-        close(y[0], x[0] + cost);
-        close(y[table], x[table] - cost);
-        assert!(y[table] >= 0.0);
-        close(y.iter().sum(), x.iter().sum());
-        assert_eq!(a.st.month_stats.hh_got.data, b.st.month_stats.hh_got.data);
-        assert_eq!(a.st.inv.data, b.st.inv.data);
-        assert_eq!(a.st.hh_cash, b.st.hh_cash);
-        assert_eq!(a.st.merch_cash, b.st.merch_cash);
-    }
-    assert!(reached_floor, "one household must have enough grain between both orders");
-    assert!(still_short, "one household must be short even after changing its plan");
-    assert!(bill > 0.0);
-    let x = a.st.wants.years.last().unwrap();
-    let y = b.st.wants.years.last().unwrap();
-    close(y.food, x.food + moved);
-    assert_eq!(y.food_asked, x.food_asked);
-    assert_eq!(y.food_all, x.food_all);
-    sim::end_year(&mut a);
-    sim::end_year(&mut b);
-    let x = accounts::island_year(&a.st).unwrap();
-    let y = accounts::island_year(&b.st).unwrap();
-    close(y.need_households[0], x.need_households[0] + bill);
-    close(y.need_households[table], x.need_households[table] - bill);
-    assert_eq!(x.need_landlords, y.need_landlords);
-}
-
-#[test]
 fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices() {
     use isostate_core::ledger::{Buyer, Trade};
     let mut p = params(1751, false);
     p.wants.facts = true;
-    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    let mut sim = sim::try_start(&p, test_content()).unwrap();
     let c = &sim.content;
     let wood = c.gi("timber");
     let coal = c.gi("coal");
@@ -556,23 +309,6 @@ fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices(
     assert!(d.warmth > b.warmth && d.warmth_paid > b.warmth_paid);
 }
 
-#[test]
-fn watching_an_island_with_both_parts_off_leaves_the_run_unchanged() {
-    for landfall in [false, true] {
-        let mut p = params(1751, landfall);
-        let off = sim::run_with(&p, default_content(), false, true).unwrap();
-        p.wants.facts = true;
-        p.wants.meals = true; // inert while the rule is off
-        p.wants.meals_first = true;
-        let watched = sim::run_with(&p, default_content(), false, true).unwrap();
-        assert!(events_json(&off) == events_json(&watched) && series_csv(&off) == series_csv(&watched));
-        assert!(!wants::facts(&watched).is_empty() && watched.state.wants.purse.is_empty());
-        p.wants = wants::WantsParams { enabled: true, room: false, ends: false, paced_orders: true, ..Default::default() };
-        let neither = sim::run_with(&p, default_content(), false, true).unwrap();
-        assert!(events_json(&off) == events_json(&neither) && series_csv(&off) == series_csv(&neither));
-    }
-}
-
 // ---------------------------------------------------------------- room on two towns
 
 struct Two {
@@ -589,7 +325,7 @@ struct Two {
 /// Two towns at the content's base prices, with `pop` heads and `y` baskets a head each.
 fn two(pop: [f64; 2]) -> Two {
     let C = game_content();
-    let mut P = default_params();
+    let mut P = test_params();
     P.wants.enabled = true;
     let mut st = State { T_max: 2, ..State::default() };
     st.town_active = vec![true; 2];

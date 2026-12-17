@@ -11,7 +11,7 @@ use isostate_core::money::{self, MoneyParams};
 use isostate_core::*;
 
 fn params(seed: u64, true_total: bool, families: usize) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = families;
     P.money.true_total = true_total;
@@ -22,7 +22,7 @@ fn params(seed: u64, true_total: bool, families: usize) -> Params {
 /// end of the last, for `years` years; `scale` multiplies every purse the
 /// island begins with, before the warm-up.
 fn money_by_month(P: &Params, years: i64, scale: f64) -> (f64, Vec<f64>) {
-    let C = default_content();
+    let C = test_content();
     let (mut st, rngs) = init_state(P, &C);
     if scale != 1.0 {
         for v in [&mut st.hh_cash, &mut st.lord_cash, &mut st.merch_cash, &mut st.f_cash] {
@@ -49,8 +49,8 @@ fn rel(a: f64, b: f64) -> f64 {
 #[test]
 fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
-    let game = default_params();
-    let mut off = default_params();
+    let game = test_params();
+    let mut off = test_params();
     off.money = MoneyParams::default();
     assert!(!off.money.true_total && game.money.true_total);
     assert_eq!(game.money.growth, 0.0175);
@@ -183,7 +183,7 @@ fn the_issue_is_never_below_nothing() {
 #[test]
 #[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn the_ports_count_takes_the_money_below_nothing() {
-    let port = sim::run_with(&extreme(false), default_content(), false, true);
+    let port = sim::run_with(&extreme(false), test_content(), false, true);
     assert!(port.is_err(), "the port's count takes island 7's money below nothing in 1845");
 }
 
@@ -194,7 +194,7 @@ fn what_the_player_does_moves_money_between_purses_and_makes_none() {
     // purses, so the money of every month is still the money the island began
     // with grown at the rule's rate
     let P = params(2, true, 6);
-    let C = default_content();
+    let C = test_content();
     let (st, rngs) = init_state(&P, &C);
     let m_init = econ::money_total(&st);
     let mut sim = sim::start_from(&P, C, st, rngs);

@@ -27,7 +27,7 @@ fn small_globes() -> std::path::PathBuf {
 /// the game looks for it.
 fn on_small_globe(seed: u64, landfall: bool) -> Params {
     globeland::set_cache_dir(small_globes());
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     if landfall {
@@ -52,12 +52,12 @@ fn off_the_switch_is_nothing() {
     // and no setting lays it on the game's rules: `globe` is not a word, and settings read from
     // it are refused (island.rs, `no_setting_chooses_the_land`)
     assert!(Island::parse("globe=0").unwrap_err().contains(island::ONE_LAND));
-    let mut O = default_params();
-    assert!(Island::read(&P).set(&mut O).unwrap_err().contains(island::ONE_LAND) && O == default_params());
+    let mut O = test_params();
+    assert!(Island::read(&P).set(&mut O).unwrap_err().contains(island::ONE_LAND) && O == test_params());
     // the commands that play the game ask for the one land
-    assert!(island::one_land(&default_params()).is_ok() && island::one_land(&P).is_err());
+    assert!(island::one_land(&test_params()).is_ok() && island::one_land(&P).is_err());
     // on, as the game's rules come: the globe's map, and nothing to say
-    let G = default_params();
+    let G = test_params();
     assert!(G.land.globe.enabled && (G.W, G.H) == (84, 120) && G.check().is_ok());
     assert!(Island::read(&G).plain() && Island::read(&G).words().is_empty());
     // it asks for the globe's map
@@ -65,7 +65,7 @@ fn off_the_switch_is_nothing() {
     Q.land.globe.enabled = true;
     assert!(Q.check().unwrap_err().contains("84 by 120"));
     {
-        let mut R = default_params();
+        let mut R = test_params();
         let said = Island::parse("rain=1.5,radius=500,people=60000").unwrap();
         let read = said.set(&mut R).unwrap();
         assert!(R.land.globe.enabled && (R.W, R.H) == (84, 120) && R.check().is_ok());
@@ -74,8 +74,8 @@ fn off_the_switch_is_nothing() {
         assert_eq!(Island::parse(&read.words()).unwrap(), read);
     }
     // a knob out of its range, the island maker's hills on the globe: refused in words
-    assert!(Island::parse("radius=5000").unwrap().set(&mut default_params()).unwrap_err().contains("outside its range"));
-    assert!(Island::parse("hills=1200").unwrap().set(&mut default_params()).unwrap_err().contains("does nothing on a piece of a globe"));
+    assert!(Island::parse("radius=5000").unwrap().set(&mut test_params()).unwrap_err().contains("outside its range"));
+    assert!(Island::parse("hills=1200").unwrap().set(&mut test_params()).unwrap_err().contains("does nothing on a piece of a globe"));
     // and a globe's knob on the tests' frozen island
     assert!(Island::parse("radius=500").unwrap().set(&mut params::test_island()).is_err());
     // every knob reachable by name, at its default the planet's settings as they come
@@ -117,8 +117,8 @@ fn a_planet_just_made_is_the_planet_read_back() {
     // program kept the same planet first, made the same way)
     let made = globeland::make(1, &globeland::small_planet()).expect("a played area on the small planet");
     globeland::set_cache_dir(small_globes());
-    if !globeland::cached(1, &default_params().land.globe) {
-        globeland::keep(1, &default_params().land.globe, &made).unwrap();
+    if !globeland::cached(1, &test_params().land.globe) {
+        globeland::keep(1, &test_params().land.globe, &made).unwrap();
     }
     let P = on_small_globe(1, false);
     let back = globeland::area(1, &P.land.globe).unwrap();
@@ -280,7 +280,7 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
         // a few years of the game on it, the money checked every month
         let mut P = P.clone();
         P.end_year = Some(1754);
-        let mut sim = sim::start(&P, default_content());
+        let mut sim = sim::start(&P, test_content());
         assert!(sim.st.town_active.iter().any(|&a| a), "seed {seed}: no town at the start");
         while sim.year <= sim.end_year {
             sim::run_year(&mut sim).expect("the money check holds");

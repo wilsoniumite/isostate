@@ -35,11 +35,11 @@ fn sector(C: &Content, name: &str) -> usize {
 /// January 1750 under the game's rules (island 3, six families), and its first
 /// active town.
 fn at_start() -> (Sim, usize) {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1760);
-    let s = sim::start(&P, default_content());
+    let s = sim::start(&P, test_content());
     let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
     (s, town)
 }
@@ -58,12 +58,12 @@ fn bought(mut s: Sim) -> Sim {
 
 #[test]
 fn off_the_switch_is_not_written_and_nothing_is_laid() {
-    let P = default_params();
+    let P = test_params();
     assert!(P.machines.enabled && !P.machines.husbandry_bought);
     let json = serde_json::to_string(&P).unwrap();
     assert!(!json.contains("husbandry_bought"), "params.json names the sleeping switch");
     assert_eq!(serde_json::to_string(&Params::from_json_str(&json).unwrap()).unwrap(), json);
-    let C = tree::content(&P, default_content()).unwrap();
+    let C = tree::content(&P, test_content()).unwrap();
     // the line built in reads, and names the idea it is known by; it is on
     // the content with the land's other lines, and no use reads it while off
     let built = machines::improvements_from(&C, content::DEFAULT_CONTENT_TOML).unwrap();
@@ -83,14 +83,14 @@ fn off_the_switch_is_not_written_and_nothing_is_laid() {
 
 #[test]
 fn the_switch_is_refused_with_the_machines_off() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.machines.enabled = false;
     P.machines.husbandry_bought = true;
     let e = P.check().unwrap_err();
     assert!(e.contains("machines.enabled"), "{e}");
-    let e = tree::content(&P, default_content()).unwrap_err();
+    let e = tree::content(&P, test_content()).unwrap_err();
     assert!(e.contains("machines.enabled"), "{e}");
-    let e = default_params().with_json_overrides(r#"{"machines": {"enabled": false, "husbandry_bought": true}}"#).unwrap_err();
+    let e = test_params().with_json_overrides(r#"{"machines": {"enabled": false, "husbandry_bought": true}}"#).unwrap_err();
     assert!(e.contains("machines.enabled"), "{e}");
 }
 
@@ -100,11 +100,11 @@ fn the_switch_is_refused_with_the_machines_off() {
 /// on the line, this case turns round: the switch is then taken.
 #[test]
 fn the_switch_is_refused_while_the_line_has_no_lift() {
-    let e = default_params().with_json_overrides(r#"{"machines": {"husbandry_bought": true}}"#).unwrap_err();
+    let e = test_params().with_json_overrides(r#"{"machines": {"husbandry_bought": true}}"#).unwrap_err();
     assert!(e.contains("no lift read from a source"), "{e}");
-    let mut P = default_params();
+    let mut P = test_params();
     P.machines.husbandry_bought = true;
-    assert!(tree::content(&P, default_content()).unwrap_err().contains("no lift read from a source"));
+    assert!(tree::content(&P, test_content()).unwrap_err().contains("no lift read from a source"));
 }
 
 /// On, `husbandry_boost` is not read: 0 and 5 give the same lift on the farm and

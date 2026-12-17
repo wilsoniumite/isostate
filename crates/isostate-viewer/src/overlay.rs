@@ -38,7 +38,7 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::tasks::Task;
 use bevy::ui::FocusPolicy;
 
-use crate::family::{chip_button, FamilyView};
+use crate::ui::chip_button;
 use crate::live::Months;
 use crate::ranges::{self, Ends, Range};
 use crate::replay::{self, Replay};
@@ -2149,7 +2149,6 @@ fn legend_card(
     data: Res<Data>,
     font: Res<UiFont>,
     icons: Res<crate::icons::Icons>,
-    fam: Option<Res<FamilyView>>,
     sheet: Option<Res<crate::shots::Sheet>>,
     mut card: Query<(Entity, Option<&Children>, &mut Visibility), With<LegendCard>>,
 ) {
@@ -2167,7 +2166,7 @@ fn legend_card(
         }
     }
     let f = font.0.clone();
-    let accent = fam.as_ref().and_then(|v| v.player()).map(|p| p.colour).unwrap_or(Color::srgb(0.55, 0.42, 0.30));
+    let accent = Color::srgb(0.55, 0.42, 0.30);
     let (kind, legend, trend_on) = (ov.kind, ov.legend.clone(), ov.trend);
     let chosen = match kind {
         Some(Overlay::Deposits) => KINDS.get(ov.deposit).map(|k| k.label.to_string()).unwrap_or_default(),

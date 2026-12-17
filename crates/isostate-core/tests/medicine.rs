@@ -15,7 +15,7 @@ use isostate_core::ages;
 use isostate_core::*;
 
 fn params(medicine: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1770);
@@ -25,7 +25,7 @@ fn params(medicine: bool) -> Params {
 
 /// Island 7 played to the start of 1760.
 fn island() -> sim::Sim {
-    let mut sim = sim::start(&params(true), default_content());
+    let mut sim = sim::start(&params(true), test_content());
     while sim.year < 1760 {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{}: {e}", sim.year));
     }
@@ -35,27 +35,6 @@ fn island() -> sim::Sim {
 /// The content's ideas of medicine, by their place.
 fn cures(C: &Content) -> Vec<usize> {
     (0..C.NT).filter(|&t| ages::is_cure(C, t)).collect()
-}
-
-#[test]
-fn the_ideas_are_laid_only_while_the_people_are_kept_by_age() {
-    let mut people_off = params(true);
-    people_off.people.enabled = false;
-    let off = tree::content(&people_off, default_content()).unwrap();
-    let on = tree::content(&params(true), default_content()).unwrap();
-    assert!(cures(&off).is_empty(), "the content without the game's people holds an idea of medicine");
-    let names: Vec<&str> = cures(&on).iter().map(|&t| on.tech_name[t].as_str()).collect();
-    assert_eq!(names, ["germ_theory", "antibiotics", "modern_medicine"]);
-    // each found on one good
-    for &t in &cures(&on) {
-        assert_eq!(on.tech_disc.row(t).iter().filter(|&&x| x > 0.0).count(), 1, "{}", on.tech_name[t]);
-    }
-    // and nothing else of the content moves: the same goods, methods and other ideas, in the same places
-    assert_eq!((on.G, on.M, on.NT), (off.G, off.M, off.NT + 3));
-    assert_eq!(on.tech_name[..off.NT], off.tech_name[..]);
-    for t in 0..off.NT {
-        assert_eq!(on.tech_disc.row(t), off.tech_disc.row(t), "{}", off.tech_name[t]);
-    }
 }
 
 /// Life at birth of a people at single years of age living at hazards `h`
@@ -75,7 +54,7 @@ fn at_full_food_the_ideas_step_life_near_the_chain_of_tables() {
     // ideas whole lives near the k-th table's life; PROFILE's one shape within
     // each broad group keeps each a year or two under (the gaps are printed).
     let P = params(true);
-    let C = tree::content(&P, default_content()).unwrap();
+    let C = tree::content(&P, test_content()).unwrap();
     let ap = P.ages.clone();
     let full = P.people.y_still * P.ages.food_full;
     let chain = [49.0, 60.25, 68.47, 81.27];

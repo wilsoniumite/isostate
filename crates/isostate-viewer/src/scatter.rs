@@ -940,31 +940,6 @@ impl PlanCache {
     }
 }
 
-/// The works of firm `f` as the planner takes it in year `k`, if it stands
-/// then, at work or closed and not yet cleared (`works::site`). THE FACTS,
-/// and where each comes from:
-/// - its kind: the method's name; its process: the method as the run's own
-///   content has it (`process_of`), so a trade the art does not know is still
-///   laid out by what it takes in, burns and makes;
-/// - the stages of its growth: its capacity in every year so far, on its size ladder;
-/// - its plot: `Slots::firm_plot`, with what each side faces and since when;
-/// - its state: going up in its first year; a stage built this year is under
-///   scaffolding; stages it has shrunk out of stand idle, then derelict; and
-///   the whole of it cold for `STANDS_COLD` years after its capacity went to
-///   nothing, then derelict, until it is cleared `STANDS_CLOSED` years after;
-/// - how busy it is and what it holds: STAND-INS, as the record keeps neither,
-///   both read from what its capacity did this year. Busy: 0.9 in a year its
-///   capacity rose, 0.45 in one it fell, else 0.75. Stock: a works that is
-///   growing buys ahead and sells as fast as it makes (its stock yards four
-///   fifths full, its warehouse a third); one that is shrinking runs its
-///   stock down and has what it made on its hands (a third and five sixths);
-///   otherwise three fifths and a half. Each works keeps a little more or
-///   less than that, by a number of its own that never changes, so nothing
-///   in a yard changes in a year the record does not.
-pub fn firm_site(r: &Replay, slots: &Slots, f: usize, k: usize, lk: &Look) -> Option<FirmSite> {
-    Some(planned(r, slots, f, k, lk, &firm_facts(r, slots, f, k)?))
-}
-
 /// The ground works `f` has taken in by year `k` (`site::Plan::enclosed`), in
 /// its own frame, where the year's scenery has already made its plan: for the
 /// click and the pointer (pick.rs), which never make one.
@@ -1129,29 +1104,6 @@ pub fn firm_works(r: &Replay, slots: &Slots, f: usize, k: usize) -> Option<works
         detail: Detail::Near,
         seed: firm_seed(f),
     })
-}
-
-/// The flag points already found, by firm, each with the size, the state and
-/// the place it was found for. Finding one builds the whole works, so a year
-/// asks only for those that changed.
-#[derive(Default)]
-pub struct Flags(std::collections::HashMap<usize, ((usize, u32, State, i32, [u32; 3]), Vec3)>);
-
-/// Where the family's flag flies on the works of firm `f` in year `k`: the
-/// top of its highest gable.
-pub fn firm_flag(r: &Replay, g: &Ground, slots: &Slots, f: usize, k: usize, lk: &Look, known: &mut Flags) -> Option<Vec3> {
-    let fs = firm_site(r, slots, f, k, lk)?;
-    let &(x, z, yaw) = slots.firm_pos.get(f)?;
-    // (what its height hangs on: its parts, its size, what it is doing and how long it has stood shrunk)
-    let newest = fs.plan.stages.last().map_or(0, |s| s.year);
-    let key = (fs.plan.parts.len() + if newest == fs.now.year { 1000 } else { 0 }, fs.now.size.to_bits(), fs.now.state, fs.now.shrunk_for.min(8), [x.to_bits(), z.to_bits(), yaw.to_bits()]);
-    if let Some(&(_, at)) = known.0.get(&f).filter(|(was, _)| *was == key) {
-        return Some(at);
-    }
-    let height = |x: f32, z: f32| world::height_at(g, x, z);
-    let at = site::flag_point(&Site::on(Vec3::new(x, slots.firm_level.get(f).copied().unwrap_or_else(|| world::height_at(g, x, z)), z), yaw, &height), &fs.plan, &fs.now, lk);
-    known.0.insert(f, (key, at));
-    Some(at)
 }
 
 impl Slots {

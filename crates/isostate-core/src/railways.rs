@@ -22,12 +22,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::mat::Mat;
-use crate::ndimage;
-use crate::observer::annual;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::{Event, State};
 use crate::transport as tr;
 use crate::ways::{self, BuildCost, SERVES_TOWN, SERVES_TRUNK, Way, Words};
@@ -229,122 +225,6 @@ pub fn line_for_coal(st: &State, C: &Content, t: usize, since: f64) -> Option<Co
     let to_town: Vec<&ways::Line> = lines[..=k].iter().filter(|m| reaches(m)).collect();
     let other = if l.a == t { l.b } else { l.a };
     Some(CoalLine { opened: l.opened, colliery: false, from: (other != t).then_some(other), nth: to_town.len(), first: to_town[0].opened })
-}
-
-/// Facts about the network for the sweep's table, under "Railways". Those that
-/// need the promoters' book have no value in a run with the mechanism off.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, rec) = (&r.state, &r.content, &r.rec);
-    let y0 = C.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    let series = |name: &str| st.series.index.get(name).map_or(&[][..], |&k| &st.series.data[k][..]);
-    let at = |name: &str, y: i64| annual(series(name), y0, y);
-    let mut out: Vec<(String, Kind, f64)> = Vec::new();
-
-    // length by decade (1850, 1870 and the last year are already in the table)
-    for y in (1830..=1890).step_by(10).filter(|&y| y != 1850 && y != 1870 && y > y0 && y < y1) {
-        out.push((format!("rail_km_{y}"), Kind::Count, at("rail_km", y)));
-    }
-    // decades from 1840 that ended with more line than they began with
-    let decades: Vec<i64> = (1840..y1).step_by(10).filter(|&y| y >= y0 && y + 10 <= y1).collect();
-    if !decades.is_empty() {
-        let grew = decades.iter().filter(|&&y| at("rail_km", y + 10) > at("rail_km", y)).count();
-        out.push((format!("rail_decades_grown_of_{}", decades.len()), Kind::Count, grew as f64));
-    }
-
-    // towns with track, from the yearly map of roads and rails (4 marks a railway)
-    let (N, T) = (rec.N, rec.T);
-    let trans = rec.layer("trans");
-    for y in [1860, y1].into_iter().filter(|&y| y >= y0 && y <= y1) {
-        let k = (y - y0) as usize;
-        let towns: Vec<usize> = (0..T).filter(|&t| rec.town_active[k * T + t] > 0).collect();
-        let with = towns.iter().filter(|&&t| trans[k * N + st.town_node[t]] & 4 > 0).count();
-        out.push((format!("rail_towns_with_track_{y}"), Kind::Share, with as f64 / towns.len().max(1) as f64));
-    }
-
-    // the share of the last year's cell traffic that starts within a cell of track
-    let (H, W) = (st.world.H, st.world.W);
-    let near = if st.rail.iter().any(|&x| x > 0) {
-        let off: Vec<bool> = st.rail.iter().map(|&x| x == 0).collect();
-        let d = ndimage::distance_transform_edt(&off, H, W);
-        let total: f64 = st.cell_flow_year.iter().sum();
-        let by: f64 = (0..st.N).filter(|&c| d[c] < 1.5).map(|c| st.cell_flow_year[c]).sum();
-        if total > 0.0 { by / total } else { f64::NAN }
-    } else {
-        f64::NAN
-    };
-    out.push((format!("rail_traffic_near_track_{y1}"), Kind::Share, near));
-
-    // the dearest year for rails from 1826 against the mean of 1800 to 1825
-    if y0 <= 1800 && y1 > 1826 {
-        let base: Vec<f64> = (1800..=1825).map(|y| at("price_rails", y)).filter(|v| v.is_finite()).collect();
-        let peak = (1826..=y1).map(|y| at("price_rails", y)).filter(|v| v.is_finite()).fold(f64::NAN, f64::max);
-        out.push(("rail_price_peak_vs_1800_1825".into(), Kind::Ratio, peak / (base.iter().sum::<f64>() / base.len().max(1) as f64)));
-    }
-
-    // ---- from the promoters' book
-    let book = &st.rw;
-    let on = !book.years.is_empty();
-    let nan_off = |v: f64| if on { v } else { f64::NAN };
-    // what the network cost: each line's outlay over the output of the year it opened
-    let cost_share: f64 = book
-        .lines
-        .iter()
-        .map(|l| {
-            let gdp = 12.0 * at("gdp_nom", (l.opened.floor() as i64).clamp(y0, y1));
-            if gdp > 0.0 { l.spent / gdp } else { 0.0 }
-        })
-        .sum();
-    out.push(("rail_cost_in_years_of_output".into(), Kind::Real, nan_off(cost_share)));
-    let most = book.years.iter().map(|n| n.building).max().unwrap_or(0);
-    out.push(("rail_most_lines_building".into(), Kind::Count, nan_off(most as f64)));
-    // how long the slowest line took from its promotion to its opening, and how
-    // many at the end have been building for ten years or more (a line short of
-    // money waits; nothing abandons it)
-    let slowest = book.lines.iter().map(|l| l.opened - l.start as f64).fold(f64::NAN, f64::max);
-    out.push(("rail_slowest_line_years".into(), Kind::Real, slowest));
-    let stuck = st.projects.iter().filter(|pr| pr.way == ways::RAILWAY && pr.start + 10 <= y1).count();
-    out.push(("rail_lines_stuck_at_end".into(), Kind::Count, nan_off(stuck as f64)));
-    // fares on the year's traffic over track against the capital laid out, the
-    // capital brought to that year's prices by the cost of living
-    for y in [1870, y1].into_iter().filter(|&y| y >= y0 && y <= y1) {
-        let v = match book.years.iter().find(|n| n.year == y) {
-            Some(n) => {
-                let cpi_y = at("cpi", y);
-                let capital: f64 = book
-                    .lines
-                    .iter()
-                    .filter(|l| l.opened < (y + 1) as f64)
-                    .map(|l| l.spent * cpi_y / at("cpi", (l.opened.floor() as i64).clamp(y0, y1)))
-                    .sum();
-                if capital > 0.0 { n.fares / capital } else { f64::NAN }
-            }
-            None => f64::NAN,
-        };
-        out.push((format!("rail_fares_over_capital_{y}"), Kind::Real, v));
-    }
-    // what the lines cost against what their promoters expected: all of them
-    // together, and the line that overran most (calls on the subscribers have no limit)
-    let (spent, expected): (f64, f64) = book.lines.iter().fold((0.0, 0.0), |(s, e), l| (s + l.spent, e + l.cost));
-    out.push(("rail_spent_over_expected".into(), Kind::Ratio, if expected > 0.0 { spent / expected } else { f64::NAN }));
-    let worst = book.lines.iter().filter(|l| l.cost > 0.0).map(|l| l.spent / l.cost).fold(f64::NAN, f64::max);
-    out.push(("rail_worst_overrun".into(), Kind::Ratio, worst));
-    // what the lines serve: the trunk, the towns, the works, and each kind of
-    // land by its sector's card
-    let lines_where = |f: &dyn Fn(&ways::Line) -> bool| nan_off(book.lines.iter().filter(|l| f(l)).count() as f64);
-    let to_land = |f: &dyn Fn(usize) -> bool| lines_where(&|l| ways::serves_sector(&st.uses, l.serves).is_some_and(f));
-    out.push(("rail_lines_trunk".into(), Kind::Count, lines_where(&|l| l.serves == SERVES_TRUNK)));
-    out.push(("rail_lines_to_towns".into(), Kind::Count, lines_where(&|l| l.serves == SERVES_TOWN)));
-    out.push(("rail_lines_to_farms".into(), Kind::Count, to_land(&|s| C.tilled(s))));
-    out.push(("rail_lines_to_pastures".into(), Kind::Count, to_land(&|s| C.grazed(s))));
-    out.push(("rail_lines_to_quarries".into(), Kind::Count, to_land(&|s| C.quarried(s))));
-    out.push(("rail_lines_to_mines".into(), Kind::Count, to_land(&|s| C.sector_mine[s])));
-    out.push(("rail_lines_to_works".into(), Kind::Count, lines_where(&|l| l.serves == st.uses.industry)));
-    out.push(("rail_lines_to_woods".into(), Kind::Count, to_land(&|s| C.wooded(s))));
-    let km_all: f64 = book.lines.iter().map(|l| 2.0 * l.new_cells as f64).sum();
-    let km_branch: f64 = book.lines.iter().filter(|l| l.serves != SERVES_TRUNK).map(|l| 2.0 * l.new_cells as f64).sum();
-    out.push(("rail_km_share_branches".into(), Kind::Share, nan_off(if km_all > 0.0 { km_branch / km_all } else { f64::NAN })));
-    out
 }
 
 #[cfg(test)]

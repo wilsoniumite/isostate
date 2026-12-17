@@ -141,8 +141,6 @@ pub enum Edit {
     // NAMES (Lexi's notes 22 and 25, on her branch `contrib/lexi`):
     /// A town standing given another name. Carried out at once.
     RenameTown { town: usize, name: String },
-    /// A family given another surname. Carried out at once.
-    RenameFamily { family: usize, name: String },
     /// The town ordered by hand this year (`FoundTown`) given its name before
     /// it is founded; it is founded under it at the year's end. At once.
     NameOrderedTown { name: String },
@@ -380,7 +378,6 @@ pub fn carry_out(sim: &mut Sim, edit: &Edit) -> Result<String, String> {
             cell = sim.st.town_node.get(*town).copied();
             said
         }
-        Edit::RenameFamily { family, name } => rename_family(sim, *family, name)?,
         Edit::NameOrderedTown { name } => {
             cell = sim.st.pp_found_next;
             name_ordered_town(sim, name)?
@@ -654,7 +651,7 @@ pub fn fixed_at_start(name: &str) -> bool {
 }
 
 /// The rules as they would stand with `name` set to `value` by hand, or the
-/// sentence that refuses it: `sweep::set_field` on the run's own parameters,
+/// sentence that refuses it: `params::set_field` on the run's own parameters,
 /// then `Params::check`, and the refusals of section 2.7 of the design.
 fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Params, String> {
     if fixed_at_start(name) {
@@ -663,7 +660,7 @@ fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Pa
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));
     }
-    let P = crate::sweep::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
+    let P = crate::params::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
     P.check()?;
     if P == *params {
         return Err(format!("the rule {name} is {value} already"));
@@ -777,23 +774,6 @@ fn rename_town(sim: &mut Sim, town: usize, name: &str) -> Result<(String, String
     st.town_name[town] = name.clone();
     st.used_names.insert(name.clone());
     Ok((format!("By hand: {old} is now called {name}"), format!("The town of {old} was given the name {name} by hand. Its people, works and history are as they were."), Some(town)))
-}
-
-fn rename_family(sim: &mut Sim, family: usize, name: &str) -> Result<(String, String, Option<usize>), String> {
-    let name = name_ok(name)?;
-    let st = &mut sim.st;
-    let Some(f) = st.families.get(family) else {
-        return Err(format!("there is no family {family} in the region"));
-    };
-    let old = f.surname.clone();
-    if old == name {
-        return Err(format!("the {old}s are called that already"));
-    }
-    if st.families.iter().enumerate().any(|(i, f)| i != family && f.surname.eq_ignore_ascii_case(&name)) {
-        return Err(format!("the {name}s are a family of the region already"));
-    }
-    st.families[family].surname = name.clone();
-    Ok((format!("By hand: the {old} family is now the {name} family"), format!("The {old}s took the name {name} by hand. What they own and do is as it was."), None))
 }
 
 fn name_ordered_town(sim: &mut Sim, name: &str) -> Result<(String, String, Option<usize>), String> {

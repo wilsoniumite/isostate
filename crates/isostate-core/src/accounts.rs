@@ -24,13 +24,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::families;
 use crate::ledger::{Buyer, Ledger, Trade};
 use crate::mat::Mat;
-use crate::observer::{Series, annual};
+use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -731,21 +729,6 @@ impl Books {
     /// that the month's ledger agrees with the books (`tests/ledger.rs`).
     pub fn year_so_far(&self) -> (&[f64], &[f64]) {
         (&self.cur.goods, &self.cur.towns)
-    }
-
-    /// The carting paid in the k-th year of the run, by what was carted: the
-    /// works' materials and output, the land's produce to market, and the trade
-    /// between towns (`IslandYear::carting` in its three parts; for the lorry's
-    /// probe, `examples/lorry.rs`). None until the year is complete.
-    pub fn carting_parts(&self, k: usize) -> Option<[f64; 3]> {
-        let y = self.year(k)?;
-        let mut out = [0.0; 3];
-        for r in y.towns.chunks(KT) {
-            out[0] += r[T_CART_WORKS] as f64;
-            out[1] += r[T_CART_LAND] as f64;
-            out[2] += r[T_CART_TRADE] as f64;
-        }
-        Some(out)
     }
 
     /// The books of the k-th year of the run (None until it is complete).
@@ -1776,36 +1759,6 @@ pub fn add_series(reg: &mut Series, n_months: usize) {
     reg.add("acct_works_years", "All works, in years of the wage bill", "distribution", "years", n_months);
     reg.add("acct_land_years", "All land, in years of the wage bill", "distribution", "years", n_months);
     reg.add("acct_ownership_years", "Works and land, in years of the wage bill", "distribution", "years", n_months);
-}
-
-/// Facts for the sweep's table, under "Work and wages": the four income shares,
-/// the pay share and ownership in years of wages at the marks, and the books'
-/// worst balance. None unless the run kept books.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !st.acct.on {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |name: &str, y: i64| st.series.index.get(name).map_or(f64::NAN, |&k| annual(&st.series.data[k], y0, y));
-    for (name, kind) in [
-        ("share_work", Kind::Share),
-        ("share_works", Kind::Share),
-        ("share_merchants", Kind::Share),
-        ("share_land", Kind::Share),
-        ("pay_share", Kind::Share),
-        ("ownership_years", Kind::Real),
-    ] {
-        for &y in &crate::facts::marks(y0, y1) {
-            out.push((format!("income_{name}_{y}"), kind, at(&format!("acct_{name}"), y)));
-        }
-    }
-    let worst = |f: fn(&IslandYear) -> f64| st.acct.years.iter().map(f).fold(0.0, worse);
-    out.push(("books_goods_worst".into(), Kind::Real, worst(|y| y.balance_goods)));
-    out.push(("books_income_worst".into(), Kind::Real, worst(|y| worse(y.balance_income, y.balance_spending))));
-    out
 }
 
 // ---------------------------------------------------------------- what the viewer asks for

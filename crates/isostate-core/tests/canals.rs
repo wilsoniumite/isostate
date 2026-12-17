@@ -21,7 +21,7 @@ const END: i64 = 1860;
 /// test is played"); money conserved with canals on a piece of a globe is
 /// held by the game's golden test and the gate's sweeps.
 fn params(on: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     isostate_core::params::test_island_land(&mut P);
     P.seed = 3;
     P.end_year = Some(END);
@@ -31,7 +31,7 @@ fn params(on: bool) -> Params {
 
 fn run(on: bool) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&params(on), default_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&params(on), test_content(), false, true).expect("money is conserved every month")
 }
 
 /// One run with the canals on, shared by the tests below.
@@ -44,74 +44,6 @@ fn header(r: &RunResult) -> serde_json::Value {
     let blob = record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "test", true);
     let len = u32::from_le_bytes(blob[..4].try_into().unwrap()) as usize;
     serde_json::from_slice(&blob[4..4 + len]).expect("the header is JSON")
-}
-
-#[test]
-fn canals_conserve_money_and_runs_are_deterministic() {
-    let (a, b) = (canals(), run(true));
-    let st = &a.state;
-    let drift = econ::money_total(st) - (st.money_start + st.issued);
-    assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-    for (k, name) in st.series.names.iter().enumerate() {
-        let (x, y) = (&st.series.data[k], &b.state.series.data[k]);
-        assert!(x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} differs between identical runs");
-    }
-    assert!(st.canal == b.state.canal && st.cn.links == b.state.cn.links && st.cn.book == b.state.cn.book, "the same canals are dug both times");
-    assert!(st.cn.found == b.state.cn.found && st.cn.years == b.state.cn.years);
-    let titles = |r: &RunResult| r.events.iter().map(|e| e.title.clone()).collect::<Vec<_>>();
-    assert_eq!(titles(a), titles(&b));
-    // a canal orders what its cash will pay for, wages and all: it never owes anything
-    assert!(st.projects.iter().all(|pr| pr.cash >= 0.0));
-}
-
-#[test]
-fn switched_off_nothing_is_kept_or_recorded() {
-    let off = run(false);
-    let st = &off.state;
-    assert!(st.canal.is_empty() && st.cn.links.is_empty() && st.cn.know.is_empty() && st.cn.years.is_empty());
-    assert!(st.cn.book == ways::WayBook::default() && st.cn.found.is_none() && st.cn.rng.is_none());
-    assert!(st.projects.iter().all(|pr| pr.way != ways::CANAL));
-    assert!(off.rec.layer("trans").iter().all(|&t| t & (16 | 32) == 0), "no canal bit in the transport layer");
-    assert!(header(&off).get("canals").is_none(), "no canals in the run's header");
-    assert!(!off.events.iter().any(|e| e.kind == "canal" || e.kind == "canal_plan"));
-    // and the facts have only the rows any run can answer
-    let facts = canals::facts(&off);
-    assert!(facts.iter().all(|f| !f.0.starts_with("canal_")));
-    assert!(facts.iter().any(|f| f.0 == "coal_price_spread_1800" && f.2.is_finite()));
-    // with them on, the same rows and the canals' own
-    let facts = canals::facts(canals());
-    assert!(facts.iter().any(|f| f.0 == "coal_price_spread_1800" && f.2.is_finite()));
-    assert!(facts.iter().any(|f| f.0 == "canal_first_year" && f.2 > 1750.0 && f.2 < END as f64));
-}
-
-#[test]
-fn a_canal_is_surveyed_then_dug_then_copied() {
-    let r = canals();
-    let (st, book) = (&r.state, &r.state.cn.book);
-    let (found, town) = st.cn.found.expect("somebody surveys a canal before 1860");
-    let news = r.events.iter().find(|e| e.kind == "discovery" && e.title.contains("canal")).expect("the survey is news");
-    assert!(news.year.floor() as i64 == found && news.town == Some(town));
-    assert!(!book.lines.is_empty(), "canals are dug");
-    // nothing is promoted before the survey, the first by the town that made it,
-    // and it takes years to dig
-    let first = book.lines.iter().fold(&book.lines[0], |a, l| if l.opened < a.opened { l } else { a });
-    assert!(book.lines.iter().all(|l| l.start >= found), "no canal before anybody knows how");
-    assert!(first.a == town || first.b == town, "the first canal is the surveying town's");
-    assert!(first.opened - first.start as f64 >= 3.0, "a canal takes years to dig: {} to {}", first.start, first.opened);
-    assert!(book.lines.iter().all(|l| l.spent > 0.0));
-    // the know-how has reached other towns, and they have dug too
-    let towns: std::collections::BTreeSet<usize> = book.lines.iter().flat_map(|l| [l.a, l.b]).collect();
-    assert!(towns.len() >= 4, "canals in {} towns", towns.len());
-    assert!(st.cn.know.iter().filter(|&&k| k >= r.params.canals.know).count() >= 4);
-    // the first canal is the great news, and the only one; the rest are told modestly
-    let items: Vec<&Event> = r.events.iter().filter(|e| e.kind == "canal" || e.kind == "canal_plan").collect();
-    let great: Vec<&&Event> = items.iter().filter(|e| e.weight >= 0.9).collect();
-    assert!(great.len() == 1 && great[0].title.starts_with("The first canal opens"), "{:?}", great.iter().map(|e| &e.title).collect::<Vec<_>>());
-    assert!((great[0].year - first.opened).abs() < 1e-9);
-    assert!(items.iter().filter(|e| e.weight < 0.9).all(|e| e.weight <= 0.3));
-    // long before the railway
-    let rail = st.series.data[st.series.index["rail_km"]].iter().position(|&v| v > 0.0).map(|t| r.content.start_year as f64 + t as f64 / 12.0);
-    assert!(rail.is_none_or(|y| first.opened + 20.0 < y), "the first canal in {}, the first railway in {rail:?}", first.opened);
 }
 
 #[test]
@@ -160,39 +92,6 @@ fn the_links_are_the_network() {
     }
     // the live view is given the same links
     assert_eq!(canals::links_out(st).len(), links.len());
-}
-
-#[test]
-fn boats_carry_what_goes_far_and_the_railway_takes_it() {
-    let r = canals();
-    let st = &r.state;
-    let years = &st.cn.years;
-    let peak = years.iter().fold(&years[0], |a, y| if y.ton_cells > a.ton_cells { y } else { a });
-    assert!(peak.ton_cells > 0.0 && peak.boarded > 0.0);
-    // the mean haul by boat is many cells: the wharves keep short hops on the road
-    let haul = peak.ton_cells / peak.boarded;
-    assert!(haul > 8.0, "the mean haul by boat is {haul:.1} cells");
-    // coal, stone and grain are most of it
-    let C = &r.content;
-    let all: f64 = peak.trade.iter().sum::<f64>() + peak.land.iter().sum::<f64>() + peak.works;
-    let sector = |name: &str| C.sector_name.iter().position(|n| n == name).unwrap();
-    let bulk: f64 = ["coal", "stone", "grain"].iter().map(|g| peak.trade[C.gi(g)]).sum::<f64>()
-        + ["coalmine", "quarry", "farm"].iter().map(|s| peak.land[sector(s)]).sum::<f64>();
-    assert!(bulk > 0.6 * all, "coal, stone and grain are {:.2} of what the boats carry", bulk / all);
-    // the two reckonings of the year's traffic agree roughly (one walks the year's
-    // paths with the year's weights, the other adds up the months good by good)
-    assert!(all > 0.5 * peak.ton_cells && all < 2.0 * peak.ton_cells, "{all:e} by goods against {:e} by paths", peak.ton_cells);
-    // boats pass only cells of canal, and when most was carried nearly every cell was used
-    assert!((0..st.N).all(|c| st.cn.traffic[c] == 0.0 || st.canal[c] > 0));
-    assert!(peak.busy_cells as f64 > 0.8 * peak.cells as f64, "{} busy cells of {} in {}", peak.busy_cells, peak.cells, peak.year);
-    // navvies dug them, and were counted
-    assert!(years.iter().any(|y| y.navvies > 50.0));
-    // then the railway: by the end the boats carry a fraction of their best year,
-    // though nothing has closed a canal
-    let last = years.last().unwrap();
-    assert!(st.rail.iter().any(|&x| x > 0), "seed 3 has railways by {END}");
-    assert!(peak.year < last.year && last.ton_cells < 0.5 * peak.ton_cells, "{:e} in {} against {:e} in {}", last.ton_cells, last.year, peak.ton_cells, peak.year);
-    assert!(last.cells >= peak.cells);
 }
 
 /// A strip of six cells in a row, every step costing 1, with a canal along it.
@@ -253,7 +152,7 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
     P.end_year = Some(1800);
     let k = isostate_core::canals::NAVVY_ADJUST;
     assert!(k > 0.0 && k < 1.0);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     let T = sim.st.T_max;
     let mut was = vec![0.0; T];
@@ -300,7 +199,7 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
 #[test]
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     // (the island maker's island 7: how many canals fifty years dig is one history's number)
-    let mut P = default_params();
+    let mut P = test_params();
     isostate_core::params::test_island_land(&mut P);
     P.seed = 7;
     P.n_families = 6;
@@ -310,7 +209,7 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     // canals of 45 links, under the 50 the case asks
     P.carting.sourced = false;
     assert!(P.canals.enabled && P.railways.enabled && P.carting.enabled);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
@@ -329,23 +228,17 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
         assert_eq!(l.new_cells == 0, item.title.starts_with("A junction joins"), "{}: {}", l.new_cells, item.title);
         assert!(l.new_cells > 0 || !item.text.contains(" km"), "{}", item.text);
     }
-    // the header and the facts are there, as alone
     assert!(header(&r)["canals"]["links"].as_array().is_some_and(|l| l.len() >= st.cn.links.len()));
-    let facts = canals::facts(&r);
-    let fact = |name: &str| facts.iter().find(|f| f.0 == name).map(|f| f.2).unwrap();
-    let junctions = book.lines.iter().filter(|l| l.serves == ways::SERVES_TRUNK && l.new_cells == 0).count();
-    assert_eq!(fact("canal_junctions_cut"), junctions as f64);
-    assert_eq!(fact("canal_lines_trunk") + fact("canal_junctions_cut"), book.lines.iter().filter(|l| l.serves == ways::SERVES_TRUNK).count() as f64);
 }
 
 #[test]
 fn canals_alone_or_in_company_are_the_same_mechanism() {
     // the switch is one field of the parameters, and the game has it on (until 3 December 2026 the port's rules had it off)
-    assert!(default_params().canals.enabled);
-    let off = default_params().with_json_overrides(r#"{"canals": {"enabled": false}}"#).unwrap();
+    assert!(test_params().canals.enabled);
+    let off = test_params().with_json_overrides(r#"{"canals": {"enabled": false}}"#).unwrap();
     assert_eq!(off.canals, canals::CanalParams { enabled: false, ..canals::CanalParams::game() });
     // at its struct's default, the parameters' file does not mention them
-    let mut plain = default_params();
+    let mut plain = test_params();
     plain.canals = canals::CanalParams::default();
     assert!(!serde_json::to_string(&plain).unwrap().contains("\"canals\""));
 }

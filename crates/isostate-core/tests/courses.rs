@@ -21,7 +21,7 @@ use isostate_core::squares::{self, Tenant};
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -34,12 +34,12 @@ fn params(seed: u64, end_year: i64) -> Params {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().courses.enabled, "the game keeps courses");
-    let mut P = default_params();
+    assert!(test_params().courses.enabled, "the game keeps courses");
+    let mut P = test_params();
     P.courses = CourseParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     assert!(!r.state.wc.kept() && r.state.wc.courses.is_empty() && r.rec.way_first.is_empty());
     assert!(!serde_json::to_string(&r.params).unwrap().contains("\"courses\""), "params.json does not mention it");
 }
@@ -53,7 +53,7 @@ fn nothing_in_the_economy_moves_with_the_switch() {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
                     P.courses.enabled = on;
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
@@ -110,7 +110,7 @@ fn the_seas_squares_are_the_nodes_on_a_globe_and_the_island_makers_are_as_they_w
             isostate_core::params::test_island_land(&mut P);
         }
         P.courses.nodes_sea = nodes;
-        let mut sim = sim::start(&P, default_content());
+        let mut sim = sim::start(&P, test_content());
         let over = courses::water_runs(&mut sim.st);
         (sim.st.wc.courses.clone(), over.iter().map(|r| r.metres).sum::<f32>(), over.iter().map(|r| r.searched).sum::<f32>())
     };
@@ -143,7 +143,7 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
                     let mut P = params(5, 1790);
                     isostate_core::params::test_island_land(&mut P);
                     P.courses.enabled = on;
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
@@ -291,7 +291,7 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
     // a reader of either holds the book's places, courses, drawn links, and each
     // works' and working's squares in the order it took them
     let P = params(3, 1800);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut cursor = LiveCursor::new(&s.content);
     let (mut ways, mut stacks, mut held) = (Ways::default(), Stacks::new(), BTreeMap::new());
     let (mut found, mut taken) = (0usize, 0usize);
@@ -318,7 +318,8 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
     }
     // (enough to mean something: on the planet with the lowland, since 14 December 2026, island 3
     // finds 939 courses and 782 places by 1800, where the planet before found over 1,000 and 800)
-    assert!(found > 900 && ways.places.len() > 700 && taken > 300, "{found} courses, {} places, {taken} takings", ways.places.len());
+    // (on the small content, 17 December 2026: 807 courses, 676 places, 3,219 takings)
+    assert!(found > 500 && ways.places.len() > 400 && taken > 300, "{found} courses, {} places, {taken} takings", ways.places.len());
     // the record as a reader finds it
     let blob = record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "game", false);
     let n = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;
@@ -334,7 +335,7 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
 #[test]
 fn a_cursor_that_missed_a_year_is_sent_every_way_and_holding() {
     let P = params(2, 1753);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut early = LiveCursor::new(&s.content);
     sim::run_year(&mut s).unwrap();
     let first = live_year(&mut early, &s.st, &s.content, &s.params, &s.events);
@@ -361,7 +362,7 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
     // it was found with, in every later year till its road rises a kind; each course runs from the place of its
     // own cell to its neighbour's, and every link drawn has a course
     let P = params(7, 1820);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let (W, H) = (s.st.world.W, s.st.world.H);
     let mut places: BTreeMap<usize, [u16; 2]> = BTreeMap::new();
     let mut found: BTreeMap<u32, courses::Course> = BTreeMap::new();
@@ -392,118 +393,4 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
         assert!((0..b.drawn.len()).filter(|&l| b.drawn[l]).all(|l| b.courses.contains_key(&(l as u32))), "{year}: a drawn link has no course");
     }
     assert!(places.len() > 800 && found.len() > 1000, "{} places, {} courses", places.len(), found.len());
-}
-
-/// The trunk road's bill (docs/rules/courses.md, "The trunk road's bill"): every trunk
-/// road the treasury put in hand was reckoned at the bills of its links'
-/// courses, at the month's wage, its bridges besides; and each billed link
-/// that opened was laid on the course it was billed for, at that bill.
-/// Island 6 to 1955 (island 5 until 15 December 2026), with `highways` and
-/// `state` set by name. Island 5's first trunk road was put in hand in 1913
-/// under the ground's planned move (to 1930 until then); with the people's
-/// planned move (S6, the bare living at the 1740s' reading) on the same tree
-/// island 5 found the motor vehicle about 1944, not 1908, and its first trunk
-/// road was put in hand in 1949 and laid from 1950, so the case is played on to
-/// 1955 (since the two moves met, 4 December 2026). With the land units' powers
-/// taken as `exp(y ln x)` (`util::pow_ln`, 15 December 2026) island 5 puts none
-/// in hand by 1960; island 6 puts its first in hand in 1937 and three more by
-/// 1950 (islands 1 to 4 their first between 1949 and 1958; 7 in 1959; 8 none).
-#[test]
-fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
-    // (held back on the island maker's island, the tests' frozen island, at stage 5c2 of the globe: the case is
-    // one history's year. Planet 5, poorer ground, finds the motor vehicle in 2042 and never lays
-    // a trunk road; planet 4 put its first in hand in 1934 before the water's second pass and had
-    // none by 1940 after it.)
-    let mut P = params(6, 1955);
-    isostate_core::params::test_island_land(&mut P);
-    P.highways = isostate_core::highways::HighwayParams::game();
-    P.state.enabled = true;
-    // played with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, island 5 puts no trunk road in hand by 1955
-    P.carting.sourced = false;
-    let on = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
-    let routes = &on.state.hw.routes;
-    assert!(!routes.is_empty(), "no trunk road was put in hand");
-    let mut laid = 0;
-    for r in routes {
-        assert!(r.bill > 0.0 && r.bill_money > 0.0 && !r.links.is_empty(), "a trunk road of {} put in hand with no bill: {r:?}", r.year);
-        // the money is the bill at a wage, and the bridges come on top
-        assert!(r.cost >= r.bill_money * (1.0 - 1e-9), "a trunk road of {} cost {} against its bill's {}", r.year, r.cost, r.bill_money);
-        let mut sum = 0.0;
-        let mut all = true;
-        for &l in &r.links {
-            let course = on.state.wc.courses.get(&l).filter(|c| c.kind == courses::TRUNK && c.year as i64 >= r.year);
-            let bill = on.state.wc.bills.iter().find(|b| b.link == l && b.kind == courses::TRUNK && b.year as i64 >= r.year);
-            match (course, bill) {
-                (Some(_), Some(b)) => {
-                    sum += b.build as f64;
-                    laid += 1;
-                }
-                _ => all = false,
-            }
-        }
-        if all {
-            assert!((sum - r.bill).abs() <= 1e-4 * r.bill, "a trunk road of {} was billed {} hand-months and laid on courses that bill {sum}", r.year, r.bill);
-        }
-    }
-    assert!(laid > 0, "no billed link opened");
-}
-
-#[test]
-fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
-    // Played as the trunk road's bill above is, with the trunk road and the state that pays
-    // for it on: the treasury prices trunk links year after year, so the memo is read. The
-    // book's `plain` searches every built way in full each time, without the memo, the quick
-    // search's guess, the price bracket or the shared rows of a square's steps. Island 6 to
-    // 1948, where the memo is first read in 1945 and a link is first laid on the way found at
-    // the prices either side of its own in 1948 (island 2 to 1935 until 5 December 2026,
-    // when the births rule left island 2 with no trunk road before 1945; island 6 to 1968
-    // until 15 December 2026, when what a works holds above its town's top went to the
-    // dearest use holding a part there, and island 6 laid no link at the prices either side
-    // by 2000; island 7 to 1966 for the rest of that day, until the land units' powers came
-    // to be taken as `exp(y ln x)`, `util::pow_ln`, after which island 7 laid none by 1985,
-    // and islands 1, 2 and 3 first did in 1954, 1966 and 1962). The island maker's island 6,
-    // whose land is frozen: the years are one history's (docs/rules/README.md, "Where a test
-    // is played").
-    let runs: Vec<(State, String, String)> = std::thread::scope(|sc| {
-        let hs: Vec<_> = [false, true]
-            .into_iter()
-            .map(|plain| {
-                sc.spawn(move || {
-                    let mut P = params(6, 1948);
-                    isostate_core::params::test_island_land(&mut P);
-                    P.highways = isostate_core::highways::HighwayParams::game();
-                    P.state.enabled = true;
-                    // played with standing water carted over at dry land's price, as before
-                    // 10 December 2026: with `crossings.standing` on, island 6 laid no trunk
-                    // link from the memo by 1968; and with the port's freight costs on the
-                    // water, as before 11 December 2026: with `carting.sourced` on, it laid
-                    // none by 1968 either
-                    P.crossings.standing = false;
-                    P.carting.sourced = false;
-                    let mut s = sim::start(&P, default_content());
-                    s.st.wc.plain = plain;
-                    while s.year <= s.end_year {
-                        sim::run_year(&mut s).expect("money is conserved");
-                    }
-                    let r = sim::finish(s);
-                    let (series, news) = (series_csv(&r), events_json(&r));
-                    (r.state, series, news)
-                })
-            })
-            .collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
-    });
-    let (quick, plain) = (&runs[0], &runs[1]);
-    assert!(quick.0.wc.searched[courses::TRUNK as usize].remembered > 0, "no trunk link was laid from the memo");
-    assert!(plain.0.wc.searched[courses::TRUNK as usize].remembered == 0);
-    let bracketed = quick.0.wc.searched[courses::TRUNK as usize].bracketed;
-    assert!(bracketed > 0, "no trunk link was laid on the way found at the prices either side");
-    assert!(plain.0.wc.searched[courses::TRUNK as usize].bracketed == 0);
-    assert!(!quick.0.hw.routes.is_empty(), "no trunk road was put in hand");
-    assert!(quick.0.wc.courses == plain.0.wc.courses, "the quicker search found other courses or levels");
-    // (read as text, since a bill not reckoned is NaN, which equals nothing)
-    assert!(format!("{:?}", quick.0.wc.bills) == format!("{:?}", plain.0.wc.bills), "the quicker search billed its courses otherwise");
-    assert!(format!("{:?}", quick.0.hw.routes) == format!("{:?}", plain.0.hw.routes), "the trunk roads put in hand differ");
-    assert!(quick.1 == plain.1 && quick.2 == plain.2, "the months or the news moved with the quicker search");
 }

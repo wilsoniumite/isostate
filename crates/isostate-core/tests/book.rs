@@ -89,7 +89,7 @@ source = "made for the test"
 "#;
 
 fn params(landfall: bool, end_year: i64, book: Book, file: &str) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     if landfall {
         landfall::set_start(&mut P, "landfall").unwrap();
     }
@@ -104,7 +104,7 @@ fn params(landfall: bool, end_year: i64, book: Book, file: &str) -> Params {
 }
 
 fn run(P: &Params) -> sim::RunResult {
-    sim::run_with(P, Rules::Game.content(), false, true).unwrap_or_else(|e| panic!("{e}"))
+    sim::run_with(P, test_content(), false, true).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// The early book for both starts: the settled table copied as the colony's.
@@ -159,7 +159,7 @@ fn no_act_comes_on_the_islands_conditions() {
 fn made_roads_are_kept_from_the_roads_lines_year_and_not_the_year_before() {
     let dir = TempDir::new("roads");
     let file = dir.file("book.toml", &early_both());
-    let C = default_content();
+    let C = test_content();
     let st = State::default();
     for landfall in [false, true] {
         for purse in [true, false] {
@@ -258,7 +258,7 @@ fn the_book_is_fixed_as_the_run_begins_and_left_out_of_the_params_while_empty() 
     assert!(edits::fixed_at_start("state.book"));
     assert!(edits::fixed_at_start("state.book_file"));
     assert!(!edits::fixed_at_start("state.school_years"));
-    let json = serde_json::to_value(default_params()).unwrap();
+    let json = serde_json::to_value(test_params()).unwrap();
     assert!(json["state"].get("book_file").is_none());
-    assert_eq!(default_params().state.book, Book::Default);
+    assert_eq!(test_params().state.book, Book::Default);
 }

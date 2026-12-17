@@ -711,7 +711,7 @@ fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: us
     } else {
         fmt_pct(share, 1)
     };
-    let mut line = format!("{who} ate less than {} of a ration.", fmt_pct(crate::facts::FAMINE_LINE, 0));
+    let mut line = format!("{who} ate less than {} of a ration.", fmt_pct(crate::people::FAMINE_LINE, 0));
     // The groups are in town order. Give the player a market to look at.
     if let Some(hit) = month.short.chunk_by(|a, b| a.town == b.town)
         .max_by(|a, b| (a[0].people * a.len() as f64).total_cmp(&(b[0].people * b.len() as f64)))
@@ -930,7 +930,7 @@ impl Learnt {
 
 /// A town knows an idea once its knowledge of it is above this (`firms`,
 /// `families`, `edits`: from here a works of it may be built in the town).
-pub const KNOWS: f64 = crate::atlas_ideas::KNOWS;
+pub const KNOWS: f64 = 0.02;
 
 /// Where an idea stands for one town.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

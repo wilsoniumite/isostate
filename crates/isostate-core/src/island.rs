@@ -183,12 +183,9 @@ pub fn names() -> String {
 pub const ONE_LAND: &str = "the land is a piece of a globe, the only land this version makes";
 
 /// Whether `P`'s land is the game's, a piece of a globe. The commands that
-/// play the game from the terminal (`run`, `sweep`, `lab`) ask it of the
-/// parameters they have put together, so that `--set` or a parameters file
-/// cannot lay another land under a run by a field's name. (The core's table
-/// of switches, `ablate`, whose reference is the island with no rule at all,
-/// and the atlases, whose tests' small cases are 48 cells by 36, stand on the
-/// tests' islands and do not ask: neither plays a game.)
+/// play the game from the terminal (`run`) ask it of the parameters they
+/// have put together, so that a parameters file cannot lay another land
+/// under a run by a field's name.
 pub fn one_land(P: &Params) -> Result<(), String> {
     if P.land.enabled && P.land.globe.enabled {
         Ok(())
@@ -339,7 +336,7 @@ impl Island {
     /// The settings as the command line says them: `rain=1.5,ore=2`, the
     /// globe's knobs first in their own order, then in the order of
     /// `SETTINGS`; empty when every one is as the island comes. (Which land
-    /// it is, is not a setting and is not said: `sweep::land_word` says it.)
+    /// it is, is not a setting and is not said.)
     pub fn words(&self) -> String {
         let mut out: Vec<String> = Vec::new();
         out.extend(isostate_globe::KNOBS.iter().filter_map(|k| self.knobs.get(k.key).map(|v| format!("{}={v}", k.key))));
