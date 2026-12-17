@@ -39,7 +39,7 @@ fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_t
     let mut played = begin();
     for g in [&mut straight, &mut played] {
         years(g, 6);
-        g.give(Order::MoveSeat { town: 1 }).unwrap();
+        g.give(Order::ByHand { edit: isostate_core::edits::Edit::People { town: 1, factor: 1.1 } }).unwrap();
         years(g, 6);
         for _ in 0..5 {
             g.month().unwrap();

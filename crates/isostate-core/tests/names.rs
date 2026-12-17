@@ -63,14 +63,6 @@ fn a_town_and_a_family_renamed_and_a_town_named_as_ordered_keep_their_names_thro
     assert!(a.give(by_hand(Edit::RenameTown { town, name: theirs })).is_err());
     assert!(a.give(by_hand(Edit::RenameTown { town, name: "Newhaven".into() })).is_err());
 
-    // a family renamed
-    let surname = a.sim.st.families[1].surname.clone();
-    a.give(by_hand(Edit::RenameFamily { family: 1, name: "Ashcombe".into() })).unwrap();
-    assert_eq!(a.sim.st.families[1].surname, "Ashcombe");
-    assert!(a.sim.events.last().unwrap().title.contains(&surname));
-    let first = a.sim.st.families[0].surname.clone();
-    assert!(a.give(by_hand(Edit::RenameFamily { family: 1, name: first })).is_err(), "two families of one name");
-
     // nothing ordered: nothing to name
     assert!(a.give(by_hand(Edit::NameOrderedTown { name: "Fairhope".into() })).is_err());
     // a town ordered and named: founded at the year's end under the name

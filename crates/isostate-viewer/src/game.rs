@@ -667,12 +667,17 @@ fn direct_resume(menu_load: bool, resumed: Option<&live::Resumed>) -> bool {
 /// A session gone on with opens on a card saying where it was left (unless
 /// it was opened from the menu with nothing to say: `direct_resume`). A new
 /// game opens on nothing: the region is there to look at.
-fn welcome(mut commands: Commands, data: Res<Data>, live: Res<Live>, font: Res<UiFont>, mut game: ResMut<Game>, shots: Option<Res<crate::ShotPlanArgs>>) {
+#[allow(clippy::too_many_arguments)]
+fn welcome(mut commands: Commands, data: Res<Data>, live: Res<Live>, font: Res<UiFont>, mut game: ResMut<Game>, shots: Option<Res<crate::ShotPlanArgs>>, mut toasts: ResMut<crate::Toasts>, time: Res<Time>) {
     // works ordered since the last year (in a game gone on with) keep their pegs
     game.pending = live.ordered.clone();
     // screenshots skip it unless asked for
     if shots.is_some() && !cards_in_shots() {
         return;
+    }
+    // a saved game was in the session's place and could not be gone on with: why this is a new one, and that the file is kept
+    if let Some(name) = &live.unread {
+        toasts.say("game", &unread_note(name), "The game", time.elapsed_secs());
     }
     let direct = shots.is_none() && live.kept && live.unread.is_none() && live.unsaved.is_none()
         && direct_resume(crate::start_page::loaded_from_menu(), live.resumed.as_ref());
@@ -688,6 +693,14 @@ fn welcome(mut commands: Commands, data: Res<Data>, live: Res<Live>, font: Res<U
         let name = crate::saves::save_name(crate::saves::name_given(&crate::saves::folder(), live.started).as_deref(), seed);
         session_card(&mut commands, &font.0, seed, &name, back, over, &begin_again_hint(seed, data.r.y0, edits, back.same_land));
     }
+}
+
+/// What a new game says when a file was in the session's place and nothing
+/// in it could be gone on with (a save cut short, one from a later version of
+/// the game, some other file): that this is why the game is new, and that the
+/// file is kept, under `name`.
+pub fn unread_note(name: &str) -> String {
+    format!("The saved game that was here could not be read, so this is a new one. That file is not written over: it is set aside as {name}, and the terminal says what is wrong with it.")
 }
 
 /// A key that only goes with others, or belongs to the desktop. Alt on its

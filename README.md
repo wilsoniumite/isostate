@@ -173,7 +173,7 @@ The simulation runs under the game's rules, and [docs/rules/README.md](docs/rule
 
 Three more switches stand outside the table: one only watches, one acts only under the commons scenario, and one is off. The books of account (`accounts`, on) keep a year's books for every town and good and for every works, and an income account for the region; they watch and never touch the economy ([accounts.md](docs/rules/accounts.md)). Under the commons scenario a common fund in debt pays no dividend until its rents repay it, and charges nobody (`commons.carry_debt`, on, [commons.md](docs/rules/commons.md)). And roads, turnpikes and bridges that somebody pays for are a probe's prototype, off (`roads.enabled`, [dx-roads.md](docs/probes/dx-roads.md)).
 
-Families are older than this convention. They are off until a run says how many there are: the viewer asks for six, and `--families 6` does it on the command line ([crates/isostate-core/FAMILIES.md](crates/isostate-core/FAMILIES.md)).
+Families are older than this convention. They are off until a run says how many there are: a game in the viewer has none, and `--families 6` asks for six on the command line ([crates/isostate-core/FAMILIES.md](crates/isostate-core/FAMILIES.md)).
 
 What the rules give is measured by the sweep on the gate's eight regions, each fact read against a band from history (`sweep --standing`, [docs/rules/standing.md](docs/rules/standing.md)).
 

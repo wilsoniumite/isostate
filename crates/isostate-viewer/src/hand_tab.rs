@@ -378,7 +378,7 @@ mod tests {
     #[test]
     fn cancelling_a_pending_edit_never_cancels_the_next_row() {
         let close = |works| Order::ByHand { edit: isostate_core::edits::Edit::CloseWorks { works } };
-        let mut waiting = vec![Order::BuyLand { cell: 3 }, close(4), close(5)];
+        let mut waiting = vec![close(3), close(4), close(5)];
         let chip = TakeBack { index: 1, order: close(4) };
         assert!(chip.still_waiting(&waiting));
         waiting.remove(1);

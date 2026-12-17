@@ -4378,11 +4378,6 @@ mod tests {
         assert_eq!(fmt_pop(f32::NAN), "0");
     }
 
-    #[test]
-    fn one_family_is_not_families() {
-        assert_eq!((families_words(1), families_words(6), families_words(30)), ("1 family".to_string(), "6 families".to_string(), "30 families".to_string()));
-    }
-
     fn news(year: f32, weight: f32, title: &str) -> replay::Event {
         replay::Event { year, kind: "family".into(), weight, title: title.into(), text: String::new(), cell: None, family: None, kept: None, seq: 0 }
     }
@@ -4439,7 +4434,7 @@ mod tests {
     fn every_option_is_still_read() {
         let a = args(
             "runs/x/run.bin --year 1846 --shot out.png --size 800x600 --at 31.5,29.5 --look looks/dusk.toml --yaw 25 --pitch 38 --dist 10 --frames 12 --wait 3 \
-             --no-tilt --seed 11 --families 4 --advance 20 --demo --pick 3,4.5 --ground-debug --class-map --season 0.25 --describe 7,8 \
+             --no-tilt --seed 11 --advance 20 --pick 3,4.5 --ground-debug --class-map --season 0.25 --describe 7,8 \
              --view a.png,1900,77.5,47.5,25,38,10,0.75,markets --view b.png,,,,,,,none --view c.png --script print              --lab works-kinds --out out/lab --tilt --loupe 3 --turn 45",
         )
         .unwrap();
@@ -4448,7 +4443,7 @@ mod tests {
         assert_eq!((a.at, a.look_file.as_deref(), a.yaw, a.pitch, a.dist), (Some((31.5, 29.5)), Some("looks/dusk.toml"), 25.0, 38.0, Some(10.0)));
         assert_eq!((a.frames, a.wait, a.tilt), (12, Some(3.0), false));
         assert_eq!((a.lab.as_deref(), a.out.as_deref(), a.lab_tilt, a.loupe, a.lab_turn), (Some("works-kinds"), Some("out/lab"), true, 3, Some(45.0)));
-        assert_eq!((a.seed, a.families, a.advance, a.demo), (11, 4, 20, true));
+        assert_eq!((a.seed, a.advance), (11, 20));
         assert_eq!((a.pick, a.describe), (Some((3.0, 4.5)), Some((7.0, 8.0))));
         assert_eq!((a.ground_debug, a.class_map, a.season, a.script.as_deref()), (true, true, Some(0.25), Some("print")));
         assert_eq!(a.views.len(), 3);
@@ -4481,7 +4476,7 @@ mod tests {
     fn no_run_named_means_a_new_game() {
         let a = args("").unwrap();
         assert!(a.new && !a.named_run);
-        assert_eq!((a.seed, a.families, a.advance, a.size, a.pitch, a.frames, a.wait, a.tilt), (7, 6, 0, (1600, 1000), shots::PLAY_PITCH, 40, None, true));
+        assert_eq!((a.seed, a.advance, a.size, a.pitch, a.frames, a.wait, a.tilt), (7, 0, (1600, 1000), shots::PLAY_PITCH, 40, None, true));
         assert!(args("--new --seed 3").unwrap().new);
         // a run and --new together: a new game, as before
         assert!(args("runs/x/run.bin --new").unwrap().new);
@@ -4524,57 +4519,48 @@ mod tests {
     }
 
     #[test]
-    fn a_plain_start_is_a_sandbox_and_the_family_game_is_asked_for() {
+    fn a_plain_start_goes_on_with_the_session_and_every_game_is_one_kind() {
         use live::Keeping;
-        // what opens, whether it is a plain start (which goes on with the island's session or autosave), and where it is kept
+        // what opens, whether it is a plain start (which goes on with the planet's session), and where it is kept
         let opens = |line: &str| {
             let a = args(line).unwrap();
             let o = opening(&a);
             (a.new, a.sandbox, o.plain(), o.keeping())
         };
-        // nobody asked for anything: a sandbox, gone on with from the island's session and kept there
+        // nobody asked for anything: a game, gone on with from the planet's session and kept there
         assert_eq!(opens(""), (true, true, true, Keeping::Session));
-        // any other sandbox start makes the island anew, and keeps it in the session all the same
+        // any other start makes the island anew, and keeps it in the session all the same
         for line in ["--seed 7", "--advance 40", "--new", "--sandbox --new"] {
             assert_eq!(opens(line), (true, true, false, Keeping::Session), "{line}");
         }
-        // the family game: a plain start, going on with the island's autosave as a plain start did before
-        assert_eq!(opens("--family"), (true, false, true, Keeping::Autosave));
-        // nobody at it: the family game unless a sandbox is asked for, and kept nowhere either way
-        // (a script goes on with an autosave where ISOSTATE_SAVES names a folder, which other tests in this
+        // nobody at it: kept nowhere
+        // (a script goes on with a session where ISOSTATE_SAVES names a folder, which other tests in this
         // program set, so whether it is a plain start is not asked here)
         let script = |line: &str| {
             let (new, sandbox, _, kept) = opens(line);
             (new, sandbox, kept)
         };
-        assert_eq!(script("--script print"), (true, false, Keeping::Nowhere));
-        assert_eq!(script("--script print --sandbox"), (true, true, Keeping::Nowhere));
+        assert_eq!(script("--script print"), (true, true, Keeping::Nowhere));
         // unless --keep asks for the session (refused where ISOSTATE_SAVES names no folder: `keep_refused`)
-        assert_eq!(script("--script print --sandbox --keep"), (true, true, Keeping::Session));
-        assert_eq!(script("--script print --keep"), (true, false, Keeping::Autosave));
-        assert!(!opens("--script print --sandbox --advance 40").2, "years played first are never a plain start");
+        assert_eq!(script("--script print --keep"), (true, true, Keeping::Session));
+        assert!(!opens("--script print --advance 40").2, "years played first are never a plain start");
         for line in ["--shots out/shots", "--land-shots out/land", "--shot a.png", "--view a.png,1800", "--describe 30,30", "--class-map --view a.png"] {
-            assert_eq!(opens(line), (true, false, false, Keeping::Nowhere), "{line}");
+            assert_eq!(opens(line), (true, true, false, Keeping::Nowhere), "{line}");
         }
-        assert_eq!(opens("--describe 30,30 --sandbox"), (true, true, false, Keeping::Nowhere));
-        // the demo is the family's orders
-        assert_eq!(opens("--demo"), (true, false, false, Keeping::Trial("--demo")));
-        assert_eq!(opens("--demo --sandbox"), (true, true, false, Keeping::Session));
-        // a saved game opens in whichever kind of game was asked for, and is kept as that kind is
+        // a saved game is gone on with and kept in the session
         assert_eq!(opens("--load mine.json"), (true, true, false, Keeping::Session));
-        assert_eq!(opens("--load mine.json --family"), (true, false, false, Keeping::Autosave));
-        // years played first: a sandbox still, as --advance asks nothing of who plays; the family game's is a trial
-        assert_eq!(opens("--family --advance 40"), (true, false, false, Keeping::Trial("--advance")));
-        // a place that was named is the place, either way
+        // a place that was named is the place
         assert_eq!(opens("--save s.json"), (true, true, false, Keeping::Named("s.json".into())));
-        // both at once is refused in a sentence
-        assert_eq!(args("--family --sandbox").err().unwrap(), "--family plays the family game and --sandbox opens a game nobody plays a family in: give one of them, not both");
-        // a recorded run is neither
+        // the family game's options went with it
+        for gone in ["--family", "--families 6", "--demo"] {
+            assert!(args(gone).err().unwrap().ends_with("is not an option"), "{gone}");
+        }
+        // a recorded run is no game
         let a = args("RUN.bin").unwrap();
-        assert!(!a.new && !a.sandbox && !a.family);
+        assert!(!a.new && !a.sandbox);
         assert!(!args("RUN.bin --sandbox").unwrap().sandbox);
-        // and a new game runs to 2050 whichever it is
-        assert_eq!((opening(&args("").unwrap()).to, opening(&args("--family").unwrap()).to), (Some(2050), Some(2050)));
+        // and a new game runs to 2050
+        assert_eq!(opening(&args("").unwrap()).to, Some(2050));
     }
 
     #[test]
@@ -4640,12 +4626,7 @@ mod tests {
         assert_eq!(args("--shot ./--new.png").unwrap().shot.as_deref(), Some("./--new.png"));
         assert_eq!(args("--load ./--odd.json").unwrap().load.as_deref(), Some("./--odd.json"));
         assert_eq!(args("--load -odd.json").unwrap().load.as_deref(), Some("-odd.json"));
-        // a number of families no game can have is refused with the options, before an island is made
-        assert_eq!(args("--families 0").err().unwrap(), "--families: a game has from 1 to 30 families, not 0; give a number in that range");
-        assert_eq!(args("--families 31").err().unwrap(), "--families: a game has from 1 to 30 families, not 31; give a number in that range");
-        assert_eq!(args("--families 4000000000").err().unwrap(), "--families: a game has from 1 to 30 families, not 4000000000; give a number in that range");
-        assert_eq!((args("--families 1").unwrap().families, args("--families 30").unwrap().families), (1, 30));
-        // and so is a last year no game can be played to; with none asked for, a new game runs to 2050
+        // a last year no game can be played to is refused with the options, before an island is made; with none asked for, a new game runs to 2050
         // (the default is the Opening's), and the standard pictures always play a game to 1900
         assert_eq!(args("--to 2051").err().unwrap(), "--to: a game is played to a year from 1900 to 2050, not 2051; give a year in that range");
         assert_eq!(args("--to 1899").err().unwrap(), "--to: a game is played to a year from 1900 to 2050, not 1899; give a year in that range");
@@ -4667,13 +4648,13 @@ mod tests {
         );
         assert!(args("--view a.png,1850,,,,,,wages,famly").err().unwrap().starts_with("--view: famly is not a word a view takes"));
         assert!(args("--view a.png,1850,,,,,,open:months").err().unwrap().starts_with("--view: open:months is not a word a view takes"));
-        for words in ["none", "None", "Family,price:coal", "news,island:months", "open:Coal:months", "holdings,plain,0.5"] {
+        for words in ["none", "None", "Markets,price:coal", "news,island:months", "open:Coal:months", "towns,plain,0.5"] {
             assert!(args(&format!("--view a.png,1850,,,,,,{words}")).is_ok(), "{words}");
         }
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--to", "--advance", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4756,18 +4737,18 @@ mod tests {
     /// command line as given, and read back from it the same.
     #[test]
     fn a_game_begun_says_how_and_begins_again_the_same() {
-        let a = args("--new --family --seed 39 --families 4 --landfall --island rain=1.5,woods=0.5 --to 1950").unwrap();
-        let b = begun(&a, 39, 4).unwrap();
+        let a = args("--new --seed 39 --landfall --island rain=1.5,woods=0.5 --to 1950").unwrap();
+        let b = begun(&a, 39).unwrap();
         assert_eq!(b.words(), "from landfall, rain=1.5,woods=0.5, played to 1950");
-        let again = b.command(true);
-        assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --island "), "{again}");
+        let again = b.command();
+        assert!(again.starts_with("--new --seed 39 --landfall --island "), "{again}");
         // the command read as a command line begins the same game
         let a2 = args(&again).unwrap();
-        assert_eq!(begun(&a2, 39, 4), Some(b));
-        // an island as it comes says so, and a sandbox is begun as one
-        let plain = begun(&args("--new --seed 7").unwrap(), 7, 6).unwrap();
+        assert_eq!(begun(&a2, 39), Some(b));
+        // an island as it comes says so
+        let plain = begun(&args("--new --seed 7").unwrap(), 7).unwrap();
         assert_eq!(plain.words(), "settled, the land as it comes");
-        assert_eq!(plain.command(false), "--new --sandbox --seed 7 --families 6");
+        assert_eq!(plain.command(), "--new --seed 7");
     }
 
     /// A town found by its name: whole first, then its start, then a part of it, in any case.
@@ -4917,9 +4898,9 @@ mod tests {
     fn a_town_older_than_the_run_is_dated_by_the_run_s_first_year() {
         // Ashby was founded in 1700; a run that begins in 1800 says so, and not 1750
         let r = replay::tiny(1800);
-        let said = describe(&r, &[], Pick::Town(0), 0, &[]);
+        let said = describe(&r, &[], Pick::Town(0), 0);
         assert!(said.starts_with("Ashby\na market town before 1800\n"), "{said}");
-        assert!(describe(&replay::tiny(1750), &[], Pick::Town(0), 0, &[]).contains("a market town before 1750"));
+        assert!(describe(&replay::tiny(1750), &[], Pick::Town(0), 0).contains("a market town before 1750"));
     }
 
     #[test]

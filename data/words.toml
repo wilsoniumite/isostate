@@ -145,7 +145,7 @@ wiki = ["Dividend"]
 
 [term.owner]
 name = "Owner"
-says = "A family or the savers of a town hold the firm and receive its dividends. Town savers include households and landlords, each paid according to their share."
+says = "The savers of a town hold the firm and receive its dividends. Town savers are households and landlords, each paid according to their share."
 also = ["owners"]
 see = ["dividend"]
 
@@ -396,5 +396,5 @@ see = ["price", "trade_between_towns"]
 
 [term.managers]
 name = "Managers"
-says = "The share of a firm's profit paid to the managers a family hires to run it."
+says = "The share of a firm's profit paid to the managers who run it."
 see = ["profit", "owner"]

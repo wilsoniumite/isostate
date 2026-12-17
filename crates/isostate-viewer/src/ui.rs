@@ -1866,6 +1866,7 @@ pub fn kind_label(kind: &str) -> &'static str {
         "orders_refused" => "Not done",
         "note" => "Your note",
         "follow" => "The view",
+        "game" => "The game",
         _ => "News",
     }
 }

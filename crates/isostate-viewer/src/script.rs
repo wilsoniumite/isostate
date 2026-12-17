@@ -1554,15 +1554,17 @@ mod tests {
         assert_eq!(parse("good:up").err().unwrap(), "good:up: good:next or good:back");
         assert_eq!(parse("half:all").err().unwrap(), "half:all: half:island, half:goods or half:work");
         // a panel that is no panel was once taken for closing the panel
-        assert_eq!(parse("tab:famly").err().unwrap(), "tab:famly: the panels are family, holdings, markets, news, hand, rules, families and none");
-        assert_eq!(parse("tab").err().unwrap(), "tab: the panels are family, holdings, markets, news, hand, rules, families and none");
-        assert_eq!(parse("tab:none;tab:None;tab:Holdings").unwrap(), [Step::Tab(None), Step::Tab(None), Step::Tab(Some(ui::Tab::Holdings))]);
+        assert_eq!(parse("tab:famly").err().unwrap(), "tab:famly: the panels are markets, news, towns, hand, rules and none");
+        assert_eq!(parse("tab").err().unwrap(), "tab: the panels are markets, news, towns, hand, rules and none");
+        assert_eq!(parse("tab:none;tab:None;tab:Towns").unwrap(), [Step::Tab(None), Step::Tab(None), Step::Tab(Some(ui::Tab::Towns))]);
+        // the family game's panels went with it
+        assert!(parse("tab:family").is_err() && parse("tab:holdings").is_err());
         // what print says of a panel: on one line, the empty texts left out, cut where asked
         let said: Vec<String> = ["March 1791", "", "By hand: the people\nof Garside halved", " "].map(String::from).to_vec();
         assert_eq!(said_in_one_line(&said, 600), "March 1791 | By hand: the people / of Garside halved");
         assert_eq!(said_in_one_line(&said, 5), "March\u{2026}");
-        // a sandbox's tabs, and its name for the family's (key 5 is its fifth tab)
-        assert_eq!(parse("tab:hand;tab:Rules;tab:families;key:5").unwrap(), [Step::Tab(Some(ui::Tab::Hand)), Step::Tab(Some(ui::Tab::Rules)), Step::Tab(Some(ui::Tab::Family)), Step::Key(KeyCode::Digit5, false)]);
+        // a game's tabs (key 5 is its fifth tab)
+        assert_eq!(parse("tab:hand;tab:Rules;tab:markets;key:5").unwrap(), [Step::Tab(Some(ui::Tab::Hand)), Step::Tab(Some(ui::Tab::Rules)), Step::Tab(Some(ui::Tab::Markets)), Step::Key(KeyCode::Digit5, false)]);
         // steps are parted by semicolons: commas belong to pick and look
         assert!(parse("key:M,key:M").is_err());
     }

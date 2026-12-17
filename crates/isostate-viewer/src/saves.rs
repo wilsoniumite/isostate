@@ -760,14 +760,11 @@ mod tests {
             version: "0.1.0".into(),
             rules: RulesId { name: "game".into(), fingerprint: "0".into(), market_news: false },
             seed: 7,
-            families: 6,
+            families: 0,
             started,
             saved: String::new(),
             year,
             month: 0,
-            family: "Fairfax".into(),
-            seat: "Ashby".into(),
-            worth: 0,
             check: String::new(),
             land: false,
             landfall: false,
@@ -778,9 +775,14 @@ mod tests {
             lowland: None,
             land_model: None,
             to: None,
-            orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 1 } }],
+            orders: vec![Given { year: 1750, month: 0, order: people(1) }],
             waiting: Vec::new(),
         }
+    }
+
+    /// An edit by hand: a town's people grown.
+    fn people(town: usize) -> Order {
+        Order::ByHand { edit: isostate_core::edits::Edit::People { town, factor: 1.1 } }
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -813,21 +815,18 @@ mod tests {
 
     #[test]
     fn names() {
-        let p = Path::new("x").join("island-7-families-6.json");
-        assert_eq!(earlier(&p, 2), Path::new("x").join("island-7-families-6.2.json"));
-        assert_eq!(previous(&p), Path::new("x").join("island-7-families-6.previous.json"));
+        let p = Path::new("x").join("island-7.json");
+        assert_eq!(earlier(&p, 2), Path::new("x").join("island-7.2.json"));
+        assert_eq!(previous(&p), Path::new("x").join("island-7.previous.json"));
         assert_eq!(game_before(&p, 1), previous(&p));
-        assert_eq!(game_before(&p, 2), Path::new("x").join("island-7-families-6.previous.2.json"));
-        assert_eq!(autosave(7, 6).file_name().unwrap(), "island-7-families-6.json");
-        // a trial has the island's name in a folder of its own beside the autosaves
-        assert!(trial(7, 6).ends_with(Path::new("trials").join("island-7-families-6.json")));
-        // and a sandbox's session in a folder of its own too, with its neighbours named as the autosave's are
-        let s = session(7, 6);
-        assert!(s.ends_with(Path::new("sandbox").join("island-7-families-6.json")));
-        assert_ne!(session(7, 6), session(7, 5));
+        assert_eq!(game_before(&p, 2), Path::new("x").join("island-7.previous.2.json"));
+        // a planet's session, in a folder of its own, with its neighbours named after it
+        let s = session(7);
+        assert!(s.ends_with(Path::new("sandbox").join("island-7.json")));
+        assert_ne!(session(7), session(8));
         let dir = s.parent().unwrap().to_path_buf();
-        assert_eq!(earlier(&s, 1), dir.join("island-7-families-6.1.json"));
-        assert_eq!(previous(&s), dir.join("island-7-families-6.previous.json"));
+        assert_eq!(earlier(&s, 1), dir.join("island-7.1.json"));
+        assert_eq!(previous(&s), dir.join("island-7.previous.json"));
         assert_eq!(game_before(&s, 9), dir.join("island-7-families-6.previous.9.json"));
         assert_eq!(unread(&s), dir.join("island-7-families-6.unread.json"));
         assert_eq!(lock_file(&s), dir.join("island-7-families-6.json.lock"));
@@ -924,7 +923,7 @@ mod tests {
             played.write(&save(1, year), true).unwrap();
         }
         assert!(holds_orders(&save(1, 1790)) && !holds_orders(&idle(2, 1750)));
-        assert!(holds_orders(&Save { waiting: vec![Order::MoveSeat { town: 2 }], ..idle(2, 1750) }), "an order that waits is the player's too");
+        assert!(holds_orders(&Save { waiting: vec![people(2)], ..idle(2, 1750) }), "an order that waits is the player's too");
         // a dozen games that nobody gave an order in are started on the island, each played some years
         for started in 2..=13 {
             let mut s = Saver::new(path.clone());
@@ -948,7 +947,7 @@ mod tests {
         // what is in the game's place before the write, what is written, at a year's end or not,
         // and how many games had been set aside there before
         let old = save(1, 1790);
-        let another_way = Save { orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 2 } }], ..save(1, 1788) };
+        let another_way = Save { orders: vec![Given { year: 1750, month: 0, order: people(2) }], ..save(1, 1788) };
         let cases: [(&str, Save, Save, bool, usize); 8] = [
             ("the same game, taken back two years and played another way", old.clone(), another_way.clone(), true, 2),
             ("the same game, with an order that could not be given again, by an order", old.clone(), Save { orders: Vec::new(), ..save(1, 1790) }, false, GAMES_KEPT),
@@ -1023,7 +1022,7 @@ mod tests {
     /// A game with `n` orders in it: the size of a busy game's save, so that
     /// a write of it takes long enough to be killed in.
     fn busy(started: u64, n: usize) -> Save {
-        let orders = (0..n).map(|i| Given { year: 1750 + (i as i64 / 40).min(150), month: 0, order: Order::MoveSeat { town: i } }).collect();
+        let orders = (0..n).map(|i| Given { year: 1750 + (i as i64 / 40).min(150), month: 0, order: people(i) }).collect();
         Save { orders, year: 1750 + (n as i64 / 40).min(150), ..save(started, 1750) }
     }
 
@@ -1482,51 +1481,40 @@ mod tests {
 
     #[test]
     fn a_new_game_starts_the_program_again_without_the_save() {
-        // the save that was loaded is of island 11 with three families, whatever the arguments said
-        let args: Vec<String> = ["--families", "4", "--load", "a b.json", "--size", "1280x800", "--advance", "5"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 11, 3, false, false), ["--size", "1280x800", "--seed", "11", "--families", "3", "--new", "--family"]);
-        assert_eq!(new_game_args(&["--new".to_string()], 7, 6, false, false), ["--seed", "7", "--families", "6", "--new", "--family"]);
-        // a scripted family game has no --family, and the new game is the family game all the same
-        let args: Vec<String> = ["--script", "click:New game", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--size", "900x600", "--seed", "7", "--families", "6", "--new", "--family"]);
-        // a family game asked for by name is asked for once
-        let args: Vec<String> = ["--family", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--size", "900x600", "--seed", "7", "--families", "6", "--new", "--family"]);
+        // the save that was loaded is of island 11, whatever the arguments said
+        let args: Vec<String> = ["--load", "a b.json", "--size", "1280x800", "--advance", "5"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(new_game_args(&args, 11, false), ["--size", "1280x800", "--seed", "11", "--new"]);
+        assert_eq!(new_game_args(&["--new".to_string()], 7, false), ["--seed", "7", "--new"]);
+        // a script is of the game on the table, and --sandbox is asked for no more
+        let args: Vec<String> = ["--sandbox", "--keep", "--script", "click:Begin again", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(new_game_args(&args, 7, false), ["--keep", "--size", "900x600", "--seed", "7", "--new"]);
         // a place that was named goes on being the place
         let args: Vec<String> = ["--save", "mine.json", "--seed", "9"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 9, 6, false, false), ["--save", "mine.json", "--seed", "9", "--families", "6", "--new", "--family"]);
+        assert_eq!(new_game_args(&args, 9, false), ["--save", "mine.json", "--seed", "9", "--new"]);
         // and the last year that was asked for goes on being asked for (with none, a new game runs to 2050)
         let args: Vec<String> = ["--to", "1950", "--load", "old.json"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family"]);
+        assert_eq!(new_game_args(&args, 7, false), ["--to", "1950", "--seed", "7", "--new"]);
         // the start is the button's: from landfall, or the settled island whatever the game on the table began from
         let args: Vec<String> = ["--landfall", "--to", "1950"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, true), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family", "--landfall"]);
+        assert_eq!(new_game_args(&args, 7, true), ["--to", "1950", "--seed", "7", "--new", "--landfall"]);
+        assert_eq!(new_game_args(&args, 7, false), ["--to", "1950", "--seed", "7", "--new"]);
         // and the start's switches go with the start: a colony alone begun again is a colony as it comes
         let alone: Vec<String> = ["--landfall", "--settlers", "off", "--ideas-by-sea", "off", "--size", "1280x720"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&alone, 7, 6, true, true), ["--size", "1280x720", "--seed", "7", "--families", "6", "--new", "--sandbox", "--landfall"]);
+        assert_eq!(new_game_args(&alone, 7, true), ["--size", "1280x720", "--seed", "7", "--new", "--landfall"]);
         assert_eq!(switch_words(isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }), ["no settlers", "no technology from abroad"]);
         assert_eq!(switch_words(isostate_core::save::Switches { experimental: true, ..Default::default() }), ["experimental rules"]);
         assert!(switch_words(isostate_core::save::Switches::default()).is_empty());
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family"]);
-        // Begin again on a sandbox's card: a sandbox again, whether it was asked for by name or opened
-        // by a plain start, and a scripted one too; --keep goes on being asked for
-        let args: Vec<String> = ["--sandbox", "--keep", "--script", "click:Begin again"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, true, false), ["--keep", "--seed", "7", "--families", "6", "--new", "--sandbox"]);
-        assert_eq!(new_game_args(&[], 7, 6, true, false), ["--seed", "7", "--families", "6", "--new", "--sandbox"]);
-        let args: Vec<String> = ["--load", "s.json", "--advance", "40", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 11, 3, true, false), ["--size", "900x600", "--seed", "11", "--families", "3", "--new", "--sandbox"]);
     }
 
     #[test]
     fn a_saved_game_is_named_by_when_its_game_began_and_has_its_own_name_until_given_one() {
         let dir = test_dir("names");
-        assert_eq!(save_name(None, "Fairfax", 7), "Fairfax Family");
-        assert_eq!(save_name(None, "", 7), "Planet 7");
+        assert_eq!(save_name(None, 7), "Planet 7");
         assert!(name_given(&dir, 100).is_none());
         set_name(&dir, 100, "  The long game\t ").unwrap();
         set_name(&dir, 200, "Trying rivers").unwrap();
         assert_eq!(name_given(&dir, 100).as_deref(), Some("The long game"));
-        assert_eq!(save_name(name_given(&dir, 100).as_deref(), "Fairfax", 7), "The long game");
+        assert_eq!(save_name(name_given(&dir, 100).as_deref(), 7), "The long game");
         // named again, and let go: it has its own name once more, and the other keeps its
         set_name(&dir, 100, "Again").unwrap();
         assert_eq!(names_in(&dir), vec![(200, "Trying rivers".to_string()), (100, "Again".to_string())]);
@@ -1536,14 +1524,6 @@ mod tests {
         // no longer than it may be
         set_name(&dir, 300, &"x".repeat(90)).unwrap();
         assert_eq!(name_given(&dir, 300).map(|n| n.len()), Some(NAME_LONGEST));
-        // a family's crest: one its name gives it until one is chosen, kept beside the names
-        let own = crest_of(None, "Fairfax");
-        assert!(own < crate::icons::CRESTS.len() && crest_of(None, "Fairfax") == own);
-        assert!(crest_given(&dir, 100).is_none());
-        set_crest(&dir, 100, 2).unwrap();
-        set_crest(&dir, 200, 5).unwrap();
-        assert_eq!((crest_given(&dir, 100), crest_given(&dir, 200)), (Some(2), Some(5)));
-        assert_eq!(crest_of(crest_given(&dir, 100), "Fairfax"), 2);
         // and the names stand as they were
         assert_eq!(name_given(&dir, 200).as_deref(), Some("Trying rivers"));
         let _ = std::fs::remove_dir_all(&dir);

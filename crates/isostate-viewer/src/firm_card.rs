@@ -546,7 +546,7 @@ mod tests {
         let n = WHY_NOT_THE_RECIPE.split_whitespace().count();
         assert!(n <= 18 && words::kept_out_in(WHY_NOT_THE_RECIPE).is_empty() && words::sentences(WHY_NOT_THE_RECIPE).len() == 1, "{n} words");
         // the founders' sums come last, under the year, and a cost row's tooltip sets the recipe beside the firm
-        let p = plan(&fairfax(), 0, 0, None, None, None).unwrap();
+        let p = plan(&fairfax(), 0, 0, None, None).unwrap();
         let heads: Vec<Option<&str>> = p.sections.iter().map(|s| s.heading.as_deref()).collect();
         assert_eq!(heads, vec![None, Some("Built 1750"), Some("Per cloth"), None]);
         let wool = &p.sections[2].lines[1].tip;
@@ -568,7 +568,7 @@ mod tests {
     fn the_firms_card_has_no_sentence_and_every_label_is_a_term() {
         let r = fairfax();
         let g = words::glossary();
-        let plan = plan(&r, 0, 0, None, None, None).unwrap();
+        let plan = plan(&r, 0, 0, None, None).unwrap();
         let goods: Vec<String> = r.header.goods.iter().map(|x| x.label.clone()).collect();
         for s in &plan.sections {
             if let Some(h) = &s.heading {
@@ -585,30 +585,5 @@ mod tests {
         }
         let (card, _) = plan.words();
         assert!(card.iter().all(|w| words::kept_out_in(w).is_empty()), "{card:?}");
-    }
-
-    #[test]
-    fn every_number_of_the_old_card_is_on_the_new_card_or_in_its_tooltips() {
-        let r = fairfax();
-        let old = crate::describe(&r, &[(0.0, 0.0)], Pick::Firm(0), 0, &[]);
-        let plan = plan(&r, 0, 0, None, None, None).unwrap();
-        let (card, tipped) = plan.words();
-        let new = format!("{} {}", card.join(" | "), tipped.join(" | ")).replace(',', "");
-        let numbers = |s: &str| -> Vec<String> {
-            s.split(|c: char| !(c.is_ascii_digit() || c == '.')).map(|w| w.trim_matches('.').to_string()).filter(|w| w.chars().any(|c| c.is_ascii_digit())).collect()
-        };
-        let have: Vec<f64> = numbers(&new).iter().filter_map(|n| n.parse().ok()).collect();
-        let mut missing = Vec::new();
-        // a number of the old card is on the new one if a figure there, rounded as the old card rounded it, reads the same
-        for n in numbers(&old.replace(',', "")) {
-            let places = n.split_once('.').map_or(0, |(_, d)| d.len());
-            if !have.iter().any(|&m| format!("{m:.places$}") == n) {
-                missing.push(n);
-            }
-        }
-        assert!(missing.is_empty(), "numbers of the old card not on the new: {missing:?}\nold: {old}\nnew: {new}");
-        // and the words of the card are counted, for the notes
-        let words: usize = card.iter().map(|w| w.split_whitespace().filter(|x| x.chars().any(char::is_alphabetic)).count()).sum();
-        println!("old card: {} words; new card: {words} words on it", old.split_whitespace().filter(|x| x.chars().any(char::is_alphabetic)).count());
     }
 }
