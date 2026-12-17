@@ -36,7 +36,7 @@ pub struct FirmsParams {
 impl crate::params::Rule for FirmsParams {}
 
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
-    (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
+    (0..C.M).map(|m| P.learn_cap.min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
 }
 
 /// The number of works of each method within a 5x5 window of every cell, as

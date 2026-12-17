@@ -409,12 +409,10 @@ pub fn candidates(st: &State, C: &Content, P: &Params) -> Vec<Candidate> {
     // what each cell pays to cart its year's tonnage to market
     let bill: Vec<f64> = (0..N).map(|c| if st.catch[c] >= 0 && st.dcatch[c].is_finite() { st.cell_flow_year[c] * st.dcatch[c] } else { 0.0 }).collect();
     let near: Vec<f64> = ndimage::uniform_filter(&bill, H, W, 7, Mode::Constant).iter().map(|v| v * 49.0).collect();
-    // Both town rules always take the centre. Under mines.tenure its
-    // market can serve a pit but must stand beside it.
+    // Both town rules always take the centre.
     let mut ok: Vec<bool> = (0..N)
         .map(|c| {
             st.world.land[c] && st.world.terrain[c] < 3 && st.catch[c] >= 0 && st.dcatch[c].is_finite() && st.cell_K_share[c] < 0.5
-                && !(P.mines.tenure && crate::mines::blocks_town(st, P, c))
         })
         .collect();
     for &i in &act {

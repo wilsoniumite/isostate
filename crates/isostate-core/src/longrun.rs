@@ -27,11 +27,6 @@
 //! and `500 * max(anchor, wage scale)`; freight is `freight * anchor`. With the
 //! switch off each of the functions below returns the constant itself, by an
 //! early return and not by multiplying by one.
-//!
-//! `standin_growth` is a stand-in, to be deleted: it lifts the two learning
-//! caps (`learn_cap` and `machines.quality_cap`) to 64 so that the anchors can
-//! be tried on an island that goes on growing before anything that would make
-//! it grow is built. It is for sweeps only; a live game never runs it.
 
 use serde::{Deserialize, Serialize};
 
@@ -40,9 +35,6 @@ use crate::observer::national_prices;
 use crate::params::Params;
 use crate::state::State;
 use crate::util::pairwise_sum_by;
-
-/// What the stand-in lifts both learning caps to.
-pub const STANDIN_CAP: f64 = 64.0;
 
 /// The wage's bounds in 1750's money: what `econ::step_month` brackets each
 /// town's wage within.
@@ -57,10 +49,6 @@ pub struct LongrunParams {
     pub enabled: bool,
     /// How many years the anchor and the wage scale are averaged over.
     pub anchor_years: usize,
-    /// A stand-in, to be deleted: both learning caps read as `STANDIN_CAP`.
-    /// For sweeps only; it does not need `enabled`, so that a run with it and
-    /// without the anchors can be set beside one with both.
-    pub standin_growth: bool,
     /// The first year whose freight rides on the anchor, as the anchor stands
     /// against its value when that year began. Before it the freight is the
     /// port's constant. The first year of the run (1750) is the whole rule.
@@ -74,7 +62,7 @@ impl crate::params::Rule for LongrunParams {
 impl Default for LongrunParams {
     /// Off: what the port runs with.
     fn default() -> LongrunParams {
-        LongrunParams { enabled: false, anchor_years: 5, standin_growth: false, freight_from: 1750 }
+        LongrunParams { enabled: false, anchor_years: 5, freight_from: 1750 }
     }
 }
 
@@ -188,22 +176,6 @@ pub fn freight(st: &State, P: &Params) -> f64 {
         return P.freight;
     }
     P.freight * (lr.anchor / lr.freight_base)
-}
-
-/// The methods' learning cap (`firms::learning`).
-pub fn learn_cap(P: &Params) -> f64 {
-    if !P.longrun.standin_growth {
-        return P.learn_cap;
-    }
-    STANDIN_CAP
-}
-
-/// The machines' quality cap (`machines::quality`).
-pub fn quality_cap(P: &Params) -> f64 {
-    if !P.longrun.standin_growth {
-        return P.machines.quality_cap;
-    }
-    STANDIN_CAP
 }
 
 /// What households and landlords bought this month, all towns together, and

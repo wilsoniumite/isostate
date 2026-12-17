@@ -80,7 +80,7 @@ pub struct MachineParams {
     /// (`[land_machines]`), each eased in by a town's know of its idea, in
     /// place of `quality_cap` and the ramp, which are not read. Off by
     /// default, and left out of params.json while off. Refused while the
-    /// machines are off, and while `longrun.standin_growth` is on.
+    /// machines are off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub rungs: bool,
 }
@@ -181,15 +181,14 @@ pub fn quality(st: &State, C: &Content, P: &Params, town: usize) -> f64 {
 
 /// The land machines' ceiling in `town`. Under `machines.rungs` it is the
 /// content's ladder (`Content::land_rungs`), each rung eased in by the town's
-/// know of its idea (`ladder::ceiling`); otherwise it is `quality_cap` (the
-/// stand-in's 64 under `longrun.standin_growth`) with the ramp over it from
+/// know of its idea (`ladder::ceiling`); otherwise it is `quality_cap` with the ramp over it from
 /// 1901 (`close_year`), the same in every town.
 pub fn ceiling(st: &State, C: &Content, P: &Params, town: usize) -> f64 {
     let M = &P.machines;
     if M.rungs {
         return crate::ladder::ceiling(&C.land_rungs, |i| st.know[(town, i)]);
     }
-    crate::longrun::quality_cap(P) + if M.ramp > 0.0 { st.machine_cap_lift } else { 0.0 }
+    M.quality_cap + if M.ramp > 0.0 { st.machine_cap_lift } else { 0.0 }
 }
 
 /// The machines' quality for the island as a whole, for the examples that
@@ -588,9 +587,6 @@ pub fn check(P: &Params) -> Result<(), String> {
     if P.machines.rungs {
         if !P.machines.enabled {
             return Err("machines.rungs does nothing while machines.enabled is off: the rungs are the ceiling of the land machines' quality, and with the machines off there is none".to_string());
-        }
-        if P.longrun.standin_growth {
-            return Err("machines.rungs is refused while longrun.standin_growth is on: the stand-in lifts the land machines' ceiling to 64 and would hide the rungs".to_string());
         }
     }
     Ok(())

@@ -38,8 +38,7 @@
 //!   off and leaves it standing; it is abandoned when it has stood idle for
 //!   `idle_years`, and its neighbours take over what they can reach. A town
 //!   goes round a pit head at work, and works may fill the cell beside it
-//!   without ending it. An idle one is lost to a town that wants its cell
-//!   unless `mines.tenure` lets it keep the site until the usual idle review.
+//!   without ending it. An idle one is lost to a town that wants its cell.
 //!   Under `mines.royalty_activity`, a pit paying a hand's wage in royalty
 //!   over the year also counts as working.
 //! - E. it goes deeper. Each unit raised from a cell lowers the richness the
@@ -113,10 +112,6 @@ pub struct MineParams {
     /// size of the market"). Needs `prices.enabled`.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub glut: bool,
-    /// D. When towns grow or find a new centre, a working with deposit
-    /// keeps its pit head until the review would give it up for idleness.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub tenure: bool,
     /// D. A year's royalty covering a hand's wages also counts as activity.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub royalty_activity: bool,
@@ -147,7 +142,6 @@ impl Default for MineParams {
             reserve: 2.0e7,
             hands_per_cell: 8000.0,
             glut: false,
-            tenure: false,
             royalty_activity: false,
         }
     }
@@ -705,8 +699,7 @@ pub fn add_royalties(st: &State, P: &Params, rent: &mut [f64]) {
 /// pits, which were a slice of every cell and lost a slice. A working is one
 /// place with the lease of a dozen cells behind it, and a town that took the
 /// pit head's cell would end all of it; so the town goes round, as it went
-/// round the mines. Normally an idle working is lost to a town that wants
-/// its cell. With tenure the town waits for the working's own idle review.
+/// round the mines. An idle working is lost to a town that wants its cell.
 pub fn blocks_town(st: &State, P: &Params, c: usize) -> bool {
     P.mines.enabled && (0..st.mine_sectors.len()).any(|r| keeps_site(st, &P.mines, r, c))
 }
@@ -717,12 +710,7 @@ fn keeps_site(st: &State, m: &MineParams, r: usize, c: usize) -> bool {
     if opened == 0 {
         return false;
     }
-    if !m.tenure {
-        return active(st, m, r, c) || opened as i64 == st.mine_year;
-    }
-    // Between reviews with no new months the last year has already counted.
-    let idle = if st.mine_months > 0 { idle_after(st.mine_idle[k], active(st, m, r, c)) } else { st.mine_idle[k] };
-    st.catch[c] >= 0 && st.mine_rich[(r, c)] > 0.0 && !m.idle_too_long(idle)
+    active(st, m, r, c) || opened as i64 == st.mine_year
 }
 
 // ---------------------------------------------------------------- the month (econ::step_month)
