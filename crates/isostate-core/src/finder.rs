@@ -188,18 +188,17 @@ pub(crate) struct Card {
     /// either place only within `corridor` (a railway's link sought again
     /// under its least radius, `rail_course::WIDER`). None, the corridor alone.
     pub(crate) flank: Option<f32>,
-    /// A built way's least radius, metres (a railway's, where
-    /// `ways.rail_radius` is on): no level of the builder's search turns
+    /// A built way's least radius, metres (a railway's,
+    /// `rail_course::RADIUS_M`): no level of the builder's search turns
     /// from the step it came by more sharply than a curve of this radius
     /// turns between the two steps' middles. None (a road's), only the step
     /// straight back is refused.
     pub(crate) radius: Option<f32>,
-    /// A built way that is never ferried (a railway's, where
-    /// `ways.rail_round_water` is on): standing water in its box, which it
-    /// refuses, does not free its levels from the grade's climb to the far
-    /// place, nor does its own two squares' where a point stands in it. False
-    /// (a road's, and the railway's while the switch sleeps): any standing
-    /// water in the box frees them, as a ferry's crossing frees a road's level.
+    /// A built way that is never ferried (a railway's): standing water in its
+    /// box, which it refuses, does not free its levels from the grade's climb
+    /// to the far place, nor does its own two squares' where a point stands
+    /// in it. False (a road's): any standing water in the box frees them, as a
+    /// ferry's crossing frees a road's level.
     pub(crate) round_water: bool,
 }
 

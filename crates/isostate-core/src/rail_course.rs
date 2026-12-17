@@ -58,18 +58,6 @@ pub struct WaysParams {
     /// its levels, its quantities and its structures, and the record keeps it
     /// (`rail_course`, docs/rules/rail-course.md). Read by no rule.
     pub rail_course: bool,
-    /// The railway's course turns no more sharply than its least radius
-    /// (`RADIUS_M`): the builder's search refuses any step that turns from
-    /// the step a level came by more than a curve of that radius turns
-    /// between the two steps' middles (docs/rules/rail-course.md, "The least
-    /// radius"). Read by no rule; only the rail log moves.
-    pub rail_radius: bool,
-    /// The railway's course goes round standing water within its grade: a
-    /// railway is never ferried, so the water it refuses does not free its
-    /// levels from the grade's climb to the link's far point, as a ferry's
-    /// crossing frees a road's (docs/rules/rail-course.md, "Round the
-    /// water"). Read by no rule; only the rail log moves.
-    pub rail_round_water: bool,
 }
 
 /// No switch of its own for the Rules tab and nothing fixed at the start, as
@@ -77,18 +65,17 @@ pub struct WaysParams {
 impl crate::params::Rule for WaysParams {}
 
 impl Default for WaysParams {
-    /// Off.
+    /// Off: the tests' frozen island lays no course (`params::test_island_land`).
     fn default() -> WaysParams {
-        WaysParams { rail_course: false, rail_radius: false, rail_round_water: false }
+        WaysParams { rail_course: false }
     }
 }
 
 impl WaysParams {
     /// The game's: the railway's course laid and kept, which the viewer
-    /// draws (roads stage 5c, 11 December 2026), round the water (15
-    /// December 2026) and its least radius (16 December 2026).
+    /// draws (roads stage 5c, 11 December 2026).
     pub fn game() -> WaysParams {
-        WaysParams { rail_course: true, rail_radius: true, rail_round_water: true }
+        WaysParams { rail_course: true }
     }
 }
 
@@ -123,7 +110,10 @@ pub const LISTED_M: f32 = 2.0;
 /// 2 per cent; docs/rules/rail-course.md, "The corridor").
 pub const CORRIDOR: f32 = 2.0;
 
-/// The railway's least radius, metres, where `ways.rail_radius` is on: a
+/// The railway's least radius, metres: the railway's course turns no more
+/// sharply than it (the builder's search refuses any step that turns from the
+/// step a level came by more than a curve of that radius turns between the
+/// two steps' middles; a switch, `ways.rail_radius`, until 17 December 2026). A
 /// floor set by the rolling stock (its rigid wheelbase, its flanges' wear,
 /// its drag in a curve), not by speed. The median of the least radii of three
 /// standard-gauge main lines laid on a bank near the card's: the Semmering
@@ -135,7 +125,7 @@ pub const RADIUS_M: f32 = 264.0;
 
 /// The wider corridors, in squares of 125 m either side of the straight
 /// line and beside it alone (`finder::Card::flank`), in which a link is
-/// sought again, in turn, where `ways.rail_radius` is on and the search in
+/// sought again, in turn, where the search in
 /// `CORRIDOR` lays it straight or finds no way: 362 m. Under the radius a
 /// curve that leaves the straight line round a spur needs more room than
 /// 250 m; but a ring of the radius, some 750 m across, must not fit, or the
@@ -537,9 +527,13 @@ fn window(src: &[f32], r: i32) -> (Vec<f32>, Vec<i32>) {
 
 /// The course of link `l` (`c * 4 + slot`) between its two cells' points,
 /// which must be placed and levelled, found in `year` and kept (turning no
-/// more sharply than `radius`, metres, where given), its formation
-/// kept for the railways that follow, and its quantities read from it.
-fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, round_water: bool) {
+/// more sharply than `RADIUS_M`, and going round standing water within its
+/// grade: a railway is never ferried, so the water it refuses does not free
+/// its levels from the grade's climb to the link's far point, as a ferry's
+/// crossing frees a road's; each a switch until 17 December 2026,
+/// `ways.rail_radius` and `ways.rail_round_water`), its formation kept for
+/// the railways that follow, and its quantities read from it.
+fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
     let (w, h) = (st.world.W, st.world.H);
     let (c, m) = (l / 4, crate::traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
     let (a, b) = (CourseBook::at(st.rc.point[c]), CourseBook::at(st.rc.point[m]));
@@ -547,8 +541,8 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, r
     let t0 = std::time::Instant::now();
     let mut fd = priced(st, a, b, [c, m], lp, false);
     fd.ends = Some([ka, kb]);
-    fd.card.radius = radius;
-    fd.card.round_water = round_water;
+    fd.card.radius = Some(RADIUS_M);
+    fd.card.round_water = true;
     let g = need_grade(st, &fd, a, ka, b, kb);
     if let Some(bs) = fd.card.build.as_mut() {
         bs.g = g;
@@ -556,23 +550,21 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, r
     // (where standing water parts the two points within the corridor, no search is run)
     let parted = !fd.reachable(a, b);
     let (mut got, mut fd) = if !parted { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
-    if radius.is_some() {
-        // with a least radius, a link the search lays straight or not at all is sought again
-        // in a wider corridor (`WIDER`), where a curve that the radius allows may fit
-        for &wide in &WIDER {
-            if got.found && !got.mid.is_empty() {
-                break;
-            }
-            fd.card.flank = Some(wide);
-            let (more, back) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
-            fd = back;
-            st.rc.wider += 1;
-            let (states, refused) = (got.states + more.states, got.refused + more.refused);
-            if more.found && (!more.mid.is_empty() || !got.found) {
-                got = more;
-            }
-            (got.states, got.refused) = (states, refused);
+    // with a least radius, a link the search lays straight or not at all is sought again
+    // in a wider corridor (`WIDER`), where a curve that the radius allows may fit
+    for &wide in &WIDER {
+        if got.found && !got.mid.is_empty() {
+            break;
         }
+        fd.card.flank = Some(wide);
+        let (more, back) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
+        fd = back;
+        st.rc.wider += 1;
+        let (states, refused) = (got.states + more.states, got.refused + more.refused);
+        if more.found && (!more.mid.is_empty() || !got.found) {
+            got = more;
+        }
+        (got.states, got.refused) = (states, refused);
     }
     st.rc.sought += 1;
     st.rc.steeper += (g > crate::railways::RULING as f32) as usize;
@@ -722,7 +714,7 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
         if st.rc.courses.contains_key(&(l as u32)) {
             continue;
         }
-        lay_link(st, l, y16, lp, P.ways.rail_radius.then_some(RADIUS_M), P.ways.rail_round_water);
+        lay_link(st, l, y16, lp);
         links.push(l as u32);
     }
     st.rc.lines.push(Promoted { year: y16, new_cells, paid: (cost / wage) as f32, links });

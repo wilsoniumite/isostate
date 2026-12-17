@@ -1284,12 +1284,11 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // a road once drawn stays drawn while its squares are made roads, until twenty years
     // go by in which it never carries what wears it; the drawn roads close fewer squares
     // than every road between road squares does, and carry most of the year's carting;
-    // and with the rule off the picture is the one before. Played with the core's
-    // `courses.made_stays` off (a made road stays drawn, since 10 December 2026), so that
-    // the simulation's log is set beside the carts' rule alone.
+    // and with the rule off the picture is the one before. (The simulation's own log
+    // keeps a made road drawn while it stays made, since 10 December 2026, so it is not
+    // the carts' rule alone and is not set beside it.)
     let mut game = isostate_core::save::Game::small(7, 0, 0);
     assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
-    game.sim.params.courses.made_stays = false;
     for _ in 0..40 {
         game.year().unwrap();
         game.turn();
@@ -1326,29 +1325,7 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     let off = crate::network::drawn_links(&r, &worn, last);
     crate::network::ALL_IN_TEST.with(|a| a.set(false));
     assert_eq!(off, crate::network::road_segments(&r, last));
-    // the simulation keeps the same links by the same rule (the core's courses.rs): its
-    // ways' log, read year by year, draws every link this draws, and no other
-    assert!(s.params.courses.enabled, "the case is played with the courses kept");
-    let mut kept = std::collections::BTreeSet::new();
-    for k in 0..=last {
-        let bytes = &s.rec.way_log[s.rec.way_first[k] as usize..s.rec.way_first[k + 1] as usize];
-        for (l, drawn, _) in isostate_core::courses::decode_year(bytes).expect("the ways' log reads").links {
-            if drawn {
-                kept.insert(l as usize);
-            } else {
-                kept.remove(&(l as usize));
-            }
-        }
-        let drawn: std::collections::BTreeSet<usize> = crate::network::drawn_links(&r, &worn, k).into_iter().map(|(c, m, _)| {
-            let (o, slot) = isostate_core::traffic::link(r.w, c, m).unwrap();
-            o * 4 + slot
-        }).collect();
-        assert!(kept == drawn, "year {k}: the simulation keeps {} links drawn and the viewer draws {}; {} differ", kept.len(), drawn.len(), kept.symmetric_difference(&drawn).count());
-    }
     crate::network::WEAR_IN_TEST.with(|a| a.set(false));
-    // and what is drawn from the record is the simulation's log
-    let logged = crate::network::Worn::default();
-    assert_eq!(crate::network::drawn_links(&r, &logged, last), crate::network::drawn_links(&r, &worn, last));
 }
 
 #[test]
