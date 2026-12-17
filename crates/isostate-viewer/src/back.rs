@@ -77,15 +77,9 @@ pub fn forget(r: &mut Replay, to: &TakenBack) {
     // works: those sent after are gone, with their rows of plant; a works kept has no plant in a year
     // now forgotten, and one closed in such a year stands again
     let firms = to.firms.min(r.header.firms.len());
-    let (ny, last) = (r.ny, r.y0 + kept as i32 - 1);
+    let last = r.y0 + kept as i32 - 1;
     r.header.firms.truncate(firms);
-    r.firm_first.truncate(firms);
-    r.firm_len.truncate(firms);
-    r.firm_off.truncate(firms);
-    r.firm_k.truncate(firms * ny);
-    for f in 0..firms {
-        r.firm_k[f * ny + kept..(f + 1) * ny].fill(0.0);
-    }
+    crate::replay::cut_capacities(r, kept);
     for firm in &mut r.header.firms {
         if firm.died > last {
             firm.died = -1;
@@ -234,7 +228,6 @@ pub(crate) fn taken_back(
     mut data: ResMut<Data>,
     mut live: ResMut<Live>,
     mut tl: ResMut<Timeline>,
-    mut fam: ResMut<crate::family::FamilyView>,
     mut months: ResMut<crate::live::Months>,
     mut ui: ResMut<crate::ui::UiState>,
     mut picked: ResMut<Picked>,
@@ -292,8 +285,6 @@ pub(crate) fn taken_back(
 
     months.forget_from(to.t);
     live.taken_back(latest, to.months, to.standing.clone());
-    crate::game::families_back(&mut fam, &to.families, to.family.as_ref(), to.year as i32, to.filled);
-    fam.prospects = to.prospects.clone();
 
     // the clock at the moment the copy stands at, stopped
     tl.t = crate::clock::at(latest, to.months.min(11));
@@ -415,41 +406,4 @@ mod tests {
         }
     }
 
-    /// A live game stands its universities as a recorded run does, from the
-    /// year each is founded, after the simulation's own works, and forgetting
-    /// years gives them back as they stood. Island 7 under the game's rules
-    /// (the university, `state.university`, on), whose treasury founds one
-    /// university before 1907: played to the turn into 1907, two years more,
-    /// and forgotten. (Which town's it is, and its year, are the simulation's
-    /// to say: it was Glenwick's in 1905 when this was written, and the core
-    /// has since founded it at Garside, so they are not held here.)
-    #[test]
-    fn a_live_game_stands_its_universities_and_forgetting_gives_them_back() {
-        let mut p = Played::to_within(7, 1907, 0, 2050);
-        assert!(isostate_core::university::on(&p.game.sim.params), "the game's rules found universities");
-        let stood = |r: &Replay| (0..r.header.firms.len()).filter(|&f| crate::replay::is_university(r, f)).map(|f| (f, r.header.firms[f].name.clone(), r.header.firms[f].born)).collect::<Vec<_>>();
-        let r = p.r();
-        let unis = stood(r);
-        assert_eq!(unis.len(), 1, "{unis:?}");
-        let (f, name, born) = unis[0].clone();
-        assert!(name.starts_with("The University of ") && (1880..=1906).contains(&born), "{name}, founded {born}");
-        // at the end of the works, standing from 1905's map to the last year played and not after
-        assert_eq!((f, crate::replay::universities_standing(r)), (r.header.firms.len() - 1, 1));
-        let y0 = r.y0;
-        let k = move |year: i32| (year - y0) as usize;
-        let size = |r: &Replay, year: i32| crate::replay::firm_k(r, f, k(year));
-        assert!(size(r, born - 1) == 0.0 && size(r, born) > 0.0 && size(r, 1906) > 0.0 && size(r, 1907) == 0.0, "{} {} {} {}", size(r, born - 1), size(r, born), size(r, 1906), size(r, 1907));
-        // the simulation's works before it are dense, one row of the run's years each, as the year writes them
-        assert_eq!(r.firm_off[f - 1] as usize, (f - 1) * r.ny);
-        let copy = r.clone();
-        let to = p.taken_back();
-        p.play_years(2);
-        let r = p.r();
-        let now = stood(r);
-        assert_eq!(now.len(), 1);
-        assert_eq!(now[0].0, r.header.firms.len() - 1, "the university stands after the works the two years brought");
-        assert!(crate::replay::firm_k(r, now[0].0, k(1908)) > 0.0);
-        forget(p.r_mut(), &to);
-        assert_eq!(differ(p.r(), &copy), Vec::<&str>::new(), "the run forgotten to 1907 differs from the copy");
-    }
 }

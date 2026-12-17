@@ -496,10 +496,8 @@ impl Where<'_, '_> {
         let r = &self.data.r;
         let game = if self.showcase.is_some() {
             "the showcase island"
-        } else if self.sandbox.is_some() {
+        } else if self.sandbox.is_some() || self.live.is_some() {
             "a sandbox"
-        } else if self.live.is_some() {
-            "the family game"
         } else {
             "a recorded run"
         };
@@ -526,9 +524,6 @@ impl Where<'_, '_> {
         });
         let panel = self.ui.tab.map(|t| {
             let name = match t {
-                Tab::Family if self.sandbox.is_some() => "Families",
-                Tab::Family => "Family",
-                Tab::Holdings => "Holdings",
                 Tab::Markets => "Markets",
                 Tab::News => "News",
                 Tab::Hand => "Hand",

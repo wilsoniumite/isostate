@@ -1,13 +1,6 @@
 //! A life cycle for works (`docs/rules/works.md`).
 //!
-//! Under the port a works is founded small, counts as still building for five to
-//! seven years after every order (an order is delivered a quarter of the remainder
-//! a month, so it never quite finishes), may not grow meanwhile, and stops at four
-//! times its method's usual size. Demand that grows is therefore met by more small
-//! works, each taking a quarter of a cell whatever its trade: by 1900 thousands of
-//! them stand on a sixth of the land.
-//!
-//! With `works.enabled` a works has a life instead:
+//! A works has a life:
 //!
 //! - A. it has finished building when under `built_share` of its capacity is
 //!   still on order, so a works that earns its keep can grow every year;
@@ -26,24 +19,18 @@
 //!   path cost between the works and its market, so light trades stand in and
 //!   by the town and only what is tied to coal or clay stays out on it.
 //!
-//! Two mends from the pass over the rules have switches of their own here and
-//! act whether or not the life cycle is on:
-//!
 //! - G. the works a game starts with stand on cells of their own, not up to six
-//!   of a trade on the one best cell (`spread_first`, in `sim::seed_firms`);
+//!   of a trade on the one best cell (`first_sites`, in `sim::seed_firms`);
 //! - H. a works keeps back what its order still costs before it pays a dividend
-//!   (`keep_order`, `kept_for_order`, read in `econ::step_month`).
-//!
-//! And one part with the life cycle, switched apart:
-//!
-//! - I. the ground a works takes is by its method (`by_method`): each hand of
+//!   (`kept_for_order`, read in `econ::step_month`);
+//! - I. the ground a works takes is by its method: each hand of
 //!   its plant takes the method's square metres where the content gives
 //!   history's number (`Content::m_ground`, methods that cannot stand before
 //!   1901), fewer hands as it grows more productive, and a works keeps the
 //!   ground it holds while its hands leave until it needs under `keep` of it
 //!   (`ground_need`, `settle_ground`). The methods of 1750 to 1900 keep
 //!   today's 2,000 square metres a hand, history's number written beside it.
-//! - J. the works of a street live in the blocks of houses (`in_blocks`): a
+//! - J. the works of a street live in the blocks of houses: a
 //!   method whose site is floor (history's ground a hand at most `block_m2`)
 //!   and whose good is sold where it is made, to the households round it (a
 //!   good they buy for a need, carted at `block_weight` or more or not at all),
@@ -53,11 +40,11 @@
 //!   builders. A works of a method by history's number (part I) is held by
 //!   the ground it can get and pay for, not by `cell_limit`.
 //!
+//! - K. each works is reviewed in its own month (src/by_month.rs).
+//!
 //! Nothing here pays or charges anyone outside the purses `econ::money_total`
 //! counts: an order is paid from the works' cash, its backers' or its family's,
-//! as before, and the land a works grows onto is rented at the cell's rent that
-//! year. Switched off, every function below gives the port's number and the
-//! state's two tables stay empty.
+//! and the land a works grows onto is rented at the cell's rent that year.
 
 use serde::{Deserialize, Serialize};
 
@@ -68,13 +55,11 @@ use crate::mat::Mat;
 use crate::params::Params;
 use crate::state::{Event, State};
 
-/// The numbers of the life cycle. Each lettered part has its own number or
-/// switch, so `--set works.walk=0` (say) measures the rest without it.
+/// The numbers of the life cycle. Each lettered part has its own number, so
+/// `--set works.walk=0` (say) measures the rest without it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorksParams {
-    /// Works have a life cycle.
-    pub enabled: bool,
     /// A. A works has finished building when less than this share of its capacity
     /// (built and on order) is still on order. 0: any open order counts, as in the port.
     pub built_share: f64,
@@ -83,8 +68,6 @@ pub struct WorksParams {
     pub hands_per_cell: f64,
     /// B. A works grows where it stands until it would take this much of its cell.
     pub cell_limit: f64,
-    /// C. Entry's promised return counts the merchant's spread.
-    pub count_spread: bool,
     /// D. The capacity one trade in one town may add in a year, as a share of the
     /// town's monthly trade in the good (never less than one smallest works). 0: no limit.
     pub year_room: f64,
@@ -94,37 +77,12 @@ pub struct WorksParams {
     /// within the room left and the cell (never below the smallest works). 0: the
     /// port's size, doubled where the promise is high.
     pub entry_share: f64,
-    /// E. A growing family branch extends a works it has before founding another.
-    pub family_extends: bool,
     /// F. Labour per unit rises by this for each unit of path cost from the works
     /// to its market. 0: hands cost the same anywhere.
     pub walk: f64,
-    /// G. The works a game starts with, the artisans of 1749, stand on cells of
-    /// their own: no two of one trade in one town on one cell where the town has
-    /// another cell a works of the trade could stand on (`sim::seed_firms`). Off:
-    /// the port's, which puts up to six of them on one cell.
-    pub spread_first: bool,
-    /// H. A works keeps back what its order for capacity still costs, at its
-    /// town's prices, before it pays a dividend (`kept_for_order`). Off: the
-    /// port's, which pays out the cash meant for plant still on its way.
-    pub keep_order: bool,
-    /// I. The ground a works takes is by its method: each hand of its plant
-    /// takes the method's square metres (`Content::m_ground`) where the content
-    /// gives history's number, and a works keeps the ground it holds while its
-    /// hands leave, paying rent on it, until it needs under `keep` of it. On the
-    /// squares every works keeps its squares the same way. Off: every method
-    /// takes 2,000 square metres a hand (`hands_per_cell`) and the squares
-    /// follow the books' ground to the square.
-    pub by_method: bool,
     /// I. A works gives ground back once what its plant needs falls under this
     /// share of what it holds, and then gives back down to what it needs.
     pub keep: f64,
-    /// J. The works of a street live in the blocks of houses: on a town's
-    /// cells a works of such a method takes no ground of its own but floor let
-    /// in the blocks (`in_blocks`), and a works of a method by history's number
-    /// has no `cell_limit`. Off: every works has a yard of its own, as part I
-    /// leaves it.
-    pub in_blocks: bool,
     /// J. The most ground a hand (history's number, `Content::m_ground` or
     /// `m_ground_history`) a method of the blocks may take: the content's 65
     /// for shops, offices and warehouses together.
@@ -136,45 +94,41 @@ pub struct WorksParams {
     /// Off, each delivery builds its share of the remaining money value.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub plant_parts: bool,
+    /// Require the method's minimum capacity at a new site. For these
+    /// methods every part is needed, even with plant_parts off. Fixed at
+    /// the start because it affects the works a town can inherit.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub whole_plant: bool,
 }
 
 impl crate::params::Rule for WorksParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["whole_plant"]);
 }
 
 impl Default for WorksParams {
-    /// Off: what the port runs with. The numbers are the game's, so that
-    /// `--set works.enabled=true` alone measures the mechanism as it is played;
-    /// the two mends G and H are switches of their own and stay off with it.
+    /// The game's numbers.
     fn default() -> WorksParams {
         WorksParams {
-            enabled: false,
             built_share: 0.05,
             hands_per_cell: 2000.0,
             cell_limit: 0.8,
-            count_spread: true,
             year_room: 0.15,
             room_share: 0.34,
             entry_share: 0.10,
-            family_extends: true,
             walk: 0.02,
-            spread_first: false,
-            keep_order: false,
-            by_method: false,
             keep: 0.8,
-            in_blocks: false,
             block_m2: 65.0,
             block_weight: 4.0,
             plant_parts: false,
+            whole_plant: false,
         }
     }
 }
 
 impl WorksParams {
-    /// The game's life cycle, with the two mends of the pass over the rules and
-    /// the ground by method.
+    /// The game's life cycle.
     pub fn game() -> WorksParams {
-        WorksParams { enabled: true, spread_first: true, keep_order: true, by_method: true, in_blocks: true, ..WorksParams::default() }
+        WorksParams::default()
     }
 }
 
@@ -182,23 +136,18 @@ impl WorksParams {
 pub const CELL_M2: f64 = 4.0e6;
 
 /// The state's two tables, sized once the run knows its towns and methods
-/// (`sim::init_before_firms`). Left empty when the life cycle is off.
+/// (`sim::init_before_firms`).
 pub fn init(st: &mut State, C: &Content, P: &Params) {
-    if !P.works.enabled {
-        return;
-    }
     st.works_added = Mat::zeros(st.T_max, C.M);
     // no works stands yet when a run starts; a state that takes the life cycle
     // up part-way (`new_year` calls this then) has works already on their land,
     // and their leases cover it
     st.works_lease = (0..st.f_alive.len()).map(|f| if st.f_alive[f] { land_held(st, C, P, f) } else { 0.0 }).collect();
-    if P.works.by_method && st.works_hands.len() != st.f_alive.len() {
+    if st.works_hands.len() != st.f_alive.len() {
         st.works_hands.resize(st.f_alive.len(), 1.0);
     }
-    if P.works.by_method && P.works.in_blocks {
-        st.works_floor.resize(st.f_alive.len(), false);
-        st.cell_floor.resize(st.N, 0.0);
-    }
+    st.works_floor.resize(st.f_alive.len(), false);
+    st.cell_floor.resize(st.N, 0.0);
 }
 
 // ---------------------------------------------------------------- B. land
@@ -208,7 +157,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
 /// size limit and the room a newcomer looks for all come from it.
 pub fn land_take(C: &Content, P: &Params, m: usize, K: f64) -> f64 {
     let w = &P.works;
-    if w.enabled && w.hands_per_cell > 0.0 {
+    if w.hands_per_cell > 0.0 {
         // by its hands at the method's book labour: a smithy of five men takes a
         // yard, a mill of a thousand hands half a cell
         K * C.m_labor[m] / hands_a_cell(C, P, m)
@@ -221,10 +170,8 @@ pub fn land_take(C: &Content, P: &Params, m: usize, K: f64) -> f64 {
 /// and keeps it while its hands leave. A method whose content gives no number,
 /// or whose books keep today's while history's waits (`m_ground_history`), does
 /// not: it takes 2,000 square metres a hand as before.
-pub fn by_method(C: &Content, P: &Params, m: usize) -> bool {
-    P.works.enabled
-        && P.works.by_method
-        && C.m_ground.get(m).is_some_and(|&g| g > 0.0)
+pub fn by_method(C: &Content, m: usize) -> bool {
+    C.m_ground.get(m).is_some_and(|&g| g > 0.0)
         && C.m_ground_history.get(m).is_none_or(|&h| h <= 0.0)
 }
 
@@ -242,9 +189,6 @@ pub fn by_method(C: &Content, P: &Params, m: usize) -> bool {
 /// those whose ground is by history's number (`floor_in_books`).
 pub fn in_blocks(C: &Content, P: &Params, m: usize) -> bool {
     let w = &P.works;
-    if !(w.enabled && w.by_method && w.in_blocks) {
-        return false;
-    }
     let history = match C.m_ground_history.get(m) {
         Some(&h) if h > 0.0 => h,
         _ => C.m_ground.get(m).copied().unwrap_or(0.0),
@@ -263,7 +207,7 @@ pub fn in_blocks(C: &Content, P: &Params, m: usize) -> bool {
 /// the rest of the methods of 1750 to 1900, until the old towns are laid out
 /// anew; the squares put them in the blocks already.
 pub fn floor_in_books(C: &Content, P: &Params, m: usize) -> bool {
-    by_method(C, P, m) && in_blocks(C, P, m)
+    by_method(C, m) && in_blocks(C, P, m)
 }
 
 /// J. The share of its cell that works f's ground counts in: the floor let in
@@ -285,7 +229,7 @@ pub fn opened_on_floor(st: &mut State, C: &Content, P: &Params, f: usize) {
 /// The hands of method m's plant that fill a cell: `hands_per_cell`, or with
 /// the ground by method a cell over the method's square metres a hand.
 pub fn hands_a_cell(C: &Content, P: &Params, m: usize) -> f64 {
-    if by_method(C, P, m) { CELL_M2 / C.m_ground[m] } else { P.works.hands_per_cell }
+    if by_method(C, m) { CELL_M2 / C.m_ground[m] } else { P.works.hands_per_cell }
 }
 
 /// The share of its cell works f holds. Under the port that is its built
@@ -297,25 +241,25 @@ pub fn hands_a_cell(C: &Content, P: &Params, m: usize) -> f64 {
 pub fn land_held(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
     let need = ground_need(st, C, P, f);
     match st.works_lease.get(f) {
-        Some(&lease) if by_method(C, P, st.f_method[f]) => need.max(lease),
+        Some(&lease) if by_method(C, st.f_method[f]) => need.max(lease),
         _ => need,
     }
 }
 
-/// The ground works f's plant needs now. Under the port and for a method that
-/// keeps today's books, `land_take` of its capacity. For a method that takes
+/// The ground works f's plant needs now. For a method that keeps today's
+/// books, `land_take` of its capacity. For a method that takes
 /// ground by history's number (I), the ground of its hands at full work: its
 /// plant's hands at the method's book labour, fewer as the works' productivity
 /// rises (a works twice as productive does the book's work with half the
 /// hands), and never more than the book's.
 pub fn ground_need(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
-    let K = if P.works.enabled { st.f_K[f] + st.f_order_K[f] } else { st.f_K[f] };
+    let K = st.f_K[f] + st.f_order_K[f];
     let m = st.f_method[f];
     let book = land_take(C, P, m, K);
-    if by_method(C, P, m) {
+    if by_method(C, m) {
         book * machines_factor(st, f) / st.f_prod[f].max(1.0)
     } else {
-        book * hands_kept(st, P, f)
+        book * hands_kept(st, f)
     }
 }
 
@@ -328,9 +272,9 @@ fn machines_factor(st: &State, f: usize) -> f64 {
 
 /// I. The share of its plant's hands works f of a method that keeps today's
 /// books holds ground for (`State::works_hands`): 1 until machines take some of
-/// their tasks, and 1 with the rule off.
-pub fn hands_kept(st: &State, P: &Params, f: usize) -> f64 {
-    if P.works.enabled && P.works.by_method { st.works_hands.get(f).copied().unwrap_or(1.0) } else { 1.0 }
+/// their tasks.
+pub fn hands_kept(st: &State, f: usize) -> f64 {
+    st.works_hands.get(f).copied().unwrap_or(1.0)
 }
 
 /// I. Once a year, before the review, each works settles the ground it holds
@@ -349,7 +293,7 @@ pub fn hands_kept(st: &State, P: &Params, f: usize) -> f64 {
 /// machine for a task stands before 1901, so in the years to 1900 the share is
 /// 1 and such a works holds what it held before this rule.
 pub fn settle_ground(st: &mut State, C: &Content, P: &Params) {
-    if !(P.works.enabled && P.works.by_method) || st.works_lease.len() != st.f_alive.len() {
+    if st.works_lease.len() != st.f_alive.len() {
         return;
     }
     if st.works_hands.len() != st.f_alive.len() {
@@ -362,7 +306,7 @@ pub fn settle_ground(st: &mut State, C: &Content, P: &Params) {
         let m = st.f_method[f];
         let c = st.f_cell[f];
         let lease = st.works_lease[f];
-        if by_method(C, P, m) {
+        if by_method(C, m) {
             // J. a works of the blocks whose cell joined its town or left it
             // since last year moves its ground between the floor let in the
             // blocks and the yards
@@ -408,11 +352,11 @@ pub fn settle_ground(st: &mut State, C: &Content, P: &Params) {
 /// sister works on another cell.
 pub fn max_K(C: &Content, P: &Params, m: usize) -> f64 {
     let w = &P.works;
-    if w.in_blocks && by_method(C, P, m) {
+    if by_method(C, m) {
         // J. held by the ground it can get and pay for (`cell_fits`, the rent of
         // `ordered`), not by a share of its cell
         f64::INFINITY
-    } else if w.enabled && w.hands_per_cell > 0.0 {
+    } else if w.hands_per_cell > 0.0 {
         let per_unit = land_take(C, P, m, 1.0);
         if per_unit > 0.0 { w.cell_limit / per_unit } else { f64::INFINITY }
     } else {
@@ -451,7 +395,7 @@ pub fn water_fits(st: &State, C: &Content, cell: usize, m: usize, K: f64) -> boo
 pub fn cell_fits(st: &State, C: &Content, P: &Params, cell: usize, m: usize, K: f64) -> bool {
     // J. the floor let in the cell's blocks is ground taken too
     let floor = st.cell_floor.get(cell).copied().unwrap_or(0.0);
-    (!P.works.enabled || st.cell_K_share[cell] + floor + land_take(C, P, m, K) <= 1.0)
+    st.cell_K_share[cell] + floor + land_take(C, P, m, K) <= 1.0
         && water_fits(st, C, cell, m, K)
 }
 
@@ -466,19 +410,29 @@ pub fn room_on_cell(st: &State, C: &Content, P: &Params, cell: usize, m: usize, 
     }
 }
 
-/// Whether a works that closes leaves its cell derelict: under the port one of
-/// at least the usual size (a quarter of a cell); with land by hands, one that
-/// took the quarter of a cell that makes the cell industrial on the map.
+/// Whether a works that closes leaves its cell derelict: one that took the
+/// quarter of a cell that makes the cell industrial on the map (with no land by
+/// hands, one of at least the usual size).
 pub fn leaves_derelict(C: &Content, P: &Params, m: usize, K: f64) -> bool {
     let w = &P.works;
-    if w.enabled && w.hands_per_cell > 0.0 { land_take(C, P, m, K) >= 0.25 } else { K >= C.m_K0[m] }
+    if w.hands_per_cell > 0.0 { land_take(C, P, m, K) >= 0.25 } else { K >= C.m_K0[m] }
 }
 
-/// The capacity of a sister works that stands in for a growth step of dK. The
-/// port's is always the usual size; here it is the step itself, and never less
-/// than the smallest works anyone builds.
+/// The first plant that will work at a new site, in runs a month.
+/// After commissioning, wear and further growth remain continuous.
+pub fn minimum(C: &Content, P: &Params, m: usize) -> f64 {
+    if P.works.whole_plant { C.m_min_capacity[m] } else { 0.0 }
+}
+
+/// The ordinary smallest order may already be larger than one plant.
+fn entry_floor(C: &Content, P: &Params, m: usize) -> f64 {
+    (P.entry_K_frac * C.m_K0[m]).max(minimum(C, P, m))
+}
+
+/// The capacity of a sister works that stands in for a growth step of dK: the
+/// step itself, and never less than the smallest works anyone builds.
 pub fn sister_K(C: &Content, P: &Params, m: usize, dK: f64) -> f64 {
-    if P.works.enabled { dK.max(P.entry_K_frac * C.m_K0[m]) } else { C.m_K0[m] }
+    dK.max(entry_floor(C, P, m))
 }
 
 /// The works a concern is traced back to: the first of its line of sister works.
@@ -496,12 +450,9 @@ fn root(st: &State, mut f: usize) -> usize {
 /// the same concern (its sisters, their sisters, the works they came from)
 /// that has room: the largest such in its town. The money is found as for a
 /// new sister works: four fifths of the parent's cash first, then its backers.
-/// False if there is no such works, or under the port, and then a new sister
-/// works is tried. True when there is one, whether or not the money was found.
+/// False if there is no such works, and then a new sister works is tried.
+/// True when there is one, whether or not the money was found.
 pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK: f64, unit_cap: f64) -> bool {
-    if !P.works.enabled {
-        return false;
-    }
     let (i, m, owner) = (st.f_town[parent], st.f_method[parent], st.f_owner.get(parent).copied().unwrap_or(-1));
     let line = root(st, parent);
     let target = (0..st.F_count)
@@ -531,7 +482,7 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
         // tried either.
         return true;
     }
-    let backed = if P.owners.enabled && families::owner_of_firm(st, parent).is_none() {
+    let backed = if families::owner_of_firm(st, parent).is_none() {
         // owners (docs/rules/owners.md): the works that grows is paid into by
         // the parent's holders, for the parent's cash, and by the pool; the
         // parent's own shares do not move
@@ -557,6 +508,35 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
 }
 
 // ---------------------------------------------------------------- A. building
+
+/// The unstarted-works limit, in years.
+const BUILD_YEARS: i64 = 6;
+
+/// Whether a works with nothing built is past the unstarted-works limit at `age`.
+pub fn unbuilt_too_long(age: i64) -> bool {
+    age > BUILD_YEARS
+}
+
+/// The first plant has to arrive in finite time. Ask for the usual
+/// monthly share of the original bill until it is in, capped by what
+/// is left. A share of the remainder alone would never finish, even
+/// with every material in stock, before the unbuilt works review.
+pub fn first_instalment(on_order: f64, share: f64, part: f64, due: f64) -> f64 {
+    (on_order * part * share).min(due)
+}
+
+/// The first plant can start when each part still due belongs to
+/// capacity beyond the minimum. Compare in material units: a tiny
+/// missing part on an exact order must not round away on subtraction.
+pub fn first_ready(min: f64, on_order: f64, bill: &[f64], left: &[f64]) -> f64 {
+    if on_order < min || bill.iter().zip(left).any(|(&part, &due)| due > (on_order - min) * part) {
+        return 0.0;
+    }
+    // At very different scales, subtracting min can leave on_order
+    // unchanged. Never round a missing delivery up to a whole plant.
+    let ready = plant_ready(on_order, bill, left);
+    if ready >= min { ready } else { 0.0 }
+}
 
 /// Capacity ready after deliveries have come off the order. The most
 /// outstanding units of capacity for any one part must wait. The rest can
@@ -587,16 +567,16 @@ pub fn plant_ready(on_order: f64, bill: &[f64], left: &[f64]) -> f64 {
 pub fn building(P: &Params, K: f64, on_order: f64) -> bool {
     let w = &P.works;
     // a works with nothing built yet is building whatever the share
-    if w.enabled { on_order > 0.0 && (K <= 0.0 || on_order > w.built_share * (K + on_order)) } else { on_order > 0.0 }
+    on_order > 0.0 && (K <= 0.0 || on_order > w.built_share * (K + on_order))
 }
 
 // ---------------------------------------------------------------- C. the spread
 
 /// What entry takes off a unit's price for the merchant, where the town's
 /// price is p: his spread, as the works' revenue will have it taken
-/// (`econ::step_month`), or nothing under the port.
+/// (`econ::step_month`).
 pub fn entry_spread(P: &Params, p: f64) -> f64 {
-    if P.works.enabled && P.works.count_spread { P.merchant_spread * p } else { 0.0 }
+    P.merchant_spread * p
 }
 
 // ---------------------------------------------------------------- F. the walk
@@ -605,12 +585,12 @@ pub fn entry_spread(P: &Params, p: f64) -> f64 {
 /// itself: hands live in the town and walk out, and the walk is paid for.
 pub fn walk(st: &State, P: &Params, cell: usize) -> f64 {
     let d = st.dcatch[cell];
-    if P.works.enabled && P.works.walk > 0.0 && d.is_finite() { 1.0 + P.works.walk * d } else { 1.0 }
+    if P.works.walk > 0.0 && d.is_finite() { 1.0 + P.works.walk * d } else { 1.0 }
 }
 
 /// `walk` applied to the labour per unit of works standing on `cells`.
 pub fn walk_to_work(st: &State, P: &Params, cells: &[usize], l: &mut [f64]) {
-    if !(P.works.enabled && P.works.walk > 0.0) {
+    if !(P.works.walk > 0.0) {
         return;
     }
     for (x, &c) in l.iter_mut().zip(cells) {
@@ -621,13 +601,13 @@ pub fn walk_to_work(st: &State, P: &Params, cells: &[usize], l: &mut [f64]) {
 // ---------------------------------------------------------------- D. the year's room
 
 pub(crate) fn rationed(P: &Params) -> bool {
-    P.works.enabled && P.works.year_room > 0.0
+    P.works.year_room > 0.0
 }
 
 /// Whether new works are sized to their market (and so come one at a time, with
 /// no doubling where the promise is high).
 pub fn sized_entry(P: &Params) -> bool {
-    P.works.enabled && P.works.entry_share > 0.0
+    P.works.entry_share > 0.0
 }
 
 /// The town's monthly trade in what method m makes: what its market sold and
@@ -639,7 +619,7 @@ pub fn town_trade(st: &State, C: &Content, i: usize, m: usize) -> f64 {
 /// The capacity method m may add in town i in a year: `year_room` of the trade,
 /// and never less than one smallest works, so a trade nobody is in yet can start.
 pub fn year_budget(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    (P.works.year_room * town_trade(st, C, i, m)).max(P.entry_K_frac * C.m_K0[m])
+    (P.works.year_room * town_trade(st, C, i, m)).max(entry_floor(C, P, m))
 }
 
 /// What is left of the year's room (without limit under the port). By month
@@ -659,7 +639,7 @@ pub fn room_left(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64
 /// within the year's room and what a cell holds, and never below the port's size.
 /// Families found works of this size too, and their site sums are for it.
 pub fn entry_K(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    let base = P.entry_K_frac * C.m_K0[m];
+    let base = entry_floor(C, P, m);
     if sized_entry(P) {
         (P.works.entry_share * town_trade(st, C, i, m)).min(room_left(st, C, P, i, m)).min(max_K(C, P, m)).max(base)
     } else {
@@ -675,20 +655,13 @@ pub fn within_purse(C: &Content, P: &Params, m: usize, K: f64, purse: f64, unit_
     if !sized_entry(P) {
         return K;
     }
-    K.min(0.999 * purse.max(0.0) / (1.15 * unit_cost).max(1e-12)).max(P.entry_K_frac * C.m_K0[m])
+    K.min(0.999 * purse.max(0.0) / (1.15 * unit_cost).max(1e-12)).max(entry_floor(C, P, m))
 }
 
 /// The candidate cells entry may propose a works of capacity K on: none if the
 /// works already there took the year's room, otherwise those with room for it.
-/// Under the port, all of them.
 pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f64, mut cells: Vec<usize>) -> Vec<usize> {
-    if !P.works.enabled {
-        if C.m_water_kw.get(m).is_some_and(|&kw| kw > 0.0) {
-            cells.retain(|&c| water_fits(st, C, c, m, K));
-        }
-        return cells;
-    }
-    if room_left(st, C, P, i, m) < 0.999 * P.entry_K_frac * C.m_K0[m] {
+    if room_left(st, C, P, i, m) < (0.999 * P.entry_K_frac * C.m_K0[m]).max(0.999 * minimum(C, P, m)) {
         cells.clear();
     } else {
         cells.retain(|&c| cell_fits(st, C, P, c, m, K));
@@ -708,9 +681,6 @@ pub fn new_year(st: &mut State, C: &Content, P: &Params, pbar: &Mat, alive: &mut
 /// the ground works no longer need goes back (part I). With the review by
 /// month (src/by_month.rs) this alone stays at the year's end.
 pub fn year_room(st: &mut State, C: &Content, P: &Params) {
-    if !P.works.enabled {
-        return;
-    }
     if st.works_added.rows != st.T_max || st.works_lease.len() != st.f_alive.len() {
         init(st, C, P);
     }
@@ -749,9 +719,6 @@ pub fn growth_allowed(st: &State, C: &Content, P: &Params, f: usize, dK: f64) ->
 /// A works was opened with capacity K on order: the capacity counts against
 /// the year's room, and its lease covers the land that capacity takes.
 pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
-    if !P.works.enabled {
-        return;
-    }
     let (i, m) = (st.f_town[f], st.f_method[f]);
     if st.works_added.rows > 0 {
         st.works_added[(i, m)] += K;
@@ -775,9 +742,6 @@ pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
 /// and stay away, and a standing one extends its lease at the rate it already
 /// pays.
 pub fn ordered(st: &mut State, C: &Content, P: &Params, f: usize, dK: f64) {
-    if !P.works.enabled {
-        return;
-    }
     let (i, m, c) = (st.f_town[f], st.f_method[f], st.f_cell[f]);
     if st.works_added.rows > 0 {
         st.works_added[(i, m)] += dK;
@@ -786,12 +750,12 @@ pub fn ordered(st: &mut State, C: &Content, P: &Params, f: usize, dK: f64) {
     // the ground is taken now, so the next works to ask this year finds the cell
     // that much fuller; a works that kept ground while its hands left (I) builds
     // on that first
-    if by_method(C, P, m) && f < st.works_lease.len() {
+    if by_method(C, m) && f < st.works_lease.len() {
         let after = ground_need(st, C, P, f);
         let before = (land_take(C, P, m, st.f_K[f] + st.f_order_K[f] - dK) * machines_factor(st, f) / st.f_prod[f].max(1.0)).max(st.works_lease[f]);
         *ground_mut(st, f) += (after - before).max(0.0);
     } else {
-        st.cell_K_share[c] += land_take(C, P, m, dK) * hands_kept(st, P, f);
+        st.cell_K_share[c] += land_take(C, P, m, dK) * hands_kept(st, f);
     }
     if f < st.works_lease.len() {
         let need = ground_need(st, C, P, f);
@@ -819,11 +783,8 @@ fn lease_more(st: &mut State, f: usize, need: f64) {
 
 /// The works a growing branch of family k would extend by K in town t instead
 /// of founding another of method m: its largest there that would still fit its
-/// cell. None under the port, or with `family_extends` off.
+/// cell.
 pub fn family_extension(st: &State, C: &Content, P: &Params, k: usize, t: usize, m: usize, K: f64) -> Option<usize> {
-    if !(P.works.enabled && P.works.family_extends) {
-        return None;
-    }
     (0..st.F_count)
         .filter(|&f| {
             st.f_alive[f]
@@ -893,18 +854,17 @@ pub fn first_sites(st: &State, i: usize, candidates: Vec<usize>, taken: &[usize]
 
 /// What works f keeps back from its dividend for the capacity it has on order:
 /// the goods still to come, at its town's prices as they stand. A works'
-/// capital goods arrive a quarter of what is left each month and are paid for
-/// as they arrive, so the money for an order (a family's extension, a new
+/// capital goods arrive a part of what is left each month (`pace::share`) and
+/// are paid for as they arrive, so the money for an order (a family's extension, a new
 /// works' founding money) sits in the works' cash for a year or two; without
 /// this the dividend, which pays out 0.4 a month of all the cash above four
 /// months of costs, sends it back to the owners while the plant is still to be
 /// paid for, and the works ends below nothing (`docs/rules/works.md`, part H).
-/// Nothing under the port, or with `keep_order` off. Under `tasks` the works
-/// also keeps back what the plant of its machines on order still costs
-/// (`docs/rules/tasks.md`), whatever `keep_order` says.
-pub fn kept_for_order(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
-    let machines = if P.tasks.enabled { crate::tasks::order_value(st, C, f) } else { 0.0 };
-    if !P.works.keep_order || st.f_order_K[f] <= 0.0 {
+/// Under `tasks` the works also keeps back what the plant of its machines on
+/// order still costs (`docs/rules/tasks.md`).
+pub fn kept_for_order(st: &State, C: &Content, f: usize) -> f64 {
+    let machines = crate::tasks::order_value(st, C, f);
+    if st.f_order_K[f] <= 0.0 {
         return machines;
     }
     let t = st.f_town[f];

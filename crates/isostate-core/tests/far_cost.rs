@@ -1,23 +1,20 @@
-//! The far cost (docs/rules/far-cost.md), read: with `people.far_cost` on, as
-//! it is in the game's rules since 4 December 2026, a hand on a land square
-//! does `1/(1 + c)` of a hand's work there, the money check holds every month,
-//! and `c` is reckoned at or above nothing and taken apart by good sums to it.
-//! With it off its state stays empty.
+//! The far cost (docs/rules/far-cost.md), read: in the game's rules since 4
+//! December 2026, a hand on a land square does `1/(1 + c)` of a hand's work
+//! there, the money check holds every month, and `c` is reckoned at or above
+//! nothing and taken apart by good sums to it.
 //!
-//! The runs are played under the game's rules with six families, with the
-//! switch set by name, and seed 3. The tests lean on no island's history:
+//! The runs are played under the game's rules with six families, and seed 3. The tests lean on no island's history:
 //! each sets one island against itself, or a reading against its own sum.
 #![allow(non_snake_case)]
 
 use isostate_core::*;
 
-fn params(seed: u64, start: &str, on: bool) -> Params {
-    let mut P = default_params();
+fn params(seed: u64, start: &str) -> Params {
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(1752);
     landfall::set_start(&mut P, start).unwrap();
-    P.people.far_cost = on;
     P
 }
 
@@ -30,18 +27,6 @@ fn play_year(sim: &mut sim::Sim) {
     sim::end_year(sim);
 }
 
-#[test]
-fn the_switch_is_on_in_the_games_rules_on_both_starts() {
-    let P = default_params();
-    assert!(P.people.far_cost);
-    let mut L = default_params();
-    landfall::set_start(&mut L, "landfall").unwrap();
-    assert!(L.people.far_cost, "landfall leaves it on");
-    let off = sweep::set_field(&P, "people.far_cost", &sweep::parse_value("false")).unwrap();
-    assert!(!off.people.far_cost);
-    assert!(serde_json::to_string(&off).unwrap().contains("\"far_cost\":false"));
-}
-
 /// The month's hiring, read: from one state, a month with `c` as reckoned and
 /// the same month with `c` nothing everywhere. Prices, wages of the month
 /// before and the land are the same in both, so each land unit's output over
@@ -50,7 +35,7 @@ fn the_switch_is_on_in_the_games_rules_on_both_starts() {
 /// `H` its hands and `alpha` its sector's share of land. Played before 1900,
 /// where no machine holds any land work (which the far cost does not charge).
 fn a_hand_does_less_work(start: &str) {
-    let mut sim = sim::start(&params(3, start, true), default_content());
+    let mut sim = sim::start(&params(3, start), test_content());
     play_year(&mut sim);
     let c = sim.st.far.c.clone();
     assert_eq!(c.len(), sim.st.N);
@@ -91,16 +76,12 @@ fn a_hand_does_one_over_one_plus_c_of_a_hands_work_at_landfall() {
 /// `c`, read: reckoned on the land the towns work, never below nothing, and
 /// its parts sum to it; the money check holds every month of three years.
 fn the_reading(start: &str) {
-    let mut off = sim::start(&params(3, start, false), default_content());
-    assert!(off.st.far.c.is_empty() && off.st.far.need_acc.data.is_empty());
-    let mut on = sim::start(&params(3, start, true), default_content());
+    let mut on = sim::start(&params(3, start), test_content());
     assert_eq!(on.st.far.c.len(), on.st.N);
     while on.year <= on.end_year {
         play_year(&mut on);
         assert_eq!(on.st.far.year, on.year - 1);
     }
-    play_year(&mut off);
-    assert!(off.st.far.c.is_empty(), "{start}: the switch off left the far cost's state empty");
 
     let (st, C, P) = (&on.st, &on.content, &on.params);
     let land: Vec<usize> = (0..st.N).filter(|&c| st.world.land[c] && st.catch[c] >= 0 && st.dcatch[c].is_finite()).collect();
@@ -122,20 +103,11 @@ fn the_reading(start: &str) {
         assert_eq!(far::at(st, C, P, c, &y).to_bits(), want.to_bits());
     }
 
-    // the facts: the far cost at 20 path units, taken apart by good, sums to its
-    // mean; the far hands' share is a share, and none of the switch off
-    let y = st.far.year;
+    // the far hands' share is a share
     let r = sim::finish(on.clone());
-    let facts = far::facts(&r);
-    let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2);
-    let c20 = get(&format!("far_cost_20_{y}")).unwrap_or_else(|| panic!("{start}: no far_cost_20_{y}"));
-    let parts: f64 = facts.iter().filter(|f| f.0 != format!("far_cost_20_{y}")).map(|f| f.2).sum();
-    assert!(c20 > 0.0 && (parts - c20).abs() <= 1e-9 * c20.max(1.0), "{start}: parts {parts} for {c20}");
     let k = r.state.series.index["far_hands_share"];
     let xs = &r.state.series.data[k];
     assert!(xs.iter().all(|&x| (0.0..=1.0).contains(&x)), "{start}: far hands' share out of bounds");
-    let off = sim::finish(off);
-    assert!(far::facts(&off).is_empty() && !off.state.series.index.contains_key("far_hands_share"));
 }
 
 #[test]
@@ -149,32 +121,30 @@ fn the_reading_at_landfall() {
 }
 
 /// The journey's path (`far::journey_paths`): before the motor it is the
-/// carting's path, at a walk, on every square; with the motor everywhere (each
+/// walk on every square; with the motor everywhere (each
 /// town's lorries given the whole of its hauling, here by hand and not by the
 /// rules) it is never longer than the walk nor shorter than `MOTOR` of it, and
 /// a step from a made road to a made road beside it, off river and rail, takes
 /// `MOTOR` of the walk's time to the bit, which shows the steps are read off
 /// the cost graph's own edges.
 fn the_journeys_path(start: &str) {
-    // played with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, a journey's step on the water takes the port's time, not the
-    // freight's cost, so the journey is no longer the carting's path before the motor
-    // (tests/modes.rs holds the journey under the switch)
+    // (a journey's step on the water takes the port's time, not the freight's cost, so the
+    // walk is the carting's path only by ground: tests/modes.rs holds the journey on the water)
     // island 3 settled, island 7 at landfall (3 for both until 14 December 2026: on the planet
     // with the lowland, planet 3's landfall harbour lies on a delta, and a year after landfall its
     // made roads give only 14 steps from a made road to a made road off the rivers, where planet
     // 7's give 89, and 2,242 of its 6,126 squares are reached sooner by the motor)
-    let mut P = params(if start == "landfall" { 7 } else { 3 }, start, true);
-    P.carting.sourced = false;
-    let mut sim = sim::start(&P, default_content());
+    let P = params(if start == "landfall" { 7 } else { 3 }, start);
+    let mut sim = sim::start(&P, test_content());
     play_year(&mut sim);
     let P = sim.params.clone();
     let st = &mut sim.st;
     let land: Vec<usize> = (0..st.N).filter(|&c| st.world.land[c] && st.catch[c] >= 0 && st.dcatch[c].is_finite()).collect();
     assert!(land.len() > 1000, "{start}: {} squares", land.len());
+    let walk0 = st.far.walk.clone();
     for &c in &land {
-        let (go, walk, d) = (st.far.go[c], st.far.walk[c], st.dcatch[c]);
-        assert!((go - d).abs() <= 1e-9 * d.max(1.0) && (walk - d).abs() <= 1e-9 * d.max(1.0), "{start}: square {c}: journey {go}, walk {walk}, path {d} before the motor");
+        let (go, walk) = (st.far.go[c], st.far.walk[c]);
+        assert!((go - walk).abs() <= 1e-9 * walk.max(1.0), "{start}: square {c}: journey {go}, walk {walk} before the motor");
     }
     st.tasks.cart_held = vec![[1.0; tasks::K]; st.T_max];
     let (go, walk) = far::journey_paths(st, &P);
@@ -182,7 +152,7 @@ fn the_journeys_path(start: &str) {
     let (mut shorter, mut exact) = (0, 0);
     for &c in &land {
         assert!(go[c] <= walk[c] + 1e-9 && go[c] >= far::MOTOR * walk[c] - 1e-9, "{start}: square {c}: journey {} against a walk of {}", go[c], walk[c]);
-        assert!((walk[c] - st.dcatch[c]).abs() <= 1e-9 * walk[c].max(1.0), "{start}: square {c}: the walk moved with the motor");
+        assert!((walk[c] - walk0[c]).abs() <= 1e-9 * walk[c].max(1.0), "{start}: square {c}: the walk moved with the motor");
         shorter += (go[c] < 0.99 * walk[c]) as usize;
         let t = st.catch[c] as usize;
         let p = st.pred[t][c];

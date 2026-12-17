@@ -1,3 +1,5 @@
+//! UNUSED BY A NEW GAME: a game begins with no great families (`save::params`); this module stays only until incomes and ownership are rebuilt, and goes then.
+//!
 //! Families: the player's and its rivals'.
 //!
 //! A family owns works and land, draws their dividends and rents, spends part of
@@ -341,10 +343,9 @@ pub fn works_value(st: &State, C: &Content, f: usize) -> f64 {
 pub fn land_price(st: &State, P: &Params, cell: usize) -> f64 {
     let t = st.catch[cell];
     let floor = if t >= 0 { 12.0 * P.land_rent_floor * st.wage[t as usize] } else { 0.0 };
-    // harvest: the rent an average year would have paid, so that a failed crop
-    // does not put the district's land on sale at half price; under
-    // `harvest.rent_as_paid` the rent paid, which is nearer it
-    let rent = crate::harvest::average_rent(st, P, cell, st.cell_rent_year[cell]);
+    // harvest: the rent paid, as the weather left it (docs/rules/harvest.md,
+    // "What must stay true")
+    let rent = st.cell_rent_year[cell];
     P.years_purchase * rent.max(floor)
 }
 
@@ -922,7 +923,7 @@ pub fn market_depth(st: &State, C: &Content, i: usize, m: usize, K: f64) -> (f64
     let share = (output / demand.max(1e-9)).min(1e6);
     let p = prices(st);
     // the typical good is the median of the goods every run has from the start, those
-    // with no `begins` (docs/rules/goods.md): a good that begins later, at its anchor or
+    // with no `begins` (docs/rules/tree.md): a good that begins later, at its anchor or
     // its ceiling before anybody makes it, would move the median by its place alone
     let mut ratios: Vec<f64> = (0..C.G).filter(|&x| C.good_begins[x] == crate::content::Begins::Start).map(|x| p[(i, x)] / C.base_price[x]).collect();
     ratios.sort_by(|a, b| a.total_cmp(b));
@@ -1177,7 +1178,7 @@ fn found_at(st: &mut State, C: &Content, P: &Params, family: usize, method: usiz
     if fam.cash < cost {
         return Err(format!("it costs {cost:.0} and the {} family has {:.0}", fam.surname, fam.cash.max(0.0)));
     }
-    let name = family_works_name(st, C, P, family, method, i);
+    let name = family_works_name(st, C, family, method, i);
     let first_of_kind = !(0..st.F_count).any(|f| st.f_owner[f] == family as i64 && st.f_method[f] == method);
     // chronicle: the first ever, not the first since the family sold its last one
     let first_of_kind = first_of_kind && crate::chronicle::first_of_kind(st, P, family, method);
@@ -1223,14 +1224,12 @@ fn article(word: &str) -> &'static str {
 }
 
 /// "Ashby Ironworks", or "Ashby Ironworks No. 2" if the family already has one.
-/// Under the life cycle for works (docs/rules/works.md) only the works of this
-/// very name are counted, so the family's "Ashby Mill" is not numbered on from
-/// the town's "Ashby Mills"; a closed works still counts, so no name is given
-/// twice. Without it every name that starts with the base is counted, as the
-/// port numbers its sister works.
-fn family_works_name(st: &State, C: &Content, P: &Params, family: usize, m: usize, i: usize) -> String {
+/// Only the works of this very name are counted (docs/rules/works.md), so the
+/// family's "Ashby Mill" is not numbered on from the town's "Ashby Mills"; a
+/// closed works still counts, so no name is given twice.
+fn family_works_name(st: &State, C: &Content, family: usize, m: usize, i: usize) -> String {
     let base = names::family_firm_name(&C.method_name[m], &st.families[family].surname, &st.town_name[i]);
-    let count = if P.works.enabled { names::works_of_name(&st.f_name, &base) } else { st.f_name.iter().filter(|n| n.starts_with(&base)).count() };
+    let count = names::works_of_name(&st.f_name, &base);
     if count == 0 { base } else { format!("{base} No. {}", count + 1) }
 }
 
@@ -2201,15 +2200,10 @@ fn wind_down(st: &mut State, C: &Content, P: &Params, k: usize, g: Group, t: usi
     if firms::town_pool(st, P, t) < price {
         return;
     }
-    let got = if P.owners.enabled {
-        // owners (docs/rules/owners.md): the works is then held as households
-        // and landlords paid for it
-        let (got, paid) = firms::draw_pool_parts(st, P, t, price);
-        crate::owners::founded(st, f, paid);
-        got
-    } else {
-        firms::draw_pool(st, P, t, price)
-    };
+    // owners (docs/rules/owners.md): the works is then held as households
+    // and landlords paid for it
+    let (got, paid) = firms::draw_pool_parts(st, P, t, price);
+    crate::owners::founded(st, f, paid);
     st.families[k].cash += got;
     st.families[k].income.sales += got;
     st.f_owner[f] = -1;

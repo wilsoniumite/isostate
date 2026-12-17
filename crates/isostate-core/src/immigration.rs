@@ -74,7 +74,7 @@ pub struct ImmigrationParams {
     pub max_share: f64,
     /// No settlers to a hungry port: a port whose people went hungry in a
     /// year (its worst month's food under the famine line,
-    /// `facts::FAMINE_LINE`, as the news has it) takes no settlers that year
+    /// `people::FAMINE_LINE`, as the news has it) takes no settlers that year
     /// nor for `shun_years` after.
     pub shun_hungry: bool,
     /// The years the ships stay away from a port that went hungry, the
@@ -145,13 +145,13 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
     // no settlers to a hungry port: the towns that went hungry this year are marked first
     if ip.shun_hungry {
         st.immigration.hungry.resize(T, None);
-        for t in (0..T).filter(|&t| st.town_active[t] && st.food_min_acc[t] < crate::facts::FAMINE_LINE) {
+        for t in (0..T).filter(|&t| st.town_active[t] && st.food_min_acc[t] < crate::people::FAMINE_LINE) {
             st.immigration.hungry[t] = Some(year);
         }
     }
     // like for like (docs/rules/immigration.md): with the hands counted by age, a port's
     // baskets a hand times an old country's hands a head
-    let old = if crate::ages::played(P) { Some(crate::who_works::old_country(P)) } else { None };
+    let old = Some(crate::who_works::old_country(P));
     let mut came = vec![0.0; T];
     let mut shunned_ports = 0;
     for &t in &ports {
@@ -178,7 +178,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
     if ip.shun_hungry {
         st.immigration.shunned.push((year, shunned_ports));
     }
-    // ages (docs/rules/ages.md): they enter the reckoning at their ages
+    // ages (docs/rules/people.md): they enter the reckoning at their ages
     crate::ages::came(st, P, &came, there);
     let island = pairwise_sum(&st.pop);
     // news when the settlers of a year are one in a hundred of the island, or the first ship comes

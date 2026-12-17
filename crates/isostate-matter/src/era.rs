@@ -85,7 +85,7 @@ pub struct EraSettings {
     /// runs the rule the game runs; read by labour.rs only
     pub tending: bool,
     /// every use's quality is read from its ladder (the game's `rungs`, copied into data/task_rule.toml),
-    /// each rung whole from its idea's year in the game's data/abroad_history.toml, in place of `pace` and
+    /// each rung whole from its idea's year in its data/abroad_history.toml (the game's until 17 December 2026), in place of `pace` and
     /// `cap`; and the uses the game lays only under its `tasks.rungs` (the pit's haulage and minding) are
     /// offered. On, it turns tasks and hand on too. Read only inside the tasks pass (labour.rs), so with
     /// tasks off it does nothing. The world's frontier: history's rulers are averages that lagged it

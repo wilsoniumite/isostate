@@ -1,6 +1,5 @@
-//! What each way of carrying costs, read from history (docs/rules/modes.md,
-//! `carting.sourced`): off, the cost graph is the port's to the bit; on, the
-//! river, the sea, the harbour, the canal and the wharf stand to the road
+//! What each way of carrying costs, read from history (docs/rules/modes.md):
+//! the river, the sea, the harbour, the canal and the wharf stand to the road
 //! wagon as they stood in 1830, and the graph lays them where the port's were.
 #![allow(non_snake_case)]
 
@@ -10,29 +9,8 @@ use isostate_core::transport::{self as tr, Carry, CARRY};
 use isostate_core::*;
 
 #[test]
-fn off_it_is_the_port_s_and_the_canals_own() {
-    // on in the game's rules since 11 December 2026, off by its struct's default
-    let mut P = default_params();
-    assert!(P.carting.sourced && !carting::CartingParams::default().sourced);
-    P.carting.sourced = false;
-    P.canals.cost = 0.2;
-    P.canals.wharf = 0.5;
-    let c = carting::carry(&P);
-    assert_eq!((c.river, c.sea, c.port), (tr::RIVER_COST, tr::SEA_COST, tr::PORT_COST));
-    assert_eq!((c.canal, c.wharf), (0.2, 0.5));
-    // the station is the wharf's charge, as it always was
-    assert_eq!(haulage::station(&P), 0.5);
-    // and a run's parameters do not mention the switch while it is off
-    assert!(!serde_json::to_string(&P.carting).unwrap().contains("sourced"));
-    // and a run's parameters written before it are read back with it off
-    let old: carting::CartingParams = serde_json::from_str(r#"{"enabled":true,"labor":1.0,"max_share":0.5,"adjust":0.25}"#).unwrap();
-    assert!(!old.sourced);
-}
-
-#[test]
 fn on_the_ways_stand_to_the_wagon_as_in_1830() {
-    let mut P = default_params();
-    P.carting.sourced = true;
+    let mut P = test_params();
     let c = carting::carry(&P);
     assert_eq!(c, Carry::sourced());
     // the turnpike on lowland, 0.3 a step, is the wagon at 7.5d a ton-mile
@@ -144,18 +122,15 @@ fn on_a_ship_loads_at_any_shore_for_a_landing() {
 /// squares are reached by ground alone; on planet 7, 826 of 6,126), before the motor, with the switch on (and the far cost, as
 /// the game has it): a square reached by ground alone is reached in its
 /// carting path's units, and a square reached over the water later than its
-/// path, never sooner. Off, the journey is the carting's path to the bit
-/// (tests/far_cost.rs).
+/// path, never sooner.
 #[test]
 fn on_a_journey_on_the_water_takes_the_time_it_took() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1752);
     landfall::set_start(&mut P, "landfall").unwrap();
-    P.carting.sourced = true;
-    assert!(P.people.far_cost);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     for month in 0..12 {
         sim::run_month(&mut sim, month).unwrap();

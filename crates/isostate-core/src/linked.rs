@@ -1,6 +1,6 @@
 //! A measure with long links: a cost of living, the real wage on it and what is
 //! made, each linked every `link` years. It only watches.
-//! `docs/rules/measures.md` is the longer account, with the test it was chosen by.
+//! `docs/rules/gauges.md`, "The linked measure", is the longer account.
 //!
 //! The island has two older measures of what money buys, and after 1900 both
 //! mislead. The observer's `cpi` prices the basket of 1750 for three hundred
@@ -245,48 +245,6 @@ pub fn record_month(st: &mut State, C: &Content, P: &crate::params::Params, s: &
             new_link(l, window);
         }
     }
-}
-
-/// The years the facts are read at, those inside the run, and the run's last
-/// year beside them.
-pub const MARKS: [i64; 6] = [1850, 1900, 1950, 1970, 2000, 2050];
-
-/// The years a fact at `y` is the mean of: the nine years round it, or for the
-/// run's last year the last nine, each kept inside the run (`y0` to `y1`).
-pub fn nine_years(y0: i64, y1: i64, y: i64) -> (i64, i64) {
-    if y >= y1 { ((y1 - 8).max(y0), y1) } else { ((y - 4).max(y0), (y + 4).min(y1)) }
-}
-
-/// The facts (docs/rules/measures.md): `real_wage_linked_Y_vs_1750` and
-/// `made_linked_pc_Y_vs_1750`, what is made a head, each the mean of the nine
-/// years round Y (`nine_years`) over the first year's, at `MARKS` and the run's
-/// last year. Nothing in a run that did not keep them.
-pub fn facts(r: &crate::sim::RunResult) -> Vec<(String, crate::facts::Kind, f64)> {
-    use crate::facts::Kind;
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !st.series.index.contains_key("real_wage_linked") {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let yearly = |name: &str| -> Vec<f64> { (y0..=y1).map(|y| crate::observer::annual(st.series.get(name), y0, y)).collect() };
-    let (wage, made, pop) = (yearly("real_wage_linked"), yearly("made_linked"), yearly("pop"));
-    let pc: Vec<f64> = made.iter().zip(&pop).map(|(m, p)| m / p).collect();
-    let mut marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y > y0 && y <= y1).collect();
-    if y1 > y0 && !marks.contains(&y1) {
-        marks.push(y1);
-    }
-    let mean = |v: &[f64], (a, z): (i64, i64)| -> f64 {
-        let xs: Vec<f64> = (a..=z).map(|y| v[(y - y0) as usize]).filter(|x| x.is_finite()).collect();
-        if xs.is_empty() { f64::NAN } else { xs.iter().sum::<f64>() / xs.len() as f64 }
-    };
-    for (label, v) in [("real_wage_linked", &wage), ("made_linked_pc", &pc)] {
-        for &y in &marks {
-            out.push((format!("{label}_{y}_vs_{y0}"), Kind::Ratio, mean(v, nine_years(y0, y1, y)) / v[0]));
-        }
-    }
-    out
 }
 
 #[cfg(test)]

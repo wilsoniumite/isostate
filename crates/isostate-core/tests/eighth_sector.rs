@@ -10,7 +10,7 @@
 
 use isostate_core::content::{DEFAULT_CONTENT_TOML, default_content_of};
 use isostate_core::land::USE_SECTOR0;
-use isostate_core::{default_params, params, sim, tree};
+use isostate_core::{test_params, params, sim, tree};
 
 const ORCHARD: &str = "
 [[sector]]
@@ -38,7 +38,7 @@ fn a_game_with_an_eighth_sector_runs_and_numbers_its_uses_after_it() {
     assert_eq!(s, 7);
     assert!(C.tilled(s) && !C.sector_digs[s]);
 
-    let mut P = default_params();
+    let mut P = test_params();
     params::test_island_land(&mut P);
     P.end_year = Some(1760);
     let r = sim::run_with(&P, C, false, true).expect("a game of eight sectors runs");
@@ -63,7 +63,7 @@ fn a_sector_on_a_field_the_world_does_not_make_is_refused() {
     let end = at + text[at..].find("\n\n").expect("its end");
     let text = format!("{}\n{}{}", &text[..end], ORCHARD.replace("field = \"fertility\"", "field = \"peat\""), &text[end..]);
     let C = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap();
-    let mut P = default_params();
+    let mut P = test_params();
     params::test_island_land(&mut P);
     let e = sim::try_start(&P, C).err().expect("refused");
     for word in ["orchard", "peat", "fertility", "coal", "forest"] {

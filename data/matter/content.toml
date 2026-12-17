@@ -1,0 +1,4680 @@
+# Isolated State. Matter world. Estimated prices, shop sizes and tastes.
+[meta]
+goods = [
+  { name = "grain", weight = 1.0, price = 0.07155, stock0 = 2.108823778697e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "wool", weight = 0.6, price = 0.562, stock0 = 8.678550496339e-2 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "timber", weight = 1.6, price = 0.02972, stock0 = 1.100465528141e0 },  # price by the cards' recursion (land, delivered at 2.4725 hours of wages a unit); weight its unit_t over grain's
+  { name = "stone", weight = 2.2, price = 9.152e-4, stock0 = 5.966715568976e1 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "clay", weight = 2.0, price = 6.225e-4, stock0 = 5.533364624794e-3 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "iron_ore", weight = 1.8, price = 0.002378, stock0 = 1.753123724654e-3 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "coal", weight = 1.6, price = 0.003057, stock0 = 2.970760986960e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "charcoal", weight = 0.9, price = 0.07723, stock0 = 8.151607114712e-4 },  # price by the cards' recursion (charcoal_burning); weight its unit_t over grain's
+  { name = "iron", label = "Cast iron", weight = 1.0, price = 0.2748, stock0 = 3.728164534756e-12 },  # price by the cards' recursion (charcoal_furnace); weight its unit_t over grain's
+  { name = "steel", weight = 1.0, price = 0.2984, stock0 = 0.000000000000e0 },  # price by the cards' recursion (bessemer); weight its unit_t over grain's
+  { name = "tools", weight = 0.4, price = 0.2474, stock0 = 3.215156207630e-3 },  # price by the cards' recursion (smithy); weight its unit_t over grain's
+  { name = "cloth", weight = 0.3, price = 0.876, stock0 = 4.323671744039e-1 },  # price by the cards' recursion (hand_loom); weight its unit_t over grain's
+  { name = "bricks", weight = 1.6, price = 0.00606, stock0 = 2.002760486537e0 },  # price by the cards' recursion (brickworks); weight its unit_t over grain's
+  { name = "machinery", weight = 1.2, price = 0.4393, stock0 = 6.215214749575e-2 },  # price by the cards' recursion (millwright); weight its unit_t over grain's
+  { name = "rails", weight = 1.3, price = 0.3742, stock0 = 0.000000000000e0 },  # price by the cards' recursion (forge_rails); weight its unit_t over grain's
+  { name = "services", price = 2.578, stock0 = 1.972403175757e-1 },  # price by the cards' recursion (services); weight today's (hand: no mass)
+  { name = "building", price = 0.006718, stock0 = 6.238300226414e1 },  # price by the cards' recursion (bricklayers); weight today's (hand: no mass)
+  { name = "lumber", weight = 1.2, price = 0.7655, stock0 = 7.361618047644e-8 },  # price by the cards' recursion (saw_pit); weight its unit_t over grain's
+  { name = "lime", weight = 1.5, price = 0.02403, stock0 = 1.067449405098e-1 },  # price by the cards' recursion (lime_kiln); weight its unit_t over grain's
+  { name = "beer", weight = 2.0, price = 0.4655, stock0 = 2.778494248102e-1 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
+  { name = "pottery", weight = 1.0, price = 0.06194, stock0 = 7.269566289564e-1 },  # price by the cards' recursion (potbank); weight its unit_t over grain's
+  { name = "gas", price = 0.003071, stock0 = 0.000000000000e0 },  # price by the cards' recursion (gasworks); weight today's (hand: no mass)
+  { name = "chemicals", weight = 0.9, price = 1.24, stock0 = 7.835058696647e-4 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
+  { name = "glass", weight = 1.0, price = 0.5367, stock0 = 8.474177560380e-2 },  # price by the cards' recursion (glasshouse); weight its unit_t over grain's
+  { name = "paper", weight = 0.5, price = 0.1778, stock0 = 3.056548287129e-1 },  # price by the cards' recursion (paper_mill); weight its unit_t over grain's
+  { name = "electricity", price = 0.1577, stock0 = 0.000000000000e0 },  # price by the cards' recursion (coal_power_station); weight today's (hand: no mass)
+  { name = "electricals", weight = 0.5, price = 1.401, stock0 = 0.000000000000e0 },  # price by the cards' recursion (electrical_works); weight its unit_t over grain's
+  { name = "oil", weight = 1.0, price = 0.2256, stock0 = 0.000000000000e0 },  # price by the cards' recursion (oil_from_coal); weight its unit_t over grain's
+  { name = "fertiliser", weight = 1.0, price = 0.03393, stock0 = 0.000000000000e0 },  # price by the cards' recursion (nitrogen_works); weight its unit_t over grain's
+  { name = "care", price = 2.114, stock0 = 0.000000000000e0 },  # price by the cards' recursion (care_homes); weight today's (hand: no mass)
+  { name = "coke", weight = 1.6, price = 0.01164, label = "Lump coke", color = "#5a5550", unit_t = 0.029, decay = 0.003, begins = "coke_oven", stock0 = 0.000000000000e0 },  # price by the cards' recursion (coke_oven); weight its unit_t over grain's
+  { name = "firebrick", weight = 1.6, price = 0.01282, label = "Firebrick", color = "#ce8051", unit_t = 0.029, decay = 0.002, begins = "firebrick_kiln", stock0 = 3.060410250146e-6 },  # price by the cards' recursion (firebrick_kiln); weight its unit_t over grain's
+  { name = "bar_iron", weight = 1.0, price = 0.1183, label = "Wrought iron", color = "#879aa7", unit_t = 0.0181, decay = 0.002, begins = "finery", stock0 = 1.996411041782e-4 },  # price by the cards' recursion (bloomery); weight its unit_t over grain's
+  { name = "crushed_limestone", weight = 2.2, price = 0.005785, label = "Crushed limestone", color = "#afa16a", unit_t = 0.0399, decay = 0.002, begins = "limestone_crusher", stock0 = 2.015392240068e-1 },  # price by the cards' recursion (limestone_crusher); weight its unit_t over grain's
+  { name = "calcium_carbonate", weight = 2.2, price = 0.02472, label = "Calcium carbonate", color = "#b5badf", unit_t = 0.0399, decay = 0.002, begins = "carbonate_works", stock0 = 1.818601885957e-4 },  # price by the cards' recursion (carbonate_works); weight its unit_t over grain's
+  { name = "hard_soap", weight = 0.9, price = 0.251, label = "Laundry soap", color = "#ead499", unit_t = 0.016300000000000002, decay = 0.003, begins = "soap_works", shop_when_known = true, stock0 = 0.000000000000e0 },  # price by the cards' recursion (soap_works); weight its unit_t over grain's,
+  { name = "m18", label = "Carbon", weight = 1, price = 0.0133821253, color = "#c88b79", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m55", label = "Copper ore", weight = 1.27260221, price = 0.000769291233, color = "#d2af92", decay = 0.004, stock0 = 0.0, unit_t = 0.0230341 },
+  { name = "m103", label = "Nickel laterite ore", weight = 2.98542541, price = 0.000779647177, color = "#cdb085", decay = 0.004, stock0 = 0.0, unit_t = 0.0540362 },
+  { name = "m124", label = "Bauxite ore", weight = 2.98566851, price = 0.000779655143, color = "#cdad85", decay = 0.004, stock0 = 0.0, unit_t = 0.0540406 },
+  { name = "m145", label = "Tungsten skarn ore", weight = 1.19798895, price = 0.000770088231, color = "#cdab85", decay = 0.004, stock0 = 0.0, unit_t = 0.0216836 },
+  { name = "m181", label = "Zinc oxide ore", weight = 2.15987845, price = 0.000780514927, color = "#d2ba92", decay = 0.004, stock0 = 0.0, unit_t = 0.0390938 },
+  { name = "m193", label = "Gold and silver ore", weight = 1.15887845, price = 0.000770503966, color = "#c8ad79", decay = 0.004, stock0 = 0.0, unit_t = 0.0209757 },
+  { name = "m214", label = "Cobalt ore", weight = 1.34416575, price = 0.000768524497, color = "#c8aa79", decay = 0.004, stock0 = 0.0, unit_t = 0.0243294 },
+  { name = "m271", label = "Phosphorite ore", weight = 2.19937017, price = 0.00078047266, color = "#cdb885", decay = 0.004, stock0 = 0.0, unit_t = 0.0398086 },
+  { name = "m280", label = "Lithium brine ore", weight = 55.2486188, price = 0.000437792283, color = "#b18a48", decay = 0.004, stock0 = 0.0, unit_t = 1 },
+  { name = "m289", label = "Nitrate caliche ore", weight = 2.13376796, price = 0.000780568228, color = "#bd945f", decay = 0.004, stock0 = 0.0, unit_t = 0.0386212 },
+  { name = "m352", label = "Gas deposit", weight = 26.0660221, price = 0.000720000196, color = "#bd8a5f", decay = 0.004, stock0 = 0.0, unit_t = 0.471795, begins = "craft_352" },
+  { name = "m379", label = "Fluorspar vein ore", weight = 1.38856354, price = 0.000768052715, color = "#b89353", decay = 0.004, stock0 = 0.0, unit_t = 0.025133 },
+  { name = "m394", label = "Magnesite ore", weight = 2.42956906, price = 0.000780224473, color = "#bda85f", decay = 0.004, stock0 = 0.0, unit_t = 0.0439752 },
+  { name = "m402", label = "Gypsum bed ore", weight = 4.69637017, price = 0.000778797064, color = "#c3a66c", decay = 0.004, stock0 = 0.0, unit_t = 0.0850043 },
+  { name = "m403", label = "Sulphur deposit", weight = 25.3332044, price = 0.000720000029, color = "#c8b079", decay = 0.004, stock0 = 0.0, unit_t = 0.458531, begins = "craft_403" },
+  { name = "m415", label = "Cryolite deposit", weight = 2.59781215, price = 0.000780044609, color = "#bda55f", decay = 0.004, stock0 = 0.0, unit_t = 0.0470204 },
+  { name = "m463", label = "Broken copper ore", weight = 1, price = 0.00127773318, color = "#b88453", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m472", label = "Broken banded iron", weight = 1, price = 0.00223774055, color = "#c3b26c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m487", label = "Broken ironstone", weight = 1, price = 0.00223724436, color = "#c8a579", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m511", label = "Broken nickel ore", weight = 1.07809945, price = 0.000875792182, color = "#b18a48", decay = 0.004, stock0 = 0.0, unit_t = 0.0195136 },
+  { name = "m532", label = "Broken bauxite ore", weight = 1.07848066, price = 0.000875855892, color = "#b18648", decay = 0.004, stock0 = 0.0, unit_t = 0.0195205 },
+  { name = "m553", label = "Broken tungsten ore", weight = 1, price = 0.00132973182, color = "#b18348", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m589", label = "Broken zinc ore", weight = 1, price = 0.000948196876, color = "#b89653", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m601", label = "Broken gold ore", weight = 1, price = 0.0013596523, color = "#d2bf92", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m622", label = "Broken cobalt", weight = 1, price = 0.00123325742, color = "#d2bd92", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m679", label = "Broken phosphate", weight = 1, price = 0.000939359401, color = "#b19548", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m688", label = "Broken nitrate ore", weight = 1, price = 0.000954235121, color = "#bd9e5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m712", label = "Broken soft coal", weight = 1, price = 0.00303803341, color = "#cdba85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m721", label = "Broken anthracite", weight = 1, price = 0.00303803336, color = "#b18e48", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m742", label = "Silica sand", weight = 1.3151105, price = 0.0013411715, color = "#b18a48", decay = 0.004, stock0 = 0.0, unit_t = 0.0238035 },
+  { name = "m748", label = "Broken fluorspar", weight = 1, price = 0.00120795559, color = "#d2af92", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m763", label = "Broken magnesite ore", weight = 1, price = 0.000893535398, color = "#b18648", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m771", label = "Broken gypsum", weight = 1.2419779, price = 0.000848188259, color = "#b88453", decay = 0.004, stock0 = 0.0, unit_t = 0.0224798 },
+  { name = "m778", label = "Broken cryolite", weight = 1.02331492, price = 0.00088531066, color = "#b89e53", decay = 0.004, stock0 = 0.0, unit_t = 0.018522 },
+  { name = "m803", label = "Native copper", weight = 1, price = 0.0825231949, color = "#cda585", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m805", label = "Hematite", weight = 1, price = 0.00908126005, color = "#b17f48", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m816", label = "Garnierite", weight = 1, price = 0.0716447765, color = "#c8a279", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m821", label = "Gibbsite", weight = 1, price = 0.00658030834, color = "#bda15f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m833", label = "Scheelite", weight = 1, price = 0.181247208, color = "#b19548", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m835", label = "Smithsonite", weight = 1, price = 0.0109498712, color = "#bdac5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m842", label = "Calaverite", weight = 0.00319560221, price = 1.1104773, color = "#bd9e5f", decay = 0.004, stock0 = 0.0, unit_t = 5.78404e-05 },
+  { name = "m845", label = "Cobaltite", weight = 1, price = 0.258831425, color = "#cdbd85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m864", label = "Francolite", weight = 1, price = 0.00568911528, color = "#c3a66c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m870", label = "Nitratine", weight = 1, price = 0.0368010001, color = "#bd8d5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m879", label = "Bituminous coal", weight = 1, price = 0.00529772952, color = "#c8b979", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m880", label = "Anthracite", weight = 1, price = 0.00529772933, color = "#cda585", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m884", label = "Ethane", weight = 1, price = 0.0019510049, color = "#bd975f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_884" },
+  { name = "m890", label = "Quartz", weight = 1, price = 0.00592794401, color = "#b8a553", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m893", label = "Fluorite", weight = 1, price = 0.008283726, color = "#c8a279", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m894", label = "Magnesite", weight = 1, price = 0.00555125984, color = "#cdad85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m896", label = "Sulphur mineral", weight = 1, price = 0.00454839368, color = "#b18a48", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_896" },
+  { name = "m898", label = "Cryolite", weight = 1, price = 0.00612151664, color = "#bda15f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m904", label = "Hydrogen", weight = 1, price = 0.300945441, color = "#b85753", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m908", label = "Sulphur", weight = 1, price = 0.00928107036, color = "#cd9385", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_908" },
+  { name = "m909", label = "Sulphur dioxide", weight = 1, price = 0.00702203464, color = "#d2bf92", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_909" },
+  { name = "m910", label = "Sulphuric acid", weight = 1, price = 0.00701186293, color = "#b19548", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_910" },
+  { name = "m912", label = "Salt", weight = 1.91340331, price = 0.00082613376, color = "#bdac5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0346326 },
+  { name = "m914", label = "Hydrochloric acid", weight = 1, price = 0.0175019354, color = "#c89f79", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_914" },
+  { name = "m920", label = "Chlorine", weight = 1, price = 0.0252017724, color = "#c3806c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_920" },
+  { name = "m922", label = "Calcium oxide", weight = 1, price = 0.00435315741, color = "#cdbd85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m928", label = "Sodium nitrate", weight = 1, price = 0.0539383289, color = "#c8a879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m931", label = "Calcium fluoride", weight = 1, price = 0.0145250833, color = "#b19248", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m932", label = "Hydrogen fluoride", weight = 1, price = 0.0661958394, color = "#b89e53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_932" },
+  { name = "m942", label = "Aluminium hydroxide", weight = 1, price = 0.0121735473, color = "#c8b079", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m943", label = "Synthetic cryolite", weight = 1, price = 0.0115387967, color = "#cdba85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m944", label = "Lithium chloride", weight = 1, price = 0.00903686723, color = "#d2c492", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m945", label = "Lithium carbonate", weight = 1, price = 2.68422235, color = "#b19d48", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_945" },
+  { name = "m964", label = "Silica", weight = 1, price = 0.0112671881, color = "#cdb885", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m965", label = "Silicon chloride", weight = 1, price = 0.0396060829, color = "#d2c192", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_965" },
+  { name = "m970", label = "Potash salts", weight = 1, price = 0.00161910538, color = "#c8a279", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m974", label = "Zinc", weight = 1, price = 0.0866539134, color = "#b86653", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m975", label = "Silver", weight = 1, price = 0.611268695, color = "#bd755f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m981", label = "Roasted ironstone", weight = 1, price = 0.00608272421, color = "#b88853", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m988", label = "Magnesium", weight = 1, price = 0.158920708, color = "#b87153", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_988" },
+  { name = "m993", label = "Alumina", weight = 1, price = 0.0275666772, color = "#d2b692", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1041", label = "Copper", weight = 1, price = 0.167051192, color = "#cd9685", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1046", label = "Gold", weight = 0.00136418232, price = 1.5031359, color = "#c36d6c", decay = 0.004, stock0 = 0.0, unit_t = 2.46917e-05 },
+  { name = "m1058", label = "Cobalt oxide", weight = 1, price = 0.777778269, color = "#b88853", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1064", label = "Copper bullion", weight = 1, price = 0.11791901, color = "#b19548", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1066", label = "Refined iron", weight = 1, price = 0.0300265427, color = "#bd7f5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1081", label = "Roasted garnierite", weight = 1, price = 0.110399284, color = "#c39c6c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1084", label = "Chromium oxide", weight = 1, price = 4.59015609, color = "#d2bd92", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1084" },
+  { name = "m1093", label = "Tin", weight = 1, price = 0.0795047935, color = "#b85f53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1164", label = "Manganese", weight = 1, price = 0.449716859, color = "#bd7b5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1164" },
+  { name = "m1165", label = "Manganese sulphate", weight = 1, price = 0.10246834, color = "#c3b26c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1165" },
+  { name = "m1168", label = "Tungsten", weight = 1, price = 0.499020849, color = "#d29592", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1174", label = "Roasted smithsonite", weight = 1, price = 0.025308817, color = "#cdba85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1194", label = "Nickel", weight = 1, price = 0.550818294, color = "#c88879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1214", label = "Lithium", weight = 1, price = 29.2581057, color = "#c3766c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1214" },
+  { name = "m1227", label = "Aluminium", weight = 1, price = 0.278112863, color = "#bd715f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1227" },
+  { name = "m1233", label = "Lead", weight = 1, price = 0.0231524109, color = "#b85453", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1245", label = "Refined ethane", weight = 1, price = 0.00557974263, color = "#d2b392", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1245" },
+  { name = "m1262", label = "Lithium oxide", weight = 1, price = 8.97417571, color = "#bda55f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1262" },
+  { name = "m1492", label = "Cobalt (Co)", weight = 1, price = 1.38544189, color = "#b86a53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1510", label = "Chromium", weight = 1, price = 11.3567724, color = "#cd8b85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1510" },
+  { name = "m1567", label = "Zinc condensate", weight = 1, price = 0.0611723028, color = "#d2ba92", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1569", label = "Antimony", weight = 1, price = 0.0457346142, color = "#b86a53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1612", label = "Indium", weight = 0.00182322652, price = 0.865013649, color = "#bd715f", decay = 0.004, stock0 = 0.0, unit_t = 3.30004e-05, begins = "craft_1612" },
+  { name = "m1627", label = "Tool steel", weight = 1, price = 0.408631969, color = "#c3896c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1628", label = "High-speed steel", weight = 1, price = 0.816603802, color = "#c8797a", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1628", shop_when_known = true },
+  { name = "m1629", label = "Cemented carbide", weight = 1, price = 0.746293752, color = "#cd8685", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1629", shop_when_known = true },
+  { name = "m1630", label = "Bronze", weight = 1, price = 0.217813565, color = "#d29592", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1631", label = "Brass", weight = 1, price = 0.198600032, color = "#b15148", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1632", label = "Pewter", weight = 1, price = 0.111758907, color = "#b85f53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1634", label = "Stainless steel", weight = 1, price = 2.87815724, color = "#c37d6c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1634", shop_when_known = true },
+  { name = "m1638", label = "Fired clay", weight = 1, price = 0.0117172688, color = "#48b1ab", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1639", label = "Porcelain", weight = 1, price = 0.142375806, color = "#b85355", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1641", label = "Soda glass", weight = 1, price = 0.466420868, color = "#c3706c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1641", shop_when_known = true },
+  { name = "m1642", label = "Firestone", weight = 1, price = 0.00899946945, color = "#c87f79", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1643", label = "Glass wool", weight = 1, price = 0.632718189, color = "#85cdb9", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1643", shop_when_known = true },
+  { name = "m1653", label = "Lime brickwork", weight = 1, price = 0.00657894742, color = "#53b899", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1654", label = "Cement brickwork", weight = 1, price = 0.0065546264, color = "#5fbda3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1654", shop_when_known = true },
+  { name = "m1655", label = "Stone masonry", weight = 1, price = 0.00320043658, color = "#6cc3ae", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1656", label = "Lime concrete", weight = 1, price = 0.00657112169, color = "#79c8b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1656", shop_when_known = true },
+  { name = "m1657", label = "Concrete", weight = 1, price = 0.00615925561, color = "#85cdc1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1657", shop_when_known = true },
+  { name = "m1658", label = "Reinforced concrete", weight = 1, price = 0.0265618116, color = "#92d2ca", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1658", shop_when_known = true },
+  { name = "m1662", label = "Flax", weight = 1, price = 0.126302587, color = "#af6cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1663", label = "Hemp", weight = 1, price = 0.0928570286, color = "#b979c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1664", label = "Cotton", weight = 1, price = 0.173209629, color = "#c285cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1665", label = "Silk", weight = 0.0649337017, price = 0.88157318, color = "#cb92d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0011753 },
+  { name = "m1666", label = "Leather", weight = 1, price = 0.669954664, color = "#a948b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1668", label = "Natural rubber", weight = 1, price = 0.12125681, color = "#bd755f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1668", shop_when_known = true },
+  { name = "m1669", label = "Latex", weight = 1, price = 0.0904020975, color = "#6c92c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1671", label = "Synthetic rubber", weight = 1, price = 0.0113511277, color = "#cd9d85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1671" },
+  { name = "m1673", label = "PVC", weight = 1, price = 0.0253500678, color = "#b14948", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1673" },
+  { name = "m1674", label = "Polyethylene", weight = 1, price = 0.023028482, color = "#b85753", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1674" },
+  { name = "m1677", label = "Solar silicon", weight = 1, price = 2.08463028, color = "#c88579", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1677" },
+  { name = "m1678", label = "Electronic silicon", weight = 1, price = 5.27033479, color = "#cd9385", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1678" },
+  { name = "m1679", label = "Magnet steel", weight = 1, price = 0.170486086, color = "#d2a192", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1679" },
+  { name = "m1691", label = "Fodder", weight = 1, price = 0.03710, color = "#8ec879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1696", label = "Beeswax", weight = 0.197316575, price = 0.780321232, color = "#8dbd5f", decay = 0.004, stock0 = 0.0, unit_t = 0.00357143 },
+  { name = "m1697", label = "Pond ice", weight = 1, price = 0.00155158742, color = "#93c36c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1698", label = "Meat", weight = 1, price = 0.2928664, color = "#99c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1699", label = "Milk", weight = 1, price = 0.0437347, color = "#a0cd85", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1700", label = "Tallow", weight = 1, price = 0.154904166, color = "#a8d292", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1701", label = "A raw hide", weight = 1, price = 0.154904166, color = "#68b148", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1702", label = "Oak bark", weight = 1, price = 0.00687235585, color = "#6eb853", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1705", label = "Preserved meat", weight = 1.37900552, price = 0.3689184, color = "#a5c879", decay = 0.04, stock0 = 0.0, unit_t = 0.02496 },
+  { name = "m1706", label = "Dye", weight = 1, price = 0.0791994432, color = "#bd85cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1708", label = "Winter clothes", weight = 1, price = 1.04623436, color = "#a148b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1709", label = "Canvas", weight = 1, price = 0.98614152, color = "#538eb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1711", label = "Flax cloth", weight = 1, price = 0.494236917, color = "#bf6cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1712", label = "Cotton cloth", weight = 1, price = 0.503308177, color = "#c779c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1713", label = "Silk cloth", weight = 1, price = 1.06474097, color = "#cd85cb", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1714", label = "Hemp cloth", weight = 1, price = 0.546068182, color = "#d292ce", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1715", label = "Nylon cloth", weight = 1, price = 0.0215167912, color = "#b148a6", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1715", shop_when_known = true },
+  { name = "m1716", label = "Lining 1200 °C", weight = 1, price = 0.00817330693, color = "#b85355", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1717", label = "Lining 1400 °C", weight = 1, price = 0.00817330693, color = "#bd605f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1718", label = "Lining 1600 °C", weight = 1, price = 0.00667192515, color = "#c3706c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1726", label = "Soft drawing dies", weight = 1, price = 0.00721745291, color = "#7996c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1734", label = "Copper wire", weight = 1, price = 0.245393898, color = "#cd9685", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1753", label = "Creamware", weight = 1, price = 0.0846394347, color = "#6cc3ab", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1754", label = "China", weight = 1, price = 0.396241194, color = "#79c8b5", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1756", label = "Tumblers", weight = 1, price = 0.580120523, color = "#92d2c7", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1756", shop_when_known = true },
+  { name = "m1757", label = "Sheet glass", weight = 1, price = 0.563112032, color = "#48b1a3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1757", shop_when_known = true },
+  { name = "m1877", label = "Six-metre arch", weight = 1, price = 0.220079357, color = "#5383b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1969", label = "Spanning floor", weight = 1, price = 0.13477107, color = "#5fbd96", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1970", label = "Outer wall", weight = 1, price = 0.641305693, color = "#6cc3a1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1971", label = "Single-storey floor", weight = 1, price = 1.72736125, color = "#79c8ac", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1972", label = "2-storey floor", weight = 1, price = 1.21450458, color = "#85cdb7", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1974", label = "4-storey floor", weight = 1, price = 0.999946947, color = "#48b198", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1978", label = "8-storey floor", weight = 1, price = 0.979457268, color = "#79c8c0", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1982", label = "12-storey floor", weight = 1, price = 1.05367503, color = "#53b895", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1990", label = "20-storey floor", weight = 1, price = 1.27032334, color = "#5fbdb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2010", label = "40-storey floor", weight = 1, price = 1.95977269, color = "#53b8ab", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2050", label = "80-storey floor", weight = 1, price = 3.76198746, color = "#92d2c0", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2373", label = "Power line to house", weight = 1, price = 1.39242115, color = "#48b1a3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2386", label = "Water main", weight = 1, price = 3.17771681, color = "#92d2ce", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2388", label = "Woodworking edge", weight = 1, price = 0.00191058541, color = "#5399b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2390", label = "Soft metal cutting", weight = 1, price = 0.000740167991, color = "#6ca2c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2391", label = "Medium metal cutting", weight = 1, price = 0.00920493617, color = "#79a7c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2392", label = "Hard metal cutting", weight = 1, price = 0.00368313105, color = "#85adcd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2392", shop_when_known = true },
+  { name = "m2395", label = "Light petrol engine", weight = 1, price = 0.0275766457, color = "#537fb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2395" },
+  { name = "m2404", label = "Lighting", weight = 1, price = 0.0111148769, color = "#6c98c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2410", label = "Steam hoist", weight = 18.09574475, price = 5.61235941, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 0.32753298, begins = "craft_2410" },
+  { name = "m2411", label = "Electric crane", weight = 1, price = 8.38435456, color = "#6ca5c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2411", shop_when_known = true },
+  { name = "m2412", label = "Electric coal cutter", weight = 1, price = 5.37414535, color = "#79aac8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2412", shop_when_known = true },
+  { name = "m2413", label = "Coal cutter", weight = 1, price = 4.63607199, color = "#85afcd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2414", label = "Pit locomotive", weight = 1, price = 11.4749738, color = "#92b5d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2414", shop_when_known = true },
+  { name = "m2416", label = "Farm tractor", weight = 1, price = 9.2873841, color = "#5383b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2416", shop_when_known = true },
+  { name = "m2417", label = "Lorry", weight = 25.53446409, price = 12.6728859, color = "#5f89bd", decay = 0.004, stock0 = 0.0, unit_t = 0.4621738, begins = "craft_2417" },
+  { name = "m2418", label = "Horse-drawn combine", weight = 1, price = 10.5806506, color = "#6c8fc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2418", shop_when_known = true },
+  { name = "m2419", label = "Moving line", weight = 1, price = 7.83251696, color = "#7996c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2419", shop_when_known = true },
+  { name = "m2420", label = "Automatic machine", weight = 1, price = 5.17346467, color = "#85bacd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2420", shop_when_known = true },
+  { name = "m2421", label = "Assembly robot", weight = 1, price = 10.6461626, color = "#92bed2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2421", shop_when_known = true },
+  { name = "m2423", label = "Typewriter", weight = 1, price = 0.462466008, color = "#5392b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2424", label = "Adding machine", weight = 1, price = 0.355639638, color = "#5f96bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2425", label = "Office computer", weight = 1, price = 2.6699739, color = "#6c9cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2425", shop_when_known = true },
+  { name = "m2437", label = "Rail freight", weight = 1, price = 0.00120343453, color = "#5387b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2438", label = "Road freight", weight = 1, price = 0.00361583818, color = "#5f8cbd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2439", label = "Sea freight", weight = 1, price = 0.00353722877, color = "#6c92c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2458", label = "Air freight", weight = 1, price = 0.000729324841, color = "#538ab8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2458", shop_when_known = true },
+  { name = "m2472", label = "Shelter", weight = 1, price = 0.0304353764, color = "#53b8ab", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2473", label = "Tableware", weight = 1, price = 0.00137757346, color = "#5f85bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2474", label = "Wares", weight = 1, price = 0.00881303085, color = "#6c8cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2486", label = "Induction motor", weight = 1, price = 1.85625479, color = "#539db8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2486" },
+  { name = "m2498", label = "Solar panel", weight = 1, price = 0.82031259, color = "#92bed2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2498", shop_when_known = true },
+  { name = "m2502", label = "Lithium battery", weight = 1, price = 0.35810417, color = "#6c9cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2502" },
+  { name = "m2503", label = "Heat pump", weight = 1, price = 2.68797495, color = "#79a1c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2503", shop_when_known = true },
+  { name = "m2504", label = "Stage coach", weight = 1, price = 3.49088092, color = "#85a7cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2509", label = "Electric tram", weight = 1, price = 7.15635948, color = "#6ca8c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2509", shop_when_known = true },
+  { name = "m2515", label = "Motor ship", weight = 1, price = 11.4532365, color = "#5f8cbd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2515", shop_when_known = true },
+  { name = "m2518", label = "Safety bicycle", weight = 1, price = 0.381566787, color = "#85a0cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2518", shop_when_known = true },
+  { name = "m2519", label = "Motor car", weight = 1, price = 1.9716579, color = "#92c1d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2519", shop_when_known = true },
+  { name = "m2521", label = "Factory car", weight = 1, price = 11.70601, color = "#5395b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2521", shop_when_known = true },
+  { name = "m2522", label = "Motor bus", weight = 1, price = 6.71894218, color = "#5f9abd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2522", shop_when_known = true },
+  { name = "m2527", label = "Petrol tractor", weight = 1, price = 9.22012353, color = "#4876b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2527", shop_when_known = true },
+  { name = "m2528", label = "Combine harvester", weight = 1, price = 5.51112365, color = "#537cb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2528", shop_when_known = true },
+  { name = "m2529", label = "Chainsaw", weight = 1, price = 0.309831221, color = "#5f82bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2529", shop_when_known = true },
+  { name = "m2530", label = "Hand press", weight = 1, price = 4.71046398, color = "#6cabc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2535", label = "Penny post", weight = 1, price = 8.82948966, color = "#538ab8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2535", shop_when_known = true },
+  { name = "m2537", label = "Telegraph instrument", weight = 1, price = 0.42453098, color = "#6c95c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2537", shop_when_known = true },
+  { name = "m2539", label = "Telephone", weight = 1, price = 0.0656665141, color = "#85a2cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2539", shop_when_known = true },
+  { name = "m2543", label = "Phonograph", weight = 1, price = 0.322615811, color = "#5f9dbd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2543", shop_when_known = true },
+  { name = "m2544", label = "Wireless telegraph", weight = 1, price = 4.65074232, color = "#6ca2c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2544", shop_when_known = true },
+  { name = "m2547", label = "Radio set", weight = 1, price = 0.290894457, color = "#92b3d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2547", shop_when_known = true },
+  { name = "m2549", label = "Transistor radio", weight = 1, price = 0.00686463785, color = "#537fb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2549", shop_when_known = true },
+  { name = "m2550", label = "Integrated circuit", weight = 1, price = 0.00293546989, color = "#5f85bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2550" },
+  { name = "m2551", label = "Microprocessor", weight = 1, price = 0.00737081999, color = "#6c8cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2551" },
+  { name = "m2552", label = "Memory chip", weight = 1, price = 0.00537733051, color = "#79b2c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2552" },
+  { name = "m2556", label = "Television", weight = 1, price = 0.895445408, color = "#538eb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2556", shop_when_known = true },
+  { name = "m2557", label = "Colour television", weight = 1, price = 0.732172767, color = "#5f93bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2557", shop_when_known = true },
+  { name = "m2558", label = "Flat screen", weight = 1, price = 0.216137512, color = "#6c98c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2558", shop_when_known = true },
+  { name = "m2562", label = "Home computer", weight = 1, price = 0.578106911, color = "#486fb1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2562", shop_when_known = true },
+  { name = "m2563", label = "Laptop", weight = 1, price = 0.121501171, color = "#539db8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2563", shop_when_known = true },
+  { name = "m2564", label = "Mobile phone", weight = 1, price = 0.0436860142, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2564", shop_when_known = true },
+  { name = "m2565", label = "Smartphone", weight = 1, price = 0.0291917949, color = "#6ca5c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2565", shop_when_known = true },
+  { name = "m2572", label = "Slide rule", weight = 1, price = 0.0221238462, color = "#6c8fc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2573", label = "Arithmometer", weight = 1, price = 0.52502632, color = "#7996c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2573", shop_when_known = true },
+  { name = "m2575", label = "Incandescent lamp", weight = 1, price = 0.00165235276, color = "#92bed2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2575", shop_when_known = true },
+  { name = "m2576", label = "Tungsten lamp", weight = 1, price = 0.00659165649, color = "#488db1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2576", shop_when_known = true },
+  { name = "m2577", label = "Sewing machine", weight = 1, price = 0.506189122, color = "#5392b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2577", shop_when_known = true },
+  { name = "m2578", label = "Washing machine", weight = 1, price = 2.20550736, color = "#5f96bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2578", shop_when_known = true },
+  { name = "m2579", label = "Refrigerator", weight = 1, price = 1.2994751, color = "#6c9cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2579", shop_when_known = true },
+  { name = "m2580", label = "Vacuum cleaner", weight = 1, price = 0.11357497, color = "#79a1c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2580", shop_when_known = true },
+  { name = "m2581", label = "Gas cooker", weight = 1, price = 1.06878874, color = "#85a7cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2581", shop_when_known = true },
+  { name = "m2582", label = "Microwave oven", weight = 1, price = 0.292993684, color = "#92aed2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2582", shop_when_known = true },
+  { name = "m2583", label = "Air conditioner", weight = 1, price = 1.03437335, color = "#4873b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2583", shop_when_known = true },
+  { name = "m2584", label = "Safety lamp", weight = 1, price = 0.0238946606, color = "#5378b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2584", shop_when_known = true },
+  { name = "m2585", label = "Seed drill", weight = 1, price = 7.47499578, color = "#5fa4bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2586", label = "Threshing machine", weight = 1, price = 12.382166, color = "#6ca8c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2586", shop_when_known = true },
+  { name = "m2587", label = "Reaper", weight = 1, price = 6.20873403, color = "#79adc8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2587", shop_when_known = true },
+  { name = "m2588", label = "Milking machine", weight = 1, price = 4.47217515, color = "#85b2cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2588", shop_when_known = true },
+  { name = "m2589", label = "Cotton gin", weight = 1, price = 5.01441245, color = "#92b8d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2589", shop_when_known = true },
+  { name = "m2590", label = "Spinning jenny", weight = 1, price = 3.97551585, color = "#4882b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2590", shop_when_known = true },
+  { name = "m2591", label = "Water frame", weight = 1, price = 10.2846324, color = "#5387b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2591", shop_when_known = true },
+  { name = "m2592", label = "Power loom", weight = 1, price = 8.21866181, color = "#5f8cbd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2592", shop_when_known = true },
+  { name = "m2593", label = "Screw lathe", weight = 1, price = 3.24002598, color = "#6c92c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2593", shop_when_known = true },
+  { name = "m2594", label = "Steam hammer", weight = 1, price = 6.1035146, color = "#7999c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2594", shop_when_known = true },
+  { name = "m2596", label = "Rock drill", weight = 1, price = 1.87612811, color = "#92c1d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2596", shop_when_known = true },
+  { name = "m2597", label = "Steam shovel", weight = 1, price = 2.91821907, color = "#4891b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2597", shop_when_known = true },
+  { name = "m2608", label = "Cinema", weight = 1, price = 7.11389077, color = "#79b0c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2608", shop_when_known = true },
+  { name = "m2609", label = "Film print", weight = 1, price = 0.587495295, color = "#85b4cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2609", shop_when_known = true },
+  { name = "m2610", label = "Industrial robot", weight = 1, price = 7.84593483, color = "#92bad2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2610", shop_when_known = true },
+  { name = "m2611", label = "Modern car", weight = 1, price = 19.9811216, color = "#4885b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2611", shop_when_known = true },
+  { name = "m2612", label = "Electric car", weight = 1, price = 13.0285699, color = "#538ab8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2612", shop_when_known = true },
+  { name = "m2615", label = "Travel", weight = 1, price = 0.000782834922, color = "#8ec879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2616", label = "Passenger journeys", weight = 1, price = 0.000946839333, color = "#96cd85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2617", label = "Messages", weight = 1, price = 0.00991877992, color = "#9fd292", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2618", label = "Bookkeeping", weight = 1, price = 0.0079642103, color = "#83b148", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2619", label = "Newspapers", weight = 1, price = 0.00078283427, color = "#88b853", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2620", label = "Laundry", weight = 1, price = 0.00120026951, color = "#8dbd5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2621", label = "Film shows", weight = 1, price = 0.00126982699, color = "#93c36c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2621", shop_when_known = true },
+]
+[services.props]
+hard_soap = { wares = 1.3 }
+
+m1627 = { implements = 0.510789962 }
+m1628 = { implements = 1.02075475 }
+m1629 = { implements = 0.93286719 }
+m1630 = { wares = 0.167548896 }
+m1631 = { wares = 0.152769255 }
+m1632 = { wares = 0.08596839 }
+m1634 = { wares = 2.21396711 }
+m1638 = { shelter = 0.195287813 }
+m1639 = { wares = 0.10951985 }
+m1641 = { wares = 0.358785283 }
+m1643 = { shelter = 10.5453032 }
+m1653 = { shelter = 0.109649124 }
+m1654 = { shelter = 0.109243773 }
+m1655 = { shelter = 0.0533406097 }
+m1656 = { shelter = 0.109518695 }
+m1657 = { shelter = 0.10265426 }
+m1658 = { shelter = 0.442696859 }
+m1662 = { clothing = 0.070168104 }
+m1663 = { clothing = 0.0515872381 }
+m1664 = { clothing = 0.0962275716 }
+m1665 = { clothing = 0.489762878 }
+m1666 = { wares = 0.515349741 }
+m1668 = { implements = 0.151571012 }
+m1696 = { wares = 0.600247102 }
+m1697 = { wares = 0.00119352879 }
+m1698 = { food = 0.919117647 }
+m1699 = { food = 0.238970588 }
+m1700 = { wares = 0.119157051 }
+m1705 = { food = 0.974975626 }
+m1708 = { clothing = 0.581241313 }
+m1709 = { wares = 0.7585704 }
+m1711 = { clothing = 0.274576065 }
+m1712 = { clothing = 0.279615654 }
+m1713 = { clothing = 0.591522758 }
+m1714 = { clothing = 0.303371212 }
+m1715 = { clothing = 0.0119537729 }
+m1753 = { wares = 0.0651072575 }
+m1754 = { wares = 0.304800918 }
+m1756 = { wares = 0.446246556 }
+m1757 = { wares = 0.433163101 }
+m1969 = { shelter = 2.2461845 }
+m1970 = { shelter = 10.6884282 }
+m1971 = { shelter = 28.7893542 }
+m1972 = { shelter = 20.2417429 }
+m1974 = { shelter = 16.6657824 }
+m1978 = { shelter = 16.3242878 }
+m1982 = { shelter = 17.5612506 }
+m1990 = { shelter = 21.1720556 }
+m2010 = { shelter = 32.6628782 }
+m2050 = { shelter = 62.699791 }
+m2373 = { shelter = 23.2070192 }
+m2386 = { shelter = 52.9619469 }
+m2388 = { implements = 0.00238823177 }
+m2390 = { implements = 0.000925209989 }
+m2391 = { implements = 0.0115061702 }
+m2392 = { implements = 0.00460391382 }
+m2404 = { comfort = 0.00336814453 }
+m2411 = { implements = 10.4804432 }
+m2412 = { implements = 6.71768169 }
+m2413 = { implements = 5.79508999 }
+m2414 = { implements = 14.3437173 }
+m2416 = { implements = 11.6092301 }
+m2418 = { implements = 13.2258133 }
+m2419 = { implements = 9.7906462 }
+m2420 = { implements = 6.46683084 }
+m2421 = { implements = 13.3077033 }
+m2423 = { implements = 0.57808251 }
+m2424 = { implements = 0.444549547 }
+m2425 = { implements = 3.33746738 }
+m2437 = { comfort = 0.000364677129 }
+m2438 = { comfort = 0.00109570854 }
+m2439 = { comfort = 0.0010718875 }
+m2458 = { comfort = 0.000221007528 }
+m2472 = { shelter = 0.507256274 }
+m2473 = { wares = 0.00105967189 }
+m2474 = { wares = 0.0067792545 }
+m2498 = { implements = 1.02539074 }
+m2503 = { wares = 2.06767304 }
+m2504 = { comfort = 1.0578427 }
+m2509 = { comfort = 2.16859378 }
+m2515 = { comfort = 3.47067774 }
+m2518 = { comfort = 0.115626299 }
+m2519 = { comfort = 0.59747209 }
+m2521 = { comfort = 3.54727576 }
+m2522 = { comfort = 2.03604308 }
+m2527 = { implements = 11.5251544 }
+m2528 = { implements = 6.88890457 }
+m2529 = { implements = 0.387289026 }
+m2530 = { comfort = 1.42741333 }
+m2535 = { comfort = 2.67560293 }
+m2537 = { comfort = 0.128645752 }
+m2539 = { comfort = 0.0198989437 }
+m2543 = { comfort = 0.0977623668 }
+m2544 = { comfort = 1.40931585 }
+m2547 = { comfort = 0.0881498353 }
+m2549 = { comfort = 0.00208019329 }
+m2556 = { comfort = 0.271347093 }
+m2557 = { comfort = 0.221870535 }
+m2558 = { comfort = 0.0654962158 }
+m2562 = { comfort = 0.175183913 }
+m2563 = { comfort = 0.0368185367 }
+m2564 = { comfort = 0.0132381861 }
+m2565 = { comfort = 0.00884599844 }
+m2572 = { comfort = 0.00670419582 }
+m2573 = { implements = 0.6562829 }
+m2575 = { wares = 0.00127104058 }
+m2576 = { wares = 0.00507050499 }
+m2577 = { implements = 0.632736402 }
+m2578 = { wares = 1.69654413 }
+m2579 = { wares = 0.999596233 }
+m2580 = { wares = 0.0873653613 }
+m2581 = { wares = 0.822145181 }
+m2582 = { wares = 0.225379757 }
+m2583 = { wares = 0.795671808 }
+m2584 = { implements = 0.0298683258 }
+m2585 = { implements = 9.34374472 }
+m2586 = { implements = 15.4777075 }
+m2587 = { implements = 7.76091753 }
+m2588 = { implements = 5.59021894 }
+m2589 = { implements = 6.26801556 }
+m2590 = { implements = 4.96939482 }
+m2591 = { implements = 12.8557905 }
+m2592 = { implements = 10.2733273 }
+m2593 = { implements = 4.05003248 }
+m2594 = { implements = 7.62939325 }
+m2596 = { implements = 2.34516013 }
+m2597 = { implements = 3.64777383 }
+m2608 = { comfort = 2.15572447 }
+m2609 = { comfort = 0.178028877 }
+m2610 = { implements = 9.80741854 }
+m2611 = { comfort = 6.05488534 }
+m2612 = { comfort = 3.94805149 }
+m2615 = { comfort = 0.000237222704 }
+m2616 = { comfort = 0.00028692101 }
+m2617 = { comfort = 0.00300569089 }
+m2618 = { comfort = 0.00241339706 }
+m2619 = { comfort = 0.000237222506 }
+m2620 = { comfort = 0.000363718034 }
+m2621 = { comfort = 0.000384796057 }
+[[sector]]
+name = "farm"
+alpha = 0.4644
+A = 280.2
+
+[[sector]]
+name = "pasture"
+alpha = 0.1877
+A = 15.41
+
+[[sector]]
+name = "forestry"
+A = 3280.0
+
+[[sector]]
+name = "quarry"
+A = 7631.0
+
+[[sector]]
+name = "claypit"
+A = 7602.0
+
+[[sector]]
+name = "ironmine"
+A = 535.7
+
+[[sector]]
+name = "coalmine"
+A = 758.2
+
+# The meadow competes with the other uses of the same ground. See README.md.
+[[sector]]
+name = "meadow"
+label = "Hay meadow"
+good = "m1691"
+alpha = 0.4120
+A = 467.85
+field = "pasture"
+class = "pasture"
+square = "a hay meadow"
+district = "hay meadows"
+
+[[method]]
+name = "charcoal_burning"
+inputs = { timber = 2.044 }
+heat = 0.0
+labor = 9.134e-4
+
+[[method]]
+name = "bloomery"
+inputs = { charcoal = 1.112, iron_ore = 2.032, stone = 0.02508 }
+heat = 7.393
+labor = 0.005841
+fixed_inputs = true
+output = "bar_iron"
+capital = { clay = 1.611 }
+
+[[method]]
+name = "charcoal_furnace"
+inputs = { charcoal = 3.255, crushed_limestone = 0.3024, firebrick = 0.01248, iron_ore = 1.945, stone = 0.02157 }
+heat = 0.0
+labor = 0.00335
+fixed_inputs = true
+capital = { bar_iron = 0.09177, bricks = 0.3035, clay = 0.06062, stone = 10.71 }
+
+[[method]]
+name = "coke_furnace"
+inputs = { coke = 0.985, crushed_limestone = 0.3024, firebrick = 0.01248, iron_ore = 1.945, stone = 0.02157 }
+heat = 0.0
+labor = 0.00175
+fixed_inputs = true
+capital = { bar_iron = 0.01267, iron = 0.03149, lime = 0.08012, stone = 2.816 }
+
+[[method]]
+name = "smithy"
+inputs = { bar_iron = 0.3646 }
+heat = 0.0
+labor = 0.07837
+
+[[method]]
+name = "hand_loom"
+inputs = { wool = 0.4537 }
+heat = 0.0
+labor = 0.2359
+
+[[method]]
+name = "textile_mill"
+inputs = { wool = 0.356 }
+heat = 0.0
+labor = 0.01029
+capital = { lime = 0.3333, lumber = 0.7204, machinery = 2.427, stone = 11.72 }
+
+[[method]]
+name = "brickworks"
+inputs = { clay = 0.4498, iron_ore = 0.1037, stone = 0.5928 }
+heat = 0.7685
+labor = 0.001524
+capital = { timber = 0.0493 }
+
+[[method]]
+name = "millwright"
+inputs = { bar_iron = 0.3777, coal = 0.001574, iron = 0.1349, lumber = 0.359, steel = 4.941e-6 }
+heat = 0.03688
+labor = 0.01805
+
+[[method]]
+name = "engine_works"
+inputs = { bar_iron = 0.2741, coal = 0.001141, iron = 0.5593, steel = 8.981e-6 }
+heat = 0.02332
+labor = 0.008477
+
+[[method]]
+name = "crucible_steel"
+inputs = { bar_iron = 0.9939, coal = 0.00713, firebrick = 0.006247 }
+heat = 19.73
+labor = 0.005737
+fixed_inputs = true
+capital = { bar_iron = 0.03937, bricks = 0.4587, iron = 0.3678, lime = 0.02445, lumber = 0.05448, stone = 0.1296 }
+
+[[method]]
+name = "bessemer"
+inputs = { firebrick = 0.008704, iron = 1.045 }
+heat = 0.0
+labor = 5.293e-5
+fixed_inputs = true
+capital = { bar_iron = 0.03937, bricks = 0.4587, iron = 0.3678, lime = 0.02445, lumber = 0.05448, stone = 0.1296 }
+
+[[method]]
+name = "forge_rails"
+inputs = { iron = 1.239, stone = 0.01611 }
+heat = 6.728
+labor = 0.004513
+capital = { bar_iron = 0.05133, bricks = 0.598, iron = 0.4795, lime = 0.03188, lumber = 0.07103, stone = 0.169 }
+
+[[method]]
+name = "rolling_mill"
+inputs = { iron = 0.972, stone = 0.01264 }
+heat = 3.568
+labor = 0.001923
+capital = { bar_iron = 0.05133, bricks = 0.598, iron = 0.4795, lime = 0.03188, lumber = 0.07103, stone = 0.169 }
+
+[[method]]
+name = "masons"
+inputs = { lime = 0.03407, stone = 1.197 }
+heat = 0.0
+labor = 0.002236
+
+[[method]]
+name = "bricklayers"
+inputs = { bricks = 0.5456, lime = 0.02908, stone = 0.1542 }
+heat = 0.0
+labor = 4.065e-4
+
+[[method]]
+name = "contract_builders"
+inputs = { bricks = 0.561, lime = 0.0299, stone = 0.1586 }
+heat = 0.0
+labor = 4.18e-4
+
+[[method]]
+name = "lime_kiln"
+inputs = { crushed_limestone = 2.458 }
+heat = 1.297
+labor = 0.002943
+capital = { bar_iron = 0.0381, stone = 1.833 }
+
+[[method]]
+name = "cement_works"
+inputs = { clay = 0.1923, crushed_limestone = 1.336, iron_ore = 0.06509, stone = 0.1899 }
+heat = 3.003
+labor = 0.002402
+capital = { bricks = 1.106, lumber = 0.06152, machinery = 0.01285 }
+
+[[method]]
+name = "potbank"
+inputs = { clay = 0.2807, iron_ore = 0.06474, stone = 0.3798 }
+heat = 1.183
+labor = 0.02297
+capital = { bricks = 0.7363, lumber = 0.04094, machinery = 0.00855 }
+
+[[method]]
+name = "pottery_works"
+inputs = { clay = 0.2415, iron_ore = 0.05568, stone = 0.3345 }
+heat = 1.907
+labor = 0.02041
+capital = { bricks = 0.7363, lumber = 0.04094, machinery = 0.00855 }
+
+[[method]]
+name = "gasworks"
+inputs = { coal = 0.3521 }
+heat = 0.1491
+labor = 3.934e-4
+capital = { bar_iron = 0.02027, bricks = 0.6533, firebrick = 1.347, iron = 0.04053, lime = 0.03483, stone = 0.1847 }
+
+[[method]]
+name = "edge_tool_works"
+inputs = { steel = 0.3514 }
+heat = 0.0
+labor = 0.07054
+
+[[method]]
+name = "tool_factory"
+inputs = { steel = 0.3646 }
+heat = 0.03781
+labor = 0.00426
+
+[[method]]
+name = "hot_blast"
+inputs = { coke = 0.5186, crushed_limestone = 0.2749, firebrick = 0.01135, iron_ore = 1.768, stone = 0.01961 }
+heat = 0.0
+labor = 0.003098
+capital = { bar_iron = 0.01267, bricks = 0.2359, iron = 0.7464, lime = 0.09269, stone = 2.882 }
+
+[[method]]
+name = "machine_shop"
+inputs = { coal = 0.001571, iron = 0.7708, steel = 0.3778 }
+heat = 0.03686
+labor = 0.02265
+
+[[method]]
+name = "continuous_kiln"
+inputs = { clay = 0.4498, iron_ore = 0.1037, stone = 0.5928 }
+heat = 0.7685
+labor = 0.001524
+capital = { bricks = 1.18, lumber = 0.06559, machinery = 0.0137 }
+
+[[method]]
+name = "alkali_works"
+inputs = { calcium_carbonate = 0.3095, coal = 0.1667 }
+heat = 0.8267
+labor = 0.002072
+capital = { bricks = 1.571, iron = 0.6293, lime = 0.08376, stone = 0.4441 }
+
+[[method]]
+name = "ammonia_soda"
+inputs = { calcium_carbonate = 0.3858 }
+heat = 0.08285
+labor = 7.745e-4
+fixed_inputs = true
+capital = { bricks = 1.571, iron = 0.6293, lime = 0.08376, stone = 0.4441 }
+
+[[method]]
+name = "glasshouse"
+inputs = { calcium_carbonate = 0.1325, chemicals = 0.2666, stone = 0.5615 }
+heat = 9.674
+labor = 0.06941
+capital = { bricks = 0.7363, lumber = 0.04094, machinery = 0.00855 }
+
+[[method]]
+name = "sheet_glass"
+inputs = { calcium_carbonate = 0.06155, chemicals = 0.2021, stone = 0.5687 }
+heat = 2.998
+labor = 0.003187
+capital = { bricks = 0.7363, lumber = 0.04094, machinery = 0.00855 }
+
+[[method]]
+name = "tank_furnace"
+inputs = { calcium_carbonate = 0.0736, chemicals = 0.2417, stone = 0.6801 }
+heat = 3.87
+labor = 0.005312
+capital = { bricks = 0.7363, lumber = 0.04094, machinery = 0.00855 }
+
+[[method]]
+name = "paper_mill"
+inputs = { }
+heat = 0.07995
+labor = 0.06734
+
+[[method]]
+name = "machine_paper"
+inputs = { lumber = 0.3508 }
+heat = 0.3096
+labor = 9.96e-4
+
+[[method]]
+name = "coal_power_station"
+inputs = { coal = 23.99 }
+heat = 0.0
+labor = 0.02967
+
+[[method]]
+name = "nitrogen_works"
+inputs = { coal = 0.9788 }
+heat = 3.887
+labor = 0.009423
+capital = { coal = 0.02659, lumber = 0.1385 }
+
+[[method]]
+name = "steel_frame"
+inputs = { lime = 0.05228, steel = 0.02848, stone = 0.3198 }
+heat = 0.0
+labor = 5.225e-4
+
+[[method]]
+name = "coke_oven"
+inputs = { coal = 1.638 }
+heat = 0.6148
+labor = 0.001977
+label = "Coke oven"
+output = "coke"
+group = "coal"
+known = true
+A0 = 1.0
+K0 = 1161.0
+capital = { bar_iron = 0.0238, bricks = 0.7673, firebrick = 1.582, iron = 0.0476, lime = 0.0409, stone = 0.2169 }
+
+[[method]]
+name = "firebrick_kiln"
+inputs = { clay = 1.125, stone = 0.6034 }
+heat = 1.895
+labor = 0.003172
+label = "Firebrick kiln"
+output = "firebrick"
+group = "building"
+known = true
+A0 = 1.0
+K0 = 2098.0
+capital = { bricks = 1.18, lumber = 0.07288, stone = 0.003982 }
+
+[[method]]
+name = "finery"
+inputs = { iron = 0.9501, stone = 0.01235 }
+heat = 5.16
+labor = 0.003461
+label = "Finery forge"
+output = "bar_iron"
+group = "iron"
+known = true
+A0 = 1.0
+K0 = 2339.0
+capital = { bar_iron = 0.03937, bricks = 0.4587, iron = 0.3678, lime = 0.02445, lumber = 0.05448, stone = 0.1296 }
+
+[[method]]
+name = "limestone_crusher"
+inputs = { stone = 1.0 }
+heat = 0.0
+labor = 0.001877
+fixed_inputs = true
+label = "Limestone crusher"
+output = "crushed_limestone"
+group = "building"
+known = true
+A0 = 1.0
+K0 = 11370.0
+capital = { tools = 0.001054 }
+
+[[method]]
+name = "carbonate_works"
+inputs = { crushed_limestone = 2.061 }
+heat = 0.0
+labor = 0.0044
+label = "Carbonate works"
+output = "calcium_carbonate"
+group = "coal"
+known = true
+A0 = 1.0
+K0 = 1525.0
+capital = { bricks = 1.623, lumber = 0.09024, machinery = 0.01885 }
+
+[[method]]
+name = "soap_works"
+inputs = { chemicals = 0.1164, lime = 0.04877 }
+heat = 0.02849
+labor = 0.03907
+fixed_inputs = true
+label = "Soap works"
+output = "hard_soap"
+group = "coal"
+known = false
+A0 = 1.0
+K0 = 278.3
+needs = ["alkali_works"]
+capital = { bar_iron = 0.06859, bricks = 0.2125, lumber = 0.01719 }
+
+[[method]]
+name = "spinning_mule"
+inputs = { wool = 0.4537 }
+heat = 0.0
+labor = 0.1313
+label = "Mule spinning and hand weaving"
+output = "cloth"
+group = "textiles"
+known = false
+A0 = 1.0
+K0 = 2335.0
+discover = { cloth = "x40" }
+capital = { lime = 0.3333, lumber = 1.163, machinery = 1.312, stone = 11.72 }
+
+[[method]]
+name = "craft_18"
+label = "Carbon works"
+output = "m18"
+inputs = { m879 = 1.40888058, m880 = 0.277827798 }
+heat = 0
+labor = 0.000439372657
+capital = { tools = 0.0377954919, lumber = 0.0120945574 }
+K0 = 623.14
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_55"
+label = "Copper ore works"
+output = "m55"
+inputs = {  }
+heat = 0
+labor = 0.000289675372
+capital = { tools = 0.00983623523, lumber = 0.00314759527 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_103"
+label = "Nickel laterite ore works"
+output = "m103"
+inputs = {  }
+heat = 0
+labor = 0.000313254178
+capital = { tools = 0.00277417067, lumber = 0.000887734614 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_124"
+label = "Bauxite ore works"
+output = "m124"
+inputs = {  }
+heat = 0
+labor = 0.000313274376
+capital = { tools = 0.0027679852, lumber = 0.000885755264 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_145"
+label = "Tungsten skarn ore works"
+output = "m145"
+inputs = {  }
+heat = 0
+labor = 0.000291484599
+capital = { tools = 0.00929471273, lumber = 0.00297430807 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_181"
+label = "Zinc oxide ore works"
+output = "m181"
+inputs = {  }
+heat = 0
+labor = 0.000315230621
+capital = { tools = 0.00218216071, lumber = 0.000698291429 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_193"
+label = "Gold and silver ore works"
+output = "m193"
+inputs = {  }
+heat = 0
+labor = 0.000292432121
+capital = { tools = 0.00901085795, lumber = 0.00288347454 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_214"
+label = "Cobalt ore works"
+output = "m214"
+inputs = {  }
+heat = 0
+labor = 0.000287926076
+capital = { tools = 0.0103604007, lumber = 0.00331532822 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_271"
+label = "Phosphorite ore works"
+output = "m271"
+inputs = {  }
+heat = 0
+labor = 0.000315134098
+capital = { tools = 0.00221108941, lumber = 0.000707548612 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_280"
+label = "Lithium brine ore works"
+output = "m280"
+inputs = {  }
+heat = 0
+labor = 5.87189648e-05
+capital = { tools = 0.0411496269, lumber = 0.0131678806 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_289"
+label = "Nitrate caliche ore works"
+output = "m289"
+inputs = {  }
+heat = 0
+labor = 0.000315352546
+capital = { tools = 0.00214560575, lumber = 0.00068659384 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_352"
+label = "Gas deposit works"
+output = "m352"
+inputs = {  }
+heat = 0
+labor = 6.8485664e-05
+capital = { tools = 0.01521744, machinery = 0.0418479601, bricks = 0.380436001 }
+K0 = 3200
+A0 = 1.0
+known = false
+group = "coal"
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_379"
+label = "Fluorspar vein ore works"
+output = "m379"
+inputs = {  }
+heat = 0
+labor = 0.000286850092
+capital = { tools = 0.0106827874, lumber = 0.00341849195 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_394"
+label = "Magnesite ore works"
+output = "m394"
+inputs = {  }
+heat = 0
+labor = 0.000314570717
+capital = { tools = 0.00237971464, lumber = 0.000761508686 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_402"
+label = "Gypsum bed ore works"
+output = "m402"
+inputs = {  }
+heat = 0
+labor = 0.000311319698
+capital = { tools = 0.00335349309, lumber = 0.00107311779 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_403"
+label = "Sulphur deposit works"
+output = "m403"
+inputs = {  }
+heat = 0
+labor = 6.83624236e-05
+capital = { tools = 0.0152248182, machinery = 0.0418682499, bricks = 0.380620454 }
+K0 = 3200
+A0 = 1.0
+known = false
+group = "coal"
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_415"
+label = "Cryolite deposit works"
+output = "m415"
+inputs = {  }
+heat = 0
+labor = 0.00031415959
+capital = { tools = 0.0025029572, lumber = 0.000800946304 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+
+[[method]]
+name = "craft_463"
+label = "Broken copper ore works"
+output = "m463"
+inputs = { m55 = 0.7857915 }
+heat = 0
+labor = 0.00017753382
+capital = { tools = 0.00455066072, lumber = 0.00145621143 }
+K0 = 2720.38
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_472"
+label = "Broken banded iron works"
+output = "m472"
+inputs = { iron_ore = 0.55351682 }
+heat = 0
+labor = 0.000177544407
+capital = { tools = 0.00441601002, lumber = 0.00141312321 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_487"
+label = "Broken ironstone works"
+output = "m487"
+inputs = { iron_ore = 0.55351682 }
+heat = 0
+labor = 0.000177529912
+capital = { tools = 0.00434665858, lumber = 0.00139093074 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_511"
+label = "Broken nickel ore works"
+output = "m511"
+inputs = { m103 = 0.361120878 }
+heat = 0
+labor = 0.000191392658
+capital = { tools = 0.00460664776, lumber = 0.00147412728 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_532"
+label = "Broken bauxite ore works"
+output = "m532"
+inputs = { m124 = 0.361219157 }
+heat = 0
+labor = 0.000191439411
+capital = { tools = 0.00458299396, lumber = 0.00146655807 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_553"
+label = "Broken tungsten ore works"
+output = "m553"
+inputs = { m145 = 0.83473224 }
+heat = 0
+labor = 0.000177541304
+capital = { tools = 0.00458906367, lumber = 0.00146850038 }
+K0 = 2626.89
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_589"
+label = "Broken zinc ore works"
+output = "m589"
+inputs = { m181 = 0.462989016 }
+heat = 0
+labor = 0.000177531924
+capital = { tools = 0.00435469073, lumber = 0.00139350103 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_601"
+label = "Broken gold ore works"
+output = "m601"
+inputs = { m193 = 0.862903264 }
+heat = 0
+labor = 0.000177544813
+capital = { tools = 0.00461020317, lumber = 0.00147526501 }
+K0 = 2575.96
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_622"
+label = "Broken cobalt works"
+output = "m622"
+inputs = { m214 = 0.743955872 }
+heat = 0
+labor = 0.00017752514
+capital = { tools = 0.0045150799, lumber = 0.00144482557 }
+K0 = 2805.81
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_679"
+label = "Broken phosphate works"
+output = "m679"
+inputs = { m271 = 0.454675623 }
+heat = 0
+labor = 0.000177530145
+capital = { tools = 0.0043475554, lumber = 0.00139121773 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_688"
+label = "Broken nitrate ore works"
+output = "m688"
+inputs = { m289 = 0.468654521 }
+heat = 0
+labor = 0.000177533092
+capital = { tools = 0.00435950024, lumber = 0.00139504008 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_712"
+label = "Broken soft coal works"
+output = "m712"
+inputs = { coal = 0.624137931 }
+heat = 0
+labor = 0.000177508168
+capital = { tools = 0.00464919213, lumber = 0.00148774148 }
+K0 = 2352.68
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_721"
+label = "Broken anthracite works"
+output = "m721"
+inputs = { coal = 0.624137931 }
+heat = 0
+labor = 0.000177508163
+capital = { tools = 0.00464918615, lumber = 0.00148773957 }
+K0 = 2352.68
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_742"
+label = "Silica sand works"
+output = "m742"
+inputs = { stone = 0.596578947 }
+heat = 0
+labor = 0.000233495929
+capital = { tools = 0.00552007548, lumber = 0.00176642415 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_748"
+label = "Broken fluorspar works"
+output = "m748"
+inputs = { m379 = 0.720168703 }
+heat = 0
+labor = 0.00017751855
+capital = { tools = 0.00449285095, lumber = 0.0014377123 }
+K0 = 2856.87
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_763"
+label = "Broken magnesite ore works"
+output = "m763"
+inputs = { m394 = 0.411595627 }
+heat = 0
+labor = 0.000177518328
+capital = { tools = 0.00430743801, lumber = 0.00137838016 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_771"
+label = "Broken gypsum works"
+output = "m771"
+inputs = { m402 = 0.264454857 }
+heat = 0
+labor = 0.000220456659
+capital = { tools = 0.00518095453, lumber = 0.00165790545 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_778"
+label = "Broken cryolite works"
+output = "m778"
+inputs = { m415 = 0.393914131 }
+heat = 0
+labor = 0.000181645561
+capital = { tools = 0.00437750224, lumber = 0.00140080072 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_803"
+label = "Native copper works"
+output = "m803"
+inputs = { m463 = 37.037037 }
+heat = 0
+labor = 0.00675928125
+capital = { tools = 0.332710852, lumber = 0.106467473 }
+K0 = 49.91
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_805"
+label = "Hematite works"
+output = "m805"
+inputs = { m472 = 2.5731879 }
+heat = 0
+labor = 0.000475506875
+capital = { tools = 0.0229141296, lumber = 0.00733252147 }
+K0 = 813.68
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_816"
+label = "Garnierite works"
+output = "m816"
+inputs = { m511 = 27.8267465 }
+heat = 0
+labor = 0.00986982553
+capital = { tools = 2.2207474, lumber = 0.710639167 }
+K0 = 46.16
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_821"
+label = "Gibbsite works"
+output = "m821"
+inputs = { m532 = 2.55521141 }
+heat = 0
+labor = 0.000906624441
+capital = { tools = 0.20399332, lumber = 0.0652778623 }
+K0 = 502.53
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_833"
+label = "Scheelite works"
+output = "m833"
+inputs = { m553 = 78.8454426 }
+heat = 0
+labor = 0.0143874416
+capital = { tools = 0.714213583, lumber = 0.228548347 }
+K0 = 22.89
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_835"
+label = "Smithsonite works"
+output = "m835"
+inputs = { m589 = 6.13873542 }
+heat = 0
+labor = 0.00112496355
+capital = { tools = 0.0538938111, lumber = 0.0172460196 }
+K0 = 357.62
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_842"
+label = "Calaverite works"
+output = "m842"
+inputs = { m601 = 474.688385 }
+heat = 0
+labor = 0.0866132345
+capital = { tools = 4.31814214, lumber = 1.38180548 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_845"
+label = "Cobaltite works"
+output = "m845"
+inputs = { m622 = 119.409287 }
+heat = 0
+labor = 0.0217939952
+capital = { tools = 1.063328, lumber = 0.340264961 }
+K0 = 15.81
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_864"
+label = "Francolite works"
+output = "m864"
+inputs = { m679 = 2.22222222 }
+heat = 0
+labor = 0.000731098188
+capital = { tools = 0.164659475, lumber = 0.0526910321 }
+K0 = 596.72
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_870"
+label = "Nitratine works"
+output = "m870"
+inputs = { m688 = 14.2857143 }
+heat = 0
+labor = 0.00467552668
+capital = { tools = 1.05859975, lumber = 0.33875192 }
+K0 = 92.54
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_879"
+label = "Bituminous coal works"
+output = "m879"
+inputs = { m712 = 1.15740741 }
+heat = 0
+labor = 0.000215199202
+capital = { tools = 0.00419269386, lumber = 0.00134166204 }
+K0 = 1474.05
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_880"
+label = "Anthracite works"
+output = "m880"
+inputs = { m721 = 1.15740741 }
+heat = 0
+labor = 0.000215199192
+capital = { tools = 0.00419268128, lumber = 0.00134165801 }
+K0 = 1474.05
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_884"
+label = "Ethane works"
+output = "m884"
+inputs = { m352 = 0.682776639 }
+heat = 0
+labor = 0.000481130853
+capital = { tools = 0.00544837134, machinery = 0.0149830212, bricks = 0.136209283 }
+K0 = 1529.15
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_352"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_890"
+label = "Quartz works"
+output = "m890"
+inputs = { m742 = 1.68976084 }
+heat = 0
+labor = 0.000731098188
+capital = { tools = 0.164276915, lumber = 0.0525686129 }
+K0 = 664.1
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_893"
+label = "Fluorite works"
+output = "m893"
+inputs = { m748 = 2.83333333 }
+heat = 0
+labor = 0.000932037866
+capital = { tools = 0.210391653, lumber = 0.0673253288 }
+K0 = 427.89
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_894"
+label = "Magnesite works"
+output = "m894"
+inputs = { m763 = 2.22222222 }
+heat = 0
+labor = 0.000731098188
+capital = { tools = 0.164601789, lumber = 0.0526725724 }
+K0 = 606
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_896"
+label = "Sulphur mineral works"
+output = "m896"
+inputs = { m403 = 0.15789554 }
+heat = 0
+labor = 0.00100726001
+capital = { tools = 0.0586780656, machinery = 0.16136468, bricks = 1.46695164 }
+K0 = 593.62
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_403"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_898"
+label = "Cryolite works"
+output = "m898"
+inputs = { m778 = 2.43218275 }
+heat = 0
+labor = 0.000818740111
+capital = { tools = 0.184313765, lumber = 0.0589804049 }
+K0 = 546.35
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_904"
+label = "Hydrogen works"
+output = "m904"
+inputs = { m18 = 5.9578373, m880 = 13.4950591 }
+heat = 0
+labor = 0.0370922194
+capital = { tools = 1.00228663, lumber = 0.320731722 }
+K0 = 19.22
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_908"
+label = "Sulphur works"
+output = "m908"
+inputs = { m896 = 1.01010101 }
+heat = 0
+labor = 0.00124937918
+capital = { tools = 0.00196937425, machinery = 0.00541577918, bricks = 0.0492343562 }
+K0 = 363.47
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_896"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_909"
+label = "Sulphur dioxide works"
+output = "m909"
+inputs = { m908 = 0.500483936 }
+heat = 0
+labor = 0.00026814687
+capital = { tools = 0.00459348431, machinery = 0.0126320819, bricks = 0.114837108 }
+K0 = 604.77
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_908"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_910"
+label = "Sulphuric acid works"
+output = "m910"
+inputs = { m909 = 0.653173179 }
+heat = 0
+labor = 0.00025203154
+capital = { tools = 0.00956524439, machinery = 0.0263044221, bricks = 0.23913111 }
+K0 = 707.34
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_909"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_912"
+label = "Salt works"
+output = "m912"
+inputs = { m280 = 0.384806667 }
+heat = 0
+labor = 0.000241205534
+capital = { tools = 0.00189202662, lumber = 0.000605448517 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_914"
+label = "Hydrochloric acid works"
+output = "m914"
+inputs = { m880 = 0.178525272, m910 = 1.34499973, m912 = 0.837743071 }
+heat = 0
+labor = 0.000910078559
+capital = { tools = 0.0160198566, machinery = 0.0440546056, bricks = 0.400496414 }
+K0 = 311.95
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_910"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_920"
+label = "Chlorine works"
+output = "m920"
+inputs = { m880 = 0.00497411527, m914 = 1.02843441 }
+heat = 0
+labor = 0.000263926337
+capital = { tools = 0.010390201, machinery = 0.0285730528, bricks = 0.259755026 }
+K0 = 274.63
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_914"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_922"
+label = "Calcium oxide works"
+output = "m922"
+inputs = { m771 = 1.87962085, m880 = 0.00666123545 }
+heat = 0
+labor = 0.000785028836
+capital = { tools = 0.0369541356, lumber = 0.0118253234 }
+K0 = 797.63
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_928"
+label = "Sodium nitrate works"
+output = "m928"
+inputs = { m870 = 1.02040816 }
+heat = 0
+labor = 0.00125016527
+capital = { tools = 0.0308675149, lumber = 0.00987760476 }
+K0 = 82.8
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_931"
+label = "Calcium fluoride works"
+output = "m931"
+inputs = { m893 = 1.02040816 }
+heat = 0
+labor = 0.00125016527
+capital = { tools = 0.0114229056, lumber = 0.00365532979 }
+K0 = 291.11
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_932"
+label = "Hydrogen fluoride works"
+output = "m932"
+inputs = { m880 = 0.128628249, m910 = 2.45106468, m931 = 1.95126462 }
+heat = 0
+labor = 0.00133978514
+capital = { tools = 0.0256440526, machinery = 0.0705211448, bricks = 0.641101316 }
+K0 = 85.81
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_910"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_942"
+label = "Aluminium hydroxide works"
+output = "m942"
+inputs = { m821 = 1.02044171 }
+heat = 0
+labor = 0.00125016783
+capital = { tools = 0.0106262263, lumber = 0.00340039242 }
+K0 = 324.57
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_943"
+label = "Synthetic cryolite works"
+output = "m943"
+inputs = { m898 = 1.02040816 }
+heat = 0
+labor = 0.00125016527
+capital = { tools = 0.0102595284, lumber = 0.00328304908 }
+K0 = 342.69
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_944"
+label = "Lithium chloride works"
+output = "m944"
+inputs = { m280 = 4.20930233 }
+heat = 0
+labor = 0.00263848604
+capital = { tools = 0.0206963983, lumber = 0.00662284745 }
+K0 = 342.82
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_945"
+label = "Lithium carbonate works"
+output = "m945"
+inputs = { chemicals = 1.59284588, m944 = 1.1474123 }
+heat = 0
+labor = 0.00140797357
+capital = { tools = 0.017461379, machinery = 0.0480187922, bricks = 0.436534475 }
+K0 = 72.05
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_964"
+label = "Silica works"
+output = "m964"
+inputs = { m890 = 1.02040816 }
+heat = 0
+labor = 0.00125016527
+capital = { tools = 0.00951444359, lumber = 0.00304462195 }
+K0 = 386.56
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_965"
+label = "Silicon chloride works"
+output = "m965"
+inputs = { m18 = 0.141401536, m352 = 0.00879717895, m920 = 0.834682285, m964 = 0.353668658 }
+heat = 0
+labor = 0.00123250215
+capital = { tools = 0.0124721295, machinery = 0.0342983561, bricks = 0.311803237 }
+K0 = 235.03
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_352", "craft_920"]
+discover = { iron = 45000 }
+
+[[method]]
+name = "craft_970"
+label = "Potash salts works"
+output = "m970"
+inputs = { m280 = 0.754166667 }
+heat = 0
+labor = 0.000472728748
+capital = { tools = 0.00370810469, lumber = 0.0011865935 }
+K0 = 1913.4
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_974"
+label = "Zinc works"
+output = "m974"
+inputs = { m1567 = 1.02568727, m880 = 0.0643629802 }
+heat = 0
+labor = 0.000504841418
+capital = { tools = 0.0395523275, lumber = 0.0126567448 }
+K0 = 104.62
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_975"
+label = "Silver works"
+output = "m975"
+inputs = { m622 = 280.583614 }
+heat = 0
+labor = 0.0524601192
+capital = { tools = 2.50458786, lumber = 0.801468115 }
+K0 = 6.68
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_981"
+label = "Roasted ironstone works"
+output = "m981"
+inputs = { m487 = 1.15988233, m880 = 0.189333567 }
+heat = 0
+labor = 0.000450245359
+capital = { tools = 0.0197623279, lumber = 0.00632394493 }
+K0 = 1141.44
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_988"
+label = "Magnesium works"
+output = "m988"
+inputs = { electricity = 0.645967745, m280 = 6.52608836 }
+heat = 0
+labor = 0.00671146626
+capital = { tools = 0.0567662389, machinery = 0.156107157, bricks = 1.41915597 }
+K0 = 80.29
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_993"
+label = "Alumina works"
+output = "m993"
+inputs = { m880 = 0.123767315, m942 = 1.53005561 }
+heat = 0
+labor = 0.000552400367
+capital = { tools = 0.029155508, lumber = 0.00932976256 }
+K0 = 188.48
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1041"
+label = "Copper works"
+output = "m1041"
+inputs = { m1064 = 1.02387941, m880 = 0.308008967 }
+heat = 0
+labor = 0.000541261077
+capital = { tools = 0.0813955076, lumber = 0.0260465624 }
+K0 = 43.87
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1046"
+label = "Gold works"
+output = "m1046"
+inputs = { m18 = 0.000339535677, m842 = 0.999989151, m880 = 0.00125186322 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.600165079, lumber = 0.192052825 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1058"
+label = "Cobalt oxide works"
+output = "m1058"
+inputs = { m845 = 2.21420755 }
+heat = 0
+labor = 0.000726979696
+capital = { tools = 0.348726857, lumber = 0.111592594 }
+K0 = 7.11
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1064"
+label = "Copper bullion works"
+output = "m1064"
+inputs = { m803 = 1.01010101, m880 = 0.252173148 }
+heat = 0
+labor = 0.00128805807
+capital = { tools = 0.0682838872, lumber = 0.0218508439 }
+K0 = 46.43
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1066"
+label = "Refined iron works"
+output = "m1066"
+inputs = { m18 = 0.330400447, m880 = 1.09879174, m922 = 0.0403608177, m981 = 1.5962853 }
+heat = 0
+labor = 0.000846420464
+capital = { tools = 0.119892966, lumber = 0.0383657492 }
+K0 = 267.48
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1081"
+label = "Roasted garnierite works"
+output = "m1081"
+inputs = { m816 = 1.12311214, m880 = 0.0478578052 }
+heat = 0
+labor = 0.000407148828
+capital = { tools = 0.0661554337, lumber = 0.0211697388 }
+K0 = 40.43
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1084"
+label = "Chromium oxide works"
+output = "m1084"
+inputs = { chemicals = 2.73304029, m880 = 0.611217915 }
+heat = 0
+labor = 0.00396593483
+capital = { tools = 0.0478486011, machinery = 0.131583653, bricks = 1.19621503 }
+K0 = 49.88
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_1093"
+label = "Tin works"
+output = "m1093"
+inputs = { m18 = 0.206488458, m880 = 0.265680067 }
+heat = 0
+labor = 0.0277966288
+capital = { tools = 0.952098534, lumber = 0.304671531 }
+K0 = 38.29
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1164"
+label = "Manganese works"
+output = "m1164"
+inputs = { electricity = 0.264956003, m1165 = 2.80453439 }
+heat = 0
+labor = 0.00183177161
+capital = { tools = 0.0414980877, machinery = 0.114119741, bricks = 1.03745219 }
+K0 = 17.82
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1165"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1165"
+label = "Manganese sulphate works"
+output = "m1165"
+inputs = { iron_ore = 5.23905865, m880 = 2.46604305, m910 = 4.10870639 }
+heat = 0
+labor = 0.0110334758
+capital = { tools = 0.106387586, machinery = 0.292565861, bricks = 2.65968965 }
+K0 = 50.43
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_910"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1168"
+label = "Tungsten works"
+output = "m1168"
+inputs = { m18 = 0.245002448, m833 = 1.9576398, m880 = 1.31265788, m922 = 0.114386831 }
+heat = 0
+labor = 0.00100274963
+capital = { tools = 0.465649889, lumber = 0.149007965 }
+K0 = 11.29
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1174"
+label = "Roasted smithsonite works"
+output = "m1174"
+inputs = { m835 = 1.53985465, m880 = 0.143050288 }
+heat = 0
+labor = 0.000546671405
+capital = { tools = 0.0292898494, lumber = 0.0093727518 }
+K0 = 203.73
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1194"
+label = "Nickel works"
+output = "m1194"
+inputs = { m1081 = 3.39203032, m18 = 0.208817448, m880 = 4.08445239, m922 = 0.628041379 }
+heat = 0
+labor = 0.0020925362
+capital = { tools = 0.528589207, lumber = 0.169148546 }
+K0 = 11.06
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1214"
+label = "Lithium works"
+output = "m1214"
+inputs = { m1262 = 2.39185078, m18 = 0.961495357, m880 = 33.3205244 }
+heat = 0
+labor = 0.0066045033
+capital = { tools = 0.404712061, machinery = 1.11295817, bricks = 10.1178015 }
+K0 = 8.23
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_1227"
+label = "Aluminium works"
+output = "m1227"
+inputs = { electricity = 0.899476055, m18 = 0.421719743, m943 = 0.0210526316, m993 = 1.98886977 }
+heat = 0
+labor = 0.00157904162
+capital = { tools = 0.0377678593, machinery = 0.103861613, bricks = 0.944196484 }
+K0 = 50.17
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_1233"
+label = "Lead works"
+output = "m1233"
+inputs = { m18 = 0.0603855662, m880 = 0.155156719 }
+heat = 0
+labor = 0.0078028837
+capital = { tools = 0.299512108, lumber = 0.0958438747 }
+K0 = 133.7
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1245"
+label = "Refined ethane works"
+output = "m1245"
+inputs = { m884 = 1.02040816 }
+heat = 0
+labor = 0.00117692705
+capital = { tools = 0.00148432176, machinery = 0.00408188485, bricks = 0.0371080441 }
+K0 = 603.58
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_884"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1262"
+label = "Lithium oxide works"
+output = "m1262"
+inputs = { m880 = 1.37839267, m945 = 2.47290739 }
+heat = 0
+labor = 0.00103424857
+capital = { tools = 0.0336194579, machinery = 0.0924535092, bricks = 0.840486447 }
+K0 = 27.5
+A0 = 1.0
+known = false
+group = "coal"
+fixed_inputs = true
+needs = ["craft_945"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1492"
+label = "Cobalt (Co) works"
+output = "m1492"
+inputs = { m1058 = 1.29742631, m18 = 0.207967055, m880 = 1.91558722 }
+heat = 0
+labor = 0.000820327858
+capital = { tools = 0.555562732, lumber = 0.177780074 }
+K0 = 5.4
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1510"
+label = "Chromium works"
+output = "m1510"
+inputs = { m1084 = 1.8269314, m18 = 0.433122259, m880 = 3.20943263 }
+heat = 0
+labor = 0.00126762767
+capital = { tools = 0.0898093361, machinery = 0.246975674, bricks = 2.2452334 }
+K0 = 24.07
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1084"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1567"
+label = "Zinc condensate works"
+output = "m1567"
+inputs = { m1174 = 1.38242324, m18 = 0.203683357, m880 = 1.02248761 }
+heat = 0
+labor = 0.000893955035
+capital = { tools = 0.116504612, lumber = 0.0372814757 }
+K0 = 113.4
+A0 = 1.0
+known = true
+group = "coal"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1569"
+label = "Antimony works"
+output = "m1569"
+inputs = { m18 = 0.150987054, m880 = 0.282245928 }
+heat = 0
+labor = 0.0153504844
+capital = { tools = 0.554640894, lumber = 0.177485086 }
+K0 = 68.24
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1612"
+label = "Indium works"
+output = "m1612"
+inputs = { m880 = 0.0757061589, m910 = 24.4689092, m974 = 0.00192649894 }
+heat = 0
+labor = 0.249625835
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_910"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1627"
+label = "Tool steel works"
+output = "m1627"
+inputs = { m880 = 0.132792962, steel = 1 }
+heat = 0
+labor = 0.00172773285
+capital = { tools = 0.0968655857, lumber = 0.0309969874 }
+K0 = 48.04
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1628"
+label = "High-speed steel works"
+output = "m1628"
+inputs = { chemicals = 0.0208015709, iron_ore = 1.66647749, m1066 = 0.763, m1168 = 0.18, m1510 = 0.04, m1718 = 0.0181, m18 = 0.0130147435, m352 = 0.0336485015 }
+heat = 0
+labor = 0.00378173169
+capital = { tools = 0.0624589609, machinery = 0.171762143, bricks = 1.56147402 }
+K0 = 51.08
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1510", "craft_352"]
+discover = { iron = 45000 }
+
+[[method]]
+name = "craft_1629"
+label = "Cemented carbide works"
+output = "m1629"
+inputs = { electricity = 0.156084941, m1168 = 0.882352401, m1492 = 0.06, m1718 = 0.0181, m18 = 0.0576475995 }
+heat = 0
+labor = 0.00170902417
+capital = { tools = 0.0490599577, machinery = 0.134914884, bricks = 1.22649894 }
+K0 = 14.2
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_1630"
+label = "Bronze works"
+output = "m1630"
+inputs = { m1041 = 0.88, m1093 = 0.12, m1716 = 0.0181, m880 = 0.204696066 }
+heat = 0
+labor = 0.00174034702
+capital = { tools = 0.0878974778, lumber = 0.0281271929 }
+K0 = 40.16
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1631"
+label = "Brass works"
+output = "m1631"
+inputs = { m1041 = 0.7, m880 = 0.132792962, m974 = 0.3 }
+heat = 0
+labor = 0.00172773285
+capital = { tools = 0.0742761797, lumber = 0.0237683775 }
+K0 = 48.95
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1632"
+label = "Pewter works"
+output = "m1632"
+inputs = { m1041 = 0.02, m1093 = 0.92, m1569 = 0.06, m880 = 0.0193971331 }
+heat = 0
+labor = 0.00171038088
+capital = { tools = 0.0758425753, lumber = 0.0242696241 }
+K0 = 37.25
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1634"
+label = "Stainless steel works"
+output = "m1634"
+inputs = { electricity = 0.0487765441, m1066 = 0.72, m1194 = 0.1, m1510 = 0.18, m1718 = 0.0181 }
+heat = 0
+labor = 0.00170902417
+capital = { tools = 0.00991166491, machinery = 0.0272570785, bricks = 0.247791623 }
+K0 = 109.23
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1510"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1638"
+label = "Fired clay works"
+output = "m1638"
+inputs = { clay = 0.308821255, m1716 = 0.0194224494, m805 = 0.05, m880 = 0.818784264, m890 = 0.403714797 }
+heat = 0
+labor = 0.000385295574
+capital = { tools = 0.0913925453, lumber = 0.0292456145 }
+K0 = 541.45
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1639"
+label = "Porcelain works"
+output = "m1639"
+inputs = { chemicals = 0.0551386647, clay = 0.682276542, m1717 = 0.0199416607, m880 = 5.35699004, m890 = 0.436348791 }
+heat = 0
+labor = 0.00177311485
+capital = { tools = 0.47643345, lumber = 0.152458704 }
+K0 = 84.02
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1641"
+label = "Soda glass works"
+output = "m1641"
+inputs = { calcium_carbonate = 0.0809644258, chemicals = 0.265846617, m1717 = 0.0219126965, m880 = 1.44832249, m890 = 0.73, m894 = 0.0627577908 }
+heat = 0
+labor = 0.000505707974
+capital = { tools = 0.0253715887, machinery = 0.0697718689, bricks = 0.634289718 }
+K0 = 201.33
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_1642"
+label = "Firestone works"
+output = "m1642"
+inputs = { m890 = 1 }
+heat = 0
+labor = 0.000240264776
+capital = { tools = 0.0621198022, lumber = 0.0198783367 }
+K0 = 535.74
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1643"
+label = "Glass wool works"
+output = "m1643"
+inputs = { m1641 = 1, m1716 = 0.0181 }
+heat = 0.406471201
+labor = 0.000247973868
+capital = { tools = 0.0125506901, machinery = 0.0345143979, bricks = 0.313767253 }
+K0 = 465.51
+A0 = 1.0
+known = false
+group = "building"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { tools = 30000 }
+
+[[method]]
+name = "craft_1653"
+label = "Lime brickwork works"
+output = "m1653"
+inputs = { bricks = 0.499310345, lime = 0.0266176471, m890 = 0.14 }
+heat = 0
+labor = 0.000180621127
+capital = { tools = 0.0107282165, lumber = 0.00343302927 }
+K0 = 645.03
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1654"
+label = "Cement brickwork works"
+output = "m1654"
+inputs = { bricks = 0.499310345, lime = 0.0266176471, m890 = 0.14 }
+heat = 0
+labor = 0.000180621127
+capital = { tools = 0.00216592507, machinery = 0.00595629393, bricks = 0.0541481267 }
+K0 = 626.81
+A0 = 1.0
+known = false
+group = "building"
+fixed_inputs = true
+discover = { tools = 15000 }
+
+[[method]]
+name = "craft_1655"
+label = "Stone masonry works"
+output = "m1655"
+inputs = { lime = 0.0133088235, m890 = 0.05, stone = 0.417343358 }
+heat = 0
+labor = 0.000737649127
+capital = { tools = 0.00909181605, lumber = 0.00290938114 }
+K0 = 1215.02
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1656"
+label = "Lime concrete works"
+output = "m1656"
+inputs = { lime = 0.0998161765, m890 = 0.3, stone = 0.217744361 }
+heat = 0
+labor = 0.000251867523
+capital = { tools = 0.00235787402, machinery = 0.00648415356, bricks = 0.0589468506 }
+K0 = 810.48
+A0 = 1.0
+known = false
+group = "building"
+fixed_inputs = true
+discover = { tools = 15000 }
+
+[[method]]
+name = "craft_1657"
+label = "Concrete works"
+output = "m1657"
+inputs = { lime = 0.0865073529, m890 = 0.3, stone = 0.226817043 }
+heat = 0
+labor = 0.000255125668
+capital = { tools = 0.0023925395, machinery = 0.00657948361, bricks = 0.0598134874 }
+K0 = 782.45
+A0 = 1.0
+known = false
+group = "building"
+fixed_inputs = true
+discover = { tools = 15000 }
+
+[[method]]
+name = "craft_1658"
+label = "Reinforced concrete works"
+output = "m1658"
+inputs = { m1657 = 0.955, steel = 0.045 }
+heat = 0
+labor = 0.000184510519
+capital = { tools = 0.00206648634, machinery = 0.00568283742, bricks = 0.0516621584 }
+K0 = 727.58
+A0 = 1.0
+known = false
+group = "building"
+fixed_inputs = true
+needs = ["craft_1657"]
+discover = { tools = 30000 }
+
+[[method]]
+name = "craft_1662"
+label = "Flax works"
+output = "m1662"
+inputs = { m864 = 0.0713383249, m928 = 0.182038981, m970 = 0.0572008798 }
+heat = 0
+labor = 0.0401261872
+capital = { tools = 2.23677601, lumber = 0.715768324 }
+K0 = 23.99
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1663"
+label = "Hemp works"
+output = "m1663"
+inputs = { m864 = 0.107007487, m928 = 0.242718641, m970 = 0.0762678398 }
+heat = 0
+labor = 0.0264977364
+capital = { tools = 1.47513143, lumber = 0.472042056 }
+K0 = 34.35
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1664"
+label = "Cotton works"
+output = "m1664"
+inputs = { m864 = 0.249684137, m928 = 0.424757621, m970 = 0.0572008798 }
+heat = 0
+labor = 0.0499272595
+capital = { tools = 2.84559047, lumber = 0.910588951 }
+K0 = 18.29
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1665"
+label = "Silk works"
+output = "m1665"
+inputs = { m1691 = 19.4801105 }
+heat = 0
+labor = 0.188349359
+capital = { tools = 6, lumber = 1.92 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1666"
+label = "Leather works"
+output = "m1666"
+inputs = { m1701 = 2.85714286, m1702 = 1 }
+heat = 0
+labor = 0.00959190383
+capital = { tools = 6, lumber = 1.92 }
+K0 = 7.59
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1668"
+label = "Natural rubber works"
+output = "m1668"
+inputs = { m1669 = 0.97, m880 = 0.0550699568, m908 = 0.03 }
+heat = 0
+labor = 0.000684500548
+capital = { tools = 0.0203827536, machinery = 0.0560525724, bricks = 0.50956884 }
+K0 = 32.04
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_908"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1669"
+label = "Latex works"
+output = "m1669"
+inputs = {  }
+heat = 0
+labor = 0.033840812
+capital = { tools = 1.22899, lumber = 0.3932768 }
+K0 = 31.87
+A0 = 1.0
+known = true
+group = "engineering"
+
+[[method]]
+name = "craft_1671"
+label = "Synthetic rubber works"
+output = "m1671"
+inputs = { m1245 = 1.12256978, m352 = 0.0603240079 }
+heat = 0
+labor = 0.000893268931
+capital = { tools = 0.0306958655, machinery = 0.08441363, bricks = 0.767396637 }
+K0 = 330.41
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1245", "craft_352"]
+discover = { iron = 45000 }
+
+[[method]]
+name = "craft_1673"
+label = "PVC works"
+output = "m1673"
+inputs = { m1245 = 0.481150794, m352 = 0.0402160052, m920 = 0.567236303 }
+heat = 0
+labor = 0.000789172084
+capital = { tools = 0.0216745679, machinery = 0.0596050617, bricks = 0.541864198 }
+K0 = 436.8
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1245", "craft_352", "craft_920"]
+discover = { iron = 60000 }
+
+[[method]]
+name = "craft_1674"
+label = "Polyethylene works"
+output = "m1674"
+inputs = { m1245 = 1.07186141 }
+heat = 2.54044501
+labor = 0.000682744293
+capital = { tools = 0.0437394658, machinery = 0.120283531, bricks = 1.09348664 }
+K0 = 338.03
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1245"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1677"
+label = "Solar silicon works"
+output = "m1677"
+inputs = { electricity = 7.80424706, m1716 = 0.112201149, m904 = 0.15, m965 = 6.04895852 }
+heat = 0
+labor = 0.0145220409
+capital = { tools = 0.103717854, machinery = 0.285224097, bricks = 2.59294634 }
+K0 = 32.24
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_965"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1678"
+label = "Electronic silicon works"
+output = "m1678"
+inputs = { electricity = 4.87765441, m1677 = 1.5, m1718 = 0.02715 }
+heat = 0
+labor = 0.00364256856
+capital = { tools = 0.0661120704, machinery = 0.181808194, bricks = 1.65280176 }
+K0 = 19.85
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+needs = ["craft_1677"]
+discover = { iron = 30000 }
+
+[[method]]
+name = "craft_1679"
+label = "Magnet steel works"
+output = "m1679"
+inputs = { bar_iron = 0.991888327, m1718 = 0.0181162255, m18 = 0.00900811167, m880 = 0.724161246 }
+heat = 0
+labor = 0.00253173712
+capital = { tools = 0.0193310682, machinery = 0.0531604375, bricks = 0.483276704 }
+K0 = 91.86
+A0 = 1.0
+known = false
+group = "iron"
+fixed_inputs = true
+discover = { iron = 15000 }
+
+[[method]]
+name = "craft_1696"
+label = "Beeswax works"
+output = "m1696"
+inputs = {  }
+heat = 0
+labor = 0.314789503
+capital = { tools = 2.31428664, lumber = 0.740571725 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "estates"
+
+[[method]]
+name = "craft_1697"
+label = "Pond ice works"
+output = "m1697"
+inputs = {  }
+heat = 0
+labor = 0.000555956197
+capital = { tools = 0.03018175, lumber = 0.00965816 }
+K0 = 1841.62
+A0 = 1.0
+known = true
+group = "estates"
+
+[[method]]
+name = "craft_1698"
+label = "Meat works"
+output = "m1698"
+inputs = { m1691 = 6.5625 }
+heat = 0
+labor = 0.00543870192
+capital = { tools = 0.397609893, lumber = 0.127235166 }
+K0 = 31.33
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1699"
+label = "Milk works"
+output = "m1699"
+inputs = { m1691 = 0.98 }
+heat = 0
+labor = 0.000812179487
+capital = { tools = 0.0593764106, lumber = 0.0190004514 }
+K0 = 209.82
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1700"
+label = "Tallow works"
+output = "m1700"
+inputs = { m1691 = 7 }
+heat = 0
+labor = 0.00580128205
+capital = { tools = 0.424117219, lumber = 0.13571751 }
+K0 = 29.37
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1701"
+label = "A raw hide works"
+output = "m1701"
+inputs = { m1691 = 7 }
+heat = 0
+labor = 0.00580128205
+capital = { tools = 0.424117219, lumber = 0.13571751 }
+K0 = 29.37
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1702"
+label = "Oak bark works"
+output = "m1702"
+inputs = {  }
+heat = 0
+labor = 0.00241720085
+capital = { tools = 0.15023, lumber = 0.0480736 }
+K0 = 414.36
+A0 = 1.0
+known = true
+group = "estates"
+
+[[method]]
+name = "craft_1705"
+label = "Preserved meat works"
+output = "m1705"
+inputs = { m1698 = 1.06077348, m912 = 0.166317285 }
+heat = 0
+labor = 0.00128205128
+capital = { tools = 0.15595382, lumber = 0.0499052225 }
+K0 = 28.43
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1706"
+label = "Dye works"
+output = "m1706"
+inputs = {  }
+heat = 0
+labor = 0.0280448718
+capital = { tools = 1.6625, lumber = 0.532 }
+K0 = 36
+A0 = 1.0
+known = true
+group = "textiles"
+
+[[method]]
+name = "craft_1708"
+label = "Winter clothes works"
+output = "m1708"
+inputs = { cloth = 0.850060506 }
+heat = 0
+labor = 0.0130701656
+capital = { tools = 1.38295492, lumber = 0.442545575 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1709"
+label = "Canvas works"
+output = "m1709"
+inputs = { m1711 = 1.45553 }
+heat = 0
+labor = 0.00388763355
+capital = { tools = 0.832886478, lumber = 0.266523673 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1711"
+label = "Flax cloth works"
+output = "m1711"
+inputs = { m1662 = 0.167071823, m1706 = 0.0864 }
+heat = 0
+labor = 0.171452991
+capital = { tools = 6, lumber = 1.92 }
+K0 = 5.54
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1712"
+label = "Cotton cloth works"
+output = "m1712"
+inputs = { m1664 = 0.139226519, m1706 = 0.072 }
+heat = 0
+labor = 0.174145299
+capital = { tools = 6, lumber = 1.92 }
+K0 = 5.45
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1713"
+label = "Silk cloth works"
+output = "m1713"
+inputs = { m1665 = 0.700885944, m1706 = 0.02353575 }
+heat = 0
+labor = 0.0792367855
+capital = { tools = 5.34660182, lumber = 1.71091258 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1714"
+label = "Hemp cloth works"
+output = "m1714"
+inputs = { m1663 = 0.278453039, m1706 = 0.144 }
+heat = 0
+labor = 0.187606838
+capital = { tools = 6, lumber = 1.92 }
+K0 = 5.01
+A0 = 1.0
+known = true
+group = "textiles"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1715"
+label = "Nylon cloth works"
+output = "m1715"
+inputs = { electricity = 0.053663217, fertiliser = 0.0139694053, m1706 = 0.048, m352 = 0.0116932027 }
+heat = 0
+labor = 0.00153644578
+capital = { tools = 0.0265155198, machinery = 0.0729176794, bricks = 0.662887995 }
+K0 = 574.36
+A0 = 1.0
+known = false
+group = "textiles"
+fixed_inputs = true
+needs = ["craft_352"]
+discover = { cloth = 30000 }
+
+[[method]]
+name = "craft_1716"
+label = "Lining 1200 °C works"
+output = "m1716"
+inputs = { m1642 = 0.552486188 }
+heat = 0
+labor = 4.41737892e-05
+capital = { tools = 0.203653026, lumber = 0.0651689683 }
+K0 = 615.93
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1717"
+label = "Lining 1400 °C works"
+output = "m1717"
+inputs = { m1642 = 0.552486188 }
+heat = 0
+labor = 4.41737892e-05
+capital = { tools = 0.203653026, lumber = 0.0651689683 }
+K0 = 615.93
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1718"
+label = "Lining 1600 °C works"
+output = "m1718"
+inputs = { firebrick = 0.344827586 }
+heat = 0
+labor = 4.41737892e-05
+capital = { tools = 0.0897644618, lumber = 0.0287246278 }
+K0 = 555.53
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1726"
+label = "Soft drawing dies works"
+output = "m1726"
+inputs = { m1627 = 0.00690607735 }
+heat = 0
+labor = 0.00137720353
+capital = { tools = 0.00919064884, lumber = 0.00294100763 }
+K0 = 765.14
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1734"
+label = "Copper wire works"
+output = "m1734"
+inputs = { m1041 = 1.03, m1726 = 0.0181 }
+heat = 0
+labor = 0.0050848166
+capital = { tools = 0.0867708265, lumber = 0.0277666645 }
+K0 = 35.97
+A0 = 1.0
+known = true
+group = "iron"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1753"
+label = "Creamware works"
+output = "m1753"
+inputs = { m1638 = 0.883977901, m1716 = 0.016, m880 = 0.723787195 }
+heat = 0
+labor = 0.0263333135
+capital = { tools = 0.197600329, lumber = 0.0632321052 }
+K0 = 40.89
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1754"
+label = "China works"
+output = "m1754"
+inputs = { m1639 = 0.883977901 }
+heat = 0
+labor = 0.0920769231
+capital = { tools = 0.389241265, lumber = 0.124557205 }
+K0 = 11.41
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1756"
+label = "Tumblers works"
+output = "m1756"
+inputs = { m1641 = 0.883977901 }
+heat = 0
+labor = 0.00924215686
+capital = { tools = 0.0483693848, machinery = 0.133015808, bricks = 1.20923462 }
+K0 = 78.91
+A0 = 1.0
+known = false
+group = "building"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { tools = 30000 }
+
+[[method]]
+name = "craft_1757"
+label = "Sheet glass works"
+output = "m1757"
+inputs = { m1641 = 0.883977901 }
+heat = 0
+labor = 0.00226609548
+capital = { tools = 0.0457575474, machinery = 0.125833255, bricks = 1.14393869 }
+K0 = 145.59
+A0 = 1.0
+known = false
+group = "building"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { tools = 30000 }
+
+[[method]]
+name = "craft_1877"
+label = "Six-metre arch works"
+output = "m1877"
+inputs = { lumber = 0.212286326 }
+heat = 0
+labor = 6.74895154e-05
+capital = { tools = 0.0802425477, lumber = 0.0256776153 }
+K0 = 2477.66
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1969"
+label = "Spanning floor works"
+output = "m1969"
+inputs = { m1877 = 0.45 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.161408652, lumber = 0.0516507686 }
+K0 = 1597.27
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1970"
+label = "Outer wall works"
+output = "m1970"
+inputs = { lumber = 0.619266055 }
+heat = 0
+labor = 7.84038462e-05
+capital = { tools = 0.173036377, lumber = 0.0553716407 }
+K0 = 896.39
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1971"
+label = "Single-storey floor works"
+output = "m1971"
+inputs = { lumber = 0.0512118759, m1969 = 1.00147367, m1970 = 1.46882805 }
+heat = 0
+labor = 0.0880612254
+capital = { tools = 0.990432065, lumber = 0.316938261 }
+K0 = 12.85
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1972"
+label = "2-storey floor works"
+output = "m1972"
+inputs = { lumber = 0.0771734068, m1969 = 1.00221213, m1970 = 0.968805062 }
+heat = 0
+labor = 0.0442678259
+capital = { tools = 0.915039299, lumber = 0.292812576 }
+K0 = 24.45
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1974"
+label = "4-storey floor works"
+output = "m1974"
+inputs = { lumber = 0.129930037, m1969 = 1.00369233, m1970 = 0.719312839 }
+heat = 0
+labor = 0.0223849914
+capital = { tools = 0.889370882, lumber = 0.284598682 }
+K0 = 44.43
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1978"
+label = "8-storey floor works"
+output = "m1978"
+inputs = { lumber = 0.238794856, m1969 = 1.00666589, m1970 = 0.595610651 }
+heat = 0
+labor = 0.0114723623
+capital = { tools = 0.901423234, lumber = 0.288455435 }
+K0 = 74.17
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1982"
+label = "12-storey floor works"
+output = "m1982"
+inputs = { lumber = 0.352161618, m1969 = 1.00965712, m1970 = 0.555311415 }
+heat = 0
+labor = 0.00786176963
+capital = { tools = 0.928625468, lumber = 0.29716015 }
+K0 = 94.04
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_1990"
+label = "20-storey floor works"
+output = "m1990"
+inputs = { lumber = 0.592562453, m1969 = 1.01569322, m1970 = 0.524774831 }
+heat = 0
+labor = 0.00502581029
+capital = { tools = 0.995223704, lumber = 0.318471585 }
+K0 = 115.41
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2010"
+label = "40-storey floor works"
+output = "m2010"
+inputs = { lumber = 1.27522598, m1969 = 1.03110403, m1970 = 0.50695948 }
+heat = 0
+labor = 0.00307640272
+capital = { tools = 1.19454631, lumber = 0.38225482 }
+K0 = 121.58
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2050"
+label = "80-storey floor works"
+output = "m2050"
+inputs = { lumber = 3.00915002, m1969 = 1.06337248, m1970 = 0.509532647 }
+heat = 0
+labor = 0.00260349998
+capital = { tools = 1.70377411, lumber = 0.545207716 }
+K0 = 92.02
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2373"
+label = "Power line to house works"
+output = "m2373"
+inputs = { m1066 = 15.7242287, m1663 = 3.68623719, m1726 = 0.27631897 }
+heat = 0
+labor = 0.105836168
+capital = { tools = 4.97327117, lumber = 1.59144677 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2386"
+label = "Water main works"
+output = "m2386"
+inputs = { lumber = 3.06665558 }
+heat = 0
+labor = 0.000354378525
+capital = { tools = 1.15800979, lumber = 0.370563134 }
+K0 = 188.18
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2388"
+label = "Woodworking edge works"
+output = "m2388"
+inputs = { m1627 = 0.00237538234 }
+heat = 0
+labor = 0.000174053908
+capital = { tools = 0.0266663128, lumber = 0.0085332201 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2390"
+label = "Soft metal cutting works"
+output = "m2390"
+inputs = { m1168 = 9.85993123e-06 }
+heat = 0
+labor = 0.000212976659
+capital = { tools = 0.0324953872, lumber = 0.0103985239 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2391"
+label = "Medium metal cutting works"
+output = "m2391"
+inputs = { m1627 = 1.07907459e-05 }
+heat = 0
+labor = 0.00267094017
+capital = { tools = 0.407500505, lumber = 0.130400162 }
+K0 = 299.98
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2392"
+label = "Hard metal cutting works"
+output = "m2392"
+inputs = { m1629 = 6.90607735e-06 }
+heat = 0
+labor = 0.00109265734
+capital = { tools = 0.0333411279, machinery = 0.0916881017, bricks = 0.833528198 }
+K0 = 733.07
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1629"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2395"
+label = "Light petrol engine works"
+output = "m2395"
+inputs = { steel = 0.0662983425 }
+heat = 0
+labor = 0.000325945241
+capital = { tools = 0.00354816242, machinery = 0.00975744664, bricks = 0.0887040604 }
+K0 = 1531
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2404"
+label = "Lighting works"
+output = "m2404"
+inputs = { m1664 = 0.000552486188, m1700 = 0.0523407967 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.00408713226, lumber = 0.00130788232 }
+K0 = 550.51
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2410"
+label = "Steam hoist works"
+output = "m2410"
+inputs = { bar_iron = 8.02882873, iron = 6.79362431, lumber = 0.153833945, machinery = 2.56389908 }
+heat = 0
+labor = 0.0372125095
+capital = { tools = 6, lumber = 1.92 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["hoist"]
+
+[[method]]
+name = "craft_2411"
+label = "Electric crane works"
+output = "m2411"
+inputs = { bar_iron = 0.258381933, iron = 0.0215318277, m1664 = 0.0215318277, m1734 = 0.129190966, machinery = 3.19245872, steel = 15.3802431 }
+heat = 0
+labor = 0.0708455154
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2412"
+label = "Electric coal cutter works"
+output = "m2412"
+inputs = { bar_iron = 2.65854255, iron = 0.221545213, m1664 = 0.221545213, m1668 = 0.258678453, m1734 = 1.71728896, machinery = 6.16402275, steel = 1.29339227 }
+heat = 0
+labor = 0.000679186539
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1668"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2413"
+label = "Coal cutter works"
+output = "m2413"
+inputs = { bar_iron = 2.94134807, machinery = 6.59374679, steel = 0.323548287 }
+heat = 0
+labor = 0.0359605285
+capital = { tools = 5.73913425, lumber = 1.83652296 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2414"
+label = "Pit locomotive works"
+output = "m2414"
+inputs = { iron = 7.71266298, machinery = 2.40136239, steel = 17.3534917 }
+heat = 0
+labor = 0.0711426051
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2416"
+label = "Farm tractor works"
+output = "m2416"
+inputs = { iron = 11.1589724, machinery = 4.63250917, steel = 5.57948619 }
+heat = 0
+labor = 0.0521080632
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2417"
+label = "Lorry works"
+output = "m2417"
+inputs = { lumber = 3.85466055, m1668 = 1.16065746, machinery = 4.81832569, steel = 13.9278895 }
+heat = 0
+labor = 0.00210346337
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1668", "motor_vehicle"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2418"
+label = "Horse-drawn combine works"
+output = "m2418"
+inputs = { iron = 2.57433702, lumber = 5.12977982, machinery = 4.27481651, steel = 4.11893923 }
+heat = 0
+labor = 0.0427459179
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2419"
+label = "Moving line works"
+output = "m2419"
+inputs = { bar_iron = 0.170638512, iron = 0.014219876, m1664 = 0.014219876, m1734 = 0.0853192559, machinery = 2.98681193, steel = 14.3895028 }
+heat = 0
+labor = 0.071751449
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2420"
+label = "Automatic machine works"
+output = "m2420"
+inputs = { bar_iron = 0.21045439, iron = 0.0161113097, m1194 = 0.00152845304, m1631 = 0.00106991713, m1641 = 0.00917071823, m1664 = 0.0161113097, m1734 = 0.101558908, machinery = 8.12183486, steel = 0.611381215 }
+heat = 0
+labor = 0.000103129251
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2421"
+label = "Assembly robot works"
+output = "m2421"
+inputs = { bar_iron = 0.856972878, iron = 2.96206634, m1664 = 0.0714144065, m1678 = 7.22662983e-05, m1734 = 0.718996958, machinery = 3.60005505, steel = 17.3475249 }
+heat = 0
+labor = 0.00234075474
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1678"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2423"
+label = "Typewriter works"
+output = "m2423"
+inputs = { iron = 0.44198895, lumber = 0.137614679, steel = 0.220994475 }
+heat = 0
+labor = 0.0112658121
+capital = { tools = 6, lumber = 1.92 }
+K0 = 11.95
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2424"
+label = "Adding machine works"
+output = "m2424"
+inputs = { lumber = 0.137614679, m1631 = 0.165745856, steel = 0.110497238 }
+heat = 0
+labor = 0.0176377149
+capital = { tools = 6, lumber = 1.92 }
+K0 = 7.59
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2425"
+label = "Office computer works"
+output = "m2425"
+inputs = { m1227 = 0.247998619, m1641 = 0.00924489251, m1678 = 0.00036810435, m1734 = 0.754439574, machinery = 0.82362844, steel = 4.47467628 }
+heat = 0
+labor = 0.000584918496
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1641", "craft_1678"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2437"
+label = "Rail freight works"
+output = "m2437"
+inputs = { bar_iron = 3.49739871e-05, lumber = 0.000302752294, stone = 0.00125313283 }
+heat = 0
+labor = 0.000290554158
+capital = { tools = 0.0266866375, lumber = 0.00853972399 }
+K0 = 3178.33
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2438"
+label = "Road freight works"
+output = "m2438"
+inputs = { lumber = 0.000917431193, m1655 = 0.00414364641 }
+heat = 0
+labor = 0.000893830486
+capital = { tools = 0.0718881966, lumber = 0.0230042229 }
+K0 = 1062.21
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2439"
+label = "Sea freight works"
+output = "m2439"
+inputs = { lumber = 0.00239446729, m1709 = 0.000538458979 }
+heat = 0
+labor = 0.000116474678
+capital = { tools = 0.00945518913, lumber = 0.00302566052 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2458"
+label = "Air freight works"
+output = "m2458"
+inputs = { electricity = 1.19634035e-05, m1041 = 1.46970536e-06, m1164 = 1.63300595e-07, m1227 = 3.05372113e-05, m2395 = 0.000130178659, m352 = 0.000982880028, m988 = 4.89901785e-07 }
+heat = 6.6376989e-06
+labor = 0.000257141421
+capital = { tools = 0.00387612589, machinery = 0.0106593462, bricks = 0.0969031472 }
+K0 = 3200
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1164", "craft_1227", "craft_2395", "craft_352", "craft_988"]
+discover = { electricity = 90000 }
+
+[[method]]
+name = "craft_2472"
+label = "Shelter works"
+output = "m2472"
+inputs = { lumber = 0.0178474876, m1969 = 0.0185146989, m1970 = 0.00921877717 }
+heat = 0
+labor = 0.000208384659
+capital = { tools = 0.0203263946, lumber = 0.00650444627 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "building"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2473"
+label = "Tableware works"
+output = "m2473"
+inputs = { m1632 = 0.00823679558 }
+heat = 0
+labor = 4.97749733e-05
+capital = { tools = 0.00209086078, lumber = 0.00066907545 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2474"
+label = "Wares works"
+output = "m2474"
+inputs = { iron = 0.0227230663 }
+heat = 0
+labor = 0.000137315538
+capital = { tools = 0.00745479136, lumber = 0.00238553323 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2486"
+label = "Induction motor works"
+output = "m2486"
+inputs = { iron = 1.10497238, m1734 = 0.662983425, paper = 0.110253583, steel = 2.76243094 }
+heat = 0
+labor = 0.0252604851
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 11.1
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2498"
+label = "Solar panel works"
+output = "m2498"
+inputs = { m1227 = 0.110497238, m1641 = 0.44198895, m1674 = 0.0552486188, m1677 = 0.0552486188, m1734 = 0.0165745856, m975 = 0.00110497238, steel = 0.828729282 }
+heat = 0
+labor = 0.000160910389
+capital = { tools = 0.123521139, machinery = 0.339683131, bricks = 3.08802846 }
+K0 = 127.8
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1641", "craft_1674", "craft_1677"]
+discover = { machinery = 40000 }
+
+[[method]]
+name = "craft_2502"
+label = "Lithium battery works"
+output = "m2502"
+inputs = { electricity = 0.194028242, m1041 = 0.044198895, m1164 = 0.0110497238, m1194 = 0.0331491713, m1214 = 0.00552486188, m1227 = 0.0828729282, m1492 = 0.0110497238, m1674 = 0.0276243094, m18 = 0.0552486188 }
+heat = 0
+labor = 2.88602089e-05
+capital = { tools = 0.16310088, machinery = 0.448527421, bricks = 4.077522 }
+K0 = 145.12
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1164", "craft_1214", "craft_1227", "craft_1674"]
+discover = { electricity = 75000 }
+
+[[method]]
+name = "craft_2503"
+label = "Heat pump works"
+output = "m2503"
+inputs = { m1227 = 0.552486188, m1734 = 1.10497238, steel = 3.31491713, m2486 = 0.3 }
+heat = 0
+labor = 0.00053008547
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 9.27
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_2486"]
+discover = { machinery = 24000 }
+
+[[method]]
+name = "craft_2504"
+label = "Stage coach works"
+output = "m2504"
+inputs = { bar_iron = 1.08987735, lumber = 2.7146945, m1666 = 0.272469337, wool = 0.180979633 }
+heat = 0
+labor = 0.0361179636
+capital = { tools = 6, lumber = 1.92 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2509"
+label = "Electric tram works"
+output = "m2509"
+inputs = { lumber = 3.0713945, m1641 = 0.246616575, m1734 = 2.46616575, steel = 7.39849724 }
+heat = 0
+labor = 0.00147228624
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2515"
+label = "Motor ship works"
+output = "m2515"
+inputs = { m1041 = 0.71842537, m1164 = 0.0798250411, m1227 = 14.9272827, m988 = 0.239475123, steel = 13.5834653 }
+heat = 3.24465804
+labor = 0.0300939001
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1164", "craft_1227", "craft_988"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2518"
+label = "Safety bicycle works"
+output = "m2518"
+inputs = { m1666 = 0.0276243094, m1668 = 0.0828729282, m2391 = 4, steel = 0.662983425 }
+heat = 0
+labor = 8.24577398e-05
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 20.48
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1668"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2519"
+label = "Motor car works"
+output = "m2519"
+inputs = { iron = 0.692246685, lumber = 0.383170183, m1631 = 0.092299558, m1641 = 0.046149779, m1666 = 0.092299558, m1668 = 0.138449337, m2391 = 12.529665, m2395 = 1.2529665, steel = 2.30748895 }
+heat = 0
+labor = 0.000408347296
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641", "craft_1668", "craft_2395"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2521"
+label = "Factory car works"
+output = "m2521"
+inputs = { iron = 4.07065193, lumber = 0.844940367, m1641 = 0.508831492, m1668 = 1.27207873, m2391 = 36.8394, m2395 = 13.814775, steel = 19.3355967 }
+heat = 0
+labor = 0.00279359328
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641", "craft_1668", "craft_2395"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2522"
+label = "Motor bus works"
+output = "m2522"
+inputs = { lumber = 2.04286697, m1641 = 0.246046961, m1668 = 0.369070442, m2391 = 26.7207, m2395 = 1.78138, steel = 9.84187845 }
+heat = 0
+labor = 0.00137708033
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641", "craft_1668", "craft_2395"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2527"
+label = "Petrol tractor works"
+output = "m2527"
+inputs = { iron = 13.4201215, m2391 = 69.4012, m2395 = 6.94012, steel = 7.66864088 }
+heat = 0
+labor = 0.00224819025
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_2395"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2528"
+label = "Combine harvester works"
+output = "m2528"
+inputs = { m1671 = 0.498973481, m2391 = 36.12568, steel = 12.474337 }
+heat = 0
+labor = 0.00138303375
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1671"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2529"
+label = "Chainsaw works"
+output = "m2529"
+inputs = { m1227 = 0.220994475, m2395 = 3, steel = 0.220994475 }
+heat = 0
+labor = 4.71187085e-05
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 49.89
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_2395"]
+discover = { machinery = 24000 }
+
+[[method]]
+name = "craft_2530"
+label = "Hand press works"
+output = "m2530"
+inputs = { bar_iron = 0.514044199, lumber = 4.26798165, m1093 = 0.20561768, m1233 = 1.5421326, m1569 = 0.308426519 }
+heat = 0
+labor = 0.0364345276
+capital = { tools = 6, lumber = 1.92 }
+K0 = 3.75
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2535"
+label = "Penny post works"
+output = "m2535"
+inputs = { lumber = 3.19166265, m1969 = 5.69457915, m1970 = 4.55566332 }
+heat = 0
+labor = 0.21601328
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2537"
+label = "Telegraph instrument works"
+output = "m2537"
+inputs = { lumber = 0.229357798, m1041 = 0.110497238, m1631 = 0.276243094, m1679 = 0.0552486188, m1734 = 0.110497238, m974 = 0.110497238 }
+heat = 0
+labor = 0.000100127255
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 17.38
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1679"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2539"
+label = "Telephone works"
+output = "m2539"
+inputs = { iron = 0.0552486188, lumber = 0.0275229358, m1679 = 0.0110497238, m1734 = 0.0110497238, m18 = 0.000552486188 }
+heat = 0
+labor = 1.18385755e-05
+capital = { tools = 0.483310112, machinery = 1.32910281, bricks = 12.0827528 }
+K0 = 135.95
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1679"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2543"
+label = "Phonograph works"
+output = "m2543"
+inputs = { lumber = 0.229357798, m1631 = 0.0552486188, steel = 0.0552486188 }
+heat = 0
+labor = 0.00925500814
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 31.86
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2544"
+label = "Wireless telegraph works"
+output = "m2544"
+inputs = { m1641 = 0.104500829, m1734 = 1.04500829, steel = 10.4500829 }
+heat = 0
+labor = 0.00123658701
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2547"
+label = "Radio set works"
+output = "m2547"
+inputs = { lumber = 0.229357798, m1734 = 0.0165745856, steel = 0.0552486188 }
+heat = 0
+labor = 3.71059829e-05
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 50.81
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2549"
+label = "Transistor radio works"
+output = "m2549"
+inputs = { chemicals = 0.000117006171, electricity = 3.10556473e-07, m1674 = 0.0110497238, m1717 = 2.07919198e-05, m1734 = 0.00110497238, m18 = 4.77639525e-05, m805 = 0.000952537127 }
+heat = 0.000648017421
+labor = 1e-05
+capital = { tools = 0.161164715, machinery = 0.443202967, bricks = 4.02911788 }
+K0 = 393.32
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1674"]
+discover = { electricity = 30000 }
+
+[[method]]
+name = "craft_2550"
+label = "Integrated circuit works"
+output = "m2550"
+inputs = { electricity = 0.00538967339, m1046 = 0.000404994391, m1678 = 1.10497238e-05, m1734 = 2.76243094e-05, m932 = 5.52486188e-05 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.0402636652, machinery = 0.110725079, bricks = 1.00659163 }
+K0 = 1706.71
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1678", "craft_932"]
+discover = { electricity = 45000 }
+
+[[method]]
+name = "craft_2551"
+label = "Microprocessor works"
+output = "m2551"
+inputs = { electricity = 0.0215586935, m1046 = 0.000809988782, m1673 = 0.000165745856, m1678 = 2.76243094e-05, m1734 = 0.000110497238, m932 = 0.000276243094 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.0402789759, machinery = 0.110767184, bricks = 1.0069744 }
+K0 = 1613.04
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1673", "craft_1678", "craft_932"]
+discover = { electricity = 60000 }
+
+[[method]]
+name = "craft_2552"
+label = "Memory chip works"
+output = "m2552"
+inputs = { electricity = 0.0215586935, m1673 = 0.000165745856, m1678 = 2.76243094e-05, m1734 = 0.000110497238, m932 = 0.000276243094 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.0241533084, machinery = 0.066421598, bricks = 0.603832709 }
+K0 = 2935.26
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1673", "craft_1678", "craft_932"]
+discover = { electricity = 60000 }
+
+[[method]]
+name = "craft_2556"
+label = "Television works"
+output = "m2556"
+inputs = { lumber = 0.275229358, m1641 = 0.828729282, m1734 = 0.0552486188, steel = 0.110497238 }
+heat = 0
+labor = 0.000141356125
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 22.85
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2557"
+label = "Colour television works"
+output = "m2557"
+inputs = { electricity = 0.000235976263, m1233 = 0.110497238, m1641 = 0.994475138, m1674 = 0.276243094, m1734 = 0.0828729282, m910 = 0.000535932081, m2550 = 10 }
+heat = 1.28603265e-06
+labor = 0.000317010161
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 29.12
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641", "craft_1674", "craft_2550", "craft_910"]
+discover = { electricity = 75000 }
+
+[[method]]
+name = "craft_2558"
+label = "Flat screen works"
+output = "m2558"
+inputs = { m1227 = 0.110497238, m1612 = 0.0151513315, m1641 = 0.220994475, m1674 = 0.220994475, m1734 = 0.0165745856 }
+heat = 0
+labor = 6.06682821e-05
+capital = { tools = 0.244119658, machinery = 0.67132906, bricks = 6.10299145 }
+K0 = 109.23
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1612", "craft_1641", "craft_1674"]
+discover = { machinery = 40000 }
+
+[[method]]
+name = "craft_2562"
+label = "Home computer works"
+output = "m2562"
+inputs = { m1641 = 0.276243094, m1674 = 0.110497238, m1734 = 0.0276243094, steel = 0.220994475, m2551 = 1, m2552 = 16, m2550 = 40 }
+heat = 0
+labor = 6.77331434e-05
+capital = { tools = 0.819228849, machinery = 2.25287934, bricks = 20.4807212 }
+K0 = 23.4
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641", "craft_1674", "craft_2550", "craft_2551", "craft_2552"]
+discover = { machinery = 48000 }
+
+[[method]]
+name = "craft_2563"
+label = "Laptop works"
+output = "m2563"
+inputs = { m1227 = 0.0331491713, m1612 = 0.0030302663, m1641 = 0.0165745856, m1674 = 0.0276243094, m1734 = 0.00552486188, m2552 = 8, m2502 = 0.06 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.243749349, machinery = 0.67031071, bricks = 6.09373372 }
+K0 = 120.02
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1612", "craft_1641", "craft_1674", "craft_2502", "craft_2552"]
+discover = { machinery = 56000 }
+
+[[method]]
+name = "craft_2564"
+label = "Mobile phone works"
+output = "m2564"
+inputs = { m1674 = 0.0110497238, m1734 = 0.00110497238, m2551 = 1, m2552 = 1, m2550 = 5, m2502 = 0.005 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.162793166, machinery = 0.447681208, bricks = 4.06982916 }
+K0 = 161.11
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1674", "craft_2502", "craft_2550", "craft_2551", "craft_2552"]
+discover = { machinery = 48000 }
+
+[[method]]
+name = "craft_2565"
+label = "Smartphone works"
+output = "m2565"
+inputs = { electricity = 1.66442366e-05, m1046 = 0.00121498317, m1066 = 3.99539622e-05, m1227 = 0.00165745856, m1612 = 0.00030302663, m1641 = 0.00165745856, m1716 = 1e-06, m1734 = 0.000828729282, m18 = 3.84176677e-06, m280 = 1.94529306e-05, m352 = 1.8299712e-08, m890 = 9.85223518e-07, m910 = 0.000141792914, m920 = 3.40565255e-06, m2552 = 2, m2502 = 0.015 }
+heat = 7.62981663e-05
+labor = 1e-05
+capital = { tools = 0.121715507, machinery = 0.334717644, bricks = 3.04288767 }
+K0 = 267.74
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1612", "craft_1641", "craft_2502", "craft_2552", "craft_352", "craft_910", "craft_920"]
+discover = { electricity = 135000 }
+
+[[method]]
+name = "craft_2572"
+label = "Slide rule works"
+output = "m2572"
+inputs = { lumber = 0.00917431193, m1631 = 0.00110497238 }
+heat = 0
+labor = 0.000673409544
+capital = { tools = 1.61132377, lumber = 0.515623607 }
+K0 = 198.7
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2573"
+label = "Arithmometer works"
+output = "m2573"
+inputs = { lumber = 0.137614679, m1631 = 0.220994475, m2391 = 3, steel = 0.0552486188 }
+heat = 0
+labor = 0.0555570113
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 5.14
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2575"
+label = "Incandescent lamp works"
+output = "m2575"
+inputs = { m1631 = 0.000165745856, m1641 = 0.00138121547, m18 = 5.52486188e-06 }
+heat = 0
+labor = 0.000184837605
+capital = { tools = 0.0133193444, machinery = 0.036628197, bricks = 0.332983609 }
+K0 = 2900.19
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2576"
+label = "Tungsten lamp works"
+output = "m2576"
+inputs = { electricity = 0.000104173209, m1168 = 7.65057823e-06, m1627 = 1.48554917e-08, m1631 = 0.00111416188, m1641 = 0.00928468232, m1734 = 0.000185693646 }
+heat = 0
+labor = 1e-05
+capital = { tools = 0.0162786082, machinery = 0.0447661726, bricks = 0.406965206 }
+K0 = 3200
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { electricity = 30000 }
+
+[[method]]
+name = "craft_2577"
+label = "Sewing machine works"
+output = "m2577"
+inputs = { iron = 0.552486188, lumber = 0.137614679, m2391 = 4, steel = 0.110497238 }
+heat = 0
+labor = 0.0159510241
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 15.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2578"
+label = "Washing machine works"
+output = "m2578"
+inputs = { m1634 = 0.276243094, m1671 = 0.110497238, m1674 = 0.276243094, m1734 = 0.0552486188, steel = 2.48618785, m2486 = 0.03 }
+heat = 0
+labor = 0.000341610636
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 32.28
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1634", "craft_1671", "craft_1674", "craft_2486"]
+discover = { machinery = 40000 }
+
+[[method]]
+name = "craft_2579"
+label = "Refrigerator works"
+output = "m2579"
+inputs = { m1227 = 0.110497238, m1643 = 0.276243094, m1734 = 0.165745856, steel = 2.20994475, m2486 = 0.02 }
+heat = 0
+labor = 0.000294491928
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 33.76
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1643", "craft_2486"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2580"
+label = "Vacuum cleaner works"
+output = "m2580"
+inputs = { m1227 = 0.0552486188, m1664 = 0.0276243094, steel = 0.165745856, m2486 = 0.005 }
+heat = 0
+labor = 2.65042735e-05
+capital = { tools = 0.323086172, machinery = 0.888486973, bricks = 8.0771543 }
+K0 = 145.81
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_2486"]
+discover = { machinery = 24000 }
+
+[[method]]
+name = "craft_2581"
+label = "Gas cooker works"
+output = "m2581"
+inputs = { iron = 2.76243094, m1631 = 0.0552486188 }
+heat = 0
+labor = 0.00617781312
+capital = { tools = 0.652586141, machinery = 1.79461189, bricks = 16.3146535 }
+K0 = 35.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2582"
+label = "Microwave oven works"
+output = "m2582"
+inputs = { chemicals = 0.00117006171, electricity = 3.10556473e-06, m1641 = 0.0552486188, m1717 = 0.000207919198, m1734 = 0.0552486188, m18 = 0.000477639525, m805 = 0.00952537127, steel = 0.552486188, m2550 = 2 }
+heat = 0.00648017421
+labor = 0.000108709964
+capital = { tools = 0.324074188, machinery = 0.891204016, bricks = 8.10185469 }
+K0 = 116.34
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641", "craft_2550"]
+discover = { electricity = 45000 }
+
+[[method]]
+name = "craft_2583"
+label = "Air conditioner works"
+output = "m2583"
+inputs = { m1227 = 0.276243094, m1734 = 0.276243094, steel = 1.10497238, m2486 = 0.15 }
+heat = 0
+labor = 0.000176695157
+capital = { tools = 0.815652239, machinery = 2.24304366, bricks = 20.391306 }
+K0 = 28.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_2486"]
+discover = { machinery = 24000 }
+
+[[method]]
+name = "craft_2584"
+label = "Safety lamp works"
+output = "m2584"
+inputs = { calcium_carbonate = 0.000805171085, chemicals = 0.00162023371, m1066 = 0.00569060773, m1631 = 0.0331491713, m1717 = 0.000126903841, m1726 = 0.0001, m880 = 0.0369957876, m890 = 0.00331491713, m894 = 0.000462304168 }
+heat = 0
+labor = 0.00194241823
+capital = { tools = 0.323597863, machinery = 0.889894124, bricks = 8.08994658 }
+K0 = 144.04
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2585"
+label = "Seed drill works"
+output = "m2585"
+inputs = { bar_iron = 1.65745856, lumber = 6.88073394 }
+heat = 0
+labor = 0.0245628471
+capital = { tools = 6, lumber = 1.92 }
+K0 = 5.68
+A0 = 1.0
+known = true
+group = "engineering"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2586"
+label = "Threshing machine works"
+output = "m2586"
+inputs = { bar_iron = 3.72967956, iron = 2.48645304, lumber = 10.3222018 }
+heat = 0
+labor = 0.0703040094
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2587"
+label = "Reaper works"
+output = "m2587"
+inputs = { bar_iron = 3.74572376, iron = 2.49714917, lumber = 4.1466422, steel = 0.499429834 }
+heat = 0
+labor = 0.0706435338
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2588"
+label = "Milking machine works"
+output = "m2588"
+inputs = { m1634 = 1.10497238, m1668 = 0.165745856, m2486 = 0.05 }
+heat = 0
+labor = 0.000135466287
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 27.66
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1634", "craft_1668", "craft_2486"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2589"
+label = "Cotton gin works"
+output = "m2589"
+inputs = { bar_iron = 1.10497238, lumber = 4.58715596 }
+heat = 0
+labor = 0.0293943178
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 9.53
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2590"
+label = "Spinning jenny works"
+output = "m2590"
+inputs = { bar_iron = 0.552486188, lumber = 3.66972477 }
+heat = 0
+labor = 0.0283385722
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 10.15
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2591"
+label = "Water frame works"
+output = "m2591"
+inputs = { iron = 3.376, lumber = 8.40902752, m1631 = 0.5064 }
+heat = 0
+labor = 0.0741978399
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2592"
+label = "Power loom works"
+output = "m2592"
+inputs = { bar_iron = 2.1037558, iron = 17.5312983, lumber = 1.16446422 }
+heat = 0
+labor = 0.0615230457
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2593"
+label = "Screw lathe works"
+output = "m2593"
+inputs = { iron = 7.55911602, m1631 = 0.188977901, steel = 0.472444751 }
+heat = 0
+labor = 0.0694344066
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2594"
+label = "Steam hammer works"
+output = "m2594"
+inputs = { bar_iron = 3.91562431, iron = 14.6835912 }
+heat = 0
+labor = 0.00198278941
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2596"
+label = "Rock drill works"
+output = "m2596"
+inputs = { iron = 2.76243094, m1631 = 0.276243094, steel = 1.65745856 }
+heat = 0
+labor = 0.0343762662
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 8.2
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2597"
+label = "Steam shovel works"
+output = "m2597"
+inputs = { bar_iron = 9.37622099, iron = 3.7504884 }
+heat = 0
+labor = 0.001399387
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+discover = { machinery = 8000 }
+
+[[method]]
+name = "craft_2608"
+label = "Cinema works"
+output = "m2608"
+inputs = { m1631 = 0.00764828729, m1641 = 0.00764828729, m1972 = 4.15302, steel = 0.0764828729, wool = 0.317509174 }
+heat = 0
+labor = 3.01680947e-05
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1641"]
+discover = { machinery = 16000 }
+
+[[method]]
+name = "craft_2609"
+label = "Film print works"
+output = "m2609"
+inputs = { m352 = 0.0001911589, m910 = 0.214972646, m928 = 0.372611654, m975 = 0.00276243094, paper = 2.20507166 }
+heat = 0
+labor = 0.000301180119
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 15.95
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_352", "craft_910"]
+discover = { machinery = 24000 }
+
+[[method]]
+name = "craft_2610"
+label = "Industrial robot works"
+output = "m2610"
+inputs = { m1227 = 2.18664088, m1734 = 0.655992265, steel = 15.3064862, m2486 = 0.2374692, m2551 = 1.583128 }
+heat = 0
+labor = 0.00193480643
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_2486", "craft_2551"]
+discover = { machinery = 32000 }
+
+[[method]]
+name = "craft_2611"
+label = "Modern car works"
+output = "m2611"
+inputs = { electricity = 0.0809616665, fertiliser = 0.129573067, m1227 = 5.16220773, m1641 = 1.72073591, m1671 = 2.15091989, m1673 = 1.29055193, m1674 = 3.44147182, m1734 = 0.860367956, m2395 = 62.29064, m352 = 0.108389447, m910 = 0.0182054355, m964 = 0.528984326, steel = 34.4147182, m2610 = 0.000393465595, m2551 = 15.57266 }
+heat = 5.94064879e-07
+labor = 0.0374736739
+capital = { tools = 1.2, machinery = 3.3, bricks = 30 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1641", "craft_1671", "craft_1673", "craft_1674", "craft_2395", "craft_2551", "craft_2610", "craft_352", "craft_910"]
+discover = { electricity = 165000 }
+
+[[method]]
+name = "craft_2612"
+label = "Electric car works"
+output = "m2612"
+inputs = { electricity = 0.00313732313, m1066 = 0.00998851053, m1227 = 2.30203039, m1641 = 0.368324862, m1671 = 0.460406077, m1674 = 1.10497459, m1716 = 0.0002500005, m1734 = 0.552487293, m18 = 0.000704618442, m280 = 0.00486324239, m352 = 2.94792965e-06, m910 = 0.0354482994, steel = 6.44568508, m2502 = 10.00002, m2486 = 1.66667, m2610 = 8.4221617e-05, m2551 = 8.33335 }
+heat = 0.0185923509
+labor = 0.00149380516
+capital = { tools = 0.524111192, machinery = 1.44130578, bricks = 13.1027798 }
+K0 = 3.75
+A0 = 1.0
+known = false
+group = "engineering"
+fixed_inputs = true
+needs = ["craft_1227", "craft_1641", "craft_1671", "craft_1674", "craft_2486", "craft_2502", "craft_2551", "craft_2610", "craft_352", "craft_910"]
+discover = { electricity = 165000 }
+
+[[method]]
+name = "craft_2615"
+label = "Travel works"
+output = "m2615"
+inputs = {  }
+heat = 0
+labor = 0.000320513088
+capital = { tools = 0.0006000005, lumber = 0.00019200016 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "estates"
+
+[[method]]
+name = "craft_2616"
+label = "Passenger journeys works"
+output = "m2616"
+inputs = { m2504 = 6.08310125e-06 }
+heat = 0
+labor = 0.000375323519
+capital = { tools = 0.000923054826, lumber = 0.000295377544 }
+K0 = 3179.75
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2617"
+label = "Messages works"
+output = "m2617"
+inputs = { paper = 0.000551267916, m2504 = 1.01385021e-07 }
+heat = 0
+labor = 0.00400641026
+capital = { tools = 0.00758318473, lumber = 0.00242661911 }
+K0 = 296.71
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2618"
+label = "Bookkeeping works"
+output = "m2618"
+inputs = { paper = 0.000551267916, m2572 = 0.0001 }
+heat = 0
+labor = 0.00320512821
+capital = { tools = 0.00608425628, lumber = 0.00194696201 }
+K0 = 369.81
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2619"
+label = "Newspapers works"
+output = "m2619"
+inputs = {  }
+heat = 0
+labor = 0.000320512821
+capital = { tools = 0.0006, lumber = 0.000192 }
+K0 = 3200
+A0 = 1.0
+known = true
+group = "estates"
+
+[[method]]
+name = "craft_2620"
+label = "Laundry works"
+output = "m2620"
+inputs = { m1700 = 0.000828729282, m880 = 0.00610096674 }
+heat = 0
+labor = 0.000401574603
+capital = { tools = 0.00112912347, lumber = 0.000361319512 }
+K0 = 2722.55
+A0 = 1.0
+known = true
+group = "estates"
+fixed_inputs = true
+
+[[method]]
+name = "craft_2621"
+label = "Film shows works"
+output = "m2621"
+inputs = { electricity = 5.38967339e-05, m2608 = 2.88946357e-05, m2609 = 5e-06 }
+heat = 0
+labor = 0.000400641026
+capital = { tools = 0.000153609395, machinery = 0.000422425835, bricks = 0.00384023486 }
+K0 = 2929.51
+A0 = 1.0
+known = false
+group = "estates"
+fixed_inputs = true
+needs = ["craft_2608", "craft_2609"]
+discover = { tools = 45000 }

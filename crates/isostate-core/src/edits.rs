@@ -90,7 +90,7 @@ pub enum Edit {
     /// town, as `tech::discovery` finds one once it has chosen, with no draw.
     Discover { tech: String, town: usize },
     /// One of the rules' numbers or switches set, by the dotted name `--set`
-    /// takes (`money.growth`, `hurdle`, `rent_regime`, `hands.ration`).
+    /// takes (`money.growth`, `hurdle`, `rent_regime`, `harvest.enabled`).
     Rule { name: String, value: serde_json::Value },
     /// A town founded on a square at the year's end, by the hook the founding
     /// rule already has (`State::pp_found_next`).
@@ -141,8 +141,6 @@ pub enum Edit {
     // NAMES (Lexi's notes 22 and 25, on her branch `contrib/lexi`):
     /// A town standing given another name. Carried out at once.
     RenameTown { town: usize, name: String },
-    /// A family given another surname. Carried out at once.
-    RenameFamily { family: usize, name: String },
     /// The town ordered by hand this year (`FoundTown`) given its name before
     /// it is founded; it is founded under it at the year's end. At once.
     NameOrderedTown { name: String },
@@ -380,7 +378,6 @@ pub fn carry_out(sim: &mut Sim, edit: &Edit) -> Result<String, String> {
             cell = sim.st.town_node.get(*town).copied();
             said
         }
-        Edit::RenameFamily { family, name } => rename_family(sim, *family, name)?,
         Edit::NameOrderedTown { name } => {
             cell = sim.st.pp_found_next;
             name_ordered_town(sim, name)?
@@ -496,12 +493,8 @@ fn people(sim: &mut Sim, town: usize, factor: f64) -> Result<(String, String, Op
     town_ok(sim, town)?;
     let (st, P) = (&mut sim.st, &sim.params);
     let before = st.pop[town];
-    if crate::ages::played(P) {
-        // played (docs/rules/played.md): every age scaled, and the people written from the rows
-        crate::ages::by_hand(st, P, town, factor);
-    } else {
-        st.pop[town] = before * factor;
-    }
+    // people (docs/rules/people.md): every age scaled, and the people written from the rows
+    crate::ages::by_hand(st, P, town, factor);
     st.by_hand.people += st.pop[town] - before;
     let title = format!("By hand: {name}'s people, {} to {}", fmt_thousands_f0(before), fmt_thousands_f0(st.pop[town]));
     let text = if factor >= 1.0 {
@@ -621,11 +614,23 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
     Ok((title, text, None))
 }
 
+/// The player cannot replace the island's economy partway through a
+/// saved game. Use one list for the sandbox, scripts and replay.
+pub fn fixed_by_game(name: &str) -> bool {
+    matches!(name.split('.').next(), Some("immigration"))
+        || matches!(name,
+            "tree.causes" | "tasks.rungs"
+            | "market_news.enabled")
+}
+
 /// Whether a name is fixed when the island is made (section 2.7), as the rules
 /// say beside their structs (`params::Rule::AT_START`): a plain number of
 /// `Params` that says so (and anything under it), a rule fixed whole, or a
 /// field its rule names.
 pub fn fixed_at_start(name: &str) -> bool {
+    if fixed_by_game(name) {
+        return true;
+    }
     let (first, field) = match name.split_once('.') {
         Some((first, field)) => (first, Some(field)),
         None => (name, None),
@@ -638,7 +643,7 @@ pub fn fixed_at_start(name: &str) -> bool {
 }
 
 /// The rules as they would stand with `name` set to `value` by hand, or the
-/// sentence that refuses it: `sweep::set_field` on the run's own parameters,
+/// sentence that refuses it: `params::set_field` on the run's own parameters,
 /// then `Params::check`, and the refusals of section 2.7 of the design.
 fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Params, String> {
     if fixed_at_start(name) {
@@ -647,7 +652,7 @@ fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Pa
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));
     }
-    let P = crate::sweep::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
+    let P = crate::params::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
     P.check()?;
     if P == *params {
         return Err(format!("the rule {name} is {value} already"));
@@ -669,13 +674,14 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
     // the value before, as the rules write it (a rule that stands at its
     // default is not written out, so its numbers are not there to read), and
     // the value as it was given
-    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(|v| v.to_string());
+    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(|v| crate::rulebook::display_value(name, v));
     let old = serde_json::to_value(&sim.params).ok().as_ref().and_then(at).unwrap_or_else(|| "its default".to_string());
-    let new = value.to_string();
+    let new = crate::rulebook::display_value(name, value);
+    let label = crate::rulebook::label(name);
     sim.params = P;
-    let title = format!("By hand: the rule {name}, {old} to {new}");
+    let title = format!("By hand: {label}, {old} to {new}");
     let text = format!(
-        "The rule {name} was set by hand from {old} to {new}, and the region is run under it from this month on. A saved session keeps the change in its log, and plays it again in the same month."
+        "{label} changed from {old} to {new}. The change takes effect this month and stays in the saved game."
     );
     Ok((title, text, None))
 }
@@ -684,9 +690,6 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
 /// rule founds its own (`peopling::found_towns`), whatever its district.
 fn found_town(sim: &mut Sim, cell: usize) -> Result<(String, String, Option<usize>), String> {
     let st = &sim.st;
-    if !sim.params.people.enabled {
-        return Err("a town can be founded by hand only under the game's rule of people and towns (people.enabled), and it is off".to_string());
-    }
     if cell >= st.N {
         return Err(format!("there is no square {cell} in the region, which has {}", st.N));
     }
@@ -760,23 +763,6 @@ fn rename_town(sim: &mut Sim, town: usize, name: &str) -> Result<(String, String
     st.town_name[town] = name.clone();
     st.used_names.insert(name.clone());
     Ok((format!("By hand: {old} is now called {name}"), format!("The town of {old} was given the name {name} by hand. Its people, works and history are as they were."), Some(town)))
-}
-
-fn rename_family(sim: &mut Sim, family: usize, name: &str) -> Result<(String, String, Option<usize>), String> {
-    let name = name_ok(name)?;
-    let st = &mut sim.st;
-    let Some(f) = st.families.get(family) else {
-        return Err(format!("there is no family {family} in the region"));
-    };
-    let old = f.surname.clone();
-    if old == name {
-        return Err(format!("the {old}s are called that already"));
-    }
-    if st.families.iter().enumerate().any(|(i, f)| i != family && f.surname.eq_ignore_ascii_case(&name)) {
-        return Err(format!("the {name}s are a family of the region already"));
-    }
-    st.families[family].surname = name.clone();
-    Ok((format!("By hand: the {old} family is now the {name} family"), format!("The {old}s took the name {name} by hand. What they own and do is as it was."), None))
 }
 
 fn name_ordered_town(sim: &mut Sim, name: &str) -> Result<(String, String, Option<usize>), String> {
@@ -976,9 +962,8 @@ fn hand_works_name(st: &State, C: &Content, m: usize, i: usize) -> String {
 
 /// A works built by hand at the turn: `create_firm` with its cost as its cash
 /// (as a family's works has), the cost booked as money made by hand, its
-/// reason kept with kind "hand". No family owns it; under the owners' rule
-/// (docs/rules/owners.md) it is held as a works the town's savers found that
-/// day is held, by the town's pool ratio (`owners::shares` sets it so). The
+/// reason kept with kind "hand". No family owns it; it is held
+/// (docs/rules/owners.md) as a works the town's savers found that day is held, by the town's pool ratio (`owners::shares` sets it so). The
 /// title, text and town of the news, and the new works' slot.
 fn build_works(sim: &mut Sim, method: &str, cell: usize) -> Result<((String, String, Option<usize>), usize), String> {
     let (m, i, w) = build_plan(sim, method, cell)?;
@@ -991,20 +976,14 @@ fn build_works(sim: &mut Sim, method: &str, cell: usize) -> Result<((String, Str
     let fid = firms::create_firm(st, C, P, &mut unused, i, m, cell, w.K, w.ev.rent_bid[0], reason, year, w.cost, Some(name), None)
         .expect("checked that the works' table has room");
     st.by_hand.money += w.cost;
-    if P.owners.enabled {
-        crate::owners::shares(st, P, fid);
-    }
+    crate::owners::shares(st, P, fid);
     st.new_firms_year.push(fid);
     let what = C.method_label[m].to_lowercase();
     let (place, good) = (st.town_name[i].clone(), C.good_label[C.method_out[m]].to_lowercase());
     // (the method's label is a trade or a product, "Brickworks", "Crucible steel", so it goes in brackets)
     let title = format!("By hand: {} ({what}) at {}, in {place}'s district, built for {}", st.f_name[fid], square_at(st, cell), fmt_thousands_f0(w.cost));
-    let held = if P.owners.enabled {
-        let s = crate::owners::peek(st, P, fid);
-        format!("{place}'s landlords and households, {} and {}, as they would hold a works they had founded that day", fmt_pct(s[crate::owners::LANDLORDS], 0), fmt_pct(s[crate::owners::HOUSEHOLDS], 0))
-    } else {
-        format!("{place}'s households, as any works no family owns is")
-    };
+    let s = crate::owners::peek(st, P, fid);
+    let held = format!("{place}'s landlords and households, {} and {}, as they would hold a works they had founded that day", fmt_pct(s[crate::owners::LANDLORDS], 0), fmt_pct(s[crate::owners::HOUSEHOLDS], 0));
     let text = format!(
         "{} was built by hand, sized as the town's own new works are, to make up to {} {good} a month, and expecting to return {} a year at last year's prices. It cost {}, paid with money made by hand and booked as such; the works holds it as cash and buys its plant with it. No family owns it: it is held by {held}.",
         st.f_name[fid],
@@ -1041,17 +1020,17 @@ fn close_works(sim: &mut Sim, works: usize) -> Result<(String, String, Option<us
     let (i, cash, cell, born) = (st.f_town[works], st.f_cash[works], st.f_cell[works], st.f_born[works]);
     let name = st.f_name[works].clone();
     let owner = families::owner_of_firm(st, works);
-    let shares = (owner.is_none() && P.owners.enabled).then(|| crate::owners::peek(st, P, works));
+    let shares = crate::owners::peek(st, P, works);
     firms::close_firm(st, C, P, works, year);
     sim::after_transport(st, C, P);
     let place = st.town_name[i].clone();
     let went = if cash < 0.0 {
         format!("its debt of {} fell on {place}'s merchants, as a creditor's loss", fmt_thousands_f0(-cash))
     } else {
-        match (owner, shares) {
-            (Some(k), _) => format!("its cash of {} went to the {} family", fmt_thousands_f0(cash), st.families[k].surname),
-            (None, Some(s)) => {
-                let lords = crate::owners::lords_part(&s, cash);
+        match owner {
+            Some(k) => format!("its cash of {} went to the {} family", fmt_thousands_f0(cash), st.families[k].surname),
+            None => {
+                let lords = crate::owners::lords_part(&shares, cash);
                 format!(
                     "its cash of {} went to {place}'s landlords ({}) and households ({}) by their shares",
                     fmt_thousands_f0(cash),
@@ -1059,7 +1038,6 @@ fn close_works(sim: &mut Sim, works: usize) -> Result<(String, String, Option<us
                     fmt_thousands_f0(cash - lords)
                 )
             }
-            (None, None) => format!("its cash of {} went to {place}'s households", fmt_thousands_f0(cash)),
         }
     };
     let what = C.method_label[st.f_method[works]].to_lowercase();
@@ -1576,7 +1554,7 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
     }
     let pits = if kind == Ground::Timber { 0 } else { workings_on(st, C, kind, &changes) };
     let row = C.sector_name.iter().position(|s| s == kind.sector()).and_then(|s| crate::mines::row(st, s));
-    let (mines_on, idle) = (P.mines.enabled, P.mines.idle_years.max(1));
+    let idle = P.mines.idle_years.max(1);
     let count = squares_count(changes.len());
     let st = &mut sim.st;
     for &(c, v) in &changes {
@@ -1588,6 +1566,9 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         // what is laid down is fresh: nothing has been raised from it
         if let (true, Some(r)) = (lay, row) {
             st.mine_dug[(r, c)] = 0.0;
+            if let Some(news) = &mut st.market_news {
+                news.laid(r, c);
+            }
         }
         st.by_hand.ground.insert((kind.index(), c));
     }
@@ -1596,11 +1577,7 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         1 => format!("The one working that raised it there raises nothing more from those squares; a working left with none stands idle, and the mines' rule gives it up once it has stood idle {idle} years."),
         p => format!("The {p} workings that raised it there raise nothing more from those squares; a working left with none stands idle, and the mines' rule gives it up once it has stood idle {idle} years."),
     };
-    let follows = if mines_on {
-        "No pit is opened by the hand: the region's adventurers find it at the next year's review of the land, and sink a working where one would pay, as they do on the region's own ground."
-    } else {
-        "No pit is opened by the hand: from the next year's review of the land it is bid for as the region's own ground of the kind is."
-    };
+    let follows = "No pit is opened by the hand: the region's adventurers find it at the next year's review of the land, and sink a working where one would pay, as they do on the region's own ground.";
     let (title, text) = match (lay, kind) {
         (true, Ground::Timber) => (
             format!("By hand: trees planted on {count} {place}"),

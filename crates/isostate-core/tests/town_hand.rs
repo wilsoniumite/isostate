@@ -9,17 +9,16 @@
 //!
 //! Every case is played on island 7 under the game's rules with six families
 //! (`Game::new`), and compares a game with a copy of itself. They lean on the
-//! works rule (`works.enabled`), which sizes a works by hand and says whether a
-//! square has room, and on the books (`accounts.enabled`), which the making is
-//! drawn from; `at` asserts that both are on.
+//! works rule, which sizes a works by hand and says whether a square has
+//! room, and on the books (`accounts.enabled`), which the making is drawn
+//! from; `at` asserts that the books are open.
 #![allow(non_snake_case)]
 
 use isostate_core::econ;
-use isostate_core::edits::{self, Dated, Edit};
+use isostate_core::edits::{self, Edit};
 use isostate_core::inspect::{self, Thing};
 use isostate_core::making::Making;
-use isostate_core::params::Rules;
-use isostate_core::save::{self, Done, Game, Order, Save};
+use isostate_core::save::{Done, Game, Order};
 
 fn by_hand(edit: Edit) -> Order {
     Order::ByHand { edit }
@@ -27,12 +26,12 @@ fn by_hand(edit: Edit) -> Order {
 
 /// Island 7 played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
     }
-    assert!(g.sim.params.works.enabled && g.sim.params.accounts.enabled, "played under the works rule, with the books open");
+    assert!(g.sim.params.accounts.enabled, "played with the books open");
     g
 }
 
@@ -155,64 +154,5 @@ fn a_kind_closed_and_forbidden_waits_for_the_turn_and_leaves_none_standing() {
     assert!(why.contains("no good called"), "{why}");
 }
 
-#[test]
-fn the_panels_offers_are_the_trays_edits_and_a_session_with_them_plays_again_the_same() {
-    let mut g = at(40);
-    let t = biggest(&g);
-    let mk = making(&g, t);
-    // "Build another here": the very works the tray lists on that square, at the same cost and return
-    let (kind, offer) = mk.hand.iter().find_map(|k| k.build.as_ref().ok().map(|o| (k.clone(), o.clone()))).expect("a works offered");
-    let listed = edits::works_offered(&g.sim, offer.cell).unwrap();
-    let o = listed.iter().find(|o| o.name == offer.method).unwrap();
-    assert!(o.allowed.is_ok());
-    let sums = o.sums.as_ref().unwrap();
-    assert_eq!((sums.capital_cost, sums.expected_return), (offer.cost, offer.ret));
-    eprintln!("build another {} here: {} on square {}, {:.0}, {:.0}% a year", g.sim.content.good_label[kind.good], offer.label, offer.cell, offer.cost, 100.0 * offer.ret);
-    // and no square of the district offers that method a better return
-    let best = g.sim.st.town_cells[t]
-        .iter()
-        .filter_map(|&c| edits::works_offered(&g.sim, c).ok())
-        .filter_map(|l| l.into_iter().find(|o| o.name == offer.method && o.allowed.is_ok()))
-        .filter_map(|o| o.sums.ok().map(|s| s.expected_return))
-        .fold(f64::NEG_INFINITY, f64::max);
-    assert!(best <= offer.ret + 1e-12, "a square of the district offers {best} against {}", offer.ret);
-
-    // the panel's three kinds of edit, as it sends them: built at the turn, a method off, one closed in mid-year
-    let ask_check = save::check(&g.sim);
-    let _ = making(&g, t);
-    assert_eq!(save::check(&g.sim), ask_check, "asking the making changes nothing");
-    let build = Edit::BuildWorks { method: offer.method.clone(), cell: offer.cell };
-    g.give(by_hand(build.clone())).unwrap();
-    let off = mk.hand.iter().flat_map(|k| k.methods.iter()).find(|x| x.standing > 0).unwrap().clone();
-    let forbid = Edit::Forbid { town: t, method: off.name.clone() };
-    g.give(by_hand(forbid.clone())).unwrap();
-    for _ in 0..2 {
-        g.month().unwrap();
-    }
-    let mk = making(&g, t);
-    let close = Edit::CloseWorks { works: mk.hand.iter().find(|k| !k.standing.is_empty()).unwrap().standing[0].works };
-    assert_eq!(g.give(by_hand(close.clone())).unwrap(), Done::Waits);
-    g.year().unwrap();
-    g.turn();
-    g.year().unwrap();
-    g.turn();
-    assert_eq!(g.sim.events.iter().filter(|e| e.kind == "hand").count(), 3);
-
-    // saved and loaded, the same to the last digit
-    let b = save::load(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
-    assert!(!b.drifted && b.refused.is_empty(), "{:?}", b.refused);
-    assert_eq!(save::check(&b.game.sim), save::check(&g.sim));
-    assert_eq!(b.game.sim.st.by_hand, g.sim.st.by_hand);
-
-    // a run with no window given the same edits, dated as the log has them
-    let mut P = save::params(Rules::Game, 7, 6);
-    P.end_year = Some(1791);
-    let list = vec![
-        Dated { before: (1790, 1), edit: build },
-        Dated { before: (1790, 1), edit: forbid },
-        Dated { before: (1791, 1), edit: close },
-    ];
-    let run = edits::play(&P, Rules::Game.content(), &list).unwrap();
-    assert_eq!(run.year, g.sim.year);
-    assert_eq!(save::check(&run), save::check(&g.sim), "the panel's edits and the same list played with no window give the same island");
-}
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

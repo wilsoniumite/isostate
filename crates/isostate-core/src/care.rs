@@ -36,10 +36,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::mat::Mat;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The name of the need, of the good and of the method (an idea of the tree).
@@ -102,10 +100,10 @@ pub fn is_idea(C: &Content, t: usize) -> bool {
     C.tech_kind.get(t).is_some_and(|k| k == "method") && C.tech_name[t] == METHOD
 }
 
-/// Whether care's idea may be sought: the rule and the Engel rule are on (care is
-/// wanted through the Engel rule's richer set, so with it off nobody would buy it).
+/// Whether care's idea may be sought: the rule is on (care is wanted through
+/// the Engel rule's richer set).
 pub fn sought(P: &Params) -> bool {
-    P.care.enabled && P.engel.enabled
+    P.care.enabled
 }
 
 /// Whether the content has care: its method and its need (the game's, at stage 6).
@@ -236,7 +234,7 @@ pub const BASE_AFTER: i64 = 10;
 
 /// The month's sums, at the end of the month (`observer::record_month`).
 pub fn record_month(st: &mut State, C: &Content, P: &Params, s: &mut crate::observer::Series, t: usize) {
-    if !present(C) || !P.engel.enabled {
+    if !present(C) {
         return;
     }
     if !active(C, P) {
@@ -359,11 +357,10 @@ pub fn end_year(st: &mut State, C: &Content, P: &Params, year: i64) {
 
 /// The rule's series, after the others so that theirs keep their places.
 ///
-/// Kept wherever the content has care and the Engel rule is on, the rule on or
-/// off, so that two runs with it on and off have the same series (nought while
+/// Kept wherever the content has care, the rule on or off, so that two runs with it on and off have the same series (nought while
 /// off; its price nought while nothing of it is bought).
-pub fn add_series(reg: &mut crate::observer::Series, C: &Content, P: &Params, n_months: usize) {
-    if !present(C) || !P.engel.enabled {
+pub fn add_series(reg: &mut crate::observer::Series, C: &Content, _P: &Params, n_months: usize) {
+    if !present(C) {
         return;
     }
     reg.add("care_hands", "Hands in care, of all at work", "people", "share", n_months);
@@ -371,39 +368,3 @@ pub fn add_series(reg: &mut crate::observer::Series, C: &Content, P: &Params, n_
     reg.add("care_price_wage", "Care's price over the wage", "prices", "wages", n_months);
 }
 
-/// The rule's facts, every tenth year from 1900 to the end: care's hands over
-/// all at work (`care_hands_Y`), its part of what households pay for goods
-/// (`care_spend_Y`), its price over the wage (`care_price_wage_Y`) and over the
-/// households' goods (`care_price_goods_Y`, 1 in the base year, `BASE_AFTER`
-/// years after it was first bought); the first year it was bought
-/// (`care_first_year`) and the most of December's making in stock at a year's
-/// end (`care_kept_most`, never more than one). Kept wherever the content
-/// has care, without a value while the rule is off.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !present(C) {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |y: i64| st.care.years.iter().find(|c| c.year == y);
-    let years: Vec<i64> = (1900..=y1).step_by(10).filter(|&y| y >= y0).collect();
-    for &y in &years {
-        out.push((format!("care_hands_{y}"), Kind::Share, at(y).map_or(f64::NAN, |c| c.hands)));
-    }
-    for &y in &years {
-        out.push((format!("care_spend_{y}"), Kind::Share, at(y).map_or(f64::NAN, |c| c.spend)));
-    }
-    for &y in &years {
-        out.push((format!("care_price_wage_{y}"), Kind::Real, at(y).map_or(f64::NAN, |c| c.price_wage)));
-    }
-    for &y in &years {
-        out.push((format!("care_price_goods_{y}"), Kind::Real, at(y).map_or(f64::NAN, |c| c.price_goods)));
-    }
-    let first = st.care.years.iter().find(|c| c.spend > 0.0).map_or(f64::NAN, |c| c.year as f64);
-    out.push(("care_first_year".to_string(), Kind::Year, first));
-    let kept = st.care.years.iter().map(|c| c.kept).fold(0.0, f64::max);
-    out.push(("care_kept_most".to_string(), Kind::Real, kept));
-    out
-}

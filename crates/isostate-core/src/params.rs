@@ -130,9 +130,6 @@ pub struct Params {
     pub F_max: usize,
     pub warmup_years: i64,
     // people
-    pub growth_slope: f64,
-    pub growth_base: f64,
-    pub growth_cap: f64,
     pub migration_rate: f64,
     pub migration_dist: f64,
     // transport
@@ -161,7 +158,6 @@ pub struct Params {
     pub tools_boost: f64,
     pub tools_scale: f64,
     // money and ownership
-    pub money_growth: f64,
     pub rent_regime: RentRegime,
     pub firm_div_rate: f64,
     pub firm_buffer_months: f64,
@@ -207,14 +203,7 @@ pub struct Params {
     pub rail_stone_per_cell: f64,
     pub rail_hurdle: f64,
     pub rail_induced: f64,
-    pub rail_max_projects: usize,
     pub rail_know: f64,
-    pub spur_min_flow: f64,
-    // towns
-    pub found_activity: f64,
-    pub found_distance: f64,
-    pub urban_density0: f64,
-    pub urban_density_growth: f64,
     // detectors
     pub crossing_lo: f64,
     pub crossing_hi: f64,
@@ -327,20 +316,6 @@ pub struct Params {
     /// books and not at the end, since it belongs with them.)
     #[serde(default, skip_serializing_if = "is_default")]
     pub gauges: crate::gauges::GaugesParams,
-    /// Roads and bridges that somebody pays for (a probe; see
-    /// docs/probes/dx-roads.md). Off under both sets of rules.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub roads: crate::roads::RoadParams,
-    /// A common fund in debt that charges nobody and pays no dividend until its
-    /// rents repay it (see docs/rules/commons.md). Under the
-    /// landlords the fund never holds a penny. Off under both sets of rules
-    /// since 20 November 2026.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub commons: crate::commons::CommonsParams,
-    /// A town cannot hire hands it does not have (see
-    /// docs/rules/hands.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub hands: crate::hands::HandsParams,
     /// New money issued on the island's true total, at the rate it has had
     /// (see docs/rules/money.md).
     #[serde(default, skip_serializing_if = "is_default")]
@@ -350,11 +325,6 @@ pub struct Params {
     /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
-    /// Whoever put money into a works holds a share of it and is paid by it:
-    /// the landlords as well as the households (see
-    /// docs/rules/owners.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub owners: crate::owners::OwnersParams,
     /// Hands and machines in the works: classes of task, and machines that
     /// take the tasks where a unit costs less than a hand is worth
     /// (see docs/rules/tasks.md).
@@ -378,7 +348,7 @@ pub struct Params {
     /// A cost of living, the real wage on it and what is made, each linked
     /// every five years on the means of the five years before; the news's slump
     /// clock reads what is made (it only watches; see
-    /// docs/rules/measures.md).
+    /// docs/rules/gauges.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub linked: crate::linked::LinkedParams,
     /// Pay by class of task, reckoned from the hands the island plays with two
@@ -388,12 +358,12 @@ pub struct Params {
     pub pay: crate::pay::PayParams,
     /// After 1900, people who follow jobs, works more productive in larger
     /// towns, and room wanted less than in proportion as it dears
-    /// (see docs/rules/city.md).
+    /// (see docs/rules/ground.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub city: crate::city::CityParams,
     /// The people's ages: the hazards of a bare living and how far food lowers
     /// them, read where the people are kept by town and age (see
-    /// docs/rules/ages.md and docs/rules/played.md).
+    /// docs/rules/people.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ages: crate::ages::AgesParams,
     /// The state's purse: a treasury that balances by rule, a rate on pay,
@@ -409,17 +379,17 @@ pub struct Params {
     pub traffic: crate::traffic::TrafficParams,
     /// Who works, by age: school, the university and the pension take hands
     /// out of work, counted on the people kept by age from the first month
-    /// (see docs/rules/who-works.md).
+    /// (see docs/rules/hands.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub who_works: crate::who_works::WhoWorksParams,
     /// The lorry's roads: its saving had by the road under it, and from 1901 no
     /// made road unmade for want of traffic (see
-    /// docs/rules/lorry.md, which has the lorry itself, `tasks.lorry`).
+    /// docs/rules/tasks.md, "The lorry", which has the lorry itself, a machine for tasks).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lorry: crate::lorry::LorryParams,
     /// Works that ask each month for a twelfth of the plant still to come, not
     /// a quarter, so that it comes in over a year on the mean
-    /// (on under the game's rules from 1901; see docs/rules/pace.md).
+    /// (from 1750, the recorded run's first year; see docs/rules/pace.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub pace: crate::pace::PaceParams,
     /// From 1901 a load pays a station's handling to be put on a train and
@@ -456,27 +426,18 @@ pub struct Params {
     /// when. Read by no rule yet (see docs/rules/squares.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub squares: crate::squares::SquaresParams,
-    /// Ideas by sea: every port has abroad for one more neighbour
-    /// (off under the game's rules, the isolated state, and on with the
-    /// landfall start; see docs/rules/abroad.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub abroad: crate::abroad::AbroadParams,
     /// Courses: which ways the carts wore, where each passes through its
     /// cells and the course it runs, kept by the simulation for the squares
     /// and the record. Read by no rule (see docs/rules/courses.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub courses: crate::courses::CourseParams,
     /// Carriage in hands: a load takes hands and they are paid a wage
-    /// (off under every set of rules for now; see docs/rules/carriage.md).
+    /// (off under every set of rules for now; see docs/rules/carting.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
-    /// The works' life cycle beyond the port's: each works reviewed in its
-    /// own month (off under the game's rules; see docs/rules/works.md, part K).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub firms: crate::firms::FirmsParams,
     /// The ways' switches that are not one way's own: the railway's course
     /// laid by the simulation and kept (on under the game's rules since roads
-    /// stage 5c, off on the tests' island; see docs/rules/rail-course.md).
+    /// stage 5c, off on the tests' island; see docs/rules/railways.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ways: crate::rail_course::WaysParams,
     /// Ports as built: every shore cell a berth, and quays, docks and
@@ -490,19 +451,9 @@ pub struct Params {
     /// docs/rules/joint.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub joint: crate::joint::JointParams,
-    /// Needs with an end: shelter as room, a stock in m² a town let at rent,
-    /// and food's end (off by default, and in the game; see
-    /// docs/rules/wants.md).
+    /// Monthly post for prices, skills and survey reports (docs/rules/market-news.md).
     #[serde(default, skip_serializing_if = "is_default")]
-    pub wants: crate::wants::WantsParams,
-    /// Merchants who keep a route that pays and grow it until the gap between
-    /// two towns' prices is down to the carriage (off by default, and in the
-    /// game; see docs/rules/trade.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub trade: crate::trade::TradeParams,
-    /// Limit each fuel a works burns to its share of that fuel in store.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub fuel: crate::fuel::FuelParams,
+    pub market_news: crate::market_news::MarketNewsParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -528,16 +479,15 @@ impl Rule for Params {
 
 /// What a rule says of itself, beside its struct: its own switch, and which of
 /// its names are fixed when the island is made. Every rule's struct says it, in
-/// an `impl Rule` next to its own (`impl Rule for HandsParams { const SWITCH:
-/// Option<&str> = Some("ration"); }`, or `{}` for a rule that says neither),
+/// an `impl Rule` next to its own (`impl Rule for CanalParams { const SWITCH:
+/// Option<&str> = Some("enabled"); }`, or `{}` for a rule that says neither),
 /// and [`RULES`] lists each rule once by its field. The Rules tab
-/// (`rulebook`), an edit by hand (`edits::rule_refused`) and the core's table
-/// (`ablate`) read the rules' own word and keep no list of their own, so a new
+/// (`rulebook`), and an edit by hand (`edits::rule_refused`)
+/// read the rules' own word and keep no list of their own, so a new
 /// switch is written only in its own struct. Neither word moves the simulation:
-/// it is read only by the sandbox, the tab and the table.
+/// it is read only by the sandbox and the tab.
 pub trait Rule {
-    /// The rule's own switch, by its field's name: `enabled` for most, and the
-    /// one switch of a rule with no `enabled` (`hands.ration`). It is the
+    /// The rule's own switch, by its field's name (`enabled`). It is the
     /// switch the Rules tab shows beside the rule's name, the one the core's
     /// table turns off in turn, and one an edit by hand may throw in a running
     /// game unless it is fixed when the game begins (`AT_START`). Each is thrown
@@ -615,12 +565,8 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::tree::TreeParams>("tree"),
     said::<crate::accounts::AccountsParams>("accounts"),
     said::<crate::gauges::GaugesParams>("gauges"),
-    said::<crate::roads::RoadParams>("roads"),
-    said::<crate::commons::CommonsParams>("commons"),
-    said::<crate::hands::HandsParams>("hands"),
     said::<crate::money::MoneyParams>("money"),
     said::<crate::longrun::LongrunParams>("longrun"),
-    said::<crate::owners::OwnersParams>("owners"),
     said::<crate::tasks::TasksParams>("tasks"),
     said::<crate::woods::WoodsParams>("woods"),
     said::<crate::crossings::CrossingParams>("crossings"),
@@ -641,16 +587,12 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::immigration::ImmigrationParams>("immigration"),
     said::<crate::care::CareParams>("care"),
     said::<crate::squares::SquaresParams>("squares"),
-    said::<crate::abroad::AbroadParams>("abroad"),
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
-    said::<crate::firms::FirmsParams>("firms"),
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
-    said::<crate::wants::WantsParams>("wants"),
-    said::<crate::trade::TradeParams>("trade"),
-    said::<crate::fuel::FuelParams>("fuel"),
+    said::<crate::market_news::MarketNewsParams>("market_news"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -658,7 +600,7 @@ pub fn rule_named(name: &str) -> Option<&'static RuleSaid> {
     RULES.iter().find(|r| r.name == name)
 }
 
-/// The dotted name of the own switch of the rule `rule` (`hands.ration`), if it has one.
+/// The dotted name of the own switch of the rule `rule` (`canals.enabled`), if it has one.
 pub fn own_switch(rule: &str) -> Option<String> {
     rule_named(rule).and_then(|r| r.switch).map(|s| format!("{rule}.{s}"))
 }
@@ -769,9 +711,30 @@ pub const ISLAND_H: usize = 84;
 /// from a new history. When it comes, this function, `test_island_land`,
 /// the island's plan and eroder in landform.rs and their tests go together.
 pub fn test_island() -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     test_island_land(&mut P);
     P
+}
+
+/// FOR THE TESTS: the game's rules on the small content, the thirty goods of
+/// `data/content.toml` with its own stages laid and without the Matter world
+/// (`tree::test_content`, which a test plays with these). A test of one
+/// mechanism plays this: a year of it costs a small part of a year of the 300
+/// goods. Ideas come by the calendar, as they do on that content
+/// (`tree.causes` off, which only the Matter world lays, and with it the
+/// rungs of `tasks.rungs`, which are ideas found by their causes). Nothing a
+/// player runs calls it.
+pub fn test_params() -> Params {
+    let mut P = default_params();
+    small(&mut P);
+    P
+}
+
+/// FOR THE TESTS: the two switches that lay the Matter world's ideas set as
+/// the small content has them (`test_params`), whatever else `P` holds.
+pub fn small(P: &mut Params) {
+    P.tree.causes = false;
+    P.tasks.rungs = false;
 }
 
 /// The tests' frozen island laid on `P`, whatever else `P` holds: the island
@@ -791,10 +754,8 @@ pub fn test_island_land(P: &mut Params) {
 /// would make another island).
 ///
 /// No game is played here either: `--old-land` is gone, and a saved game on
-/// it is refused. It stays for two readers. The cases that play a rule with
-/// every other rule off (`every_rule_off`, in a dozen of the core's tests)
-/// need some ground to stand on that is no rule's; and the core's table of
-/// switches (`ablate`) reads each rule against that same bare island. What
+/// it is refused. It stays for the tests that play with the land's rule off,
+/// which need some ground to stand on that is no rule's. What
 /// replaces it is the same frozen piece of a globe as `test_island`'s, with
 /// the land's fields read from the file whatever the rules are.
 pub fn test_old_island(P: &mut Params) {
@@ -804,9 +765,9 @@ pub fn test_old_island(P: &mut Params) {
 
 /// The rules the game is played under: every rule of the game with its
 /// numbers. Families are not set here: how many there are is the caller's
-/// choice (`n_families`, 0 by default). The rules that are off (`roads`,
-/// `commons`, `carriage`, and the start's own, `frontier`, `immigration` and
-/// `abroad`, which landfall turns on: docs/rules/landfall.md) keep their
+/// choice (`n_families`, 0 by default). The rules that are off (`commons`,
+/// `carriage`, and the start's own, `frontier` and `immigration`,
+/// which landfall turns on: docs/rules/landfall.md) keep their
 /// struct's `Default`.
 pub fn default_params() -> Params {
     Params {
@@ -817,15 +778,11 @@ pub fn default_params() -> Params {
         n_towns: 6,
         pop0: 135_000,
         T_max: 48,
-        // longrun (docs/rules/longrun.md, "The works' table"): room for three
-        // centuries of works. A place is never given to a second works, so the
-        // table only fills; the months run over the places taken, not the room.
-        F_max: 60_000,
+        // Grow the register with the economy. A positive F_max can still
+        // reproduce a run with a fixed limit on the number of firms founded.
+        F_max: 0,
         warmup_years: 10,
         // people
-        growth_slope: 0.03,
-        growth_base: -0.004,
-        growth_cap: 0.011,
         migration_rate: 0.05,
         migration_dist: 60.0,
         // transport
@@ -854,7 +811,6 @@ pub fn default_params() -> Params {
         tools_boost: 0.5,
         tools_scale: 0.01,
         // money and ownership
-        money_growth: 0.02,
         rent_regime: RentRegime::Landlords, // or Commons: land rent paid out as an equal dividend
         firm_div_rate: 0.4,
         firm_buffer_months: 4.0,
@@ -886,7 +842,10 @@ pub fn default_params() -> Params {
         land_fixed_cost: 0.15,
         expect_rate: 0.3,
         // forests
-        forest_capacity: 16000.0,
+        // Forest stock in loads of 18.1 kg, as in the Matter timber card, to
+        // twelve figures: a run's params.json keeps twelve, and the game's
+        // rules must read back from it as they were written.
+        forest_capacity: 1_635_448.275_86,
         forest_regrow: 0.12,
         clearing_timber: 3000.0,
         // tech
@@ -900,14 +859,7 @@ pub fn default_params() -> Params {
         rail_stone_per_cell: 30.0,
         rail_hurdle: 0.06,
         rail_induced: 2.5,
-        rail_max_projects: 6,
         rail_know: 0.25,
-        spur_min_flow: 20000.0,
-        // towns
-        found_activity: 600.0,
-        found_distance: 10.0,
-        urban_density0: 500.0,
-        urban_density_growth: 14.0,
         // detectors
         crossing_lo: 0.45,
         crossing_hi: 0.55,
@@ -931,7 +883,7 @@ pub fn default_params() -> Params {
         prices: crate::prices::PriceParams::game(),
         // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
         // further shilling leans from shelter and clothing to comfort, complete in 1970
-        engel: crate::engel::EngelParams { lean: true, ..crate::engel::EngelParams::game() },
+        engel: crate::engel::EngelParams::game(),
         machines: crate::machines::MachineParams::game(),
         harvest: crate::harvest::HarvestParams::game(),
         chronicle: crate::chronicle::ChronicleParams::game(),
@@ -943,16 +895,12 @@ pub fn default_params() -> Params {
         mines: crate::mines::MineParams::game(),
         canals: crate::canals::CanalParams::game(),
         land: crate::landform::LandParams::game(),
-        tree: crate::tree::TreeParams::game(),
+        tree: crate::tree::TreeParams { causes: true, ..crate::tree::TreeParams::game() },
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
-        roads: crate::roads::RoadParams::default(),
-        commons: crate::commons::CommonsParams::default(),
-        hands: crate::hands::HandsParams::game(),
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
-        owners: crate::owners::OwnersParams::game(),
-        tasks: crate::tasks::TasksParams::game(),
+        tasks: crate::tasks::TasksParams { rungs: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),
         ground: crate::ground::GroundParams::game(),
@@ -961,11 +909,10 @@ pub fn default_params() -> Params {
         city: crate::city::CityParams::game(),
         ages: crate::ages::AgesParams::game(),
         state: crate::purse::StateParams::game(),
-        // traffic (docs/rules/traffic.md): off
         traffic: crate::traffic::TrafficParams::game(),
         who_works: crate::who_works::WhoWorksParams::game(),
         lorry: crate::lorry::LorryParams::game(),
-        pace: crate::pace::PaceParams::on(),
+        pace: crate::pace::PaceParams::default(),
         haulage: crate::haulage::HaulageParams::game(),
         highways: crate::highways::HighwayParams::game(),
         start: crate::landfall::StartParams::default(),
@@ -974,19 +921,14 @@ pub fn default_params() -> Params {
         care: crate::care::CareParams::game(),
         squares: crate::squares::SquaresParams::game(),
         courses: crate::courses::CourseParams::game(),
-        abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
-        firms: crate::firms::FirmsParams::default(),
         ways: crate::rail_course::WaysParams::game(),
-        // ports (docs/rules/ports.md): off, and in the experimental rules
-        ports: crate::ports::PortParams::default(),
+        // A landing can grow into a port on either start.
+        ports: crate::ports::PortParams::game(),
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
-        // wants (docs/rules/wants.md): off; judged in the matter world first
-        wants: crate::wants::WantsParams::default(),
-        // trade (docs/rules/trade.md): off, and its game() is off
-        trade: crate::trade::TradeParams::game(),
-        fuel: crate::fuel::FuelParams::game(),
+        // The merchants below make the shipping decisions.
+        market_news: crate::market_news::MarketNewsParams::game(),
     }
 }
 
@@ -994,27 +936,6 @@ impl Default for Params {
     fn default() -> Params {
         default_params()
     }
-}
-
-/// `P` with every rule switched off: each rule's struct at its `Default`, and
-/// the numbers no rule owns (the seed, the markets, the people's growth and the
-/// rest of the plain fields) as `P` has them. It is the island with none of the
-/// game's rules, the reference the core's table reads each switch against
-/// (`ablate::asked`). It is what the port's rules were until 3 December 2026,
-/// but for the room of the works' table (`F_max`). With the land's rule off
-/// the island is the tests' old island, on its own map (`test_old_island`): the map's size is a
-/// plain field, and the game's is the globe's since stage 5c2.
-pub fn every_rule_off(P: &Params) -> Params {
-    let mut v = serde_json::to_value(P).expect("the parameters are written as JSON");
-    if let Some(m) = v.as_object_mut() {
-        // a rule's struct is the one kind of field written as an object
-        m.retain(|_, x| !x.is_object());
-    }
-    let mut off: Params = serde_json::from_value(v).expect("the parameters without their rules are read back");
-    if (P.W, P.H) == (crate::globeland::GLOBE_W, crate::globeland::GLOBE_H) && P.land.globe.enabled {
-        test_old_island(&mut off);
-    }
-    off
 }
 
 /// Which rules a run is played under: the game's, the only set since 3
@@ -1114,9 +1035,86 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// carries with the same numbers (`decay`); `cluster_K_mult` was read by nothing;
 /// `railways.climb` was the promoters' route winding at the ruling grade and
 /// refusing a link past the bank, never switched on, deleted on 14 December
-/// 2026 when the route came to read the course's card (`ways.rail_route`). A
-/// name with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb"];
+/// 2026 when the route came to read the course's card (`ways.rail_route`).
+/// On 17 December 2026 three rules never switched on in a game went:
+/// `canals.climb` and `canals.water` (a canal's locks priced from an
+/// engineer's estimate, and no pound where no stream could feed it), and
+/// `roads`, the whole table of roads and bridges paid for by parishes and
+/// turnpike trusts with tolls (the roads the carts wear stay). Two railway
+/// switches never on went the same day: `ways.rail_bank_price` (working a
+/// grade, rise and fall and a deep tunnel's years priced in the course) and
+/// `ways.rail_route` (the promoters' route priced on the course's card).
+/// Also that day `abroad`, ideas by sea (every port had abroad for one more
+/// neighbour, which knew each idea from a table of years), and
+/// `state.book_file`, the file of history's book of acts, which went with
+/// that book (a file that asks for `state.book = "history"` is refused, see
+/// [`retired`]). Also that day `wants`, needs with an end: shelter as room
+/// let at rent, its builders' orders, and food's end for the households.
+/// And `trade`, the whole table of merchants who keep their
+/// routes (`trade.routes`, a route that paid kept and grown) and who send a
+/// delivery on to a town left short (`trade.local_first`): the merchants of
+/// `agents.trade` make those choices. And `fuel.fallback`, a works short of
+/// one fuel seeking another in the same market (`fuel.ration` stays). Two
+/// switches of the works never on went too: `works.order_queue` (scarce parts
+/// for first plants given to the site nearest done) and
+/// `works.build_extension` (a funded, half-delivered plant given a second six
+/// years before it was given up). Switches on in every game went with their
+/// older ways: `prices.enabled` (off ran the port's price rule),
+/// `prices.no_spoil_markup` and `prices.spoils_unkept` (a good that spoils
+/// carries no markup and is not stocked), `longrun.enabled` (off held the
+/// port's constant bounds and freight), `money.true_total` with the port's
+/// rate `money_growth` (off issued on the money counted mid-month), and
+/// `harvest.rent_as_paid` (off priced land on an average year's rent), and
+/// `engel.enabled`, `engel.lean` and `engel.preview_meals` (off, the content's
+/// shares at every income, no lean after 1900, one budget without the five
+/// kitchens). And `agents`, whose two switches went the same way (off, the
+/// port's merchants shipped on the price gap and the port's works hired on a
+/// sigmoid of their margin): the merchants and works of the agent study are
+/// the only ones. And `fuel` (its one switch, `fuel.ration`: off, a works
+/// burned the mix it ordered, not the mix delivered), `hands.ration` (off,
+/// everyone asked for was hired) and `hands.feasible_bids` (off, a cell bid
+/// for more hands than its town has), and `commons` (its one switch,
+/// `commons.carry_debt`: off, a fund in debt levied every household).
+/// Also on 17 December 2026 the switches of the
+/// people, the towns, the carting, the ground and the first city that were on
+/// in every game went, each now the way it was played, with the older ways
+/// they turned to: the port's growth of people and its founding and
+/// resettling of towns (`people.enabled`, with `growth_slope`, `growth_base`,
+/// `growth_cap`, `found_activity` and `found_distance`), the port's yearly
+/// re-pick of town ground (`towns.enabled`, with `urban_density0` and
+/// `urban_density_growth`), carters paid who did not exist (`carting.enabled`)
+/// and the port's costs on the water (`carting.sourced`); and the lesser
+/// switches `people.shelves_go`, `people.far_cost`, `people.school_cut`,
+/// `people.medicine`, `towns.donor_wage`, `towns.rent_floor`, `ground.room`,
+/// `ground.reach`, `ground.fill`, `ground.belt` (a sweep's limit, never set in
+/// a game), `city.follow_jobs`, `city.gather`, `city.dear_room` and
+/// `hands.short_rise` (a bound at which it read nothing), and with them the
+/// whole table `hands`, which held nothing more.
+/// On 17 December 2026 `machines.enabled` (off, the port's machines bought whatever they cost) and `machines.donor_stock` (always on) went.
+/// Also that day the works' own switch `works.enabled` (off, the port's works: no life cycle) and six lesser switches always on: `works.count_spread`, `works.family_extends`, `works.spread_first`, `works.keep_order`, `works.by_method` and `works.in_blocks`.
+/// Also that day `firms`, whose one switch `firms.by_month` was always on (each works reviewed in its own month), and `pace.enabled` (off, the port's quarter a month) with `pace.from`, which the review by month did not read.
+/// And `owners`, whose one switch `owners.enabled` was on (off, the port's works no family held paid all to the households).
+/// And the mines' own switch `mines.enabled` (off, the port's pits bidding for surface like farms) with `mines.glut` and `mines.royalty_activity`, always on.
+/// And the tasks' own switch `tasks.enabled` (off, the port's hands without machines for tasks) with seven lesser switches always on: `tasks.land`, `tasks.computing`, `tasks.models`, `tasks.office_machines`, `tasks.lorry`, `tasks.own_run` and `tasks.whole` (a use of the tasks' file stands behind no switch since).
+/// Also that day the switches of the ways, the land, the woods, the ports and
+/// the state that were on in every game (the port's rail planner with
+/// `railways.enabled`, and its two numbers `rail_max_projects` and
+/// `spur_min_flow`). A name with a dot is a setting inside a rule's table.
+pub const FORGOTTEN: &[&str] = &[
+    "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
+    "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
+    "money.true_total", "money_growth", "harvest.rent_as_paid",
+    "engel.enabled", "engel.lean", "engel.preview_meals", "agents",
+    "fuel", "hands.ration", "hands.feasible_bids", "commons",
+    "people.enabled", "people.shelves_go", "people.far_cost", "people.school_cut", "people.medicine", "growth_slope", "growth_base", "growth_cap", "found_activity", "found_distance", "towns.enabled", "towns.donor_wage", "towns.rent_floor", "urban_density0", "urban_density_growth", "carting.enabled", "carting.sourced", "ground.room", "ground.reach", "ground.fill", "ground.belt", "city.follow_jobs", "city.gather", "city.dear_room", "hands.short_rise", "hands",
+    "machines.enabled", "machines.donor_stock",
+    "works.enabled", "works.count_spread", "works.family_extends", "works.spread_first", "works.keep_order", "works.by_method", "works.in_blocks",
+    "firms", "pace.enabled", "pace.from",
+    "owners",
+    "mines.enabled", "mines.glut", "mines.royalty_activity",
+    "tasks.enabled", "tasks.land", "tasks.computing", "tasks.models", "tasks.office_machines", "tasks.lorry", "tasks.own_run", "tasks.whole",
+    "railways.enabled", "railways.order_book", "rail_max_projects", "spur_min_flow", "canals.navvies", "crossings.standing", "lorry.roads", "lorry.keep", "lorry.till", "haulage.handling", "haulage.wear", "highways.trunk", "highways.bypass", "courses.nodes_sea", "courses.made_stays", "ways.rail_radius", "ways.rail_round_water", "tree.seed_trades", "tree.plant_waits", "land.metres", "woods.record", "ports.enabled", "state.university",
+];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.
@@ -1142,8 +1140,13 @@ fn forget_toml(doc: &mut toml::Value) {
 }
 
 /// The first retired setting `doc` names, said in a sentence: that it is no
-/// longer a setting, and what it became. None if it names none.
+/// longer a setting, and what it became. None if it names none. A book that
+/// is gone is said so too: history's book of acts (`state.book = "history"`)
+/// went on 17 December 2026, and a file that asks for it played another game.
 pub fn retired(doc: &serde_json::Value) -> Option<String> {
+    if doc.get("state").and_then(|s| s.get("book")).and_then(|b| b.as_str()) == Some("history") {
+        return Some("state.book = \"history\" is no longer a book: history's book of acts is gone; the books are \"none\" and \"default\"".to_string());
+    }
     RETIRED.iter().find_map(|(key, became)| {
         let named = key.split('.').try_fold(doc, |at, part| at.get(part)).is_some();
         named.then(|| format!("{key} is no longer a setting: {became}"))
@@ -1191,13 +1194,9 @@ impl Params {
     /// port's stock target and cap on shipments). Called by every reader in
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
-        if self.fuel.fallback && !self.fuel.ration {
-            return Err("params: fuel.fallback requires fuel.ration".into());
-        }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
-        crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
-        crate::wants::check(self).map_err(|e| format!("params: {e}"))?;
+        crate::agents::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
 
@@ -1286,19 +1285,6 @@ mod tests {
     }
 
     #[test]
-    fn every_rule_off_reads_back_off() {
-        let off = every_rule_off(&default_params());
-        // nothing of a rule is written, and every rule reads back off
-        let written = serde_json::to_value(&off).unwrap();
-        assert!(written.as_object().unwrap().values().all(|v| !v.is_object()));
-        reads_back(&off, "every rule off");
-        // and the island is the port's, on its own map
-        assert!(!off.land.enabled && (off.W, off.H) == (ISLAND_W, ISLAND_H));
-        // until 4 December 2026 a rule left out was read back as the game has it
-        assert_ne!(Params::from_json_str(&serde_json::to_string(&off).unwrap()).unwrap().canals, default_params().canals);
-    }
-
-    #[test]
     fn a_mix_of_rules_on_and_off_reads_back() {
         let mut P = default_params();
         // a rule of the game's switched off, rules the game leaves off switched on,
@@ -1317,4 +1303,101 @@ mod tests {
         let over = default_params().with_json_overrides(r#"{"canals": {"cost": 0.2}}"#).unwrap();
         assert!(over.canals.enabled && over.canals.cost == 0.2 && over.tree == default_params().tree);
     }
+}
+
+// ---------------------------------------------------------------- setting a parameter by name
+
+/// A value as typed: JSON where it parses as JSON (`2.5`, `true`, `[1,2]`), else
+/// a plain word (`commons`).
+pub fn parse_value(s: &str) -> serde_json::Value {
+    serde_json::from_str(s).unwrap_or_else(|_| serde_json::Value::String(s.to_string()))
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut diag = row[0];
+        row[0] = i;
+        for j in 1..=b.len() {
+            let next = (row[j] + 1).min(row[j - 1] + 1).min(diag + (a[i - 1] != b[j - 1]) as usize);
+            diag = row[j];
+            row[j] = next;
+        }
+    }
+    row[b.len()]
+}
+
+/// The known names closest to a misspelt one: a few letters off, or one inside the other.
+fn near_matches<'a>(bad: &str, known: &[&'a str]) -> Vec<&'a str> {
+    let len = bad.chars().count();
+    let limit = (len / 3).clamp(2, 3).min(len.saturating_sub(1));
+    let mut scored: Vec<(usize, &str)> = known
+        .iter()
+        .filter_map(|&k| {
+            let d = edit_distance(bad, k);
+            // the one-letter parameters W and H are inside most words: a name counts from three letters
+            let inside = bad.len() >= 3 && (k.contains(bad) || (k.len() >= 3 && bad.contains(k)));
+            (d <= limit || inside).then_some((d, k))
+        })
+        .collect();
+    scored.sort();
+    // land: with a name a letter or two off, a shorter name that merely sits inside
+    // the misspelt one (`land` in `land_thetta`) is noise, and is not offered
+    if scored.iter().any(|&(d, _)| d <= limit) {
+        scored.retain(|&(d, k)| d <= limit || k.contains(bad));
+    }
+    scored.into_iter().take(6).map(|(_, k)| k).collect()
+}
+
+/// serde's refusal in the words of the command line. Its message for a field a
+/// struct does not have lists the fields it does have, between backticks, which
+/// is where the near matches come from.
+fn explain(key: &str, value: &serde_json::Value, msg: &str) -> String {
+    let Some(rest) = msg.strip_prefix("unknown field `") else {
+        return format!("--set {key}={value}: {msg}");
+    };
+    let bad = rest.split('`').next().unwrap_or("");
+    let listed = rest.split_once("expected").map_or("", |(_, tail)| tail);
+    let known: Vec<&str> = listed.split('`').skip(1).step_by(2).collect();
+    let parts: Vec<&str> = key.split('.').collect();
+    let owner = parts.iter().position(|p| *p == bad).map(|d| parts[..d].join(".")).unwrap_or_default();
+    let place = if owner.is_empty() { String::new() } else { format!(" in {owner}") };
+    let near = near_matches(bad, &known);
+    if known.is_empty() {
+        format!("--set {key}: there is no parameter {bad:?}{place}")
+    } else if near.is_empty() {
+        format!("--set {key}: there is no parameter {bad:?}{place}. The parameters{place} are: {}", known.join(", "))
+    } else {
+        format!("--set {key}: there is no parameter {bad:?}{place}. Did you mean {}?", near.join(" or "))
+    }
+}
+
+/// `base` with the field at the dotted path `key` set to `value`. The change is
+/// made to the JSON form and read back, so every field serde knows can be set and
+/// a wrong name or a wrong type is refused in serde's own words.
+pub fn set_field<T: Serialize + serde::de::DeserializeOwned>(base: &T, key: &str, value: &serde_json::Value) -> Result<T, String> {
+    let mut doc = serde_json::to_value(base).map_err(|e| format!("--set {key}: {e}"))?;
+    let parts: Vec<&str> = key.split('.').collect();
+    if parts.iter().any(|p| p.is_empty()) {
+        return Err(format!("--set {key}: not a parameter name"));
+    }
+    let mut cur = &mut doc;
+    for (d, part) in parts.iter().enumerate() {
+        let Some(obj) = cur.as_object_mut() else {
+            return Err(format!("--set {key}: {} is a single value, not a group of parameters", parts[..d].join(".")));
+        };
+        if d + 1 == parts.len() {
+            obj.insert(part.to_string(), value.clone());
+            break;
+        }
+        // a mechanism left at its default is not written out: start it from there
+        cur = obj.entry(part.to_string()).or_insert_with(|| serde_json::json!({}));
+    }
+    // a setting retired in stage 5 of the pass over the rules is refused by
+    // what it became, not as a name nobody has heard of
+    if let Some(why) = retired(&doc) {
+        return Err(format!("--set {key}: {why}"));
+    }
+    serde_json::from_value(doc).map_err(|e| explain(key, value, &e.to_string()))
 }

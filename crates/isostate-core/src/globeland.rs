@@ -1,5 +1,5 @@
-//! The game's land: a piece of a globe (docs/rules/land.md, "Stage 5b: a
-//! piece of a globe"; docs/designs/globe.md, "Stage 5b"). The land as it
+//! The game's land: a piece of a globe (docs/rules/land.md,
+//! "How it works"). The land as it
 //! comes since stage 5c2, and from 0.3.0 the only land a game is played on.
 //!
 //! With `land.globe.enabled` the land is not drawn from an island's plan and
@@ -654,7 +654,7 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
     // that has been brought down) and the ground under it with it
     to_the_edge(&mut wt, &a.end, &a.inflow, W, H);
     to_the_sea(&mut wt, &lake_level);
-    // the land read by each cell's year and its slope, not its height (docs/rules/land.md, "Stage 5c1")
+    // the land read by each cell's year and its slope, not its height (docs/rules/land.md)
     let mut world = crate::landcells::make_world_in(&d, P, &relief, &wt, &mut rng, n_towns, Some(&a.months));
 
     // coal and ore: the planet's coal and iron within a mine's reach

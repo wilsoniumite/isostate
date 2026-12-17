@@ -6,9 +6,9 @@
 //! neighbour whenever its people outgrow its room, while the room of every
 //! cell rises with the calendar. So room is never scarce and rent cannot rise
 //! as a share of what people earn. From the end of `from` (1900) two things
-//! change, each with a switch of its own:
+//! change:
 //!
-//! - **Room** (`room`). A town's room is counted once, by what is built: each
+//! - **Room**. A town's room is counted once, by what is built: each
 //!   cell's room with the calendar's ceiling held at its value in `from`,
 //!   times the cell's `dens`, which starts at 1 and moves `dens_rate` a year
 //!   toward the square root of the cell's rent over the town's rent in `from`
@@ -21,17 +21,16 @@
 //!   charged moves evenly from the old rule to this one over `blend_years`.
 //!   Each head pays the rent of the room it takes, never more than half its
 //!   budget.
-//! - **Reach** (`reach`). A cell may join a town only within `reach_walk`
+//! - **Reach**. A cell may join a town only within `reach_walk`
 //!   cells of its centre in a straight line, or `reach_tram` where the
-//!   tramway is known and the town has `tram_people` townsfolk; `belt`, when
-//!   set, is the most cells a town may add in a year.
-//! - **Filling** (`fill`, since 21 November 2026). A square a town takes is
+//!   tramway is known and the town has `tram_people` townsfolk.
+//! - **Filling** (since 21 November 2026). A square a town takes is
 //!   built whole at once, less a park (`park`), where the town's rent for it
 //!   outbids what the plough would pay for it; elsewhere it fills in with its
 //!   age as before, so a town on cheap ground still spreads in ribbons.
 //!
 //! The tramway is found here, on the island as a whole, as office computing
-//! is found (`docs/rules/computing.md`): in the first year the island has
+//! is found (`docs/rules/tasks.md`, "Office machines"): in the first year the island has
 //! made `tram_floor` electrical goods a head since 1750. (It had a year too,
 //! 1901, before which it was not found; the year never bound, and was taken
 //! out on 3 December 2026: docs/rules/years.md.)
@@ -47,10 +46,8 @@ use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::mat::Mat;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The numbers of room and reach.
@@ -63,10 +60,6 @@ pub struct GroundParams {
     pub from: i64,
     /// Years over which what is charged moves from the old rule to the new.
     pub blend_years: i64,
-    /// The room that clears: room counted by what is built, and its rent.
-    pub room: bool,
-    /// How far a town may reach from its centre.
-    pub reach: bool,
     /// The least room a head wants, in units of room (a unit is the room of
     /// one person at the ceiling of `from`).
     pub room_min: f64,
@@ -85,16 +78,9 @@ pub struct GroundParams {
     pub reach_tram: u32,
     /// Townsfolk a town needs before it runs trams.
     pub tram_people: f64,
-    /// The most cells a town may add in a year (unset: no limit).
-    pub belt: Option<u32>,
     /// The tramway is not found before the island has made this many
     /// electrical goods a head.
     pub tram_floor: f64,
-    /// A town fills its ground before it spreads: from the year after `from`
-    /// a square a town takes is built whole at once where the town's rent for
-    /// it outbids what the plough would pay for it (`docs/rules/ground.md`,
-    /// "A town fills its ground").
-    pub fill: bool,
     /// The share of a square filled so that is kept open as a park.
     pub park: f64,
     /// The town outbids the plough where its rent for a whole square is at
@@ -111,8 +97,6 @@ impl Default for GroundParams {
             enabled: false,
             from: 1900,
             blend_years: 20,
-            room: true,
-            reach: true,
             room_min: 0.3,
             beta: 0.09,
             dens_rate: 0.02,
@@ -121,13 +105,9 @@ impl Default for GroundParams {
             reach_walk: 5,
             reach_tram: 8,
             tram_people: 30_000.0,
-            belt: None,
             // the office machines' floor (to2050-7b): the electric drive's
             // threshold, 15,000 made, over island 7's people in 1893
             tram_floor: 0.02,
-            // off unless asked for (the game's turns it on): with the ground
-            // on and this off, the ground is as it was before 21 November 2026
-            fill: false,
             park: 0.1,
             outbid: 1.0,
         }
@@ -135,10 +115,10 @@ impl Default for GroundParams {
 }
 
 impl GroundParams {
-    /// The game's ground: room and reach, with no belt, and towns that fill
-    /// their ground before they spread.
+    /// The game's ground: room and reach, and towns that fill their ground
+    /// before they spread.
     pub fn game() -> GroundParams {
-        GroundParams { enabled: true, fill: true, ..GroundParams::default() }
+        GroundParams { enabled: true, ..GroundParams::default() }
     }
 }
 
@@ -176,7 +156,7 @@ pub struct GroundState {
     pub year_now: i64,
     /// Each cell's `dens` (1 where nothing has been built up).
     pub dens: Vec<f64>,
-    /// The squares built whole when they joined their town (`fill`); empty
+    /// The squares built whole when they joined their town; empty
     /// while that rule is off.
     pub filled: Vec<bool>,
     /// Each town's room, in units of room: what its months' rent clears.
@@ -202,7 +182,7 @@ pub struct GroundState {
 
 /// Whether the room that clears acts in the months now running.
 fn room_acts(st: &State, P: &Params) -> bool {
-    P.ground.enabled && P.ground.room && st.ground.on
+    P.ground.enabled && st.ground.on
 }
 
 /// Whether the yearly step of `year` builds by the rule (counts room by what
@@ -214,12 +194,12 @@ pub fn acts_in(st: &State, P: &Params, year: i64) -> bool {
 /// The year the calendar's ceiling is read at for the room of a cell in the
 /// yearly step of `year`: `from` once the room rule builds, else `year`.
 pub fn ceiling_year(st: &State, P: &Params, year: i64) -> i64 {
-    if acts_in(st, P, year) && P.ground.room { P.ground.from } else { year }
+    if acts_in(st, P, year) { P.ground.from } else { year }
 }
 
 /// What a cell's room is multiplied by: its `dens` once the room rule builds.
 pub fn dens_of(st: &State, P: &Params, year: i64, c: usize) -> f64 {
-    if acts_in(st, P, year) && P.ground.room { st.ground.dens.get(c).copied().unwrap_or(1.0) } else { 1.0 }
+    if acts_in(st, P, year) { st.ground.dens.get(c).copied().unwrap_or(1.0) } else { 1.0 }
 }
 
 /// A cell's distance from town `i`'s centre in cells, in a straight line
@@ -234,17 +214,12 @@ pub fn from_centre(st: &State, i: usize, c: usize) -> f64 {
 /// The reach of town `i` in the yearly step of `year`, in cells; None where
 /// reach does not act.
 pub fn reach_of(st: &State, P: &Params, year: i64, i: usize) -> Option<f64> {
-    if !(acts_in(st, P, year) && P.ground.reach) {
+    if !acts_in(st, P, year) {
         return None;
     }
     let gp = &P.ground;
     let tram = st.ground.tram_year.is_some_and(|y| y <= year) && st.urban_pop[i] >= gp.tram_people;
     Some(if tram { gp.reach_tram } else { gp.reach_walk } as f64)
-}
-
-/// The most cells a town may add in the yearly step of `year`.
-pub fn belt(st: &State, P: &Params, year: i64) -> Option<usize> {
-    if acts_in(st, P, year) && P.ground.reach { P.ground.belt.map(|b| b as usize) } else { None }
 }
 
 /// Town `i` took `added` cells in the yearly step, the farthest `farthest`
@@ -280,7 +255,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, budget: &[f64], unit: &Mat
     let gp = &P.ground;
     let T = st.T_max;
     let w = ((st.ground.year_now - gp.from) as f64 / gp.blend_years.max(1) as f64).clamp(0.0, 1.0);
-    // city (docs/rules/city.md): room wanted less than in proportion as it dears
+    // city (docs/rules/ground.md): room wanted less than in proportion as it dears
     let bend = crate::city::room_elasticity(P, st.ground.year_now);
     let anchor = if bend.is_some() { crate::longrun::anchor(st, P) } else { 1.0 };
     let g = &mut st.ground;
@@ -357,9 +332,6 @@ pub fn year_start(st: &mut State, C: &Content, P: &Params, year: i64) {
             }
         }
     }
-    if !gp.room {
-        return;
-    }
     if st.ground.dens.len() != N {
         st.ground.dens = vec![1.0; N];
     }
@@ -405,7 +377,7 @@ pub fn year_start(st: &mut State, C: &Content, P: &Params, year: i64) {
 pub fn land_value(st: &State, P: &Params) -> Vec<f64> {
     let N = st.N;
     let mut out = vec![f64::NAN; N];
-    if !(P.ground.enabled && P.ground.room && st.ground.on) || st.ground.rent.len() != st.T_max {
+    if !(P.ground.enabled && st.ground.on) || st.ground.rent.len() != st.T_max {
         return out;
     }
     let anchor = crate::longrun::anchor(st, P);
@@ -438,7 +410,7 @@ pub fn land_value(st: &State, P: &Params) -> Vec<f64> {
 
 /// Whether the yearly step of `year` fills the squares its towns take.
 pub fn fills(st: &State, P: &Params, year: i64) -> bool {
-    acts_in(st, P, year) && P.ground.room && P.ground.fill
+    acts_in(st, P, year)
 }
 
 /// Whether cell `c` was built whole when it joined its town.
@@ -569,106 +541,3 @@ pub fn year_end(st: &mut State, P: &Params, year: i64) {
 
 // ---------------------------------------------------------------- the facts
 
-/// The years the facts are given at: 1880 and 1890, then the marks from 1900.
-fn fact_years(y0: i64, y1: i64) -> Vec<i64> {
-    let mut v: Vec<i64> = [1880, 1890].into_iter().filter(|&y| y >= y0 && y <= y1).collect();
-    v.extend(crate::facts::marks(y0, y1).into_iter().filter(|&y| y >= crate::facts::DECADES_FROM));
-    v
-}
-
-/// The facts (`docs/rules/ground.md`, "Facts"). The burden, the town cells,
-/// the reach of 1900's ground and the fork's room are read from the books,
-/// the record and the gauges, so a run with the rule off has them too;
-/// `dens` and the tramway are the rule's own.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, P, rec) = (&r.state, &r.content, &r.params, &r.rec);
-    let mut out = Vec::new();
-    if !P.towns.enabled || rec.town_layers.is_empty() {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    let years = fact_years(y0, y1);
-    let (N, T) = (rec.N, rec.T);
-    let tcol = |name: &str| crate::accounts::TOWN_FIELDS.iter().position(|&n| n == name).expect("a town column");
-    let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    // the burden: house rent over the townsfolk's budget (the households' spending
-    // and rent, times the townsfolk's share of the town's people)
-    if st.acct.on {
-        let (c_rent, c_spend) = (tcol("rent_town"), tcol("spend_households"));
-        for &y in &years {
-            let k = (y - y0) as usize;
-            let (mut rent, mut budget) = (0.0, 0.0);
-            let mut largest: Option<(f64, f64, f64)> = None;
-            if let Some(b) = st.acct.year((y - st.acct.start_year).max(0) as usize).filter(|_| y >= st.acct.start_year) {
-                for t in 0..T {
-                    if rec.town_active[k * T + t] == 0 {
-                        continue;
-                    }
-                    let (u, p) = (rec.town_urban[k * T + t] as f64, rec.town_pop[k * T + t] as f64);
-                    let rt = b.towns[t * crate::accounts::KT + c_rent] as f64;
-                    let bt = (b.towns[t * crate::accounts::KT + c_spend] as f64 + rt) * ratio(u, p).min(1.0);
-                    if !bt.is_finite() {
-                        continue;
-                    }
-                    rent += rt;
-                    budget += bt;
-                    if largest.is_none_or(|l| u > l.0) {
-                        largest = Some((u, rt, bt));
-                    }
-                }
-            }
-            out.push((format!("rent_burden_{y}"), Kind::Share, ratio(rent, budget)));
-            out.push((format!("rent_burden_largest_{y}"), Kind::Share, largest.map_or(f64::NAN, |l| ratio(l.1, l.2))));
-        }
-    }
-    // town ground as the record keeps it (built, in its market's town)
-    let Some(built) = rec.town_layer("built") else { return out };
-    let catch = rec.layer("catch");
-    let W = st.world.W;
-    let town_cells = |k: usize| (0..N).filter(|&c| built[k * N + c] > 0 && catch[k * N + c] > 0).count();
-    for &y in &years {
-        out.push((format!("town_cells_{y}"), Kind::Count, town_cells((y - y0) as usize) as f64));
-    }
-    // 1900's town ground beyond the walking reach and the tram's, counted as the
-    // designers counted it: in a straight line from the town's meeting place
-    let turn = P.ground.from;
-    if turn >= y0 && turn <= y1 {
-        let k = (turn - y0) as usize;
-        let (mut all, mut walk, mut tram) = (0usize, 0usize, 0usize);
-        for c in 0..N {
-            let m = catch[k * N + c] as usize;
-            if built[k * N + c] == 0 || m == 0 || m > T {
-                continue;
-            }
-            let n = st.town_node[m - 1];
-            let d = m::hypot((c / W) as f64 - (n / W) as f64, (c % W) as f64 - (n % W) as f64);
-            all += 1;
-            walk += (d > P.ground.reach_walk as f64) as usize;
-            tram += (d > P.ground.reach_tram as f64) as usize;
-        }
-        out.push((format!("cells_beyond_reach_{turn}"), Kind::Count, walk as f64));
-        out.push((format!("cells_beyond_reach_share_{turn}"), Kind::Share, ratio(walk as f64, all as f64)));
-        out.push((format!("cells_beyond_tram_{turn}"), Kind::Count, tram as f64));
-    }
-    // the fork: what a wage buys of all goods and of room (1750 = 1)
-    if st.gauges.on {
-        for &y in &years {
-            let g = st.gauges.years.iter().find(|g| g.year == y);
-            out.push((format!("wage_in_goods_{y}"), Kind::Ratio, g.map_or(f64::NAN, |g| g.fork_all)));
-            out.push((format!("wage_in_room_{y}"), Kind::Ratio, crate::gauges::fork_room_of(st, y)));
-        }
-    }
-    // the rule's own
-    if P.ground.enabled {
-        for &y in &years {
-            let g = st.ground.years.iter().find(|g| g.year == y);
-            out.push((format!("dens_largest_{y}"), Kind::Ratio, g.map_or(f64::NAN, |g| g.dens_largest)));
-            out.push((format!("dens_largest_max_{y}"), Kind::Ratio, g.map_or(f64::NAN, |g| g.dens_largest_max)));
-            out.push((format!("rent_room_largest_{y}"), Kind::Ratio, g.map_or(f64::NAN, |g| g.rent_largest)));
-        }
-        out.push(("found_year_tramway".into(), Kind::Year, st.ground.tram_year.map_or(f64::NAN, |y| y as f64)));
-        out.push(("ground_burden_worst".into(), Kind::Share, st.ground.years.iter().map(|g| g.burden_worst).fold(0.0, f64::max)));
-    }
-    out
-}

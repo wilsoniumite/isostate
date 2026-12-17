@@ -51,14 +51,14 @@ pub const GAME_USES: [GameUse; 15] = [
     GameUse { name: "tractor", replaces: None, needs: &[], switch: None },
     GameUse { name: "cutter", replaces: Some("hoist"), needs: &[], switch: None },
     GameUse { name: "combine", replaces: None, needs: &[], switch: None },
-    GameUse { name: "office_machines", replaces: None, needs: &[], switch: Some("office_machines") },
-    GameUse { name: "office_computing", replaces: None, needs: &[], switch: Some("computing") },
-    GameUse { name: "models", replaces: None, needs: &[], switch: Some("models") },
+    GameUse { name: "office_machines", replaces: None, needs: &[], switch: None },
+    GameUse { name: "office_computing", replaces: None, needs: &[], switch: None },
+    GameUse { name: "models", replaces: None, needs: &[], switch: None },
     GameUse { name: "moving_line", replaces: None, needs: &["electric_drive"], switch: Some("tending") },
     GameUse { name: "automatic_machine", replaces: None, needs: &[], switch: Some("tending") },
     GameUse { name: "robot", replaces: None, needs: &["office_computing"], switch: Some("tending") },
     GameUse { name: "lights_out_line", replaces: None, needs: &["models"], switch: Some("tending") },
-    GameUse { name: "lorry", replaces: None, needs: &[], switch: Some("lorry") },
+    GameUse { name: "lorry", replaces: None, needs: &[], switch: None },
     GameUse { name: "pit_haulage", replaces: None, needs: &[], switch: None },
     GameUse { name: "pit_minding", replaces: None, needs: &["pit_haulage"], switch: None },
 ];
@@ -68,13 +68,10 @@ pub fn game_use(name: &str) -> Option<&'static GameUse> {
     GAME_USES.iter().find(|u| u.name == name)
 }
 
-/// Whether a switch of the game's rule, by name, is on in matter: the game's rules turn on `computing`,
-/// `models`, `office_machines` and `lorry` and leave `tending` off (`TasksParams::game()`); `tending`
-/// follows `p.era.tending`, off by default.
+/// Whether a switch, by name, is on in matter: `tending` follows `p.era.tending`, off by default.
 pub fn switch_on(s: &EraSettings, name: &str) -> bool {
     match name {
         "tending" => s.tending,
-        "computing" | "models" | "office_machines" | "lorry" => true,
         _ => false,
     }
 }

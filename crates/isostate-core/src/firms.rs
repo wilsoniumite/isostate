@@ -21,22 +21,8 @@ use crate::state::{Reason, State};
 use crate::util::{argmax, argsort, pairwise_sum, round_dp};
 use crate::works;
 
-/// Settings of the works' life cycle that are not the port's.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct FirmsParams {
-    /// Each works is reviewed in its own month, on its own last twelve months'
-    /// books and the last twelve months' prices and wages, and none at the
-    /// year's end; each town's entrants come in the town's own month, and the
-    /// year's room is a store that fills month by month (src/by_month.rs).
-    /// Off: every works reviewed, and every town's entrants, at the year's end.
-    pub by_month: bool,
-}
-
-impl crate::params::Rule for FirmsParams {}
-
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
-    (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
+    (0..C.M).map(|m| P.learn_cap.min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
 }
 
 /// The number of works of each method within a 5x5 window of every cell, as
@@ -148,7 +134,7 @@ pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {
             let k = st.know[(t, m)];
             let agglo = 1.0 + P.agglo_same * m::ln_1p((counts[(m, c)] - 1.0).max(0.0));
             st.f_prod[f] = A[m] * (0.5 + 0.5 * k) * agglo;
-            // city (docs/rules/city.md): after 1900, more productive in a larger town
+            // city (docs/rules/ground.md): after 1900, more productive in a larger town
             if let Some(s) = crate::city::scale(st, t) {
                 st.f_prod[f] *= s;
             }
@@ -197,7 +183,7 @@ pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usiz
     let n = cells.len();
     let agglo: Vec<f64> = cells.iter().map(|&c| 1.0 + P.agglo_same * m::ln_1p(st.same_counts[(m, c)])).collect();
     let mut prod: Vec<f64> = agglo.iter().map(|&g| A * (0.5 + 0.5 * k) * g).collect();
-    // city (docs/rules/city.md): after 1900, more productive in a larger town
+    // city (docs/rules/ground.md): after 1900, more productive in a larger town
     if let Some(s) = crate::city::scale(st, i) {
         prod.iter_mut().for_each(|p| *p *= s);
     }
@@ -356,25 +342,45 @@ pub fn table_full_message(year: i64, places: usize) -> String {
     )
 }
 
-/// The order table costs a row of every good per works. Keep the founding
-/// limit in f_alive as before, but pay for these rows as their ids are issued.
-/// Reserve a quarter more rows at a time, capped at the limit. Only the rows
-/// already issued enter the matrix, so a clone copies no unused reserve.
-fn fit_orders(st: &mut State) {
-    let orders = &mut st.f_order;
-    let n = st.F_count;
-    if n > orders.rows {
-        let len = n * orders.cols;
-        if len > orders.data.capacity() {
-            let rows = (n + n / 4).min(st.f_alive.len());
-            orders.data.reserve_exact(rows * orders.cols - orders.data.len());
-        }
-        orders.data.resize(len, 0.0);
-        orders.rows = n;
+/// Extend the columns indexed by permanent firm number together. A closed
+/// firm's records remain available for the history of the town and its owners.
+/// Optional tables open separately, some only after the warm-up.
+pub(crate) fn size_register(st: &mut State, n: usize) {
+    st.f_alive.resize(n, false);
+    for v in [&mut st.f_method, &mut st.f_cell, &mut st.f_town] {
+        v.resize(n, 0);
+    }
+    for v in [&mut st.f_born, &mut st.f_died, &mut st.f_loss_years, &mut st.f_parent] {
+        v.resize(n, 0);
+    }
+    for v in [
+        &mut st.f_K, &mut st.f_order_K, &mut st.f_cash, &mut st.f_rent,
+        &mut st.f_u, &mut st.f_fill, &mut st.f_prod, &mut st.f_profit_acc,
+        &mut st.f_out_acc, &mut st.f_cost_m, &mut st.f_labor,
+    ] {
+        v.resize(n, 0.);
+    }
+    if !st.f_owner.is_empty() {
+        st.f_owner.resize(n, -1);
+        st.f_paid.resize(n, 0.);
+    }
+    if !st.works_lease.is_empty() {
+        st.works_lease.resize(n, 0.);
+    }
+    if !st.works_hands.is_empty() {
+        st.works_hands.resize(n, 1.);
+    }
+    if !st.works_floor.is_empty() {
+        st.works_floor.resize(n, false);
+    }
+    if !st.bm.f_month.is_empty() {
+        st.bm.f_month.resize(n, 0);
+        st.bm.f_held.resize(n, 0);
     }
 }
 
-/// Open firm slot `F_count` and order its capacity. Returns the firm id, or None when the table is full.
+/// Open firm slot `F_count` and order its capacity. Return None if the
+/// table is full or the order is smaller than the method's first plant.
 #[allow(clippy::too_many_arguments)]
 pub fn create_firm(
     st: &mut State,
@@ -393,18 +399,23 @@ pub fn create_firm(
     parent: Option<usize>,
 ) -> Option<usize> {
     let fid = st.F_count;
-    if fid >= st.f_alive.len() {
+    if fid >= st.f_alive.len() || K < works::minimum(C, P, m) {
         return None;
     }
     st.F_count += 1;
-    fit_orders(st);
+    // The family, sandbox and private investors check for room before
+    // drawing funds. Make space before any of them sees a full register.
+    if P.F_max == 0 && st.F_count == st.f_alive.len() {
+        size_register(st, st.F_count * 2);
+    }
     st.f_alive[fid] = true;
     st.f_method[fid] = m;
     st.f_cell[fid] = cell;
     st.f_town[fid] = i;
     st.f_K[fid] = 0.0;
+    let order = st.f_order.open(fid);
     for g in 0..C.G {
-        st.f_order[(fid, g)] = K * C.m_cap[(m, g)];
+        order[g] = K * C.m_cap[(m, g)];
     }
     st.f_order_K[fid] = K;
     st.f_cash[fid] = funding;
@@ -431,7 +442,7 @@ pub fn create_firm(
     works::opened_on_floor(st, C, P, fid);
     *works::ground_mut(st, fid) += works::land_take(C, P, m, K);
     works::opened(st, C, P, fid, K); // works: the year's room and the lease
-    crate::tasks::opened(st, C, P, fid); // tasks: built at its town's target
+    crate::tasks::opened(st, C, fid); // tasks: built at its town's target
     Some(fid)
 }
 
@@ -469,17 +480,16 @@ pub fn town_pool(st: &State, P: &Params, i: usize) -> f64 {
 }
 
 /// Money for an existing firm: from the family that owns it (`families`), or else
-/// from its town's savers (`draw_pool`). Under `owners` the savers' shares of
-/// the works move with what each of them paid (docs/rules/owners.md).
+/// from its town's savers (`draw_pool_parts`), whose shares of the works move
+/// with what each of them paid (docs/rules/owners.md).
 pub fn back_firm(st: &mut State, C: &Content, P: &Params, fid: usize, amount: f64) -> f64 {
     match families::owner_of_firm(st, fid) {
         Some(k) => families::draw_cash(st, k, amount),
-        None if P.owners.enabled => {
+        None => {
             let (got, paid) = draw_pool_parts(st, P, st.f_town[fid], amount);
             crate::owners::paid_in(st, C, P, fid, paid);
             got
         }
-        None => draw_pool(st, P, st.f_town[fid], amount),
     }
 }
 
@@ -588,16 +598,14 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
             continue;
         }
         // owners: what each purse paid is what it holds of the new works
-        let (got, paid) = if P.owners.enabled { draw_pool_parts(st, P, i, cost) } else { (draw_pool(st, P, i, cost), [0.0; 4]) };
+        let (got, paid) = draw_pool_parts(st, P, i, cost);
         let rent_bid_one = ev.rent_bid[at];
         let mut reason = reason_record(st, i, m, cell, &ev, at, K, year, "new");
         reason.n_cand = cells.len();
         let Some(fid) = create_firm(st, C, P, rng, i, m, cell, K, rent_bid_one, reason, year, got, None, None) else {
             break;
         };
-        if P.owners.enabled {
-            crate::owners::founded(st, fid, paid);
-        }
+        crate::owners::founded(st, fid, paid);
         used_cells.insert((cell, m));
         *per_tm.entry((i, m)).or_insert(0) += 1;
         made += 1;
@@ -700,7 +708,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         }
         let insolvent = st.f_cash[fid] < -(6.0 * st.f_cost_m[fid]).max(0.4 * capval) - 1.0;
         let tiny = st.f_K[fid] < 0.03 * C.m_K0[m] && !building;
-        let stale = building && year - st.f_born[fid] > 6 && K <= 0.0;
+        let stale = building && K <= 0.0 && works::unbuilt_too_long(year - st.f_born[fid]);
         if insolvent || tiny || stale || st.f_loss_years[fid] >= 3 {
             closed.push(fid);
             continue;
@@ -803,6 +811,9 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     }
     // works: a sister works the size of the growth step, on a cell with room for it
     let K = works::sister_K(C, P, m, dK);
+    if works::minimum(C, P, m) > 0.0 && works::room_left(st, C, P, i, m) < 0.999 * K {
+        return None;
+    }
     cand.retain(|&c| works::cell_fits(st, C, P, c, m, K));
     if cand.is_empty() {
         return None;
@@ -823,7 +834,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     // purse: the part from the parent's cash as the parent is held, the rest
     // from the pool. The parent's own shares do not move.
     let mut paid = None;
-    if P.owners.enabled && owner.is_none() {
+    if owner.is_none() {
         let s = crate::owners::shares(st, P, parent);
         let mut x = s.map(|v| v * fund);
         if fund < cost {
@@ -836,12 +847,12 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
         fund += back_firm(st, C, P, parent, cost - fund);
     }
     if fund < 0.6 * cost || st.F_count >= st.f_alive.len() {
-        // Python sends the money to the town's households; a family keeps its
-        // own; under `owners` it goes back as the sister works would have been held
-        match (owner, paid) {
-            (Some(k), _) => st.families[k].cash += fund,
-            (None, Some(x)) => crate::owners::pay_by(st, i, &x, fund),
-            (None, None) => st.hh_cash[i] += fund,
+        // a family keeps its own; the town's savers have it back as the
+        // sister works would have been held
+        if let Some(x) = paid {
+            crate::owners::pay_by(st, i, &x, fund);
+        } else if let Some(k) = owner {
+            st.families[k].cash += fund;
         }
         return None;
     }
@@ -849,9 +860,8 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     let reason = reason_record(st, i, m, cand[j], &ev, j, K, year, "expansion");
     let nm = &st.f_name[parent];
     let base = nm.split(" No.").next().unwrap_or(nm).to_string();
-    // works (docs/rules/works.md): only the works of this very name are counted;
-    // the port counts every name that starts with it
-    let count = if P.works.enabled { names::works_of_name(&st.f_name, &base) } else { st.f_name.iter().filter(|n| n.starts_with(&base)).count() };
+    // works (docs/rules/works.md): only the works of this very name are counted
+    let count = names::works_of_name(&st.f_name, &base);
     let name = format!("{base} No. {}", count + 1);
     let fid = create_firm(st, C, P, rng, i, m, cand[j], K, rent_bid_one, reason, year, fund, Some(name), Some(parent));
     if let Some(f) = fid {
@@ -876,8 +886,7 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
                 st.f_paid[fid] += cash;
             }
             // owners: paid out by its shares to the town it stands in
-            None if P.owners.enabled => crate::owners::pay_out(st, P, fid, cash),
-            None => st.hh_cash[i] += cash,
+            None => crate::owners::pay_out(st, P, fid, cash),
         }
     } else {
         st.merch_cash[i] += cash; // creditors take the loss
@@ -885,7 +894,7 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
     let held = works::land_held(st, C, P, fid); // works: the land it gives up
     // unfinished orders: nothing more is bought
     st.f_cash[fid] = 0.0;
-    st.f_order.row_mut(fid).iter_mut().for_each(|v| *v = 0.0);
+    st.f_order.clear_row(fid);
     st.f_order_K[fid] = 0.0;
     st.f_alive[fid] = false;
     st.f_died[fid] = year;

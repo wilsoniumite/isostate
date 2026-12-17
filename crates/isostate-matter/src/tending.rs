@@ -1,4 +1,4 @@
-//! Tending, clerking and judging read from the process (docs/designs/matter-tasks.md): for each row, the
+//! Tending, clerking and judging read from the process (docs/designs/matter-labour.md, "Each row's hours by class"): for each row, the
 //! hours a person would spend about 1750, or in its process's first years, minding the plant kept running and
 //! the charge held (tend), weighing, entering and paying for the lots in and out (clerk), and assaying the
 //! inputs and drawing what a template builds (judge). It fills those three classes of `tasks::split`. Asleep

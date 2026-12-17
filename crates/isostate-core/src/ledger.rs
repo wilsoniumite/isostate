@@ -15,7 +15,9 @@
 //! (`docs/rules/tree.md`) is served second. Its got is its ask times its
 //! market's fill for that trade, but for the works' inputs, which a works uses
 //! as its scarcest input allows (`econ::step_month`, "execute"), and which its
-//! own rule writes back.
+//! own rule writes back. The optional queue for the first plant at
+//! a new site can redistribute the works' allotment among unstarted
+//! sites in the same town and method before the sale is made.
 //!
 //! The order in which sums are added is part of the result, so it is written
 //! down here and nowhere else: what was asked and what was sold are both added
@@ -70,8 +72,6 @@ pub enum Buyer {
     WorksOrders,
     Ways,
     University,
-    /// The houses' owners (docs/rules/wants.md): building work for room.
-    Houses,
 }
 
 /// The day's trade, served first under "plant waits", or an order for plant.
@@ -95,7 +95,7 @@ pub type Kind = (Buyer, Trade);
 /// The lines in the order their asks are added into what each market was
 /// asked, and what they got into what it sold. The day's trade comes first,
 /// since "plant waits" serves it first and reads what it alone asked.
-pub const ORDER: [Kind; 14] = [
+pub const ORDER: [Kind; 13] = [
     (Buyer::Households, Trade::Day),
     (Buyer::Landlords, Trade::Day),
     (Buyer::Works, Trade::Day),
@@ -109,7 +109,6 @@ pub const ORDER: [Kind; 14] = [
     (Buyer::Lorries, Trade::Plant),
     (Buyer::Ways, Trade::Plant),
     (Buyer::University, Trade::Plant),
-    (Buyer::Houses, Trade::Plant),
 ];
 
 fn place(kind: Kind) -> usize {
@@ -296,25 +295,6 @@ impl Ledger {
         self.fill_plant = fill_plant;
     }
 
-    /// Switch part of an unfilled heat order to another good. The first
-    /// division of stock stands. A negative change cancels only unmet
-    /// requests, a positive one is covered in full by spare stock. The
-    /// works write their own receipts at execution, as in the first round.
-    pub(crate) fn redirect(&mut self, buyer: Buyer, row: usize, g: usize, change: f64, day: Option<&mut Mat>) {
-        let l = self.lines[place((buyer, Trade::Day))].as_mut().expect("a day order");
-        debug_assert!(l.goods.is_none());
-        let t = l.town[row];
-        let change = change.max(-l.ask[(row, g)]);
-        l.ask[(row, g)] += change;
-        if !l.by_rule && change > 0.0 {
-            l.got[(row, g)] += change;
-        }
-        self.asked[(t, g)] = (self.asked[(t, g)] + change).max(0.0);
-        if let Some(first) = day {
-            first[(t, g)] = (first[(t, g)] + change).max(0.0);
-        }
-    }
-
     /// What a line that its own rule fills got.
     pub fn set_got(&mut self, kind: Kind, got: Mat) {
         let l = self.lines[place(kind)].as_mut().expect("ledger: set_got on a line not asked");
@@ -333,7 +313,7 @@ impl Ledger {
 
     /// What the lines of `kinds` got, added into one in that order, with the
     /// first present line (for its rows); None if none was asked. The lines
-    /// must have the same rows.
+    /// must have the same rows and columns.
     pub fn together(&self, kinds: &[Kind]) -> Option<(&Line, Cow<'_, Mat>)> {
         let mut out: Option<(&Line, Cow<'_, Mat>)> = None;
         for &kind in kinds {
@@ -353,9 +333,17 @@ impl Ledger {
     }
 
     /// What each row of the lines of `kinds` (got together) is worth at its
-    /// town's prices; empty if none was asked. For lines over every good.
+    /// town's prices. Empty if none was asked. On a shorter line the
+    /// goods are priced in column order, just as on a full line.
     pub fn paid(&self, C: &Content, price: &Mat, kinds: &[Kind]) -> Vec<f64> {
         let Some((l, got)) = self.together(kinds) else { return Vec::new() };
+        if let Some(goods) = &l.goods {
+            return (0..got.rows).map(|r| {
+                let town = price.row(l.town[r]);
+                let row = got.row(r);
+                crate::util::sum_in_order(goods.len(), |j| row[j] * town[goods[j]])
+            }).collect();
+        }
         (0..got.rows).map(|r| C.sum_goods(|g| got[(r, g)] * price[(l.town[r], g)])).collect()
     }
 }

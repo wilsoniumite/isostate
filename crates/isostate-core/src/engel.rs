@@ -56,8 +56,6 @@ use crate::util::{pairwise_sum, pairwise_sum_by, sum_in_order};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EngelParams {
-    /// Households' marginal budget shares move with their real income.
-    pub enabled: bool,
     /// Real income a head (goods budget over the cost of subsistence) up to which
     /// the content's shares hold. About the island's level in 1750. Anything
     /// under 1 is taken as 1: subsistence is always bought by the subsistence rule.
@@ -68,37 +66,33 @@ pub struct EngelParams {
     pub strength: f64,
     /// The lean: after `lean_from` the richer set itself moves, a step a year,
     /// toward the content's leaned set (`C.shares_lean`: less on shelter and
-    /// clothing, more on comfort). Read only with `enabled`.
-    pub lean: bool,
-    /// The last year of the richer set as the content gives it: the lean acts
-    /// from the months of the year after.
+    /// clothing, more on comfort). This is the last year of the richer set as
+    /// the content gives it: the lean acts from the months of the year after.
     pub lean_from: i64,
     /// Years from `lean_from` until the richer set is the leaned one.
     pub lean_years: i64,
 }
 
-impl crate::params::Rule for EngelParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for EngelParams {}
 
 impl Default for EngelParams {
-    /// Off: what the port runs with.
+    /// A flat curve: the content's shares at every income.
     fn default() -> EngelParams {
-        EngelParams { enabled: false, y_ref: 2.0, strength: 3.0, lean: false, lean_from: 1900, lean_years: 70 }
+        EngelParams { y_ref: 2.0, strength: 0.0, lean_from: 1900, lean_years: 70 }
     }
 }
 
 impl EngelParams {
     /// The game's Engel curve.
     pub fn game() -> EngelParams {
-        EngelParams { enabled: true, ..EngelParams::default() }
+        EngelParams { strength: 3.0, ..EngelParams::default() }
     }
 }
 
 /// How far the richer set has leaned in the months of `year_now`: 0 up to and
 /// including `lean_from`, then a `lean_years`-th more each year, to 1.
 pub fn lean_weight(E: &EngelParams, year_now: i64) -> f64 {
-    if !E.lean || year_now <= E.lean_from {
+    if year_now <= E.lean_from {
         return 0.0;
     }
     ((year_now - E.lean_from) as f64 / E.lean_years.max(1) as f64).min(1.0)
@@ -236,11 +230,11 @@ pub fn fisher(p0: &[f64], q0: &[f64], p1: &[f64], q1: &[f64]) -> f64 {
     }
 }
 
-/// What the mechanism keeps between months (`st.engel`). All of it but
-/// `year_now` is the observer's: the simulation never reads it. Empty while the
-/// mechanism is off, but for `year_now`.
+/// What the mechanism keeps between months. Only the year and the
+/// preview's food stocks feed back into the simulation.
 #[derive(Clone, Debug, Default)]
 pub struct EngelState {
+    pub meals: crate::preview_meals::Meals,
     /// The year whose months are running, kept by `sim::end_year` whatever the
     /// switches (so that the lean thrown on in a running island knows the date):
     /// the lean reads it.
@@ -355,7 +349,7 @@ mod tests {
     use super::*;
 
     fn on(strength: f64) -> EngelParams {
-        EngelParams { enabled: true, y_ref: 2.0, strength, ..EngelParams::default() }
+        EngelParams { y_ref: 2.0, strength, ..EngelParams::default() }
     }
 
     #[test]

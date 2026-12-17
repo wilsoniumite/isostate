@@ -2,28 +2,21 @@
 //! cannot lose one. What is in a save is the core's business
 //! (`isostate_core::save`): the orders given, to be played again.
 //!
-//! There is one autosave for each island and number of families,
-//! `island-7-families-6.json`, in a folder of the player's own. Beside it are
-//! the last few it replaced (`.1.json` the newest) and, once a new game has
-//! been started on the same island, the game before it (`.previous.json`) and
-//! the few before that (`.previous.2.json` and on). A file found in the
-//! autosave's place that cannot be read is set aside as `.unread.json`.
-//!
-//! A sandbox's session (docs/designs/sandbox.md, 6.8) is kept the same way in
-//! a folder of its own, `sandbox`, beside the autosaves: one session to an
-//! island and number of families, `sandbox/island-7-families-6.json`, with its
-//! earlier years, the sessions before it and any file that could not be read
-//! beside it under the same names. A plain start of the sandbox goes on with
-//! the session there, as `--family` alone goes on with the autosave.
+//! A game is kept as its planet's session (docs/designs/sandbox.md, 6.8), in
+//! a folder `sandbox` in a folder of the player's own: one session to a
+//! planet, `sandbox/island-7.json`. Beside it are the last few it replaced
+//! (`.1.json` the newest) and, once a new game has been started on the same
+//! planet, the game before it (`.previous.json`) and the few before that
+//! (`.previous.2.json` and on). A file found in the session's place that
+//! cannot be read is set aside as `.unread.json`. A plain start goes on with
+//! the session there.
 //!
 //! Four things keep a game somebody is playing from being lost:
 //!
-//! - Only play writes there. A family game whose start is not plain play
-//!   keeps its game in the `trials` folder beside the autosaves, or nowhere if
-//!   nobody is at it; a sandbox only ever writes its session
+//! - Only play writes there. A start that nobody is at keeps nothing
 //!   (`live::Opening::keeping`).
 //! - One copy of the game at a time keeps a game in one place: a `Saver` holds
-//!   a lock on `island-7-families-6.json.lock` for as long as it lives. The
+//!   a lock on `island-7.json.lock` for as long as it lives. The
 //!   lock is the system's, on the open file, so a game that crashes lets go
 //!   of it; the file itself stays, and means nothing with no game holding it.
 //! - There is at every moment a latest save that is whole. A save is written
@@ -48,12 +41,12 @@ use isostate_core::save::Save;
 pub const KEPT: usize = 3;
 
 /// How many earlier games on the same island are kept: nine. Every game on
-/// the island the game opens on by default shares one autosave, so this is
+/// the island the game opens on by default shares one session, so this is
 /// how many times a player can begin again there before the first game is
-/// let go. A game is a log of orders, a few hundred kilobytes after a busy
+/// let go. A game is a log of edits, a few hundred kilobytes after a busy
 /// century, so the number costs nothing; nine keeps the names to one digit.
-/// Only a game somebody played takes a place: a trial is kept elsewhere, and
-/// a game with no orders in it is not set aside at all (`holds_orders`). A
+/// Only a game somebody played takes a place: a game with no edits in it is
+/// not set aside at all (`holds_orders`). A
 /// place is also taken by a game's own save when it holds orders the game no
 /// longer does (the rules changed and some could not be given again, or the
 /// game was taken back some years and played another way): those orders are
@@ -61,8 +54,8 @@ pub const KEPT: usize = 3;
 pub const GAMES_KEPT: usize = 9;
 
 /// The folder for saved games: `ISOSTATE_SAVES` if set; else the usual place
-/// for a program's own files (on Windows under %APPDATA%); else `saves`
-/// beside the working directory.
+/// for a program's own files. The new economy keeps its own saves
+/// apart from 0.6. A local folder is the fallback without a home directory.
 pub fn folder() -> PathBuf {
     folder_from(|name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from))
 }
@@ -80,35 +73,21 @@ fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
         var("XDG_DATA_HOME").or_else(|| var("HOME").map(|d| d.join(".local").join("share"))).map(|d| d.join("isolated-state"))
     };
     match home {
-        Some(dir) => dir.join("saves"),
-        None => PathBuf::from("saves"),
+        Some(dir) => dir.join("matter-saves"),
+        None => PathBuf::from("matter-saves"),
     }
 }
 
-/// The autosave of the game on this island with this many families.
-pub fn autosave(seed: u64, families: usize) -> PathBuf {
-    folder().join(format!("island-{seed}-families-{families}.json"))
-}
-
-/// Where a sandbox's session on this island is kept: one to an island and
-/// number of families, in a folder of its own beside the autosaves, so that a
-/// session never sets a family game aside nor a family game a session. What
-/// is kept beside it (its earlier years, the sessions before it, a file that
-/// could not be read) is named as for the autosave, by the same functions.
-pub fn session(seed: u64, families: usize) -> PathBuf {
-    folder().join("sandbox").join(format!("island-{seed}-families-{families}.json"))
-}
-
-/// Where a trial on this island is kept: a family game from a start that is
-/// not plain play (`--advance`, `--demo`) but has somebody at it. It is apart
-/// from the island's own game, in a folder of its own, so that trying a thing
-/// never sets a played game aside; `--load` goes on with one.
-pub fn trial(seed: u64, families: usize) -> PathBuf {
-    folder().join("trials").join(format!("island-{seed}-families-{families}.json"))
+/// Where the game on this planet is kept: its session, one to a planet, in
+/// a folder of its own. What is kept beside it (its earlier years, the
+/// sessions before it, a file that could not be read) is named by the
+/// functions below.
+pub fn session(seed: u64) -> PathBuf {
+    folder().join("sandbox").join(format!("island-{seed}.json"))
 }
 
 /// Where the notes typed at the window are kept (N; note.rs): a folder of
-/// their own beside the sessions and the trials, one text and one picture a
+/// their own beside the sessions, one text and one picture a
 /// note. Out of git wherever it is: `saves/` is in `.gitignore` for the case
 /// with no per-user folder.
 pub fn notes() -> PathBuf {
@@ -128,7 +107,7 @@ fn beside(path: &Path, word: &str) -> PathBuf {
     path.with_file_name(format!("{stem}.{word}{ext}"))
 }
 
-/// The n-th autosave before the latest (1 is the newest).
+/// The n-th save before the latest (1 is the newest).
 pub fn earlier(path: &Path, n: usize) -> PathBuf {
     beside(path, &n.to_string())
 }
@@ -143,7 +122,7 @@ pub fn game_before(path: &Path, n: usize) -> PathBuf {
     if n <= 1 { previous(path) } else { beside(path, &format!("previous.{n}")) }
 }
 
-/// What was at the autosave's place and could not be read, set aside when
+/// What was at the session's place and could not be read, set aside when
 /// the game is first saved.
 pub fn unread(path: &Path) -> PathBuf {
     beside(path, "unread")
@@ -182,7 +161,7 @@ pub fn read(path: &Path) -> Result<Save, String> {
     Save::from_text(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Whether a save holds anything of the player's: an order carried out, or
+/// Whether a save holds anything of the player's: an edit carried out, or
 /// one that waits. A game with none is its island's seed and a year, and the
 /// seed makes it again, so it is not worth a place among the games kept.
 pub fn holds_orders(save: &Save) -> bool {
@@ -226,7 +205,7 @@ pub enum Held {
 /// What is written in a lock's file, for whoever opens it.
 const LOCK_WORDS: &str = "A copy of Isolated State holds this file open while it keeps the game saved beside it,\nso that a second copy does not write over that game. The file stays when the game is\nclosed; it means nothing then, and may be deleted.\n";
 
-/// The newest autosave that can be read: the latest, or failing that the
+/// The newest save that can be read: the latest, or failing that the
 /// ones it replaced. With it, why any newer one was passed over. None if
 /// there is no save at all.
 pub fn read_latest(path: &Path) -> Option<(Save, PathBuf, Vec<String>)> {
@@ -473,45 +452,35 @@ pub fn now() -> u64 {
 }
 
 /// The arguments to start this program again on a new game on the island
-/// being played: the ones it was started with, less the save it was told to
-/// load and the years it was told to play first, and with the island and the
-/// number of families of the game on the table (a save that was loaded may
-/// be of another island than the one the arguments name). The last year that
-/// was asked for (`--to`) is kept, so the new game runs to it; with none asked
-/// for it runs to 2050, as every new game does, whatever the game on the table
-/// was played to (an old save's game to 1900 does not hold the new one there).
-/// New game is on the family game's card, so the new game is the family game
-/// again: `--family` is added where the arguments lack it, as a scripted family
-/// game's do (a start with nobody asking would otherwise open a sandbox). Begin
-/// again is on a sandbox's card (`sandbox`), and the new game is a sandbox
-/// again: the arguments end `--new --sandbox` (a scripted run is otherwise the
-/// family game). The start is the button's (`landfall`, docs/rules/landfall.md):
-/// New game from landfall ends `--landfall`, and New game begins on the
-/// settled island whatever the game on the table began from. The start's two
-/// switches go with the start, so `--settlers` and `--ideas-by-sea` are left
-/// out too: the new game begins as its start has them (docs/rules/landfall.md,
-/// "The start's switches"), and the start page is where they are chosen. So
-/// are the island's settings (`--island`): a new game is the island as it comes.
-pub fn new_game_args(args: &[String], seed: u64, families: usize, sandbox: bool, landfall: bool) -> Vec<String> {
+/// being played (Begin again): the ones it was started with, less the save it
+/// was told to load and the years it was told to play first, and with the
+/// island of the game on the table (a save that was loaded may be of another
+/// island than the one the arguments name). The last year that was asked for
+/// (`--to`) is kept, so the new game runs to it; with none asked for it runs
+/// to 2050, as every new game does. The start is the button's (`landfall`,
+/// docs/rules/landfall.md): from landfall ends `--landfall`, and otherwise
+/// the new game begins on the settled island whatever the game on the table
+/// began from. The start's two switches go with the start, so `--settlers`
+/// and `--ideas-by-sea` are left out too, and so are the island's settings
+/// (`--island`): a new game is the island as it comes.
+pub fn new_game_args(args: &[String], seed: u64, landfall: bool) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             // (a script is of the game that was on the table, not of the new one)
-            "--load" | "--seed" | "--families" | "--advance" | "--script" => i += 1,
+            "--load" | "--seed" | "--advance" | "--script" => i += 1,
             // (the start's switches go with the start, which is the button's; and the island's
             // settings with the island, which the start page chooses)
             "--settlers" | "--ideas-by-sea" | "--island" => i += 1,
-            // (and --sandbox beside --family would be refused)
-            "--new" | "--family" | "--sandbox" => {}
+            "--new" | "--sandbox" => {}
             // (the start is the button's: landfall, docs/rules/landfall.md, or the settled island)
             "--landfall" => {}
             a => out.push(a.to_string()),
         }
         i += 1;
     }
-    let kind = if sandbox { "--sandbox" } else { "--family" };
-    out.extend(["--seed".to_string(), seed.to_string(), "--families".to_string(), families.to_string(), "--new".to_string(), kind.to_string()]);
+    out.extend(["--seed".to_string(), seed.to_string(), "--new".to_string()]);
     if landfall {
         out.push("--landfall".to_string());
     }
@@ -565,17 +534,6 @@ pub fn island_words(island: &isostate_core::island::Island) -> Vec<String> {
 
 // ------------------------------------------------------------------ the saved games, listed
 
-/// Which of the three places a listed game is kept in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
-    /// an island's own family game (`autosave`)
-    Family,
-    /// a sandbox's session (`session`)
-    Sandbox,
-    /// a family game begun some years in, or with the demo's orders (`trial`)
-    Trial,
-}
-
 /// A saved game as the start page lists it (start_page.rs): where it is,
 /// what it is, and when it was last written.
 #[derive(Clone, Debug)]
@@ -583,16 +541,12 @@ pub struct Listed {
     pub path: PathBuf,
     /// Whether replacing this save sets a copy aside (the same rule as Saver).
     pub has_orders: bool,
-    pub place: Place,
     pub seed: u64,
-    pub families: usize,
     /// the last year played, and the months of the next one played after it
     pub year: i64,
     pub month: usize,
     /// the year it is played to
     pub to: i64,
-    /// the player's family ("Fairfax"); empty in a sandbox
-    pub family: String,
     /// why this version does not go on with it, if it does not: it stood on a land the game
     /// no longer makes (`Save::refused`: a save of 0.2 or before). The start page lists it
     /// still, says so on its row, and does not start it
@@ -626,75 +580,60 @@ impl Listed {
         self.planet.as_ref().is_some_and(|(seed, g)| !isostate_core::globeland::cached(*seed, g))
     }
 
-    /// The arguments that go on with it, as the start page runs them. A
-    /// family game and a session are gone on with by name and kept where they
-    /// are, as a plain start keeps them (`--load` keeps a family game in its
-    /// island's autosave and a session in its session, which is where they
-    /// were read from). A trial is kept where it is too (`--save` the same
-    /// file), so that going on with one never sets the island's own game aside.
+    /// The arguments that go on with it, as the start page runs them: gone on
+    /// with by name and kept where it is, as a plain start keeps it (`--load`
+    /// keeps a session in its session, which is where it was read from).
     pub fn args(&self) -> Vec<String> {
-        let path = self.path.to_string_lossy().into_owned();
-        match self.place {
-            Place::Family => vec!["--family".into(), "--load".into(), path],
-            Place::Sandbox => vec!["--sandbox".into(), "--load".into(), path],
-            Place::Trial => vec!["--family".into(), "--load".into(), path.clone(), "--save".into(), path],
-        }
+        vec!["--load".into(), self.path.to_string_lossy().into_owned()]
     }
 }
 
-/// The island and the number of families in a save's own name,
-/// `island-7-families-6.json`; None for any other name, among them the
-/// earlier years and the games set aside beside it (`island-7-families-6.1.json`).
-pub fn named_for(name: &str) -> Option<(u64, usize)> {
-    let rest = name.strip_prefix("island-")?.strip_suffix(".json")?;
-    let (seed, families) = rest.split_once("-families-")?;
-    // (digits only: "7" and "6", never "6.previous")
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    (digits(seed) && digits(families)).then(|| Some((seed.parse().ok()?, families.parse().ok()?))).flatten()
+/// The planet in a session's own name, `island-7.json`; None for any other
+/// name, among them the earlier years and the games set aside beside it
+/// (`island-7.1.json`), and the names of the development builds before 0.7.0
+/// (`island-7.json`), whose games are not played.
+pub fn named_for(name: &str) -> Option<u64> {
+    let seed = name.strip_prefix("island-")?.strip_suffix(".json")?;
+    // (digits only: "7", never "7.previous")
+    (!seed.is_empty() && seed.bytes().all(|b| b.is_ascii_digit())).then(|| seed.parse().ok()).flatten()
 }
 
 /// Every saved game in `folder` that a plain start or the start page would
-/// go on with, the newest first: each island's family game, its sandbox's
-/// session and its trial. The earlier years kept beside each and the games
-/// set aside are not listed (they are there to fall back on, and `--load`
-/// opens any of them). A file that cannot be read is passed over with a line
-/// on standard error. Reading is quick (a save is a few hundred kilobytes of
-/// orders): nothing is played.
+/// go on with, the newest first: each planet's session. The earlier years
+/// kept beside each and the games set aside are not listed (they are there
+/// to fall back on, and `--load` opens any of them). A file that cannot be
+/// read is passed over with a line on standard error. Reading is quick (a
+/// save is a few hundred kilobytes of edits): nothing is played.
 pub fn listed_in(folder: &Path) -> Vec<Listed> {
     let mut out = Vec::new();
     let names = names_in(folder);
-    for (dir, place) in [(folder.to_path_buf(), Place::Family), (folder.join("sandbox"), Place::Sandbox), (folder.join("trials"), Place::Trial)] {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if named_for(&name).is_none() {
-                continue;
-            }
-            let path = entry.path();
-            let when = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
-            match read(&path) {
-                Ok(s) => out.push(Listed {
-                    has_orders: holds_orders(&s),
-                    place,
-                    seed: s.seed,
-                    families: s.families,
-                    year: s.year,
-                    month: s.month,
-                    to: s.last_year_of_game(),
-                    family: if place == Place::Sandbox { String::new() } else { s.family.clone() },
-                    refused: s.refused(),
-                    landfall: s.landfall,
-                    switches: isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea, experimental: s.experimental },
-                    island: s.island.clone(),
-                    when,
-                    started: s.started,
-                    name: save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), if place == Place::Sandbox { "" } else { &s.family }, s.seed),
-                    anew: s.planet_anew().then(|| s.version.clone()),
-                    planet: s.params().ok().filter(|p| s.refused().is_none() && p.land.enabled && p.land.globe.enabled).map(|p| (p.seed, p.land.globe)),
-                    path,
-                }),
-                Err(e) => eprintln!("the start page passes over a saved game it cannot read: {e}"),
-            }
+    let Ok(entries) = std::fs::read_dir(folder.join("sandbox")) else { return out };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if named_for(&name).is_none() {
+            continue;
+        }
+        let path = entry.path();
+        let when = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+        match read(&path) {
+            Ok(s) => out.push(Listed {
+                has_orders: holds_orders(&s),
+                seed: s.seed,
+                year: s.year,
+                month: s.month,
+                to: s.last_year_of_game(),
+                refused: s.refused(),
+                landfall: s.landfall,
+                switches: isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea, experimental: s.experimental },
+                island: s.island.clone(),
+                when,
+                started: s.started,
+                name: save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), s.seed),
+                anew: s.planet_anew().then(|| s.version.clone()),
+                planet: s.params().ok().filter(|p| s.refused().is_none() && p.land.enabled && p.land.globe.enabled).map(|p| (p.seed, p.land.globe)),
+                path,
+            }),
+            Err(e) => eprintln!("the start page passes over a saved game it cannot read: {e}"),
         }
     }
     out.sort_by(|a, b| b.when.cmp(&a.when).then_with(|| a.path.cmp(&b.path)));
@@ -711,14 +650,14 @@ pub fn names_in(folder: &Path) -> Vec<(u64, String)> {
     lines_in(folder, NAMES)
 }
 
-/// The lines of one of the files kept beside the saves by when each game began (`names_in`,
-/// `crests_in`): when, a tab, and what.
+/// The lines of the file kept beside the saves by when each game began (`names_in`): when, a
+/// tab, and what.
 fn lines_in(folder: &Path, file: &str) -> Vec<(u64, String)> {
     let Ok(text) = std::fs::read_to_string(folder.join(file)) else { return Vec::new() };
     text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).filter_map(|(at, v)| Some((at.trim().parse().ok()?, v.trim().to_string()))).filter(|(_, v)| !v.is_empty()).collect()
 }
 
-/// Put a game's line in one of those files, or with nothing let it go; written whole under
+/// Put a game's line in that file, or with nothing let it go; written whole under
 /// another name and renamed into place, as a save is.
 fn set_line(folder: &Path, file: &str, head: &str, started: u64, value: &str) -> std::io::Result<()> {
     let mut lines: Vec<(u64, String)> = lines_in(folder, file).into_iter().filter(|(at, _)| *at != started).collect();
@@ -733,26 +672,6 @@ fn set_line(folder: &Path, file: &str, head: &str, started: u64, value: &str) ->
     let tmp = folder.join(format!("{file}.tmp"));
     std::fs::write(&tmp, text)?;
     std::fs::rename(&tmp, folder.join(file))
-}
-
-/// The file the family games' crests are kept in, beside the saves, as their names are.
-pub const CRESTS: &str = "crests.txt";
-
-/// The crest chosen for the family of the game that began at `started`, by its place in
-/// `icons::CRESTS`, if one was.
-pub fn crest_given(folder: &Path, started: u64) -> Option<usize> {
-    lines_in(folder, CRESTS).into_iter().find(|(at, _)| *at == started).and_then(|(_, w)| crate::icons::CRESTS.iter().position(|c| *c == w))
-}
-
-/// Choose the crest of the family of the game that began at `started`.
-pub fn set_crest(folder: &Path, started: u64, crest: usize) -> std::io::Result<()> {
-    set_line(folder, CRESTS, "The crests chosen for families: when each game began, a tab, and the crest.", started, crate::icons::CRESTS.get(crest).copied().unwrap_or(""))
-}
-
-/// A family's crest: the one chosen, or one its name gives it until one is, so that every family
-/// bears one from the first.
-pub fn crest_of(given: Option<usize>, family: &str) -> usize {
-    given.unwrap_or_else(|| family.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) as usize) % crate::icons::CRESTS.len()
 }
 
 /// The file the names are kept in, in the saves' folder.
@@ -773,14 +692,10 @@ pub fn set_name(folder: &Path, started: u64, name: &str) -> std::io::Result<()> 
     set_line(folder, NAMES, "The names given to saved games: when each game began, a tab, and its name.", started, &name)
 }
 
-/// A saved game's name: the one given, or its own: a family's game is the family's, "Fairfax
-/// Family" (Lexi 107: "family saves will automatically take on the '[family] Family' naming
-/// convention unless you manually rename it"), and following the family should it be renamed;
-/// a sandbox's is its planet's, "Planet 7".
-pub fn save_name(given: Option<&str>, family: &str, seed: u64) -> String {
+/// A saved game's name: the one given, or its planet's, "Planet 7".
+pub fn save_name(given: Option<&str>, seed: u64) -> String {
     match given {
         Some(n) if !n.trim().is_empty() => n.trim().to_string(),
-        _ if !family.is_empty() => format!("{family} Family"),
         _ => crate::ui::island_name(seed),
     }
 }
@@ -841,18 +756,15 @@ mod tests {
 
     fn save(started: u64, year: i64) -> Save {
         Save {
-            format: 1,
+            format: isostate_core::save::FORMAT,
             version: "0.1.0".into(),
-            rules: RulesId { name: "game".into(), fingerprint: "0".into() },
+            rules: RulesId { name: "game".into(), fingerprint: "0".into(), market_news: true },
             seed: 7,
-            families: 6,
+            families: 0,
             started,
             saved: String::new(),
             year,
             month: 0,
-            family: "Fairfax".into(),
-            seat: "Ashby".into(),
-            worth: 0,
             check: String::new(),
             land: false,
             landfall: false,
@@ -863,9 +775,14 @@ mod tests {
             lowland: None,
             land_model: None,
             to: None,
-            orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 1 } }],
+            orders: vec![Given { year: 1750, month: 0, order: people(1) }],
             waiting: Vec::new(),
         }
+    }
+
+    /// An edit by hand: a town's people grown.
+    fn people(town: usize) -> Order {
+        Order::ByHand { edit: isostate_core::edits::Edit::People { town, factor: 1.1 } }
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -898,45 +815,42 @@ mod tests {
 
     #[test]
     fn names() {
-        let p = Path::new("x").join("island-7-families-6.json");
-        assert_eq!(earlier(&p, 2), Path::new("x").join("island-7-families-6.2.json"));
-        assert_eq!(previous(&p), Path::new("x").join("island-7-families-6.previous.json"));
+        let p = Path::new("x").join("island-7.json");
+        assert_eq!(earlier(&p, 2), Path::new("x").join("island-7.2.json"));
+        assert_eq!(previous(&p), Path::new("x").join("island-7.previous.json"));
         assert_eq!(game_before(&p, 1), previous(&p));
-        assert_eq!(game_before(&p, 2), Path::new("x").join("island-7-families-6.previous.2.json"));
-        assert_eq!(autosave(7, 6).file_name().unwrap(), "island-7-families-6.json");
-        // a trial has the island's name in a folder of its own beside the autosaves
-        assert!(trial(7, 6).ends_with(Path::new("trials").join("island-7-families-6.json")));
-        // and a sandbox's session in a folder of its own too, with its neighbours named as the autosave's are
-        let s = session(7, 6);
-        assert!(s.ends_with(Path::new("sandbox").join("island-7-families-6.json")));
-        assert_ne!(session(7, 6), session(7, 5));
+        assert_eq!(game_before(&p, 2), Path::new("x").join("island-7.previous.2.json"));
+        // a planet's session, in a folder of its own, with its neighbours named after it
+        let s = session(7);
+        assert!(s.ends_with(Path::new("sandbox").join("island-7.json")));
+        assert_ne!(session(7), session(8));
         let dir = s.parent().unwrap().to_path_buf();
-        assert_eq!(earlier(&s, 1), dir.join("island-7-families-6.1.json"));
-        assert_eq!(previous(&s), dir.join("island-7-families-6.previous.json"));
-        assert_eq!(game_before(&s, 9), dir.join("island-7-families-6.previous.9.json"));
-        assert_eq!(unread(&s), dir.join("island-7-families-6.unread.json"));
-        assert_eq!(lock_file(&s), dir.join("island-7-families-6.json.lock"));
+        assert_eq!(earlier(&s, 1), dir.join("island-7.1.json"));
+        assert_eq!(previous(&s), dir.join("island-7.previous.json"));
+        assert_eq!(game_before(&s, 9), dir.join("island-7.previous.9.json"));
+        assert_eq!(unread(&s), dir.join("island-7.unread.json"));
+        assert_eq!(lock_file(&s), dir.join("island-7.json.lock"));
         assert_eq!(unread_before(&p, 1), unread(&p));
-        assert_eq!(unread_before(&p, 2), Path::new("x").join("island-7-families-6.unread.2.json"));
-        assert_eq!(lock_file(&p), Path::new("x").join("island-7-families-6.json.lock"));
+        assert_eq!(unread_before(&p, 2), Path::new("x").join("island-7.unread.2.json"));
+        assert_eq!(lock_file(&p), Path::new("x").join("island-7.json.lock"));
     }
 
     #[test]
     fn the_folder_is_the_players_own_or_beside_the_working_directory() {
         let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| PathBuf::from(v));
         // nothing to go by: beside the working directory
-        assert_eq!(folder_from(env(&[])), PathBuf::from("saves"));
+        assert_eq!(folder_from(env(&[])), PathBuf::from("matter-saves"));
         // the usual place for this system
-        let usual = folder_from(env(&[("APPDATA", "C:/Users/x/AppData/Roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")]));
+        let usual = folder_from(env(&[("APPDATA", "D:/roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")]));
         if cfg!(windows) {
-            assert_eq!(usual, Path::new("C:/Users/x/AppData/Roaming").join("Isolated State").join("saves"));
+            assert_eq!(usual, Path::new("D:/roaming").join("Isolated State").join("matter-saves"));
         } else if cfg!(target_os = "macos") {
-            assert_eq!(usual, Path::new("/home/x/Library/Application Support/Isolated State/saves"));
+            assert_eq!(usual, Path::new("/home/x/Library/Application Support/Isolated State/matter-saves"));
         } else {
-            assert_eq!(usual, Path::new("/data/x/isolated-state/saves"));
+            assert_eq!(usual, Path::new("/data/x/isolated-state/matter-saves"));
         }
         // a folder that was named wins
-        assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "C:/Users/x/AppData/Roaming")])), PathBuf::from("D:/games"));
+        assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "D:/roaming")])), PathBuf::from("D:/games"));
     }
 
     #[test]
@@ -1009,7 +923,7 @@ mod tests {
             played.write(&save(1, year), true).unwrap();
         }
         assert!(holds_orders(&save(1, 1790)) && !holds_orders(&idle(2, 1750)));
-        assert!(holds_orders(&Save { waiting: vec![Order::MoveSeat { town: 2 }], ..idle(2, 1750) }), "an order that waits is the player's too");
+        assert!(holds_orders(&Save { waiting: vec![people(2)], ..idle(2, 1750) }), "an order that waits is the player's too");
         // a dozen games that nobody gave an order in are started on the island, each played some years
         for started in 2..=13 {
             let mut s = Saver::new(path.clone());
@@ -1033,7 +947,7 @@ mod tests {
         // what is in the game's place before the write, what is written, at a year's end or not,
         // and how many games had been set aside there before
         let old = save(1, 1790);
-        let another_way = Save { orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 2 } }], ..save(1, 1788) };
+        let another_way = Save { orders: vec![Given { year: 1750, month: 0, order: people(2) }], ..save(1, 1788) };
         let cases: [(&str, Save, Save, bool, usize); 8] = [
             ("the same game, taken back two years and played another way", old.clone(), another_way.clone(), true, 2),
             ("the same game, with an order that could not be given again, by an order", old.clone(), Save { orders: Vec::new(), ..save(1, 1790) }, false, GAMES_KEPT),
@@ -1108,7 +1022,7 @@ mod tests {
     /// A game with `n` orders in it: the size of a busy game's save, so that
     /// a write of it takes long enough to be killed in.
     fn busy(started: u64, n: usize) -> Save {
-        let orders = (0..n).map(|i| Given { year: 1750 + (i as i64 / 40).min(150), month: 0, order: Order::MoveSeat { town: i } }).collect();
+        let orders = (0..n).map(|i| Given { year: 1750 + (i as i64 / 40).min(150), month: 0, order: people(i) }).collect();
         Save { orders, year: 1750 + (n as i64 / 40).min(150), ..save(started, 1750) }
     }
 
@@ -1513,7 +1427,7 @@ mod tests {
         let dir = scratch("later");
         let path = dir.join("game.json");
         std::fs::create_dir_all(&dir).unwrap();
-        let later = save(1, 1790).to_text().replace("\"format\": 1,", &format!("\"format\": {},", isostate_core::save::FORMAT + 1));
+        let later = save(1, 1790).to_text().replace(&format!("\"format\": {},", isostate_core::save::FORMAT), &format!("\"format\": {},", isostate_core::save::FORMAT + 1));
         std::fs::write(&path, &later).unwrap();
         assert!(read_latest(&path).is_none(), "this version cannot go on with it");
         // a new game is played on the island for longer than earlier years are kept
@@ -1567,51 +1481,40 @@ mod tests {
 
     #[test]
     fn a_new_game_starts_the_program_again_without_the_save() {
-        // the save that was loaded is of island 11 with three families, whatever the arguments said
-        let args: Vec<String> = ["--families", "4", "--load", "a b.json", "--size", "1280x800", "--advance", "5"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 11, 3, false, false), ["--size", "1280x800", "--seed", "11", "--families", "3", "--new", "--family"]);
-        assert_eq!(new_game_args(&["--new".to_string()], 7, 6, false, false), ["--seed", "7", "--families", "6", "--new", "--family"]);
-        // a scripted family game has no --family, and the new game is the family game all the same
-        let args: Vec<String> = ["--script", "click:New game", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--size", "900x600", "--seed", "7", "--families", "6", "--new", "--family"]);
-        // a family game asked for by name is asked for once
-        let args: Vec<String> = ["--family", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--size", "900x600", "--seed", "7", "--families", "6", "--new", "--family"]);
+        // the save that was loaded is of island 11, whatever the arguments said
+        let args: Vec<String> = ["--load", "a b.json", "--size", "1280x800", "--advance", "5"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(new_game_args(&args, 11, false), ["--size", "1280x800", "--seed", "11", "--new"]);
+        assert_eq!(new_game_args(&["--new".to_string()], 7, false), ["--seed", "7", "--new"]);
+        // a script is of the game on the table, and --sandbox is asked for no more
+        let args: Vec<String> = ["--sandbox", "--keep", "--script", "click:Begin again", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(new_game_args(&args, 7, false), ["--keep", "--size", "900x600", "--seed", "7", "--new"]);
         // a place that was named goes on being the place
         let args: Vec<String> = ["--save", "mine.json", "--seed", "9"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 9, 6, false, false), ["--save", "mine.json", "--seed", "9", "--families", "6", "--new", "--family"]);
+        assert_eq!(new_game_args(&args, 9, false), ["--save", "mine.json", "--seed", "9", "--new"]);
         // and the last year that was asked for goes on being asked for (with none, a new game runs to 2050)
         let args: Vec<String> = ["--to", "1950", "--load", "old.json"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family"]);
+        assert_eq!(new_game_args(&args, 7, false), ["--to", "1950", "--seed", "7", "--new"]);
         // the start is the button's: from landfall, or the settled island whatever the game on the table began from
         let args: Vec<String> = ["--landfall", "--to", "1950"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, false, true), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family", "--landfall"]);
+        assert_eq!(new_game_args(&args, 7, true), ["--to", "1950", "--seed", "7", "--new", "--landfall"]);
+        assert_eq!(new_game_args(&args, 7, false), ["--to", "1950", "--seed", "7", "--new"]);
         // and the start's switches go with the start: a colony alone begun again is a colony as it comes
         let alone: Vec<String> = ["--landfall", "--settlers", "off", "--ideas-by-sea", "off", "--size", "1280x720"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&alone, 7, 6, true, true), ["--size", "1280x720", "--seed", "7", "--families", "6", "--new", "--sandbox", "--landfall"]);
+        assert_eq!(new_game_args(&alone, 7, true), ["--size", "1280x720", "--seed", "7", "--new", "--landfall"]);
         assert_eq!(switch_words(isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }), ["no settlers", "no technology from abroad"]);
         assert_eq!(switch_words(isostate_core::save::Switches { experimental: true, ..Default::default() }), ["experimental rules"]);
         assert!(switch_words(isostate_core::save::Switches::default()).is_empty());
-        assert_eq!(new_game_args(&args, 7, 6, false, false), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family"]);
-        // Begin again on a sandbox's card: a sandbox again, whether it was asked for by name or opened
-        // by a plain start, and a scripted one too; --keep goes on being asked for
-        let args: Vec<String> = ["--sandbox", "--keep", "--script", "click:Begin again"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, 6, true, false), ["--keep", "--seed", "7", "--families", "6", "--new", "--sandbox"]);
-        assert_eq!(new_game_args(&[], 7, 6, true, false), ["--seed", "7", "--families", "6", "--new", "--sandbox"]);
-        let args: Vec<String> = ["--load", "s.json", "--advance", "40", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 11, 3, true, false), ["--size", "900x600", "--seed", "11", "--families", "3", "--new", "--sandbox"]);
     }
 
     #[test]
     fn a_saved_game_is_named_by_when_its_game_began_and_has_its_own_name_until_given_one() {
         let dir = test_dir("names");
-        assert_eq!(save_name(None, "Fairfax", 7), "Fairfax Family");
-        assert_eq!(save_name(None, "", 7), "Planet 7");
+        assert_eq!(save_name(None, 7), "Planet 7");
         assert!(name_given(&dir, 100).is_none());
         set_name(&dir, 100, "  The long game\t ").unwrap();
         set_name(&dir, 200, "Trying rivers").unwrap();
         assert_eq!(name_given(&dir, 100).as_deref(), Some("The long game"));
-        assert_eq!(save_name(name_given(&dir, 100).as_deref(), "Fairfax", 7), "The long game");
+        assert_eq!(save_name(name_given(&dir, 100).as_deref(), 7), "The long game");
         // named again, and let go: it has its own name once more, and the other keeps its
         set_name(&dir, 100, "Again").unwrap();
         assert_eq!(names_in(&dir), vec![(200, "Trying rivers".to_string()), (100, "Again".to_string())]);
@@ -1621,14 +1524,6 @@ mod tests {
         // no longer than it may be
         set_name(&dir, 300, &"x".repeat(90)).unwrap();
         assert_eq!(name_given(&dir, 300).map(|n| n.len()), Some(NAME_LONGEST));
-        // a family's crest: one its name gives it until one is chosen, kept beside the names
-        let own = crest_of(None, "Fairfax");
-        assert!(own < crate::icons::CRESTS.len() && crest_of(None, "Fairfax") == own);
-        assert!(crest_given(&dir, 100).is_none());
-        set_crest(&dir, 100, 2).unwrap();
-        set_crest(&dir, 200, 5).unwrap();
-        assert_eq!((crest_given(&dir, 100), crest_given(&dir, 200)), (Some(2), Some(5)));
-        assert_eq!(crest_of(crest_given(&dir, 100), "Fairfax"), 2);
         // and the names stand as they were
         assert_eq!(name_given(&dir, 200).as_deref(), Some("Trying rivers"));
         let _ = std::fs::remove_dir_all(&dir);

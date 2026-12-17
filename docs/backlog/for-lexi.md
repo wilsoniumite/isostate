@@ -92,7 +92,7 @@ She keeps creative control of the look: "I will note I retain creative control."
 
 **The ground, later the same day.** Stella, after seeing rounds 112 and 113: "i dont like ground texture in either of 112 or 113, donana being the clearest case for me, but it's also clear the original won't work for certain interesting new kinds of biomes (Which i assume we have to solve for the planet climate work). I think it's solvable but I'm going to want to weigh in on it." So the ground's repaint waits: a design of the ground for every biome, with Stella, comes first. Please keep new work off the ground's look until that design is on main.
 
-*14 December, later:* the ground lab was shown to Stella and the ground is parked at her word until the planet's climates, trees and crops have settled; [designs/ground-look.md](../designs/ground-look.md) has the pictures, her words and the direction it points to. The ground stays as it is on main, and new work stays off its look until it is taken up.
+*14 December, later:* the ground lab was shown to Stella and the ground is parked at her word until the planet's climates, trees and crops have settled; [designs/ground-look.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/ground-look.md) has the pictures, her words and the direction it points to. The ground stays as it is on main, and new work stays off its look until it is taken up.
 
 ## 9 December 2026
 
@@ -232,7 +232,7 @@ Two things for the next session on the branch:
 
 ### 2. The game part
 
-*Where it stands.* The island runs itself. The player's part was the family game: one family among six, its trade, its children, its seat, works built and land bought, and a ranking in 1900 (`crates/isostate-core/FAMILIES.md`). Stella put it in the back seat on 19 November. The trouble was that a family's choices copy what the simulation's own investors already do, so a family that takes every default ends up about where a careful player does. The sandbox took its place as the way into the game ([designs/sandbox.md](../designs/sandbox.md)). So what the game part should be is open, and it is Lexi's to explore.
+*Where it stands.* The island runs itself. The player's part was the family game: one family among six, its trade, its children, its seat, works built and land bought, and a ranking in 1900 (`crates/isostate-core/FAMILIES.md`). Stella put it in the back seat on 19 November. The trouble was that a family's choices copy what the simulation's own investors already do, so a family that takes every default ends up about where a careful player does. The sandbox took its place as the way into the game ([designs/sandbox.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/sandbox.md)). So what the game part should be is open, and it is Lexi's to explore.
 
 *What Stella has said of it*, oldest first:
 

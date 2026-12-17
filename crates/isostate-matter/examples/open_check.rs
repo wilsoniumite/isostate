@@ -1,6 +1,6 @@
 //! The source check against open data: matter's tables, as they stand, set beside the
 //! snapshots of open data in `data/open/` (fetched by `tools/open_fetch.py`), row by row and
-//! property by property (docs/designs/matter-open-data.md).
+//! property by property (docs/designs/matter-sources.md, "The second check: open data, run by anyone").
 //!
 //!   cargo run --profile work -p isostate-matter --example open_check -- [--out DIR] [--shots DIR]
 //!   cargo test --profile work -p isostate-matter --test open_check -- --nocapture

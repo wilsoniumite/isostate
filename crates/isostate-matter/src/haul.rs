@@ -33,7 +33,7 @@
 //! 0.002 (steel on steel). Going down costs a third of going up for a beast
 //! (holding the load back), nothing for a train. A canal climbs by locks: a
 //! metre of lockage costs as much as 0.079 cells of level canal
-//! (`canals::LIFT_CELLS`), whatever the gravity. Ships do not climb.
+//! (`LIFT_CELLS`), whatever the gravity. Ships do not climb.
 //!
 //! **Gravity.** A beast or an engine is limited by traction: on the level the
 //! load it can draw goes as 1/(c_r g), and a climb takes m g h. So the share of a
@@ -57,7 +57,10 @@ pub const RAIL: f64 = 0.07;
 pub const SEA: f64 = 0.22;
 pub const PORT: f64 = 0.6;
 pub const STATION: f64 = 0.4;
-/// The core's cell, km, and a metre of lockage as cells of level canal (`canals::LIFT_CELLS`).
+/// The core's cell, km, and a metre of lockage as cells of level canal: James
+/// Geddes priced the Black River Canal of New York (1825) at $5,000 a mile of
+/// canal and $150 a foot of lift (Whitford, "History of the Canal System of
+/// the State of New York", 1906, chapter IX), so a metre is 0.0792 cells.
 pub const CELL_KM: f64 = 2.0;
 pub const LIFT_CELLS: f64 = 0.079;
 

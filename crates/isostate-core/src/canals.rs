@@ -44,15 +44,12 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::mat::Mat;
-use crate::observer::annual;
 use crate::params::Params;
 use crate::rng::{Rng, choice_index, choice_p, random};
-use crate::sim::RunResult;
 use crate::state::{Event, Project, State};
 use crate::transport as tr;
-use crate::ways::{self, BuildCost, SERVES_TRUNK, Way, WayBook, Words};
+use crate::ways::{self, BuildCost, Way, WayBook, Words};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -60,12 +57,11 @@ pub struct CanalParams {
     /// Promoters may dig canals.
     pub enabled: bool,
     /// Path cost of a cell of canal (a railway is 0.07, a navigable river or a
-    /// turnpike on lowland 0.3, a made road 0.45). Not read under
-    /// `carting.sourced`, which takes history's (docs/rules/modes.md).
+    /// turnpike on lowland 0.3, a made road 0.45). The carting takes history's
+    /// (docs/rules/modes.md); this is read only for a journey's time on the water.
     pub cost: f64,
     /// The charge for getting a load on to a boat, and again for getting it
-    /// off, in the same units (a quay on the sea is 0.6). Not read under
-    /// `carting.sourced`, as `cost`.
+    /// off, in the same units (a quay on the sea is 0.6). Read as `cost` is.
     pub wharf: f64,
     /// Stone, bricks, timber and clay for a cell of canal (2 km).
     pub stone: f64,
@@ -78,8 +74,6 @@ pub struct CanalParams {
     pub lock_cells: f64,
     /// Wages paid on every shilling of materials: a canal is mostly digging.
     pub wages: f64,
-    /// The navvies are hands taken from the town that supplies the works.
-    pub navvies: bool,
     /// Months a canal takes if the market fills every order.
     pub build_months: f64,
     /// The yearly return on cost a canal must promise, on the carting it saves
@@ -100,38 +94,11 @@ pub struct CanalParams {
     /// spreads, against a town that has one (1 would be the content's rule
     /// for every other invention).
     pub hearsay: f64,
-    /// What a climb costs (docs/rules/canals.md): a metre of lockage is priced
-    /// at what an engineer reckoned it against a mile of canal (`LIFT_CELLS`),
-    /// in the route and in the locks' materials, in place of `lock_cells`, and
-    /// a river's cell is no cheaper than another. Off: the old price.
-    pub climb: bool,
-    /// The canal's water (docs/rules/canals.md, "What a climb costs"): the
-    /// route passes no cell whose pound no stream can feed (`SUMMIT_NEED`).
-    /// A switch of its own, apart from `climb`, because on the gate's areas it
-    /// all but ends the canals.
-    pub water: bool,
 }
 
 impl crate::params::Rule for CanalParams {
     const SWITCH: Option<&'static str> = Some("enabled");
 }
-
-/// climb: cells of level canal (2 km each) that a metre of lockage costs as
-/// much as. James Geddes, surveying for the Black River Canal of New York
-/// under the act of 1825, priced its line "at $5,000 per mile" of canal and its
-/// lockage "at $150 per foot" of lift, in locks of eight feet (Whitford,
-/// "History of the Canal System of the State of New York", 1906, chapter IX,
-/// read 10 December 2026). So a foot of lift is 0.03 of a mile of canal, and a
-/// metre 0.158 km: 0.0792 cells. A lock of 2.44 m (8 ft) is 0.39 km of canal.
-pub const LIFT_CELLS: f64 = 150.0 / 0.3048 / 5000.0 * 1.609344 / 2.0;
-
-/// climb: the mean flow, cubic metres a second, a stream must have to feed a
-/// canal's pound: 50 boats a day (the Rochdale's summit at its peak in 1880:
-/// pcurtis.com, "The Rochdale Canal", read 10 December 2026), each drawing two
-/// lockfuls from the summit (one to rise into it, one to fall out of it on the
-/// far side), a lockful 50,000 gallons, 227 m3 (canaljunction.com, "Canal
-/// Locks and Canal Lifts", read 10 December 2026): 0.26 m3 a second.
-pub const SUMMIT_NEED: f64 = 50.0 * 2.0 * 50_000.0 * 0.004_546_09 / 86_400.0;
 
 impl Default for CanalParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
@@ -147,15 +114,12 @@ impl Default for CanalParams {
             clay: 200.0,
             lock_cells: 80.0,
             wages: 2.0,
-            navvies: true,
             build_months: 36.0,
             hurdle: 0.1,
             discover_coal: 3.0e6,
             discover_stone: 3.0e6,
             know: 0.25,
             hearsay: 0.2,
-            climb: false,
-            water: false,
         }
     }
 }
@@ -276,7 +240,7 @@ fn canal_knows(st: &State, t: usize) -> f64 {
 }
 
 /// The name of the canal's idea in the content under step 4's first stage
-/// (`tree.causes`, docs/rules/causes.md), where the canal is found as every
+/// (`tree.causes`, docs/rules/tree.md), where the canal is found as every
 /// idea is and not by a survey of its own.
 pub const IDEA: &str = "canal";
 
@@ -303,9 +267,9 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
         st.cn.know = vec![0.0; T];
     }
     let act: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
-    // step 4's first stage (docs/rules/causes.md): the canal is an idea of the
-    // content, found by the one chance on its thresholds or brought by sea
-    // (`tech::discovery`, `abroad::landed`), and its year and town are read
+    // step 4's first stage (docs/rules/tree.md): the canal is an idea of the
+    // content, found by the one chance on its thresholds
+    // (`tech::discovery`), and its year and town are read
     // here; the survey below is not made, and its numbers are not read. What
     // a town knows of it still spreads by the canal's own rule, below.
     if st.cn.found.is_none() && C.causes {
@@ -320,7 +284,7 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
     } else if st.cn.found.is_none() {
         let req: Vec<(usize, f64)> = [("coal", P.canals.discover_coal), ("stone", P.canals.discover_stone)]
             .into_iter()
-            // tree (docs/rules/tree.md, "In company with the canals"): with builders
+            // tree (docs/rules/tree.md): with builders
             // the island digs a third of the stone, and the stone asked for is cut to match
             .filter_map(|(name, x)| C.good_index.get(name).map(|&g| (g, (x * crate::tree::canal_clock(C, P, name)).max(1e-9))))
             .collect();
@@ -400,7 +364,7 @@ fn canal_opened(st: &mut State, pr: &Project, when: f64) {
 /// The railways being laid, put on the canal promoters' copy of the cost graph:
 /// a canal is not dug for carting that a line already building will take.
 fn railways_building(st: &State, _P: &Params, g: &mut tr::Graph) {
-    // (roads, docs/probes/dx-roads.md: a road works is not a line being laid)
+    // (a road works, a bridge's or the state's, is not a line being laid)
     let new: Vec<usize> = st.projects.iter().filter(|pr| pr.way != ways::CANAL && pr.way != ways::ROAD).flat_map(|pr| pr.new.iter().copied()).collect();
     if new.is_empty() {
         return;
@@ -431,9 +395,9 @@ pub fn digging(st: &State, P: &Params, g: &mut tr::Graph) {
 }
 
 /// The canal as the promoters of `ways.rs` see it.
-pub fn way(st: &State, C: &Content, P: &Params) -> Way {
+pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
     let K = &P.canals;
-    let build = build_cost(K, &st.world);
+    let build = build_cost(K);
     let mut materials = vec![0.0; C.G];
     let mut rise = vec![0.0; C.G];
     for (name, per_cell, lock) in [("stone", K.stone, true), ("bricks", K.bricks, true), ("timber", K.timber, true), ("clay", K.clay, false)] {
@@ -480,27 +444,12 @@ pub fn way(st: &State, C: &Content, P: &Params) -> Way {
     }
 }
 
-/// What the ground charges a canal. Off: a river's valley is where a canal
+/// What the ground charges a canal: a river's valley is where a canal
 /// wants to be (a river's cell 0.3 cheaper), height is locks (`lock_cells`
 /// cells of cut for each unit of height, 1,500 m), and mountains are priced
 /// like the sea: no canal crosses them.
-///
-/// With `climb` a metre of lockage costs `LIFT_CELLS` cells of cut, read from
-/// an engineer's estimate. The river's 0.3 goes: what it stood for, level
-/// ground with water in it, is now the locks' price and (with `water`) the
-/// water's rule. With `water`, under either price, the route passes no cell a
-/// stream cannot feed (`SUMMIT_NEED`). Hills' 2 stays,
-/// for the cuttings and banks a level cut needs in ground sloping more than 1
-/// in 20 (the land names hills by the ground inside a cell, which the cells'
-/// mean heights do not see), and so does the mountains' refusal: the land
-/// names mountains by a relief over 260 m or a slope over 1 in 5 inside the
-/// cell, ground no canal was cut through, whatever its height.
-pub fn build_cost(K: &CanalParams, world: &crate::world::World) -> BuildCost {
-    let fed = if K.water { SUMMIT_NEED } else { 0.0 };
-    if !K.climb {
-        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, fed };
-    }
-    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, fed }
+pub fn build_cost(K: &CanalParams) -> BuildCost {
+    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15 }
 }
 
 /// The canals open so far, put on a cost graph that `transport::build_graph`
@@ -558,7 +507,7 @@ pub fn progress(st: &mut State, C: &Content, P: &Params, year_float: f64, events
 /// fall by half. The navvies move `NAVVY_ADJUST` of the way to what the bill
 /// pays for; over the life of a canal that comes to the same hands.
 pub fn take_navvies(st: &mut State, P: &Params, supply: &mut [f64]) {
-    if !P.canals.enabled || !P.canals.navvies {
+    if !P.canals.enabled {
         return;
     }
     if !st.projects.iter().any(|pr| pr.way == ways::CANAL) && st.cn.navvies.iter().all(|&n| n <= 0.0) {
@@ -868,225 +817,3 @@ pub fn links_out(st: &State) -> Vec<LinkOut> {
     out
 }
 
-/// Facts for the sweep's table, under "Canals". All of them have no value in a
-/// run with the mechanism off, the two that any run can answer aside.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, rec, P) = (&r.state, &r.content, &r.rec, &r.params);
-    let y0 = C.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    let series = |name: &str| st.series.index.get(name).map_or(&[][..], |&k| &st.series.data[k][..]);
-    let at = |name: &str, y: i64| annual(series(name), y0, y);
-    let mut out: Vec<(String, Kind, f64)> = Vec::new();
-    let on = P.canals.enabled;
-    let book = &st.cn.book;
-
-    // ---- any run: the spread of coal's price between towns, and coal's share of
-    // the households' warmth and of the works' heat
-    let (T, G) = (rec.T, C.G);
-    if let Some(&coal) = C.good_index.get("coal") {
-        for y in [1780, 1800, 1820, 1850].into_iter().filter(|&y| y >= y0 && y <= y1) {
-            let k = (y - y0) as usize;
-            let p: Vec<f64> = (0..T).filter(|&t| rec.town_active[k * T + t] > 0).map(|t| rec.town_price[(k * T + t) * G + coal] as f64).collect();
-            let mean = p.iter().sum::<f64>() / p.len().max(1) as f64;
-            let var = p.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / p.len().max(1) as f64;
-            out.push((format!("coal_price_spread_{y}"), Kind::Real, if mean > 0.0 { var.sqrt() / mean } else { f64::NAN }));
-        }
-        for y in [1780, 1800, 1820, 1850].into_iter().filter(|&y| y >= y0 && y <= y1) {
-            for (fact, name) in [("coal_share_of_warmth", "share_warmth_coal"), ("coal_share_of_heat", "share_heat_coal")] {
-                if st.series.index.contains_key(name) {
-                    out.push((format!("{fact}_{y}"), Kind::Share, at(name, y)));
-                }
-            }
-        }
-    }
-
-    // the rest is the canals' own: no rows of dashes in a table without them
-    if !on {
-        return out;
-    }
-
-    // ---- the network
-    let km_at = |y: i64| book.years.iter().find(|n| n.year == y).map_or(f64::NAN, |n| n.km);
-    let first = book.lines.iter().map(|l| l.opened).fold(f64::NAN, f64::min);
-    out.push(("canal_first_year".into(), Kind::Year, first.floor()));
-    let begun = book.lines.iter().map(|l| l.start as f64).fold(f64::NAN, f64::min);
-    out.push(("canal_first_begun".into(), Kind::Year, begun));
-    // (the last year once, where it is also one of the tens)
-    for y in (1760..=1890).step_by(10).chain([y1].into_iter().filter(|&y| y > 1890 || y % 10 != 0)).filter(|&y| y >= y0 && y <= y1) {
-        out.push((format!("canal_km_{y}"), Kind::Count, km_at(y)));
-    }
-    // the last year a canal was promoted that was dug, and whether the first
-    // canal was open before the first railway
-    let last = book.lines.iter().map(|l| l.start as f64).fold(f64::NAN, f64::max);
-    out.push(("canal_last_begun".into(), Kind::Year, last));
-    let rail_first = series("rail_km").iter().position(|&v| v > 0.0).map(|t| y0 as f64 + (t / 12) as f64);
-    let before = match rail_first {
-        Some(rf) => (first < rf) as u8 as f64,
-        None => first.is_finite() as u8 as f64,
-    };
-    out.push(("canal_before_railway".into(), Kind::Share, before));
-    out.push(("canal_years_before_railway".into(), Kind::Real, rail_first.map_or(f64::NAN, |rf| rf - first.floor())));
-
-    // ---- what they carry: million weight-km a year, and the shares of it
-    let km_per_cell = 2.0;
-    let decade = |y: i64| -> Option<CanalYear> {
-        // the mean of the ten years ending in y
-        let ys: Vec<&CanalYear> = st.cn.years.iter().filter(|c| c.year > y - 10 && c.year <= y).collect();
-        if ys.is_empty() {
-            return None;
-        }
-        let n = ys.len() as f64;
-        let mut m = CanalYear { year: y, trade: vec![0.0; G], land: vec![0.0; C.NS], ..CanalYear::default() };
-        for c in &ys {
-            m.boarded += c.boarded / n;
-            m.ton_cells += c.ton_cells / n;
-            m.works += c.works / n;
-            m.navvies += c.navvies / n;
-            for (a, b) in m.trade.iter_mut().zip(&c.trade) {
-                *a += b / n;
-            }
-            for (a, b) in m.land.iter_mut().zip(&c.land) {
-                *a += b / n;
-            }
-        }
-        m.busy_cells = ys.last().map_or(0, |c| c.busy_cells);
-        m.cells = ys.last().map_or(0, |c| c.cells);
-        Some(m)
-    };
-    let sector_of = |name: &str| C.sector_name.iter().position(|n| n == name);
-    for y in [1780, 1800, 1820, 1840, 1860, 1880, y1].into_iter().filter(|&y| y >= y0 && y <= y1) {
-        let d = decade(y);
-        let v = |f: &dyn Fn(&CanalYear) -> f64| d.as_ref().map_or(f64::NAN, f);
-        out.push((format!("canal_mton_km_{y}"), Kind::Real, v(&|d| d.ton_cells * km_per_cell / 1e6)));
-        // the mean haul by boat
-        out.push((format!("canal_haul_km_{y}"), Kind::Real, v(&|d| if d.boarded > 0.0 { d.ton_cells * km_per_cell / d.boarded } else { f64::NAN })));
-        out.push((format!("canal_cells_in_use_{y}"), Kind::Share, v(&|d| if d.cells > 0 { d.busy_cells as f64 / d.cells as f64 } else { f64::NAN })));
-    }
-    // of everything the parts add up to (trade by good, land by sector, works),
-    // the shares that are coal, stone, grain and so on: 1800, 1840 and the end
-    for y in [1800, 1840, y1].into_iter().filter(|&y| y >= y0 && y <= y1) {
-        let d = decade(y);
-        let share = |f: &dyn Fn(&CanalYear) -> f64| match &d {
-            Some(d) => {
-                let all = d.trade.iter().sum::<f64>() + d.land.iter().sum::<f64>() + d.works;
-                if all > 0.0 { f(d) / all } else { f64::NAN }
-            }
-            None => f64::NAN,
-        };
-        let good = |d: &CanalYear, good: &str, sector: &str| {
-            C.good_index.get(good).map_or(0.0, |&g| d.trade[g]) + sector_of(sector).map_or(0.0, |s| d.land[s])
-        };
-        out.push((format!("canal_carries_coal_{y}"), Kind::Share, share(&|d| good(d, "coal", "coalmine"))));
-        out.push((format!("canal_carries_stone_clay_{y}"), Kind::Share, share(&|d| good(d, "stone", "quarry") + good(d, "clay", "claypit"))));
-        out.push((format!("canal_carries_grain_{y}"), Kind::Share, share(&|d| good(d, "grain", "farm"))));
-        out.push((format!("canal_carries_timber_{y}"), Kind::Share, share(&|d| good(d, "timber", "forestry"))));
-        out.push((format!("canal_carries_iron_ore_{y}"), Kind::Share, share(&|d| good(d, "iron_ore", "ironmine") + C.good_index.get("iron").map_or(0.0, |&g| d.trade[g]))));
-        out.push((format!("canal_carries_works_goods_{y}"), Kind::Share, share(&|d| d.works)));
-    }
-    // the year the boats carried most, and what they carry at the end against it
-    let peak = st.cn.years.iter().fold(None::<&CanalYear>, |best, c| if best.is_none_or(|b| c.ton_cells > b.ton_cells) { Some(c) } else { best });
-    out.push(("canal_traffic_peak_year".into(), Kind::Year, peak.filter(|p| p.ton_cells > 0.0).map_or(f64::NAN, |p| p.year as f64)));
-    let last_year = st.cn.years.last();
-    out.push((
-        "canal_traffic_end_vs_peak".into(),
-        Kind::Ratio,
-        match (peak, last_year) {
-            (Some(p), Some(l)) if p.ton_cells > 0.0 => l.ton_cells / p.ton_cells,
-            _ => f64::NAN,
-        },
-    ));
-
-    // ---- where works stand: of all the works, each counted by its size against
-    // the usual size of its kind, the share within a cell and a half of where the
-    // canals are at the end, before there were any and after; and the share of
-    // the land that is
-    let (H, W) = (st.world.H, st.world.W);
-    let near_years: Vec<i64> = [1760, 1800, 1830, y1].into_iter().filter(|&y| y >= y0 && y <= y1).collect();
-    if st.canal.iter().any(|&c| c > 0) {
-        let off: Vec<bool> = st.canal.iter().map(|&c| c == 0).collect();
-        let d = crate::ndimage::distance_transform_edt(&off, H, W);
-        for &y in &near_years {
-            let (mut near, mut all) = (0.0, 0.0);
-            if let Some((alive, K)) = rec.firm_K.get((y - y0) as usize) {
-                for (&f, &k) in alive.iter().zip(K) {
-                    let size = k as f64 / C.m_K0[st.f_method[f]];
-                    all += size;
-                    if d[st.f_cell[f]] < 1.5 {
-                        near += size;
-                    }
-                }
-            }
-            out.push((format!("canal_works_near_{y}"), Kind::Share, if all > 0.0 { near / all } else { f64::NAN }));
-        }
-        let land = (0..st.N).filter(|&c| st.world.land[c]).count() as f64;
-        let land_near = (0..st.N).filter(|&c| st.world.land[c] && d[c] < 1.5).count() as f64;
-        out.push(("canal_land_near".into(), Kind::Share, land_near / land.max(1.0)));
-        // and the share of canal cells that have track on them or beside them
-        let railed: Vec<bool> = st.rail.iter().map(|&x| x == 0).collect();
-        if st.rail.iter().any(|&x| x > 0) {
-            let dr = crate::ndimage::distance_transform_edt(&railed, H, W);
-            let n = st.canal.iter().filter(|&&c| c > 0).count() as f64;
-            let beside = (0..st.N).filter(|&c| st.canal[c] > 0 && dr[c] < 1.5).count() as f64;
-            out.push((format!("canal_km_beside_track_{y1}"), Kind::Share, beside / n.max(1.0)));
-        } else {
-            out.push((format!("canal_km_beside_track_{y1}"), Kind::Share, f64::NAN));
-        }
-    } else {
-        for &y in &near_years {
-            out.push((format!("canal_works_near_{y}"), Kind::Share, f64::NAN));
-        }
-        out.push(("canal_land_near".into(), Kind::Share, f64::NAN));
-        out.push((format!("canal_km_beside_track_{y1}"), Kind::Share, f64::NAN));
-    }
-
-    // ---- from the promoters' book
-    // (a junction cut between two canals side by side is in the book as a trunk
-    // with no new cell: it is counted by itself and not among the canals)
-    let junction = |l: &ways::Line| l.serves == SERVES_TRUNK && l.new_cells == 0;
-    // what the lines serve: the trunk, the works, and each kind of land by its sector's card
-    let lines_where = |f: &dyn Fn(&ways::Line) -> bool| book.lines.iter().filter(|l| !junction(l) && f(l)).count() as f64;
-    let to_land = |f: &dyn Fn(usize) -> bool| lines_where(&|l| ways::serves_sector(&st.uses, l.serves).is_some_and(f));
-    out.push(("canal_lines_trunk".into(), Kind::Count, lines_where(&|l| l.serves == SERVES_TRUNK)));
-    out.push(("canal_junctions_cut".into(), Kind::Count, book.lines.iter().filter(|l| junction(l)).count() as f64));
-    out.push(("canal_lines_to_collieries".into(), Kind::Count, to_land(&|s| ways::colliery(C, s))));
-    out.push(("canal_lines_to_quarries".into(), Kind::Count, to_land(&|s| C.quarried(s))));
-    out.push(("canal_lines_to_iron_mines".into(), Kind::Count, to_land(&|s| C.sector_mine[s] && !ways::colliery(C, s))));
-    out.push(("canal_lines_to_farms".into(), Kind::Count, to_land(&|s| C.tilled(s) || C.grazed(s))));
-    out.push(("canal_lines_to_woods".into(), Kind::Count, to_land(&|s| C.wooded(s))));
-    out.push(("canal_lines_to_works".into(), Kind::Count, lines_where(&|l| l.serves == st.uses.industry)));
-    let cost_share: f64 = book
-        .lines
-        .iter()
-        .map(|l| {
-            let gdp = 12.0 * at("gdp_nom", (l.opened.floor() as i64).clamp(y0, y1));
-            if gdp > 0.0 { l.spent / gdp } else { 0.0 }
-        })
-        .sum();
-    out.push(("canal_cost_in_years_of_output".into(), Kind::Real, cost_share));
-    let (spent, expected): (f64, f64) = book.lines.iter().fold((0.0, 0.0), |(s, e), l| (s + l.spent, e + l.cost));
-    out.push(("canal_spent_over_expected".into(), Kind::Ratio, if expected > 0.0 { spent / expected } else { f64::NAN }));
-    let slowest = book.lines.iter().map(|l| l.opened - l.start as f64).fold(f64::NAN, f64::max);
-    out.push(("canal_slowest_years".into(), Kind::Real, slowest));
-    let most = book.years.iter().map(|n| n.building).max().unwrap_or(0);
-    out.push(("canal_most_digging".into(), Kind::Count, most as f64));
-    let most_navvies = st.cn.years.iter().map(|c| c.navvies).fold(f64::NAN, f64::max);
-    out.push(("canal_most_navvies".into(), Kind::Count, most_navvies));
-    // fares over the capital laid out, the capital at that year's prices
-    for y in [1800, 1830, y1].into_iter().filter(|&y| y >= y0 && y <= y1) {
-        let v = match book.years.iter().find(|n| n.year == y) {
-            Some(n) => {
-                let cpi_y = at("cpi", y);
-                let capital: f64 = book
-                    .lines
-                    .iter()
-                    .filter(|l| l.opened < (y + 1) as f64)
-                    .map(|l| l.spent * cpi_y / at("cpi", (l.opened.floor() as i64).clamp(y0, y1)))
-                    .sum();
-                if capital > 0.0 { n.fares / capital } else { f64::NAN }
-            }
-            None => f64::NAN,
-        };
-        out.push((format!("canal_fares_over_capital_{y}"), Kind::Real, v));
-    }
-    out
-}

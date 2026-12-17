@@ -12,9 +12,10 @@
 //!   first years, in every year so far), goes back to grass after
 //!   `WORN_WINDOW` years in which it never did, and a trunk road's or a
 //!   bypass's link stands while `road_segments`' rule joins it. A link once
-//!   drawn stays drawn, as a quiet road, while its road stays made
-//!   (`CourseParams::made_stays`): the railway takes the carting, not the
-//!   road. The weight is
+//!   drawn stays drawn, as a quiet road, while its road stays made (both
+//!   its cells level 2 or 3), until the economy unmakes it: the railway takes
+//!   the carting, not the road. Only what is drawn moves: the courses are
+//!   found, and the squares worn, by the carts' rule alone. The weight is
 //!   read as the record's byte keeps it (`traffic::goods_byte`), so that the
 //!   two agree to the link.
 //! - **A cell's place.** The ways through a cell pass at one place, chosen the
@@ -60,23 +61,6 @@ pub struct CourseParams {
     /// The simulation keeps which ways the carts wore, each cell's place and
     /// each way's course, and the squares face them.
     pub enabled: bool,
-    /// The squares a way is found over take the sea from the land's nodes: a
-    /// square is standing water where the node nearest it is under the sea,
-    /// which is where the picture draws the shore (halfway from a node of the
-    /// sea to one of the land), as a lake's squares always were. Off, a
-    /// square is the sea's only where the smooth surface through the nodes
-    /// is under it, which beside a steep coast is a strip far narrower than
-    /// the sea drawn, and a way is laid across a bay as over low ground
-    /// (docs/rules/courses.md, "The sea's squares"). Read on a piece of a
-    /// globe only: the island maker's land is frozen.
-    pub nodes_sea: bool,
-    /// A made road stays drawn: a link once drawn is drawn, as a quiet road,
-    /// while both its cells stay made road (level 2 or 3), though the carts
-    /// no longer wear it, until the economy unmakes it. Off, it goes back to
-    /// grass after the years of wear it lost (`WORN_WINDOW`). Only what is
-    /// drawn moves: the courses are found, and the squares worn, by the
-    /// carts' rule alone (docs/rules/courses.md, "A made road stays drawn").
-    pub made_stays: bool,
 }
 
 impl crate::params::Rule for CourseParams {}
@@ -84,14 +68,14 @@ impl crate::params::Rule for CourseParams {}
 impl Default for CourseParams {
     /// Off: what the port runs with.
     fn default() -> CourseParams {
-        CourseParams { enabled: false, nodes_sea: false, made_stays: false }
+        CourseParams { enabled: false }
     }
 }
 
 impl CourseParams {
     /// The game's courses.
     pub fn game() -> CourseParams {
-        CourseParams { enabled: true, nodes_sea: true, made_stays: true }
+        CourseParams { enabled: true }
     }
 }
 
@@ -257,8 +241,8 @@ pub struct CourseBook {
     heavy: Vec<u32>,
     /// By link: worn now.
     pub worn: Vec<bool>,
-    /// By link: drawn this year (worn, or a state's road `road_segments` joins; with
-    /// `CourseParams::made_stays`, or drawn last year and still made road).
+    /// By link: drawn this year (worn, or a state's road `road_segments` joins,
+    /// or drawn last year and still made road).
     pub drawn: Vec<bool>,
     /// By link: the year it was first drawn, 0 never.
     pub first: Vec<i16>,
@@ -274,8 +258,10 @@ pub struct CourseBook {
     pub near: Vec<Vec<[f32; 4]>>,
     /// By cell: the ground, read the first time a way needs it.
     patches: Vec<Option<Box<Patch>>>,
-    /// The squares take the sea from the land's nodes (`CourseParams::nodes_sea`,
-    /// on a piece of a globe): set as the book is started, before any ground is read.
+    /// The squares take the sea from the land's nodes (on a piece of a globe: a
+    /// square is standing water where the node nearest it is under the sea, which
+    /// is where the picture draws the shore; the island maker's land is frozen):
+    /// set as the book is started, before any ground is read.
     pub(crate) nodes_sea: bool,
     /// By cell: the river lengths within reach of it, with their half widths, in cells.
     rivers: Vec<Vec<[f32; 5]>>,
@@ -408,7 +394,7 @@ fn start_book(st: &mut State, P: &Params) {
         placed: vec![0; N],
         near: vec![Vec::new(); N],
         patches: vec![None; N],
-        nodes_sea: P.courses.nodes_sea && P.land.globe.enabled,
+        nodes_sea: P.land.globe.enabled,
         rivers,
         told_drawn: vec![false; N * 4],
         ..CourseBook::default()
@@ -483,7 +469,7 @@ fn patch(st: &State, rivers: &[[f32; 5]], c: usize) -> Patch {
         let (x, y) = (cx + ((k % FINE) as f32 + 0.5) / FINE as f32, cy + ((k / FINE) as f32 + 0.5) / FINE as f32);
         let m = crossings::metres_at(&l, x, y);
         let n = crossings::node_at(&l, x, y);
-        // (the sea's squares by the nodes, `CourseParams::nodes_sea`: the node nearest is under the sea)
+        // (the sea's squares by the nodes: the node nearest is under the sea)
         let sea = st.wc.nodes_sea && lf.height[n] <= 0.0;
         p.ground[k] = if m <= 0.0 || sea || l.lake(n) > 0 {
             WATER_SQ
@@ -628,7 +614,7 @@ pub(crate) fn road_card(st: &State, bx: &LandBox, kind: u8, lift: u8, weight: f3
         }
         let bp = &st.wc.prices;
         let k = kind as usize;
-        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY, end: 0.0 });
+        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY });
     }
     card
 }
@@ -810,14 +796,23 @@ fn joined(st: &State, c: usize, s: usize) -> bool {
     !(dx != 0 && dy != 0 && (made(x + dx, y) || made(x, y + dy)))
 }
 
+/// Stone to make a cell of road into a turnpike, on lowland; the wages paid on
+/// every shilling of it (road making is mostly labour); and what a turnpike's
+/// builders want a year on what it costs. They were the settings
+/// `roads.turnpike_stone`, `roads.wages` and `roads.hurdle` of the paid roads,
+/// a probe deleted on 17 December 2026, and are kept at the numbers they had.
+pub const TURNPIKE_STONE: f64 = 110.0;
+pub const TURNPIKE_WAGES: f64 = 2.0;
+pub const TURNPIKE_HURDLE: f64 = 0.05;
+
 /// The builder's way's prices for the year (`BuildPrices`), in hand-months
-/// a km: a trunk road's surface its `highways::SURFACE`, a turnpike's the
-/// roads' `turnpike_stone` a cell with its wages (`roads.wages`) at the
+/// a km: a trunk road's surface its `highways::SURFACE`, a turnpike's
+/// `TURNPIKE_STONE` a cell with its wages (`TURNPIKE_WAGES`) at the
 /// island's price of stone; and each kind's haul for a unit of weight
 /// carried a year, the island's carting price for a unit of path
 /// (`longrun::freight`) times the kind's units of path a cell (a turnpike's
 /// `lorry::road_mult`, a trunk road's `highways::trunk_mult`), over its
-/// hurdle (`roads.hurdle`, `highways::HURDLE`). Money is turned to hand-months
+/// hurdle (`TURNPIKE_HURDLE`, `highways::HURDLE`). Money is turned to hand-months
 /// at the island's wage (`carriage::island_wage`).
 fn ways_year(st: &mut State, C: &Content, P: &Params) {
     let wage = crate::carriage::island_wage(st);
@@ -836,9 +831,9 @@ fn ways_year(st: &mut State, C: &Content, P: &Params) {
     let tm = crate::highways::trunk_mult(&mult, crate::highways::motor_share(st));
     let km = CELL_M as f64 / 1000.0;
     let mut bp = BuildPrices::default();
-    bp.surface[TURNPIKE as usize] = (P.roads.turnpike_stone * stone * (1.0 + P.roads.wages) / wage / km) as f32;
+    bp.surface[TURNPIKE as usize] = (TURNPIKE_STONE * stone * (1.0 + TURNPIKE_WAGES) / wage / km) as f32;
     bp.surface[TRUNK as usize] = crate::highways::SURFACE as f32;
-    bp.haul[TURNPIKE as usize] = (freight * mult[3] / P.roads.hurdle / wage / km) as f32;
+    bp.haul[TURNPIKE as usize] = (freight * mult[3] / TURNPIKE_HURDLE / wage / km) as f32;
     bp.haul[TRUNK as usize] = (freight * tm / crate::highways::HURDLE / wage / km) as f32;
     st.wc.prices = bp;
 }
@@ -896,11 +891,11 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
                 let on = |v: &[i32], x: usize| v.get(x).is_some_and(|&t| t != crate::highways::NOT);
                 (on(&st.hw.trunk, c) && on(&st.hw.trunk, m)) || (on(&st.hw.bypass, c) && on(&st.hw.bypass, m))
             };
-            // drawn by the carts' rule; and with `made_stays`, a link drawn last year stays drawn
+            // drawn by the carts' rule; and a link drawn last year stays drawn
             // while its road stays made, as a quiet road. Only the first finds courses, so the
             // courses and the worn squares are the carts' alone
             let worn = lv >= 2 && ((state && joined(st, c, s)) || st.wc.worn[l]);
-            st.wc.drawn[l] = worn || (P.courses.made_stays && lv >= 2 && st.wc.drawn[l]);
+            st.wc.drawn[l] = worn || (lv >= 2 && st.wc.drawn[l]);
             if worn {
                 if st.wc.first[l] == 0 {
                     st.wc.first[l] = year.clamp(i16::MIN as i64, i16::MAX as i64) as i16;
@@ -1498,39 +1493,6 @@ pub fn decode_year(bytes: &[u8]) -> Result<WaysYear, String> {
 }
 
 // ---------------------------------------------------------------- measures
-
-/// The share of the drawn courses' length within `deg` degrees of the eight
-/// directions of the map (the measure of the lattice the roads' pieces used).
-pub fn share_on_eight(st: &State, deg: f32) -> (f64, f64) {
-    let b = &st.wc;
-    let (mut on, mut all) = (0.0f64, 0.0f64);
-    for (&l, c) in &b.courses {
-        if !b.drawn[l as usize] {
-            continue;
-        }
-        for pair in c.pts.windows(2) {
-            let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
-            let len = m::hypotf(q.0 - p.0, q.1 - p.1) as f64;
-            if len < 1e-6 {
-                continue;
-            }
-            let a = m::atan2f(q.1 - p.1, q.0 - p.0).to_degrees().rem_euclid(45.0);
-            if a.min(45.0 - a) <= deg {
-                on += len;
-            }
-            all += len;
-        }
-    }
-    (on, all)
-}
-
-/// Distance in squares (125 m) from a spot in cells to the nearest kept
-/// course about its cell, if any comes within half a cell of it.
-pub fn to_course(st: &State, x: f32, y: f32) -> Option<f32> {
-    let w = st.world.W;
-    let c = (y.floor().max(0.0) as usize).min(st.world.H - 1) * w + (x.floor().max(0.0) as usize).min(w - 1);
-    st.wc.near.get(c)?.iter().map(|s| seg_dist(x, y, s) * FINE as f32).reduce(f32::min)
-}
 
 /// What the probe of the true line counts over the courses drawn in a year
 /// (`probe`; docs/rules/courses.md, "The true line").

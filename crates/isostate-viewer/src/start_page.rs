@@ -1,12 +1,10 @@
-//! The start page (her note of 26 November 2026: "it needs a start page, to
-//! go alongside what you usually use command like arguments for"). A start
-//! with nothing on the command line opens a page of choices: the saved games
-//! to go on with, a new island, and a few more things folded away. Every
-//! choice on it is an argument. The page turns them into a command line,
-//! shows that line at its foot, and runs exactly it: it starts the program
-//! again with those arguments and closes, as New game on the opening card
-//! does (`saves::new_game_args`). So the page cannot make a game the
-//! arguments could not, and the arguments' own path is not touched.
+//! The main menu. Start game and Generate planet share a single setup
+//! screen. Continue takes the newest compatible save. Load game lists
+//! every save, including any this version cannot open.
+//!
+//! The menu starts the same program with the selected arguments and
+//! closes. Only a new game gets the chosen start and planet. Loading
+//! uses the save's own rules, with the player's display settings.
 //!
 //! Why a small program of its own and not the game's first state: the game
 //! makes its island, its ground and its slots in `main` before its App is
@@ -44,12 +42,12 @@ use isostate_core::globeland::Knob;
 use isostate_core::island::{default_of, range_of, Island, Part, SETTINGS};
 
 use crate::island_map::{self, MapAsk};
-use crate::saves::{self, Listed, Place};
+use crate::saves::{self, Listed};
 use crate::ui::{self, BTN, INK, MUTED, RULE};
 use crate::UiFont;
 
-// the planet's own view opened in the page's window (On the globe)
 mod globe;
+mod menu;
 
 // ------------------------------------------------------------------ when it shows
 
@@ -64,27 +62,16 @@ pub enum Mode {
     Picture(PictureAsk),
 }
 
-/// `--page-shot PATH[,more][,family][,begin]`: a picture of the page, with More
-/// open, with the family game chosen, and then Begin pressed, the game it
-/// starts taking a picture of its opening view beside the page's
-/// (`PATH` with `-island` before its extension).
+/// A picture of the menu or one of its screens. With `begin` the game it starts takes a second picture.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct PictureAsk {
     pub path: String,
-    pub more: bool,
-    pub family: bool,
+    screen: Screen,
     pub begin: bool,
     /// a name whose tooltip is opened and locked for the picture (`tip:Land`)
     pub tip: Option<String>,
-    /// the card that asks which planet when Begin is pressed with none chosen (`which`; Lexi 143)
-    pub which: bool,
     /// the start chosen, by the core's word (`start:landfall`)
     pub start: Option<String>,
-    /// Landfall's settlers and ideas by sea chosen off (`settlers:off`, `ideas-by-sea:off`)
-    pub no_settlers: bool,
-    pub no_ideas: bool,
-    /// the experimental rules chosen (`experimental`)
-    pub experimental: bool,
     /// the island's settings unfolded (`island`), and each one chosen
     /// (`island:rain=450`, once a setting), the picture waiting for the whole
     /// island's map
@@ -149,14 +136,12 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                 let mut pic = PictureAsk { path: parts.next().unwrap_or_default().to_string(), ..default() };
                 for w in parts {
                     match w.trim() {
-                        "more" => pic.more = true,
-                        "family" => pic.family = true,
+                        "settings" | "more" => pic.screen = Screen::Settings,
+                        "load" => pic.screen = Screen::Load,
+                        "credits" => pic.screen = Screen::Credits,
                         "begin" => pic.begin = true,
-                        "which" => pic.which = true,
-                        "settlers:off" => pic.no_settlers = true,
-                        "ideas-by-sea:off" => pic.no_ideas = true,
-                        "experimental" => pic.experimental = true,
-                        "island" => pic.island = true,
+                        "new" => pic.screen = Screen::NewGame,
+                        "planet" | "island" => pic.island = true,
                         "time" => pic.time = true,
                         "still" => pic.still = true,
                         "slow" => pic.slow = true,
@@ -185,7 +170,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, which, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -260,39 +245,20 @@ pub const SEASONS: [(&str, Option<f32>); 5] = [("Clock", None), ("Spring", Some(
 /// How many times taller the hills may be drawn, as `--relief` takes it (`newland::relief`); the
 /// first is the game's own.
 pub const RELIEFS: [(&str, f32); 4] = [("1×", 1.0), ("1.5×", 1.5), ("2×", 2.0), ("3×", 3.0)];
-/// The island a game is on when nobody says (`--seed`), and its families.
+/// The island a game is on when nobody says (`--seed`).
 pub const SEED: u64 = 7;
-pub const FAMILIES: usize = 6;
 pub const SIZE: (u32, u32) = (1600, 1000);
 /// Typing a planet number, stepping it and reading it back all take the same range.
 pub const MOST_SEED: u64 = u32::MAX as u64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Sandbox,
-    Family,
-}
-
 /// Every choice on the page, as the command line has it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choices {
-    pub kind: Kind,
     /// which of `starts()`
     pub start: usize,
     pub seed: u64,
-    pub families: usize,
     pub to: i64,
     pub advance: usize,
-    pub old_land: bool,
-    /// Landfall's settlers by ship and ideas by sea (docs/rules/landfall.md,
-    /// "The start's switches"): on as the start has them, offered under
-    /// Landfall alone, and said on the command line only when off
-    pub settlers: bool,
-    pub ideas: bool,
-    /// the experimental rules (docs/designs/experimental.md): the newest
-    /// systems, not yet the game's; off as the page comes, said on the
-    /// command line only when on
-    pub experimental: bool,
     /// which of `SEASONS`
     pub season: usize,
     /// which of `RELIEFS`
@@ -308,7 +274,7 @@ pub struct Choices {
 
 impl Default for Choices {
     fn default() -> Self {
-        Choices { kind: Kind::Sandbox, start: 0, seed: SEED, families: FAMILIES, to: isostate_core::save::LATEST_YEAR, advance: 0, old_land: false, settlers: true, ideas: true, experimental: false, season: 0, relief: 0, size: SIZE, view: None, island: Island::default() }
+        Choices { start: 0, seed: SEED, to: isostate_core::save::LATEST_YEAR, advance: 0, season: 0, relief: 0, size: SIZE, view: None, island: Island::default() }
     }
 }
 
@@ -358,7 +324,7 @@ pub fn setting_words(i: usize, v: f64) -> String {
 pub const GROUPS: [(Part, &str); 3] = [(Part::Land, "Land"), (Part::Riches, "Riches"), (Part::People, "People")];
 
 /// One of the globe's knobs as the page offers it when the land is a piece of
-/// a globe (docs/rules/land.md, "Stage 5b: a piece of a globe"): its key, the
+/// a globe (docs/rules/land.md): its key, the
 /// group it is laid in, and the values its steps go through, each inside the
 /// knob's range (a test says so). They stand in the place of the island's
 /// hills, rain, meanders and lakes, which do nothing on the globe; the globe's
@@ -449,12 +415,6 @@ pub fn knob_words(k: usize, v: f64) -> String {
     }
 }
 
-/// The World row's chip that is lit: 0, a piece of a globe, which the land is
-/// as it comes (stage 5c2), or 1, the island maker's island (`globe=0`).
-fn world_chip(island: &Island) -> usize {
-    !island.on_globe() as usize
-}
-
 /// Whether the island's setting `i` stands aside on a piece of a globe: the
 /// land's, which the planet makes, and the coal, which the globe's coal is.
 fn globe_hides(i: usize) -> bool {
@@ -464,16 +424,10 @@ fn globe_hides(i: usize) -> bool {
 /// One choice, as a row of the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Field {
-    Kind,
     Start,
-    Abroad,
-    /// the game's rules or the experimental rules (docs/designs/experimental.md)
-    Rules,
     Seed,
-    Families,
     To,
     Advance,
-    Land,
     Season,
     Size,
     View,
@@ -481,8 +435,6 @@ pub enum Field {
     Relief,
     /// one of the island's settings, by its place in `SETTINGS`
     Isle(usize),
-    /// the land an island of its own or a piece of a globe
-    Ground,
     /// one of the globe's knobs, by its place in `GLOBE_ON_PAGE`
     Knob(usize),
     /// the rivers as the core meanders them or as the planet ran them (`Island::true_rivers`)
@@ -490,19 +442,13 @@ pub enum Field {
 }
 
 impl Field {
-    /// The new island's rows, and More's. Abroad shows under Landfall alone (`shown`).
-    pub const NEW: [Field; 8] = [Field::Kind, Field::Start, Field::Abroad, Field::Rules, Field::Seed, Field::Families, Field::To, Field::Advance];
-    pub const MORE: [Field; 5] = [Field::Land, Field::Season, Field::Relief, Field::Size, Field::View];
+    pub const NEW: [Field; 4] = [Field::Start, Field::Seed, Field::To, Field::Advance];
+    pub const DISPLAY: [Field; 4] = [Field::Season, Field::Relief, Field::Size, Field::View];
 
-    /// The island's settings' rows, in the order of their groups: the land's
-    /// head is the choice of an island or a piece of a globe, and each group
-    /// holds the globe's knobs and the island's settings (`shown` says which).
+    /// Planet controls, in the order of their groups.
     pub fn island() -> Vec<Field> {
         let mut v = Vec::new();
         for (part, _) in GROUPS {
-            if part == Part::Land {
-                v.push(Field::Ground);
-            }
             v.extend((0..GLOBE_ON_PAGE.len()).filter(|&k| GLOBE_ON_PAGE[k].part == part).map(Field::Knob));
             if part == Part::Land {
                 v.push(Field::Rivers);
@@ -515,7 +461,7 @@ impl Field {
     /// The group of the island's settings it is laid in, if it is one of them.
     pub fn part(self) -> Option<Part> {
         match self {
-            Field::Ground | Field::Rivers => Some(Part::Land),
+            Field::Rivers => Some(Part::Land),
             Field::Knob(k) => Some(GLOBE_ON_PAGE[k].part),
             Field::Isle(i) => Some(SETTINGS[i].part),
             _ => None,
@@ -525,18 +471,12 @@ impl Field {
     pub fn label(self) -> &'static str {
         match self {
             Field::Isle(i) => ON_PAGE[i.min(ON_PAGE.len() - 1)].label,
-            Field::Ground => "World",
             Field::Knob(k) => knob(k).name,
             Field::Rivers => "Rivers",
-            Field::Kind => "Play",
             Field::Start => "Start",
-            Field::Abroad => "Abroad",
-            Field::Rules => "Rules",
             Field::Seed => "Planet",
-            Field::Families => "Families",
             Field::To => "Last year",
             Field::Advance => "Opens in",
-            Field::Land => "Land",
             Field::Season => "Season",
             Field::Relief => "Relief",
             Field::Size => "Window",
@@ -548,22 +488,16 @@ impl Field {
     /// (docs/designs/words.md: three sentences at most, 18 words each).
     pub fn says(self) -> &'static str {
         match self {
-            Field::Kind => "In Sandbox you can watch the region grow and edit it. In a family game you control one family. Both modes save automatically.",
             Field::Start => "Settled begins with farms and towns across the region. Landfall begins with one harbour town. Planet settings control the starting population.",
-            Field::Abroad => "Choose whether settlers and technology can arrive by sea. Higher income per head attracts settlers. Ports can learn technology from towns overseas.",
-            Field::Rules => "Experimental rules let you try changes still under test. Each saved game uses the rules you chose at the start.",
             Field::Seed => "The planet number and its settings determine the landscape. Use Planet settings to choose a region on the map.",
-            Field::Families => "The great families hold land and firms across the region. In the family game you play one of them.",
             Field::To => "The game ends after this year. Resuming a saved game preserves its original end year.",
-            Field::Advance => "The region develops from 1750 until you take control in January of the selected year. Family games starting after 1751 have separate trial saves.",
-            Field::Land => "The new land has rivers that run downhill, lakes and relief every 500 m. The old island is the land of every game before 19 November 2026.",
+            Field::Advance => "The region develops from 1750 until you take control in January of the selected year.",
             Field::Season => "Clock changes the landscape with the seasons. Choose a season to show it all year. This affects the view only.",
             Field::Relief => "How many times taller the hills are drawn. The game draws them three times their height already. The simulation and every number shown keep the true heights.",
             Field::Size => "The size of the game's window, in pixels. The window can be made larger once the game is open.",
             Field::View => "The map view the game opens on. M steps through the views in the game.",
             // (a setting's tooltip is its term's, from the glossary: `setting_tip`)
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
-            Field::Ground => "A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes a minute or more to make. An island is made on its own, from the settings below.",
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
             Field::Rivers => "Choose Add bends for more curves in local rivers. Original keeps the river courses from the planet map.",
         }
@@ -571,24 +505,17 @@ impl Field {
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Kind | Field::Start | Field::Abroad | Field::Rules | Field::Land | Field::Season | Field::Relief | Field::Ground | Field::Rivers)
+        matches!(self, Field::Start | Field::Season | Field::Relief | Field::Rivers)
     }
 
-    /// Whether its row is on the page with these choices: Landfall's two
-    /// switches only when Landfall is chosen (on the settled island both are
-    /// off, and the page offers nothing to change there).
-    /// The island's settings: the land's and the riches' act on the new land
-    /// alone, and the market towns are the settled island's (landfall has one).
+    /// The market towns are the settled island's. Landfall has one.
     pub fn shown(self, c: &Choices) -> bool {
         match self {
-            Field::Abroad => c.landfall(),
-            // (one land since 0.3.0, a piece of a globe: the two rows that chose another are not shown)
-            Field::Ground | Field::Land => false,
-            Field::Knob(_) | Field::Rivers => !c.old_land && c.island.on_globe(),
+            Field::Knob(_) | Field::Rivers => c.island.on_globe(),
             Field::Isle(i) => match SETTINGS[i].part {
-                Part::People if SETTINGS[i].name == "towns" => !c.landfall() && !c.old_land,
+                Part::People if SETTINGS[i].name == "towns" => !c.landfall(),
                 Part::People => true,
-                _ => !c.old_land && !(c.island.on_globe() && globe_hides(i)),
+                _ => !(c.island.on_globe() && globe_hides(i)),
             },
             _ => true,
         }
@@ -617,31 +544,18 @@ impl Choices {
         ADVANCES.iter().copied().filter(|&a| 1751 + a as i64 <= self.to).collect()
     }
 
-    /// Which of a field's chips are lit: the one chosen, or for chips that
-    /// are each on or off (`Field::toggles`), every one that is on.
+    /// Which option of a laid-out field is lit.
     pub fn lit(&self, f: Field) -> Vec<bool> {
-        match f {
-            Field::Abroad => vec![self.settlers, self.ideas],
-            _ => {
-                let (names, at) = self.options(f);
-                (0..names.len()).map(|i| i == at).collect()
-            }
-        }
+        let (names, at) = self.options(f);
+        (0..names.len()).map(|i| i == at).collect()
     }
 
     /// The names of a laid-out field's options, and which is chosen.
     pub fn options(&self, f: Field) -> (Vec<String>, usize) {
         match f {
-            Field::Kind => (vec!["Sandbox".into(), "Family game".into()], (self.kind == Kind::Family) as usize),
             Field::Start => (starts().iter().map(|s| s.name.to_string()).collect(), self.start),
-            // (each chip on or off: `lit`)
-            Field::Abroad => (vec!["Settlers".into(), "Technology".into()], 0),
-            Field::Rules => (vec!["Game".into(), "Experimental".into()], self.experimental as usize),
-            Field::Land => (vec!["New land".into(), "Old island".into()], self.old_land as usize),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
             Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
-            // (the globe first, and chosen as the page comes: stage 5c2)
-            Field::Ground => (vec!["Piece of a globe".into(), "Island".into()], world_chip(&self.island)),
             Field::Rivers => (vec!["Add bends".into(), "Original".into()], (self.island.true_rivers == Some(true)) as usize),
             _ => (vec![self.value(f)], 0),
         }
@@ -651,7 +565,6 @@ impl Choices {
     pub fn value(&self, f: Field) -> String {
         match f {
             Field::Seed => self.seed.to_string(),
-            Field::Families => self.families.to_string(),
             Field::To => self.to.to_string(),
             Field::Advance => (1751 + self.advance).to_string(),
             Field::Size => format!("{} \u{00d7} {}", self.size.0, self.size.1),
@@ -677,7 +590,7 @@ impl Choices {
         }
         // the globe, on the new land, with each knob inside its range that is not as the planet has it;
         // the island maker's land is said (`globe=0`), since the globe is the land as it comes
-        if self.island.on_globe() && !self.old_land {
+        if self.island.on_globe() {
             for (key, &v) in &self.island.knobs {
                 if isostate_core::globeland::KNOBS.iter().any(|k| k.key == key && v != k.default && (k.low..=k.high).contains(&v)) {
                     out.knobs.insert(key.clone(), v);
@@ -689,7 +602,7 @@ impl Choices {
             }
             // the rivers as the planet ran them, said only when on
             out.true_rivers = self.island.true_rivers.filter(|&t| t);
-        } else if !self.old_land {
+        } else {
             out.globe = Some(false);
         }
         out
@@ -717,7 +630,7 @@ impl Choices {
 
     /// The island the small map is of (its planet not to be made, drawn by height).
     pub fn map_ask(&self) -> MapAsk {
-        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height, experimental: self.experimental }
+        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height }
     }
 
     /// Put the region's middle at `lat`, `lon` (degrees), as a click on the planet does.
@@ -728,7 +641,6 @@ impl Choices {
     /// Choose a laid-out field's option `i`.
     pub fn set(&mut self, f: Field, i: usize) {
         match f {
-            Field::Kind => self.kind = if i == 1 { Kind::Family } else { Kind::Sandbox },
             Field::Start => {
                 let was = self.start;
                 self.start = i.min(starts().len().saturating_sub(1));
@@ -737,12 +649,6 @@ impl Choices {
                     self.island.people = None;
                 }
             }
-            // a chip turned the other way
-            Field::Rules => self.experimental = i == 1,
-            Field::Abroad if i == 0 => self.settlers = !self.settlers,
-            Field::Abroad => self.ideas = !self.ideas,
-            // (one land: the two rows that chose another are not shown, and their chips choose nothing)
-            Field::Land | Field::Ground => {}
             Field::Rivers => self.island.true_rivers = (i == 1).then_some(true),
             Field::Season => self.season = i.min(SEASONS.len() - 1),
             Field::Relief => self.relief = i.min(RELIEFS.len() - 1),
@@ -755,7 +661,6 @@ impl Choices {
         let go = |i: usize, n: usize| (i as i64 + by as i64).clamp(0, n as i64 - 1) as usize;
         match f {
             Field::Seed => self.seed = (self.seed as i64 + by as i64).clamp(1, MOST_SEED as i64) as u64,
-            Field::Families => self.families = (self.families as i64 + by as i64).clamp(1, isostate_core::save::MAX_FAMILIES as i64) as usize,
             Field::To => {
                 self.to = LAST_YEARS[go(at_or_below(&LAST_YEARS, &self.to), LAST_YEARS.len())];
                 // a game that would open after its last year opens as late as it can
@@ -790,12 +695,6 @@ impl Choices {
                     self.set_knob(k, s);
                 }
             }
-            // round the four: both on, no settlers, no technology, neither
-            Field::Abroad => {
-                const ROUND: [(bool, bool); 4] = [(true, true), (false, true), (true, false), (false, false)];
-                let at = ROUND.iter().position(|&x| x == (self.settlers, self.ideas)).unwrap_or(0) as i64;
-                (self.settlers, self.ideas) = ROUND[(at + by as i64).rem_euclid(4) as usize];
-            }
             _ => {
                 let (names, at) = self.options(f);
                 let n = names.len().max(1);
@@ -806,7 +705,7 @@ impl Choices {
 
     /// Whether a number can be typed into the field (`type_in`).
     pub fn typed(f: Field) -> bool {
-        matches!(f, Field::Seed | Field::Families | Field::To | Field::Advance | Field::Isle(_) | Field::Knob(_))
+        matches!(f, Field::Seed | Field::To | Field::Advance | Field::Isle(_) | Field::Knob(_))
     }
 
     /// Keep a typed sign and ignore units and thousands separators ("1,000 m" is 1000).
@@ -828,11 +727,6 @@ impl Choices {
                 let n = v.round().clamp(1.0, MOST_SEED as f64);
                 fit(n, v, n.to_string());
                 self.seed = n as u64;
-            }
-            Field::Families => {
-                let n = v.round().clamp(1.0, isostate_core::save::MAX_FAMILIES as f64);
-                fit(n, v, n.to_string());
-                self.families = n as usize;
             }
             Field::To => {
                 self.to = nearest(&LAST_YEARS, v);
@@ -871,46 +765,31 @@ impl Choices {
     /// The line under a field: a term and a number where it can be, a short sentence where not.
     pub fn line(&self, f: Field) -> String {
         match f {
-            Field::Kind => match self.kind {
-                Kind::Sandbox => "Watch the region grow or edit it as you play.".into(),
-                Kind::Family => "Manage the land and firms of one family.".into(),
-            },
             Field::Start if self.landfall() => {
                 let people = self.island_said().people.unwrap_or(isostate_core::island::LANDFALL_PEOPLE.0);
                 format!("One harbour town with {} people.", ui::thousands(people as f32))
             }
             Field::Start => starts().get(self.start).map_or(String::new(), |s| s.line.to_string()),
-            Field::Abroad => match (self.settlers, self.ideas) {
-                (true, true) => "Settlers and technology can arrive by sea.".into(),
-                (false, true) => "Only technology can arrive by sea.".into(),
-                (true, false) => "Only settlers can arrive by sea.".into(),
-                (false, false) => "No settlers or technology from abroad.".into(),
-            },
-            Field::Rules => if self.experimental { format!("{} changes under test. Hover over Rules for details.", isostate_core::experimental::SET.len()) } else { "Game rules.".into() },
             Field::Seed => "Change the number to explore another planet.".into(),
-            Field::Families => "Families own land and firms across the region.".into(),
             Field::To => format!("{} from 1750.", crate::clock::count((self.to - 1750 + 1).max(0) as usize, "year")),
             Field::Advance => {
                 if self.advance == 0 {
                     "Play begins after the first year.".into()
                 } else {
-                    let trial = if self.kind == Kind::Family { " Separate trial save." } else { "" };
-                    format!("{} before play, {}.{trial}", crate::clock::count(self.advance + 1, "year"), play_words(self.advance + 1))
+                    play_words(self.advance + 1)
                 }
             }
-            Field::Land => if self.old_land { "The island before 19 November 2026.".into() } else { "Every new game's land.".into() },
             Field::Season => if self.season == 0 { "The seasons follow the clock.".into() } else { "Held all year.".into() },
             Field::Relief => if self.relief == 0 { "The hills as the game draws them.".into() } else { "Drawn taller. Numbers stay true.".into() },
             Field::Size => "The game's window, in pixels.".into(),
             Field::View => if self.view.is_none() { "Opens on the plain map.".into() } else { "Opens on this map view. M steps through them.".into() },
             // (a setting's row has no line under it: its tooltip says what it is)
             Field::Isle(_) | Field::Knob(_) => String::new(),
-            Field::Ground => if self.island.on_globe() { "Cut from the planet of the same number.".into() } else { "An island of its own.".into() },
             Field::Rivers => if self.island.true_rivers == Some(true) { "Each river on the course the planet's water wore.".into() } else { "The game's own bends laid on the planet's rivers.".into() },
         }
     }
 
-    /// The arguments of the window: what More holds that a game gone on with takes too.
+    /// Display settings apply equally to new games and saves.
     pub fn window_args(&self) -> Vec<String> {
         let mut v = Vec::new();
         if let Some(s) = SEASONS[self.season.min(SEASONS.len() - 1)].1 {
@@ -929,28 +808,14 @@ impl Choices {
         v
     }
 
-    /// The arguments of a new game with these choices: what the page runs, and
-    /// shows at its foot. Only what differs from a game's defaults is said.
+    /// A new game uses the rules of the chosen start.
     pub fn args(&self) -> Vec<String> {
-        let mut v = vec![if self.kind == Kind::Family { "--family" } else { "--sandbox" }.to_string(), "--new".to_string()];
+        let mut v = vec!["--new".to_string()];
         if let Some(a) = starts().get(self.start).and_then(|s| s.arg) {
             v.push(a.to_string());
         }
-        // (landfall's own switches, said only when off: on the settled island both are off already)
-        if self.landfall() && !self.settlers {
-            v.extend(["--settlers".to_string(), "off".to_string()]);
-        }
-        if self.landfall() && !self.ideas {
-            v.extend(["--ideas-by-sea".to_string(), "off".to_string()]);
-        }
-        if self.experimental {
-            v.push("--experimental".to_string());
-        }
         if self.seed != SEED {
             v.extend(["--seed".to_string(), self.seed.to_string()]);
-        }
-        if self.families != FAMILIES {
-            v.extend(["--families".to_string(), self.families.to_string()]);
         }
         if self.to != isostate_core::save::LATEST_YEAR {
             v.extend(["--to".to_string(), self.to.to_string()]);
@@ -970,15 +835,10 @@ impl Choices {
     pub fn to_text(&self) -> String {
         let start = starts().get(self.start).map_or("settled", |s| s.word);
         format!(
-            "The start page's last choices. Delete this file to forget them.\nkind: {}\nstart: {start}\nsettlers: {}\nideas_by_sea: {}\nseed: {}\nfamilies: {}\nto: {}\nadvance: {}\nold_land: {}\nseason: {}\nrelief: {}\nsize: {}x{}\nview: {}\nisland: {}\n",
-            if self.kind == Kind::Family { "family" } else { "sandbox" },
-            if self.settlers { "on" } else { "off" },
-            if self.ideas { "on" } else { "off" },
+            "The start page's last choices. Delete this file to forget them.\nstart: {start}\nseed: {}\nto: {}\nadvance: {}\nseason: {}\nrelief: {}\nsize: {}x{}\nview: {}\nisland: {}\n",
             self.seed,
-            self.families,
             self.to,
             self.advance,
-            self.old_land,
             SEASONS[self.season.min(SEASONS.len() - 1)].0,
             RELIEFS[self.relief.min(RELIEFS.len() - 1)].1,
             self.size.0,
@@ -997,16 +857,10 @@ impl Choices {
             let Some((key, value)) = line.split_once(": ") else { continue };
             let value = value.trim();
             match key {
-                "kind" => c.kind = if value == "family" { Kind::Family } else { Kind::Sandbox },
                 "start" => c.start = starts().iter().position(|s| s.word == value).unwrap_or(0),
                 "seed" => c.seed = value.parse().ok().filter(|s| (1..=MOST_SEED).contains(s)).unwrap_or(SEED),
-                "families" => c.families = value.parse().ok().filter(|&n| isostate_core::save::families_allowed(n).is_ok()).unwrap_or(FAMILIES),
                 "to" => c.to = value.parse().ok().filter(|y| LAST_YEARS.contains(y)).unwrap_or(c.to),
                 "advance" => c.advance = value.parse().ok().filter(|a| ADVANCES.contains(a)).unwrap_or(0),
-                // (a file kept by 0.2 may say the old island: there is one land now, and it is not read)
-                "old_land" => {}
-                "settlers" => c.settlers = value != "off",
-                "ideas_by_sea" => c.ideas = value != "off",
                 "season" => c.season = SEASONS.iter().position(|s| s.0 == value).unwrap_or(0),
                 "relief" => c.relief = value.parse::<f32>().ok().and_then(|r| RELIEFS.iter().position(|s| s.1 == r)).unwrap_or(0),
                 "size" => c.size = value.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).filter(|s| SIZES.contains(s)).unwrap_or(SIZE),
@@ -1040,57 +894,56 @@ pub fn kept_at() -> PathBuf {
     saves::folder().join("start-page.txt")
 }
 
-/// How long playing `years` from 1750 takes before the window opens, in
-/// words: measured with this build's simulation on island 7 (see the
-/// viewer's README, "The start page").
+/// Later turns cost more as firms accumulate. A precise time based on
+/// the old economy can be off by an order of magnitude on a large island.
 pub fn play_words(years: usize) -> String {
-    let secs = play_secs(years);
-    if secs < 90.0 {
-        format!("about {} s", (secs / 5.0).round().max(1.0) * 5.0)
-    } else {
-        format!("about {} min", (secs / 60.0).round())
+    let span = crate::clock::count(years, "year");
+    match years {
+        0..=24 => format!("Plays {span} first."),
+        25..=149 => format!("Plays {span}. Can take minutes."),
+        _ => format!("Plays {span}. Can take 10 min or more."),
     }
 }
 
-/// Seconds to play `years` from 1750 before a game opens. Fitted to
-/// `--advance` on island 7 (crates/isostate-viewer/README.md, "The start
-/// page"): the years to 1900 are quick, those after slower.
-pub fn play_secs(years: usize) -> f32 {
-    let early = years.min(150) as f32;
-    let late = years.saturating_sub(150) as f32;
-    early * EARLY_YEAR + late * LATE_YEAR
-}
-
-/// Seconds a year takes to play before the window opens, before 1900 and
-/// after: `--advance 149` took 56.3 s and `--advance 249` 147.3 s on island 7
-/// (the dev build, 26 November 2026, a machine busy with other builds).
-const EARLY_YEAR: f32 = 0.37;
-const LATE_YEAR: f32 = 0.9;
-
 // ------------------------------------------------------------------ the page's state
 
-/// What can hold the keyboard's attention, in the order Tab goes through it.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Screen {
+    #[default]
+    Home,
+    NewGame,
+    Planet,
+    Load,
+    Settings,
+    Credits,
+}
+
+/// An active item on the current screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Focus {
     Save(usize),
     Field(Field),
     Draw,
     Begin,
-    /// the button that unfolds the island's settings, and the one that puts them back
-    Island,
+    Start,
+    PlanetSettings,
+    Generate,
+    Continue,
+    Load,
+    Settings,
+    Credits,
+    Back,
     Reset,
     /// Make planet, under the small map while the planet waits for it
     Make,
     /// On the globe, in the planet's settings
     Globe,
-    More,
     Copy,
     WhatsNew,
     Backlog,
     /// the showcase island (showcase.rs)
     Showcase,
     Notes,
-    Quit,
 }
 
 #[derive(Resource)]
@@ -1098,10 +951,7 @@ pub struct Page {
     pub choices: Choices,
     pub saves: Vec<Listed>,
     pub focus: Focus,
-    pub more: bool,
-    /// the island's settings unfolded, with their map, in the saved games' place
-    /// (More and they are not open together: the window is too short for both)
-    pub island: bool,
+    screen: Screen,
     /// a line from the page itself: what it could not do
     pub said: Option<String>,
     copying: Option<std::thread::JoinHandle<bool>>,
@@ -1125,14 +975,6 @@ pub struct Page {
     pub make: Option<(u64, String)>,
     /// how the whole planet is drawn beside the region (`island_map::PLANET_VIEWS`)
     pub view: island_map::PlanetView,
-    /// the planet's number and settings as the page opened, while nobody has chosen a planet on it
-    /// (Lexi 143: "if User hasn't selected one when pressing Begin make a pop up that makes them
-    /// make a choice before the game begins loading"): a number stepped, typed or drawn, a setting
-    /// or a region changed, or the planet's settings opened, is a choice; None once one is made,
-    /// and for a picture, which begins as it always did
-    pub unchosen: Option<(u64, Island)>,
-    /// the card that asks which planet, while it asks
-    pub asking: bool,
 }
 
 impl Page {
@@ -1145,55 +987,69 @@ impl Page {
         ask
     }
 
-    /// Whether a planet has been chosen on the page: Begin asks which while none is (Lexi 143).
-    pub fn world_chosen(&self) -> bool {
-        self.unchosen.as_ref().is_none_or(|(seed, island)| (*seed, island) != (self.choices.seed, &self.choices.island))
-    }
-
-    /// The which-planet card answered: it closes, and whatever planet the page then has is chosen.
-    fn answered(&mut self) {
-        self.asking = false;
-        self.unchosen = None;
-    }
-
     /// Whether the chosen region's planet waits for Make planet: not kept, not in hand, not asked for.
     pub fn unmade(&self) -> bool {
         let ask = self.map_ask();
         !ask.make && island_map::waits(&ask)
     }
 
-    /// Everything the keyboard reaches, in order.
+    fn latest(&self) -> Option<usize> {
+        self.saves.iter().position(|s| s.refused.is_none())
+    }
+
+    /// The same availability check serves both keyboard and pointer.
+    fn enabled(&self, item: Focus) -> bool {
+        match item {
+            Focus::Continue => self.latest().is_some(),
+            Focus::Load => !self.saves.is_empty(),
+            _ => true,
+        }
+    }
+
+    fn show(&mut self, screen: Screen) {
+        self.said = None;
+        self.screen = screen;
+        self.focus = match screen {
+            Screen::Home => if self.latest().is_some() { Focus::Continue } else { Focus::Start },
+            Screen::NewGame | Screen::Planet => Focus::Begin,
+            Screen::Load => self.latest().map_or(Focus::Back, Focus::Save),
+            Screen::Settings => Focus::Field(Field::Season),
+            Screen::Credits => Focus::Back,
+        };
+    }
+
+    /// Everything the keyboard reaches on this screen, in order.
     pub fn order(&self) -> Vec<Focus> {
-        let mut v: Vec<Focus> = (0..self.saves.len()).map(Focus::Save).collect();
-        v.extend(Field::NEW.iter().filter(|f| f.shown(&self.choices)).map(|&f| Focus::Field(f)));
-        v.extend([Focus::Draw, Focus::Begin, Focus::Island]);
-        if self.island {
-            v.push(Focus::Reset);
-            v.extend(Field::island().into_iter().filter(|f| f.shown(&self.choices)).map(Focus::Field));
-            if self.unmade() {
-                v.push(Focus::Make);
+        let mut v = Vec::new();
+        match self.screen {
+            Screen::Home => {
+                return [Focus::Start, Focus::Continue, Focus::Generate, Focus::Load, Focus::Settings, Focus::Credits]
+                    .into_iter().filter(|&f| self.enabled(f)).collect();
             }
-            v.push(Focus::Globe);
+            Screen::Load => v.extend((0..self.saves.len()).map(Focus::Save)),
+            Screen::Settings => v.extend(Field::DISPLAY.into_iter().map(Focus::Field)),
+            Screen::Credits => v.extend([Focus::WhatsNew, Focus::Backlog, Focus::Showcase, Focus::Notes]),
+            Screen::NewGame => {
+                v.extend(Field::NEW.into_iter().map(Focus::Field));
+                v.extend([Focus::Draw, Focus::Begin, Focus::PlanetSettings]);
+            }
+            Screen::Planet => {
+                v.extend(Field::NEW.into_iter().map(Focus::Field));
+                v.extend([Focus::Draw, Focus::Begin, Focus::Copy, Focus::Globe, Focus::Reset]);
+                v.extend(Field::island().into_iter().filter(|f| f.shown(&self.choices)).map(Focus::Field));
+                if self.unmade() {
+                    v.push(Focus::Make);
+                }
+            }
         }
-        v.push(Focus::More);
-        if self.more {
-            v.extend(Field::MORE.iter().filter(|f| f.shown(&self.choices)).map(|&f| Focus::Field(f)));
-        }
-        v.extend([Focus::Copy, Focus::WhatsNew, Focus::Backlog, Focus::Showcase, Focus::Notes, Focus::Quit]);
+        v.push(Focus::Back);
         v
     }
 
-    /// The saved game a new one with the choices as they stand would take the place of: the same
-    /// island and number of families, kept in the same place (a family game begun some years in
-    /// is a trial, kept apart).
+    /// The saved game a new one with the choices as they stand would take the place of: the
+    /// session of the same planet.
     pub fn clash(&self) -> Option<usize> {
-        let c = &self.choices;
-        let place = match c.kind {
-            Kind::Family if c.advance > 0 => Place::Trial,
-            Kind::Family => Place::Family,
-            Kind::Sandbox => Place::Sandbox,
-        };
-        self.saves.iter().position(|s| s.place == place && s.seed == c.seed && s.families == c.families)
+        self.saves.iter().position(|s| s.seed == self.choices.seed)
     }
 
     /// What the page says when it asks.
@@ -1203,9 +1059,9 @@ impl Page {
             let file = saves::previous(&s.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             format!("Its backup is saved as {file}. Open it with --load from the command line.")
         } else {
-            "This game has no orders or edits, so it gets no backup.".to_string()
+            "This game has no edits, so it gets no backup.".to_string()
         };
-        format!("“{}” \u{00b7} {} \u{00b7} Planet {} \u{00b7} {}\n\nStarting a new game replaces this save in the list. {backup}", s.name, save_date(s), s.seed, family_count(s.families))
+        format!("“{}” \u{00b7} {} \u{00b7} Planet {}\n\nStarting a new game replaces this save in the list. {backup}", s.name, save_date(s), s.seed)
     }
 
     fn move_focus(&mut self, by: i32) {
@@ -1249,10 +1105,6 @@ pub fn ago(when: u64, now: u64) -> String {
     }
 }
 
-fn family_count(n: usize) -> String {
-    if n == 1 { "1 family".into() } else { format!("{n} families") }
-}
-
 /// A saved game's date as the clock would show it: "March 1784", or the last
 /// year alone when it is over.
 fn save_date(s: &Listed) -> String {
@@ -1291,15 +1143,7 @@ enum Press {
     BeginAnyway,
     /// the page asked, and nothing is begun
     KeepIt,
-    /// asked which planet (Lexi 143): the one the page has, begun
-    BeginOn,
-    /// asked which planet: another drawn at random, begun
-    DrawBegin,
-    /// asked which planet: the planet's settings opened, to choose a region on its map
-    ChooseWorld,
-    /// asked which planet: back to the page, nothing begun
-    NotYet,
-    Island,
+    Menu(Focus),
     Reset,
     /// make the planet of the region chosen (a minute)
     Make,
@@ -1307,11 +1151,9 @@ enum Press {
     View(usize),
     /// open the planet's own view in the page's window (globe.rs)
     Globe,
-    More,
     Copy,
     Showcase,
     Notes,
-    Quit,
 }
 /// A saved game's name on its row, by its place in `saves`: a click types another in its place.
 #[derive(Component)]
@@ -1325,24 +1167,6 @@ struct ConfirmCard;
 struct ConfirmFace;
 #[derive(Component)]
 struct ConfirmText;
-/// The card that asks which planet (Lexi 143), its card, its words, the planet's button's words and
-/// its foot.
-#[derive(Component)]
-struct WhichCard;
-#[derive(Component)]
-struct WhichFace;
-#[derive(Component)]
-struct WhichText;
-#[derive(Component)]
-struct WhichPlanet;
-#[derive(Component)]
-struct WhichFoot;
-/// The saved games and More, hidden while the island's settings are open.
-#[derive(Component)]
-struct GoOnColumn;
-/// The island's settings' card.
-#[derive(Component)]
-struct IslandCard;
 /// A group's name among the settings, hidden when none of its rows is shown.
 #[derive(Component)]
 struct GroupHead(Part);
@@ -1363,10 +1187,6 @@ struct FieldLine(Field);
 #[derive(Component)]
 struct FieldRow(Field);
 #[derive(Component)]
-struct MoreCard;
-#[derive(Component)]
-struct CommandText;
-#[derive(Component)]
 struct SaidText;
 /// The line under the map on a piece of a globe: where the area lies on its
 /// planet, or how far the planet being made has gone.
@@ -1380,47 +1200,27 @@ struct ViewChip(usize);
 struct MakeButton;
 #[derive(Component)]
 struct NewCount;
-/// The word on More's button: More, or Less while it is open.
-#[derive(Component)]
-struct MoreWord(bool);
 /// The parts of the page whose heights decide how tall the list of saved games may be.
 #[derive(Component, Clone, Copy, PartialEq)]
 enum Fits {
     Page,
     Field,
     Setting,
-    Title,
     GoOn,
-    Foot,
 }
 
-/// The saved games' card is as tall as the window leaves it, under More when
-/// More is open, so that the foot stays on the screen and the list scrolls.
-/// (A flex layout would do it, if a height shrunk by the flex could be shared
-/// out again: in Bevy's it cannot, so the room is worked out here.)
-fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode)>, more: Query<&ComputedNode, With<MoreCard>>, mut nodes: Query<(&Fits, &mut Node)>) {
+/// Keep the saved list scrollable and the Back button on screen.
+fn fit(cams: Query<&Camera>, mut nodes: Query<(&Fits, &mut Node)>) {
     let Some(view) = cams.iter().find_map(|c| c.logical_viewport_size()) else { return };
-    let height = |which: Fits| parts.iter().find(|(f, _)| **f == which).map_or(0.0, |(_, n)| n.size().y * n.inverse_scale_factor);
-    // Keep the text at full size in a short window. The foot also names the
-    // game, so the taller cards can use the title's space at 720p.
     let short = view.y < 840.0;
     let (pad, gap) = if short { (8.0, 6.0) } else { (20.0, 14.0) };
-    let title = !(view.y < 770.0 && (page.island || page.choices.landfall()));
-    let mut room = view.y - 2.0 * pad - 2.0 * gap - height(Fits::Foot);
-    if title {
-        room -= gap + height(Fits::Title);
-    }
-    if page.more {
-        room -= more.iter().map(|n| n.size().y * n.inverse_scale_factor).fold(0.0, f32::max) + 14.0;
-    }
-    let want = Val::Px(room.max(120.0));
+    let want = Val::Px((view.y - 2.0 * pad - 120.0).max(120.0));
     for (f, mut n) in &mut nodes {
         match f {
             Fits::Page if n.row_gap != Val::Px(gap) => {
                 n.padding = UiRect::axes(Val::Px(24.0), Val::Px(pad));
                 n.row_gap = Val::Px(gap);
             }
-            Fits::Title if (n.display != Display::None) != title => n.display = if title { Display::Flex } else { Display::None },
             Fits::Field if n.padding.top != Val::Px(if short { 2.0 } else { 4.0 }) => {
                 n.padding = UiRect::axes(Val::Px(8.0), Val::Px(if short { 2.0 } else { 4.0 }));
             }
@@ -1435,28 +1235,16 @@ fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode
 }
 
 /// What the tooltips of Command and Go on say.
-pub const COMMAND_SAYS: &str = "Run this command to start the game or showcase that is lit. Copy puts the new game's command on the clipboard.";
+pub const COMMAND_SAYS: &str = "Copy the command for this new game to the clipboard.";
 pub const GO_ON_SAYS: &str = "Choose a saved game to resume it. The game replays earlier years to restore your progress. Recreating a missing planet can take a minute or more.";
 
 /// A tooltip behind a name on the page, from its own words, with links to the
 /// glossary's terms where its words name them.
-/// A name that is itself a term of the glossary (Abroad) does not link to itself.
 fn tip(name: &str, says: &str) -> crate::tips::Tip {
     let g = crate::words::glossary();
     crate::tips::Tip::new(name, crate::tips::TipBody { term: name.to_string(), says: g.pieces(says, g.key_of(name)), ..default() })
 }
 
-/// The tooltip of Rules: what the experimental rules are, then one row for
-/// each system they turn on, its name and a plain line, and a link for each
-/// to Wikipedia where it has one (`isostate_core::experimental::SET`).
-pub fn rules_tip() -> crate::tips::Tip {
-    use crate::words::{Link, plain};
-    let g = crate::words::glossary();
-    let set = isostate_core::experimental::SET;
-    let rows = set.iter().map(|l| (plain(l.label), g.pieces(l.says, None))).collect();
-    let links = set.iter().filter(|l| !l.wiki.is_empty()).map(|l| (Link::Wiki(l.wiki.to_string()), l.wiki.to_string())).collect();
-    crate::tips::Tip::new("Rules", crate::tips::TipBody { term: "Rules".to_string(), says: g.pieces(Field::Rules.says(), None), rows, links, ..default() })
-}
 
 /// Run the page, and return the program's exit code.
 pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
@@ -1469,16 +1257,10 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         Some(_) => Choices::default(),
         None => std::fs::read_to_string(kept_at()).map(|t| Choices::from_text(&t)).unwrap_or_default(),
     };
-    if picture.as_ref().is_some_and(|p| p.family) {
-        choices.kind = Kind::Family;
-    }
     if let Some(i) = picture.as_ref().and_then(|p| p.start.as_ref()).and_then(|w| starts().iter().position(|s| &s.word == w)) {
         choices.start = i;
     }
     if let Some(p) = &picture {
-        choices.settlers &= !p.no_settlers;
-        choices.ideas &= !p.no_ideas;
-        choices.experimental |= p.experimental;
         choices.island = choices.island.and(&p.sets);
         if let Some(s) = p.seed {
             choices.seed = s.clamp(1, MOST_SEED);
@@ -1488,21 +1270,23 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     let size = asked.size.unwrap_or(choices.size);
     // a planet made on the page is held in hand, so that a region moved on it is laid flat at once
     isostate_core::globeland::hold_planets(true);
-    // Enter goes on with the newest saved game, as a plain start did before the page; a
-    // picture of a choice made shows the new island's command line
-    let chose = picture.as_ref().is_some_and(|p| p.more || p.family || p.start.is_some() || p.no_settlers || p.no_ideas || p.experimental || p.island || p.seed.is_some());
-    let focus = if saves.is_empty() || chose { Focus::Begin } else { Focus::Save(0) };
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
-    let island_open = picture.as_ref().is_some_and(|p| p.island);
-    let unchosen = picture.is_none().then(|| (choices.seed, choices.island.clone()));
-    let asking = picture.as_ref().is_some_and(|p| p.which);
-    let mut page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height, unchosen, asking };
+    let mut page = Page { choices, saves, focus: Focus::Start, screen: Screen::Home, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height };
+    page.show(picture.as_ref().map_or(Screen::Home, |p| {
+        if p.island {
+            Screen::Planet
+        } else if p.start.is_some() || p.seed.is_some() || p.begin {
+            Screen::NewGame
+        } else {
+            p.screen
+        }
+    }));
     if let Some(p) = &picture {
         if p.make {
             act(&mut page, Press::Make);
         }
-        if p.goon && !page.saves.is_empty() {
-            act(&mut page, Press::GoOn(0));
+        if p.goon {
+            act(&mut page, Press::Menu(Focus::Continue));
         }
         if let Some(v) = p.view {
             act(&mut page, Press::View(v));
@@ -1582,47 +1366,30 @@ fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>, mut images: Re
     let extent = Extent3d { width: island_map::MAP_W as u32, height: island_map::MAP_H as u32, depth_or_array_layers: 1 };
     let image = images.add(Image::new(extent, TextureDimension::D2, vec![0; island_map::MAP_W * island_map::MAP_H * 4], TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::default()));
     map.image = Some(image.clone());
-    spawn_page(&mut commands, &font, &page, image);
+    spawn_page(&mut commands, &font, &page, image, menu::art(&mut images));
 }
 
 /// The page, laid once; its fields' values are laid again as they change (`draw`).
-fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handle<Image>) {
+fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handle<Image>, art: Handle<Image>) {
     let now = saves::now();
     commands
         .spawn((
-            Node { width: Val::Percent(100.0), height: Val::Percent(100.0), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, padding: UiRect::axes(Val::Px(24.0), Val::Px(20.0)), row_gap: Val::Px(14.0), ..default() },
+            Node { width: Val::Percent(100.0), height: Val::Percent(100.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, padding: UiRect::axes(Val::Px(24.0), Val::Px(20.0)), row_gap: Val::Px(14.0), ..default() },
             Root,
             Fits::Page,
         ))
         .with_children(|root| {
-            // the name of the game
-            root.spawn((Node { align_items: AlignItems::Baseline, column_gap: Val::Px(12.0), ..default() }, Fits::Title)).with_children(|t| {
-                t.spawn(ui::text(f, "Isolated State", 38.0, INK));
-                t.spawn(ui::text(f, &format!("version {}", crate::VERSION), 15.0, INK.with_alpha(0.7)));
-            });
-            // (each card as tall as what it holds; the saved games scroll when there are more than fit)
-            root.spawn(Node { column_gap: Val::Px(18.0), flex_shrink: 1.0, min_height: Val::Px(0.0), align_items: AlignItems::FlexStart, ..default() }).with_children(|row| {
-                // the saved games, and under them More, folded away: open, it takes the room the
-                // list gives up, and the list scrolls, so that the foot stays in a window 720 high
-                row.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(14.0), max_height: Val::Percent(100.0), min_height: Val::Px(0.0), ..default() }, GoOnColumn)).with_children(|col| {
-                    go_on_card(col, f, page, now);
-                    col.spawn((
-                        ui::card(Node { display: Display::None, flex_direction: FlexDirection::Column, width: Val::Px(520.0), padding: UiRect::axes(Val::Px(14.0), Val::Px(10.0)), row_gap: Val::Px(0.0), border_radius: BorderRadius::all(Val::Px(16.0)), flex_shrink: 0.0, ..default() }),
-                        MoreCard,
-                    ))
-                    .with_children(|c| {
-                        for f2 in Field::MORE {
-                            field_row(c, f, f2);
-                        }
-                    });
-                });
+            menu::home(root, f, page, art);
+            root.spawn((Node { column_gap: Val::Px(14.0), align_items: AlignItems::FlexStart, ..default() }, Screen::NewGame)).with_children(|row| {
                 new_card(row, f);
-                // the island's settings and their map, unfolded in the saved games' place
                 island_card(row, f, map);
             });
-            // the foot stands at the bottom of the window
-            root.spawn(Node { flex_grow: 1.0, ..default() });
-            foot(root, f);
+            go_on_card(root, f, page, now);
+            menu::settings(root, f);
+            menu::credits(root, f);
+            root.spawn((ui::text(f, "", 16.0, INK), SaidText, Node { display: Display::None, max_width: Val::Percent(90.0), ..default() }));
+            root.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Back), Press::Menu(Focus::Back), menu::Back))
+                .with_children(|b| { b.spawn(ui::text(f, "Back", 16.0, INK)); });
         });
     // the card that asks before a saved game's place is taken, over the page
     commands
@@ -1641,35 +1408,6 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
                         }
                     });
                     c.spawn(ui::text(f, "Enter replaces the save. Escape keeps it.", 12.0, MUTED));
-                });
-        });
-    // the card that asks which planet when Begin is pressed with none chosen (Lexi 143), as the one
-    // above is laid
-    commands
-        .spawn((asking_shade(), WhichCard))
-        .with_children(|w| {
-            w.spawn(asking_face(500.0))
-                .insert((GlobalZIndex(31), WhichFace))
-                .with_children(|c| {
-                    c.spawn(ui::text(f, "Which planet?", 19.0, INK));
-                    c.spawn((ui::text(f, "", 14.0, MUTED), WhichText));
-                    c.spawn(Node { justify_content: JustifyContent::End, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
-                        // (the planet the page has, which Enter begins on, lit as Begin is)
-                        for (label, press) in [("Back", Press::NotYet), ("Choose region", Press::ChooseWorld), ("Random planet", Press::DrawBegin), ("", Press::BeginOn)] {
-                            let lit = label.is_empty();
-                            let mut b = row.spawn((ui_button(), BackgroundColor(if lit { CHOSEN } else { BTN }), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, press));
-                            if !lit {
-                                b.insert(ui::Hoverable);
-                            }
-                            b.with_children(|b| {
-                                let mut t = b.spawn(ui::text(f, label, 14.0, if lit { Color::WHITE } else { INK }));
-                                if lit {
-                                    t.insert(WhichPlanet);
-                                }
-                            });
-                        }
-                    });
-                    c.spawn((ui::text(f, "", 12.0, MUTED), WhichFoot));
                 });
         });
 }
@@ -1705,14 +1443,15 @@ fn heading(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, aside: &
 
 fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now: u64) {
     row.spawn((
-        ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(520.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(18.0)), row_gap: Val::Px(4.0), border_radius: BorderRadius::all(Val::Px(18.0)), min_height: Val::Px(0.0), ..default() }),
+        ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(720.0), max_width: Val::Percent(100.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(18.0)), row_gap: Val::Px(4.0), border_radius: BorderRadius::all(Val::Px(18.0)), min_height: Val::Px(0.0), ..default() }),
+        Screen::Load,
         Fits::GoOn,
         RelativeCursorPosition::default(),
     ))
     .with_children(|c| {
         let card = c.target_entity();
         let n = page.saves.len();
-        heading(c, f, "Saved games", &match n { 0 => String::new(), 1 => "1 game".to_string(), n => format!("{n} games, newest first") }, Some(GO_ON_SAYS));
+        heading(c, f, "Load game", &match n { 0 => String::new(), 1 => "1 game".to_string(), n => format!("{n} games, newest first") }, Some(GO_ON_SAYS));
         if n == 0 {
             c.spawn(ui::text(f, "No saved games yet.", 15.0, MUTED));
             c.spawn(ui::text(f, "Start a new game. Progress saves automatically.", 15.0, MUTED));
@@ -1731,19 +1470,16 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
 pub const FIRST_OPEN: &str = "planet needs generating";
 
 fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed, now: u64) {
-    let what = match s.place {
-        Place::Sandbox => "Sandbox".to_string(),
-        Place::Family => "Family game".to_string(),
-        Place::Trial => "Family game, a trial".to_string(),
-    };
     // (its island, where its name is not the island's own)
     let island = ui::island_name(s.seed);
     let mut details = if s.name == island { vec![] } else { vec![island] };
-    details.extend([save_date(s), family_count(s.families), format!("to {}", s.to)]);
+    details.extend([save_date(s), format!("to {}", s.to)]);
     if s.landfall {
         details.push("Landfall".into());
     }
-    details.extend(saves::switch_words(s.switches).into_iter().map(String::from));
+    if !s.switches.plain() {
+        details.push("Custom rules".into());
+    }
     // where its island's settings differ from the usual island's
     details.extend(saves::island_words(&s.island));
     // a game of an earlier version whose planet this version makes anew, and a game whose
@@ -1776,7 +1512,6 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
             l.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, ..default() }).with_children(|t| {
                 // its name: a click there types another in its place, a click elsewhere on the row goes on
                 t.spawn((ui::text(f, &s.name, 17.0, INK), Interaction::default(), FocusPolicy::Block, Press::Rename(i), SaveTitle(i)));
-                t.spawn(ui::text(f, &what, 15.0, if s.place == Place::Sandbox { CHOSEN } else { INK }));
             });
             l.spawn(ui::text(f, &details.join(" \u{00b7} "), 13.5, MUTED));
         });
@@ -1806,18 +1541,14 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
                 Press::Begin,
             ))
             .with_children(|t| {
-                t.spawn(ui::text(f, "Begin", 18.0, Color::WHITE));
+                t.spawn(ui::text(f, "Start game", 18.0, Color::WHITE));
             });
-            b.spawn(ui::text(f, ENTER_HINT, 13.5, MUTED));
+            b.spawn(ui::text(f, "Saves automatically", 13.5, MUTED));
+            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::PlanetSettings), Press::Menu(Focus::PlanetSettings), menu::ChangePlanet))
+                .with_children(|t| { t.spawn(ui::text(f, "Planet settings", 14.0, INK)); });
             b.spawn(Node { flex_grow: 1.0, ..default() });
-            // the island's settings, folded away until asked for, beside the new island
-            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Island), Press::Island)).with_children(|m| {
-                m.spawn((ui::text(f, "Planet settings", 14.0, INK), MoreWord(true)));
-            });
-            // More, folded away under the cards: the land, a season held, the window, the map view
-            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::More), Press::More)).with_children(|m| {
-                m.spawn((ui::text(f, "More", 14.0, INK), MoreWord(false)));
-            });
+            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Copy), Press::Copy, tip("Copy command", COMMAND_SAYS), Screen::Planet))
+                .with_children(|t| { t.spawn(ui::text(f, "Copy command", 14.0, INK)); });
         });
     });
 }
@@ -1850,8 +1581,8 @@ fn setting_tip(i: usize) -> crate::tips::Tip {
 /// island they make, with its legend and its two numbers.
 fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Image>) {
     row.spawn((
-        ui::card(Node { display: Display::None, flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(18.0), Val::Px(14.0)), row_gap: Val::Px(6.0), border_radius: BorderRadius::all(Val::Px(18.0)), flex_shrink: 0.0, ..default() }),
-        IslandCard,
+        Screen::Planet,
+        ui::card(Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(18.0), Val::Px(14.0)), row_gap: Val::Px(6.0), border_radius: BorderRadius::all(Val::Px(18.0)), flex_shrink: 0.0, ..default() }),
     ))
     .with_children(|c| {
         c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|h| {
@@ -1927,7 +1658,7 @@ fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
     let says = match field {
         Field::Isle(i) => setting_tip(i),
         Field::Knob(k) => knob_tip(k),
-        Field::Ground | Field::Rivers => tip(field.label(), field.says()),
+        Field::Rivers => tip(field.label(), field.says()),
         _ => return,
     };
     p.spawn((
@@ -1959,7 +1690,7 @@ fn field_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
     .with_children(|r| {
         r.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|line| {
             line.spawn((Node { width: Val::Px(84.0), flex_shrink: 0.0, ..default() },)).with_children(|l| {
-                l.spawn((ui::text(f, field.label(), 14.5, MUTED), if field == Field::Rules { rules_tip() } else { tip(field.label(), field.says()) }));
+                l.spawn((ui::text(f, field.label(), 14.5, MUTED), tip(field.label(), field.says())));
             });
             line.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }, FieldBox(field)));
         });
@@ -2048,42 +1779,6 @@ fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &C
     }
 }
 
-fn foot(root: &mut ChildSpawnerCommands, f: &Handle<Font>) {
-    root.spawn((ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(1078.0), max_width: Val::Percent(100.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(12.0)), row_gap: Val::Px(8.0), border_radius: BorderRadius::all(Val::Px(16.0)), flex_shrink: 0.0, ..default() }), Fits::Foot)).with_children(|c| {
-        // the command line that does the same
-        c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
-            row.spawn(Node { width: Val::Px(84.0), flex_shrink: 0.0, ..default() }).with_children(|l| {
-                l.spawn((ui::text(f, "Command", 14.5, MUTED), tip("Command", COMMAND_SAYS)));
-            });
-            row.spawn((Node { flex_grow: 1.0, flex_shrink: 1.0, padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BackgroundColor(Color::srgb(0.95, 0.93, 0.87)))).with_children(|t| {
-                t.spawn((ui::text(f, "", 14.0, INK), CommandText));
-            });
-            foot_button(row, f, "Copy", Focus::Copy, Press::Copy);
-        });
-        c.spawn((ui::text(f, "", 13.5, INK), SaidText, Node { display: Display::None, ..default() }));
-        c.spawn((Node { height: Val::Px(1.0), ..default() }, BackgroundColor(RULE)));
-        c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
-            row.spawn((Node { flex_grow: 1.0, ..default() },)).with_children(|v| {
-                v.spawn(ui::text(f, &format!("Isolated State {} \u{00b7} commit {}", crate::VERSION, crate::note::COMMIT), 13.5, MUTED));
-            });
-            // What's new, with its count once the devlog is read
-            row.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::WhatsNew), crate::whats_new::OpenWhatsNew)).with_children(|b| {
-                b.spawn(ui::text(f, "What's new", 14.0, INK));
-                b.spawn((Node { padding: UiRect::axes(Val::Px(7.0), Val::Px(0.0)), border_radius: BorderRadius::all(Val::Px(8.0)), display: Display::None, ..default() }, BackgroundColor(crate::whats_new::NEW_INK), NewCount)).with_children(|n| {
-                    n.spawn(ui::text(f, "", 12.5, Color::WHITE));
-                });
-            });
-            row.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Backlog), crate::backlog_seen::OpenBacklog)).with_children(|b| {
-                b.spawn(ui::text(f, "Backlog", 14.0, INK));
-            });
-            // everything the game draws, with no game (showcase.rs; Lexi, 1 December 2026)
-            foot_button(row, f, "Showcase island", Focus::Showcase, Press::Showcase);
-            foot_button(row, f, "Notes folder", Focus::Notes, Press::Notes);
-            foot_button(row, f, "Quit", Focus::Quit, Press::Quit);
-        });
-    });
-}
-
 fn ui_button() -> Node {
     Node { padding: UiRect::axes(Val::Px(11.0), Val::Px(4.0)), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(10.0)), column_gap: Val::Px(7.0), align_items: AlignItems::Center, flex_shrink: 0.0, ..default() }
 }
@@ -2114,7 +1809,7 @@ fn pointer(mut page: ResMut<Page>, q: Query<(&Interaction, &Focusable), Changed<
 /// A click on a chip, a step, a saved game or a button.
 fn presses(mut page: ResMut<Page>, q: Query<(&Interaction, &Press), Changed<Interaction>>) {
     for (i, press) in &q {
-        if *i == Interaction::Pressed && (page.go.is_none() || matches!(press, Press::Quit)) {
+        if *i == Interaction::Pressed && page.go.is_none() {
             act(&mut page, *press);
         }
     }
@@ -2130,7 +1825,7 @@ fn name_in(page: &mut Page) {
     if typed.is_empty() {
         return;
     }
-    let own = saves::save_name(None, if s.place == Place::Sandbox { "" } else { &s.family }, s.seed);
+    let own = saves::save_name(None, s.seed);
     let folder = saves::folder();
     match saves::set_name(&folder, s.started, if typed == own { "" } else { &typed }) {
         Ok(()) => {
@@ -2236,48 +1931,50 @@ fn act(page: &mut Page, press: Press) {
             draw_another(page);
             page.focus = Focus::Draw;
         }
-        Press::Begin => {
-            page.focus = Focus::Begin;
-            // no planet chosen on the page: it asks which first (Lexi 143)
-            if page.world_chosen() {
-                begin(page);
-            } else {
-                page.asking = true;
+        Press::Menu(item) => {
+            if !page.enabled(item) {
+                return;
+            }
+            match item {
+                Focus::Start => page.show(Screen::NewGame),
+                Focus::PlanetSettings => page.show(Screen::Planet),
+                Focus::Generate => {
+                    // A fresh number to try. The world is only made once the
+                    // player approves it or starts a game on it.
+                    draw_another(page);
+                    page.show(Screen::Planet);
+                    page.focus = Focus::Field(Field::Seed);
+                }
+                Focus::Continue => {
+                    if let Some(i) = page.latest() {
+                        act(page, Press::GoOn(i));
+                    }
+                }
+                Focus::Load => page.show(Screen::Load),
+                Focus::Settings => page.show(Screen::Settings),
+                Focus::Credits => page.show(Screen::Credits),
+                Focus::Back => {
+                    let remember = page.screen == Screen::Settings && matches!(page.mode, Mode::Window { .. });
+                    page.show(Screen::Home);
+                    if remember {
+                        let path = kept_at();
+                        if let Err(e) = std::fs::create_dir_all(saves::folder()).and_then(|_| std::fs::write(path, page.choices.to_text())) {
+                            page.said = Some(format!("Could not keep the settings. {}", saves::plainly(&e)));
+                        }
+                    }
+                }
+                _ => {}
             }
         }
-        Press::BeginOn => {
-            page.answered();
+        Press::Begin => {
+            page.focus = Focus::Begin;
             begin(page);
         }
-        Press::DrawBegin => {
-            page.answered();
-            draw_another(page);
-            begin(page);
-        }
-        Press::ChooseWorld => {
-            page.answered();
-            page.island = true;
-            page.more = false;
-            page.focus = Focus::Island;
-        }
-        Press::NotYet => page.asking = false,
         Press::BeginAnyway => {
             page.confirm = None;
             page.go = Some(page.choices.args());
         }
         Press::KeepIt => page.confirm = None,
-        Press::More => {
-            page.more = !page.more;
-            page.island &= !page.more;
-            page.focus = Focus::More;
-        }
-        Press::Island => {
-            // (the planet's settings looked into: the planet the page has is chosen)
-            page.unchosen = None;
-            page.island = !page.island;
-            page.more &= !page.island;
-            page.focus = Focus::Island;
-        }
         Press::Reset => {
             // (the world chosen stays: Reset puts the settings of the island or the globe back)
             page.choices.island = Island { globe: page.choices.island.globe, ..Island::default() };
@@ -2304,7 +2001,6 @@ fn act(page: &mut Page, press: Press) {
             }
         }
         Press::Showcase => page.go = Some(showcase_args(&page.choices)),
-        Press::Quit => page.go = Some(Vec::new()),
     }
 }
 
@@ -2339,7 +2035,7 @@ fn showcase_args(choices: &Choices) -> Vec<String> {
 
 /// The keys: Up, Down and Tab move through the page; Left and Right change
 /// what has the focus; Enter (or Space) starts what is lit or presses a
-/// button; Escape closes More, or quits. A card open over the page (What's
+/// button; Escape goes back, or quits. A card open over the page (What's
 /// new, the backlog) has the keys to itself, and Escape closes it.
 fn keys(
     keys: Res<ButtonInput<KeyCode>>,
@@ -2358,15 +2054,6 @@ fn keys(
         if !wn.open && !backlog.open && keys.just_pressed(KeyCode::Escape) && holding(&page) {
             page.go = None;
             page.said = Some("Launch cancelled. The planet will finish generating in the background.".into());
-        }
-        return;
-    }
-    // while the page asks which planet, Enter begins on the one it has and Escape goes back
-    if page.asking {
-        if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter]) {
-            act(&mut page, Press::BeginOn);
-        } else if keys.just_pressed(KeyCode::Escape) {
-            act(&mut page, Press::NotYet);
         }
         return;
     }
@@ -2455,31 +2142,26 @@ fn keys(
     }
     for (key, by) in [(KeyCode::ArrowLeft, -1), (KeyCode::ArrowRight, 1)] {
         if keys.just_pressed(key) {
-            match page.focus {
-                Focus::Field(f) => page.choices.step(f, by),
-                Focus::More if (by > 0) != page.more => act(&mut page, Press::More),
-                Focus::Island if (by > 0) != page.island => act(&mut page, Press::Island),
-                _ => {}
+            if let Focus::Field(f) = page.focus {
+                page.choices.step(f, by);
             }
         }
     }
     if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space]) {
         match page.focus {
             Focus::Save(i) => act(&mut page, Press::GoOn(i)),
-            // a field of the new island, or of More: Enter begins with the choices as they stand
+            Focus::Field(_) if page.screen == Screen::Settings => act(&mut page, Press::Menu(Focus::Back)),
             Focus::Field(_) | Focus::Begin => act(&mut page, Press::Begin),
+            f @ (Focus::Start | Focus::PlanetSettings | Focus::Generate | Focus::Load | Focus::Continue | Focus::Settings | Focus::Credits | Focus::Back) => act(&mut page, Press::Menu(f)),
             Focus::Draw => act(&mut page, Press::Draw),
-            Focus::Island => act(&mut page, Press::Island),
             Focus::Reset => act(&mut page, Press::Reset),
             Focus::Make => act(&mut page, Press::Make),
             Focus::Globe => {
                 globe_open.write(globe::Open);
             }
-            Focus::More => act(&mut page, Press::More),
             Focus::Copy => act(&mut page, Press::Copy),
             Focus::Showcase => act(&mut page, Press::Showcase),
             Focus::Notes => act(&mut page, Press::Notes),
-            Focus::Quit => act(&mut page, Press::Quit),
             // the game's own cards open as their buttons are pressed
             f @ (Focus::WhatsNew | Focus::Backlog) => {
                 for (b, mut i) in &mut buttons {
@@ -2491,60 +2173,31 @@ fn keys(
         }
     }
     if keys.just_pressed(KeyCode::Escape) {
-        if page.more {
-            page.more = false;
-            if matches!(page.focus, Focus::Field(f) if Field::MORE.contains(&f)) {
-                page.focus = Focus::More;
-            }
-        } else if page.island {
-            page.island = false;
-            if matches!(page.focus, Focus::Field(Field::Isle(_) | Field::Knob(_) | Field::Ground | Field::Rivers) | Focus::Reset | Focus::Make | Focus::Globe) {
-                page.focus = Focus::Island;
-            }
-        } else {
+        if page.screen == Screen::Home {
             page.go = Some(Vec::new());
+        } else {
+            act(&mut page, Press::Menu(Focus::Back));
         }
     }
 }
 
-/// Lay again what changed: every field's options and line, More, the focus's
-/// ring and the command line.
+/// Update each field, its line and the keyboard focus.
 #[allow(clippy::too_many_arguments)]
 fn draw(
     mut commands: Commands,
     page: Res<Page>,
     font: Res<UiFont>,
     boxes: Query<(Entity, &FieldBox)>,
-    mut lines: Query<(&mut Text, &FieldLine), (Without<CommandText>, Without<SaidText>, Without<MoreWord>)>,
-    mut command: Query<&mut Text, (With<CommandText>, Without<SaidText>, Without<MoreWord>)>,
-    mut more_word: Query<(&mut Text, &MoreWord), Without<SaidText>>,
-    mut said: Query<(&mut Text, &mut Node), (With<SaidText>, Without<CommandText>)>,
-    mut more: Query<&mut Node, (With<MoreCard>, Without<SaidText>, Without<FieldRow>)>,
-    mut rows: Query<(&mut Node, &FieldRow), (Without<SaidText>, Without<MoreCard>)>,
+    mut lines: Query<(&mut Text, &FieldLine), Without<SaidText>>,
+    mut said: Query<(&mut Text, &mut Node), With<SaidText>>,
+    mut rows: Query<(&mut Node, &FieldRow), Without<SaidText>>,
     mut rings: Query<(&Focusable, &mut BorderColor)>,
-    mut confirm: Query<&mut Node, (With<ConfirmCard>, Without<SaidText>, Without<MoreCard>, Without<FieldRow>)>,
-    mut confirm_text: Query<&mut Text, (With<ConfirmText>, Without<CommandText>, Without<SaidText>, Without<MoreWord>, Without<FieldLine>)>,
-    mut which: Query<&mut Node, (With<WhichCard>, Without<ConfirmCard>, Without<SaidText>, Without<MoreCard>, Without<FieldRow>)>,
-    mut which_words: Query<(&mut Text, Has<WhichText>, Has<WhichPlanet>), (Or<(With<WhichText>, With<WhichPlanet>, With<WhichFoot>)>, Without<ConfirmText>, Without<CommandText>, Without<SaidText>, Without<MoreWord>, Without<FieldLine>)>,
+    mut confirm: Query<&mut Node, (With<ConfirmCard>, Without<SaidText>, Without<FieldRow>)>,
+    mut confirm_text: Query<&mut Text, (With<ConfirmText>, Without<SaidText>, Without<FieldLine>)>,
     mut laid: Local<std::collections::HashMap<Entity, String>>,
 ) {
     if !page.is_changed() {
         return;
-    }
-    for mut n in &mut which {
-        n.display = if page.asking { Display::Flex } else { Display::None };
-    }
-    if page.asking {
-        let n = page.choices.seed;
-        for (mut t, words, planet) in &mut which_words {
-            t.0 = if words {
-                which_line(n)
-            } else if planet {
-                format!("Planet {n}")
-            } else {
-                format!("Enter starts on planet {n}. Escape goes back.")
-            };
-        }
     }
     for mut n in &mut confirm {
         n.display = if page.confirm.is_some() { Display::Flex } else { Display::None };
@@ -2574,15 +2227,9 @@ fn draw(
     for (mut t, l) in &mut lines {
         t.0 = page.choices.line(l.0);
     }
-    for mut t in &mut command {
-        t.0 = command_line(&program(), &page.args());
-    }
     for (mut t, mut n) in &mut said {
         t.0 = page.said.clone().unwrap_or_default();
         n.display = if page.said.is_some() { Display::Flex } else { Display::None };
-    }
-    for mut n in &mut more {
-        n.display = if page.more { Display::Flex } else { Display::None };
     }
     for (mut n, r) in &mut rows {
         let display = if r.0.shown(&page.choices) { Display::Flex } else { Display::None };
@@ -2590,39 +2237,29 @@ fn draw(
             n.display = display;
         }
     }
-    // (the island's settings' button says Hide settings while they are open, as More says Less)
-    for (mut t, w) in &mut more_word {
-        let word = match (w.0, if w.0 { page.island } else { page.more }) {
-            (true, true) => "Hide settings",
-            (true, false) => "Planet settings",
-            (false, true) => "Less",
-            (false, false) => "More",
-        };
-        if t.0 != word {
-            t.0 = word.to_string();
-        }
-    }
     for (fo, mut b) in &mut rings {
         *b = BorderColor::all(if fo.0 == page.focus { FOCUS } else { Color::NONE });
     }
 }
 
-/// Show the island's settings in the saved games' place while they are open,
-/// and a group's name only while one of its rows is shown.
-fn draw_island(page: Res<Page>, mut q: Query<(&mut Node, Option<&GoOnColumn>, Option<&IslandCard>, Option<&GroupHead>), Or<(With<GoOnColumn>, With<IslandCard>, With<GroupHead>)>>) {
+/// Only the active screen takes up space or accepts input.
+fn draw_island(page: Res<Page>, mut q: Query<(&mut Node, Option<&Screen>, Option<&GroupHead>, Has<menu::Back>, Has<menu::ChangePlanet>), Or<(With<Screen>, With<GroupHead>, With<menu::Back>, With<menu::ChangePlanet>)>>) {
     if !page.is_changed() {
         return;
     }
-    let shown = |on: bool| if on { Display::Flex } else { Display::None };
-    for (mut n, go_on, card, head) in &mut q {
-        let display = match (go_on, card, head) {
-            (Some(_), _, _) => shown(!page.island),
-            (_, Some(_), _) => shown(page.island),
-            (_, _, Some(h)) => shown(Field::island().iter().any(|f| f.part() == Some(h.0) && f.shown(&page.choices))),
-            _ => continue,
+    for (mut node, screen, head, back, change) in &mut q {
+        let visible = if change {
+            page.screen == Screen::NewGame
+        } else if back {
+            page.screen != Screen::Home
+        } else if let Some(h) = head {
+            Field::island().iter().any(|f| f.part() == Some(h.0) && f.shown(&page.choices))
+        } else {
+            screen == Some(&page.screen) || (screen == Some(&Screen::NewGame) && page.screen == Screen::Planet)
         };
-        if n.display != display {
-            n.display = display;
+        let display = if visible { Display::Flex } else { Display::None };
+        if node.display != display {
+            node.display = display;
         }
     }
 }
@@ -2690,7 +2327,7 @@ struct SaveMaking {
 /// the island chosen changes. Nothing waits for it, and no planet is made
 /// for it until Make planet is pressed.
 fn map_ask(page: Res<Page>, mut map: ResMut<MapState>) {
-    if !page.is_changed() || !page.island {
+    if !page.is_changed() || page.screen != Screen::Planet {
         return;
     }
     ask_map(&mut map, page.map_ask());
@@ -2728,7 +2365,7 @@ fn planet_buttons(page: Res<Page>, map: Res<MapState>, mut chips: Query<(&ViewCh
             }
         }
     }
-    let display = if page.island && page.unmade() { Display::Flex } else { Display::None };
+    let display = if page.screen == Screen::Planet && page.unmade() { Display::Flex } else { Display::None };
     for mut n in &mut make {
         if n.display != display {
             n.display = display;
@@ -2736,13 +2373,6 @@ fn planet_buttons(page: Res<Page>, map: Res<MapState>, mut chips: Query<(&ViewCh
     }
 }
 
-/// The line of the card that asks which planet, over its three buttons.
-fn which_line(n: u64) -> String {
-    format!("Begin on planet {n} or a random one, or choose a region.")
-}
-
-/// The hint beside Begin.
-const ENTER_HINT: &str = "Enter starts what is lit.";
 
 /// A cached globe can supply a selection before its detailed map is available.
 fn preview_hint(island: &Island) -> String {
@@ -2946,12 +2576,29 @@ fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option
     }
 }
 
+/// The menu has already asked which save to play. Mark just that file in
+/// the child process so a terminal's --load still opens the welcome card.
+const MENU_SAVE: &str = "ISOSTATE_MENU_SAVE";
+
+fn load_path(args: &[String]) -> Option<&str> {
+    args.windows(2).find(|a| a[0] == "--load").map(|a| a[1].as_str())
+}
+
+pub fn loaded_from_menu() -> bool {
+    std::env::var(MENU_SAVE).is_ok_and(|file| load_path(&crate::command_line()) == Some(file.as_str()))
+}
+
 /// The program, started again with `args`. A copy started from a game's
 /// Start page (`from_game`) is told that it was restarted, so that a game
 /// gone on with waits for the one closing to let go of it.
 pub fn launch(args: &[String], from_game: bool) -> std::io::Result<std::process::Child> {
     let mut c = std::process::Command::new(std::env::current_exe()?);
     c.args(args);
+    if let Some(file) = load_path(args) {
+        c.env(MENU_SAVE, file);
+    } else {
+        c.env_remove(MENU_SAVE);
+    }
     if from_game {
         c.env("ISOSTATE_RESTARTED", "1");
     } else {
@@ -3067,7 +2714,7 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
             let held = *s.held.get_or_insert_with(std::time::Instant::now);
             let pending = waiting.pending();
             // (with the settings open, the picture waits for the whole island's map)
-            let mapped = !page.island || (map.turn > 0 && map.shown == Some((map.turn, true)));
+            let mapped = page.screen != Screen::Planet || (map.turn > 0 && map.shown == Some((map.turn, true)));
             // (with goon, the line at the page's foot saying how far the saved game's planet has gone)
             let making_said = !s.ask.goon || save_waits(&page).is_none() || (page.said.is_some() && ["the plates", "the rivers' wear"].iter().any(|w| island_map::making().starts_with(w)));
             let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5) && making_said;
@@ -3087,7 +2734,7 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
                     t.frames.push(frame);
                 }
                 let secs = now.duration_since(t.began).as_secs_f32();
-                if page.island && !still && secs >= every * (t.steps + 1) as f32 {
+                if page.screen == Screen::Planet && !still && secs >= every * (t.steps + 1) as f32 {
                     // hills up a step and down again, a new island each time
                     t.steps += 1;
                     let by = if t.steps % 2 == 1 { 1 } else { -1 };
@@ -3096,7 +2743,7 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
                 if secs >= secs_all {
                     t.done = true;
                     let maps: Vec<String> = map.took.iter().map(|(whole, s)| format!("{}{s:.2}", if *whole { "w" } else { "s" })).collect();
-                    eprintln!("the start page's frames over {secs_all} s, the settings {}: {}; {} steps; maps on the page after (s sketch, w whole, s): {}", if !page.island { "folded".to_string() } else if still { "open, still".to_string() } else { format!("open, a step every {every} s") }, t.words(), t.steps, maps.join(" "));
+                    eprintln!("the start page's frames over {secs_all} s, the settings {}: {}; {} steps; maps on the page after (s sketch, w whole, s): {}", if page.screen != Screen::Planet { "folded".to_string() } else if still { "open, still".to_string() } else { format!("open, a step every {every} s") }, t.words(), t.steps, maps.join(" "));
                 }
                 return;
             }
@@ -3185,7 +2832,7 @@ fn back_to_page(q: Query<&Interaction, (Changed<Interaction>, With<OpenStartPage
             return;
         }
     };
-    c.arg("--start-page").env_remove("ISOSTATE_RESTARTED");
+    c.arg("--start-page").env_remove("ISOSTATE_RESTARTED").env_remove(MENU_SAVE);
     crate::diagnostics::hand_on(&mut c);
     match c.spawn() {
         Ok(_) => {
@@ -3203,7 +2850,7 @@ mod tests {
     /// A page of these choices and saves, at Begin, with nothing open, asked or typed, and the
     /// planet chosen.
     pub(super) fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
-        Page { choices, saves, focus: Focus::Begin, more: false, island: false, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false }
+        Page { choices, saves, focus: Focus::Begin, screen: Screen::Planet, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height }
     }
 
     fn line(s: &str) -> Vec<String> {
@@ -3224,10 +2871,10 @@ mod tests {
         for start in [
             "runs/rust7/run.bin",
             "runs/x/run.bin --year 1850 --shot out.png",
-            "--family",
+            "--keep",
             "--sandbox",
             "--new",
-            "--seed 11 --families 4",
+            "--seed 11",
             "--size 1600x1000",
             "--no-tilt",
             "--advance 5 --sandbox --shot trial.png",
@@ -3246,7 +2893,7 @@ mod tests {
         assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
-            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, which: false, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None, goon: false, globe: false, globe_pick: false }), size: Some((1280, 720)), crop: None }))
+            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), screen: Screen::Settings, begin: true, ..default() }), size: Some((1280, 720)), crop: None }))
         );
         // Go on pressed for the newest saved game, the page waiting for its planet
         assert!(matches!(wanted(&line("--page-shot p.png,goon"), &[]), Ok(Some(Asked { mode: Mode::Picture(PictureAsk { goon: true, .. }), .. }))));
@@ -3257,7 +2904,7 @@ mod tests {
         let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,island:rain=450,island:lakes=0,seed:11,time"), &[]) else { panic!("a picture") };
         assert!(p.island && p.time && p.seed == Some(11) && p.sets == Island::parse("rain=450,lakes=0").unwrap());
         assert!(wanted(&line("--page-shot p.png,island:rian=450"), &[]).unwrap_err().contains("rian"));
-        assert!(wanted(&line("--start-page --family"), &[]).unwrap_err().contains("--family is an option of a game"));
+        assert!(wanted(&line("--start-page --landfall"), &[]).unwrap_err().contains("--landfall is an option of a game"));
         assert!(wanted(&line("--page-shot"), &[]).is_err());
         assert!(wanted(&line("--page-shot p.png,blue"), &[]).unwrap_err().contains("blue"));
     }
@@ -3269,48 +2916,36 @@ mod tests {
     fn every_choice_gives_the_options_its_argument_gives() {
         type Check = fn(&crate::Args) -> bool;
         let rows: Vec<(&str, Box<dyn Fn(&mut Choices)>, &str, Check)> = vec![
-            ("as it opens: a new sandbox on island 7", Box::new(|_| {}), "--sandbox --new", |a| a.sandbox && a.new && a.fresh && a.seed == 7 && a.families == 6 && a.to.is_none() && a.advance == 0),
-            ("Play: Family game", Box::new(|c| c.set(Field::Kind, 1)), "--family --new", |a| !a.sandbox && a.family && a.fresh),
-            ("Start: Settled", Box::new(|c| c.set(Field::Start, 0)), "--sandbox --new", |a| a.sandbox && !a.landfall),
-            ("Planet: 8", Box::new(|c| c.step(Field::Seed, 1)), "--sandbox --new --seed 8", |a| a.seed == 8),
-            ("Planet: drawn, 412", Box::new(|c| c.seed = 412), "--sandbox --new --seed 412", |a| a.seed == 412),
-            ("Families: 5", Box::new(|c| c.step(Field::Families, -1)), "--sandbox --new --families 5", |a| a.families == 5),
-            ("Last year: 2025", Box::new(|c| c.step(Field::To, -1)), "--sandbox --new --to 2025", |a| a.to == Some(2025)),
-            ("Last year: 1900", Box::new(|c| c.to = 1900), "--sandbox --new --to 1900", |a| a.to == Some(1900)),
-            ("Opens in: 1760", Box::new(|c| c.step(Field::Advance, 1)), "--sandbox --new --advance 9", |a| a.advance == 9),
-            ("Opens in: 1900, family", Box::new(|c| { c.set(Field::Kind, 1); c.advance = 149; }), "--family --new --advance 149", |a| a.advance == 149 && !a.sandbox),
+            ("as it opens: a new game on island 7", Box::new(|_| {}), "--new", |a| a.sandbox && a.new && a.fresh && a.seed == 7 && a.to.is_none() && a.advance == 0),
+            ("Start: Settled", Box::new(|c| c.set(Field::Start, 0)), "--new", |a| a.sandbox && !a.landfall),
+            ("Planet: 8", Box::new(|c| c.step(Field::Seed, 1)), "--new --seed 8", |a| a.seed == 8),
+            ("Planet: drawn, 412", Box::new(|c| c.seed = 412), "--new --seed 412", |a| a.seed == 412),
+            ("Last year: 2025", Box::new(|c| c.step(Field::To, -1)), "--new --to 2025", |a| a.to == Some(2025)),
+            ("Last year: 1900", Box::new(|c| c.to = 1900), "--new --to 1900", |a| a.to == Some(1900)),
+            ("Opens in: 1760", Box::new(|c| c.step(Field::Advance, 1)), "--new --advance 9", |a| a.advance == 9),
             // (one land: the chips that chose the old island and the island maker's choose nothing)
-            ("Land's and World's second chips", Box::new(|c| { c.set(Field::Land, 1); c.set(Field::Ground, 1); }), "--sandbox --new", |a| a.island.plain() && a.island.on_globe()),
-            ("Season: Summer", Box::new(|c| c.set(Field::Season, 2)), "--sandbox --new --season 0.5", |a| a.season == Some(0.5)),
-            ("Season: Winter", Box::new(|c| c.set(Field::Season, 4)), "--sandbox --new --season 0", |a| a.season == Some(0.0)),
-            ("Relief: 1.5×", Box::new(|c| c.set(Field::Relief, 1)), "--sandbox --new --relief 1.5", |a| a.relief == 1.5),
-            ("Relief: 1×, as the game comes", Box::new(|c| { c.set(Field::Relief, 2); c.set(Field::Relief, 0); }), "--sandbox --new", |a| a.relief == 1.0),
-            ("Window: 1920 x 1080", Box::new(|c| { c.step(Field::Size, 1); }), "--sandbox --new --size 1920x1080", |a| a.size == (1920, 1080)),
-            ("Map view: Rent", Box::new(|c| c.step(Field::View, 1)), "--sandbox --new --overlay rent", |a| a.overlay.as_deref() == Some("rent")),
-            ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--sandbox --new --landfall", |a| a.landfall && a.sandbox && a.fresh),
-            ("Start: Landfall, family", Box::new(|c| { c.set(Field::Kind, 1); c.set(Field::Start, 1); }), "--family --new --landfall", |a| a.landfall && !a.sandbox),
-            ("Landfall, Abroad: Settlers off", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); }), "--sandbox --new --landfall --settlers off", |a| a.landfall && a.switches == isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: None, experimental: false }),
-            ("Landfall, Abroad: Technology off", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 1); }), "--sandbox --new --landfall --ideas-by-sea off", |a| a.landfall && a.switches == isostate_core::save::Switches { settlers: None, ideas_by_sea: Some(false), experimental: false }),
-            ("Landfall alone, family", Box::new(|c| { c.set(Field::Kind, 1); c.set(Field::Start, 1); c.step(Field::Abroad, -1); }), "--family --new --landfall --settlers off --ideas-by-sea off", |a| a.landfall && !a.sandbox && a.switches == isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }),
-            ("Rules: Experimental", Box::new(|c| c.set(Field::Rules, 1)), "--sandbox --new --experimental", |a| !a.landfall && a.switches == isostate_core::save::Switches { experimental: true, ..Default::default() }),
-            ("Landfall, Settlers off and on again", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); c.set(Field::Abroad, 0); }), "--sandbox --new --landfall", |a| a.landfall && a.switches.plain()),
-            // (the settled island has neither: a choice left off under Landfall says nothing there)
-            ("Settled after Landfall alone", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); c.set(Field::Abroad, 1); c.set(Field::Start, 0); }), "--sandbox --new", |a| !a.landfall && a.switches.plain()),
+            ("Season: Summer", Box::new(|c| c.set(Field::Season, 2)), "--new --season 0.5", |a| a.season == Some(0.5)),
+            ("Season: Winter", Box::new(|c| c.set(Field::Season, 4)), "--new --season 0", |a| a.season == Some(0.0)),
+            ("Relief: 1.5×", Box::new(|c| c.set(Field::Relief, 1)), "--new --relief 1.5", |a| a.relief == 1.5),
+            ("Relief: 1×, as the game comes", Box::new(|c| { c.set(Field::Relief, 2); c.set(Field::Relief, 0); }), "--new", |a| a.relief == 1.0),
+            ("Window: 1920 x 1080", Box::new(|c| { c.step(Field::Size, 1); }), "--new --size 1920x1080", |a| a.size == (1920, 1080)),
+            ("Map view: Rent", Box::new(|c| c.step(Field::View, 1)), "--new --overlay rent", |a| a.overlay.as_deref() == Some("rent")),
+            ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--new --landfall", |a| a.landfall && a.sandbox && a.fresh),
             // the island's settings, a row each (and every step of each below)
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
-            ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--sandbox --new", |a| a.island.plain()),
+            ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--new", |a| a.island.plain()),
             // the rivers as the planet ran them, said only when chosen, and off again says nothing
-            ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--sandbox --new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
-            ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--sandbox --new", |a| a.island.plain()),
-            ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--sandbox --new --island ore=0.25", |a| a.island.ore == Some(0.25)),
-            ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--sandbox --new --island stone=1.5", |a| a.island.stone == Some(1.5)),
-            ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--sandbox --new --island clay=0.75", |a| a.island.clay == Some(0.75)),
-            ("Woodland: ×2", Box::new(|c| c.island.woods = Some(2.0)), "--sandbox --new --island woods=2", |a| a.island.woods == Some(2.0)),
-            ("Population: 200,000", Box::new(|c| c.step(Field::Isle(9), 1)), "--sandbox --new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
-            ("Market towns: 12", Box::new(|c| c.island.towns = Some(12.0)), "--sandbox --new --island towns=12", |a| a.island.towns == Some(12.0)),
-            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(9), 1); }), "--sandbox --new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
+            ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
+            ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--new", |a| a.island.plain()),
+            ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--new --island ore=0.25", |a| a.island.ore == Some(0.25)),
+            ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--new --island stone=1.5", |a| a.island.stone == Some(1.5)),
+            ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--new --island clay=0.75", |a| a.island.clay == Some(0.75)),
+            ("Woodland: ×2", Box::new(|c| c.island.woods = Some(2.0)), "--new --island woods=2", |a| a.island.woods == Some(2.0)),
+            ("Population: 200,000", Box::new(|c| c.step(Field::Isle(9), 1)), "--new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
+            ("Market towns: 12", Box::new(|c| c.island.towns = Some(12.0)), "--new --island towns=12", |a| a.island.towns == Some(12.0)),
+            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(9), 1); }), "--new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
             // (landfall has one town; another start begins with its own people)
-            ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, 1); }), "--sandbox --new --landfall", |a| a.landfall && a.island.plain()),
+            ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, 1); }), "--new --landfall", |a| a.landfall && a.island.plain()),
         ];
         for (name, choose, want, check) in rows {
             let mut c = Choices::default();
@@ -3358,35 +2993,32 @@ mod tests {
     #[test]
     fn a_saved_game_is_gone_on_with_by_name_and_kept_where_it_was() {
         let dir = saves::test_dir("start-page-saves");
-        let listed = |place: Place, path: &str| Listed { has_orders: false, path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
-        let fam = crate::parse(&listed(Place::Family, "s/island-11-families-4.json").args()).unwrap();
-        assert!(!fam.sandbox && fam.family && fam.load.as_deref() == Some("s/island-11-families-4.json"));
-        assert_eq!(crate::opening(&fam).keeping(), crate::live::Keeping::Autosave);
-        let sb = crate::parse(&listed(Place::Sandbox, "s/sandbox/island-11-families-4.json").args()).unwrap();
-        assert!(sb.sandbox && sb.load.is_some());
+        let listed = |path: &str| Listed { has_orders: false, path: PathBuf::from(path), seed: 11, year: 1800, month: 3, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 11".into(), anew: None, planet: None };
+        let sb = crate::parse(&listed("s/sandbox/island-11.json").args()).unwrap();
+        assert!(sb.sandbox && sb.load.as_deref() == Some("s/sandbox/island-11.json"));
         assert_eq!(crate::opening(&sb).keeping(), crate::live::Keeping::Session);
-        let trial = crate::parse(&listed(Place::Trial, "s/trials/island-11-families-4.json").args()).unwrap();
-        assert_eq!(crate::opening(&trial).keeping(), crate::live::Keeping::Named("s/trials/island-11-families-4.json".into()));
+        assert_eq!(load_path(&listed("a folder/game.json").args()), Some("a folder/game.json"));
+        assert_eq!(load_path(&Choices::default().args()), None);
         // the window's choices go with it
-        let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed(Place::Sandbox, "a b/x.json")]) };
+        let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed("a b/x.json")]) };
         page.choices.step(Field::Size, -1);
-        assert_eq!(page.args(), ["--sandbox", "--load", "a b/x.json", "--size", "1600x900"]);
-        assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --sandbox --load \"a b/x.json\" --size 1600x900");
-        // the listing: each island's own game, session and trial, newest first, and nothing set aside
+        assert_eq!(page.args(), ["--load", "a b/x.json", "--size", "1600x900"]);
+        assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --load \"a b/x.json\" --size 1600x900");
+        // the listing: each planet's session, newest first, and nothing set aside, nor a game of the
+        // development build's names before 0.7.0
         std::fs::create_dir_all(dir.join("sandbox")).unwrap();
         std::fs::create_dir_all(dir.join("trials")).unwrap();
-        let game = isostate_core::save::Game::under(isostate_core::params::Rules::Game, 11, 4, 0);
+        let game = isostate_core::save::Game::small(11, 0, 0);
         let text = game.save(0).to_text();
-        for name in ["island-11-families-4.json", "island-11-families-4.1.json", "island-11-families-4.previous.json", "sandbox/island-11-families-4.json", "trials/island-11-families-4.json", "notes.json"] {
+        for name in ["island-11.json", "sandbox/island-11.json", "sandbox/island-11.1.json", "sandbox/island-11.previous.json", "sandbox/island-11-families-4.json", "notes.json"] {
             std::fs::write(dir.join(name), &text).unwrap();
         }
         let found = saves::listed_in(&dir);
-        let places: Vec<Place> = found.iter().map(|l| l.place).collect();
-        assert_eq!(found.len(), 3, "{places:?}");
-        assert!(places.contains(&Place::Family) && places.contains(&Place::Sandbox) && places.contains(&Place::Trial));
-        assert!(found.iter().all(|l| l.seed == 11 && l.families == 4 && l.year == 1749));
-        assert_eq!(saves::named_for("island-7-families-6.json"), Some((7, 6)));
-        assert_eq!(saves::named_for("island-7-families-6.previous.json"), None);
+        assert_eq!(found.len(), 1, "{:?}", found.iter().map(|l| l.path.clone()).collect::<Vec<_>>());
+        assert!(found.iter().all(|l| l.seed == 11 && l.year == 1749));
+        assert_eq!(saves::named_for("island-7.json"), Some(7));
+        assert_eq!(saves::named_for("island-7.previous.json"), None);
+        assert_eq!(saves::named_for("island-7-families-6.json"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3415,7 +3047,7 @@ mod tests {
     #[test]
     fn a_field_is_laid_again_only_when_what_it_shows_changes() {
         let mut c = Choices::default();
-        for field in [Field::Seed, Field::Families, Field::Size, Field::Kind, Field::Season] {
+        for field in [Field::Seed, Field::Size, Field::Season] {
             let before = shown_in(field, &c, None);
             assert_eq!(shown_in(field, &c.clone(), None), before, "{field:?} changed with nothing done");
             if Choices::typed(field) {
@@ -3424,19 +3056,11 @@ mod tests {
             c.step(field, 1);
             assert_ne!(shown_in(field, &c, None), before, "{field:?} stepped on");
         }
-        // the Start row's chips; the World and Land rows, not shown since 0.3.0's one land, whose
-        // chips choose nothing, and so are never laid again; and a globe's knob, which is in the
-        // colour of what is chosen once it is said though its words are the planet's own (the
-        // land just above 30%, below the displayed precision)
+        // The start chips and the first small change to a knob.
         let before = shown_in(Field::Start, &c, None);
         c.set(Field::Start, 1);
         assert_ne!(shown_in(Field::Start, &c, None), before, "the Start row's chip");
         c.set(Field::Start, 0);
-        for field in [Field::Ground, Field::Land] {
-            let before = shown_in(field, &c, None);
-            c.set(field, 1);
-            assert_eq!(shown_in(field, &c, None), before, "{field:?} chose another land");
-        }
         let land = (0..GLOBE_ON_PAGE.len()).find(|&k| GLOBE_ON_PAGE[k].key == "land").unwrap();
         let before = shown_in(Field::Knob(land), &c, None);
         c.set_knob(land, knob(land).default + 0.001);
@@ -3449,9 +3073,7 @@ mod tests {
     #[test]
     fn the_choices_are_kept_and_read_back() {
         let mut c = Choices::default();
-        c.set(Field::Kind, 1);
         c.seed = 412;
-        c.step(Field::Families, 2);
         c.to = 1950;
         c.advance = 49;
         c.set(Field::Season, 3);
@@ -3459,9 +3081,6 @@ mod tests {
         c.step(Field::Size, -2);
         c.step(Field::View, 3);
         c.set(Field::Start, 1);
-        c.set(Field::Abroad, 0);
-        assert_eq!(Choices::from_text(&c.to_text()), c);
-        c.set(Field::Abroad, 1);
         assert_eq!(Choices::from_text(&c.to_text()), c);
         // the island's settings, those the start says and those it does not (the towns at landfall)
         c.island = Island::parse("land=0.4,ore=0.5,people=7000,towns=9").unwrap();
@@ -3470,13 +3089,14 @@ mod tests {
         // a setting out of every range is the usual island's
         assert_eq!(Choices::from_text("island: ore=0.5,people=10\n").island, Island::parse("ore=0.5").unwrap());
         // a file kept by 0.2 may say another land: there is one now, and the page opens on it
-        let kept = Choices::from_text("kind: family\nold_land: true\nisland: globe=0,hills=1450\n");
-        assert_eq!(kept, Choices { kind: Kind::Family, ..Choices::default() });
-        assert_eq!(kept.args().join(" "), "--family --new");
+        // (and the family game it may say, and its families, went with 0.7.0: what opens is a game)
+        let kept = Choices::from_text("kind: family\nfamilies: 4\nold_land: true\nisland: globe=0,hills=1450\n");
+        assert_eq!(kept, Choices::default());
+        assert_eq!(kept.args().join(" "), "--new");
         assert!(Choices::from_text("island: usual\n").island.plain());
-        // a file kept before the two switches were on the page has both on, as landfall has them
-        let before = "kind: sandbox\nstart: landfall\nseed: 7\n";
-        assert!(Choices::from_text(before).settlers && Choices::from_text(before).ideas);
+        // Old menu choices never switch on extra rules for a new game.
+        let old = Choices::from_text("kind: sandbox\nstart: landfall\nsettlers: off\nideas_by_sea: on\nexperimental: on\n");
+        assert_eq!(old.args(), ["--new", "--landfall"]);
         // what cannot be read is left as it is by default
         assert_eq!(Choices::from_text("seed: x\nfamilies: 99\nto: 1913\nsize: 13x7\nview: rents\nnonsense"), Choices::default());
         // a game that would open after its last year opens as late as it can
@@ -3491,16 +3111,13 @@ mod tests {
     /// all of them and round, and Left or Right changes every field.
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
-        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
-        let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed.clone(), listed]) };
-        // on the settled island, and under Landfall with its two switches; More open, or the island's settings
-        for (more, island, start) in [(false, false, 0), (true, false, 0), (false, true, 0), (false, false, 1), (true, false, 1), (false, true, 1)] {
-            page.more = more;
-            page.island = island;
+        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1790, month: 0, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None };
+        let mut page = page_of(Choices::default(), vec![listed.clone(), listed]);
+        for (screen, start) in [(Screen::Home, 0), (Screen::NewGame, 0), (Screen::Planet, 0), (Screen::Planet, 1), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
+            page.show(screen);
             page.choices = Choices { start, ..Choices::default() };
-            assert_eq!(page.order().contains(&Focus::Field(Field::Abroad)), start == 1);
-            assert_eq!(page.order().contains(&Focus::Reset), island);
-            assert_eq!(page.order().contains(&Focus::Field(Field::Isle(10))), island && start == 0, "the market towns are the settled island's");
+            assert_eq!(page.order().contains(&Focus::Reset), screen == Screen::Planet);
+            assert_eq!(page.order().contains(&Focus::Field(Field::Isle(10))), screen == Screen::Planet && start == 0);
             let order = page.order();
             let mut seen = Vec::new();
             page.focus = order[0];
@@ -3512,11 +3129,14 @@ mod tests {
             assert_eq!(page.focus, order[0], "round again");
             page.move_focus(-1);
             assert_eq!(page.focus, *order.last().unwrap());
-            for want in [Focus::Save(1), Focus::Draw, Focus::Begin, Focus::Island, Focus::More, Focus::Copy, Focus::WhatsNew, Focus::Backlog, Focus::Showcase, Focus::Notes, Focus::Quit] {
-                assert!(order.contains(&want), "{want:?}");
-            }
-            let settings = if island { Field::island() } else { Vec::new() };
-            let fields: Vec<Field> = Field::NEW.iter().chain(if more { &Field::MORE[..] } else { &[] }).chain(&settings).copied().filter(|f| f.shown(&page.choices)).collect();
+            assert_eq!(order.contains(&Focus::Back), screen != Screen::Home);
+            assert_eq!(order.contains(&Focus::Save(1)), screen == Screen::Load);
+            let fields: Vec<Field> = match screen {
+                Screen::Settings => Field::DISPLAY.to_vec(),
+                Screen::NewGame => Field::NEW.to_vec(),
+                Screen::Planet => Field::NEW.into_iter().chain(Field::island()).filter(|f| f.shown(&page.choices)).collect(),
+                _ => Vec::new(),
+            };
             for f in fields {
                 assert!(order.contains(&Focus::Field(f)), "{f:?}");
                 let before = page.choices.clone();
@@ -3530,16 +3150,10 @@ mod tests {
                 page.choices.start = start;
             }
         }
-        // Reset puts every setting back, and the island's settings and More are not open together
+        // Reset puts every planet setting back.
         page.choices = Choices { island: Island::parse("hills=600,coal=2").unwrap(), ..Choices::default() };
         act(&mut page, Press::Reset);
-        assert!(page.choices.island.plain() && page.choices.args() == ["--sandbox", "--new"]);
-        page.island = false;
-        page.more = true;
-        act(&mut page, Press::Island);
-        assert!(page.island && !page.more);
-        act(&mut page, Press::More);
-        assert!(page.more && !page.island);
+        assert!(page.choices.island.plain() && page.choices.args() == ["--new"]);
     }
 
     #[test]
@@ -3549,7 +3163,6 @@ mod tests {
         assert!(c.line(Field::Start).contains("5,000"));
         c.island.people = Some(14_000.0);
         assert!(c.line(Field::Start).contains("14,000"));
-        c.settlers = false;
         assert!(!Field::Start.says().contains("5,000"));
         assert!(!c.line(Field::Start).contains("settlers"));
     }
@@ -3557,13 +3170,10 @@ mod tests {
     #[test]
     fn the_pages_lines_are_short() {
         let mut c = Choices::default();
-        for kind in [0, 1] {
-            c.set(Field::Kind, kind);
-            for (adv, on) in [(0, true), (9, false), (149, true)] {
+        {
+            for adv in [0, 9, 149] {
                 c.advance = adv;
-                c.settlers = on;
-                c.ideas = on;
-                for f in Field::NEW.iter().chain(&Field::MORE) {
+                for f in Field::NEW.iter().chain(&Field::DISPLAY) {
                     let l = c.line(*f);
                     for sentence in l.split(['.', ':']).filter(|s| !s.trim().is_empty()) {
                         assert!(sentence.split_whitespace().count() <= 12, "{f:?}: {sentence}");
@@ -3583,7 +3193,7 @@ mod tests {
         let isle = Field::island();
         let says: Vec<(&str, &str)> = Field::NEW
             .iter()
-            .chain(&Field::MORE)
+            .chain(&Field::DISPLAY)
             .chain(&isle)
             .map(|f| (f.label(), f.says()))
             .chain([("Command", COMMAND_SAYS), ("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
@@ -3630,11 +3240,9 @@ mod tests {
 
     #[test]
     fn a_piece_of_a_globe_and_its_knobs_are_a_command_line() {
-        // the globe is the page's one world, and says nothing on the command line: the row that
-        // chose between it and an island, and More's that chose the old island, are not shown
+        // The globe is the one world, implicit on the command line.
         let mut c = Choices::default();
-        assert!(!Field::Ground.shown(&c) && !Field::Land.shown(&c));
-        assert_eq!(c.args().join(" "), "--sandbox --new");
+        assert_eq!(c.args().join(" "), "--new");
         // the island's land and coal stand aside, the knobs come in
         assert!(Field::Knob(0).shown(&c) && !Field::Isle(0).shown(&c) && !Field::Isle(4).shown(&c) && Field::Isle(5).shown(&c));
         c.step(Field::Knob(1), 1);
@@ -3642,7 +3250,7 @@ mod tests {
         // (a setting of the island's hidden is not said)
         c.island.hills = Some(1200.0);
         let args = c.args();
-        assert_eq!(args.join(" "), "--sandbox --new --island land=0.4,warmth=-3");
+        assert_eq!(args.join(" "), "--new --island land=0.4,warmth=-3");
         let a = crate::parse(&args).unwrap();
         assert!(a.island.on_globe() && a.island.knobs.get("land") == Some(&0.4));
         assert_eq!((c.value(Field::Knob(1)).as_str(), c.value(Field::Knob(2)).as_str()), ("40%", "-3 \u{00b0}C"));
@@ -3651,13 +3259,13 @@ mod tests {
         assert_eq!(c.knob_value(0), 1500.0);
         // kept and read back; Reset keeps the globe and puts its knobs back
         assert_eq!(Choices::from_text(&c.to_text()).island_said(), c.island_said());
-        let mut page = Page { island: true, ..page_of(c.clone(), vec![]) };
+        let mut page = Page { screen: Screen::Planet, ..page_of(c.clone(), vec![]) };
         act(&mut page, Press::Reset);
-        assert_eq!(page.choices.args().join(" "), "--sandbox --new");
-        // nothing the keyboard reaches is a row that is not shown, with More and the settings open
-        page.more = true;
-        assert!(!page.order().iter().any(|f| matches!(f, Focus::Field(Field::Ground | Field::Land))));
-        assert!(page.order().contains(&Focus::Field(Field::Season)) && page.order().contains(&Focus::Field(Field::Knob(0))));
+        assert_eq!(page.choices.args().join(" "), "--new");
+        assert!(page.order().contains(&Focus::Field(Field::Knob(0))));
+        page.show(Screen::Settings);
+        assert!(page.order().contains(&Focus::Field(Field::Season)));
+        assert!(!page.order().contains(&Focus::Field(Field::Knob(0))));
     }
 
     /// 0.3.1: a setting turned asks for no planet; Make planet asks for the planet as it stands,
@@ -3666,7 +3274,7 @@ mod tests {
     /// choices.
     #[test]
     fn a_planet_is_made_only_when_asked_and_the_region_goes_where_clicked() {
-        let mut page = Page { island: true, ..page_of(Choices { seed: 9_999, ..Choices::default() }, vec![]) };
+        let mut page = Page { screen: Screen::Planet, ..page_of(Choices { seed: 9_999, ..Choices::default() }, vec![]) };
         assert!(island_map::waits(&page.map_ask()), "planet 9999 is kept somewhere");
         assert!(!preview_hint(&page.map_ask().island).contains("Region at"));
         page.choices.step(Field::Knob(1), 1);
@@ -3695,7 +3303,7 @@ mod tests {
         act(&mut page, Press::View(1));
         assert_eq!(page.map_ask().view, island_map::PlanetView::Climate);
         act(&mut page, Press::Reset);
-        assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--sandbox", "--new", "--seed", "9998"]);
+        assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--new", "--seed", "9998"]);
     }
 
     #[test]
@@ -3744,10 +3352,6 @@ mod tests {
         // an island by its number, any number
         assert_eq!(c.type_in(Field::Seed, "4321"), Ok(None));
         assert_eq!(c.seed, 4321);
-        // families: no more than a game can have, and it says so
-        let said = c.type_in(Field::Families, "500").unwrap();
-        assert_eq!(c.families, isostate_core::save::MAX_FAMILIES);
-        assert!(said.is_some());
         // the last year: the nearest of those offered
         c.type_in(Field::To, "1940").unwrap();
         assert_eq!(c.to, 1950);
@@ -3767,53 +3371,47 @@ mod tests {
 
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
-        let saved = |place: Place, seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
-        let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)]);
+        let saved = |seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), seed, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: format!("Planet {seed}"), anew: None, planet: None };
+        let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved(7), saved(9)]);
         page.naming = Some((1, "West".into()));
         act(&mut page, Press::Rename(1));
         assert_eq!(page.naming, Some((1, "West".into())), "a second click must not erase a half-typed name");
-        // a sandbox of island 7 with six families is saved: Begin asks, and begins nothing yet
-        assert_eq!(page.clash(), Some(1));
+        // planet 7's session is saved: Begin asks, and begins nothing yet
+        assert_eq!(page.clash(), Some(0));
         act(&mut page, Press::Begin);
-        assert_eq!((page.confirm, page.go.is_some()), (Some(1), false));
-        let warning = page.clash_words(1);
-        for part in ["Fairfax Family", "Planet 7", "6 families", "no backup"] {
+        assert_eq!((page.confirm, page.go.is_some()), (Some(0), false));
+        let warning = page.clash_words(0);
+        for part in ["Planet 7", "no backup"] {
             assert!(warning.contains(part), "{warning}");
         }
-        page.saves[1].has_orders = true;
-        let warning = page.clash_words(1);
+        page.saves[0].has_orders = true;
+        let warning = page.clash_words(0);
         assert!(warning.contains("x.previous.json") && warning.contains("--load"), "{warning}");
-        assert_eq!(family_count(1), "1 family");
         // Keep save begins nothing; Replace save begins it
         act(&mut page, Press::KeepIt);
         assert_eq!((page.confirm, page.go.is_some()), (None, false));
         act(&mut page, Press::Begin);
         act(&mut page, Press::BeginAnyway);
         assert_eq!((page.confirm, page.go.clone()), (None, Some(page.choices.args())));
-        // the family game is kept apart from the sandbox, and one begun some years in apart again
-        page.choices.kind = Kind::Family;
-        assert_eq!(page.clash(), Some(0));
+        // a game begun some years in takes the session's place all the same; another planet its own
         page.choices.advance = 25;
-        assert_eq!(page.clash(), None);
+        assert_eq!(page.clash(), Some(0));
         page.choices.seed = 9;
-        assert_eq!(page.clash(), Some(2));
-        // another island, or another number of families, takes no game's place
-        page.choices.families = 5;
+        assert_eq!(page.clash(), Some(1));
+        page.choices.seed = 8;
         assert_eq!(page.clash(), None);
     }
     /// The page's new lines on its cards and beside Begin keep the glossary's rules for a card:
     /// twelve words a sentence at most, none of the words kept out.
     #[test]
     fn the_pages_card_lines_keep_to_twelve_words() {
-        let saved = Listed { has_orders: true, path: PathBuf::from("island-7-families-6.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
-        let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved]);
+        let saved = Listed { has_orders: true, path: PathBuf::from("island-7.json"), seed: 7, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None };
+        let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved]);
         let backed_up = page.clash_words(0);
         page.saves[0].has_orders = false;
         let not = page.clash_words(0);
         page.choices.put_region(-5.2, 3.0);
         let texts = [
-            which_line(4_294_967_295),
-            ENTER_HINT.to_string(),
             backed_up.split("\n\n").nth(1).unwrap().to_string(),
             not.split("\n\n").nth(1).unwrap().to_string(),
             preview_hint(&page.map_ask().island),
@@ -3824,7 +3422,7 @@ mod tests {
                 assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
             }
         }
-        assert!(backed_up.contains("island-7-families-6.previous.json"), "{backed_up}");
+        assert!(backed_up.contains("island-7.previous.json"), "{backed_up}");
     }
 
     #[test]
@@ -3839,65 +3437,37 @@ mod tests {
         let shade = world.query_filtered::<&GlobalZIndex, With<ConfirmCard>>().single(world).unwrap().0;
         let card = world.query_filtered::<&GlobalZIndex, With<ConfirmFace>>().single(world).unwrap().0;
         assert!(card > shade, "the card stands at {card}, under its shade at {shade}");
-        // and so does the card that asks which planet
-        let shade = world.query_filtered::<&GlobalZIndex, With<WhichCard>>().single(world).unwrap().0;
-        let card = world.query_filtered::<&GlobalZIndex, With<WhichFace>>().single(world).unwrap().0;
-        assert!(card > shade, "the card stands at {card}, under its shade at {shade}");
     }
 
-    /// Lexi 143: "if User hasn't selected one when pressing Begin make a pop up that makes them make
-    /// a choice before the game begins loading".
     #[test]
-    fn begin_with_no_planet_chosen_asks_which_first() {
-        let fresh = || {
-            let c = Choices::default();
-            let unchosen = Some((c.seed, c.island.clone()));
-            Page { unchosen, ..page_of(c, vec![]) }
-        };
-        // Begin asks and begins nothing; Back goes back to the page
-        let mut page = fresh();
-        assert!(!page.world_chosen());
-        act(&mut page, Press::Begin);
-        assert_eq!((page.asking, page.go.is_some()), (true, false));
-        act(&mut page, Press::NotYet);
-        assert_eq!((page.asking, page.go.is_some()), (false, false));
-        // the planet the page has, begun; and the next Begin does not ask again
-        act(&mut page, Press::Begin);
-        act(&mut page, Press::BeginOn);
-        assert_eq!((page.asking, page.go.clone()), (false, Some(page.choices.args())));
-        assert!(page.world_chosen());
-        // one at random: another number, begun
-        let mut page = fresh();
-        act(&mut page, Press::Begin);
-        act(&mut page, Press::DrawBegin);
-        assert!(page.choices.seed != SEED && page.go == Some(page.choices.args()));
-        // its map: the planet's settings opened and nothing begun, and Begin then begins
-        let mut page = fresh();
-        act(&mut page, Press::Begin);
-        act(&mut page, Press::ChooseWorld);
-        assert_eq!((page.asking, page.island, page.go.is_some()), (false, true, false));
-        act(&mut page, Press::Begin);
-        assert!(!page.asking && page.go.is_some());
-        // a number stepped, drawn or typed, a region moved, or the settings opened, is a choice
-        for chose in [
-            (|p: &mut Page| act(p, Press::Step(Field::Seed, 1))) as fn(&mut Page),
-            |p| act(p, Press::Draw),
-            |p| p.choices.seed = 4321,
-            |p| p.choices.put_region(20.0, -30.0),
-            |p| act(p, Press::Island),
-        ] {
-            let mut page = fresh();
-            chose(&mut page);
-            assert!(page.world_chosen());
-            act(&mut page, Press::Begin);
-            assert!(!page.asking && page.go.is_some());
+    fn both_planet_routes_review_the_world_before_starting() {
+        let mut page = page_of(Choices::default(), vec![]);
+        page.show(Screen::Home);
+        assert_eq!(page.focus, Focus::Start);
+        for item in [Focus::Continue, Focus::Load] {
+            assert!(!page.order().contains(&item));
+            act(&mut page, Press::Menu(item));
+            assert_eq!(page.screen, Screen::Home);
+            assert!(page.go.is_none());
         }
-        // a number stepped there and back again is the planet the page had: it asks
-        let mut page = fresh();
-        act(&mut page, Press::Step(Field::Seed, 1));
-        act(&mut page, Press::Step(Field::Seed, -1));
+        act(&mut page, Press::Menu(Focus::Start));
+        assert_eq!((page.screen, page.choices.seed), (Screen::NewGame, SEED));
+        assert!(page.order().contains(&Focus::PlanetSettings));
+        assert!(!page.order().contains(&Focus::Globe));
+        act(&mut page, Press::Menu(Focus::PlanetSettings));
+        assert_eq!((page.screen, page.choices.seed), (Screen::Planet, SEED));
+        assert!(page.order().contains(&Focus::Globe));
+        assert!(page.go.is_none());
+        act(&mut page, Press::Menu(Focus::Back));
+        act(&mut page, Press::Menu(Focus::Generate));
+        assert_ne!(page.choices.seed, SEED);
+        assert_eq!(page.screen, Screen::Planet);
+        assert!(page.go.is_none());
         act(&mut page, Press::Begin);
-        assert!(page.asking);
+        assert_eq!(page.go, Some(page.choices.args()));
+        for old in ["settlers:off", "ideas-by-sea:off", "experimental"] {
+            assert!(wanted(&line(&format!("--page-shot p.png,{old}")), &[]).is_err());
+        }
     }
 
     /// Go on for a saved game whose planet is not stored yet holds on the page while the planet is
@@ -3906,11 +3476,13 @@ mod tests {
     #[test]
     fn go_on_waits_for_a_saved_games_planet_not_stored_yet() {
         let globe = isostate_core::params::default_params().land.globe;
-        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), place: Place::Family, seed: 7, families: 6, year: 1750, month: 4, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: Some("0.4.2".into()), planet };
+        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1750, month: 4, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: Some("0.4.2".into()), planet };
         let unmade = listed(Some((4_000_000_007, globe.clone())));
         assert!(unmade.unmade() && !listed(None).unmade());
         let mut page = page_of(Choices::default(), vec![unmade, listed(None)]);
-        act(&mut page, Press::GoOn(0));
+        page.show(Screen::Home);
+        assert_eq!(page.focus, Focus::Continue);
+        act(&mut page, Press::Menu(Focus::Continue));
         assert_eq!(page.go, Some(page.args()));
         assert_eq!(save_waits(&page).map(|(seed, _)| seed), Some(4_000_000_007));
         assert!(holding(&page) && !begin_waits(&page));

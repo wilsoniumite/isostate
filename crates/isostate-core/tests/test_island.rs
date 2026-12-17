@@ -7,8 +7,7 @@
 //! break at every mend of the globe. That is only safe while the island
 //! itself never moves. This test holds it to the bit: the land of islands 1
 //! to 8, as the economy receives it and as the fine grid has it, on the
-//! island maker's land and on the old island (the land's rule off, where the
-//! cases with every rule off are played).
+//! island maker's land and on the old island (the land's rule off).
 //!
 //! A hash here moves only when the land does: no rule of the economy reaches
 //! it, so unlike the game's golden hashes it is not meant to move, and a rule
@@ -35,7 +34,7 @@
 #![allow(non_snake_case)]
 
 use isostate_core::world::World;
-use isostate_core::{default_content, params, sim};
+use isostate_core::{test_content, params, sim};
 
 /// FNV-1a, 64 bits, as the golden tests use.
 struct Fnv(u64);
@@ -121,7 +120,7 @@ fn land_of(seed: u64, old: bool) -> World {
         params::test_old_island(&mut P);
     }
     P.seed = seed;
-    sim::init_state(&P, &default_content()).0.world
+    sim::init_state(&P, &test_content()).0.world
 }
 
 /// The hashes as they were taken on 5 December 2026 for 0.3.0, the day the

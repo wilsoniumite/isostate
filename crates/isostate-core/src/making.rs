@@ -47,7 +47,7 @@
 //! power station) is cut at its smallest link, keeping the heavy ones; a link
 //! cut runs back, and the panel draws it as a thin loop. Kinds the town knows
 //! the idea of and has none of (`Faint`) stand in the column the tree's own
-//! depth gives them (`atlas::depths`).
+//! depth gives them (`depths_in_tree`).
 
 use std::collections::HashMap;
 
@@ -174,6 +174,57 @@ pub struct Faint {
     pub said: Vec<String>,
     /// the town knows a method of it (false: its idea is found nowhere yet)
     pub known: bool,
+}
+
+/// Each method's depth in the tree and each good's: a good the land makes is
+/// 0, a method is one more than the deepest of its materials, and a good is as
+/// deep as its shallowest maker. Fuel and plant are left out of the reckoning,
+/// since coal and machinery go into nearly everything. A cycle of materials
+/// with no way in from the land is cut where it is met.
+pub fn depths_in_tree(C: &Content) -> (Vec<usize>, Vec<usize>) {
+    const NONE: usize = usize::MAX;
+    let mut good = vec![NONE; C.G];
+    for s in 0..C.NS {
+        good[C.sector_good[s]] = 0;
+    }
+    let mut method = vec![NONE; C.M];
+    let inputs: Vec<Vec<usize>> = (0..C.M).map(|m| (0..C.G).filter(|&g| C.m_in[(m, g)] > 0.0).collect()).collect();
+    // first only methods whose materials are all placed, then any with one placed
+    for strict in [true, false] {
+        for _ in 0..=(C.G + C.M) {
+            let mut changed = false;
+            for m in 0..C.M {
+                let placed: Vec<usize> = inputs[m].iter().map(|&g| good[g]).filter(|&d| d != NONE).collect();
+                if strict && placed.len() < inputs[m].len() {
+                    continue;
+                }
+                if !strict && placed.is_empty() && !inputs[m].is_empty() {
+                    continue;
+                }
+                let d = placed.iter().max().map_or(1, |x| x + 1);
+                if method[m] == NONE || (strict && d > method[m]) {
+                    method[m] = d;
+                    changed = true;
+                }
+                let g = C.method_out[m];
+                if good[g] == NONE || d < good[g] {
+                    good[g] = d;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+    // whatever is still unplaced stands with the land's goods and the first works
+    for d in good.iter_mut().filter(|d| **d == NONE) {
+        *d = 0;
+    }
+    for d in method.iter_mut().filter(|d| **d == NONE) {
+        *d = 1;
+    }
+    (good, method)
 }
 
 // ---------------------------------------------------------------- TOWN-FLOW-HAND: the hand's figures
@@ -318,7 +369,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
     let found = |m: usize| tech(m).is_some_and(|k| C.tech_known[k] || st.tech_year[k] >= 0);
     // kinds whose every method is unknown here and one is found nowhere: the hand may find it here
     let made_here: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).flat_map(|f| C.method_outputs[st.f_method[f]].iter().map(|o| o.0)).collect();
-    let (_, depth) = crate::atlas::depths(C);
+    let (_, depth) = depths_in_tree(C);
     let last = making.cols.max(3) - 1;
     for g in 0..C.G {
         let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g)).collect();
@@ -874,7 +925,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
     }
 
     // ---- kinds the town could have and has not
-    let (_, depth) = crate::atlas::depths(C);
+    let (_, depth) = depths_in_tree(C);
     let mut faint = Vec::new();
     for g in 0..G {
         if tb.methods.iter().any(|mb| C.method_makes(mb.method, g)) {

@@ -1,6 +1,6 @@
 //! A save made before 4 December 2026, when the people came to be kept by
 //! age in the game's rules and the old people's rules went with their
-//! settings (docs/rules/played.md), that carries orders by hand setting those
+//! settings (docs/rules/people.md), that carries orders by hand setting those
 //! settings: it loads, each such order refused and counted, the rest played
 //! as it was, and the island stands as it was saved.
 //!
@@ -14,7 +14,7 @@ use serde_json::json;
 
 #[test]
 fn an_old_save_with_the_deleted_orders_loads_with_them_refused_and_counted() {
-    let mut a = Game::new(7, 6, 0);
+    let mut a = Game::small(7, 6, 0);
     a.year().unwrap();
     let saved = a.save(0);
     // the settings that went: the share of the people in work, the transition's
@@ -39,7 +39,7 @@ fn an_old_save_with_the_deleted_orders_loads_with_them_refused_and_counted() {
         let edit = Edit::Rule { name: name.to_string(), value: value.clone() };
         old.orders.insert(k, Given { year: 1750, month: 0, order: Order::ByHand { edit } });
     }
-    let b = save::load(&old, |_| {}).unwrap();
+    let b = save::load_on_test_island(&old, |_| {}).unwrap();
     assert_eq!(b.refused.len(), gone.len(), "{:?}", b.refused);
     for ((given, why), (name, _)) in b.refused.iter().zip(&gone) {
         assert!(matches!(&given.order, Order::ByHand { edit: Edit::Rule { name: n, .. } } if n == name), "{given:?}");
