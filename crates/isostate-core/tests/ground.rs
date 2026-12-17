@@ -26,9 +26,9 @@ fn by_hand(edit: Edit) -> Order {
     Order::ByHand { edit }
 }
 
-/// The island maker's island 7 played `years` years from its start, at the turn.
+/// The tests' land played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::on_test_island(Rules::Game, 7, 6, 1_000, 1900, false, false, save::Switches::default(), &Default::default()).unwrap();
+    let mut g = Game::on_test_land(Rules::Game, 7, 6, 1_000, 1900, false, save::Switches::default(), &Default::default()).unwrap();
     for _ in 0..years {
         g.year().unwrap();
         g.turn();

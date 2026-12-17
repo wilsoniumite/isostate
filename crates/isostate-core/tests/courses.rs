@@ -112,7 +112,7 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
             .map(|on| {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
-                    isostate_core::params::test_island_land(&mut P);
+                    isostate_core::params::test_land_on(&mut P);
                     P.courses.enabled = on;
                     sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })

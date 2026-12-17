@@ -57,7 +57,7 @@ fn sheep(pit: bool) -> Content {
 /// The frozen island under the game's rules with six families, to `end`, the
 /// rule on or off, the merchants' prices and the books set as the game has them.
 fn params(on: bool, end: i64, landfall: bool) -> Params {
-    let mut P = params::test_island();
+    let mut P = params::test_land();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end);

@@ -125,7 +125,7 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 #[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn machines_work_once_they_stand() {
     let mut P = params();
-    isostate_core::params::test_old_island(&mut P);
+    isostate_core::params::test_land_on(&mut P);
     (P.haulage.handling_from, P.haulage.wear_from) = (i64::MAX, i64::MAX);
     let mut s = sim::start(&P, content(&P));
     let mut fresh: Vec<usize> = Vec::new();

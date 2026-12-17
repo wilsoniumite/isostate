@@ -903,7 +903,8 @@ fn main() {
         let start_secs = t0.elapsed().as_secs_f64();
         println!("\n######## island {seed}, {families} families, the game's rules: made and warmed up in {start_secs:.2} s");
         let t1 = Instant::now();
-        let world_again = world::generate_world(&mut rng::make_rngs(seed).world, game.sim.params.W, game.sim.params.H, game.sim.params.n_towns, 0.58);
+        let P = &game.sim.params;
+        let world_again = isostate_core::landcells::generate_land(seed, P.W, P.H, P.n_towns, &P.land);
         println!("the island alone made again from its seed in {:.3} s; the same as the run's to the last bit: {}", t1.elapsed().as_secs_f64(), {
             let (mut a, mut b) = (Vec::new(), Vec::new());
             world_again.put(&mut a);

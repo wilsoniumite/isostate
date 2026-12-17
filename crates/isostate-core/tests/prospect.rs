@@ -60,20 +60,17 @@ fn holds_together(what: &str, w: &World, field: &[f64], ds: &Deposits, d: &Depos
 }
 
 #[test]
-fn the_test_islands_deposits_are_its_fields_laid_over_its_nodes() {
-    let mut concealed = 0;
-    for seed in [2, 6] {
-        let P = params::test_island();
-        let w = landcells::land_alone(seed, P.W, P.H, &P.land);
-        let ds = &w.landform.as_deref().unwrap().deposits;
-        holds_together(&format!("island {seed}'s coal"), &w, &w.coal, ds, &ds.coal);
-        holds_together(&format!("island {seed}'s ore"), &w, &w.ore, ds, &ds.ore);
-        // islands 2 and 6 hide some of their coal under the vale's beds (stage 0: 15 and 16 per cent)
-        let s = prospect::shares(&w.coal, w.W, ds, &ds.coal);
-        assert!(s.total > 0.0 && s.hidden > 0.05 && s.hidden < 0.3, "island {seed}: {:.3} of its coal concealed", s.hidden);
-        concealed += (0..ds.fw * ds.fh).filter(|&k| ds.coal.holds(k) && !ds.coal.shows(k)).count();
-    }
-    assert!(concealed > 0);
+fn the_test_lands_deposits_are_its_fields_laid_over_its_nodes() {
+    let P = params::test_land();
+    let w = landcells::land_alone(7, P.W, P.H, &P.land);
+    let ds = &w.landform.as_deref().unwrap().deposits;
+    holds_together("the tests' land's coal", &w, &w.coal, ds, &ds.coal);
+    holds_together("the tests' land's ore", &w, &w.ore, ds, &ds.ore);
+    // some of its coal shows at the surface and most lies hidden under the cover (95 per cent)
+    let s = prospect::shares(&w.coal, w.W, ds, &ds.coal);
+    assert!(s.total > 0.0 && s.hidden > 0.5 && s.hidden < 1.0, "{:.3} of its coal concealed", s.hidden);
+    assert!((0..ds.fw * ds.fh).any(|k| ds.coal.holds(k) && !ds.coal.shows(k)));
+    assert!((0..ds.fw * ds.fh).any(|k| ds.coal.shows(k)));
 }
 
 /// Where this program's tests keep their small planets, in the full ones' place.

@@ -156,7 +156,7 @@ fn whole_plant_waits_for_the_first_set_even_if_more_is_ordered() {
 
 #[test]
 fn whole_plant_never_gives_away_extra_starting_capacity() {
-    let mut P = params::test_island();
+    let mut P = params::test_land();
     landfall::set_start(&mut P, "landfall").unwrap();
     let mut C = test_content();
     let m = method(&C, "brickworks");
@@ -180,7 +180,7 @@ fn whole_plant_never_gives_away_extra_starting_capacity() {
 
 #[test]
 fn whole_plant_is_paid_once_and_the_unfinished_bill_can_be_abandoned() {
-    let mut P = params::test_island();
+    let mut P = params::test_land();
     P.works.whole_plant = true;
     P.works.plant_parts = false;
     P.pace.months = 4.0; // a quarter each month
@@ -275,7 +275,7 @@ fn plant_parts_rounding_cannot_start_a_works_without_its_iron() {
 #[test]
 fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
     let order = (ledger::Buyer::WorksOrders, ledger::Trade::Plant);
-    let mut P = params::test_island();
+    let mut P = params::test_land();
     P.works.plant_parts = true;
     landfall::set_start(&mut P, "landfall").unwrap();
     let mut C = test_content();
@@ -330,7 +330,7 @@ fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
 
 #[test]
 fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
-    let mut P = params::test_island();
+    let mut P = params::test_land();
     P.seed = 4;
     P.end_year = Some(1750);
     P.n_families = 6;
@@ -357,10 +357,10 @@ fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
 fn closed_firms_keep_their_ids_when_the_register_grows() {
     let mut P = params(7, 0, 1750);
     P.F_max = 0;
-    P.land.enabled = false;
+    params::test_land_on(&mut P);
     let C = test_content();
     let mut rngs = rng::make_rngs(P.seed);
-    let world = world::generate_world(&mut rngs.world, P.W, P.H, P.n_towns, 0.58);
+    let world = landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
     let (mut st, _, _) = sim::init_before_firms(&P, &C, world, &mut rngs);
     let m = method(&C, "smithy");
     let cell = st.town_node[0];
@@ -385,10 +385,10 @@ fn closed_firms_keep_their_ids_when_the_register_grows() {
 fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     let mut P = params(7, 0, 1750);
     P.F_max = 65;
-    P.land.enabled = false;
+    params::test_land_on(&mut P);
     let C = test_content();
     let mut rngs = rng::make_rngs(P.seed);
-    let island = world::generate_world(&mut rngs.world, P.W, P.H, P.n_towns, 0.58);
+    let island = landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
     let (mut st, _, _) = sim::init_before_firms(&P, &C, island, &mut rngs);
     assert_eq!(st.f_order, FirmOrders::zeros(0, C.G));
     assert_eq!(st.f_order.allocated_rows(), 0);

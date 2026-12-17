@@ -80,7 +80,7 @@ fn a_town_renamed_and_a_town_named_as_ordered_keep_their_names_through_a_save() 
     for what in ["rename_town", "name_ordered_town"] {
         assert!(text.contains(&format!(r#""what":"{what}""#)), "{what} in the save");
     }
-    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let b = b.game;
     assert_eq!(b.sim.st.town_name, a.sim.st.town_name);

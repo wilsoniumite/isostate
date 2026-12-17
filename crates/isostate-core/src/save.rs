@@ -340,25 +340,18 @@ impl Game {
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
-    /// FOR THE TESTS: a game on the tests' frozen island (`params::
-    /// test_island`, which says why it stays), or with `old` on the tests'
-    /// old island (`params::test_old_island`), as `begin_with` begins one on
-    /// the game's land. A test of a rule's own mechanism that needs a game,
-    /// with its turns and its orders, stands here. Nothing a player runs
-    /// calls it, and `load` refuses a save of such a game, as it refuses a
-    /// save of 0.2: a test that must save one and go on with it asks
-    /// `load_on_test_island`.
+    /// FOR THE TESTS: a game on the tests' land (`params::test_land`, which
+    /// says why it is there) and the small content (`tree::test_content`), as
+    /// `begin_with` begins one on the game's land. A test of a rule's own
+    /// mechanism that needs a game, with its turns and its orders, stands
+    /// here. Nothing a player runs calls it, and `load` refuses a save of such
+    /// a game: a test that must save one and go on with it asks
+    /// `load_on_test_land`.
     #[allow(clippy::too_many_arguments)]
-    /// It is played on the small content (`params::test_params`,
-    /// `tree::test_content`): the thirty goods without the Matter world.
-    pub fn on_test_island(rules: Rules, seed: u64, families: usize, started: u64, to: i64, old: bool, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+    pub fn on_test_land(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
         crate::params::small(&mut P);
-        if old {
-            crate::params::test_old_island(&mut P);
-        } else {
-            crate::params::test_island_land(&mut P);
-        }
+        crate::params::test_land_on(&mut P);
         if landfall {
             crate::landfall::landfall(&mut P);
         }
@@ -367,17 +360,17 @@ impl Game {
         Ok(Game { sim: sim::try_start(&P, crate::tree::test_content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
-    /// FOR THE TESTS: a new game under the game's rules on the tests' frozen
-    /// island and the small content (`on_test_island`), to 1900: what a test of
-    /// one mechanism plays where a player's game would be `Game::new`. Its save
-    /// is opened with `load_on_test_island`.
+    /// FOR THE TESTS: a new game under the game's rules on the tests' land
+    /// and the small content (`on_test_land`), to 1900: what a test of one
+    /// mechanism plays where a player's game would be `Game::new`. Its save
+    /// is opened with `load_on_test_land`.
     pub fn small(seed: u64, families: usize, started: u64) -> Game {
-        Game::small_to(seed, families, started, 1900).expect("a game on the tests' island begins")
+        Game::small_to(seed, families, started, 1900).expect("a game on the tests' land begins")
     }
 
     /// FOR THE TESTS: `small`, played to the year `to`.
     pub fn small_to(seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
-        Game::on_test_island(Rules::Game, seed, families, started, to, false, false, Switches::default(), &crate::island::Island::default())
+        Game::on_test_land(Rules::Game, seed, families, started, to, false, Switches::default(), &crate::island::Island::default())
     }
 
     /// The island's settings the game was made with (island.rs): None where a
@@ -399,10 +392,10 @@ impl Game {
         self.sim.end_year
     }
 
-    /// Whether the land's rule is on: in every game, since a game's land is a
-    /// piece of a globe. (False only on the tests' old island.)
+    /// Whether the game stands on land the land's rule made: every game,
+    /// since a game's land is a piece of a planet (a save says it, `Save::land`).
     pub fn on_land(&self) -> bool {
-        self.sim.params.land.enabled
+        true
     }
 
     /// The last year played (the year before the first, if none has been).
@@ -529,7 +522,8 @@ impl Game {
             experimental: self.begun.experimental,
             island: self.island(),
             lowland: None,
-            land_model: (self.sim.params.land.enabled && self.sim.params.land.globe.enabled).then_some(self.sim.params.land.globe.model()),
+            // (none on the tests' land, which `load` refuses for it: `load_on_test_land`)
+            land_model: (self.sim.params.land.globe.frozen.is_none()).then_some(self.sim.params.land.globe.model()),
             to: (self.to() != content_last_year(self.rules)).then_some(self.to()),
             orders: self.orders.clone(),
             waiting: self.waiting.clone(),
@@ -828,22 +822,21 @@ pub fn load(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> 
     replay(save, game, each_year)
 }
 
-/// FOR THE TESTS: `load`, for a save of a game on the tests' frozen island
-/// or their old one (`Game::on_test_island`), which `load` refuses as it
-/// refuses every save of a land the game no longer makes. A test of a rule's
-/// own mechanism that saves a game on the frozen island and goes on with it
-/// asks this; nothing a player runs does. A save of 0.2 is refused here too:
-/// it is in an earlier layout.
-pub fn load_on_test_island(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
+/// FOR THE TESTS: `load`, for a save of a game on the tests' land
+/// (`Game::on_test_land`), which `load` refuses as it refuses every save of a
+/// land the game does not make: such a save says no land's model. A test of a
+/// rule's own mechanism that saves a game there and goes on with it asks
+/// this; nothing a player runs does.
+pub fn load_on_test_land(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
     if save.format != FORMAT {
-        return Err(format!("{EARLIER_LAND} (layout {}, and the tests' island is saved in layout {FORMAT})", save.format));
+        return Err(format!("{EARLIER_LAND} (layout {}, and the tests' land is saved in layout {FORMAT})", save.format));
     }
     save.sound()?;
-    if save.land_model.is_some() || save.refused() != Some(EARLIER_LAND) {
-        return Err("this save does not stand on a test island".to_string());
+    if !save.land || save.land_model.is_some() || save.island.globe.is_some() {
+        return Err("this save does not stand on the tests' land".to_string());
     }
     let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea, experimental: save.experimental };
-    let game = Game::on_test_island(save.played_under(), save.seed, save.families, save.started, save.last_year_of_game(), !save.land, save.landfall, switches, &save.island)?;
+    let game = Game::on_test_land(save.played_under(), save.seed, save.families, save.started, save.last_year_of_game(), save.landfall, switches, &save.island)?;
     replay(save, game, each_year)
 }
 

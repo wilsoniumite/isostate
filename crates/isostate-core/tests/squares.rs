@@ -316,7 +316,7 @@ fn a_save_plays_again_with_its_squares_and_a_record_without_them_keeps_none() {
         g.turn();
     }
     let text = g.save(0).to_text();
-    let again = save::load_on_test_island(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let again = save::load_on_test_land(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let (a, b) = (&g.sim.st.sq, &again.game.sim.st.sq);
     assert!(a.told == 3 && b.told == 3 && !a.whole().is_empty());

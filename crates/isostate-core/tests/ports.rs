@@ -14,7 +14,7 @@ use isostate_core::*;
 
 /// The frozen island to `end`, with the crossings' hurdle given.
 fn params(end: i64, hurdle: f64) -> Params {
-    let mut P = params::test_island();
+    let mut P = params::test_land();
     P.seed = 3;
     P.end_year = Some(end);
     P.crossings = crossings::CrossingParams::game();

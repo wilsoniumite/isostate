@@ -70,7 +70,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // case is played with the land off.
         let mut P = commons(3, families, end_year);
         P.tree = Default::default();
-        isostate_core::params::test_old_island(&mut P);
+        isostate_core::params::test_land_on(&mut P);
         let mut s = sim::start(&P, test_content());
         let money = s.st.money_start;
         let (mut months, mut deepest) = (0, 0.0f64);
@@ -386,7 +386,7 @@ fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
     // two workings of fifty hands each in that island's third year. Planet 3 had them until the
     // water's second pass moved its history, and then had one.)
     let mut P = params(3, 0, 1752);
-    isostate_core::params::test_island_land(&mut P);
+    isostate_core::params::test_land_on(&mut P);
     let mut s = sim::start(&P, test_content());
     while s.year < s.end_year {
         sim::run_year(&mut s).unwrap();

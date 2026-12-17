@@ -39,7 +39,7 @@ fn a_game_with_an_eighth_sector_runs_and_numbers_its_uses_after_it() {
     assert!(C.tilled(s) && !C.sector_digs[s]);
 
     let mut P = test_params();
-    params::test_island_land(&mut P);
+    params::test_land_on(&mut P);
     P.end_year = Some(1760);
     let r = sim::run_with(&P, C, false, true).expect("a game of eight sectors runs");
     let st = &r.state;
@@ -64,7 +64,7 @@ fn a_sector_on_a_field_the_world_does_not_make_is_refused() {
     let text = format!("{}\n{}{}", &text[..end], ORCHARD.replace("field = \"fertility\"", "field = \"peat\""), &text[end..]);
     let C = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap();
     let mut P = test_params();
-    params::test_island_land(&mut P);
+    params::test_land_on(&mut P);
     let e = sim::try_start(&P, C).err().expect("refused");
     for word in ["orchard", "peat", "fertility", "coal", "forest"] {
         assert!(e.contains(word), "{word:?} is not in {e:?}");
