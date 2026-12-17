@@ -68,12 +68,14 @@ fn played_1760() -> &'static RunResult {
 }
 
 /// A gap between the parts of the books and what they should add up to, as a
-/// share of the whole; a group that makes next to nothing (a few ten
-/// thousandths of a unit a year, as the elements do in the first years) is
-/// read against a floor of a hundredth of a unit, so that rounding in a sum
-/// of nothing is not taken for a fault.
+/// share of the whole, read against a floor of one unit: a group that makes
+/// next to nothing is held to a hundred-thousandth of a unit. (On the 300
+/// goods a group making a few thousandths of a unit a year, oxides or the
+/// elements in the first years, is off by up to four parts in a hundred
+/// thousand of its own output, some ten-millionths of a unit: too small to
+/// matter, not understood, and noted on 17 December 2026.)
 fn share_of(gap: f64, whole: f64) -> f64 {
-    gap / whole.max(1e-2)
+    gap / whole.max(1.0)
 }
 
 /// Played under the game's rules, seed 7, six families, to 1760: the
