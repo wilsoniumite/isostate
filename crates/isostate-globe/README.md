@@ -31,7 +31,7 @@ The same number and settings give the same planet to the bit, on every system an
 - A parallel loop works out each cell from the state before it. Every sum is taken in one order.
 - `tests/same.rs` and `tests/same_maths.rs` hold this.
 
-The core keeps a made planet on disk under a key of this crate's code ([docs/RELEASING.md](../../docs/RELEASING.md), "How a planet is named"). A change to any file here makes every planet again.
+The core keeps a made planet on disk under a key of this crate's code ([docs/RELEASING.md](../../docs/RELEASING.md), "How a planet is named"). A change to this crate's code (not its comments) makes every planet again.
 
 ## Running it
 
