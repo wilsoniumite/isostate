@@ -255,7 +255,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, budget: &[f64], unit: &Mat
     let gp = &P.ground;
     let T = st.T_max;
     let w = ((st.ground.year_now - gp.from) as f64 / gp.blend_years.max(1) as f64).clamp(0.0, 1.0);
-    // city (docs/rules/city.md): room wanted less than in proportion as it dears
+    // city (docs/rules/ground.md): room wanted less than in proportion as it dears
     let bend = crate::city::room_elasticity(P, st.ground.year_now);
     let anchor = if bend.is_some() { crate::longrun::anchor(st, P) } else { 1.0 };
     let g = &mut st.ground;

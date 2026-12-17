@@ -1309,7 +1309,7 @@ fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f
     // carried, and bounds the full search, which with no bound read every level of the box (3.1
     // million levels, 1.6 s of one year's end on settled area 17 in 1848). Not at a steeper
     // grade: there the straight line bounds the search already, and the wider searches found
-    // nothing under it on the runs measured (docs/rules/courses.md, "the year's end's spikes")
+    // nothing under it on the runs measured (docs/rules/courses.md, "The builder's way")
     for wide in [4, 16] {
         if quick.found || !wider {
             break;
@@ -2177,7 +2177,7 @@ mod tests {
             assert_eq!(road.class(d), Leave::Earth);
         }
         // the railway's: a cutting becomes a tunnel from about 37 m and a bank a viaduct from
-        // about 60 m (docs/rules/rail-course.md, "The price list"), and a deeper tunnel costs more
+        // about 60 m (docs/rules/railways.md, "The price list"), and a deeper tunnel costs more
         let rail = crate::rail_course::build_step(1.0, 0.01);
         assert_eq!((rail.class(36.0), rail.class(37.5)), (Leave::Earth, Leave::Tunnel));
         assert_eq!((rail.class(-59.5), rail.class(-61.0)), (Leave::Earth, Leave::Viaduct));

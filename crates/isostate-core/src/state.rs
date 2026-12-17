@@ -619,7 +619,7 @@ pub struct State {
     /// was thrown away of them, a table a year.
     pub joint: crate::joint::JointState,
 
-    // ---------------- city (docs/rules/city.md; empty while its rules are off)
+    // ---------------- city (docs/rules/ground.md; empty while its rules are off)
     /// Each town's works' hands at the last yearly step, and its works'
     /// productivity factor for the year.
     pub city: crate::city::CityState,
@@ -676,7 +676,7 @@ pub struct State {
     /// Each works' month and the months of books it holds, and the last
     /// twelve months' prices and wages its review reads.
     pub bm: crate::by_month::ByMonth,
-    // ---------------- the railway's course (docs/rules/rail-course.md; empty while `ways.rail_course` is off)
+    // ---------------- the railway's course (docs/rules/railways.md; empty while `ways.rail_course` is off)
     /// Each cell's railway point and its level, each link's course, its
     /// formation and its quantities. Read by no rule.
     pub rc: crate::rail_course::RailBook,

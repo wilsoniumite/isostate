@@ -1,4 +1,4 @@
-//! The railway's course (`docs/rules/rail-course.md`), laid by the
+//! The railway's course (`docs/rules/railways.md`), laid by the
 //! simulation and kept: roads stage 5b, behind `ways.rail_course`, on in the
 //! game since roads stage 5c (11 December 2026), when the viewer began to
 //! draw it. Nothing in the economy reads it.
@@ -56,7 +56,7 @@ pub struct WaysParams {
     /// The railway's course is laid by the simulation and kept, link by link
     /// between each cell's railway point, the year a line is promoted, with
     /// its levels, its quantities and its structures, and the record keeps it
-    /// (`rail_course`, docs/rules/rail-course.md). Read by no rule.
+    /// (`rail_course`, docs/rules/railways.md). Read by no rule.
     pub rail_course: bool,
 }
 
@@ -89,7 +89,7 @@ pub const WIDTH_M: f32 = 9.1;
 /// tunnels of 1835 to 1875 (Blechingley and Saltwood in Simms's *Practical
 /// Tunnelling*, 1844; Kilsby, Woodhead, Standedge and Blea Moor), each its
 /// cost a metre over 22 days of an ordinary hand's wage of its year
-/// (docs/rules/rail-course.md, "The price list").
+/// (docs/rules/railways.md, "The price list").
 pub const TUNNEL_HM: f32 = 20.9;
 /// What each metre of cover adds to a metre of tunnel, hand-months: Simms's
 /// working shafts, 2.03 hand-months a metre down, one each 200 yards.
@@ -107,7 +107,7 @@ pub const LISTED_M: f32 = 2.0;
 /// link's course is sought, in squares of 125 m: chosen by hand for the time
 /// a run takes (2 squares, not 3, kept the eight areas' runs to 2050 at 1.07
 /// times main's processor time, not 1.09, and moved the measure by about
-/// 2 per cent; docs/rules/rail-course.md, "The corridor").
+/// 2 per cent; docs/rules/railways.md, "Its numbers").
 pub const CORRIDOR: f32 = 2.0;
 
 /// The railway's least radius, metres: the railway's course turns no more
@@ -118,7 +118,7 @@ pub const CORRIDOR: f32 = 2.0;
 /// its drag in a curve), not by speed. The median of the least radii of three
 /// standard-gauge main lines laid on a bank near the card's: the Semmering
 /// 190 m (1854), the Brenner 264 m (1867) and the Gotthard's ramps 300 m
-/// (1882), each read from its own article on Wikipedia (docs/rules/rail-course.md,
+/// (1882), each read from its own article on Wikipedia (docs/rules/railways.md,
 /// "The least radius"). One floor for every year: later lines were laid
 /// wider, and the speed's term waits for line speeds read by year.
 pub const RADIUS_M: f32 = 264.0;
@@ -130,8 +130,8 @@ pub const RADIUS_M: f32 = 264.0;
 /// curve that leaves the straight line round a spur needs more room than
 /// 250 m; but a ring of the radius, some 750 m across, must not fit, or the
 /// course coils again, so the flank stays under 375 m and does not reach
-/// round the points (docs/rules/rail-course.md, "The corridor under the
-/// least radius"). The box round the two points (`courses::PAD`, 800 m) holds it.
+/// round the points (docs/rules/railways.md, "The least
+/// radius"). The box round the two points (`courses::PAD`, 800 m) holds it.
 pub const WIDER: [f32; 1] = [2.9];
 
 /// The kinds of structure (`Structure::kind`).

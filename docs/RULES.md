@@ -68,7 +68,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Owners' shares, owners.rs | who paid in is paid out | true | | |
 | Fuel ration, fuel.rs | works burn the fuel that came | true | | |
 | Opening works of 1750, sim.rs:300-304 | 1750's trades | made up | iron 0.55 × tools, charcoal 2.3 × iron, bricks 0.03 a head; 1.25 × need; the goods named | M6 |
-| Railways and canals: `railways`, `canals`, ways.rs | promoters build where the saving pays | half | top 30 town pairs (ways.rs:895); saving × `rail_induced` 2.5; hurdles `rail_hurdle` 0.06, canals 0.1; subscribed 35% of landlords' cash, 8% of households', refused under half (ways.rs:653-680); rail 5 × (40 rails, 30 timber, 30 stone) a cell; 24 months; `RULING` 1/100, `BANK` 1/37.7; 40 lines at once; branches: 8 districts, gaps 3 and 6, 5 years' rest; canals: `cost` 0.13, `wharf` 0.4, stone 150, bricks 80, timber 60, clay 200, `lock_cells` 80, `wages` 2, 36 months, 12 at once, navvies ≤ 0.2 of hands | M2 Ways whole |
+| Railways and canals: `railways`, `canals`, ways.rs | promoters build where the saving pays | half | top 30 town pairs (ways.rs:895); saving × `rail_induced` 2.5; hurdles `rail_hurdle` 0.06, canals 0.1; subscribed 35% of landlords' cash, 8% of households', refused under half (ways.rs:653-680); rail 5 × (40 rails, 30 timber, 30 stone) a cell; 24 months; `RULING` 1/100, `BANK` 1/37.7; 40 lines at once; branches: 8 districts, gaps 3 and 6, 5 years' rest; canals: a step 0.08 and the wharf 0.45 (history's, rules/modes.md; `cost` 0.13 and `wharf` 0.4 weigh only a journey's time), stone 150, bricks 80, timber 60, clay 200, `lock_cells` 80, `wages` 2, 36 months, 12 at once, navvies ≤ 0.2 of hands | M2 Ways whole |
 
 ## People and wants
 
@@ -114,7 +114,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Roads worn by traffic, sim.rs:435-452 | traffic makes roads | made up | `road_thresholds` 1500/9000/40000; a road falls a level after 6 years under 0.2 of its threshold; nobody pays | M2 |
 | Roads kept: `lorry`, lorry.rs:85-124 | hard roads are maintained | made up | from 1901 a made road or turnpike is kept; the lorry's saving had in full on a made road, a quarter on a track (`SURFACE`) | M1, M3 |
 | Station and road wear: `haulage`, haulage.rs:66 | goods are transshipped | true cause, made-up start | from 1901 | M3 |
-| Trunk roads and bypasses: `highways`, highways.rs:92-115 | the state betters roads that pay | half | from 1909; towns of ≥ 4% of the people, at most 10; 1% of pay; `HURDLE` 0.05; `TRUNK_MULT` 0.2; `SURFACE` 360 a km; `FRONTAGE` 0.15; `LAND_TAKEN` 0.02 | M1, M2 |
+| Trunk roads and bypasses: `highways`, highways.rs:92-115 | the state betters roads that pay | half | from 1909; towns of ≥ 4% of the townsfolk, at most 10; 1% of pay; `HURDLE` 0.05; `TRUNK_MULT` 0.2; `SURFACE` 360 a km; `FRONTAGE` 0.15; `LAND_TAKEN` 0.02 | M1, M2 |
 | Courses: `courses`, courses.rs | where the carts wore | true | prices trunk roads for `highways` (highways.rs:318-343) | M3 (small squares) |
 | Crossings: `crossings`, crossings.rs | crossing water costs; parishes bridge it | half | ford 0.03 a metre, `ford_width` 25, ferry 1.5, `bridge_stone` 8, `wages` 2, 12 months, rate 2% of landlords, `hurdle` 0.05; `WIDTH_PER_ROOT_FLOW` 4.4; menders ≤ 0.1 of hands; longest span by year (1792, 1877) | M2 (ferries and long bridges) |
 | Ports: `ports`, ports.rs | a trust builds a berth where its saving pays | half | `priced` 3 shore cells a town, `wages` 2; the berths' charges by year in data/ports.toml (half sourced, half "memory") | M2 |
@@ -131,7 +131,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 
 ## Rules that only watch
 
-`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. None is read by another rule, except `courses`, which prices trunk roads. The comment over `traffic` in `default_params` (params.rs:912) says "off"; its `game()` is on.
+`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
 
 ## Switches that may be off in a new game
 

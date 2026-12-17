@@ -1,4 +1,4 @@
-//! THE FIRST CITY: three rules that act after 1900 (see `docs/rules/city.md`).
+//! THE FIRST CITY: three rules that act after 1900 (see `docs/rules/ground.md`).
 //!
 //! The island of 2050 had some twenty-four towns that were all alike: the
 //! largest held a ninth of all townsfolk where an island country of a million

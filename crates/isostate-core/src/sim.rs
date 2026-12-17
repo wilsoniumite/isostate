@@ -521,7 +521,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         crate::peopling::move_with_cells(st, C, P);
     }
     after_transport(st, C, P);
-    // city (docs/rules/city.md): after 1900, works are more productive in larger towns
+    // city (docs/rules/ground.md): after 1900, works are more productive in larger towns
     crate::city::year_scale(st, P, year);
     crate::turn_times::time(crate::turn_times::Step::Productivity, || firms::update_productivity(st, C, P));
     // the turn timed (`turn_times`, off unless asked): one refresh of
@@ -897,7 +897,7 @@ pub fn end_year(sim: &mut Sim) {
     // squares (docs/rules/squares.md): the place of what the books now hold; read by no rule
     // courses (docs/rules/courses.md): the ways the carts wore, their places and courses; read by no rule
     time(Step::EndCourses, || crate::courses::close_year(st, C, P, year));
-    // the railway's course (docs/rules/rail-course.md): the year's points and courses; read by no rule
+    // the railway's course (docs/rules/railways.md): the year's points and courses; read by no rule
     time(Step::EndRailCourse, || crate::rail_course::close_year(st, P, year));
     time(Step::EndSquares, || crate::squares::close_year(st, C, P, year));
     time(Step::EndObserver, || observer::yearly(st, C, P, year, events));

@@ -84,8 +84,7 @@ impl Default for TownsParams {
             // town people grow ninefold by 1900 and not fivefold: it keeps the
             // island's town ground to five times what it was. (5 did that
             // before the people rules' numbers were set for the game; beside
-            // them as merged it gave five and a half times. towns.md, "After
-            // the merge")
+            // them as merged it gave five and a half times.)
             d_old: 530.0,
             d_old_growth: 6.0,
             tau: 30.0,
@@ -231,7 +230,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
     let cy = crate::ground::ceiling_year(st, P, year);
     let dens: Option<Vec<f64>> = (cy != year).then(|| (0..N).map(|c| crate::ground::dens_of(st, P, year, c)).collect());
     let dens_at = |c: usize| dens.as_ref().map_or(1.0, |d| d[c]);
-    // ground (docs/rules/ground.md, "A town fills its ground"): the squares built
+    // ground (docs/rules/ground.md): the squares built
     // whole, and whether this step builds so the squares it takes
     let fills = crate::ground::fills(st, P, year);
     let mut filled: Vec<bool> = if fills || !st.ground.filled.is_empty() { (0..N).map(|c| crate::ground::is_filled(st, c)).collect() } else { Vec::new() };

@@ -358,7 +358,7 @@ pub struct Params {
     pub pay: crate::pay::PayParams,
     /// After 1900, people who follow jobs, works more productive in larger
     /// towns, and room wanted less than in proportion as it dears
-    /// (see docs/rules/city.md).
+    /// (see docs/rules/ground.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub city: crate::city::CityParams,
     /// The people's ages: the hazards of a bare living and how far food lowers
@@ -432,12 +432,12 @@ pub struct Params {
     #[serde(default, skip_serializing_if = "is_default")]
     pub courses: crate::courses::CourseParams,
     /// Carriage in hands: a load takes hands and they are paid a wage
-    /// (off under every set of rules for now; see docs/rules/carriage.md).
+    /// (off under every set of rules for now; see docs/rules/carting.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
     /// The ways' switches that are not one way's own: the railway's course
     /// laid by the simulation and kept (on under the game's rules since roads
-    /// stage 5c, off on the tests' island; see docs/rules/rail-course.md).
+    /// stage 5c, off on the tests' island; see docs/rules/railways.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ways: crate::rail_course::WaysParams,
     /// Ports as built: every shore cell a berth, and quays, docks and

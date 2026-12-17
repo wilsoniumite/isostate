@@ -1,4 +1,4 @@
-//! Carriage in hands (docs/rules/carriage.md). Under
+//! Carriage in hands (docs/rules/carting.md). Under
 //! `carriage.in_hands` a load takes `carriage.hands` hands over a unit of the
 //! path's cost and they are paid a wage, the carting town's or the island's
 //! (`carriage.wage`); the railway's station charge needs no year. It is off

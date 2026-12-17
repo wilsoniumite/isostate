@@ -14,7 +14,7 @@ The settings, under the game's rules (`default_params`):
 |---|---|---|---|
 | `engel.lean_from` | 1900 | from the year after, a richer household's further shilling leans from shelter and clothing to comfort, a step a year over `lean_years` (70) | [engel.md](engel.md) |
 | `ground.from` | 1900 | from the year after, rent clears room, a town's reach, building higher, blended in over `blend_years` (20) | [ground.md](ground.md) |
-| `city.from` | 1900 | from the year after, people follow jobs and work gathers where work is, ramped over `ramp_years` (10) | [city.md](city.md) |
+| `city.from` | 1900 | from the year after, people follow jobs and work gathers where work is, ramped over `ramp_years` (10) | [ground.md](ground.md) |
 | `longrun.freight_from` | 1900 settled, 1750 at landfall (`landfall::landfall`) | freight rides on the cost of living; not read under `carriage.in_hands` | [longrun.md](longrun.md) |
 | `state.book_from` | 1900 | the book's acts can be met: schools, pensions, the university | [state.md](state.md) |
 | `haulage.handling_from` | 1901 | the railway a layer of its own, a station's charge at each end; always under `carriage.in_hands` | [haulage.md](haulage.md) |
@@ -52,7 +52,7 @@ Every row of the first table is a date standing in for a cause. ROADMAP, "No dat
 - the lean, with "Incomes from work and property, one rule for every need" ([designs/incomes.md](../designs/incomes.md));
 - the ground and the city, with "Towns by cause";
 - the ramp, with "Who knows how: one number for all ideas";
-- the freight, with carriage paid in hands (`carriage.in_hands`, [carriage.md](carriage.md));
+- the freight, with carriage paid in hands (`carriage.in_hands`, [carting.md](carting.md#carriage-in-hands-off));
 - the kept roads and trunk roads, with the motor vehicle (`lorry.from_motor`) and the ways ([designs/ways.md](../designs/ways.md));
 - the state's book, with the political mode after 1.0.
 

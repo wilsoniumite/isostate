@@ -1,5 +1,5 @@
-//! The game's land, a piece of a globe (docs/rules/land.md, "Stage 5b: a
-//! piece of a globe"; `globeland.rs`).
+//! The game's land, a piece of a globe (docs/rules/land.md;
+//! `globeland.rs`).
 //!
 //! The land as it comes since stage 5c2, and the only land a game is played
 //! on since 0.3.0. Off, the switch is nothing: the parameters do not name it,
@@ -110,7 +110,7 @@ fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
 /// built on each. On
 /// Windows this held before the test was written, and a sweep's facts were the
 /// same whether its planets were made in it or read back
-/// (docs/rules/land.md, "Stage 5b", the cache).
+/// (docs/rules/land.md, the cache).
 #[test]
 fn a_planet_just_made_is_the_planet_read_back() {
     // made here, and kept as `globeland::area` keeps what it makes (unless another test of this

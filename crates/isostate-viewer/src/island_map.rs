@@ -11,8 +11,7 @@
 //! Everything here but the threads is plain arithmetic on the core's `World`,
 //! so the tests can draw a map without a window.
 //!
-//! The land is a piece of a globe (docs/rules/land.md, "Stage 5b: a piece of a
-//! globe"), the game's one land since 0.3.0. It is drawn north up at one scale,
+//! The land is a piece of a globe (docs/rules/land.md), the game's one land since 0.3.0. It is drawn north up at one scale,
 //! 84 cells across and 120 down, at the map's left, with the whole planet small
 //! at its right and the area outlined on it. The quick thread draws the whole
 //! area once the planet is kept on disk; until then it draws nothing, and the

@@ -359,7 +359,7 @@ pub struct LiveYear {
     /// same the record keeps for the year (None while the rule is off).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ways: Option<LiveWays>,
-    /// the railway's course (docs/rules/rail-course.md): the year's bytes of
+    /// the railway's course (docs/rules/railways.md): the year's bytes of
     /// the rail log, the same the record keeps for the year, in the ways'
     /// log's layout (None while the rule is off, or before the first line).
     #[serde(skip_serializing_if = "Option::is_none")]

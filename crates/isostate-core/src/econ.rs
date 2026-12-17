@@ -543,7 +543,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // longrun (docs/rules/longrun.md): the freight, and below the bounds on the
     // wage and on prices, ride on the year's anchor (the constants while it is
     // off); the freight is read where it is used, as `carriage::freight_at`,
-    // which is the town's own under carriage in hands (docs/rules/carriage.md)
+    // which is the town's own under carriage in hands (docs/rules/carting.md)
 
     // ---------------- households: what they want to buy
     // tree: a width for each need where the content gives one, else the port's one

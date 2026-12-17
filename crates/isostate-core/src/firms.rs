@@ -134,7 +134,7 @@ pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {
             let k = st.know[(t, m)];
             let agglo = 1.0 + P.agglo_same * m::ln_1p((counts[(m, c)] - 1.0).max(0.0));
             st.f_prod[f] = A[m] * (0.5 + 0.5 * k) * agglo;
-            // city (docs/rules/city.md): after 1900, more productive in a larger town
+            // city (docs/rules/ground.md): after 1900, more productive in a larger town
             if let Some(s) = crate::city::scale(st, t) {
                 st.f_prod[f] *= s;
             }
@@ -183,7 +183,7 @@ pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usiz
     let n = cells.len();
     let agglo: Vec<f64> = cells.iter().map(|&c| 1.0 + P.agglo_same * m::ln_1p(st.same_counts[(m, c)])).collect();
     let mut prod: Vec<f64> = agglo.iter().map(|&g| A * (0.5 + 0.5 * k) * g).collect();
-    // city (docs/rules/city.md): after 1900, more productive in a larger town
+    // city (docs/rules/ground.md): after 1900, more productive in a larger town
     if let Some(s) = crate::city::scale(st, i) {
         prod.iter_mut().for_each(|p| *p *= s);
     }

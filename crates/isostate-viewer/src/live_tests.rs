@@ -498,8 +498,8 @@ fn a_works_by_hand_is_offered_with_the_square_waits_with_its_stake_and_is_taken_
     // first: it asks of the island's history only that the island's first town
     // stands and that some square near it takes a works, and it looks for that
     // square rather than naming one. (It was written to Melbourne on the old
-    // island; since the game's rules took the new land, docs/rules/land.md, "The
-    // switch", island 7's towns have other names, and the first town is taken.)
+    // island; since the game's rules took the new land, docs/rules/land.md,
+    // island 7's towns have other names, and the first town is taken.)
     use isostate_core::edits::Edit;
     let mut a = Table::open(&Opening { seed: 7, fresh: true, shots: true, advance: 40, ..default() });
     assert_eq!(a.year(), 1790);
@@ -1084,7 +1084,7 @@ fn the_work_charts_hold_what_the_core_kept() {
     // nothing in the last year. Played under the game's rules with the books, the gauges,
     // the owners and the machines for tasks (and their land) on, which it says by name; and
     // on the old island, which the case was written to: since the game's rules took the new
-    // land (docs/rules/land.md, "The switch") island 7 is another island, on which nothing is
+    // land (docs/rules/land.md) island 7 is another island, on which nothing is
     // hauled by machine in the year after the hoist's find (1909).
     use crate::work_charts::{charts, MACHINE_ROWS, OWNED_ROWS};
     let t0 = std::time::Instant::now();

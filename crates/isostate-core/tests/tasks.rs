@@ -112,7 +112,7 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 /// hold its town's target, works its first month by hand at its recipe and
 /// holds nothing then. Some of those come to hold part of their hauling once
 /// their plant is delivered. Played on the old island, with the land off: since
-/// the game's rules took the new land (docs/rules/land.md, "The switch") island 7
+/// the game's rules took the new land (docs/rules/land.md) island 7
 /// is another island, which does not find both the drive and the hoist by the
 /// test's last year. And with the year's mean of works' hands on
 /// (`towns.mean_hands`), which the game's rules switched off on 20 November

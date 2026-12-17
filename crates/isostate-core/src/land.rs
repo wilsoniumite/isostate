@@ -178,7 +178,7 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
         }
         let k = crate::longrun::freight(st, P) * C.weight[g];
         for c in 0..N {
-            // carriage (docs/rules/carriage.md): the cell's own market's wage under `carriage.wage = "town"`
+            // carriage (docs/rules/carting.md): the cell's own market's wage under `carriage.wage = "town"`
             let kc = if st.catch[c] >= 0 { crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[g] } else { k };
             delta[(g, c)] = kc * base[c];
         }

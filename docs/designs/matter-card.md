@@ -1,6 +1,6 @@
 # Matter's card: timber's wall, and the railway's ten works as a ruler
 
-Matter's card of structures prices a column, a pier, a viaduct, a tower or a tunnel of any material at any height on its grid, at a step's know-how and prices (`crates/isostate-matter/src/templates.rs`). This page is two things that card needed: a wall for timber, and a reading of the card against ten works that were built. Both are built and held by `crates/isostate-matter/tests/card.rs`. The game's railway does not read the card: it prices tunnels and viaducts from its own list of the same ten works ([rules/rail-course.md](../rules/rail-course.md), "The price list").
+Matter's card of structures prices a column, a pier, a viaduct, a tower or a tunnel of any material at any height on its grid, at a step's know-how and prices (`crates/isostate-matter/src/templates.rs`). This page is two things that card needed: a wall for timber, and a reading of the card against ten works that were built. Both are built and held by `crates/isostate-matter/tests/card.rs`. The game's railway does not read the card: it prices tunnels and viaducts from its own list of the same ten works ([rules/railways.md](../rules/railways.md), "The price list").
 
 ## Why
 

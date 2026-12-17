@@ -721,7 +721,7 @@ mod tests {
         // content after 1900 (docs/rules/tree.md) gives it another history,
         // on which in 1850 a cart rides 0.0011 off its road's surface at 53.46, 12.58 (a fault of the
         // carts' drawing that history shows, listed for mending and not mended here). And on the
-        // old island: since the game's rules took the new land (docs/rules/land.md, "The switch")
+        // old island: since the game's rules took the new land (docs/rules/land.md)
         // island 7 is another island, on which in 1800 a cart rides 0.0024 off its road's surface at
         // 60.99, 16.53 (a fault of the carts' drawing on the new land, in the faults' file for the
         // round of mending, docs/backlog/for-the-bugfix-round.md, and not mended here)

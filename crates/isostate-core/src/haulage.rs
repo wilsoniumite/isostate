@@ -92,7 +92,7 @@ pub fn year(st: &mut State, year: i64) {
 
 /// Whether the cost graph being made has the station.
 pub fn on(st: &State, P: &Params) -> bool {
-    // carriage in hands (docs/rules/carriage.md): the charge is laid only on a
+    // carriage in hands (docs/rules/carting.md): the charge is laid only on a
     // train's edges, so it needs no year of its own
     P.carriage.in_hands || st.hl.year >= P.haulage.handling_from
 }

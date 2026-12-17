@@ -1397,7 +1397,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         None if traffic.kept() => eprintln!("{path} keeps no courses of its ways (the simulation has kept them since 27 November 2026): its roads are drawn on curves between the cells' meeting places, as before"),
         None => {}
     }
-    // the railway's course (the core's docs/rules/rail-course.md): the rail log, in the ways'
+    // the railway's course (the core's docs/rules/railways.md): the rail log, in the ways'
     // log's layout, both arrays or neither; a run that keeps none has its railways drawn
     // straight (`rails.rs`, which says so)
     #[derive(Deserialize)]

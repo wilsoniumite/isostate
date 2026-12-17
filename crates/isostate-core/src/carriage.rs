@@ -1,5 +1,5 @@
 //! Carriage in hands: a load takes hands, and they are paid a wage
-//! (`docs/rules/carriage.md`).
+//! (`docs/rules/carting.md`).
 //!
 //! In the port carrying a unit of weight over a unit of the path's cost (a cell
 //! of open lowland with no road) costs `freight`, 0.015 coins, whatever the

@@ -561,7 +561,7 @@ macro_rules! state_parts {
                 // joint (docs/rules/joint.md): carried across as the menders are
                 joint: Default::default(),
                 market_news: Default::default(),
-                // city (docs/rules/city.md): carried across as the menders are
+                // city (docs/rules/ground.md): carried across as the menders are
                 city: Default::default(),
                 // ages (docs/rules/people.md): carried across as the menders are
                 ages: Default::default(),
@@ -588,7 +588,7 @@ macro_rules! state_parts {
                 far: Default::default(),
                 // by month (src/by_month.rs): carried across as the menders are
                 bm: Default::default(),
-                // the railway's course (docs/rules/rail-course.md): carried across as the menders are
+                // the railway's course (docs/rules/railways.md): carried across as the menders are
                 rc: Default::default(),
             }
         }

@@ -15,7 +15,7 @@ A market is founded where carting to the old one costs a district too much, and 
 
 **Districts change market** (`peopling::move_with_cells`, every year after `land::update_transport`). A town's people are spread over its cells as its hands at work are. For each cell that now trades through another town:
 
-- that share of its people goes, with household and landlords' cash, last month's income (they spend out of it), carters, the merchants' cash, stock and measure of sales ([shelves.md](shelves.md)), and the kitchens' food (`Meals::move_with_cells`). Their rows go whole; a new town's first people are drawn as movers are (`ages::move_with_cells`);
+- that share of its people goes, with household and landlords' cash, last month's income (they spend out of it), carters, the merchants' cash, stock and measure of sales ([prices.md](prices.md)), and the kitchens' food (`Meals::move_with_cells`). Their rows go whole; a new town's first people are drawn as movers are (`ages::move_with_cells`);
 - a town always keeps its own cell: it gives at most 95 per cent of its people;
 - the wage starts as the mean of old hands' and newcomers' by head; a new town takes the newcomers';
 - `prices_go_with_trade` sets each price and expected price to a mean weighted by a month's trade: the market's own at its turnover; for the district's produce, its old price less the carting saved; for what the newcomers bought, their old market's price plus carting and handling. It is held within `longrun`'s floor and ceiling, and the anchor follows (`prices::anchor_follows`).

@@ -633,7 +633,7 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
 /// (as `ISOSTATE_NO_BOOKS` does, the game's own simulation is started again on
 /// the changed rules). Docs/rules/tree.md. With
 /// `old_land` it is played on the old island, which the game's rules left on 19
-/// November 2026 (docs/rules/land.md, "The switch"). Until 17 December 2026
+/// November 2026 (docs/rules/land.md). Until 17 December 2026
 /// it was played with the port's freight costs on the water, which the game's
 /// rules had until 11 December 2026 (docs/rules/modes.md); with history's,
 /// island 7's old island has a cart on a bridge in 1900 with a wheel 0.013 in
@@ -1756,7 +1756,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     if let Some(w) = &y.ways {
         r.traffic.ways.take_year(ny, k, w.whole, &w.log);
     }
-    // the railway's course (the core's docs/rules/rail-course.md): the year's points and
+    // the railway's course (the core's docs/rules/railways.md): the year's points and
     // courses, as a recording's rail log keeps them
     if let Some(w) = &y.rails {
         r.traffic.rails.take_year(ny, k, w.whole, &w.log);

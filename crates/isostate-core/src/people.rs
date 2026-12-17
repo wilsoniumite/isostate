@@ -69,7 +69,7 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
 
 pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
     let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-    // city (docs/rules/city.md): after 1900 people follow jobs, the wage and the works' new hands
+    // city (docs/rules/ground.md): after 1900 people follow jobs, the wage and the works' new hands
     let pull = crate::city::pull(st, P, year, &act);
     let n = act.len();
     if n < 2 {

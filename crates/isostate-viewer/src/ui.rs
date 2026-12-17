@@ -425,8 +425,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// On a piece of a globe, the card's name carries a tooltip saying where the
-/// area lies and that its edge is the frontier (docs/rules/land.md, "Stage
-/// 5c1"). Put on once the world is built, which a live game does off the
+/// area lies and that its edge is the frontier (docs/rules/land.md). Put on once the world is built, which a live game does off the
 /// main thread; nothing is asked of the simulation.
 fn globe_place_tip(mut commands: Commands, names: Query<Entity, (With<CardNameText>, Without<crate::tips::Tip>)>, mut done: Local<bool>) {
     if *done {

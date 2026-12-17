@@ -100,7 +100,7 @@ pub struct LandParams {
     #[serde(skip_serializing_if = "Riches::plain")]
     pub riches: Riches,
     /// The land a piece of a globe in place of the island (globeland.rs,
-    /// docs/rules/land.md, "Stage 5b: a piece of a globe"). Off by `Default`
+    /// docs/rules/land.md). Off by `Default`
     /// and then not written to a run's parameters, so that parameters written
     /// before the globe was the game's land read back on their island; the
     /// game's land has it on since stage 5c2 (`LandParams::game`).
@@ -181,7 +181,7 @@ impl Default for LandParams {
 
 impl LandParams {
     /// The game's land: since stage 5c2 a piece of a globe
-    /// (`globeland::GlobeParams::game`; docs/rules/land.md, "Stage 5c2"), laid
+    /// (`globeland::GlobeParams::game`; docs/rules/land.md), laid
     /// on a map of 84 by 120 cells, which `default_params` sets beside it.
     pub fn game() -> LandParams {
         LandParams { enabled: true, globe: crate::globeland::GlobeParams::game(), ..LandParams::default() }

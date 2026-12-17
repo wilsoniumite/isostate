@@ -346,7 +346,7 @@ pub struct Record {
     /// the run keeps its courses).
     pub way_log: Vec<u8>,
     pub way_first: Vec<u32>,
-    /// the railway's course (docs/rules/rail-course.md): the rail log, each
+    /// the railway's course (docs/rules/railways.md): the rail log, each
     /// year's bytes in the ways' log's layout, laid out as the ways' log (both
     /// empty unless `ways.rail_course` is on).
     pub rail_log: Vec<u8>,
@@ -919,7 +919,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             arrays.push(i32_array("way_first", vec![n_years + 1], &first));
             arrays.push(u8_array("way_log", vec![rec.way_log.len()], rec.way_log.clone()));
         }
-        // the railway's course (docs/rules/rail-course.md): the rail log, laid out as the
+        // the railway's course (docs/rules/railways.md): the rail log, laid out as the
         // ways' log, and its tables of quantities, structures and lines promoted; only in a
         // run that keeps it
         if rec.rail_first.len() == n_years + 1 {

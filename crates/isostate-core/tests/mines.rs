@@ -66,7 +66,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // to 1770, with six families or none. The rule is the commons' own and the
         // tree does not touch it, so it is tried on the island as it was without it.
         // And on the old island: since the game's rules took the new land
-        // (docs/rules/land.md, "The switch") island 3 is another island, so the
+        // (docs/rules/land.md) island 3 is another island, so the
         // case is played with the land off.
         let mut P = commons(3, families, end_year);
         P.tree = Default::default();

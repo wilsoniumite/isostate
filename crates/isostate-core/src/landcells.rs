@@ -744,7 +744,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         let silt = (0.5 * (sed[c] / nd / 3.0).min(1.0) + 0.5 * fp) * (1.0 - ma);
         if let Some(ss) = &seasons {
             // a piece of a globe: the cell's year in place of its height
-            // (docs/rules/land.md, "Stage 5c1"). Its rain is read as the rain
+            // (docs/rules/land.md). Its rain is read as the rain
             // that would be as wet at the island's evaporation, so the
             // island's limits in rain stand as they are
             let s = &ss[c];

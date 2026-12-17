@@ -197,9 +197,8 @@ pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
 /// A good that spoils ([`SPOILS`]: services, town gas) is held as a good that
 /// does not keep (`tree::month_loss`, `tree::price_gap`): its price moves on the
 /// month's asking against its making, and what is not sold in the month is lost
-/// at its end, as electricity's is (docs/rules/carriage.md, "Services are not
-/// kept"). A service cannot be stored, and shelves of what halves each month
-/// are shelves of rot.
+/// at its end, as electricity's is (docs/rules/prices.md). A service cannot be
+/// stored, and shelves of what halves each month are shelves of rot.
 pub fn unkept(decay: f64) -> bool {
     decay > SPOILS
 }
