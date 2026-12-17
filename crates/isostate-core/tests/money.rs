@@ -102,7 +102,7 @@ fn twice_the_money_at_the_start_is_twice_the_money_in_every_month() {
 /// money was below nothing and the check stopped the island. (It was March to
 /// October 1766 before towns stopped hiring hands they do not have,
 /// docs/rules/hands.md, which slowed the road and did not close it. The
-/// shelves going with the district, docs/rules/shelves.md, give the island
+/// shelves going with the district, docs/rules/prices.md, give the island
 /// another history, in which the port's count has not gone below nothing
 /// by 1846, so the case is played with that rule off. So are the two mends
 /// of 13 November, no stock markup on services (docs/rules/prices.md, "Goods
