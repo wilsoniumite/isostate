@@ -945,8 +945,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             take[i] = 1.0;
         }
     }
-    // prices.flow_stock: town by good, the share of the works' capacity turned away (empty while off)
-    let turned = prices::turned_away(&P.prices, T, G, &ft, &out, &K, &take);
 
     // Both operating rules face the same merchant take, input fill and hiring lag.
     let firm_demand = |w: f64, i: usize| -> (f64, f64, f64) {
@@ -2078,16 +2076,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             if joint && crate::joint::made_together(st, g) {
                 arriving = prod_TG[(t, g)] + thrown_TG[(t, g)] + imports[(t, g)];
             }
-            // prices.exports_ask: and what merchants carried out is asked of the market too
-            let mut r = prices::asked(&P.prices, r, exports[(t, g)]);
+            let mut r = r;
             // trade.routes: and the merchants' orders its stock could not fill
             if P.trade.routes {
                 r += orders[(t, g)];
-            }
-            // prices.flow_stock: and what the shelves gave in place of the make the merchants turned away
-            if P.prices.flow_stock && crate::tree::stock_target(C, P, g, of).is_some() {
-                let given = prices::asked(&P.prices, sold[(t, g)], exports[(t, g)]);
-                arriving = prices::offered(&P.prices, arriving, given, turned[(t, g)]);
             }
             let imbalance = if r + arriving > 1e-9 { (r - arriving) / (r + arriving).max(1e-9) } else { 0.0 };
             if st.town_active[t] {

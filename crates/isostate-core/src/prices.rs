@@ -70,14 +70,6 @@ pub struct PriceParams {
     /// time is a crumb, and no glut ([`take_from`]; docs/rules/prices.md, "A
     /// crumb is no glut"). 0: no stock is a crumb, as before it.
     pub crumb: f64,
-    /// What merchants carried out of a town this month is counted among what is
-    /// asked of its market, in the flow term of the price rule ([`asked`];
-    /// docs/rules/prices.md, "What is carried out is asked"). Off: the port's
-    /// rule, whose flow term hears only the town's own buyers. Off under the
-    /// game's rules too, until carriage is paid in hands; not written out while
-    /// off, so that the game's parameters read as they did.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub exports_ask: bool,
     /// A good that spoils (more than [`SPOILS`] of a stock lost each month:
     /// services, town gas) is not stocked: its price moves on the month's
     /// asking against its making, and what is not sold in the month is lost at
@@ -86,14 +78,6 @@ pub struct PriceParams {
     /// trying to hold two months of services in stock.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub spoils_unkept: bool,
-    /// What the shelves gave in place of the works' make the merchants turned
-    /// away counts, in the flow term, as come to market ([`offered`];
-    /// docs/rules/prices.md, "A stock sold down is not a shortage"). Off: the
-    /// flow term counts only what was made and brought in, and a market selling
-    /// from a long stock while its works stand idle reads as short every month.
-    /// Off under the game's rules; not written out while off.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub flow_stock: bool,
 }
 
 impl crate::params::Rule for PriceParams {
@@ -103,64 +87,8 @@ impl crate::params::Rule for PriceParams {
 impl Default for PriceParams {
     /// Off: what the port runs with.
     fn default() -> PriceParams {
-        PriceParams { enabled: false, markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0, no_spoil_markup: false, crumb: 0.0, exports_ask: false, spoils_unkept: false, flow_stock: false }
+        PriceParams { enabled: false, markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0, no_spoil_markup: false, crumb: 0.0, spoils_unkept: false }
     }
-}
-
-/// What the flow term of a town's price rule sets against what was made and
-/// brought in: what its own buyers asked, `own`, and under `exports_ask` what
-/// merchants carried out of it as well, `carried_out`. The stock term already
-/// counts what was carried out among the month's sales.
-pub fn asked(P: &PriceParams, own: f64, carried_out: f64) -> f64 {
-    if P.exports_ask {
-        own + carried_out
-    } else {
-        own
-    }
-}
-
-/// What the flow term of a town's price rule sets against the asking as come to
-/// market this month: what was made and brought in, `arriving`, and under
-/// `flow_stock` the part of what the shelves gave beyond it that they gave in
-/// place of the works' make the merchants turned away (docs/rules/prices.md,
-/// "A stock sold down is not a shortage").
-///
-/// `given` is what the shelves gave to the buyers the flow term hears (the
-/// town's own, and under `exports_ask` the merchants who carried it out:
-/// [`asked`] of what was sold), and `turned` the share of the town's works'
-/// capacity for the good that the merchants' brake turned away this month
-/// ([`turned_away`]; nothing where no works makes it, or the brake did not
-/// bite). What the shelves gave beyond what arrived is the stock drawn down;
-/// that share of it was sold in place of what the works offered and were
-/// refused, and was on offer. Where the brake turned nobody away nothing is
-/// counted, and the term reads a draw on the shelves as short, as before:
-/// that is the damping it is there for, and the market of a good its makers
-/// are not offering (a pit that does not dig at the price) is short indeed.
-pub fn offered(pp: &PriceParams, arriving: f64, given: f64, turned: f64) -> f64 {
-    if !pp.flow_stock || !(turned > 0.0) {
-        return arriving;
-    }
-    arriving + (given - arriving).max(0.0) * turned.min(1.0)
-}
-
-/// Under `flow_stock`, town by good, the share of the works' capacity the
-/// merchants' brake turned away this month: their capacity times one less the
-/// take, over their capacity (`ft`, `out`, `cap` and `take` each works'). An
-/// empty table while the switch is off.
-pub fn turned_away(pp: &PriceParams, T: usize, G: usize, ft: &[usize], out: &[usize], cap: &[f64], take: &[f64]) -> crate::mat::Mat {
-    if !pp.flow_stock {
-        return crate::mat::Mat::zeros(0, G);
-    }
-    let mut all = crate::mat::Mat::zeros(T, G);
-    let mut off = crate::mat::Mat::zeros(T, G);
-    for i in 0..ft.len() {
-        all[(ft[i], out[i])] += cap[i];
-        off[(ft[i], out[i])] += cap[i] * (1.0 - take[i]);
-    }
-    for (o, a) in off.data.iter_mut().zip(&all.data) {
-        *o = if *a > 0.0 { *o / *a } else { 0.0 };
-    }
-    off
 }
 
 /// The least share of a works' capacity merchants go on taking in the worst
@@ -187,15 +115,13 @@ pub struct PriceSettings {
     glut_stop_months: f64,
     no_spoil_markup: bool,
     crumb: f64,
-    exports_ask: bool,
     spoils_unkept: bool,
-    flow_stock: bool,
 }
 
 impl Default for PriceSettings {
     fn default() -> PriceSettings {
-        let PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock } = PriceParams::default();
-        PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock }
+        let PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept } = PriceParams::default();
+        PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept }
     }
 }
 
@@ -206,7 +132,7 @@ impl TryFrom<PriceSettings> for PriceParams {
     /// sentence that names it. Whether the switch is on does not matter: a
     /// file that says a nonsense number has a mistake in it either way.
     fn try_from(s: PriceSettings) -> Result<PriceParams, String> {
-        let PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock } = s;
+        let PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept } = s;
         for (name, x) in [("markup", markup), ("glut_months", glut_months), ("glut_stop_months", glut_stop_months), ("crumb", crumb)] {
             if !x.is_finite() {
                 return Err(format!("prices.{name} is {x}, and it has to be an ordinary number"));
@@ -224,7 +150,7 @@ impl TryFrom<PriceSettings> for PriceParams {
         if !(0.0..1.0).contains(&crumb) {
             return Err(format!("prices.crumb is {crumb}, and it has to be a share of a month of a works' make, from 0 (no stock is a crumb) up to but not reaching 1"));
         }
-        Ok(PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock })
+        Ok(PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept })
     }
 }
 
