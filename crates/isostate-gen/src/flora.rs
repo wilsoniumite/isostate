@@ -172,6 +172,27 @@
 //! upright, jointed, leafless shoots over a mat of its old stems, green through the summer,
 //! orange and red in the autumn and dull crimson-purple through the winter.
 //!
+//! And the first of the list of 14 December, the cold desert's own dwarf shrubs and the
+//! heather of the oceanic lands' moors. The reaumuria, the salt tree of central Asia's cold
+//! deserts and its kin: a low, much-branched shrub wider than it is high, its old stems
+//! grey-brown, under small cushions of tiny fleshy grey-green leaves, red in the autumn, and
+//! bare through the winter, a tangle of red-brown twigs. The joint-fir (Ephedra, of the cold
+//! deserts and the steppes of Asia, the Mediterranean's and the American West's): a broom of
+//! slender, jointed, leafless green stems up from one woody foot, green the year round, and
+//! late in the summer its fleshy red cones on them. And the heather, the ling of the moors and
+//! the heaths: a low, dense, rounded mound of tiny dark leaves, of three or four cushions
+//! crowding together, purple-pink over its top with its flowers late in the summer.
+//!
+//! And two of the rows the rounds left out (14 December). The cattail of the marshes' and the
+//! lakes' edges (Typha, the bulrushes and the reedmaces, the world over outside the wet
+//! tropics): a patch of long, flat, grey-green leaves, nearly upright and arching out near their
+//! tips, and among them in the summer its round stems, each with its head, a dark brown sausage,
+//! and a thin pale spike over it; through the winter straw, its heads paler and some bursting
+//! into fluff. And the bushwillow, the shrub of West Africa's savanna (Combretum, with the
+//! guiera and the piliostigma of the same bush): a few crooked grey stems from one root under an
+//! open, rounded crown of grey-green leaves about as wide as it is high, bare through the dry
+//! season.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -553,10 +574,67 @@ pub enum Form {
     /// third of a metre at size 1, over a mat of its old stems; fresh green through the summer,
     /// turning orange and red in the autumn, and through the winter dull crimson-purple
     Glasswort,
+    /// a reaumuria, the cold desert's dwarf shrub (Reaumuria, the salt tree of central Asia's
+    /// gravel and clay deserts and of the salt flats' edges; Kalidium, the jointed shrub of
+    /// their salt ground, is the glasswort's kin and drawn as it): a low, much-branched shrub,
+    /// a hand or two high and wider than it is high at size 1, three or four short gnarled
+    /// grey-brown stems leaning out from one root under two or three small, uneven cushions of
+    /// its tiny fleshy leaves, grey-green through the summer and red in the autumn; bare through
+    /// the winter, a tangle of red-brown twigs over the stems
+    Reaumuria,
+    /// a joint-fir (Ephedra: the cold deserts' and the steppes' of Asia, the Mediterranean's
+    /// dunes and rocks, and the American West's Mormon tea): a broom of ten to thirteen slender,
+    /// jointed, leafless stems up from one woody foot, leaning out a little, the middle ones the
+    /// tallest, to the knee at size 1; a yellowish grey-green the year round, and late in the
+    /// summer its fleshy red cones dotted over the upper stems
+    JointFir,
+    /// heather, the ling of the moors and the heaths of the oceanic lands (Calluna vulgaris,
+    /// from Iberia and the British Isles to Norway and the Baltic): a low, dense, rounded mound
+    /// of tiny dark leaves, to the knee at size 1, of three or four cushions crowding together,
+    /// the middle one the highest, dark olive the year round; late in the summer purple-pink
+    /// over its top with its flowers, so that a moor is purple in August
+    Heather,
+    /// a cattail (Typha: the bulrushes and the reedmaces of the marshes', the ditches' and the
+    /// lakes' edges, the world over outside the wet tropics; the broad-leaved and the
+    /// narrow-leaved of the north, and the Cape's and New Zealand's raupō, drawn as them): a patch
+    /// of five or six shoots from its creeping roots, each a sheaf of three or four long, flat
+    /// leaves, nearly upright and arching out near their tips, to two metres and more at size 1,
+    /// grey-green; among them in the summer three to five round stems as tall, each with its
+    /// head, a thick dark brown sausage, and a thin pale spike over it; through the winter straw,
+    /// every other leaf broken over, the heads paler and one in three bursting into fluff
+    Cattail,
+    /// a bushwillow, the shrub of West Africa's savanna, from the Sahel's edge to the Sudan's
+    /// woodland (Combretum, the bushwillows; the guiera and the piliostigma of the same bush drawn
+    /// as them): three to five crooked grey stems from one root, each bent once at a knee, under
+    /// an open, rounded crown of grey-green leaves in clumps, four metres high at size 1 and about
+    /// as wide; bare through the dry season, a fan of grey twigs at each stem's end
+    Bushwillow,
+    /// a flatsedge, the sedge of the savanna's and the warm lands' wet ground (Cyperus: the
+    /// nutsedges, the giant flatsedges of Africa's rivers and their kin, the papyrus apart): a
+    /// tuft of narrow leaves arching out, to the knee at size 1, and over it three or four
+    /// three-sided stems, each topped with its umbel, four long leafy bracts drooping out from
+    /// under a small cluster of golden-brown spikelets; straw through the dry season
+    Flatsedge,
+    /// the strawberry tree, a treelet of the Mediterranean's woods and scrub (Arbutus unedo, and
+    /// drawn as it California's toyon and its madrone): a short, crooked stem of red-brown bark
+    /// forking low into two or three limbs, under a dense, rounded crown of dark glossy leaves,
+    /// five metres high at size 1 and nearly as wide; its round fruit red and orange over the
+    /// crown through the autumn and the winter
+    StrawberryTree,
+    /// the bay, a treelet of the Mediterranean's woods (Laurus nobilis, and drawn as it Chile's
+    /// peumo, boldo and quillay, the myrtle and the buckthorn): two or three slim grey stems from
+    /// one root under a dense crown of dark leaves, taller than it is wide, rounded to its top,
+    /// five and a half metres high at size 1
+    Bay,
+    /// the oak fern, a fern of the boreal and the cool woods' floor (Gymnocarpium dryopteris, and
+    /// drawn as it the beech fern): a low patch of small fronds from creeping roots, each a thin
+    /// stalk and a blade of three bright yellow-green triangles held out nearly level, a hand or
+    /// two high; gone from over its litter through the winter
+    OakFern,
 }
 
 impl Form {
-    pub const ALL: [Form; 102] = [
+    pub const ALL: [Form; 111] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -659,6 +737,15 @@ impl Form {
         Form::Papyrus,
         Form::Sedge,
         Form::Glasswort,
+        Form::Reaumuria,
+        Form::JointFir,
+        Form::Heather,
+        Form::Cattail,
+        Form::Bushwillow,
+        Form::Flatsedge,
+        Form::StrawberryTree,
+        Form::Bay,
+        Form::OakFern,
     ];
 
     /// The name the catalogue knows it by.
@@ -766,6 +853,15 @@ impl Form {
             Form::Papyrus => "papyrus",
             Form::Sedge => "sedge",
             Form::Glasswort => "glasswort",
+            Form::Reaumuria => "reaumuria",
+            Form::JointFir => "joint-fir",
+            Form::Heather => "heather",
+            Form::Cattail => "cattail",
+            Form::Bushwillow => "bushwillow",
+            Form::Flatsedge => "flatsedge",
+            Form::StrawberryTree => "strawberry tree",
+            Form::Bay => "bay",
+            Form::OakFern => "oak fern",
         }
     }
 
@@ -816,6 +912,11 @@ impl Form {
                 | Form::Reed
                 | Form::Sedge
                 | Form::Glasswort
+                | Form::Reaumuria
+                | Form::Cattail
+                | Form::Bushwillow
+                | Form::Flatsedge
+                | Form::OakFern
         )
     }
 
@@ -830,7 +931,9 @@ impl Form {
     /// heads, late in the summer; and the gorse's and the broom's gold in the spring, the shrub
     /// willow's catkins on its bare twigs before its leaves, and the rhododendron's trusses early
     /// in the summer; and the heliconia's red spikes in the rains, the reed's dark plumes late in
-    /// the summer and the sedge's spikes in the spring.
+    /// the summer and the sedge's spikes in the spring; and the joint-fir's red cones (`fruits`)
+    /// and the heather's purple, late in the summer; and the cattail's dark brown heads, from the
+    /// summer into the autumn.
     pub fn blossoms(self) -> bool {
         matches!(
             self,
@@ -851,15 +954,21 @@ impl Form {
                 | Form::Heliconia
                 | Form::Reed
                 | Form::Sedge
+                | Form::JointFir
+                | Form::Heather
+                | Form::Cattail
+                | Form::StrawberryTree
         )
     }
 
     /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
     /// palm's dates, which hang on it while they ripen, as the months cool after the summer; the
     /// sausage tree's, which hang on it from the short rains to the middle of the year; and the
-    /// cottongrass's heads, the white wool of its seeds, from late July into September.
+    /// cottongrass's heads, the white wool of its seeds, from late July into September; and the
+    /// joint-fir's fleshy red cones, which ripen on it late in the summer; and the strawberry
+    /// tree's round fruit, red and orange through the autumn and the winter.
     pub fn fruits(self) -> bool {
-        matches!(self, Form::DatePalm | Form::SausageTree | Form::Cottongrass)
+        matches!(self, Form::DatePalm | Form::SausageTree | Form::Cottongrass | Form::JointFir | Form::StrawberryTree)
     }
 
     /// Where an animal of the trees sits in it (`Perch`), in the fork, where the stem divides into
@@ -1666,7 +1775,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let kapok = *f.samauma_kapok;
             for i in 0..SAMAUMA_LIMBS {
                 let a = t + i as f32 * std::f32::consts::TAU / SAMAUMA_LIMBS as f32 + 0.25 * (i % 2) as f32;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let reach = (0.055 + 0.024 * (pl.tint * 3.7 + i as f32 * 0.43).fract()) * s;
                 let end = top + out * reach + Vec3::Y * 0.014 * s;
                 green.evergreen.beam(top - Vec3::Y * 0.004 * s, end, 0.0042 * s, shade(bark, 0.95));
@@ -1742,7 +1851,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let rise = [0.9f32, 0.35, -0.15, 0.6, 0.1, -0.35];
             for i in 0..BURITI_LEAVES {
                 let a = t + i as f32 * 2.399_963;
-                let (out, across) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, across) = heading(a);
                 let (sr, cr) = rise[i % rise.len()].sin_cos();
                 let dir = out * cr + Vec3::Y * sr;
                 let end = top + dir * 0.022 * s;
@@ -1752,7 +1861,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             // the dead leaves, hanging against the stem
             for i in 0..2 {
                 let a = t + 1.0 + i as f32 * std::f32::consts::PI;
-                let (out, across) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, across) = heading(a);
                 let dir = (out * 0.3 - Vec3::Y).normalize();
                 let end = top - Vec3::Y * 0.002 * s + dir * 0.012 * s;
                 b.beam(top - Vec3::Y * 0.002 * s, end, 0.0018 * s, *f.buriti_dead);
@@ -1786,7 +1895,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let c = var(*f.acai, 3.9);
             for i in 0..ACAI_LEAVES {
                 let a = t + i as f32 * std::f32::consts::TAU / ACAI_LEAVES as f32 + 0.2 * (i % 2) as f32;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 // its midrib up and out, then arching down
                 let mid = head + out * 0.014 * s + Vec3::Y * 0.008 * s;
                 let tip = head + out * 0.026 * s - Vec3::Y * 0.004 * s;
@@ -1888,7 +1997,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let stems = 3 + (pl.tint * 5.0) as usize % 2;
             for i in 0..stems {
                 let a = t + i as f32 * std::f32::consts::TAU / stems as f32 + 0.5 * ((pl.tint * 7.0 + i as f32 * 0.37).fract() - 0.5);
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let high = (0.024 + 0.008 * (pl.tint * 3.0 + i as f32 * 0.61).fract()) * s;
                 let top = p + out * (0.008 + 0.004 * (i % 2) as f32) * s + Vec3::Y * high;
                 green.evergreen.beam(p + out * 0.0015 * s - Vec3::Y * 0.001 * s, top, 0.0026 * s, shade(bark, 0.94 + 0.06 * (i % 2) as f32));
@@ -2013,7 +2122,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 3 + (pl.tint * 3.0) as usize % 2;
             for i in 0..n {
                 let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.35 * ((pl.tint * 11.0 + i as f32 * 0.43).fract() - 0.5);
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let knee = fork + out * 0.008 * s + Vec3::Y * 0.01 * s;
                 let end = knee + out * 0.008 * s + side * 0.003 * s + Vec3::Y * 0.01 * s;
                 green.evergreen.beam(fork - Vec3::Y * 0.003 * s, knee, 0.0032 * s, shade(bark, 0.96));
@@ -2096,7 +2205,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 3 + (pl.tint * 7.0) as usize % 2;
             for i in 0..n {
                 let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 9.0 + i as f32 * 0.37).fract() - 0.5);
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let bend = if i % 2 == 0 { 1.0 } else { -1.0 };
                 let knee = fork + out * 0.014 * s + Vec3::Y * 0.011 * s;
                 let end = knee + out * 0.013 * s + side * 0.004 * bend * s + Vec3::Y * 0.011 * s;
@@ -2690,13 +2799,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             // a spray of five leaves from `at`, the middle one out along `a`, `step` apart, rising
             // by `rise` to their middles
             let spray = |b: &mut MeshBuf, at: Vec3, a: f32, step: f32, rise: f32, k: Rgba| {
-                for j in 0..5 {
-                    let d = a + step * (j as f32 - 2.0);
-                    let (out, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
-                    let mid = at + (out * 0.0032 + Vec3::Y * (0.0006 + rise)) * s;
-                    let tip = at + (out * 0.0066 + Vec3::Y * (1.4 * rise - 0.0016)) * s;
-                    frond(b, at, mid, tip, side * 0.0014 * s, 0.85, shade(k, 0.94 + 0.04 * (j % 3) as f32), 1.04);
-                }
+                let leaves = (0..5).map(|j| (a + step * (j as f32 - 2.0), shade(k, 0.94 + 0.04 * (j % 3) as f32)));
+                leaf_fan(b, at, leaves, [0.0032, 0.0006 + rise], [0.0066, 1.4 * rise - 0.0016], [0.0014, 0.85], s);
             };
             for (tier, (h, reach)) in [(0.42, 0.011), (0.57, 0.0095), (0.72, 0.008), (0.86, 0.006)].into_iter().enumerate() {
                 for i in 0..3 {
@@ -2709,6 +2813,84 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             }
             spray(&mut green.evergreen, top, t, std::f32::consts::TAU / 5.0, 0.0025, shade(c, 1.06));
         }
+        Form::StrawberryTree => {
+            // the strawberry tree: a short, crooked stem of red-brown bark forking low into two
+            // or three limbs leaning out (`evergreen`, as all of it but its fruit); a dense crown
+            // of dark glossy leaves, a clump over each limb's end and a larger one over the fork,
+            // rounded and nearly as wide as it is tall; and its round fruit dotted over the
+            // crown's top and sides, red and orange (`blossom`, its fruit)
+            let b = &mut green.evergreen;
+            let bark = *f.strawberry_tree_bark;
+            b.frustum_turned(p, 0.0036 * s, 0.003 * s, STRAWBERRY_FORK * s, 5, t, 0.02, shade(bark, 0.92), None);
+            let fork = p + (Vec3::Y * STRAWBERRY_FORK + lean * 0.002) * s;
+            let c = var(*f.strawberry_tree, 4.4);
+            let n = 2 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 9.0 + i as f32 * 0.37).fract() - 0.5);
+                let (out, _) = heading(a);
+                let end = fork + (out * 0.009 + Vec3::Y * 0.013) * s;
+                b.beam(fork - Vec3::Y * 0.002 * s, end, 0.0026 * s, bark);
+                b.ball(end + Vec3::Y * 0.006 * s, 0.013 * s, 0.011 * s, 6, 2, shade(c, 0.9 + 0.05 * (i % 3) as f32), t + i as f32 * 1.1);
+            }
+            let crown = fork + Vec3::Y * 0.024 * s;
+            let from = b.pos.len();
+            b.ball(crown, 0.016 * s, 0.013 * s, 7, 2, shade(c, 1.04), t + 0.4);
+            // the fruit on the crown's own corners round its sides and over its shoulders, a
+            // little into it, so that none stands off it
+            let mut spots: Vec<Vec3> = Vec::new();
+            for q in &b.pos[from..] {
+                let v = Vec3::from(*q);
+                if v.y > crown.y - 0.007 * s && v.y < crown.y + 0.011 * s && !spots.iter().any(|w| w.distance(v) < 0.003 * s) {
+                    spots.push(v);
+                }
+            }
+            let fruit = *f.strawberry_tree_fruit;
+            for (k, v) in spots.into_iter().enumerate() {
+                green.blossom.ball(crown + (v - crown) * 0.94, 0.0021 * s, 0.0021 * s, 5, 2, shade(fruit, 0.9 + 0.08 * (k % 3) as f32), t + k as f32);
+            }
+        }
+        Form::Bay => {
+            // the bay: two or three slim grey stems from one root, rising close together and
+            // leaning a little apart (`evergreen`, as all of it); and a dense crown of dark leaves,
+            // three clumps one over the next, narrowing upward and rounded at the top, taller
+            // than it is wide
+            let b = &mut green.evergreen;
+            let bark = *f.bay_bark;
+            let c = var(*f.bay, 5.3);
+            let n = 2 + (pl.tint * 5.0) as usize % 2;
+            for i in 0..n {
+                let (out, _) = heading(t + i as f32 * std::f32::consts::TAU / n as f32);
+                b.beam(p + out * 0.001 * s, p + (out * 0.004 + Vec3::Y * 0.02) * s, 0.0024 * s, shade(bark, 0.94 + 0.05 * i as f32));
+            }
+            let top = p + lean * 0.002 * s;
+            b.ball(top + Vec3::Y * 0.022 * s, 0.015 * s, 0.013 * s, 7, 2, shade(c, 0.92), t);
+            b.ball(top + Vec3::Y * 0.036 * s, 0.012 * s, 0.012 * s, 7, 2, c, t + 0.7);
+            b.ball(top + Vec3::Y * 0.048 * s, 0.0075 * s, 0.008 * s, 6, 2, shade(c, 1.06), t + 1.4);
+        }
+        Form::OakFern => {
+            // the oak fern: a small flat mat of the brown litter it grows from, the year round
+            // (`evergreen`); and eight to ten small fronds over it from its creeping roots, each a
+            // thin stalk and a blade of three triangles, one out ahead and one to each side, held
+            // out nearly level, a bright yellow-green (`leaves`); and through the winter their
+            // dead blades lying flat on the litter (`bare`)
+            let c = var(*f.oak_fern, 4.7);
+            green.evergreen.ball(p + Vec3::Y * 0.0002 * s, 0.0055 * s, 0.0004 * s, 7, 2, shade(*f.dead_fronds, 0.55), t);
+            let n = 8 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let (out, side) = heading(t + i as f32 * 2.4);
+                let foot = p + out * if i == 0 { 0.0 } else { 0.002 + 0.0018 * (i % 3) as f32 } * s;
+                let high = 0.0028 + 0.0007 * (pl.tint * 5.0 + i as f32 * 0.37).fract();
+                let top = foot + (out * 0.0006 + Vec3::Y * high) * s;
+                let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
+                green.leaves.beam(foot, top, 0.0022 * s, shade(k, 0.85));
+                for (dir, len) in [(out, 0.0036), (side, 0.0028), (-side, 0.0028)] {
+                    let across = Vec3::Y.cross(dir) * 0.0017 * s;
+                    two_sided_tri(&mut green.leaves, [top - across, top + (dir * len + Vec3::Y * 0.0004) * s, top + across], k);
+                }
+                let (low, across) = (foot + Vec3::Y * 0.0005 * s, side * 0.0017 * s);
+                two_sided_tri(&mut green.bare, [low - across, low + (out * 0.0042 + Vec3::Y * 0.0003) * s, low + across], shade(*f.dead_fronds, 0.88 + 0.08 * (i % 3) as f32));
+            }
+        }
         Form::Heliconia => {
             // the giant herb: seven to nine leaves from one root, each a stalk rising and leaning
             // out, the outer (by turns) lower and further out, and at its top a paddle of a blade,
@@ -2719,7 +2901,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 7 + (pl.tint * 9.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let o = (i % 3) as f32 / 2.0;
                 let foot = p + out * 0.001 * s;
                 let top = foot + (out * (0.002 + 0.004 * o) + Vec3::Y * (0.017 - 0.005 * o)) * s;
@@ -2732,7 +2914,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let red = *f.heliconia_flowers;
             for j in 0..3 {
                 let a = t + 1.2 + j as f32 * std::f32::consts::TAU / 3.0;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let foot = p + (out * 0.003 + Vec3::Y * 0.009) * s;
                 let top = foot + (out * 0.001 + Vec3::Y * 0.007) * s;
                 green.blossom.beam(foot - Vec3::Y * 0.002 * s, top, 0.0018 * s, shade(red, 0.8));
@@ -2754,19 +2936,14 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let c = var(*f.grove_bamboo, 5.7);
             // a fan of `m` narrow leaves from `at`, the middle one out along `a`, `step` apart,
             // drooping to their tips (no narrower at their feet than the far view draws)
-            let fan = |b: &mut MeshBuf, at: Vec3, a: f32, m: usize, step: f32, k: Rgba| {
-                for j in 0..m {
-                    let d = a + step * (j as f32 - 0.5 * (m - 1) as f32);
-                    let (o, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
-                    let mid = at + (o * 0.0032 + Vec3::Y * 0.0003) * s;
-                    let tip = at + (o * 0.0064 - Vec3::Y * 0.0018) * s;
-                    frond(b, at, mid, tip, side * 0.0014 * s, 0.95, shade(k, 0.94 + 0.04 * (j % 3) as f32), 1.04);
-                }
+            let sprays = |b: &mut MeshBuf, at: Vec3, a: f32, m: usize, step: f32, k: Rgba| {
+                let leaves = (0..m).map(|j| (a + step * (j as f32 - 0.5 * (m - 1) as f32), shade(k, 0.94 + 0.04 * (j % 3) as f32)));
+                leaf_fan(b, at, leaves, [0.0032, 0.0003], [0.0064, -0.0018], [0.0014, 0.95], s);
             };
             let n = 5 + (pl.tint * 11.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let r = if i == 0 { 0.0 } else { 0.006 + 0.004 * (i % 3) as f32 };
                 let foot = p + out * r * s;
                 let high = GROVE_BAMBOO_TOP - 0.008 * (i % 3) as f32;
@@ -2781,9 +2958,9 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 for j in 0..6 {
                     let at = mid + (top - mid) * (0.05 + 0.18 * j as f32);
                     let sgn = if j % 2 == 0 { 1.0 } else { -1.0 };
-                    fan(&mut green.evergreen, at + side * sgn * 0.001 * s, a + sgn * std::f32::consts::FRAC_PI_2, 4, 0.5, shade(k, 0.95 + 0.02 * j as f32));
+                    sprays(&mut green.evergreen, at + side * sgn * 0.001 * s, a + sgn * std::f32::consts::FRAC_PI_2, 4, 0.5, shade(k, 0.95 + 0.02 * j as f32));
                 }
-                fan(&mut green.evergreen, nod, a, 5, std::f32::consts::TAU / 5.0, shade(k, 1.05));
+                sprays(&mut green.evergreen, nod, a, 5, std::f32::consts::TAU / 5.0, shade(k, 1.05));
             }
         }
         Form::DwarfBamboo => {
@@ -2802,13 +2979,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
                 green.evergreen.beam(foot + Vec3::Y * 0.001 * s, top, 0.0018 * s, shade(k, 0.88));
                 let m = 4 + i % 2;
-                for j in 0..m {
-                    let d = a + 0.3 + j as f32 * std::f32::consts::TAU / m as f32;
-                    let (o, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
-                    let mid = top + (o * 0.0028 + Vec3::Y * 0.0004) * s;
-                    let tip = top + (o * 0.0056 - Vec3::Y * 0.0012) * s;
-                    frond(&mut green.evergreen, top, mid, tip, side * 0.0013 * s, 0.95, shade(k, 0.96 + 0.04 * (j % 2) as f32), 1.04);
-                }
+                let leaves = (0..m).map(|j| (a + 0.3 + j as f32 * std::f32::consts::TAU / m as f32, shade(k, 0.96 + 0.04 * (j % 2) as f32)));
+                leaf_fan(&mut green.evergreen, top, leaves, [0.0028, 0.0004], [0.0056, -0.0012], [0.0013, 0.95], s);
             }
         }
         Form::Reed => {
@@ -2836,8 +3008,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 13 + (pl.tint * 7.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
-                let r = REED_PATCH * ((i as f32 + 0.5) / n as f32).sqrt();
+                let (out, side) = heading(a);
+                let r = REED_PATCH * sunflower(i, n);
                 let foot = p + out * r * s;
                 let high = 0.03 - 0.008 * r / REED_PATCH + 0.003 * (pl.tint * 7.0 + i as f32 * 0.37).fract();
                 let slant = out * 0.05 + lean * 0.07;
@@ -2926,7 +3098,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 14 + (pl.tint * 7.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let o = (i % 3) as f32 / 2.0;
                 let foot = crown + out * 0.0012 * s;
                 let mid = foot + (out * (0.0022 + 0.0018 * o) + Vec3::Y * (0.0058 - 0.0016 * o)) * s;
@@ -2963,8 +3135,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 13 + (pl.tint * 7.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
-                let r = GLASSWORT_PATCH * ((i as f32 + 0.5) / n as f32).sqrt();
+                let (out, side) = heading(a);
+                let r = GLASSWORT_PATCH * sunflower(i, n);
                 let foot = p + out * r * s;
                 let high = (0.0032 - 0.001 * r / GLASSWORT_PATCH + 0.0005 * (pl.tint * 7.0 + i as f32 * 0.37).fract()) * s;
                 let k = 0.92 + 0.05 * (i % 3) as f32;
@@ -2980,11 +3152,205 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 }
             }
         }
+        Form::Reaumuria => {
+            // the reaumuria: three or four short, gnarled grey-brown stems leaning out low from
+            // one root, the year round (`evergreen`); over them a small, uneven cushion of its
+            // tiny fleshy leaves at the middle and one over each stem's end, lower, grey-green
+            // (`leaves`, which the autumn's tint turns red, as its leaves turn before they fall);
+            // and through the winter, where the cushions were, the tangle of its red-brown twigs,
+            // a little smaller (`bare`)
+            let (bark, twigs) = (*f.reaumuria_bark, *f.reaumuria_twigs);
+            let c = var(*f.reaumuria, 3.3);
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            let mut cushions = vec![(p + Vec3::Y * 0.0017 * s, 0.0036 * s, 0.0014 * s)];
+            for i in 0..n {
+                let a = t + 0.3 + i as f32 * std::f32::consts::TAU / n as f32 + 0.5 * ((pl.tint * 11.0 + i as f32 * 0.41).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let end = p + out * (0.0034 + 0.0006 * (i % 2) as f32) * s + Vec3::Y * 0.0009 * s;
+                green.evergreen.beam(p, end, 0.002 * s, shade(bark, 0.92 + 0.06 * (i % 2) as f32));
+                if i < 3 {
+                    cushions.push((end + Vec3::Y * 0.0006 * s, (0.0026 + 0.0004 * (i % 2) as f32) * s, 0.0012 * s));
+                }
+            }
+            for (i, &(at, r, hy)) in cushions.iter().enumerate() {
+                let k = 0.92 + 0.05 * (i % 3) as f32;
+                green.leaves.ball(at, r, hy, 5, 2, shade(c, k), t + i as f32 * 1.7);
+                green.bare.ball(at - Vec3::Y * 0.0001 * s, r * 0.9, hy * 0.9, 4, 2, shade(twigs, k), t + i as f32 * 1.7);
+            }
+        }
+        Form::JointFir => {
+            // the joint-fir: a low woody foot, the year round, and up from it seven to nine
+            // slender stems, each a square rod, spread over the foot and leaning out a little,
+            // the middle ones the tallest, yellowish grey-green (`evergreen`, as its green stems
+            // are the year round); late in the summer its fleshy red cones (`blossom`, its fruit,
+            // shown in their weeks), one on every third stem's upper part
+            let c = var(*f.joint_fir, 4.4);
+            let cones = *f.joint_fir_cones;
+            green.evergreen.ball(p + Vec3::Y * 0.0004 * s, 0.0024 * s, 0.0007 * s, 5, 2, *f.joint_fir_foot, t);
+            let n = 7 + (pl.tint * 11.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let r = sunflower(i, n);
+                let foot = p + out * 0.0012 * r * s + Vec3::Y * 0.0003 * s;
+                let high = (0.0064 - 0.0012 * r + 0.0007 * (pl.tint * 7.0 + i as f32 * 0.37).fract()) * s;
+                let tip = foot + out * (0.0004 + 0.001 * r) * s + Vec3::Y * high;
+                green.evergreen.beam(foot, tip, 0.0019 * s, shade(c, 0.9 + 0.05 * (i % 3) as f32));
+                if i % 3 == 0 {
+                    green.blossom.ball(foot + (tip - foot) * 0.84 + out * 0.0011 * s, 0.0017 * s, 0.0019 * s, 4, 2, shade(cones, 0.95 + 0.05 * (i % 2) as f32), a);
+                }
+            }
+        }
+        Form::Heather => {
+            // the heather: a low, dense mound of three or four rounded cushions of its tiny dark
+            // leaves crowding together, the middle one the highest, the year round (`evergreen`);
+            // late in the summer its flowers over each cushion's top (`blossom`, shown in its
+            // weeks), a flat purple-pink cap over its upper half, a little higher than the
+            // cushion and four-fifths as wide, so that the mound is purple over its top and dark
+            // at its sides
+            let c = var(*f.heather, 4.1);
+            let bloom = *f.heather_flowers;
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..=n {
+                let a = t + i as f32 * 2.4;
+                let (r, w, hy) = if i == 0 { (0.0, 0.0042, 0.0026) } else { (0.0034, 0.003, 0.0019) };
+                let at = p + Vec3::new(a.cos(), 0.0, a.sin()) * r * s + Vec3::Y * hy * 0.6 * s;
+                let k = 0.9 + 0.05 * (i % 3) as f32;
+                green.evergreen.ball(at, w * s, hy * s, 6, 2, shade(c, k), t + i as f32 * 1.3);
+                green.blossom.ball(at + Vec3::Y * hy * 0.6 * s, w * 0.8 * s, hy * 0.5 * s, 6, 2, shade(bloom, k + 0.04), t + i as f32 * 1.3);
+            }
+        }
+        Form::Cattail => {
+            // the cattail: five or six shoots over a patch from its creeping roots, the middle ones
+            // the tallest, each a sheaf of three or four long, flat leaves, nearly upright to
+            // three-quarters of their height and arching out above it with the wind, the outer
+            // ones (by turns) the further and the lower (`leaves`); through the winter the same
+            // leaves straw, every other one broken over at its bend, its tip hanging (`bare`); in
+            // the summer three to five round stems among them, as tall, each with its head, a
+            // thick dark brown sausage from two-thirds of the way up, and over it a thinner pale
+            // spike (`blossom`, shown in its weeks), and through the winter the same stems straw,
+            // their heads paler, and one in three bursting into fluff (`bare`); among them the
+            // year round three of the years before's, broken off and leaning, grey (`evergreen`)
+            let c = var(*f.cattail, 4.9);
+            let (straw, head, spike) = (*f.cattail_straw, *f.cattail_head, *f.cattail_spike);
+            let shoots = 5 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..shoots {
+                let a = t + i as f32 * 2.4;
+                let r = CATTAIL_PATCH * sunflower(i, shoots);
+                let foot = p + Vec3::new(a.cos(), 0.0, a.sin()) * r * s;
+                let high = (0.022 - 0.004 * r / CATTAIL_PATCH + 0.002 * (pl.tint * 7.0 + i as f32 * 0.41).fract()) * s;
+                for j in 0..3 + (i + (pl.tint * 5.0) as usize) % 2 {
+                    let (out, side) = heading(a + 0.4 + j as f32 * 2.1);
+                    let bend = out + lean * 0.3;
+                    let o = ((i + j) % 3) as f32 / 2.0;
+                    let mid = foot + bend * (0.0006 + 0.0012 * o) * s + Vec3::Y * (0.74 - 0.06 * o) * high;
+                    let tip = foot + bend * (0.0026 + 0.004 * o) * s + Vec3::Y * (0.96 - 0.2 * o) * high;
+                    let w = side * 0.0013 * s;
+                    let k = 0.9 + 0.05 * ((i + j) % 3) as f32;
+                    frond(&mut green.leaves, foot, mid, tip, w, 0.75, shade(c, k), 1.05);
+                    let hang = if (i + j) % 2 == 0 { mid + (bend * 0.0016 - Vec3::Y * 0.0045) * s } else { tip };
+                    frond(&mut green.bare, foot, mid, hang, w, 0.75, shade(straw, k), 0.95);
+                }
+            }
+            let stems = 3 + (pl.tint * 11.0) as usize % 3;
+            for k in 0..stems {
+                let a = t + 1.3 + k as f32 * 2.4;
+                let foot = p + Vec3::new(a.cos(), 0.0, a.sin()) * 0.8 * CATTAIL_PATCH * sunflower(k, stems) * s;
+                let up = (Vec3::Y + lean * 0.05) * (0.021 + 0.002 * (pl.tint * 5.0 + k as f32 * 0.37).fract()) * s;
+                let (low, high) = (foot + up * 0.68, foot + up * 0.84);
+                let tone = 0.94 + 0.05 * (k % 3) as f32;
+                green.blossom.beam(foot, low, 0.0018 * s, shade(c, 0.85));
+                green.blossom.beam(low, high, 0.0036 * s, shade(head, tone));
+                green.blossom.beam(high, foot + up, 0.0022 * s, shade(spike, tone));
+                green.bare.beam(foot, low, 0.0018 * s, shade(straw, 0.9));
+                if k % 3 == 1 {
+                    green.bare.ball((low + high) * 0.5, 0.0028 * s, 0.0026 * s, 5, 2, shade(*f.cattail_fluff, tone), a);
+                } else {
+                    green.bare.beam(low, high, 0.0036 * s, shade(head, 1.25 * tone));
+                }
+            }
+            for k in 0..3 {
+                let a = t + 0.9 + k as f32 * 2.1;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let foot = p + out * (0.0015 + 0.002 * k as f32) * s;
+                let top = foot + (Vec3::Y + out * 0.3 + lean * 0.12) * (0.008 + 0.004 * k as f32) * s;
+                green.evergreen.beam(foot, top, 0.0018 * s, shade(straw, 0.72 + 0.05 * k as f32));
+            }
+        }
+        Form::Bushwillow => {
+            // the bushwillow: three to five crooked grey stems from one root, each leaning out and
+            // bent once at a knee, a little to one side, rising more steeply above it, the stems
+            // the year round (`evergreen`); a flattened clump of grey-green leaves over each one's
+            // end and a broad one over the middle, so that the crown is an open, rounded dome
+            // about as wide as the shrub is high (`leaves`); bare through the dry season, a fan of
+            // grey twigs at each stem's end, no higher than its leaves (`bare`)
+            let bark = *f.bushwillow_bark;
+            let c = var(*f.bushwillow, 3.9);
+            let n = 3 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 13.0 + i as f32 * 0.37).fract() - 0.5);
+                let (out, side) = heading(a);
+                let bend = (pl.tint * 7.0 + i as f32 * 0.61).fract() - 0.5;
+                let knee = p + (out * 0.008 + side * bend * 0.004 + Vec3::Y * 0.014) * s;
+                let end = knee + (out * 0.006 - side * bend * 0.005 + Vec3::Y * (0.014 + 0.002 * (i % 2) as f32)) * s;
+                green.evergreen.beam(p + (out * 0.001 - Vec3::Y * 0.002) * s, knee, 0.0034 * s, shade(bark, 0.95));
+                green.evergreen.beam(knee, end, 0.0026 * s, shade(bark, 1.03));
+                green.leaves.ball(end + Vec3::Y * 0.003 * s, 0.0115 * s, 0.0068 * s, 6, 2, shade(c, 0.92 + 0.05 * (i % 3) as f32), t + i as f32 * 1.9);
+                twigs(&mut green.bare, end, a, 0.6, 0.005, 0.007, s, shade(bark, 1.08));
+            }
+            green.leaves.ball(p + Vec3::Y * 0.033 * s, 0.013 * s, 0.008 * s, 6, 2, shade(c, 1.04), t + 0.6);
+        }
+        Form::Flatsedge => {
+            // the flatsedge: a low brown foot of its old leaves' bases, the year round
+            // (`evergreen`); out of it a tuft of eleven to thirteen narrow leaves arching out, the
+            // inner (by turns) the more upright, to the knee at size 1; over them three or four
+            // stems leaning a little out, each topped with its umbel, four long leafy bracts
+            // drooping out from under a small cluster of golden-brown spikelets (`leaves`);
+            // through the dry season the same leaves straw and fallen lower, the stems standing
+            // straw under their heads gone brown (`bare`)
+            let c = var(*f.flatsedge, 5.1);
+            let (straw, heads) = (*f.flatsedge_straw, *f.flatsedge_heads);
+            green.evergreen.frustum_turned(p, 0.0024 * s, 0.0026 * s, 0.0022 * s, 5, t, 0.0006 * s, shade(straw, 0.55), Some(shade(straw, 0.62)));
+            let crown = p + Vec3::Y * 0.0022 * s;
+            let n = 11 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let (out, side) = heading(a);
+                let o = (i % 3) as f32 / 2.0;
+                let foot = crown + out * 0.0008 * s;
+                let mid = foot + (out * (0.0018 + 0.0014 * o) + Vec3::Y * (0.0042 - 0.0012 * o)) * s;
+                let tip = foot + (out * (0.0042 + 0.002 * o) + Vec3::Y * (0.0026 - 0.002 * o)) * s;
+                frond(&mut green.leaves, foot, mid, tip, side * 0.0013 * s, 0.9, shade(c, 0.9 + 0.05 * (i % 3) as f32), 1.08);
+                let dmid = foot + (out * (0.0028 + 0.0012 * o) + Vec3::Y * (0.002 - 0.0006 * o)) * s;
+                let dtip = p + (out * (0.0062 + 0.0016 * o) + Vec3::Y * 0.0004) * s;
+                frond(&mut green.bare, foot, dmid, dtip, side * 0.0013 * s, 0.9, shade(straw, 0.9 + 0.06 * (i % 3) as f32), 1.05);
+            }
+            let m = 3 + (pl.tint * 5.0) as usize % 2;
+            for j in 0..m {
+                let a = t + 0.5 + j as f32 * std::f32::consts::TAU / m as f32;
+                let (out, _) = heading(a);
+                let foot = crown + out * 0.0006 * s;
+                let top = foot + (out * 0.0018 + Vec3::Y * (0.0056 + 0.0012 * (j % 2) as f32)) * s;
+                green.leaves.beam(foot, top, 0.0018 * s, shade(c, 0.95));
+                green.bare.beam(foot, top, 0.0018 * s, shade(straw, 0.88));
+                for k in 0..4 {
+                    let (bo, bs) = heading(a + 0.3 + k as f32 * std::f32::consts::TAU / 4.0);
+                    let bmid = top + (bo * 0.003 + Vec3::Y * 0.0006) * s;
+                    let btip = top + (bo * 0.0058 - Vec3::Y * 0.0014) * s;
+                    frond(&mut green.leaves, top, bmid, btip, bs * 0.0016 * s, 0.9, shade(c, 1.02), 1.05);
+                }
+                green.leaves.ball(top + Vec3::Y * 0.0009 * s, 0.0022 * s, 0.0021 * s, 5, 2, heads, a);
+                green.bare.ball(top + Vec3::Y * 0.0009 * s, 0.0022 * s, 0.0021 * s, 5, 2, shade(heads, 0.75), a);
+            }
+        }
     }
 }
 
 /// How far from its middle the reed's stand reaches, at size 1 (a metre).
 const REED_PATCH: f32 = 0.0095;
+
+/// How far from its middle the cattail's patch reaches, at size 1 (half a metre).
+const CATTAIL_PATCH: f32 = 0.0055;
 
 /// How high the sedge's tussock stands, at size 1, where its leaves come out.
 const SEDGE_TUSSOCK: f32 = 0.0022;
@@ -2994,6 +3360,9 @@ const GLASSWORT_PATCH: f32 = 0.0055;
 
 /// The treelet's stem, at size 1: how high its top is (six metres).
 const TREELET_TOP: f32 = 0.06;
+
+/// How high the strawberry tree's stem forks, at size 1.
+const STRAWBERRY_FORK: f32 = 0.012;
 
 /// The grove bamboo's tallest culms, at size 1: how high their tops are, before they nod
 /// (thirteen and a half metres).
@@ -3156,6 +3525,29 @@ fn two_sided_tri(b: &mut crate::mesh::MeshBuf, t: [Vec3; 3], c: Rgba) {
     b.tri(t[2], t[1], t[0], shade(c, 0.85));
 }
 
+/// The way out along the ground at the angle `a` from the x axis, and the way square to it.
+fn heading(a: f32) -> (Vec3, Vec3) {
+    (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()))
+}
+
+/// How far out the `i`th of `n` stands over a round patch, as a share of the patch's reach, so
+/// that they stand as thickly at its edge as at its middle (each `2.4` radians round from the
+/// last, as the sunflower's seeds).
+fn sunflower(i: usize, n: usize) -> f32 {
+    ((i as f32 + 0.5) / n as f32).sqrt()
+}
+
+/// A fan of fronds from `at` (`frond`), one out along each of `leaves`' angles in its colour: its
+/// middle `[out, up]` from `at`, its tip `[out, up]`, `[w, narrow]` its width either side and
+/// at its foot, at the plant's size `s` (the treelet's sprays, the bamboos' leaves).
+fn leaf_fan(b: &mut crate::mesh::MeshBuf, at: Vec3, leaves: impl Iterator<Item = (f32, Rgba)>, mid: [f32; 2], tip: [f32; 2], [w, narrow]: [f32; 2], s: f32) {
+    for (d, k) in leaves {
+        let (o, side) = heading(d);
+        let (m, t) = (at + (o * mid[0] + Vec3::Y * mid[1]) * s, at + (o * tip[0] + Vec3::Y * tip[1]) * s);
+        frond(b, at, m, t, side * w * s, narrow, k, 1.04);
+    }
+}
+
 /// A fern's frond seen from both sides: from its foot, `narrow` of its width there, out to its
 /// widest at `mid`, `w` either side, and on to its point at `tip`, the point `point` of its colour
 /// (the bracken's and the wood fern's).
@@ -3215,6 +3607,18 @@ mod tests {
                 Form::Sedge => assert!((0.006..0.012).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the salt marsh's glasswort, to the shin or the knee)
                 Form::Glasswort => assert!((0.0025..0.0045).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the cold desert's reaumuria a hand or two high, the joint-fir to the knee,
+                // and the heather to the knee)
+                Form::Reaumuria => assert!((0.0018..0.0035).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::JointFir => assert!((0.004..0.008).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::Heather => assert!((0.0035..0.006).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the cattail two metres and more; the savanna's bushwillow three to five)
+                Form::Cattail => assert!((0.018..0.03).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::Bushwillow => assert!((0.03..0.055).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the savanna's flatsedge, its heads to the thigh or the waist)
+                Form::Flatsedge => assert!((0.0075..0.013).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::StrawberryTree | Form::Bay => assert!((0.045..0.065).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::OakFern => assert!((0.0025..0.005).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)
@@ -3255,7 +3659,7 @@ mod tests {
             kinds.insert(g.blossom.col.iter().any(|c| c[0] > 4.0 * c[1]));
         }
         assert_eq!(kinds.len(), 2, "{kinds:?}");
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree, Form::Cottongrass]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree, Form::Cottongrass, Form::JointFir, Form::StrawberryTree]);
         assert!(Form::ALL.into_iter().all(|f| !f.fruits() || f.blossoms()));
         // the sausage tree's fruit hangs in the open under its crown, within its spread: its
         // tops in the crown's underside, its ends below the crown, over the ground
@@ -3565,6 +3969,90 @@ mod tests {
         assert!((whi.y - hi.y).abs() < 1e-6 && mhi.y < 0.3 * hi.y, "its winter's to {}, its mat to {}, its summer's to {}", whi.y, mhi.y, hi.y);
         let (green, red) = (*pal.flora.glasswort, *pal.flora.glasswort_red);
         assert!(green[1] > green[0] && red[0] > 1.5 * red[1]);
+    }
+
+    #[test]
+    fn the_cold_deserts_dwarf_shrubs_and_the_heather_are_low_and_wide() {
+        let pal = Palette::standard();
+        // the reaumuria wider every way than twice its height, its winter's twigs no higher than
+        // its summer's leaves, its stems low under them; its leaves grey-green and its twigs red
+        let g = built(Form::Reaumuria, &pal);
+        let (lo, hi) = g.leaves.bounds().unwrap();
+        let (_, thi) = g.bare.bounds().unwrap();
+        let (_, shi) = g.evergreen.bounds().unwrap();
+        assert!((hi.x - lo.x).min(hi.z - lo.z) > 2.0 * hi.y, "{lo:?} {hi:?}");
+        assert!(thi.y <= hi.y && shi.y < hi.y, "its twigs to {}, its stems to {}, its leaves to {}", thi.y, shi.y, hi.y);
+        let (leaf, twigs) = (*pal.flora.reaumuria, *pal.flora.reaumuria_twigs);
+        assert!(leaf[1] > leaf[0] && twigs[0] > 1.3 * twigs[2]);
+        // the joint-fir taller than it is wide, its cones on its upper half and red
+        let j = built(Form::JointFir, &pal);
+        let (lo, hi) = j.evergreen.bounds().unwrap();
+        let (clo, _) = j.blossom.bounds().unwrap();
+        assert!(hi.y > (hi.x - lo.x).max(hi.z - lo.z) && clo.y > 0.4 * hi.y, "{lo:?} {hi:?}, its cones from {}", clo.y);
+        let cones = *pal.flora.joint_fir_cones;
+        assert!(cones[0] > 2.0 * cones[1]);
+        // the heather a mound wider than it is high, its flowers over its top, over its upper
+        // part alone and no wider than it, purple
+        let h = built(Form::Heather, &pal);
+        let (lo, hi) = h.evergreen.bounds().unwrap();
+        let (flo, fhi) = h.blossom.bounds().unwrap();
+        assert!((hi.x - lo.x).min(hi.z - lo.z) > 1.5 * hi.y, "{lo:?} {hi:?}");
+        assert!(fhi.y > hi.y && flo.y > 0.3 * hi.y && flo.x >= lo.x && fhi.x <= hi.x && flo.z >= lo.z && fhi.z <= hi.z, "its flowers {flo:?} {fhi:?} over {lo:?} {hi:?}");
+        let purple = *pal.flora.heather_flowers;
+        assert!(purple[0] > purple[1] && purple[2] > purple[1]);
+    }
+
+    #[test]
+    fn the_cattails_heads_stand_among_its_leaves_and_the_bushwillow_is_as_wide_as_high() {
+        let pal = Palette::standard();
+        // the cattail's heads over the middle of its leaves' height and under their tops, within
+        // their patch, dark brown; its winter's leaves no higher than its summer's
+        for tint in [0.1, 0.5, 0.9] {
+            let g = tinted(Form::Cattail, tint, &pal);
+            let (lo, hi) = g.leaves.bounds().unwrap();
+            let heads = g.blossom.pos.iter().zip(&g.blossom.col).filter(|(_, c)| c[0] > c[2] && c[1] < 0.6 * c[0] + 0.02).map(|(q, _)| q[1]);
+            let (hlo, hhi) = heads.fold((f32::MAX, 0.0f32), |(a, b), y| (a.min(y), b.max(y)));
+            assert!(hlo > 0.55 * hi.y && hhi < hi.y, "its heads from {hlo} to {hhi}, its leaves to {}", hi.y);
+            let (blo, bhi) = g.blossom.bounds().unwrap();
+            assert!(blo.x > lo.x && bhi.x < hi.x && blo.z > lo.z && bhi.z < hi.z, "{blo:?} {bhi:?} among {lo:?} {hi:?}");
+            assert!(g.bare.bounds().unwrap().1.y <= hi.y + 0.001);
+        }
+        let head = *pal.flora.cattail_head;
+        assert!(head[0] > head[1] && head[1] > head[2] && head[0] < 0.25);
+        // the bushwillow's crown about as wide as it is high, its stems from one root, its dry
+        // season's twigs within its leaves' height
+        let b = built(Form::Bushwillow, &pal);
+        let (lo, hi) = b.leaves.bounds().unwrap();
+        let wide = (hi.x - lo.x).min(hi.z - lo.z);
+        assert!((0.8..1.5).contains(&(wide / hi.y)), "{lo:?} {hi:?}");
+        let root = b.evergreen.pos.iter().filter(|q| q[1] < 0.0).map(|q| q[0].hypot(q[2])).fold(0.0f32, f32::max);
+        assert!(root < 0.004, "its stems' feet out to {root}");
+        assert!(b.bare.bounds().unwrap().1.y < hi.y);
+    }
+
+    /// The Mediterranean's treelets and the oak fern: the strawberry tree nearly as wide as it is
+    /// tall, its fruit red and over its crown's top and sides, above where its stem forks; the bay
+    /// taller than it is wide by a third; and the oak fern a low patch three times as wide as it
+    /// is tall, its winter's dead blades lower still.
+    #[test]
+    fn the_strawberry_tree_bears_its_fruit_on_its_crown_and_the_bay_is_taller_than_wide() {
+        let pal = Palette::standard();
+        for tint in [0.1, 0.5, 0.9] {
+            let g = tinted(Form::StrawberryTree, tint, &pal);
+            let (lo, hi) = g.evergreen.bounds().unwrap();
+            let wide = (hi.x - lo.x).min(hi.z - lo.z);
+            assert!((0.7..1.1).contains(&(wide / hi.y)), "{lo:?} {hi:?}");
+            let (flo, fhi) = g.blossom.bounds().unwrap();
+            assert!(flo.y > 2.0 * STRAWBERRY_FORK && fhi.y < hi.y + 0.002 && flo.x > lo.x - 0.002 && fhi.x < hi.x + 0.002, "its fruit {flo:?} {fhi:?} on {lo:?} {hi:?}");
+            assert!(g.blossom.col.iter().all(|c| c[0] > 3.0 * c[1] && c[0] > 3.0 * c[2]));
+            let b = tinted(Form::Bay, tint, &pal);
+            let (lo, hi) = b.evergreen.bounds().unwrap();
+            assert!(hi.y > 1.3 * (hi.x - lo.x).max(hi.z - lo.z), "{lo:?} {hi:?}");
+            let fern = tinted(Form::OakFern, tint, &pal);
+            let (lo, hi) = fern.leaves.bounds().unwrap();
+            assert!((hi.x - lo.x).min(hi.z - lo.z) > 3.0 * hi.y, "{lo:?} {hi:?}");
+            assert!(fern.bare.bounds().unwrap().1.y < 0.5 * hi.y);
+        }
     }
 
     /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.

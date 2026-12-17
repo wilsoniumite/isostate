@@ -904,7 +904,7 @@ fn end(world: &mut World) {
             if verdict != 0 {
                 // the app is on its way out; the exit code says a limit was broken (3), or that
                 // one was but the machine was busy, so the run says nothing (4)
-                std::process::exit(verdict);
+                std::process::exit(crate::diagnostics::end(verdict));
             }
         }
     });

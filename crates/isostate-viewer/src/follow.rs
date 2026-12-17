@@ -88,6 +88,11 @@ impl Following {
         self.on.is_some()
     }
 
+    /// What kind of thing is followed, if anything (a note says it: note.rs).
+    pub fn what(&self) -> Option<Kind> {
+        self.on.map(|_| self.what)
+    }
+
     /// Follow `e`, a `what` drawn at `at`.
     pub fn take(&mut self, e: Entity, what: Kind, at: Vec3) {
         *self = Following { on: Some(e), what, at, left: None };

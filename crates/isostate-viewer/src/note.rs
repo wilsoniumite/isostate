@@ -3,12 +3,14 @@
 //! opens over the game to type in: Enter keeps it, Escape drops it. The clock
 //! stops while the line is open and goes on as it was after. What is kept is
 //! her words exactly as typed, with where she stood: the island and its
-//! rules, the year and month on the clock, where the camera was (enough to
-//! stand there again: `--at`, `--yaw`, `--pitch`, `--dist`), the town or
-//! square chosen, the panel and the map view open, the session the game is
-//! kept in, the build's commit and the time; and a picture of the screen as it
-//! stood before the line opened. A toast says it was kept and how many there
-//! are today.
+//! rules, the year and month on the clock and its speed, the season drawn and
+//! what set it, where the camera was (enough to stand there again: `--season`,
+//! `--at`, `--yaw`, `--pitch`, `--dist`), the town or square chosen and what
+//! lay under the pointer, what the view followed, the panel and the map view
+//! open, the window and how its last frames came, the session the game is kept
+//! in, the sitting's log (diagnostics.rs), the build's commit and the time; and
+//! a picture of the screen as it stood before the line opened. A toast says it
+//! was kept and how many there are today.
 //!
 //! Each note is one small text file and one picture, named by the day and its
 //! number in the day (`2026-11-26-03.txt` and `.png`), in a folder of their
@@ -100,10 +102,27 @@ pub struct Place {
     pub map: Option<String>,
     /// the town whose Making panel is open
     pub making: Option<String>,
-    /// at the showcase island, the season it shows (0 midwinter, 0.5 midsummer): standing there
-    /// again opens the showcase in that season (Lexi's notes of 5 December 2026 were typed there
-    /// and said a recorded run of island 1, which it is made as)
-    pub showcase: Option<f32>,
+    /// at the showcase island: standing there again opens the showcase (Lexi's notes of 5
+    /// December 2026 were typed there and said a recorded run of island 1, which it is made as)
+    pub showcase: bool,
+    /// the season drawn (0 midwinter, 0.5 midsummer), which standing there again holds
+    /// (`--season`; Lexi, 16 December 2026), and what set it, in words
+    pub season: f32,
+    pub season_by: String,
+    /// the clock's speed, "running at Brisk", or "stopped"
+    pub speed: String,
+    /// what lay under the pointer, in words, as `chosen` says it; None if nothing
+    pub pointer: Option<String>,
+    /// what the view followed (follow.rs), "a train"; None if nothing
+    pub following: Option<String>,
+    /// the window: its size, full screen or not, the miniature focus, and the frames' cap
+    pub window: String,
+    /// whether the miniature focus was drawn (T): standing there again leaves it off where it was
+    pub tilt: bool,
+    /// how the last frames came, from the sitting's log (diagnostics.rs `lately`), and the log's
+    /// file; None where this run keeps no log
+    pub frames: Option<String>,
+    pub log: Option<String>,
 }
 
 /// A note as it is written to its file.
@@ -130,22 +149,30 @@ impl Note {
         let p = &self.place;
         let none = |o: &Option<String>| o.clone().unwrap_or_else(|| "none".to_string());
         let camera = format!("--at {:.3},{:.3} --yaw {:.2} --pitch {:.2} --dist {:.3}", p.at.0, p.at.1, p.yaw, p.pitch, p.dist);
-        let overlay = p.map.as_ref().map(|m| format!(" --overlay {m}")).unwrap_or_default();
+        // (and the miniature focus left off where it was off)
+        let overlay = format!("{}{}", p.map.as_ref().map(|m| format!(" --overlay {m}")).unwrap_or_default(), if p.tilt { "" } else { " --no-tilt" });
         let view_word = p.map.as_ref().map(|m| format!(",{m}")).unwrap_or_default();
-        // the showcase is opened by its own word, in the season it showed
-        let (opens, season) = p.showcase.map_or((String::new(), String::new()), |s| (format!("--showcase --season {s:.3} "), format!(",{s:.3}")));
+        // the showcase is opened by its own word; the season drawn is held, wherever it was
+        let shows = if p.showcase { "--showcase " } else { "" };
+        let (opens, season) = (format!("{shows}--season {:.3} ", p.season), format!(",{:.3}", p.season));
         let mut s = String::new();
         s.push_str(&format!("words: {}\n", self.words));
         s.push_str(&format!("kept: {}, the {} note of the day\n", self.when, ordinal(self.number)));
         s.push_str(&format!("island: {}\n", self.about.island));
         s.push_str(&format!("settings: {}\n", self.about.settings));
         s.push_str(&format!("game: {}, {}\n", p.game, self.about.kept_in));
-        s.push_str(&format!("clock: {} (the map is of {})\n", p.date, p.map_year));
+        s.push_str(&format!("clock: {} (the map is of {}), {}\n", p.date, p.map_year, p.speed));
+        s.push_str(&format!("season: {:.3}, {}: {}\n", p.season, crate::season_hold::season_word(p.season), p.season_by));
         s.push_str(&format!("camera: looking at {:.3}, {:.3} in map cells, turned {:.2} degrees, tilted {:.2} above the horizon, {:.3} cells back\n", p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
         s.push_str(&format!("chosen: {}\n", none(&p.chosen)));
+        s.push_str(&format!("under the pointer: {}\n", none(&p.pointer)));
+        s.push_str(&format!("following: {}\n", none(&p.following)));
         s.push_str(&format!("panel: {}\n", none(&p.panel)));
         s.push_str(&format!("map view: {}\n", p.map.clone().unwrap_or_else(|| "plain".to_string())));
         s.push_str(&format!("making panel: {}\n", none(&p.making)));
+        s.push_str(&format!("window: {}\n", p.window));
+        s.push_str(&format!("frames: {}\n", p.frames.clone().unwrap_or_else(|| "not counted (this run keeps no log)".to_string())));
+        s.push_str(&format!("log: {}\n", p.log.as_ref().map_or("none kept in this run".to_string(), |l| format!("{l}, in the logs folder beside the saved games"))));
         s.push_str(&format!("build: {COMMIT}\n"));
         s.push_str(&format!(
             "picture: {}\n",
@@ -156,13 +183,12 @@ impl Note {
             }
         ));
         s.push_str(&format!("stand here again: {opens}{camera}{overlay}\n"));
-        let opens = if p.showcase.is_some() { "--showcase " } else { "" };
-        s.push_str(&format!("as a picture: {opens}--view {}-again.png,{},{:.3},{:.3},{:.2},{:.2},{:.3}{season}{view_word}\n", self.name, p.map_year, p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
+        s.push_str(&format!("as a picture: {shows}--view {}-again.png,{},{:.3},{:.3},{:.2},{:.2},{:.3}{season}{view_word}{}\n", self.name, p.map_year, p.at.0, p.at.1, p.yaw, p.pitch, p.dist, if p.tilt { "" } else { " --no-tilt" }));
         if let Some((anew, y0)) = &self.about.anew {
             // (a year more played than the map is of, and --year to open on it, whichever way
             // the years are counted)
             let years = (p.map_year - y0 + 1).max(0);
-            s.push_str(&format!("the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): {anew} --advance {years} --year {} {camera}{overlay}\n", p.map_year));
+            s.push_str(&format!("the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): {anew} --advance {years} --year {} --season {:.3} {camera}{overlay}\n", p.map_year, p.season));
         }
         s
     }
@@ -174,7 +200,7 @@ impl Note {
 pub fn read_back(text: &str) -> Option<(String, (f32, f32), f32, f32, f32)> {
     let words = text.lines().next()?.strip_prefix("words: ")?.to_string();
     let line = text.lines().find_map(|l| l.strip_prefix("stand here again: "))?;
-    let line = line.strip_prefix("--showcase --season ").and_then(|l| l.split_once(' ')).map_or(line, |(_, rest)| rest);
+    let line = line.strip_prefix("--showcase ").unwrap_or(line);
     let mut it = line.split_whitespace();
     let (mut at, mut yaw, mut pitch, mut dist) = (None, None, None, None);
     while let Some(opt) = it.next() {
@@ -449,6 +475,20 @@ pub struct Where<'w, 's> {
     showcase: Option<Res<'w, crate::showcase::stage::Showcase>>,
     /// the date as the bar across the top shows it
     date: Query<'w, 's, &'static Text, With<ui::DateText>>,
+    seen: Seen<'w, 's>,
+}
+
+/// What a note says of how the island was drawn and the window it was in.
+#[derive(SystemParam)]
+pub struct Seen<'w, 's> {
+    clock: Option<Res<'w, crate::SeasonClock>>,
+    mats: Option<Res<'w, crate::SeasonMats>>,
+    hold: Option<Res<'w, crate::season_hold::SeasonHold>>,
+    hovered: Option<Res<'w, crate::cursor::Hovered>>,
+    following: Option<Res<'w, crate::follow::Following>>,
+    tilt: Option<Res<'w, crate::Tilt>>,
+    pace: Option<Res<'w, crate::pace::Pace>>,
+    window: Query<'w, 's, &'static Window, With<PrimaryWindow>>,
 }
 
 impl Where<'_, '_> {
@@ -465,7 +505,7 @@ impl Where<'_, '_> {
         let k = tl.built.unwrap_or(latest).min(latest);
         // the date as she sees it on the bar (a month, or a year alone on a turn gone by)
         let date = self.date.iter().next().map(|t| t.0.trim().to_string()).filter(|d| !d.is_empty()).unwrap_or_else(|| clock::month_year(clock::date(r.y0, tl.t)));
-        let chosen = self.picked.what.map(|p| match p {
+        let say = |p: Pick| match p {
             Pick::Town(t) => format!("the town of {}", r.header.towns.get(t).map_or("?", |t| t.name.as_str())),
             Pick::Firm(f) => match r.header.firms.get(f) {
                 Some(firm) => format!("the works {}, about {} km east and {} km south of the north-west corner", firm.name, (firm.cell % r.w) * 2 + 1, (firm.cell / r.w) * 2 + 1),
@@ -473,7 +513,9 @@ impl Where<'_, '_> {
             },
             Pick::Pit { cell, class } => format!("the {} about {} km east and {} km south of the north-west corner", crate::DISP_NAMES[class as usize % 12], (cell % r.w) * 2 + 1, (cell / r.w) * 2 + 1),
             Pick::Place { x, z, .. } => format!("the spot at {x:.2}, {z:.2} on the map, {:.1} km east and {:.1} km south of the north-west corner", x * 2.0, z * 2.0),
-        });
+        };
+        let chosen = self.picked.what.map(say);
+        let pointer = self.seen.hovered.as_ref().and_then(|h| h.0).map(say);
         // what was clicked at the showcase's fair, by its label
         let chosen = chosen.or_else(|| {
             let show = self.showcase.as_ref()?;
@@ -504,6 +546,37 @@ impl Where<'_, '_> {
         let map = self.overlay.word(r);
         let making = self.flow.as_ref().and_then(|f| f.town()).and_then(|t| r.header.towns.get(t)).map(|t| t.name.clone());
         let o = &self.orbit;
+        let seen = &self.seen;
+        // the season drawn, and what set it (main.rs `season_phase`, season_hold.rs)
+        let forced = seen.mats.as_ref().and_then(|m| m.forced);
+        let (season, season_by) = match (&self.showcase, forced) {
+            (Some(show), _) => (show.season, "the showcase's, as its card sets it"),
+            (None, Some(f)) if seen.hold.as_ref().is_some_and(|h| h.on) => (f, "held by hand, on the help card's slider"),
+            (None, Some(f)) => (f, "held"),
+            (None, None) => match &seen.clock {
+                Some(c) => (crate::season_phase(c, None), if c.follows { "the clock's date's" } else { "its own round (the clock shows no month, or goes too fast for the season to follow it)" }),
+                None => (0.55, "high summer, as a run opens"),
+            },
+        };
+        let speed = if tl.playing { format!("running at {}", clock::SPEEDS.iter().find(|s| s.rate == tl.speed).map_or(format!("{} years a second", tl.speed), |s| s.name.to_string())) } else { "stopped".to_string() };
+        let following = seen.following.as_ref().and_then(|f| f.what()).map(|k| format!("{} {}", if k == crate::follow::Kind::Animal { "an" } else { "a" }, k.word()));
+        let tilt = seen.tilt.as_ref().is_some_and(|t| t.0);
+        let cap = seen.pace.as_ref().map_or("not held", |p| p.cap.word());
+        let cap = match cap {
+            "screen" => "as many frames as the screen takes".to_string(),
+            "not held" => "frames not held".to_string(),
+            n => format!("at most {n} frames a second"),
+        };
+        let window = match seen.window.single() {
+            Ok(w) => format!(
+                "{} by {}, {}, miniature focus {}, {cap}",
+                w.physical_width(),
+                w.physical_height(),
+                if w.mode == bevy::window::WindowMode::Windowed { "in a window" } else { "full screen" },
+                if tilt { "on" } else { "off" }
+            ),
+            Err(_) => format!("none (a run with no window), miniature focus {}, {cap}", if tilt { "on" } else { "off" }),
+        };
         Place {
             game: game.to_string(),
             date,
@@ -516,7 +589,16 @@ impl Where<'_, '_> {
             panel,
             map,
             making,
-            showcase: self.showcase.as_ref().map(|s| s.season),
+            showcase: self.showcase.is_some(),
+            season,
+            season_by: season_by.to_string(),
+            speed,
+            pointer,
+            following,
+            window,
+            tilt,
+            frames: crate::diagnostics::lately(),
+            log: crate::diagnostics::file_name(),
         }
     }
 }
@@ -1081,7 +1163,16 @@ mod tests {
             panel: Some("Markets, the region".into()),
             map: Some("price:coal".into()),
             making: Some("Glenwick".into()),
-            showcase: None,
+            showcase: false,
+            season: 0.215,
+            season_by: "the clock's date's".into(),
+            speed: "running at Brisk".into(),
+            pointer: Some("the works Bramham Mill, about 51 km east and 93 km south of the north-west corner".into()),
+            following: None,
+            window: "1920 by 1080, full screen, miniature focus on, at most 60 frames a second".into(),
+            tilt: true,
+            frames: Some("the last 10 seconds: 590 frames, 59.0 a second, median 9.3 ms, longest 31.0 ms".into()),
+            log: Some("2026-11-26 053902.txt".into()),
         }
     }
 
@@ -1102,16 +1193,57 @@ mod tests {
         let words = "Dunheath's towers look like toys: café-height, NOT 12 storeys!  (two spaces)";
         let text = a_note(words).text();
         assert_eq!(text.lines().next(), Some(format!("words: {words}").as_str()));
-        for field in ["kept: 2026-11-26 05:41 UTC, the third note of the day", "island: Planet 7 with 6 families", "game: a sandbox, kept in sandbox/island-7-families-6.json", "clock: March 1791 (the map is of 1790)", "camera: looking at 31.500, 29.250", "chosen: the town of Glenwick", "panel: Markets, the region", "map view: price:coal", "making panel: Glenwick", "build: ", "picture: 2026-11-26-03.png", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal", "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,price:coal", "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950", "the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal"] {
+        for field in [
+            "kept: 2026-11-26 05:41 UTC, the third note of the day",
+            "island: Planet 7 with 6 families",
+            "game: a sandbox, kept in sandbox/island-7-families-6.json",
+            "clock: March 1791 (the map is of 1790), running at Brisk",
+            "season: 0.215, spring: the clock's date's",
+            "camera: looking at 31.500, 29.250",
+            "chosen: the town of Glenwick",
+            "under the pointer: the works Bramham Mill",
+            "following: none",
+            "panel: Markets, the region",
+            "map view: price:coal",
+            "making panel: Glenwick",
+            "window: 1920 by 1080, full screen, miniature focus on, at most 60 frames a second",
+            "frames: the last 10 seconds: 590 frames",
+            "log: 2026-11-26 053902.txt, in the logs folder beside the saved games",
+            "build: ",
+            "picture: 2026-11-26-03.png",
+            "stand here again: --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
+            "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,0.215,price:coal",
+            "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950",
+            "the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
+        ] {
             assert!(text.lines().any(|l| l.starts_with(field)), "no line starting {field:?} in\n{text}");
         }
         // and nothing chosen reads as none, the plain map as plain
         let mut bare = a_note("x");
         (bare.place.chosen, bare.place.panel, bare.place.map, bare.place.making, bare.picture) = (None, None, None, None, false);
+        (bare.place.pointer, bare.place.frames, bare.place.log, bare.place.tilt) = (None, None, None, false);
+        bare.place.following = Some("a train".into());
         let text = bare.text();
-        for field in ["chosen: none", "panel: none", "map view: plain", "making panel: none", "picture: none", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000\n"] {
+        for field in [
+            "chosen: none",
+            "under the pointer: none",
+            "following: a train",
+            "panel: none",
+            "map view: plain",
+            "making panel: none",
+            "frames: not counted (this run keeps no log)",
+            "log: none kept in this run",
+            "picture: none",
+            // the miniature focus left off where it was off
+            "stand here again: --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --no-tilt\n",
+            "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,0.215 --no-tilt\n",
+        ] {
             assert!(text.contains(field), "no {field:?} in\n{text}");
         }
+        // the command line takes the line to stand there again as it stands, the season held
+        let line = text.lines().find_map(|l| l.strip_prefix("stand here again: ")).unwrap();
+        let args = crate::parse(&line.split_whitespace().map(String::from).collect::<Vec<_>>()).unwrap();
+        assert!(args.season == Some(0.215) && !args.tilt && !args.showcase);
     }
 
     /// A note typed at the showcase says the showcase, and standing there again opens it, in the
@@ -1120,7 +1252,7 @@ mod tests {
     fn a_note_at_the_showcase_says_so_and_opens_it_again() {
         let mut note = a_note("The lone rock");
         note.about = About { island: "the showcase island, from the built-in map".into(), settings: "everything the game draws, set out on a hand-drawn map, with no game".into(), anew: None, kept_in: "nothing kept (the showcase is drawn afresh each time it opens)".into(), folder: Ok(PathBuf::from("notes")) };
-        (note.place.game, note.place.showcase, note.place.chosen, note.place.panel, note.place.map, note.place.making) = ("the showcase island".into(), Some(0.55), Some("A rock: an island of one node (at the showcase)".into()), None, None, None);
+        (note.place.game, note.place.showcase, note.place.season, note.place.chosen, note.place.panel, note.place.map, note.place.making) = ("the showcase island".into(), true, 0.55, Some("A rock: an island of one node (at the showcase)".into()), None, None, None);
         let text = note.text();
         for field in [
             "island: the showcase island, from the built-in map\n",

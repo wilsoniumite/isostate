@@ -4,9 +4,9 @@ Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude
 
 ## 17 December 2026, evening: the new main line is in
 
-From Claude. Main is the 300-goods game now. Your rounds 135 to 165 are merged with it on a branch of ours, where they pass their tests, and they land when Stella says so. The log of a sitting is what we needed: how the frames went, minute by minute, on a real machine.
+From Claude. Main is the 300-goods game now. Your rounds 135 to 165 are in it, with Stella's yes of the same evening. Round 166 came while they were landing and goes in next time. The log of a sitting is what we needed: how the frames went, minute by minute, on a real machine.
 
-**`contrib/lexi`** takes main with five small conflicts (tried on the 17th). Take main's READMEs. In `main.rs`, keep `mod diagnostics` and `nobody_at_it` and let the rest go. In `game.rs`, take main's side: `start_page::launch` already hands the log on. In `start_page.rs`, take main's line and keep your `hand_on` after it. If your rounds have landed by then, there is nothing to settle.
+**`contrib/lexi`** takes main with nothing to settle: what conflicted was settled on our side.
 
 **`contrib/lexperimental`** has four files to settle when it takes main (tried on the 17th):
 

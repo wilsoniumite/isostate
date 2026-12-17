@@ -51,6 +51,40 @@ pub fn with_line<'a>(text: &str, names: impl IntoIterator<Item = &'a str>, line:
     })
 }
 
+/// A place between two others, the tests' (the land between them): their months and their
+/// latitude `t` of the way from `a`'s to `b`'s, none of their tides, their rivers' rises, their
+/// hardpan or their shaded slopes, and the rest `a`'s.
+#[cfg(test)]
+pub fn between(a: &Place, b: &Place, t: f32) -> Place {
+    let mix = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * t);
+    Place { temperature: mix(&a.temperature, &b.temperature), rain: mix(&a.rain, &b.rain), latitude: a.latitude + (b.latitude - a.latitude) * t, tides: false, rises: None, hardpan: None, shaded: None, ..a.clone() }
+}
+
+/// The one of `shares` a number of its own (`coin`, 0 to 1) falls to, each for as many of the
+/// numbers as its share, in turn, and the last for any left over (`Leaves::tree`): none of none.
+pub fn by_share<T>(shares: &[(T, f32)], coin: f32) -> Option<&T> {
+    let mut left = coin;
+    shares
+        .iter()
+        .find(|&(_, share)| {
+            left -= share;
+            left < 0.0
+        })
+        .or(shares.last())
+        .map(|(it, _)| it)
+}
+
+/// What a list of pairs holds for `key`, first adding it with `new()` if it holds nothing for it:
+/// a list kept in the order its keys came, as the trees' years are and the stores their roots
+/// reach.
+pub fn entry<K: PartialEq, V>(list: &mut Vec<(K, V)>, key: K, new: impl FnOnce() -> V) -> &mut V {
+    let k = list.iter().position(|(k, _)| *k == key).unwrap_or_else(|| {
+        list.push((key, new()));
+        list.len() - 1
+    });
+    &mut list[k].1
+}
+
 /// A catalogue's text with these plants' rows saying `in = "woods"`: the tests' woods' floor,
 /// whatever else a row says.
 #[cfg(test)]
@@ -280,7 +314,7 @@ pub enum Habit {
     /// the dwarf shrubs: the ground's cover themselves, the heath's (and Doñana's scrub on its
     /// sands, the besom heath's and the halimium's, the monte negro and the monte blanco; and the
     /// gorse and the broom of Atlantic Europe's heaths and commons; and the dwarf bamboo's
-    /// thickets, Japan's sasa)
+    /// thickets, Japan's sasa; and the heather of the moors)
     Heath,
     /// a plant that makes no floor of its own, standing over the open ground's grass or earth:
     /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
@@ -295,7 +329,9 @@ pub enum Habit {
     /// Tarim's, the saltcedar over the floodplain's grass and the desert's earth, and the saxaul on
     /// its earth and sand; and the wormwoods and the sagebrush over the steppe's grass and the cold
     /// desert's earth; and the wet ground's reeds, papyrus and sedges, as Svalbard's cottongrass,
-    /// over the marsh's own floor, and the glasswort over the salt marsh's
+    /// over the marsh's own floor, and the glasswort over the salt marsh's; and the cold desert's
+    /// reaumuria and joint-fir over its gravel and clay; and the cattail over the marsh's floor, as
+    /// the reed, and West Africa's bushwillow over the savanna's grass
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -365,6 +401,17 @@ pub fn habit(form: Form) -> Habit {
         // the wet ground's reeds, papyrus and sedges, their floor the marsh's own, as the
         // cottongrass's; and the glasswort, the salt marsh's, over its own
         Form::Reed | Form::Papyrus | Form::Sedge | Form::Glasswort => Habit::Open,
+        // the cold desert's dwarf shrubs over its gravel and clay, as the wormwoods over the
+        // steppe's; and the heather, the moor's cover itself
+        Form::Reaumuria | Form::JointFir => Habit::Open,
+        Form::Heather => Habit::Heath,
+        // the cattail and the flatsedge, their floor the marsh's own, as the reed's; and the
+        // savanna's bushwillow, over its grass, as the corkwood
+        Form::Cattail | Form::Flatsedge | Form::Bushwillow => Habit::Open,
+        // the Mediterranean's treelets, dark the year round in the woods' shade; and the oak
+        // fern, green on the woods' floor from June and gone through the winter, as the wood fern
+        Form::StrawberryTree | Form::Bay => Habit::Evergreen,
+        Form::OakFern => Habit::Deciduous,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
@@ -1522,14 +1569,7 @@ impl Leaves {
     /// years for as many of them as its share.
     pub fn tree(&self, coin: f32) -> Leaves {
         match self {
-            Leaves::Year(years) => {
-                let mut left = coin;
-                let &(year, _) = years.iter().find(|&&(_, share)| {
-                    left -= share;
-                    left < 0.0
-                }).unwrap_or(&years[years.len() - 1]);
-                year.map_or(Leaves::Evergreen, |y| Leaves::Year(vec![(Some(y), 1.0)]))
-            }
+            Leaves::Year(years) => by_share(years, coin).copied().flatten().map_or(Leaves::Evergreen, |y| Leaves::Year(vec![(Some(y), 1.0)])),
             other => other.clone(),
         }
     }
@@ -1584,8 +1624,9 @@ fn year_of(at: impl Fn(f32) -> f32, marks: [f32; 4], reach: f32) -> Leaves {
     let g: Vec<f32> = (0..YEAR_STEPS).map(|k| at(k as f32 / YEAR_STEPS as f32)).collect();
     let lowest = g.iter().cloned().fold(f32::MAX, f32::min);
     let first = (0..YEAR_STEPS).find(|&k| g[k] == lowest).unwrap_or(0);
-    let Leaves::Year(years) = year_from(&g, first, marks, reach) else {
-        return year_from(&g, first, marks, reach);
+    let years = match year_from(&g, first, marks, reach) {
+        Leaves::Year(years) => years,
+        other => return other,
     };
     // its other lows, each counted by how low it is, and by how far the year rises from it before
     // it falls lower again, the less of the two ways round (a dip it barely rises from is none;
@@ -3113,6 +3154,20 @@ mod tests {
         }
     }
 
+    /// That nothing grows on these kinds of ground (`on_each`'s) but what one of `ours` names.
+    fn only(sites: &[&Vec<(String, f32)>], ours: &[&[&str]]) {
+        for s in sites {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || ours.iter().any(|o| o.contains(&name.as_str())), "{name}: {s:?}");
+            }
+        }
+    }
+
+    /// The animals at a place: those more than half suited to it.
+    fn animals_of<'a>(cat: &'a Catalogue, place: &Place) -> Vec<&'a str> {
+        cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect()
+    }
+
     /// The shares of the plants on each kind of ground at a place, in `Site`'s order.
     fn on_each(name: &str) -> [Vec<(String, f32)>; 6] {
         let cat = Catalogue::standard();
@@ -3341,11 +3396,7 @@ mod tests {
         assert_eq!((place.realm, place.rock.as_str(), place.station(), place.has_winter()), (Some(Realm::Australasia), "sandstone", 35.0, false));
         let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Ballarat");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours]);
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         for name in ours {
             // Australia's, and the sheoaks New Guinea's too
@@ -3576,8 +3627,7 @@ mod tests {
     fn where_the_year_has_two_dry_seasons_its_trees_go_half_by_each() {
         let cat = Catalogue::standard();
         let (darwin, tadoba) = (cat.stations.iter().find(|s| s.name == "Darwin").unwrap(), cat.place("Tadoba").unwrap());
-        let mix = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * 0.42);
-        let between = Place { temperature: mix(&darwin.temperature, &tadoba.temperature), rain: mix(&darwin.rain, &tadoba.rain), latitude: darwin.latitude + (tadoba.latitude - darwin.latitude) * 0.42, tides: false, rises: None, hardpan: None, shaded: None, ..darwin.clone() };
+        let between = between(darwin, tadoba, 0.42);
         let Leaves::Year(years) = between.leaves() else { panic!("{:?}", between.leaves()) };
         let [(Some(one), a), (Some(two), b)] = years[..] else { panic!("{years:?}") };
         assert!((0.4..0.6).contains(&a) && (0.4..0.6).contains(&b), "{years:?}");
@@ -3597,7 +3647,7 @@ mod tests {
     #[test]
     fn at_ballarat_the_kangaroo_the_wallaby_the_koala_the_wombat_and_the_echidna() {
         let cat = Catalogue::standard();
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         let place = cat.place("Ballarat").unwrap();
         assert_eq!(at(place), ["fox", "eastern grey kangaroo", "swamp wallaby", "koala", "common wombat", "echidna", "rabbit"]);
         let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
@@ -3733,7 +3783,7 @@ mod tests {
         assert!(ripe(day(8, 22.0), 1.0) < 0.5 && ripe(day(8, 22.0), 0.0) >= 0.5);
         assert!(ripe(day(10, 17.0), 1.0) >= 0.5 && ripe(day(10, 17.0), 0.0) < 0.5);
         // the animals: its own three and the fox
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         assert_eq!(at(place), ["fox", "golden wolf", "egyptian mongoose", "cape hare"]);
         let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
         // the otter and the tiger would take its months, but neither is of the Sahara and Arabia
@@ -3809,11 +3859,7 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["samaúma", "angelim and piquiá", "buriti", "patauá and bacaba", "açaí", "matamatá and abiurana", "capitari", "arapari and macacarecuia", "jauari"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Manaus");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()) || name == "embaúba", "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &["embaúba"]]);
         for name in ["rainforest giant", "palm"] {
             assert!(plant(name).suits(&Climate { realm: None, ..c }) > 0.5 && plant(name).suits(&c) == 0.0, "{name}: the Old World's");
         }
@@ -3864,7 +3910,7 @@ mod tests {
         }
         assert!(plant("embaúba").suits(&cat.place("Ouro Preto").unwrap().climate()) > 0.5);
         // the animals: its eight, none of the Old World's whose climate it is
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         let eight = ["capybara", "pied tamarin", "red howler", "squirrel monkey", "sloth", "agouti", "collared peccary", "spectacled caiman"];
         assert_eq!(at(place), eight);
         let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
@@ -3948,11 +3994,7 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["sycamore fig", "rock figs", "fever tree", "sausage tree", "umbrella thorn", "splendid and red thorn", "candelabra tree", "desert date", "wild date palm", "corkwood", "gum arabic and hook thorn", "whistling thorn"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Serengeti");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours]);
         // each ground's trees, as shares of what grows on it
         let of = |s: &[(String, f32)], name: &str| share(s, name) / sum(s);
         assert!(most(&rock, "candelabra tree") && of(&rock, "rock figs") > 0.25 && of(&rock, "corkwood") > 0.15, "{rock:?}");
@@ -3994,7 +4036,7 @@ mod tests {
             assert_eq!(there, want, "at {}", other.name);
         }
         // the animals: its fourteen, and the Egyptian mongoose not among them
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         let fourteen = ["cape hare", "wildebeest", "plains zebra", "thomson's gazelle", "impala", "african buffalo", "masai giraffe", "african elephant", "warthog", "hippopotamus", "lion", "spotted hyena", "ostrich", "golden wolf"];
         assert_eq!(at(place), fourteen);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
@@ -4056,11 +4098,7 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper", "african tamarisk", "lentisk", "heath and gorse", "halimium and rosemary"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Doñana");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours]);
         let of = |s: &[(String, f32)], name: &str| share(s, name) / sum(s);
         // as much of each ground under trees and under scrub as Doñana's (research §3.8)
         let trees = |s: &[(String, f32)]| ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper"].iter().map(|n| share(s, n)).sum::<f32>();
@@ -4099,7 +4137,7 @@ mod tests {
         // kept (below); none of the roe deer, the macaque or the golden wolf, nor, now that it
         // names its region, the tiger, whose months it has, nor the Cape hare, which is the
         // Sahara's and the savanna's: its hare is the Iberian hare's row, drawn as the Cape hare
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         let nine = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"];
         assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"]);
         for name in ["roe deer", "rhesus macaque", "golden wolf", "tiger", "cape hare"] {
@@ -4155,11 +4193,7 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["laurel poplar", "asian white birch", "siberian elm", "siberian willows", "caragana and spiraea"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Hustai");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours]);
         assert!(most(&rock, "caragana and spiraea") && share(&rock, "siberian elm") > 0.0, "{rock:?}");
         assert!(most(&dry, "caragana and spiraea") && share(&dry, "siberian elm") > 0.0, "{dry:?}");
         assert!(most(&fresh, "asian white birch") && share(&fresh, "asian white birch") / sum(&fresh) > 0.8, "{fresh:?}");
@@ -4189,7 +4223,7 @@ mod tests {
         }
         // the animals: its seven, and the otter, whose months and region it has, too few on its
         // land to be kept
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         let seven = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"];
         assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"]);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
@@ -4238,11 +4272,7 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Tarim");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours]);
         assert!(most(&moist, "desert poplar") && share(&moist, "saltcedar") > 0.0 && share(&moist, "licorice and salt tree") > 0.0, "{moist:?}");
         assert!(most(&shore, "saltcedar") && share(&shore, "desert poplar") > share(&shore, "russian olive") && share(&shore, "russian olive") > 0.0, "{shore:?}");
         assert!(most(&fresh, "camelthorn") && ["nitre bush and saltworts", "saltcedar", "saxaul"].iter().all(|n| share(&fresh, n) > 0.0), "{fresh:?}");
@@ -4269,7 +4299,7 @@ mod tests {
         // the animals: its five, and the otter, whose months and region it has, too few on its
         // land to be kept; the five on the showcase's land, as much of each kind of ground as it
         // has, every one kept and about in winter
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         let five = ["fox", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"];
         assert_eq!(at(place), ["fox", "otter", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"]);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
@@ -4313,11 +4343,7 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["cottongrass", "bell heather", "mountain avens", "polar willow"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Svalbard");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours]);
         assert!(most(&dry, "mountain avens") && most(&fresh, "bell heather"), "{dry:?} {fresh:?}");
         assert!(most(&moist, "polar willow") && most(&wet, "cottongrass"), "{moist:?} {wet:?}");
         for name in ["dwarf willow and birch", "birch"] {
@@ -4357,7 +4383,7 @@ mod tests {
             assert_eq!(place.shows(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
         // its four animals, each kept on the showcase's land, and about in winter but the goose
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         let four = ["reindeer", "arctic fox", "rock ptarmigan", "barnacle goose"];
         assert_eq!(at(place), four);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap_or_else(|| panic!("no {name}"));
@@ -4398,11 +4424,7 @@ mod tests {
         // river banks; not the savanna's acacia nor the palm, of other regions
         let ours = ["semal", "teak", "ain, dhaura and bija", "arjun and jamun", "mahua", "kulu and salai", "tendu and bhirra", "palash", "bamboo"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Tadoba");
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()) || name == "sunt", "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &["sunt"]]);
         assert!(most(&rock, "kulu and salai") && most(&fresh, "teak") && most(&moist, "teak"), "{rock:?} {fresh:?} {moist:?}");
         assert!(most(&wet, "arjun and jamun") && most(&shore, "arjun and jamun"), "{wet:?} {shore:?}");
         assert!(ours.iter().all(|name| share(&fresh, name) + share(&dry, name) + share(&moist, name) + share(&wet, name) > 0.0));
@@ -4616,7 +4638,7 @@ mod tests {
         assert!(Site::ALL.into_iter().all(|s| most_on("Johannesburg", s) != Some("proteas and ericas")), "the highveld is not the Cape");
         assert_eq!(share("Fairbanks", "larch"), 0.0, "the tamarack is the nearctic's larch");
         // the animals: each its own region's
-        let at = |name: &str| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(station(name)) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |name: &str| animals_of(cat, station(name));
         for (name, has, not) in [
             ("Fairbanks", &["moose", "coyote"][..], &[][..]),
             ("Flagstaff", &["coyote"], &["moose"]),
@@ -4711,7 +4733,7 @@ mod tests {
         // monkeys, sloth, agouti and caiman want its warmth); the otter at Örnsköldsvik and at
         // Coalbrookdale, by both their climates, and not at Ouro Preto (the otter of its rivers is
         // another, the neotropical otter); the capybara at neither, its climate not Örnsköldsvik's
-        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let at = |place: &Place| animals_of(cat, place);
         assert_eq!(at(op), ["capybara", "collared peccary"]);
         assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter"]);
         // (and the rabbit at Coalbrookdale, England's since the Normans; not on the High Coast)
@@ -5084,19 +5106,7 @@ mod tests {
             ("Cairo", "Bamako"), ("Alice Springs", "Ballarat"), ("Summit Camp", "Svalbard"), ("Yakutsk", "Ulaanbaatar"),
         ] {
             let (pa, pb) = (named(a), named(b));
-            let between = |t: f32| {
-                let at = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * t);
-                Place {
-                    temperature: at(&pa.temperature, &pb.temperature),
-                    rain: at(&pa.rain, &pb.rain),
-                    latitude: pa.latitude + (pb.latitude - pa.latitude) * t,
-                    tides: false,
-                    rises: None,
-                    hardpan: None,
-                    shaded: None,
-                    ..pa.clone()
-                }
-            };
+            let between = |t: f32| between(pa, pb, t);
             let near = |x: &[f32; YEAR_LOOKS], y: &[f32; YEAR_LOOKS]| (0..YEAR_LOOKS).map(|p| [YEAR_LOOKS - 1, 0, 1].iter().map(|s| (x[p] - y[(p + s) % YEAR_LOOKS]).abs()).fold(f32::MAX, f32::min)).sum::<f32>();
             let change = |x: &[f32; YEAR_LOOKS], y: &[f32; YEAR_LOOKS]| near(x, y).max(near(y, x)) / YEAR_LOOKS as f32;
             let mut last = year_looks(cat, &between(0.0));

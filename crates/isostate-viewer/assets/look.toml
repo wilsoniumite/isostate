@@ -314,9 +314,91 @@ everlastings = "#f0a6c4"
 # ground from November to January
 slipperworts = "#eec236"
 # the morning glories' mauve-pink trumpets over the savanna's ground as the
-# rains come, the fireball lilies' red and the crinums' white among them: a
-# warm magenta-pink
+# rains come: a warm magenta-pink (the fireball lilies and the crinums that
+# come up beside them have colours of their own, below)
 "morning glories" = "#d46fb4"
+# The flowers of the savanna, the steppes and the deserts (the missing biota
+# surveyed again, its second, round 140).
+# the fireball lilies' scarlet balls over Africa's savanna as the rains come,
+# October to December, Ammocharis's pink fans among them: from a step off a
+# warm scarlet
+"fireball lilies" = "#dc3330"
+# the crinums' great lilies over the savannas of Africa, India and the north of
+# Australia as the rains come, white flushed with pink: a pale pink-white
+"crinum lilies" = "#f2d6dc"
+# the harmal's white flowers over the dry steppe and the desert's edge, from
+# Spain and Morocco to the Caspian and Kazakhstan, April to July: a warm white,
+# its grey-green leaves showing through
+harmal = "#ece9d8"
+# the sea lavenders' clouds of small mauve flowers over the Caspian's and
+# Kazakhstan's salt flats, with the Karelinia's pink-mauve heads, July to
+# October: a soft lavender
+"sea lavenders" = "#a98ccc"
+# the rabbitbrush's golden heads over the Great Basin's and the Colorado
+# plateau's sagebrush in September and October: a deep gold, nearer the
+# goldenrods' than the buttercups'
+rabbitbrush = "#e0b330"
+# the globemallows' cups over the short-grass prairie and the plateau's
+# deserts, May and June, orange-red: a warm orange
+globemallows = "#e8703a"
+# the desert marigold's daisies over the Sonoran desert's gravels in March and
+# April: a clear yellow
+"desert marigold" = "#f1d43a"
+# the mulla-mullas' furry spikes over Australia's red sand and its mulga
+# country, August to November, pink-mauve: a dusty pink
+"mulla-mullas" = "#cf8fc4"
+# The rows the rounds left out (14 December).
+# the black-eyed Susans' golden daisies over North America's meadows, old
+# fields and prairie in July, their dark eyes too small to tell from a step
+# off: a deep orange-gold
+"black-eyed Susans" = "#eaa42a"
+# the lupines' spikes over the West's mountain meadows and the north's
+# clearings in June, blue-violet with some pink and white among them: a clear
+# blue-violet
+lupines = "#6f78d8"
+# the day lilies' orange trumpets over Japan's, Korea's and China's meadows
+# and banks in July
+"day lilies" = "#ee8f2e"
+# the autumn crocuses' lilac-pink goblets over the Mediterranean's dry grass in
+# September and October, before the rains, the squills' pale lilac and the sea
+# squill's white spikes among them: a soft lilac-pink
+"autumn bulbs" = "#cf94c8"
+# the belladonna lilies' rose-pink trumpets over the Cape's dry ground in March,
+# at the dry summer's end, on bare stems before their leaves
+"March lilies" = "#f19bb3"
+# The flowers of the places with few (15 December).
+# Chile's alstroemerias over the matorral's hills in November, pink and lilac
+# streaked with red, the south's golden: a warm salmon-pink
+alstroemerias = "#ef9a8c"
+# the pampas irises' little violet-blue cups over the pampas's grass in
+# October and November: a clear blue, paler than the lupines'
+"pampas irises" = "#8a9ae6"
+# the verbenas' purple heads over the pampas from the spring into the autumn
+verbenas = "#9a5ec4"
+# the lotuses' great pink flowers over the ponds and the marshes' open water
+# in the summer, their big round leaves showing through: a soft rose
+lotuses = "#e78fb2"
+# Africa's strawflowers' papery heads over the highveld's grass, mostly
+# yellow, some white and pink: a straw gold
+strawflowers = "#e3c75a"
+# the sempre-vivas' white buttons on their stalks over the campo's quartzite:
+# a creamy white
+"sempre-vivas" = "#f0ead8"
+# the asphodels' white stars streaked pink on their tall spikes over the
+# Mediterranean's grazing in April: a pinkish white
+asphodels = "#eee3e2"
+# the Mexican sunflowers', the marigolds' and the bur-marigolds' yellow and
+# orange over the highlands' roadsides at the rains' end: a deep orange-yellow
+"Mexican sunflowers" = "#f1a630"
+# New Zealand's mountain daisies, big white daisies over silver leaves on its
+# tussock and its herbfields in January: a clean white
+"mountain daisies" = "#f4f3ee"
+# the arctic poppies' cups over the high Arctic's stony ground and its scree in
+# July, nodding on their hairy stalks: a pale lemon yellow, some white
+"arctic poppies" = "#f0e27a"
+# the louseworts' spikes over the tundra and the mountains' meadows in June,
+# the woolly and the hairy ones the commonest of the north: a rose pink
+louseworts = "#d77aa6"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -1088,6 +1170,49 @@ sedge_flowers = "#b59a42"
 glasswort = "#7d9c45"
 glasswort_red = "#9a3b4f"
 glasswort_mat = "#5a5642"
+# the cold desert's dwarf shrubs and the moors' heather (the first of the
+# missing biota of 14 December). The reaumuria: its tiny fleshy leaves a
+# dull grey-green, its twigs bare through the winter a dark red-brown, its old
+# stems grey-brown; the joint-fir: its stems a yellowish grey-green, its foot
+# woody brown, its ripe cones red; the heather: its leaves a dark olive, and
+# its flowers a soft purple-pink, the moors' in August
+reaumuria = "#86957a"
+reaumuria_twigs = "#74402f"
+reaumuria_bark = "#6b5e50"
+joint_fir = "#80924f"
+joint_fir_foot = "#5c4f3d"
+joint_fir_cones = "#b8352b"
+heather = "#4e5a37"
+heather_flowers = "#a2639b"
+# two of the rows the rounds left out (14 December). The cattail: its leaves a
+# grey-green, a little bluer than the reed's, straw through the winter, its
+# heads a dark chocolate brown, paler through the winter and some burst into a
+# buff-white fluff, and the spike over each a pale tan; the bushwillow of West
+# Africa's savanna: its leaves a dull grey-green, its stems grey
+cattail = "#6c8b60"
+cattail_straw = "#b89a68"
+cattail_head = "#5a3a24"
+cattail_spike = "#b39a5c"
+cattail_fluff = "#e0d6c4"
+bushwillow = "#7a8a52"
+bushwillow_bark = "#7d7a70"
+# the flatsedge of the savanna's and the warm lands' wet ground (17 December): its
+# leaves and its bracts a fresh bright green, a little yellower than the
+# papyrus's, straw through the dry season, and its umbels' spikelets a golden
+# brown, a dull brown when dry
+flatsedge = "#6a9a45"
+flatsedge_straw = "#bda26c"
+flatsedge_heads = "#8b7140"
+# the Mediterranean's treelets (17 December): the strawberry tree's leaves a
+# dark glossy green over its red-brown bark, its fruit red ripening from
+# orange; the bay's darker, duller leaves over its smooth grey stems
+strawberry_tree = "#345a35"
+strawberry_tree_bark = "#7b4a32"
+strawberry_tree_fruit = "#d4472b"
+bay = "#33502f"
+bay_bark = "#6e6a60"
+# the oak fern of the boreal woods' floor: a bright, light yellow-green
+oak_fern = "#8db34d"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1638,6 +1763,80 @@ huemul_mark = "#24201d"
 huemul_white = "#ddd6c7"
 # the pudú: red-brown
 pudu = "#7a4a2e"
+# the geese of the lakes and the fields, the barnacle goose's kin: the white
+# under their tails and in a line along their flanks, and the Canada goose's
+# chinstrap
+goose_white = "#f1efe8"
+# the greylag goose: grey-brown, paler grey beneath; its thick bill orange and
+# its legs pink
+greylag = "#857d72"
+greylag_pale = "#b9b3a8"
+greylag_bill = "#e5823a"
+greylag_legs = "#e2a291"
+# the Canada goose: brown above, its breast pale; its neck, its head, its tail,
+# its bill and its legs black
+canada_goose = "#6f604f"
+canada_goose_pale = "#cbbfad"
+canada_goose_black = "#1c1b1a"
+# the swan goose: brown above, its breast pale buff; its long neck pale fawn in
+# front and dark brown down the back from its crown; its long bill black and
+# its legs orange
+swan_goose = "#76624f"
+swan_goose_pale = "#dccbb0"
+swan_goose_neck = "#eadfcb"
+swan_goose_dark = "#4d3a2c"
+swan_goose_bill = "#1e1c1b"
+swan_goose_legs = "#e38a3c"
+# The grouse of the northern forests (the missing biota surveyed again, its
+# sixth, round 162).
+# the capercaillie: the cock slate-black, his breast glossed green and his
+# wings brown; the hen barred brown, her breast a plain rufous
+capercaillie = "#2e3133"
+capercaillie_breast = "#2b4a3c"
+capercaillie_wing = "#5b4733"
+capercaillie_hen = "#8a6a46"
+capercaillie_hen_breast = "#b8743c"
+# the black grouse: the cock blue-black, the hen grey-brown and barred
+black_grouse = "#1d2029"
+black_grouse_hen = "#7d6549"
+# the hazel grouse: grey-brown mottled, its wings rusty, its breast pale and
+# spotted
+hazel_grouse = "#7e7568"
+hazel_grouse_pale = "#cdbfa6"
+hazel_grouse_wing = "#8b6849"
+# the ruffed grouse: grey-brown barred, buff beneath
+ruffed_grouse = "#7b6751"
+ruffed_grouse_pale = "#cdb894"
+# the spruce grouse: the cock slate grey, the hen barred brown
+spruce_grouse = "#4c4e52"
+spruce_grouse_hen = "#7c6248"
+# the grouse's marks: the black of the tails' bands, the ruffs and the throats,
+# the white of the black grouse's wing and under his tail, the cocks' red brows
+# and the capercaillie's cock's pale bill
+grouse_black = "#1e1c1b"
+grouse_white = "#f2f1ec"
+grouse_red = "#c8322a"
+grouse_bill = "#d8d0b8"
+# the red-crowned crane: white, its bill olive-horn
+red_crowned_crane = "#f1f1ec"
+red_crowned_crane_bill = "#a9a27e"
+# the blue crane: pale blue-grey, its long tertials dark grey, its crown pale
+# and its bill pinkish ochre
+blue_crane = "#a6b0b8"
+blue_crane_tertials = "#5c636a"
+blue_crane_crown = "#dfe2e1"
+blue_crane_bill = "#c7b495"
+# the wild asses: the khulan sandy fawn, greyer and longer-haired in winter;
+# the kiang chestnut red, darker brown in winter; the stripe along their
+# backs, their short manes, their ears' tips and their tails' tufts dark;
+# their bellies, legs, throats and muzzles white
+khulan = "#c4a172"
+khulan_winter = "#a99377"
+khulan_dark = "#4b3a2b"
+kiang = "#9e5c35"
+kiang_winter = "#7a5940"
+kiang_dark = "#3e2a1e"
+wild_ass_white = "#efebe3"
 
 [water]
 river = "#5d9fc4"

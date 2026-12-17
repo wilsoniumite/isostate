@@ -159,6 +159,16 @@ Everything a player makes is kept in one folder:
 
 Any `ISOSTATE_` variable but `ISOSTATE_SAVES` skips the start page.
 
+## The log of a sitting
+
+The game keeps a log of each sitting by itself (Lexi, 16 December 2026): one file in `logs`, beside the saved games, from the first window to the last. The newest twenty are kept. It holds what each window is, the build, everything written to standard error with its time, a line a minute in a game, and how the window closed:
+
+```text
+10:41:07 frames, the last minute: 1714 frames, 28.6 a second | own time ms: median 9.3, 95% 14.2, 99% 31.0, longest 212, over 100: 2 (1500 held to 30, 214 held to 60) | March 1784, Brisk | camera 420 | 1920 by 1080 full screen, in front | memory 2.1 GB
+```
+
+A frame's own time leaves out the pause taken on purpose to hold the frames to a rate. Over 100 ms is a stall a player sees. A path under the player's own folders is written as the variable that names the folder, so a log can be passed on. A note (N) names its sitting's log. Runs that take pictures or play a script keep none, nor does a run with `ISOSTATE_SAVES` set, unless `ISOSTATE_LOG=on` (`diagnostics.rs`).
+
 ## Tests
 
 ```bash

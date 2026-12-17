@@ -2598,6 +2598,8 @@ pub fn launch(args: &[String], from_game: bool) -> std::io::Result<std::process:
     } else {
         c.env_remove("ISOSTATE_RESTARTED");
     }
+    // (the sitting's log goes on in it: diagnostics.rs)
+    crate::diagnostics::hand_on(&mut c);
     c.spawn()
 }
 
@@ -2825,6 +2827,7 @@ fn back_to_page(q: Query<&Interaction, (Changed<Interaction>, With<OpenStartPage
         }
     };
     c.arg("--start-page").env_remove("ISOSTATE_RESTARTED").env_remove(MENU_SAVE);
+    crate::diagnostics::hand_on(&mut c);
     match c.spawn() {
         Ok(_) => {
             eprintln!("closing the game for the start page");
