@@ -485,11 +485,6 @@ pub struct Params {
     /// docs/rules/wants.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub wants: crate::wants::WantsParams,
-    /// Merchants who keep a route that pays and grow it until the gap between
-    /// two towns' prices is down to the carriage (off by default, and in the
-    /// game; see docs/rules/trade.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub trade: crate::trade::TradeParams,
     /// Limit each fuel a works burns to its share of that fuel in store.
     #[serde(default, skip_serializing_if = "is_default")]
     pub fuel: crate::fuel::FuelParams,
@@ -643,7 +638,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
     said::<crate::wants::WantsParams>("wants"),
-    said::<crate::trade::TradeParams>("trade"),
     said::<crate::fuel::FuelParams>("fuel"),
     said::<crate::agents::AgentParams>("agents"),
     said::<crate::market_news::MarketNewsParams>("market_news"),
@@ -1001,7 +995,6 @@ pub fn default_params() -> Params {
         // wants (docs/rules/wants.md): off; judged in the matter world first
         wants: crate::wants::WantsParams::default(),
         // The merchants below make the shipping decisions.
-        trade: crate::trade::TradeParams::game(),
         fuel: crate::fuel::FuelParams::game(),
         agents: crate::agents::AgentParams { trade: true, works: true },
         market_news: crate::market_news::MarketNewsParams::game(),
@@ -1144,8 +1137,12 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// neighbour, which knew each idea from a table of years), and
 /// `state.book_file`, the file of history's book of acts, which went with
 /// that book (a file that asks for `state.book = "history"` is refused, see
-/// [`retired`]). A name with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file"];
+/// [`retired`]). And `trade`, the whole table of merchants who keep their
+/// routes (`trade.routes`, a route that paid kept and grown) and who send a
+/// delivery on to a town left short (`trade.local_first`): the merchants of
+/// `agents.trade` make those choices. A name with a dot is a setting inside a rule's
+/// table.
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "trade"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.

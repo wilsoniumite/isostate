@@ -227,7 +227,6 @@ fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
     match rule {
         "engel" => vec![("preview_meals", json!(P.engel.preview_meals))],
         "mines" => vec![("royalty_activity", json!(P.mines.royalty_activity))],
-        "trade" => vec![("local_first", json!(P.trade.local_first))],
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
             ("order_queue", json!(P.works.order_queue)), ("build_extension", json!(P.works.build_extension)),

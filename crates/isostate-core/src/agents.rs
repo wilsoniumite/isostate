@@ -19,9 +19,6 @@ impl crate::params::Rule for AgentParams {}
 
 pub(crate) fn check(p: &Params) -> Result<(), &'static str> {
     if p.agents.trade {
-        if p.trade.routes || p.trade.local_first {
-            return Err("agents.trade replaces the route calculation and requires trade.routes and trade.local_first off");
-        }
         if !(0.0..=1.0).contains(&p.trade_cap) || !p.trade_k.is_finite() || p.trade_k < 0.0 {
             return Err("agents.trade needs trade_cap between zero and one and nonnegative trade_k");
         }
@@ -180,14 +177,14 @@ pub(crate) fn accept_imports(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{default_params, rulebook::rulebook, params::set_field};
+    use crate::{default_params, rulebook::rulebook};
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-8, "{a} vs {b}");
     }
 
     #[test]
-    fn both_decisions_are_part_of_the_game_and_exclude_competing_routes() {
+    fn both_decisions_are_part_of_the_game() {
         let p = default_params();
         assert!(p.agents.trade && p.agents.works);
         let book = rulebook(&p);
@@ -197,9 +194,6 @@ mod tests {
         }
         assert_eq!(Params::from_json_str(&serde_json::to_string(&p).unwrap()).unwrap(), p);
         let mut both = p;
-        for other in ["trade.routes", "trade.local_first"] {
-            assert!(set_field(&both, other, &true.into()).unwrap().check().unwrap_err().contains("agents.trade"));
-        }
         both.util_band = 0.0;
         assert!(both.check().unwrap_err().contains("agents.works"));
     }

@@ -281,10 +281,6 @@ pub struct State {
     /// (T, T): weight carted from town i to town j this year.
     pub trade_F: Mat,
     pub trade_F_year: Mat,
-    /// trade (docs/rules/trade.md; empty while `trade.routes` is off): what each
-    /// route, a pair of towns and a good, sent last month as a share of the
-    /// sender's stock, `(i * T_max + j) * G + g`.
-    pub trade_routes: Vec<f64>,
     pub food_min_acc: Vec<f64>,
     pub projects: Vec<Project>,
     pub rail_links: BTreeSet<(usize, usize)>,

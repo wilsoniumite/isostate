@@ -562,8 +562,6 @@ macro_rules! state_parts {
                 joint: Default::default(),
                 // wants (docs/rules/wants.md): carried across as the joint rule's table is
                 wants: Default::default(),
-                // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the menders are
-                trade_routes: Default::default(),
                 market_news: Default::default(),
                 // city (docs/rules/city.md): carried across as the menders are
                 city: Default::default(),

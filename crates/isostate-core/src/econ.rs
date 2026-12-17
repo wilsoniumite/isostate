@@ -1812,9 +1812,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     lap(&mut laps, Step::MonthStocks);
     // ---------------- trade between towns
     let mut exports = Mat::zeros(T, G);
-    // trade.routes: what the month's gaps out of each town wanted of it and the cap on its
-    // stock turned away, asked of its market as the merchants' orders (an empty table while off)
-    let mut orders = Mat::zeros(if P.trade.routes { T } else { 0 }, G);
     let mut imports = Mat::zeros(T, G);
     // a probe's merchants' month: what they took before the trade, and each town's
     // trade as they paid for it (sent at its price, brought at the sender's, carriage)
@@ -1832,10 +1829,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // carried: nothing is wanted of it and it is left out of the sums. Under
         // the port every good is carried and `tg` is all of them in their order
         let tg = crate::tree::traded_goods(C);
-        // trade.routes (docs/rules/trade.md): what each route sent last month (empty while off)
-        let mut routes = crate::trade::take(st, P, G);
-        // and of each town's want, the part the month's gaps asked for (empty while off)
-        let mut by_gap = vec![0.0; if routes.is_empty() { 0 } else { na * G }];
         let p = &st.price;
         // Both sorts of merchant see the same post. A missing edition
         // gives neither merchant the current price in the other town.
@@ -1855,21 +1848,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     }
                     let Some(quote) = destination(ti, tj, g) else { continue };
                     let gap = quote - p[(ti, g)] - tau[k];
-                    let mut frac = if i == j { 0.0 } else { (gap / quote.max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
-                    // trade.routes: and what the route has come to send
-                    if i != j && !routes.is_empty() {
-                        by_gap[i * G + g] += frac * st.inv[(ti, g)];
-                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / quote.max(1e-9));
-                    }
+                    let frac = if i == j { 0.0 } else { (gap / quote.max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
                     want[k] = frac * st.inv[(ti, g)];
                 }
             }
         }
         if P.agents.trade {
             crate::agents::shipments(P, &A_idx, &tg, p, &st.inv, &tau, &mut want, destination);
-        }
-        if P.trade.routes {
-            crate::trade::put_back(st, routes);
         }
         let p = &st.price;
         let mut scale = vec![0.0; na * G];
@@ -1881,20 +1866,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
                 let cap = P.trade_cap * st.inv[(A_idx[i], g)];
                 scale[i * G + g] = if tot > cap { cap / tot.max(1e-12) } else { 1.0 };
-                if P.trade.routes && tot > cap {
-                    orders[(A_idx[i], g)] = by_gap[i * G + g] * (1.0 - scale[i * G + g]);
-                }
             }
         }
         let mut qt = want;
-        if P.trade.local_first {
-            crate::trade::local_first(st, C, P, &A_idx, &tg, &ledger.asked, &scale, &mut qt);
-        } else {
-            for i in 0..na {
-                for j in 0..na {
-                    for &g in &tg {
-                        qt[(i * na + j) * G + g] *= scale[i * G + g];
-                    }
+        for i in 0..na {
+            for j in 0..na {
+                for &g in &tg {
+                    qt[(i * na + j) * G + g] *= scale[i * G + g];
                 }
             }
         }
@@ -2021,11 +1999,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             // joint: for a good made together, all that was offered, the thrown too
             if joint && crate::joint::made_together(st, g) {
                 arriving = prod_TG[(t, g)] + thrown_TG[(t, g)] + imports[(t, g)];
-            }
-            let mut r = r;
-            // trade.routes: and the merchants' orders its stock could not fill
-            if P.trade.routes {
-                r += orders[(t, g)];
             }
             let imbalance = if r + arriving > 1e-9 { (r - arriving) / (r + arriving).max(1e-9) } else { 0.0 };
             if st.town_active[t] {
