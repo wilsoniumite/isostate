@@ -1101,7 +1101,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // Python: A * f * lam**alpha * Lex**(1 - alpha). lam > 0 on every unit, so
     // lam * (Lex / lam)**(1 - alpha) is the same number with one power instead of two.
     // (tasks: of the hands, the work is the hands over hands an hour of work)
-    let mut Y: Vec<f64> = (0..NE)
+    let Y: Vec<f64> = (0..NE)
         .map(|u| {
             let L = match &lt {
                 Some(l) => Lex[u] / l.hands[u],

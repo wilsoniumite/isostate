@@ -526,6 +526,14 @@ pub const TEST_LAND: &str = "test_land.bin";
 
 static FROZEN: Mutex<BTreeMap<String, std::sync::Arc<Area>>> = Mutex::new(BTreeMap::new());
 
+/// The file of a frozen region, looked for when the program runs, from the folder cargo names or
+/// the one it stands in, upwards. The path is never written in when the core is built: every copy
+/// of the game would then carry its builder's own folders (`tools/release.py` refuses such a one).
+fn frozen_file(name: &str) -> Option<std::path::PathBuf> {
+    let from = std::env::var_os("CARGO_MANIFEST_DIR").map(std::path::PathBuf::from).or_else(|| std::env::current_dir().ok())?;
+    from.ancestors().map(|d| d.join("crates/isostate-core/tests/data").join(name)).find(|p| p.is_file())
+}
+
 /// A frozen region (`GlobeParams::frozen`): the file of that name in the
 /// core's `tests/data`, a kept planet's bytes (`to_bytes`) deflated, read
 /// once in a program and held. A file in another `FORMAT` is refused: one
@@ -537,7 +545,7 @@ pub fn frozen(name: &str) -> Result<std::sync::Arc<Area>, String> {
     if name.is_empty() || name.contains(['/', '\\']) || name.starts_with('.') {
         return Err(format!("{name:?} is not the name of a file of frozen regions"));
     }
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("data").join(name);
+    let path = frozen_file(name).ok_or_else(|| format!("tests/data/{name} is not to be found from here: run from the repository"))?;
     let packed = std::fs::read(&path).map_err(|e| format!("tests/data/{name}: {e}"))?;
     let bytes = miniz_oxide::inflate::decompress_to_vec(&packed).map_err(|e| format!("tests/data/{name} does not inflate: {e:?}"))?;
     let a = std::sync::Arc::new(from_bytes(&bytes).ok_or_else(|| format!("tests/data/{name} is not a region in this version's format"))?);
