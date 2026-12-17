@@ -433,8 +433,7 @@ mod tests {
         p.market_news.enabled = true;
         let known = tab(&p);
         assert!(known.entries().iter().all(|e| e.rule != "immigration"));
-        for name in ["tree.causes", "tasks.enabled", "tasks.rungs", "tasks.whole", "firms.by_month", "ports.enabled",
-                     "market_news.enabled"] {
+        for name in ["tree.causes", "tasks.rungs", "ports.enabled", "market_news.enabled"] {
             assert!(known.entry(name).is_none(), "{name}");
         }
         for name in ["tasks.dial", "migration_rate"] {

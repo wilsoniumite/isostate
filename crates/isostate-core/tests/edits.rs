@@ -517,14 +517,12 @@ fn farm_square(g: &Game, town: usize) -> (usize, String, f64, f64) {
 
 /// Island 7 at the turn into 1790, under the game's rules with six families.
 /// The cases of this stage lean on two of its rules beside the hand: the works
-/// rule (`works.enabled`), which sizes a works by hand and says whether a
-/// square has room, and the owners' rule (`owners.enabled`), which says who
-/// holds it and where a closed works' cash goes; `at_1790` asserts that both
-/// are on.
+/// rule, which sizes a works by hand and says whether a square has room, and
+/// the owners' rule, which says who holds it and where a closed works' cash
+/// goes.
 fn at_1790() -> Game {
     let g = played(40);
     assert_eq!(g.sim.year, 1790);
-    assert!(g.sim.params.works.enabled && g.sim.params.owners.enabled, "played under the works and owners rules");
     g
 }
 
@@ -602,7 +600,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
     assert_eq!(mid.game.waiting, g.waiting);
     // nothing changes to December: it is not word to the family
-    // (works are founded in their own months, firms.by_month, so the count of
+    // (works are founded in their own months, src/by_month.rs, so the count of
     // works moves; the hand's ledger does not)
     while !g.month().unwrap() {
         assert_eq!(g.sim.st.by_hand.count, ledger.count);

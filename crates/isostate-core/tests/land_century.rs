@@ -64,11 +64,11 @@ fn nitrogen_multiplies_the_crop_and_is_paid_for_in_fertiliser() {
     // chemicals for nothing: every farm that knows keeps it
     let mut price = s.st.price.clone();
     price[(town, gc)] = 1e-9;
-    let without = econ::sector_tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill).0;
+    let without = econ::sector_tfp(&s.st, &C, &P, farm, town, &price).0;
     s.st.know[(town, nitrogen)] = 0.5;
     let u = machines::uses(&s.st, &C, &P, farm, town, &price).into_iter().find(|u| u.kind == "nitrogen").expect("nitrogen is known");
     assert!((u.kept() - 0.5).abs() < 1e-12);
-    let with = econ::sector_tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill).0;
+    let with = econ::sector_tfp(&s.st, &C, &P, farm, town, &price).0;
     assert!((with / without - (1.0 + lift * 0.5)).abs() < 1e-12, "{} over {}", with, without);
     // half the farms keep it, each buying for its own output (1.6 times an
     // unimproved farm's) while the town's average farm makes 1.3 times

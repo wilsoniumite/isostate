@@ -98,15 +98,7 @@ fn the_ceiling_never_falls_while_know_rises() {
 }
 
 #[test]
-fn the_switch_is_refused_with_the_machines_off() {
-    let mut P = test_params();
-    P.machines.enabled = false;
-    P.machines.rungs = true;
-    let e = P.check().unwrap_err();
-    assert!(e.contains("machines.enabled"), "{e}");
-    let e = test_params().with_json_overrides(r#"{"machines": {"enabled": false, "rungs": true}}"#).unwrap_err();
-    assert!(e.contains("machines.enabled"), "{e}");
-    // and taken otherwise, and written while on
+fn the_switch_is_taken_and_written_while_on() {
     let P = test_params().with_json_overrides(r#"{"machines": {"rungs": true}}"#).unwrap();
     assert!(P.machines.rungs);
     assert!(serde_json::to_string(&P).unwrap().contains("\"rungs\":true"));

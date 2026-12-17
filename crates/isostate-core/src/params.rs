@@ -327,11 +327,6 @@ pub struct Params {
     /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
-    /// Whoever put money into a works holds a share of it and is paid by it:
-    /// the landlords as well as the households (see
-    /// docs/rules/owners.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub owners: crate::owners::OwnersParams,
     /// Hands and machines in the works: classes of task, and machines that
     /// take the tasks where a unit costs less than a hand is worth
     /// (see docs/rules/tasks.md).
@@ -391,12 +386,12 @@ pub struct Params {
     pub who_works: crate::who_works::WhoWorksParams,
     /// The lorry's roads: its saving had by the road under it, and from 1901 no
     /// made road unmade for want of traffic (see
-    /// docs/rules/lorry.md, which has the lorry itself, `tasks.lorry`).
+    /// docs/rules/lorry.md, which has the lorry itself, a machine for tasks).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lorry: crate::lorry::LorryParams,
     /// Works that ask each month for a twelfth of the plant still to come, not
     /// a quarter, so that it comes in over a year on the mean
-    /// (on under the game's rules from 1901; see docs/rules/pace.md).
+    /// (from 1750, the recorded run's first year; see docs/rules/pace.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub pace: crate::pace::PaceParams,
     /// From 1901 a load pays a station's handling to be put on a train and
@@ -442,10 +437,6 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
-    /// The works' life cycle beyond the port's: each works reviewed in its
-    /// own month (off under the game's rules; see docs/rules/works.md, part K).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub firms: crate::firms::FirmsParams,
     /// The ways' switches that are not one way's own: the railway's course
     /// laid by the simulation and kept (on under the game's rules since roads
     /// stage 5c, off on the tests' island; see docs/rules/rail-course.md).
@@ -578,7 +569,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::gauges::GaugesParams>("gauges"),
     said::<crate::money::MoneyParams>("money"),
     said::<crate::longrun::LongrunParams>("longrun"),
-    said::<crate::owners::OwnersParams>("owners"),
     said::<crate::tasks::TasksParams>("tasks"),
     said::<crate::woods::WoodsParams>("woods"),
     said::<crate::crossings::CrossingParams>("crossings"),
@@ -601,7 +591,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::squares::SquaresParams>("squares"),
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
-    said::<crate::firms::FirmsParams>("firms"),
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
@@ -915,8 +904,7 @@ pub fn default_params() -> Params {
         gauges: crate::gauges::GaugesParams::game(),
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
-        owners: crate::owners::OwnersParams::game(),
-        tasks: crate::tasks::TasksParams { rungs: true, whole: true, ..crate::tasks::TasksParams::game() },
+        tasks: crate::tasks::TasksParams { rungs: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),
         ground: crate::ground::GroundParams::game(),
@@ -929,7 +917,7 @@ pub fn default_params() -> Params {
         traffic: crate::traffic::TrafficParams::game(),
         who_works: crate::who_works::WhoWorksParams::game(),
         lorry: crate::lorry::LorryParams::game(),
-        pace: crate::pace::PaceParams::on(),
+        pace: crate::pace::PaceParams::default(),
         haulage: crate::haulage::HaulageParams::game(),
         highways: crate::highways::HighwayParams::game(),
         start: crate::landfall::StartParams::default(),
@@ -939,7 +927,6 @@ pub fn default_params() -> Params {
         squares: crate::squares::SquaresParams::game(),
         courses: crate::courses::CourseParams::game(),
         carriage: crate::carriage::CarriageParams::default(),
-        firms: crate::firms::FirmsParams { by_month: true },
         ways: crate::rail_course::WaysParams::game(),
         // A landing can grow into a port on either start.
         ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
@@ -1107,8 +1094,14 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// `ground.reach`, `ground.fill`, `ground.belt` (a sweep's limit, never set in
 /// a game), `city.follow_jobs`, `city.gather`, `city.dear_room` and
 /// `hands.short_rise` (a bound at which it read nothing), and with them the
-/// whole table `hands`, which held nothing more. A name with a dot
-/// is a setting inside a rule's table.
+/// whole table `hands`, which held nothing more.
+/// On 17 December 2026 `machines.enabled` (off, the port's machines bought whatever they cost) and `machines.donor_stock` (always on) went.
+/// Also that day the works' own switch `works.enabled` (off, the port's works: no life cycle) and six lesser switches always on: `works.count_spread`, `works.family_extends`, `works.spread_first`, `works.keep_order`, `works.by_method` and `works.in_blocks`.
+/// Also that day `firms`, whose one switch `firms.by_month` was always on (each works reviewed in its own month), and `pace.enabled` (off, the port's quarter a month) with `pace.from`, which the review by month did not read.
+/// And `owners`, whose one switch `owners.enabled` was on (off, the port's works no family held paid all to the households).
+/// And the mines' own switch `mines.enabled` (off, the port's pits bidding for surface like farms) with `mines.glut` and `mines.royalty_activity`, always on.
+/// And the tasks' own switch `tasks.enabled` (off, the port's hands without machines for tasks) with seven lesser switches always on: `tasks.land`, `tasks.computing`, `tasks.models`, `tasks.office_machines`, `tasks.lorry`, `tasks.own_run` and `tasks.whole` (a use of the tasks' file stands behind no switch since).
+/// A name with a dot is a setting inside a rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
@@ -1116,6 +1109,12 @@ pub const FORGOTTEN: &[&str] = &[
     "engel.enabled", "engel.lean", "engel.preview_meals", "agents",
     "fuel", "hands.ration", "hands.feasible_bids", "commons",
     "people.enabled", "people.shelves_go", "people.far_cost", "people.school_cut", "people.medicine", "growth_slope", "growth_base", "growth_cap", "found_activity", "found_distance", "towns.enabled", "towns.donor_wage", "towns.rent_floor", "urban_density0", "urban_density_growth", "carting.enabled", "carting.sourced", "ground.room", "ground.reach", "ground.fill", "ground.belt", "city.follow_jobs", "city.gather", "city.dear_room", "hands.short_rise", "hands",
+    "machines.enabled", "machines.donor_stock",
+    "works.enabled", "works.count_spread", "works.family_extends", "works.spread_first", "works.keep_order", "works.by_method", "works.in_blocks",
+    "firms", "pace.enabled", "pace.from",
+    "owners",
+    "mines.enabled", "mines.glut", "mines.royalty_activity",
+    "tasks.enabled", "tasks.land", "tasks.computing", "tasks.models", "tasks.office_machines", "tasks.lorry", "tasks.own_run", "tasks.whole",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
@@ -1197,7 +1196,6 @@ impl Params {
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
-        crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
         crate::agents::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))

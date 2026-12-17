@@ -118,8 +118,6 @@ fn extreme() -> Params {
     P.machines.quality_b = 2.0;
     P.machines.quality_cap = 50.0;
     P.machines.quality_Q0 = 0.0;
-    P.works.spread_first = false;
-    P.works.keep_order = false;
     P.tree = Default::default();
     isostate_core::params::test_old_island(&mut P);
     P.end_year = Some(1846);

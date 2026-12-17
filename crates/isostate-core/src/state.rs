@@ -411,7 +411,7 @@ pub struct State {
     /// reading nothing reads (docs/rules/far-cost.md).
     pub far: crate::far::FarState,
 
-    // ---------------- machines (empty while `machines.enabled` is off)
+    // ---------------- machines
     /// (T, NS * machines::SLOTS): the share of each land sector in each town
     /// worked by machines now standing (of its farms or pits, each counted by
     /// what it makes with no machine), one column per use (`machines::uses`);
@@ -441,18 +441,18 @@ pub struct State {
     /// What the chronicle remembers of towns and families between years.
     pub chron: crate::chronicle::ChronicleState,
 
-    // ---------------- works: the life cycle (both empty while `works.enabled` is off)
+    // ---------------- works: the life cycle
     /// (T, M): capacity each method in each town has ordered so far this year
     /// (growth, sister works, new works), against the year's room.
     pub works_added: Mat,
     /// The share of its cell each works pays rent on: the most land it has taken so far.
     pub works_lease: Vec<f64>,
     /// The share of its plant's hands each works keeps ground for, with the
-    /// ground by method (`works.by_method`, `works::settle_ground`): 1 until
+    /// ground by method (`works::by_method`, `works::settle_ground`): 1 until
     /// machines take some of their tasks. Empty while the rule is off.
     pub works_hands: Vec<f64>,
     /// Whether each works' ground is floor let in the blocks of its town
-    /// (`works.in_blocks`, docs/rules/works.md part J; `works::floor_in_books`),
+    /// (`works::in_blocks`, docs/rules/works.md part J; `works::floor_in_books`),
     /// and so counts in `cell_floor`, not in `cell_K_share`. Empty while the rule is off.
     pub works_floor: Vec<bool>,
     /// By cell: the floor of its house blocks let to works (part J), as a share
@@ -516,7 +516,7 @@ pub struct State {
     /// a works there bids against).
     pub town_ground_rent: Vec<f64>,
 
-    // ---------------- mines (docs/rules/mines.md; all empty while `mines.enabled` is off)
+    // ---------------- mines (docs/rules/mines.md)
     /// The extractive sectors in the content's order: row r of the tables below
     /// is sector `mine_sectors[r]`.
     pub mine_sectors: Vec<usize>,
@@ -558,7 +558,7 @@ pub struct State {
     pub mine_acc: Mat,
     pub mine_months: usize,
     /// One hand's wages at each pit head's market, summed over the same
-    /// months as its royalty. Empty unless mines.royalty_activity is on.
+    /// months as its royalty.
     pub mine_wages: Vec<f64>,
     /// The sinkers each new working in each town has this month, and the year
     /// of the last review (a working it opened is being sunk).
@@ -597,12 +597,12 @@ pub struct State {
     /// the right side of the monthly money check (`sim::run_month`).
     pub by_hand: crate::edits::Ledger,
 
-    // ---------------- owners (docs/rules/owners.md; empty while `owners.enabled` is off)
+    // ---------------- owners (docs/rules/owners.md)
     /// Each works' shares held by its town's households, its landlords, the
     /// savers' fund and the public; and each year's holdings, for the facts.
     pub owners: crate::owners::OwnersState,
 
-    // ---------------- tasks (docs/rules/tasks.md; empty while `tasks.enabled` is off)
+    // ---------------- tasks (docs/rules/tasks.md)
     /// The machines for tasks found, each town's target, and each works'
     /// share of each class its machines hold, their book and their orders.
     pub tasks: crate::tasks::TasksState,
@@ -675,7 +675,7 @@ pub struct State {
     /// Which ways the carts wore, each cell's place and each way's course,
     /// kept for the squares and the record. Read by no rule.
     pub wc: crate::courses::CourseBook,
-    // ---------------- by month (src/by_month.rs; empty while `firms.by_month` is off)
+    // ---------------- by month (src/by_month.rs)
     /// Each works' month and the months of books it holds, and the last
     /// twelve months' prices and wages its review reads.
     pub bm: crate::by_month::ByMonth,

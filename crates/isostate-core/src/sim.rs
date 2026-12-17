@@ -276,9 +276,8 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 
 /// The artisans of 1750: enough smiths, weavers, colliers and furnaces for local demand.
 /// A town's need for a trade is split into up to six works, each sited in turn at the
-/// best of its candidate cells. Under the port nothing in that choice sees the works
-/// already put down, so they often land on one cell as twins; under the game's rules
-/// each takes a cell no works of its trade in its town has (`works::first_sites`).
+/// best of its candidate cells, each a cell no works of its trade in its town has
+/// (`works::first_sites`).
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
     let props = C.household_props(&st.tech_year);
@@ -351,9 +350,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                 if cells.is_empty() {
                     break;
                 }
-                if P.works.spread_first {
-                    cells = crate::works::first_sites(st, i, cells, &taken);
-                }
+                cells = crate::works::first_sites(st, i, cells, &taken);
                 cells.retain(|&c| fits(st, c, m, K_each));
                 if cells.is_empty() {
                     break;
@@ -513,9 +510,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // towns: a new town's year is its donor's. Here, after the founding rule has
     // run and while the market areas are still last year's
     towns::new_town_year(st, P, &founded, &mut pbar, &mut wbar);
-    crate::machines::new_towns(st, P, &founded);
+    crate::machines::new_towns(st, &founded);
     // by month: a new town's last twelve months are that year, as just set
-    crate::by_month::new_towns(st, P, &founded);
+    crate::by_month::new_towns(st, &founded);
     st.prev_catch = st.catch.clone();
     // haulage (docs/rules/haulage.md): the year the cost graph is made at the close of
     crate::haulage::year(st, year);
@@ -544,7 +541,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // did; only the ground turns here (and the year's tally of what was added,
     // which the room's store no longer reads). The warm-up reviews and enters
     // at the year's end, as ever.
-    let by_month = crate::by_month::on(P) && !warm;
+    let by_month = !warm;
     let closed = if by_month {
         crate::works::year_room(st, C, P);
         st.bm.closed.clone()
@@ -913,7 +910,7 @@ pub fn end_year(sim: &mut Sim) {
     time(Step::EndRecord, || {
         record::snapshot(rec, st, C, P, (year - C.start_year) as usize);
         harvest::snapshot(rec, st, P, (year - C.start_year) as usize);
-        crate::mines::snapshot(rec, st, P, (year - C.start_year) as usize); // mines: the year's workings
+        crate::mines::snapshot(rec, st, (year - C.start_year) as usize); // mines: the year's workings
     });
     sim.year += 1;
     drop(timed);

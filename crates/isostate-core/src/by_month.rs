@@ -1,10 +1,10 @@
-//! BY MONTH: each works reviewed in its own month (`firms.by_month`; step 4 of
+//! BY MONTH: each works reviewed in its own month (step 4 of
 //! the order toward a stable core, "Agreed in the same talk", item 5). The
 //! rule's page is docs/rules/works.md, part K; pace from 1750 is in pace.md.
 //!
-//! Under the game's rules every works is reviewed in one pass at the year's
-//! end (`firms::review`), on the year's books and the year's mean prices and
-//! wages. With `firms.by_month` on, each works holds a month of its own, and is
+//! In the warm-up every works is reviewed in one pass at the year's end
+//! (`firms::review`), on the year's books and the year's mean prices and
+//! wages. In the recorded run each works holds a month of its own, and is
 //! reviewed at the close of that month, on its own last twelve months:
 //!
 //! - **Its month.** One byte a works (`f_month`). The works standing when the
@@ -38,7 +38,7 @@
 //!   on it. It opens on what the warm-up's last year left of its room.
 //! - **Pace from 1750.** A works asks each month for a twelfth of its plant
 //!   still to come from the first month of the recorded run, not from 1901
-//!   (`pace::first_year`; `pace.enabled` and `pace.months` still read). The
+//!   (`pace::FROM`; `pace.months` still read). The
 //!   rule written before the measure: if the review by month without pace
 //!   swung timber and bricks no more than the game with it, pace would go;
 //!   it swung them more, on both starts, so pace stays as the time to build.
@@ -48,9 +48,6 @@
 //! clears), the counts of works nearby that entry reads (`same_counts`,
 //! `any_counts`), the families, and the warm-up, which never runs a month of
 //! the recorded run and so reviews and enters at the year's end as before.
-//!
-//! Off is off: nothing here is called, `ByMonth` stays empty, and the run is
-//! the game to the bit.
 
 use isostate_globe::m;
 use crate::content::Content;
@@ -59,7 +56,7 @@ use crate::params::Params;
 use crate::rng::Rng;
 use crate::state::State;
 
-/// What the review by month keeps (all empty while `firms.by_month` is off).
+/// What the review by month keeps.
 #[derive(Clone, Debug, Default)]
 pub struct ByMonth {
     /// The month (0 for January) whose books were closed last. A works
@@ -115,18 +112,10 @@ fn fill_room(st: &mut State, C: &Content, P: &Params) {
     }
 }
 
-/// Whether the review is by month in the recorded run.
-pub fn on(P: &Params) -> bool {
-    P.firms.by_month
-}
-
 /// The recorded run opens: each works standing takes its place in the table
 /// modulo 12 as its month, and the ring is filled with the warm-up's last
 /// year, the year its last review read.
 pub fn start(st: &mut State, C: &Content, P: &Params) {
-    if !on(P) {
-        return;
-    }
     let n = st.f_alive.len();
     st.bm.f_month = (0..n).map(|f| (f % 12) as u8).collect();
     st.bm.f_held = vec![0; n];
@@ -200,8 +189,8 @@ pub fn ring_means(st: &State) -> (Mat, Vec<f64>) {
 /// Towns founded at the year's end: each one's ring is its year, as
 /// `towns::new_town_year` has just set it (its donor's, under the game's rules),
 /// since a town that stood empty has no months of its own to read.
-pub fn new_towns(st: &mut State, P: &Params, founded: &[usize]) {
-    if !on(P) || st.bm.price_ring.is_empty() {
+pub fn new_towns(st: &mut State, founded: &[usize]) {
+    if st.bm.price_ring.is_empty() {
         return;
     }
     for &n in founded {
@@ -221,9 +210,6 @@ pub fn new_towns(st: &mut State, P: &Params, founded: &[usize]) {
 /// towns whose month it is see their entrants. January first clears the year's
 /// lists.
 pub fn month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, month: usize) {
-    if !on(P) {
-        return;
-    }
     if st.bm.f_month.is_empty() {
         start(st, C, P); // a state made without `sim::start_from`
     }

@@ -141,7 +141,7 @@ pub enum Kind {
     /// a rule's own switch (`params::Rule::SWITCH`), throwable in a running
     /// island unless it is fixed when the island is made
     Switch { throwable: bool },
-    /// another switch: a rule's lesser one (`works.keep_order`)
+    /// another switch: a rule's lesser one (`tasks.rungs`)
     Flag,
     /// a number
     Number,
@@ -207,20 +207,12 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
 }
 
 /// The numbers inside a rule that its own serialiser leaves out while they
-/// stand at their default, read from the fields themselves: the tasks stage's
-/// lesser switch for the land, the lorry
-/// (`tasks.lorry`, docs/rules/lorry.md), which is left out of the params' file
-/// while it is off, and a works' machines running on its own making
-/// (`tasks.own_run`, docs/rules/tending.md, "The slumps"), on under the game's
-/// rules and left out of the port's file.
+/// stand at their default, read from the fields themselves.
 fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
     match rule {
-        "mines" => vec![("royalty_activity", json!(P.mines.royalty_activity))],
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
         ],
-        "machines" => vec![("donor_stock", json!(P.machines.donor_stock))],
-        "tasks" => vec![("land", json!(P.tasks.land)), ("lorry", json!(P.tasks.lorry)), ("own_run", json!(P.tasks.own_run))],
         _ => Vec::new(),
     }
 }

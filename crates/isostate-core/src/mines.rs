@@ -1,14 +1,13 @@
 //! Mines and pits that take little of the surface
 //! (`docs/rules/mines.md`).
 //!
-//! Under the port a quarry, a clay pit, an iron mine and a colliery are land
-//! uses like a farm: each bids for a share of its cell's surface, its output is
-//! Cobb-Douglas in that share, and by 1900 the four of them hold a fifth of the
-//! island by area. A real working is a pit head, a yard and a spoil heap over
+//! A quarry, a clay pit, an iron mine and a colliery are not land uses like a
+//! farm (the port's, whose four held a fifth of the island by area by 1900).
+//! A real working is a pit head, a yard and a spoil heap over
 //! seams that run for miles underground. What is scarce is the deposit and the
 //! right to work it, not the acres on top.
 //!
-//! With `mines.enabled`:
+//! So:
 //!
 //! - A. the deposit is the fixed factor. A working stands on one cell (its pit
 //!   head) and has the lease of the deposit within `reach` of it: every cell
@@ -39,15 +38,15 @@
 //!   `idle_years`, and its neighbours take over what they can reach. A town
 //!   goes round a pit head at work, and works may fill the cell beside it
 //!   without ending it. An idle one is lost to a town that wants its cell.
-//!   Under `mines.royalty_activity`, a pit paying a hand's wage in royalty
-//!   over the year also counts as working.
+//!   A pit paying a hand's wage in royalty over the year also counts as
+//!   working.
 //! - E. it goes deeper. Each unit raised from a cell lowers the richness the
 //!   hands meet there, `f / (1 + dug / (reserve * f))`, so the near deposits
 //!   are worked first and the workings move on as they tire.
 //! - F. the surface it takes is by its hands (`hands_per_cell` fill a cell, as
 //!   the works' land is counted), taken out of the pit head's cell before the
 //!   farms, pastures and woods share the rest.
-//! - G. under `mines.glut`, it works at the size of its market. The merchants
+//! - G. it works at the size of its market. The merchants
 //!   take a working's make only as far as the town's buyers ask for the good
 //!   and their shelves have room (`merchants_take`), and a working hires the
 //!   hands for what they take; and no town sinks a working, its first of the
@@ -55,8 +54,7 @@
 //!
 //! Every payment here is one the monthly loop already makes: the sinkers' wages go
 //! to the town's households with the other wages, and the royalty goes through
-//! `econ::pay_cell_rents` with the land's rent. Switched off, every function
-//! below returns at once and the state's tables stay empty.
+//! `econ::pay_cell_rents` with the land's rent.
 
 use isostate_globe::m;
 use serde::{Deserialize, Serialize};
@@ -72,8 +70,6 @@ use crate::state::State;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MineParams {
-    /// Quarries, pits and mines work a deposit and take little surface.
-    pub enabled: bool,
     /// A. How far from its pit head a working reaches, in cells (a cell is 2 km).
     pub reach: f64,
     /// A. Richness lost to the haul underground: a cell d cells from the pit
@@ -106,20 +102,9 @@ pub struct MineParams {
     pub reserve: f64,
     /// F. Hands that fill a cell with pit heads, yards and spoil.
     pub hands_per_cell: f64,
-    /// G. The merchants take a working's make only as far as its market asks
-    /// (`merchants_take`), and a town sinks no working into a glut of its
-    /// good. Both starts use this rule (docs/rules/mines.md, "G. At the
-    /// size of the market").
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub glut: bool,
-    /// D. A year's royalty covering a hand's wages also counts as activity.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub royalty_activity: bool,
 }
 
-impl crate::params::Rule for MineParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for MineParams {}
 
 /// F. The most of a cell its workings' surface may take. A setting until
 /// stage 5 of the pass over the rules: at 0.375 and 0.667, and at 0.25 and
@@ -127,11 +112,9 @@ impl crate::params::Rule for MineParams {
 pub const CELL_LIMIT: f64 = 0.5;
 
 impl Default for MineParams {
-    /// Off: what the port runs with. The numbers are the game's, so that
-    /// `--set mines.enabled=true` alone measures the mechanism as it is played.
+    /// The game's numbers.
     fn default() -> MineParams {
         MineParams {
-            enabled: false,
             reach: 2.0,
             haul: 0.05,
             sink: 40.0,
@@ -141,8 +124,6 @@ impl Default for MineParams {
             year_room: 0.15,
             reserve: 2.0e7,
             hands_per_cell: 8000.0,
-            glut: false,
-            royalty_activity: false,
         }
     }
 }
@@ -150,7 +131,7 @@ impl Default for MineParams {
 impl MineParams {
     /// The game's mines.
     pub fn game() -> MineParams {
-        MineParams { enabled: true, glut: true, royalty_activity: true, ..MineParams::default() }
+        MineParams::default()
     }
 
     fn idle_too_long(&self, idle: u8) -> bool {
@@ -160,13 +141,13 @@ impl MineParams {
 
 /// The town looks before close_books and the review just after. Read a
 /// working's own hands and royalty from the same months on either side.
-fn active(st: &State, m: &MineParams, r: usize, c: usize) -> bool {
+fn active(st: &State, r: usize, c: usize) -> bool {
     let running = st.mine_months > 0;
     let hands = if running { st.mine_acc[(r, c)] / st.mine_months as f64 } else { st.mine_hands[(r, c)] };
     if hands >= 1.0 {
         return true;
     }
-    if !m.royalty_activity || st.mine_wages.is_empty() {
+    if st.mine_wages.is_empty() {
         return false;
     }
     let wage = st.mine_wages[c];
@@ -235,11 +216,9 @@ fn worn(P: &Params, f: f64, dug: f64) -> f64 {
 
 /// The land rule's bids with the extractive sectors' taken out: a working bids
 /// for no surface, it is given what its hands need (`review`).
-pub fn surface_bids(C: &Content, P: &Params, mut bids: Mat) -> Mat {
-    if P.mines.enabled {
-        for s in (0..C.NS).filter(|&s| is_extractive(C, s)) {
-            bids.row_mut(s).iter_mut().for_each(|v| *v = 0.0);
-        }
+pub fn surface_bids(C: &Content, mut bids: Mat) -> Mat {
+    for s in (0..C.NS).filter(|&s| is_extractive(C, s)) {
+        bids.row_mut(s).iter_mut().for_each(|v| *v = 0.0);
     }
     bids
 }
@@ -399,9 +378,6 @@ impl Year {
 pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar: &[f64], taken: &[bool], initial: bool) -> Vec<f64> {
     let N = st.N;
     let mut ms = vec![0.0; N];
-    if !P.mines.enabled {
-        return ms;
-    }
     if st.mine_sectors.is_empty() {
         init(st, C);
     }
@@ -460,7 +436,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             let (A, in_unit, p, w, cl) = match per_town[t] {
                 Some(v) => v,
                 None => {
-                    let (mult, bill) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
+                    let (mult, bill) = sector_tfp(st, C, P, s, t, pbar);
                     let in_unit = bill.cost;
                     let w = if wbar[t] > 0.0 { wbar[t] } else if st.wage[t] > 0.0 { st.wage[t] } else { w_mean };
                     // tasks (docs/rules/tasks.md, "On the land"): a working hires its
@@ -506,7 +482,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         for h in 0..N {
             if open[h] {
                 let k = r * N + h;
-                st.mine_idle[k] = idle_after(st.mine_idle[k], active(st, m, r, h));
+                st.mine_idle[k] = idle_after(st.mine_idle[k], active(st, r, h));
                 if st.catch[h] < 0 || st.urban[h] || m.idle_too_long(st.mine_idle[k]) {
                     (open[h], shut[h]) = (false, true);
                 }
@@ -530,7 +506,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         // D, is the same thought); one may always open. A run starts with the
         // best sites that would pay anything at all, whatever they would pay:
         // its first prices are guesses, and the workings nobody then needs stand
-        // idle at no cost. G: under `mines.glut` none opens, the first of the
+        // idle at no cost. G: none opens, the first of the
         // year included, in a town whose shelves hold a glut of the good.
         let far = (2.0 * m.reach) * (2.0 * m.reach);
         let long: Vec<bool> = (0..T).map(|t| !initial && glutted(st, P, t, g)).collect();
@@ -642,10 +618,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
 /// The workings' surface, written into the land shares the rule has just
 /// worked out for everything else: a cell's shares go on summing to what the
 /// works have left of it.
-pub fn write_surface(st: &State, P: &Params, lam: &mut Mat) {
-    if !P.mines.enabled {
-        return;
-    }
+pub fn write_surface(st: &State, lam: &mut Mat) {
     for (r, &s) in st.mine_sectors.iter().enumerate() {
         lam.row_mut(s).copy_from_slice(st.mine_surface.row(r));
     }
@@ -654,10 +627,7 @@ pub fn write_surface(st: &State, P: &Params, lam: &mut Mat) {
 /// The fixed factor of the unit sector s has on cell c, where its share of the
 /// surface is `lam`: for an extractive sector, one working if a pit head
 /// stands there and nothing if not (what it works is in `unit_field`).
-pub fn unit_share(st: &State, P: &Params, s: usize, c: usize, lam: f64) -> f64 {
-    if !P.mines.enabled {
-        return lam;
-    }
+pub fn unit_share(st: &State, s: usize, c: usize, lam: f64) -> f64 {
     match row(st, s) {
         Some(r) => (st.mine_opened[r * st.N + c] != 0 && st.mine_rich[(r, c)] > 0.0) as u8 as f64,
         None => lam,
@@ -666,10 +636,7 @@ pub fn unit_share(st: &State, P: &Params, s: usize, c: usize, lam: f64) -> f64 {
 
 /// The richness the unit of sector s on cell c works this year: for a working,
 /// the F of everything within its reach (A), worn (E).
-pub fn unit_field(st: &State, P: &Params, s: usize, c: usize, f: f64) -> f64 {
-    if !P.mines.enabled {
-        return f;
-    }
+pub fn unit_field(st: &State, s: usize, c: usize, f: f64) -> f64 {
     match row(st, s) {
         Some(r) => st.mine_rich[(r, c)],
         None => f,
@@ -679,10 +646,7 @@ pub fn unit_field(st: &State, P: &Params, s: usize, c: usize, f: f64) -> f64 {
 /// The map's rent counts what each cell's deposit was paid a month over the
 /// last year. (The rent a works reckons with when it looks for a site,
 /// `land_rent_only`, does not: a yard on the surface displaces no seam.)
-pub fn add_royalties(st: &State, P: &Params, rent: &mut [f64]) {
-    if !P.mines.enabled {
-        return;
-    }
+pub fn add_royalties(st: &State, rent: &mut [f64]) {
     let N = st.N;
     for r in 0..st.mine_sectors.len() {
         for (c, x) in rent.iter_mut().enumerate() {
@@ -700,17 +664,17 @@ pub fn add_royalties(st: &State, P: &Params, rent: &mut [f64]) {
 /// place with the lease of a dozen cells behind it, and a town that took the
 /// pit head's cell would end all of it; so the town goes round, as it went
 /// round the mines. An idle working is lost to a town that wants its cell.
-pub fn blocks_town(st: &State, P: &Params, c: usize) -> bool {
-    P.mines.enabled && (0..st.mine_sectors.len()).any(|r| keeps_site(st, &P.mines, r, c))
+pub fn blocks_town(st: &State, c: usize) -> bool {
+    (0..st.mine_sectors.len()).any(|r| keeps_site(st, r, c))
 }
 
-fn keeps_site(st: &State, m: &MineParams, r: usize, c: usize) -> bool {
+fn keeps_site(st: &State, r: usize, c: usize) -> bool {
     let k = r * st.N + c;
     let opened = st.mine_opened[k];
     if opened == 0 {
         return false;
     }
-    active(st, m, r, c) || opened as i64 == st.mine_year
+    active(st, r, c) || opened as i64 == st.mine_year
 }
 
 // ---------------------------------------------------------------- the month (econ::step_month)
@@ -726,17 +690,17 @@ fn asked(st: &State, t: usize, g: usize) -> f64 {
 }
 
 /// G. Whether town t's shelves hold a glut of good g, more than the merchants'
-/// `glut_months` of what is asked: then under `mines.glut` the town sinks no
+/// `glut_months` of what is asked: then the town sinks no
 /// new working of it (`review`). Never while the rule is off.
 pub fn glutted(st: &State, P: &Params, t: usize, g: usize) -> bool {
-    P.mines.glut
+    true
         && P.prices.glut_months > 0.0
         && st.town_active.get(t).copied().unwrap_or(false)
         && st.inv[(t, g)] > P.prices.glut_months * asked(st, t, g)
 }
 
 /// G. The share of its make at full time each of the land's units may raise
-/// this month, under `mines.glut`: 1 for every unit that is not a working,
+/// this month: 1 for every unit that is not a working,
 /// and for a working the share of its town's workings' make of the good that
 /// the merchants will take. They take what the buyers ask in a month, less as
 /// their shelves pass `glut_months` of that and nothing at `glut_stop_months`
@@ -752,7 +716,7 @@ pub fn glutted(st: &State, P: &Params, t: usize, g: usize) -> bool {
 /// None while the rule is off.
 pub fn merchants_take(st: &State, C: &Content, P: &Params, et: &[usize], sec: &[usize], make: &[f64]) -> Option<Vec<f64>> {
     let pp = &P.prices;
-    if !(P.mines.enabled && P.mines.glut && pp.glut_months > 0.0) || st.mine_sectors.is_empty() {
+    if !(pp.glut_months > 0.0) || st.mine_sectors.is_empty() {
         return None;
     }
     let (T, G) = (st.T_max, C.G);
@@ -800,7 +764,7 @@ pub fn crew(st: &State, u: usize) -> f64 {
 /// than a tenth of its hands, the sinkers are thinned to that: a safety valve
 /// for a village with a coalfield, not a rule anyone should meet.)
 pub fn take_crews(st: &mut State, P: &Params, supply: &mut [f64]) {
-    if !P.mines.enabled || st.mine_sectors.is_empty() {
+    if st.mine_sectors.is_empty() {
         return;
     }
     let T = supply.len();
@@ -823,8 +787,8 @@ pub fn take_crews(st: &mut State, P: &Params, supply: &mut [f64]) {
 /// C. The sinkers are paid at the town's wage: added to their working's wage
 /// bill, so the royalty is what is left after them (less than nothing, in a
 /// working's first year: the landowners' outlay).
-pub fn pay_crews(st: &State, P: &Params, w: &[f64], wage_ex: &mut [f64]) {
-    if !P.mines.enabled || st.mine_crew_each.is_empty() {
+pub fn pay_crews(st: &State, w: &[f64], wage_ex: &mut [f64]) {
+    if st.mine_crew_each.is_empty() {
         return;
     }
     for (u, x) in wage_ex.iter_mut().enumerate() {
@@ -839,8 +803,8 @@ pub fn pay_crews(st: &State, P: &Params, w: &[f64], wage_ex: &mut [f64]) {
 /// each by its share, in place of the pit head's cell alone. The lists
 /// `econ::pay_cell_rents` is given, with every working's line split so; None
 /// while the mechanism is off.
-pub fn royalty_cells(st: &State, P: &Params, town: &[usize], cell: &[usize], rent: &[f64]) -> Option<(Vec<usize>, Vec<usize>, Vec<f64>)> {
-    if !P.mines.enabled || st.mine_sectors.is_empty() {
+pub fn royalty_cells(st: &State, town: &[usize], cell: &[usize], rent: &[f64]) -> Option<(Vec<usize>, Vec<usize>, Vec<f64>)> {
+    if st.mine_sectors.is_empty() {
         return None;
     }
     let N = st.N;
@@ -871,27 +835,23 @@ pub fn royalty_cells(st: &State, P: &Params, town: &[usize], cell: &[usize], ren
 
 /// The month's books: hands (the sinkers among them), output and royalty of
 /// every working, added up until the year's review.
-pub fn note_month(st: &mut State, P: &Params, Y: &[f64], Lex: &[f64], rent_ex: &[f64], wages: &[f64]) {
-    if !P.mines.enabled || st.mine_crew_each.is_empty() {
+pub fn note_month(st: &mut State, Y: &[f64], Lex: &[f64], rent_ex: &[f64], wages: &[f64]) {
+    if st.mine_crew_each.is_empty() {
         return;
     }
     let R = st.mine_sectors.len();
-    if P.mines.royalty_activity {
-        st.mine_wages.resize(st.N, 0.0);
-    }
+    st.mine_wages.resize(st.N, 0.0);
     for u in 0..st.ex_cell.len() {
         if let Some(r) = row(st, st.ex_sector[u]) {
             let c = st.ex_cell[u];
             st.mine_acc[(r, c)] += Lex[u] + if sinking(st, u) { st.mine_crew_each[st.ex_town[u]] } else { 0.0 };
             st.mine_acc[(R + r, c)] += Y[u];
             st.mine_acc[(2 * R + r, c)] += rent_ex[u];
-            if P.mines.royalty_activity {
-                // Every working on this cell pays the same market's wage.
-                // Save this year's sum before the cell can change markets.
-                // econ adds the current month to wage_acc later in the step.
-                let t = st.ex_town[u];
-                st.mine_wages[c] = st.wage_acc[t] + wages[t];
-            }
+            // Every working on this cell pays the same market's wage.
+            // Save this year's sum before the cell can change markets.
+            // econ adds the current month to wage_acc later in the step.
+            let t = st.ex_town[u];
+            st.mine_wages[c] = st.wage_acc[t] + wages[t];
         }
     }
     st.mine_months += 1;
@@ -899,8 +859,8 @@ pub fn note_month(st: &mut State, P: &Params, Y: &[f64], Lex: &[f64], rent_ex: &
 
 /// The sinkers are at work at their workings: counted in the hands each unit
 /// has (`st.ex_labor`), and so in the cell's, the sector's and the town's.
-pub fn add_crews(st: &mut State, P: &Params) {
-    if !P.mines.enabled || st.mine_crew_each.is_empty() {
+pub fn add_crews(st: &mut State) {
+    if st.mine_crew_each.is_empty() {
         return;
     }
     for u in 0..st.ex_cell.len() {
@@ -975,8 +935,8 @@ pub fn workings(st: &State) -> Vec<Working> {
 }
 
 /// The year's workings into the record (nothing while the mechanism is off).
-pub fn snapshot(rec: &mut Record, st: &State, P: &Params, k: usize) {
-    if !P.mines.enabled || st.mine_sectors.is_empty() {
+pub fn snapshot(rec: &mut Record, st: &State, k: usize) {
+    if st.mine_sectors.is_empty() {
         return;
     }
     if rec.workings.len() <= k {

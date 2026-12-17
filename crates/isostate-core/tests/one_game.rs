@@ -84,11 +84,9 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         for (food, energy) in [("m1698", 18.1 * 2.5), ("m1699", 18.1 * 0.65), ("m1705", 48.)] {
             assert!((c.props[(c.gi(food), 0)] * 18.1 * 2.72 - energy).abs() < 1e-6);
         }
-        assert!(p.tree.causes && p.tasks.rungs && p.tasks.whole);
+        assert!(p.tree.causes && p.tasks.rungs);
         assert!(p.market_news.enabled);
-        assert!(p.ports.enabled && p.firms.by_month);
-        assert!(p.mines.glut);
-        assert!(p.mines.royalty_activity && p.machines.donor_stock);
+        assert!(p.ports.enabled);
         let loss = isostate_core::tree::month_loss(c, p);
         assert_eq!(loss[c.gi("services")], 1.);
         assert!(loss[c.gi("grain")] < 1.);

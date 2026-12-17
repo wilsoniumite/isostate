@@ -52,7 +52,7 @@ fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
         assert!(entry(&book, "canals.enabled").is_some());
         assert!(entry(&book, "money.growth").is_some());
         // the numbers a rule's own serialiser leaves out while unset are walked too
-        for name in ["tasks.land"] {
+        for name in ["works.plant_parts"] {
             assert!(entry(&book, name).is_some(), "{name} is not walked");
         }
     }
