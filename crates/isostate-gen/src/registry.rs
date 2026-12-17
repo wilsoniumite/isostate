@@ -386,6 +386,13 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         for (pose, a) in poses {
             out.push(specimen(format!("{}, {pose}", form.name()), move |m, site| animal(&mut m.solid, site, &a, pal)));
         }
+        // and one that flies in flight, its wings at the bottom of the downstroke and raised
+        if form.flies() {
+            for (pose, beat) in [("in flight, its wings down", -1.0), ("in flight, its wings up", 1.0)] {
+                let a = Animal { size: 0.9, turn: 0.5, flying: true, stride: beat, ..Animal::standing(form) };
+                out.push(specimen(format!("{}, {pose}", form.name()), move |m, site| animal(&mut m.solid, site, &a, pal)));
+            }
+        }
     }
     for (name, form, size) in [
         ("moose calf", Form::Moose, 0.65),
