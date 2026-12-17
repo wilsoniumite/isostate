@@ -615,7 +615,7 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     }
     assert_eq!((a.year(), a.live.months), (1752, 3));
     // the same island played by the simulation alone
-    let mut g = isostate_core::save::Game::small(7, 0, 0);
+    let mut g = isostate_core::save::Game::new(7, 0, 0);
     for _ in 0..3 {
         g.year().unwrap();
         g.turn();

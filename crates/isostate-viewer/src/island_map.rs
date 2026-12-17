@@ -670,6 +670,7 @@ mod tests {
     /// full one's place: drawn whole, its sketch too, at one scale at the map's
     /// left, the planet at its right, the land between bare, where it lies said.
     #[test]
+    #[ignore = "sets the folder of planets for the whole test program, so the other tests make planet 7 in a temporary folder; run it alone with --ignored"]
     fn a_piece_of_a_globe_is_drawn_with_its_planet() {
         let dir = std::env::temp_dir().join(format!("isostate-viewer-globe-{}", std::process::id()));
         isostate_core::globeland::set_cache_dir(dir.clone());
