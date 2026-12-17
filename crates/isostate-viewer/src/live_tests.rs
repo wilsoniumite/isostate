@@ -1088,7 +1088,7 @@ fn the_work_charts_hold_what_the_core_kept() {
     // hauled by machine in the year after the hoist's find (1909).
     use crate::work_charts::{charts, MACHINE_ROWS, OWNED_ROWS};
     let t0 = std::time::Instant::now();
-    let mut game = Game::on_test_island(iso::params::Rules::Game, 7, 6, 0, 2050, true, false, Default::default(), &Default::default()).unwrap();
+    let mut game = Game::on_test_land(iso::params::Rules::Game, 7, 6, 0, 2050, false, Default::default(), &Default::default()).unwrap();
     let p = &game.sim.params;
     assert!(p.accounts.enabled && p.gauges.enabled, "the case is played with the books and gauges on");
     let hoist = game.sim.content.tasks.uses.iter().position(|u| u.name == "hoist").expect("the hoist is a machine for a task");
@@ -1318,7 +1318,8 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     }
     let m = crate::network::measure(&r, &worn, last);
     eprintln!("{m:?}");
-    assert!(m.drawn > 500 && m.closed * 2 <= m.today_closed, "{m:?}");
+    // (the tests' land is a quarter of a region: 375 drawn in 1789 where the island drew over 500)
+    assert!(m.drawn > 300 && m.closed * 2 <= m.today_closed, "{m:?}");
     let all = m.carted_drawn + m.carted_road_not_drawn + m.carted_track;
     assert!(m.carted_drawn >= 0.7 * all && m.carted_road_not_drawn <= 0.1 * all, "{m:?}");
     crate::network::ALL_IN_TEST.with(|a| a.set(true));

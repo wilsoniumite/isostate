@@ -110,16 +110,15 @@ fn twice_the_money_at_the_start_is_twice_the_money_in_every_month() {
 /// "What must stay true"), and the works' two mends (docs/rules/works.md, parts
 /// G and H), which give it other histories again, and the production tree,
 /// docs/rules/tree.md, under which the port's count no longer takes the money
-/// below nothing by 1846. The case is the old island's: since the game's
-/// rules took the new land, docs/rules/land.md, island 7 is
-/// another island, so it is played with the land off.)
+/// below nothing by 1846. The case was the old island's, which went on 17
+/// December 2026; it is played on the tests' land.)
 fn extreme() -> Params {
     let mut P = params(7, 6);
     P.machines.quality_b = 2.0;
     P.machines.quality_cap = 50.0;
     P.machines.quality_Q0 = 0.0;
     P.tree = Default::default();
-    isostate_core::params::test_old_island(&mut P);
+    isostate_core::params::test_land_on(&mut P);
     P.end_year = Some(1846);
     P
 }

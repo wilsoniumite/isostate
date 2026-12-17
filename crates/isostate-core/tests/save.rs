@@ -89,7 +89,7 @@ fn a_save_the_rules_no_longer_agree_with_says_so() {
     odd.orders.insert(0, save::Given { year: 1750, month: 0, order: by_hand(Edit::BuildWorks { method: "steam_loom_of_the_future".into(), cell: 10 }) });
     odd.orders.insert(1, save::Given { year: 1750, month: 0, order: by_hand(Edit::Discover { tech: "a thing nobody knows".into(), town: 0 }) });
     odd.orders.push(save::Given { year: 1900, month: 0, order: by_hand(Edit::People { town: 0, factor: 1.1 }) });
-    let b = save::load_on_test_island(&odd, |_| {}).unwrap();
+    let b = save::load_on_test_land(&odd, |_| {}).unwrap();
     assert_eq!(b.refused.len(), 3, "{:?}", b.refused);
     assert!(b.refused[0].1.contains("no method called"), "{}", b.refused[0].1);
     assert!(b.refused[1].1.contains("no method or technique called"), "{}", b.refused[1].1);
@@ -101,7 +101,7 @@ fn a_save_the_rules_no_longer_agree_with_says_so() {
     // an order that is missing (as if the rules had refused it) leaves the island standing differently
     let mut less = saved.clone();
     less.orders.remove(edited);
-    let c = save::load_on_test_island(&less, |_| {}).unwrap();
+    let c = save::load_on_test_land(&less, |_| {}).unwrap();
     assert!(c.drifted, "the island is not as the save says it stood");
     assert_eq!(c.game.last_year(), a.last_year(), "it is still played to the year it was saved in");
 
@@ -201,7 +201,7 @@ fn a_works_ordered_in_the_middle_of_a_year_waits_for_its_turn() {
     let read = Save::from_text(&text).unwrap();
     assert_eq!(read, saved);
     let mut years = Vec::new();
-    let b = save::load_on_test_island(&read, |sim| years.push(sim.year - 1)).unwrap();
+    let b = save::load_on_test_land(&read, |sim| years.push(sim.year - 1)).unwrap();
     assert_eq!(years, [1750, 1751, 1752], "the year in progress is not handed over as a year");
     assert!(b.refused.is_empty() && !b.drifted, "{:?}", b.refused);
     let mut b = b.game;
@@ -219,7 +219,7 @@ fn a_works_ordered_in_the_middle_of_a_year_waits_for_its_turn() {
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
 
     // the log plays again to the same island
-    let c = save::load_on_test_island(&Save::from_text(&a.save(0).to_text()).unwrap(), |_| {}).unwrap();
+    let c = save::load_on_test_land(&Save::from_text(&a.save(0).to_text()).unwrap(), |_| {}).unwrap();
     assert!(c.refused.is_empty() && !c.drifted);
     assert_eq!(c.game.orders, a.orders);
     play(&mut a, 2);
@@ -254,7 +254,7 @@ fn a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them() {
     while !a.month().unwrap() {}
     let saved = a.save(0);
     assert_eq!((saved.year, saved.month, saved.waiting.len()), (1753, 0, 1));
-    let b = save::load_on_test_island(&Save::from_text(&saved.to_text()).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_land(&Save::from_text(&saved.to_text()).unwrap(), |_| {}).unwrap();
     assert!(b.refused.is_empty() && !b.drifted, "{:?}", b.refused);
     let mut b = b.game;
     assert_eq!(b.waiting, a.waiting);
@@ -386,7 +386,7 @@ fn a_game_with_as_many_families_as_there_are_names_starts_and_plays() {
     let names: std::collections::BTreeSet<&str> = g.sim.st.families.iter().map(|f| f.surname.as_str()).collect();
     assert_eq!(names.len(), 30, "every family has a surname of its own");
     g.year().unwrap();
-    let back = save::load_on_test_island(&Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
+    let back = save::load_on_test_land(&Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
     assert!(!back.drifted);
 }
 
@@ -394,7 +394,7 @@ fn a_game_with_as_many_families_as_there_are_names_starts_and_plays() {
 fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     // a game's land is a piece of a globe, the land's rule on, and its save says so
     let mut g = Game::new(7, 0, 0);
-    assert!(g.on_land() && g.sim.st.world.landform.is_some() && g.sim.params.land.globe.enabled);
+    assert!(g.on_land() && g.sim.st.world.landform.is_some() && g.sim.params.land.globe.frozen.is_none());
     g.year().unwrap();
     let saved = g.save(0);
     assert!(saved.land && saved.same_rules() && saved.format == save::FORMAT && saved.refused().is_none());
@@ -419,7 +419,7 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
         assert_eq!(earlier.refused(), Some(said));
         assert!(earlier.params().is_err());
         assert_eq!(save::load(&earlier, |_| panic!("earlier world")).unwrap_err(), said);
-        assert!(save::load_on_test_island(&earlier, |_| {}).is_err());
+        assert!(save::load_on_test_land(&earlier, |_| {}).is_err());
     }
     for incompatible in [
         Save { experimental: true, ..saved.clone() },
@@ -442,24 +442,22 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     assert!(!struck.land);
     assert_eq!(save::load(&struck, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
 
-    // the tests' own islands: a game there says which it stands on, `load` refuses it as it
-    // refuses those, and the tests' own door plays it again to the last digit
-    for old_island in [false, true] {
-        let mut t = Game::on_test_island(params::Rules::Game, 7, 0, 0, 1900, old_island, false, save::Switches::default(), &Default::default()).unwrap();
-        assert_eq!((t.on_land(), t.sim.st.world.landform.is_some(), t.sim.params.land.globe.enabled), (!old_island, !old_island, false));
-        assert_ne!(t.sim.st.world.terrain, g.sim.st.world.terrain, "another island");
-        t.year().unwrap();
-        let s = t.save(0);
-        assert_eq!((s.land, s.island.globe, s.refused()), (!old_island, (!old_island).then_some(false), Some(save::EARLIER_LAND)));
-        let s = Save::from_text(&s.to_text()).unwrap();
-        assert!(s.params().is_err());
-        assert_eq!(save::load(&s, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
-        let back = save::load_on_test_island(&s, |_| {}).unwrap();
-        assert!(!back.drifted && back.refused.is_empty());
-        assert_eq!(save::check(&back.game.sim), save::check(&t.sim));
-    }
+    // the tests' own land: a game there says no land's model, `load` refuses it, and the
+    // tests' own door plays it again to the last digit
+    let mut t = Game::on_test_land(params::Rules::Game, 7, 0, 0, 1900, false, save::Switches::default(), &Default::default()).unwrap();
+    assert!(t.sim.params.land.globe.frozen.is_some());
+    assert_ne!(t.sim.st.world.terrain, g.sim.st.world.terrain, "another land");
+    t.year().unwrap();
+    let s = t.save(0);
+    assert!(s.land && s.land_model.is_none() && s.refused().is_some());
+    let s = Save::from_text(&s.to_text()).unwrap();
+    assert!(s.params().is_err());
+    assert!(save::load(&s, |_| {}).is_err());
+    let back = save::load_on_test_land(&s, |_| {}).unwrap();
+    assert!(!back.drifted && back.refused.is_empty());
+    assert_eq!(save::check(&back.game.sim), save::check(&t.sim));
     // (and that door plays no save of the game's own land)
-    assert!(save::load_on_test_island(&saved, |_| {}).is_err());
+    assert!(save::load_on_test_land(&saved, |_| {}).is_err());
 }
 
 /// A save made before the game's rules took the island maker's land, by

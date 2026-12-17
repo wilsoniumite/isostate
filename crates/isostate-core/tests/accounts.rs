@@ -289,7 +289,7 @@ fn a_loaded_game_has_its_books_again() {
     }
     g.give(money()).expect("the money is made");
     g.year().unwrap();
-    let again = save::load_on_test_island(&g.save(0), |_| {}).unwrap();
+    let again = save::load_on_test_land(&g.save(0), |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let (was, now) = (&g.sim.st.acct, &again.game.sim.st.acct);
     assert_eq!(was.years.len(), 4);
@@ -356,7 +356,7 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
     let saved = save::Save::from_text(&g.save(0).to_text()).unwrap();
     assert_eq!((saved.year, saved.month, saved.orders.len(), saved.waiting.len()), (1751, 5, 2, 1));
 
-    let again = save::load_on_test_island(&saved, |_| {}).unwrap();
+    let again = save::load_on_test_land(&saved, |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let mut h = again.game;
     same_books(&g.sim, &h.sim, "in June 1752");
@@ -457,7 +457,7 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     let mut cursor = live::LiveCursor::new(&C);
     let mut sent: Vec<LiveMonth> = Vec::new();
     let again = |g: &save::Game| {
-        let loaded = save::load_on_test_island(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
+        let loaded = save::load_on_test_land(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
         assert!(!loaded.drifted && loaded.refused.is_empty(), "{:?}", loaded.refused);
         loaded.game
     };

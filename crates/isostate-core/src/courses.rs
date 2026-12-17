@@ -360,7 +360,7 @@ impl CourseBook {
     }
 }
 
-fn start_book(st: &mut State, P: &Params) {
+fn start_book(st: &mut State) {
     let (N, W, H) = (st.N, st.world.W, st.world.H);
     let mut rivers: Vec<Vec<[f32; 5]>> = vec![Vec::new(); N];
     if let Some(lf) = st.world.landform.as_deref() {
@@ -394,7 +394,7 @@ fn start_book(st: &mut State, P: &Params) {
         placed: vec![0; N],
         near: vec![Vec::new(); N],
         patches: vec![None; N],
-        nodes_sea: P.land.globe.enabled,
+        nodes_sea: true,
         rivers,
         told_drawn: vec![false; N * 4],
         ..CourseBook::default()
@@ -845,7 +845,7 @@ pub fn open(st: &mut State, C: &Content, P: &Params, year: i64) {
     if !active(st, P) {
         return;
     }
-    start_book(st, P);
+    start_book(st);
     ways_year(st, C, P);
     let N = st.N;
     let mut links = Vec::new();
@@ -874,7 +874,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         return;
     }
     if !st.wc.kept() {
-        start_book(st, P);
+        start_book(st);
     }
     ways_year(st, C, P);
     wear(st);

@@ -67,3 +67,6 @@ serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtr
 toml = "1.2.1"
 # the globe's land (docs/designs/globe.md, stage 5b): our own crate, read only with `land.globe` on
 isostate-globe = { path = "../isostate-globe" }
+# the tests' land is a planet's region deflated (`globeland::frozen`): already in the build, under
+# the planet's view and the pictures' png
+miniz_oxide = "0.8.9"

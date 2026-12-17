@@ -7,7 +7,7 @@ use isostate_core::save::{Game, Switches};
 fn the_retired_preset_is_refused_before_making_a_planet() {
     let old = Switches { experimental: true, ..Default::default() };
     assert!(Game::begin(Rules::Game, 7, 6, 0, 1900, false, old).is_err());
-    assert!(Game::on_test_island(Rules::Game, 7, 6, 0, 1900, false, false, old, &Default::default()).is_err());
+    assert!(Game::on_test_land(Rules::Game, 7, 6, 0, 1900, false, old, &Default::default()).is_err());
 }
 
 /// The planet's lowland is the game's since 14 December 2026: the game's
@@ -39,7 +39,7 @@ fn the_lowland_is_the_games_planet_and_off_the_planet_is_the_one_it_was() {
     // written only when on, so parameters written before (with no such line) read back as off
     assert!(!serde_json::to_string(&off).unwrap().contains("arcshore"));
     assert!(serde_json::to_string(&g).unwrap().contains("\"arcshore\":true"));
-    let before: GlobeParams = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
+    let before: GlobeParams = serde_json::from_str("{}").unwrap();
     assert_eq!(before, off);
 }
 

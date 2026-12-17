@@ -4492,9 +4492,9 @@ mod tests {
             let e = args(&format!("--island {said}")).err().unwrap();
             assert!(e.contains("globe is not a setting") && e.contains("the only land this version makes"), "{said}: {e}");
         }
-        // and the island maker's own settings, which do nothing on a piece of a globe
+        // and the island maker's own settings, gone with it
         for said in ["hills=1400", "lakes=0"] {
-            assert!(args(&format!("--island {said}")).err().unwrap().contains("does nothing on a piece of a globe"), "{said}");
+            assert!(args(&format!("--island {said}")).err().unwrap().contains("no setting called"), "{said}");
         }
         for retired in ["--settlers off", "--ideas-by-sea on", "--experimental"] {
             assert!(args(retired).is_err(), "{retired}");

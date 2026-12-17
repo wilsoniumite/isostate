@@ -25,17 +25,13 @@ use crate::towns;
 use crate::transport as tr;
 use crate::util::{argsort, bincount, pairwise_sum};
 use crate::works;
-use crate::world::{World, generate_world, site_context};
+use crate::world::{World, site_context};
 
 /// The initial state: world, towns, the first land allocation and the first firms.
 pub fn init_state(P: &Params, C: &Content) -> (State, Rngs) {
     let mut rng = make_rngs(P.seed);
-    // land: an island made by water, from its own stream, in place of the port's
-    let mut world = if P.land.enabled {
-        crate::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land)
-    } else {
-        generate_world(&mut rng.world, P.W, P.H, P.n_towns, 0.58)
-    };
+    // land: a piece of a planet, from the land's own stream
+    let mut world = crate::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
     // landfall (docs/rules/landfall.md): one town in a corner, chosen after the island is made
     if P.start.landfall {
         crate::landfall::settle(&mut world);
@@ -898,7 +894,7 @@ pub fn end_year(sim: &mut Sim) {
     // courses (docs/rules/courses.md): the ways the carts wore, their places and courses; read by no rule
     time(Step::EndCourses, || crate::courses::close_year(st, C, P, year));
     // the railway's course (docs/rules/railways.md): the year's points and courses; read by no rule
-    time(Step::EndRailCourse, || crate::rail_course::close_year(st, P, year));
+    time(Step::EndRailCourse, || crate::rail_course::close_year(st, year));
     time(Step::EndSquares, || crate::squares::close_year(st, C, P, year));
     time(Step::EndObserver, || observer::yearly(st, C, P, year, events));
     // engel: the date the lean reads in next year's months, whatever the switches

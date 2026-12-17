@@ -119,7 +119,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Courses: `courses`, courses.rs | where the carts wore | true | prices trunk roads for `highways` (highways.rs:318-343) | M3 (small squares) |
 | Crossings: `crossings`, crossings.rs | crossing water costs; parishes bridge it | half | ford 0.03 a metre, `ford_width` 25, ferry 1.5, `bridge_stone` 8, `wages` 2, 12 months, rate 2% of landlords, `hurdle` 0.05; `WIDTH_PER_ROOT_FLOW` 4.4; menders ≤ 0.1 of hands; longest span by year (1792, 1877) | M2 (ferries and long bridges) |
 | Ports: `ports`, ports.rs | a trust builds a berth where its saving pays | half | `priced` 3 shore cells a town, `wages` 2; the berths' charges by year in data/ports.toml (half sourced, half "memory") | M2 |
-| Rail course: `ways.rail_course`, rail_course.rs | where the line runs | true | read by no rule | M2 |
+| Rail course: rail_course.rs (always laid) | where the line runs | true | read by no rule | M2 |
 
 ## The state
 

@@ -628,26 +628,19 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
     Ok(())
 }
 
-/// For a test that holds one island's history: a new game of island `seed`, played under the game's rules with `tree.stage` set as given,
-/// its first year and `advance` more, as `start` fills the board of a new game
-/// (as `ISOSTATE_NO_BOOKS` does, the game's own simulation is started again on
-/// the changed rules). Docs/rules/tree.md. With
-/// `old_land` it is played on the old island, which the game's rules left on 19
-/// November 2026 (docs/rules/land.md). Until 17 December 2026
-/// it was played with the port's freight costs on the water, which the game's
-/// rules had until 11 December 2026 (docs/rules/modes.md); with history's,
-/// island 7's old island has a cart on a bridge in 1900 with a wheel 0.013 in
-/// the air at 99.4, 48.4, a fault of the carts' drawing, listed and not mended.
+/// For a test that holds one island's history: a new game of island `seed`
+/// on the tests' land and the small content (`Game::small`, six families),
+/// with `tree.stage` set as given, its first year and `advance` more, as
+/// `start` fills the board of a new game (as `ISOSTATE_NO_BOOKS` does, the
+/// game's own simulation is started again on the changed rules).
+/// Docs/rules/tree.md. (Until 17 December 2026 it could be played on the old
+/// island, which went with the island maker.)
 #[cfg(test)]
-pub(crate) fn played_at_stage(seed: u64, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
-    let rules = iso::params::Rules::Game;
-    let mut game = Game::under_to(rules, seed, 0, 0, iso::save::content_last_year(rules))?;
+pub(crate) fn played_at_stage(seed: u64, advance: usize, stage: u32) -> Result<Replay, String> {
+    let mut game = Game::small(seed, 6, 0);
     let mut params = game.sim.params.clone();
     params.tree.stage = stage;
-    if old_land {
-        iso::params::test_old_island(&mut params);
-    }
-    game.sim = iso::sim::start(&params, game.rules.content());
+    game.sim = iso::sim::start(&params, iso::tree::test_content());
     let mut board = Board::new(&game.sim);
     for _ in 0..advance + 1 {
         if game.over() {

@@ -2564,7 +2564,7 @@ mod tests {
     #[test]
     fn a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too() {
         use crate::{land, sim, who_works};
-        let mut P = crate::params::test_island();
+        let mut P = crate::params::test_land();
         P.tasks.rungs = false;
         // the Matter world, whose tractor this is, with its ideas found by their causes
         P.tree.causes = true;

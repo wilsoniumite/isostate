@@ -72,7 +72,7 @@ fn the_sheep_gives_wool_and_mutton() {
 #[test]
 fn a_game_of_two_outputs_is_refused_and_says_why() {
     let mut P = test_params();
-    params::test_island_land(&mut P);
+    params::test_land_on(&mut P);
     let e = sim::try_start(&P, sheep()).err().expect("a content with two outputs on a card is refused");
     for word in ["pasture", "wool", "mutton", "interface 2"] {
         assert!(e.contains(word), "{word:?} is not in {e:?}");
@@ -94,7 +94,7 @@ fn a_card_with_a_list_that_is_wrong_is_refused_when_read() {
 fn with_one_output_the_revenue_is_todays_number_to_the_bit() {
     // the game's content and its first prices, on the tests' island
     let mut P = test_params();
-    params::test_island_land(&mut P);
+    params::test_land_on(&mut P);
     let C = tree::content(&P, test_content()).unwrap();
     let (st, _) = sim::init_state(&P, &C);
     let towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
