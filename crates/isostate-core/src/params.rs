@@ -909,7 +909,6 @@ pub fn default_params() -> Params {
         city: crate::city::CityParams::game(),
         ages: crate::ages::AgesParams::game(),
         state: crate::purse::StateParams::game(),
-        // traffic (docs/rules/traffic.md): off
         traffic: crate::traffic::TrafficParams::game(),
         who_works: crate::who_works::WhoWorksParams::game(),
         lorry: crate::lorry::LorryParams::game(),
