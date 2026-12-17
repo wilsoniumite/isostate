@@ -1014,7 +1014,7 @@ pub struct TownIdea {
 pub struct UseRungs {
     /// The use's quality in the town (`tasks::quality_in`).
     pub quality: f64,
-    /// The rungs the town knows (`ladder::known`: know past `abroad::USE`).
+    /// The rungs the town knows (`ladder::known`: know past `ladder::USE`).
     pub known: usize,
     /// Each rung, first to last.
     pub rungs: Vec<RungHere>,
@@ -1034,7 +1034,7 @@ pub struct RungHere {
 impl UseRungs {
     /// The first rung the town does not know yet, by its place on the ladder.
     pub fn next(&self) -> Option<(usize, &RungHere)> {
-        self.rungs.iter().enumerate().find(|(_, r)| r.know <= crate::abroad::USE)
+        self.rungs.iter().enumerate().find(|(_, r)| r.know <= crate::ladder::USE)
     }
 }
 
@@ -1267,7 +1267,7 @@ pub(crate) fn rungs_here(sim: &Sim, t: usize, u: usize) -> String {
     let know = |i: usize| st.know[(t, i)];
     let have = crate::ladder::known(&us.rungs, know);
     let q = crate::tasks::quality_in(st, P, t, u);
-    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::abroad::USE) {
+    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::ladder::USE) {
         Some(r) => format!("Next rung: {}, ceiling {}, known here {}.", rung_label(C, r), fmt_g6(r.ceiling), fmt_pct(crate::ladder::rung_know(r, &know), 0)),
         None => "Every rung known.".to_string(),
     };
@@ -1314,7 +1314,7 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
             edits::PinWhen::NotBefore => format!("a pin by hand, which holds it back until {}", p.year),
         });
     }
-    let after = crate::tech::sought_from(C, P, k);
+    let after = crate::tech::sought_from(C, k);
     if now < after {
         // under `tree.causes` the only such year is the world's, while ideas come by sea
         waits.push(if C.causes { format!("the year {after}, when the world first had it: while ships come the region finds nothing first") } else { format!("the year {after}, before which it is not sought") });

@@ -966,3 +966,21 @@ fn ten_works_by_hand() {
 
 #[allow(unused_imports)]
 use isostate_core::{test_content, test_params};
+
+#[test]
+fn a_plural_name_takes_a_plural_verb_in_the_news() {
+    // "Offices comes by sea to Sandport" was told in an experimental game of
+    // 1888. The verb agrees with the content's `plural` mark, never with a
+    // final s: glass, gasworks and the air-blown converter are one thing each.
+    let C = isostate_core::tree::content(&isostate_core::test_params(), isostate_core::test_content()).unwrap();
+    let at = |name: &str| C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name}"));
+    for many in ["offices", "railway", "masons", "antibiotics"] {
+        assert_eq!(C.agree(at(many), "comes", "come"), "come", "{} takes a plural verb", C.tech_label[at(many)]);
+    }
+    for one in ["gasworks", "brickworks", "sheet_glass", "bessemer", "glasshouse", "farm_machinery"] {
+        assert_eq!(C.agree(at(one), "comes", "come"), "comes", "{} takes a singular verb", C.tech_label[at(one)]);
+    }
+    // a use of the tasks rule has its own mark, since its label is its name
+    let uses: Vec<(&str, bool)> = C.tasks.uses.iter().map(|u| (u.name.as_str(), u.plural)).collect();
+    assert!(uses.contains(&("office_machines", true)) && uses.contains(&("models", true)) && uses.contains(&("combine", false)), "{uses:?}");
+}

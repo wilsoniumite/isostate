@@ -7,9 +7,7 @@
 //! holds that the economy, the books and the news are as they were.
 //!
 //! The run is landfall's on island 7 to 1790, under the game's rules with six
-//! families and ideas by sea (`abroad.ideas`, which the landfall start turns
-//! on): ideas come by sea and are found on the island in those years, and no
-//! use of the machines for tasks is found before 1901. The checks hold
+//! families, and no use of the machines for tasks is found before 1901. The checks hold
 //! whatever ideas come, so they lean on no one history.
 #![allow(non_snake_case)]
 

@@ -48,7 +48,7 @@ impl World {
         landfall::set_start(&mut rules, start)?;
         let mut p = rules.with_toml_overrides(&self.params)?;
         if p.start.landfall != rules.start.landfall || !p.land.enabled || !p.land.globe.enabled
-            || !p.tree.file.is_empty() || !p.abroad.file.is_empty() || p.tree.world.is_empty() || p.tasks.file.is_empty()
+            || !p.tree.file.is_empty() || p.tree.world.is_empty() || p.tasks.file.is_empty()
         {
             return Err("expected Matter parameters for the gate with tree.world and tasks.file".into());
         }

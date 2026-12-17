@@ -721,7 +721,9 @@ pub struct Save {
     /// and played as it always was. A switch thrown later is in the orders.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settlers: Option<bool>,
-    /// Ideas by sea (`abroad.ideas`) as the game began, as `settlers` is.
+    /// Ideas by sea as the game began, as `settlers` is: a rule since gone,
+    /// kept so that an old save that names it reads, and is refused when it
+    /// says it was on (`Switches::for_start`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ideas_by_sea: Option<bool>,
     /// Earlier files and the tests can name experimental starts.

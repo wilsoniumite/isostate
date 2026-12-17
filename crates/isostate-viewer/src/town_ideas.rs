@@ -202,7 +202,7 @@ impl Ladder {
         let mut tip = TipBody::term(g, "rung", Some(format!("{} {count}", i.label)), rows);
         // (the first row links quality already)
         tip.links.retain(|(k, _)| !matches!(k, Link::Term(t) if t == "quality"));
-        Ladder { name: i.name.clone(), label: i.label.clone(), cells: l.rungs.iter().map(|r| (r.know.clamp(0.0, 1.0) as f32, r.know > isostate_core::abroad::USE)).collect(), count, value, tip }
+        Ladder { name: i.name.clone(), label: i.label.clone(), cells: l.rungs.iter().map(|r| (r.know.clamp(0.0, 1.0) as f32, r.know > isostate_core::ladder::USE)).collect(), count, value, tip }
     }
 
     /// The line's words, for the tests.

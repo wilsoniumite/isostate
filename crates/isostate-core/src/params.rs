@@ -451,11 +451,6 @@ pub struct Params {
     /// when. Read by no rule yet (see docs/rules/squares.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub squares: crate::squares::SquaresParams,
-    /// Ideas by sea: every port has abroad for one more neighbour
-    /// (off under the game's rules, the isolated state, and on with the
-    /// landfall start; see docs/rules/abroad.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub abroad: crate::abroad::AbroadParams,
     /// Courses: which ways the carts wore, where each passes through its
     /// cells and the course it runs, kept by the simulation for the squares
     /// and the record. Read by no rule (see docs/rules/courses.md).
@@ -641,7 +636,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::immigration::ImmigrationParams>("immigration"),
     said::<crate::care::CareParams>("care"),
     said::<crate::squares::SquaresParams>("squares"),
-    said::<crate::abroad::AbroadParams>("abroad"),
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
     said::<crate::firms::FirmsParams>("firms"),
@@ -827,7 +821,7 @@ pub fn test_old_island(P: &mut Params) {
 /// The rules the game is played under: every rule of the game with its
 /// numbers. Families are not set here: how many there are is the caller's
 /// choice (`n_families`, 0 by default). The rules that are off (`commons`,
-/// `carriage`, and the start's own, `frontier`, `immigration` and `abroad`,
+/// `carriage`, and the start's own, `frontier` and `immigration`,
 /// which landfall turns on: docs/rules/landfall.md) keep their
 /// struct's `Default`.
 pub fn default_params() -> Params {
@@ -997,7 +991,6 @@ pub fn default_params() -> Params {
         care: crate::care::CareParams::game(),
         squares: crate::squares::SquaresParams::game(),
         courses: crate::courses::CourseParams::game(),
-        abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
         firms: crate::firms::FirmsParams { by_month: true },
         ways: crate::rail_course::WaysParams::game(),
@@ -1146,9 +1139,13 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// turnpike trusts with tolls (the roads the carts wear stay). Two railway
 /// switches never on went the same day: `ways.rail_bank_price` (working a
 /// grade, rise and fall and a deep tunnel's years priced in the course) and
-/// `ways.rail_route` (the promoters' route priced on the course's card). A
-/// name with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route"];
+/// `ways.rail_route` (the promoters' route priced on the course's card).
+/// Also that day `abroad`, ideas by sea (every port had abroad for one more
+/// neighbour, which knew each idea from a table of years), and
+/// `state.book_file`, the file of history's book of acts, which went with
+/// that book (a file that asks for `state.book = "history"` is refused, see
+/// [`retired`]). A name with a dot is a setting inside a rule's table.
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.
@@ -1174,8 +1171,13 @@ fn forget_toml(doc: &mut toml::Value) {
 }
 
 /// The first retired setting `doc` names, said in a sentence: that it is no
-/// longer a setting, and what it became. None if it names none.
+/// longer a setting, and what it became. None if it names none. A book that
+/// is gone is said so too: history's book of acts (`state.book = "history"`)
+/// went on 17 December 2026, and a file that asks for it played another game.
 pub fn retired(doc: &serde_json::Value) -> Option<String> {
+    if doc.get("state").and_then(|s| s.get("book")).and_then(|b| b.as_str()) == Some("history") {
+        return Some("state.book = \"history\" is no longer a book: history's book of acts is gone; the books are \"none\" and \"default\"".to_string());
+    }
     RETIRED.iter().find_map(|(key, became)| {
         let named = key.split('.').try_fold(doc, |at, part| at.get(part)).is_some();
         named.then(|| format!("{key} is no longer a setting: {became}"))

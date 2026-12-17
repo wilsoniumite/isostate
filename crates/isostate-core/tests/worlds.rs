@@ -1,6 +1,5 @@
-//! Other worlds (docs/worlds/README.md): a run may read its own table of years
-//! abroad (`abroad.file`) and its own machines for tasks (`tasks.file`) in
-//! place of those built in, as it may read its own tree (`tree.file`). These
+//! Other worlds (docs/worlds/README.md): a run may read its own machines for
+//! tasks (`tasks.file`) in place of those built in, as it may read its own tree (`tree.file`). These
 //! tests read content. The farm purchase check also opens a working island.
 #![allow(non_snake_case)]
 
@@ -36,29 +35,8 @@ impl Drop for TempDir {
 fn without_files_the_content_reads_the_tables_built_in() {
     let P = test_params();
     let C = tree::content(&P, test_content()).unwrap();
-    assert_eq!(&C.abroad, abroad::table());
     let built_in = tasks::table_from(&C, tasks::TASKS_TOML).unwrap();
     assert_eq!(format!("{:?}", C.tasks), format!("{built_in:?}"));
-}
-
-#[test]
-fn a_table_of_years_abroad_from_a_file_is_the_one_read() {
-    let mut P = test_params();
-    let C0 = tree::content(&P, test_content()).unwrap();
-    let t = C0.tech_name.iter().position(|n| n == "railway").unwrap();
-    assert_eq!(abroad::idea_year(&C0, t), abroad::table().idea.get("railway").copied());
-    // the table built in, with the railway a century late
-    let text = abroad::ABROAD_TOML.lines().map(|l| if l.starts_with("railway =") { "railway = 1925".to_string() } else { l.to_string() }).collect::<Vec<_>>().join("\n");
-    let dir = TempDir::new("abroad");
-    P.abroad.file = dir.file("abroad.toml", &text);
-    let C = tree::content(&P, test_content()).unwrap();
-    assert_eq!(abroad::idea_year(&C, t), Some(1925));
-    // every other idea as built in
-    for (name, &y) in &abroad::table().idea {
-        if name != "railway" {
-            assert_eq!(C.abroad.idea.get(name), Some(&y), "{name}");
-        }
-    }
 }
 
 #[test]
@@ -93,10 +71,6 @@ fn machines_for_tasks_from_a_file_are_the_ones_read() {
 #[test]
 fn a_file_that_is_not_there_is_refused_by_name() {
     let mut P = test_params();
-    P.abroad.file = "no/such/abroad.toml".to_string();
-    let e = tree::content(&P, test_content()).unwrap_err();
-    assert!(e.contains("no/such/abroad.toml"), "{e}");
-    let mut P = test_params();
     P.tasks.file = "no/such/tasks.toml".to_string();
     let e = tree::content(&P, test_content()).unwrap_err();
     assert!(e.contains("no/such/tasks.toml"), "{e}");
@@ -107,19 +81,15 @@ fn the_files_left_empty_are_not_written_into_the_params() {
     // so that a run's params.json, and every hash taken of it, is as it was
     let P = test_params();
     let json = serde_json::to_value(&P).unwrap();
-    assert!(json["abroad"].get("file").is_none());
     assert!(json["tasks"].get("file").is_none());
     assert!(json["tree"].get("leave_out").is_none());
     assert!(json["tree"].get("world").is_none());
-    assert!(json["state"].get("book_file").is_none());
     // and each, once set, is written and read back
     let mut Q = P.clone();
-    Q.abroad.file = "worlds/a.toml".to_string();
     Q.tasks.file = "worlds/t.toml".to_string();
     Q.tree.leave_out = vec!["electricity".to_string(), "oil".to_string()];
     Q.tree.world = "worlds/w.toml".to_string();
     let back: Params = serde_json::from_value(serde_json::to_value(&Q).unwrap()).unwrap();
-    assert_eq!(back.abroad.file, "worlds/a.toml");
     assert_eq!(back.tasks.file, "worlds/t.toml");
     assert_eq!(back.tree.leave_out, ["electricity", "oil"]);
     assert_eq!(back.tree.world, "worlds/w.toml");
@@ -198,8 +168,6 @@ fn world_params(name: &str) -> Params {
     whole(&mut P.tree.file);
     whole(&mut P.tree.world);
     whole(&mut P.tasks.file);
-    whole(&mut P.abroad.file);
-    whole(&mut P.state.book_file);
     P
 }
 

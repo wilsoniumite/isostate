@@ -20,11 +20,6 @@ urban_density_growth = 0.0
 [tasks]
 enabled = false
 
-# nothing comes by sea: ideas by sea are off on the settled start already, and on at landfall, where
-# they would bring the world's ideas year by year (docs/rules/abroad.md); pinned off for both starts
-[abroad]
-ideas = false
-
 [towns]
 d_old_growth = 0.0
 
@@ -35,9 +30,6 @@ growth = 0.0
 # the rules that begin in a year of our calendar, moved past any run's end
 [state]
 book_from = 100000
-# history's book (state.book = "history", docs/rules/state.md) reads no year: the world's own, empty, is read
-# in its place, so that no act is met under either book (still.md)
-book_file = "data/worlds/still/book.toml"
 [city]
 from = 100000
 [ground]

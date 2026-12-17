@@ -272,8 +272,8 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
     }
     let act: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
     // step 4's first stage (docs/rules/causes.md): the canal is an idea of the
-    // content, found by the one chance on its thresholds or brought by sea
-    // (`tech::discovery`, `abroad::landed`), and its year and town are read
+    // content, found by the one chance on its thresholds
+    // (`tech::discovery`), and its year and town are read
     // here; the survey below is not made, and its numbers are not read. What
     // a town knows of it still spreads by the canal's own rule, below.
     if st.cn.found.is_none() && C.causes {

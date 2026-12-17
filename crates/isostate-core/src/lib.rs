@@ -26,7 +26,6 @@
 //!   (`isostate-core report`).
 #![allow(non_snake_case)]
 
-pub mod abroad;
 pub mod accounts;
 pub mod agents;
 pub mod ages;

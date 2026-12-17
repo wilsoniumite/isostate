@@ -2298,7 +2298,8 @@ story = "{who} opens a ward at {town} where the heart is watched on a screen day
 # tending machines' ideas, each draws its numbers from a stream of its own (`rng::idea_stream`) and is
 # sought only while the machine's switch is on (the canal: while canals may be dug). The thresholds are
 # today's numbers, set on the game's own islands, and stage 2 reads every threshold again; `target` is
-# history's year of first use anywhere, as data/abroad_history.toml gives it with its source.
+# history's year of first use anywhere (its source was in data/abroad_history.toml, gone with ideas by sea
+# on 17 December 2026 and kept in the repository's history).
 # ====================================================================================================
 
 # The canal: a cut of still water with locks, where one horse on the towpath draws what sixty draw on the
@@ -2405,7 +2406,7 @@ story = "{who} rents a model at {town} that reads a letter, a drawing or a ledge
 # `tasks.rungs` (`rungs = true`), so that with the switch off the content is the content without them and
 # `tree.causes` alone lays what stage 1 laid. Each is a generation of a machine for tasks as
 # docs/designs/ladders.md reads it, with the year history first used it (`target`, as
-# data/abroad_history.toml gives it with its source) and its parents (`needs`, the ideas or rungs the page
+# data/abroad_history.toml gave it with its source, a file now only in the repository's history) and its parents (`needs`, the ideas or rungs the page
 # says it was built from). Where the page names no parent (the thyristor, the face conveyor, the pneumatic
 # tyre, the diesel and the container ship have no idea in the content), the rung's parent is its own
 # machine's idea, the ladder's first rung: a generation of a machine the island has never had is not found

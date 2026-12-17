@@ -455,7 +455,7 @@ mod tests {
         p.market_news.enabled = true;
         p.hands.feasible_bids = true;
         let known = tab(&p);
-        assert!(known.entries().iter().all(|e| e.rule != "abroad" && e.rule != "immigration"));
+        assert!(known.entries().iter().all(|e| e.rule != "immigration"));
         for name in ["tree.causes", "tasks.enabled", "tasks.rungs", "tasks.whole", "firms.by_month", "ports.enabled",
                      "agents.trade", "agents.works", "trade.routes", "trade.local_first", "engel.enabled",
                      "engel.preview_meals", "market_news.enabled", "hands.feasible_bids"] {

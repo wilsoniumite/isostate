@@ -636,12 +636,8 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     }
     let mut room = budget - in_hand(st);
     let mut started = false;
-    // trunk roads from their year, or from the motor vehicle's find (`lorry.from_motor`);
-    // under history's book (`state.book = "history"`) with no year of their own, wherever
-    // one pays out of the purse
-    let trunk_due = if P.state.book == crate::purse::Book::History {
-        true
-    } else if P.lorry.from_motor {
+    // trunk roads from their year, or from the motor vehicle's find (`lorry.from_motor`)
+    let trunk_due = if P.lorry.from_motor {
         crate::lorry::motor_found(st, C, year)
     } else {
         year >= P.highways.trunk_from

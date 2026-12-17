@@ -143,7 +143,7 @@ pub struct LadderRung {
     /// island found it or it came by sea.
     pub target: Option<i64>,
     pub found: Option<i64>,
-    /// The towns standing that know it past `abroad::USE` (`ladder::known`).
+    /// The towns standing that know it past `ladder::USE` (`ladder::known`).
     pub towns: usize,
 }
 
@@ -279,7 +279,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 // the mean wait can be, and the year it gives is the latest it is likely by
                 let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
                 let sought = crate::woods::sought(C, P, k) && (!crate::tasks::idea_of_use(C, k) || crate::tasks::idea_sought(C, P, k)) && (!crate::care::is_idea(C, k) || crate::care::sought(P));
-                let after = crate::tech::sought_from(C, P, k);
+                let after = crate::tech::sought_from(C, k);
                 if pin.is_none() && sought && now >= after && !req.is_empty() {
                     let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
                     let hz = crate::tech::chance(P, p);
@@ -497,7 +497,7 @@ fn ladder_of(sim: &Sim, u: usize) -> Vec<LadderRung> {
     us.rungs
         .iter()
         .map(|r| {
-            let towns = active.iter().filter(|&&i| crate::ladder::rung_know(r, &|k: usize| st.know[(i, k)]) > crate::abroad::USE).count();
+            let towns = active.iter().filter(|&&i| crate::ladder::rung_know(r, &|k: usize| st.know[(i, k)]) > crate::ladder::USE).count();
             let (target, found) = match r.known {
                 crate::ladder::Known::Idea(i) => (C.tech_target.get(i).copied().filter(|&y| y > 0), st.tech_year.get(i).copied().filter(|&y| y >= 0)),
                 _ => (None, None),

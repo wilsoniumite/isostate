@@ -503,21 +503,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
         st.engel.meals.new_year();
     }
-    // abroad (docs/rules/abroad.md): with ideas by sea each port has abroad for a neighbour
-    match crate::abroad::sea(st, C, P, year).filter(|_| !warm) {
-        None => tech::diffusion(st, C, P),
-        Some(sea) => {
-            tech::diffusion_with(st, C, P, Some(&sea));
-            // what `landed` finds came by sea (its way, for the record)
-            let before: Vec<bool> = st.tech_year.iter().map(|&y| y >= 0).collect();
-            crate::abroad::landed(st, C, &sea, year, events);
-            for t in 0..C.NT {
-                if !before[t] && st.tech_year[t] >= 0 {
-                    tech::came(st, t, tech::WAY_SEA);
-                }
-            }
-        }
-    }
+    tech::diffusion(st, C, P);
     st.cell_flow_year = st.cell_flow.clone();
     update_roads(st, C, P, year);
     // traffic (docs/rules/traffic.md): the same carting once more, link by link; it only watches
@@ -674,8 +660,6 @@ pub fn try_start(P: &Params, content: Content) -> Result<Sim, String> {
     // tree: the content a run is played on is the one given with the game's
     // overlay laid over it as far as P.tree.stage says (not at all under the port)
     let content = crate::tree::content(P, content)?;
-    // history's book (docs/rules/state.md): its file read now, or refused by name
-    crate::purse::history::check(P)?;
     let (st, rngs) = init_state(P, &content);
     Ok(start_from(P, content, st, rngs))
 }

@@ -93,7 +93,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         let loss = isostate_core::tree::month_loss(c, p);
         assert_eq!(loss[c.gi("services")], 1.);
         assert!(loss[c.gi("grain")] < 1.);
-        assert!(!p.abroad.ideas && !game.begun.experimental);
+        assert!(!game.begun.experimental);
         assert_eq!(p.immigration.enabled, landfall);
         // The six foundry goods also join the groups added by Matter.
         let members: Vec<_> = c.goods_groups.iter().flat_map(|g| &g.members).collect();

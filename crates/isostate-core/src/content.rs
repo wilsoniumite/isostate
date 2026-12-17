@@ -187,8 +187,7 @@ pub struct Content {
     pub tech_per_head: Vec<bool>,
     /// Laid under step 4's first stage (`tree.causes`, docs/rules/causes.md):
     /// no idea has a floor year, each machine for tasks waits on an idea of its
-    /// own and on no thresholds of its own (`tasks::table_from`), and the table
-    /// of years abroad is history's.
+    /// own and on no thresholds of its own (`tasks::table_from`).
     pub causes: bool,
     /// Each idea's parents (the overlay's `needs`, by place in `tech_name`):
     /// ideas that must be known on the island before its own chance may find
@@ -224,10 +223,6 @@ pub struct Content {
     /// them (`data/tasks.toml`), filled by `default_content`; empty in a
     /// content read from a file alone.
     pub tasks: crate::tasks::TaskTable,
-    /// The year abroad knows each idea and each use (docs/rules/abroad.md):
-    /// `data/abroad.toml` as built in, or the file `abroad.file` names, laid
-    /// as the run begins (`tree::content`). Read only while ideas come by sea.
-    pub abroad: crate::abroad::Table,
     /// MACHINES (docs/rules/machines.md, "The land's machines on the
     /// content's lines"): the land's machines and improvements of the ground,
     /// read from their lines (`[[improvement]]`) in the content's order, each
@@ -976,7 +971,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         m_fixed_inputs: Vec::with_capacity(M),
         m_min_capacity: Vec::with_capacity(M),
         tasks: Default::default(),
-        abroad: crate::abroad::table().clone(),
         improvements: Vec::new(),
         improvement_lines: raw.improvement.clone(),
         land_goods: Vec::new(),

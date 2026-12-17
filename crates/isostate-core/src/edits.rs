@@ -624,7 +624,7 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
 /// The player cannot replace the island's economy partway through a
 /// saved game. Use one list for the sandbox, scripts and replay.
 pub fn fixed_by_game(name: &str) -> bool {
-    matches!(name.split('.').next(), Some("abroad" | "immigration"))
+    matches!(name.split('.').next(), Some("immigration"))
         || matches!(name,
             "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
             | "firms.by_month" | "ports.enabled" | "agents.trade" | "agents.works"
