@@ -21,7 +21,7 @@ use isostate_core::squares::{self, Tenant};
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -34,12 +34,12 @@ fn params(seed: u64, end_year: i64) -> Params {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().courses.enabled, "the game keeps courses");
-    let mut P = default_params();
+    assert!(test_params().courses.enabled, "the game keeps courses");
+    let mut P = test_params();
     P.courses = CourseParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     assert!(!r.state.wc.kept() && r.state.wc.courses.is_empty() && r.rec.way_first.is_empty());
     assert!(!serde_json::to_string(&r.params).unwrap().contains("\"courses\""), "params.json does not mention it");
 }
@@ -53,7 +53,7 @@ fn nothing_in_the_economy_moves_with_the_switch() {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
                     P.courses.enabled = on;
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
@@ -110,7 +110,7 @@ fn the_seas_squares_are_the_nodes_on_a_globe_and_the_island_makers_are_as_they_w
             isostate_core::params::test_island_land(&mut P);
         }
         P.courses.nodes_sea = nodes;
-        let mut sim = sim::start(&P, default_content());
+        let mut sim = sim::start(&P, test_content());
         let over = courses::water_runs(&mut sim.st);
         (sim.st.wc.courses.clone(), over.iter().map(|r| r.metres).sum::<f32>(), over.iter().map(|r| r.searched).sum::<f32>())
     };
@@ -143,7 +143,7 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
                     let mut P = params(5, 1790);
                     isostate_core::params::test_island_land(&mut P);
                     P.courses.enabled = on;
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
@@ -291,7 +291,7 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
     // a reader of either holds the book's places, courses, drawn links, and each
     // works' and working's squares in the order it took them
     let P = params(3, 1800);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut cursor = LiveCursor::new(&s.content);
     let (mut ways, mut stacks, mut held) = (Ways::default(), Stacks::new(), BTreeMap::new());
     let (mut found, mut taken) = (0usize, 0usize);
@@ -334,7 +334,7 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
 #[test]
 fn a_cursor_that_missed_a_year_is_sent_every_way_and_holding() {
     let P = params(2, 1753);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut early = LiveCursor::new(&s.content);
     sim::run_year(&mut s).unwrap();
     let first = live_year(&mut early, &s.st, &s.content, &s.params, &s.events);
@@ -361,7 +361,7 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
     // it was found with, in every later year till its road rises a kind; each course runs from the place of its
     // own cell to its neighbour's, and every link drawn has a course
     let P = params(7, 1820);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let (W, H) = (s.st.world.W, s.st.world.H);
     let mut places: BTreeMap<usize, [u16; 2]> = BTreeMap::new();
     let mut found: BTreeMap<u32, courses::Course> = BTreeMap::new();
@@ -421,7 +421,7 @@ fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
     // played with the port's freight costs on the water, as before 11 December 2026: with
     // `carting.sourced` on, island 5 puts no trunk road in hand by 1955
     P.carting.sourced = false;
-    let on = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let on = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     let routes = &on.state.hw.routes;
     assert!(!routes.is_empty(), "no trunk road was put in hand");
     let mut laid = 0;
@@ -481,7 +481,7 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
                     // none by 1968 either
                     P.crossings.standing = false;
                     P.carting.sourced = false;
-                    let mut s = sim::start(&P, default_content());
+                    let mut s = sim::start(&P, test_content());
                     s.st.wc.plain = plain;
                     while s.year <= s.end_year {
                         sim::run_year(&mut s).expect("money is conserved");

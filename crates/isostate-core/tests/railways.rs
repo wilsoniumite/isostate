@@ -20,7 +20,7 @@ const END: i64 = 1865;
 /// and all 8 of its towns have track in 1865, with 7 trunks and 40 district
 /// branches).
 fn params(on: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 4;
     P.end_year = Some(END);
     P.railways.enabled = on;
@@ -29,7 +29,7 @@ fn params(on: bool) -> Params {
 
 fn run(on: bool) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&params(on), default_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&params(on), test_content(), false, true).expect("money is conserved every month")
 }
 
 /// One run with the railways on, shared by the tests below.
@@ -102,7 +102,7 @@ fn a_line_opens_only_onto_track_that_is_there() {
     // year by year through the rush: every line that opened in the year runs
     // over track from end to end, its junction and any stretch it shares with
     // an older line included
-    let mut s = sim::start(&params(true), default_content());
+    let mut s = sim::start(&params(true), test_content());
     let mut opened = 0;
     while s.year <= 1850 {
         let before = s.st.projects.clone();

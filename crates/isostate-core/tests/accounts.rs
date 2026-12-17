@@ -53,7 +53,7 @@ fn header(blob: &[u8]) -> serde_json::Value {
 /// nothing of them anywhere (until 3 December 2026, the port's run).
 #[test]
 fn switched_off_no_books_are_kept() {
-    assert!(default_params().accounts.enabled);
+    assert!(test_params().accounts.enabled);
     let mut P = params(Rules::Game, 7, 0, 1752, false);
     // the gauges read the books, and are off without them
     P.gauges.enabled = false;
@@ -237,7 +237,7 @@ fn the_books_keep_up_with_the_mines_and_the_canals() {
     P.tree.stage = 1;
     isostate_core::params::test_old_island(&mut P);
     let END: i64 = {
-        let mut s = sim::start(&P, Rules::Game.content());
+        let mut s = sim::start(&P, test_content());
         let mut end = None;
         while s.year <= s.end_year && end.is_none() {
             let year = s.year;
@@ -331,7 +331,7 @@ fn the_books_follow_what_a_player_does_between_years() {
     // does: the works has books from its first year, with its owner, the land's
     // rent reaches the family in the books, and everything still balances
     let P = params(Rules::Game, 3, 6, 1772, true);
-    let mut s = sim::start(&P, Rules::Game.content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     let d = pending(&s.st, 0);
     decide(&mut s.st, &C, &s.params, 0, d[0].id, 0, &mut s.events).unwrap();
@@ -630,7 +630,7 @@ fn the_books_are_the_same_books_however_the_game_was_reached() {
     // time (`sim::run_year`) and then by the month, into May of the third
     // year and on through its end.
     let mut by_month = save::Game::new(3, 6, 0);
-    let mut by_year = sim::start(&save::params(Rules::Game, 3, 6), Rules::Game.content());
+    let mut by_year = sim::start(&save::params(Rules::Game, 3, 6), test_content());
     for _ in 0..2 * 12 + 4 {
         if by_month.month().unwrap() {
             by_month.turn();
@@ -743,7 +743,7 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
         same_month(&sent[m.index], m, &own, "loaded at a turn");
     }
     // without the books there is nothing to hand out
-    let mut s = sim::start(&params(Rules::Game, 3, 6, 1751, false), Rules::Game.content());
+    let mut s = sim::start(&params(Rules::Game, 3, 6, 1751, false), test_content());
     sim::run_month(&mut s, 0).unwrap();
     assert!(live::months_kept(&s.st, &s.content).is_empty());
 }
@@ -756,7 +756,7 @@ fn a_works_founded_at_the_years_end_is_in_that_years_books() {
     // year's books, with the year's end's capacity and cash, as they had when
     // the rows were for every works there was room for.
     let P = params(Rules::Game, 3, 6, 1760, true);
-    let mut s = sim::start(&P, Rules::Game.content());
+    let mut s = sim::start(&P, test_content());
     let mut founded = 0;
     while s.year <= s.end_year {
         for month in 0..12 {
@@ -837,7 +837,7 @@ fn the_books_do_not_change_what_a_save_is_checked_by() {
     // books only read: with them or without, a year and three months in, it is
     // the same, so a game saved before there were books is not said to have drifted
     let stand = |books: bool| {
-        let mut s = sim::start(&params(Rules::Game, 7, 6, 1752, books), Rules::Game.content());
+        let mut s = sim::start(&params(Rules::Game, 7, 6, 1752, books), test_content());
         sim::run_year(&mut s).unwrap();
         for month in 0..3 {
             sim::run_month(&mut s, month).unwrap();
@@ -1125,7 +1125,7 @@ fn the_books_repeat_and_go_into_the_run_file_and_the_live_view() {
     assert!(names.contains(&"acct_goods") && !names.contains(&"acct_works"));
 
     // the live view: each year's message carries that year's island account
-    let mut s = sim::start(&P, Rules::Game.content());
+    let mut s = sim::start(&P, test_content());
     let mut cursor = live::LiveCursor::new(&s.content);
     for year in 1750..=1752 {
         sim::run_year(&mut s).unwrap();

@@ -32,19 +32,19 @@ fn idea(C: &Content, name: &str) -> usize {
 /// January 1750 under the game's rules (island 3, six families), the
 /// switch as given, and the first active town.
 fn at_start(rungs: bool) -> (Sim, usize) {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1760);
     P.machines.rungs = rungs;
-    let s = sim::start(&P, default_content());
+    let s = sim::start(&P, test_content());
     let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
     (s, town)
 }
 
 #[test]
 fn off_the_switch_is_not_written_and_the_ceiling_is_the_ramps() {
-    let P = default_params();
+    let P = test_params();
     assert!(P.machines.enabled && !P.machines.rungs);
     let json = serde_json::to_string(&P).unwrap();
     assert!(!json.contains("rungs"), "params.json names the sleeping switch");
@@ -158,20 +158,20 @@ fn the_ceiling_never_falls_while_know_rises() {
 
 #[test]
 fn the_switch_is_refused_with_the_machines_off_and_under_the_stand_in() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.machines.enabled = false;
     P.machines.rungs = true;
     let e = P.check().unwrap_err();
     assert!(e.contains("machines.enabled"), "{e}");
-    let e = default_params().with_json_overrides(r#"{"machines": {"enabled": false, "rungs": true}}"#).unwrap_err();
+    let e = test_params().with_json_overrides(r#"{"machines": {"enabled": false, "rungs": true}}"#).unwrap_err();
     assert!(e.contains("machines.enabled"), "{e}");
-    let mut P = default_params();
+    let mut P = test_params();
     P.machines.rungs = true;
     P.longrun.standin_growth = true;
     let e = P.check().unwrap_err();
     assert!(e.contains("standin_growth"), "{e}");
     // and taken otherwise, and written while on
-    let P = default_params().with_json_overrides(r#"{"machines": {"rungs": true}}"#).unwrap();
+    let P = test_params().with_json_overrides(r#"{"machines": {"rungs": true}}"#).unwrap();
     assert!(P.machines.rungs);
     assert!(serde_json::to_string(&P).unwrap().contains("\"rungs\":true"));
 }

@@ -16,7 +16,7 @@
 use isostate_core::*;
 
 fn landfall_to(end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -42,7 +42,7 @@ fn array<'a>(blob: &'a [u8], header: &serde_json::Value, name: &str) -> Option<(
 fn the_record_says_how_each_idea_came_and_each_uses_rungs_and_quality_by_town() {
     let P = landfall_to(1790);
     assert!(P.abroad.ideas && P.tasks.enabled);
-    let res = sim::run_with(&P, default_content(), false, true).unwrap();
+    let res = sim::run_with(&P, test_content(), false, true).unwrap();
     let (st, C) = (&res.state, &res.content);
     // the way: every idea that has come has one, and none has that has not
     for t in 0..C.NT {
@@ -96,7 +96,7 @@ fn a_town_knows_a_use_the_island_has_found_at_the_islands_quality() {
     // a run just started, with two uses' finds set by hand: what the record
     // writes of each town reads the island's find, the town and the switch
     let P = landfall_to(1750);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     let C = sim.content.clone();
     let U = C.tasks.uses.len();
     let lorry = C.tasks.uses.iter().position(|u| u.name == "lorry").unwrap();

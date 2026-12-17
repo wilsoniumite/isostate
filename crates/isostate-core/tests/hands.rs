@@ -13,7 +13,7 @@ use isostate_core::*;
 
 /// The game's rules on island 3, to the end of `end_year`.
 fn params(ration: bool, n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 3;
     P.n_families = n_families;
     P.end_year = Some(end_year);
@@ -23,7 +23,7 @@ fn params(ration: bool, n_families: usize, end_year: i64) -> Params {
 
 /// The island warmed up, at the first recorded month.
 fn started(P: &Params) -> sim::Sim {
-    sim::start(P, default_content())
+    sim::start(P, test_content())
 }
 
 /// A town's hands at work on the land and in the works (not the carters, sinkers or navvies).
@@ -41,11 +41,11 @@ fn largest_town(st: &State) -> usize {
 #[test]
 fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
-    assert!(default_params().hands.ration && !HandsParams::default().ration);
-    let mut off = default_params();
+    assert!(test_params().hands.ration && !HandsParams::default().ration);
+    let mut off = test_params();
     off.hands = HandsParams::default();
     assert!(!serde_json::to_string(&off).unwrap().contains("\"hands\""));
-    assert!(serde_json::to_string(&default_params()).unwrap().contains("\"hands\":{\"ration\":true}"));
+    assert!(serde_json::to_string(&test_params()).unwrap().contains("\"hands\":{\"ration\":true}"));
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn a_town_with_no_hands_left_hires_nobody() {
     let have = who_works::hands(&on.st, &on.params, t);
     assert!(on.st.month_stats.employment[t] <= have * (1.0 + 1e-9));
     // and the next month, with the carters as the bill makes them, goes on
-    on.params.carting.max_share = default_params().carting.max_share;
+    on.params.carting.max_share = test_params().carting.max_share;
     sim::run_month(&mut on, 1).expect("the month after goes on");
 }
 
@@ -172,7 +172,7 @@ fn brambank_hires_no_more_than_it_has() {
 #[test]
 fn rationed_runs_conserve_money_and_are_deterministic() {
     let P = params(true, 6, 1755);
-    let run = || sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let run = || sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let (a, b) = (run(), run());
     let st = &a.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);

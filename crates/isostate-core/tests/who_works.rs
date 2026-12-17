@@ -12,7 +12,7 @@
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -22,7 +22,7 @@ fn params(seed: u64, end_year: i64) -> Params {
 }
 
 fn run(P: &Params) -> sim::RunResult {
-    sim::run_with(P, Rules::Game.content(), false, true).unwrap_or_else(|e| panic!("{e}"))
+    sim::run_with(P, test_content(), false, true).unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]

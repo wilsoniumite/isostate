@@ -125,7 +125,7 @@ fn every_idea_of_the_data_is_on_the_page_and_the_page_fetches_nothing() {
 #[test]
 fn a_pin_finds_its_idea_in_its_year_and_a_hold_holds_it_back() {
     let P = small(3, 1795);
-    let C = Rules::Game.content();
+    let C = test_content();
     let plain = edits::play(&P, C.clone(), &[]).unwrap();
     let t = |s: &isostate_core::sim::Sim, name: &str| s.content.tech_name.iter().position(|n| n == name).unwrap();
     let (coke, husbandry) = (t(&plain, "coke_furnace"), t(&plain, "improved_husbandry"));
@@ -161,7 +161,7 @@ fn a_pin_finds_its_idea_in_its_year_and_a_hold_holds_it_back() {
 #[test]
 fn a_pin_is_refused_for_no_such_idea_one_known_or_found_and_a_year_gone() {
     let P = small(3, 1775);
-    let C = Rules::Game.content();
+    let C = test_content();
     let refused = |list: &[Dated]| edits::play(&P, C.clone(), list).map(|_| ()).unwrap_err();
     assert!(refused(&[pin("no_such_idea", 1760, PinWhen::In)]).contains("there is no idea called"));
     assert!(refused(&[pin("smithy", 1760, PinWhen::In)]).contains("known before the region's history began"));
@@ -181,7 +181,7 @@ fn with_no_pin_the_run_is_the_run() {
     // the hooks ask after pins only when one is given: an island played with no
     // edits is the plain run's to the bit, ideas, towns and every observer series
     let P = small(4, 1790);
-    let C = Rules::Game.content();
+    let C = test_content();
     let plain = isostate_core::sim::run_with(&P, C.clone(), false, true).unwrap();
     let played = edits::play(&P, C.clone(), &[]).unwrap();
     assert!(played.st.by_hand.pins.is_empty());
@@ -226,3 +226,6 @@ fn the_command_line_is_checked_before_anything_runs() {
     let o = isostate_core::lab::parse_args(&strings(&["--out", "unused", "--pin", "no_such_idea@1888"])).unwrap();
     assert!(isostate_core::lab::plan(&o).unwrap_err().contains("no such idea"));
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

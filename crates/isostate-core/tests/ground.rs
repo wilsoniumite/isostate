@@ -149,7 +149,7 @@ fn coal_laid_beside_a_town_with_none_is_worked_and_cheapens_its_coal_and_the_ses
     let mut P = save::params(Rules::Game, 7, 6);
     isostate_core::params::test_island_land(&mut P);
     P.end_year = Some(g.sim.year - 1);
-    let run = edits::play(&P, Rules::Game.content(), &[Dated { before: (1790, 1), edit }]).unwrap();
+    let run = edits::play(&P, test_content(), &[Dated { before: (1790, 1), edit }]).unwrap();
     assert_eq!(save::check(&run), save::check(&g.sim), "the stroke and the same list played with no window give the same island");
     assert_eq!(run.st.world.coal, g.sim.st.world.coal);
 }
@@ -250,3 +250,6 @@ fn a_stroke_is_refused_in_its_own_words_and_timber_is_planted_only_where_woods_m
     on(&mut cut, 2);
     assert!(drift(&cut) < 1e-6);
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

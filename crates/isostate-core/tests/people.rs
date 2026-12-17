@@ -17,7 +17,7 @@ use isostate_core::*;
 /// written (docs/rules/shelves.md has its own tests, in tests/shelves.rs).
 /// Since 4 December 2026 the people are kept by age under it (S6).
 fn params(end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.people = PeopleParams { y_still: 1.5, shelves_go: false, ..PeopleParams::game() };
     P.end_year = Some(end_year);
     P
@@ -36,7 +36,7 @@ fn apart(st: &State, a: usize, b: usize) -> f64 {
 #[test]
 fn on_in_the_game() {
     // (until 3 December 2026 the port's rules had it off)
-    assert!(default_params().people.enabled && !PeopleParams::default().enabled);
+    assert!(test_params().people.enabled && !PeopleParams::default().enabled);
     assert_eq!(PeopleParams::game(), PeopleParams { enabled: true, shelves_go: true, far_cost: true, ..PeopleParams::default() });
 }
 
@@ -72,7 +72,7 @@ fn people_conserve_money_and_runs_are_deterministic() {
     // six families too, as the game is played; run_year checks the money stock every month
     let mut P = params(1809);
     P.n_families = 6;
-    let run = || sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let run = || sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let (a, b) = std::thread::scope(|s| {
         let h = s.spawn(run);
         (run(), h.join().unwrap())
@@ -121,13 +121,13 @@ fn people_conserve_money_and_runs_are_deterministic() {
 #[test]
 fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
     // the same seed to 1765, three ways, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-    let mut off = isostate_core::params::every_rule_off(&default_params());
+    let mut off = isostate_core::params::every_rule_off(&test_params());
     off.end_year = Some(1765);
     let mut off_other_numbers = off.clone();
     off_other_numbers.people.y_still = 2.0;
     off_other_numbers.people.found_saving = 0.001;
     let on = Params { people: params(1765).people, ..off.clone() };
-    let run = |P: &Params| sim::run_with(P, default_content(), false, true).unwrap();
+    let run = |P: &Params| sim::run_with(P, test_content(), false, true).unwrap();
     let (a, b, c) = std::thread::scope(|s| {
         let (hb, hc) = (s.spawn(|| run(&off_other_numbers)), s.spawn(|| run(&on)));
         (run(&off), hb.join().unwrap(), hc.join().unwrap())
@@ -168,7 +168,7 @@ fn a_district_that_changes_market_does_not_set_off_the_wage() {
     let mut P = isostate_core::params::every_rule_off(&params(1765));
     P.people = params(1765).people;
     P.seed = 4;
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     let (mut cells_at_founding, mut grew) = (vec![0usize; sim.st.T_max], false);
     while sim.year <= sim.end_year {
@@ -216,7 +216,7 @@ fn a_town_with_a_tiny_market_area_does_not_run_away() {
     const PLANTED: [i64; 6] = [1770, 1775, 1780, 1785, 1790, 1795];
     // played with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
     let P = Params { people: params(1840).people, ..isostate_core::params::every_rule_off(&params(1840)) };
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     // (town, year planted, cells and people a year ago)
     let mut planted: Vec<(usize, i64, usize, f64)> = Vec::new();
@@ -293,7 +293,7 @@ fn a_town_with_a_tiny_market_area_does_not_run_away() {
 /// district brings (`prices::anchor_follows`), neither happens.
 #[test]
 fn in_company_no_wage_runs_away_or_flips() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 4;
     P.n_families = 6;
     P.end_year = Some(1800);
@@ -304,7 +304,7 @@ fn in_company_no_wage_runs_away_or_flips() {
     // few young town-months for the case
     P.crossings.standing = false;
     P.carting.sourced = false;
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     let T = sim.st.T_max;
     let (mut flips, mut months) = (0usize, 0usize);

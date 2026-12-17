@@ -14,7 +14,7 @@ use isostate_core::*;
 /// The port with kept town ground and the life cycle for works switched on:
 /// the two are played together, and the first builds on the second.
 fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = n_families;
     P.end_year = Some(end_year);
@@ -53,15 +53,15 @@ fn arrays(blob: &[u8]) -> Vec<(String, Vec<u64>)> {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().towns.enabled, "the game's towns keep their ground");
+    assert!(test_params().towns.enabled, "the game's towns keep their ground");
     // the numbers are the same either way, so --set towns.enabled=true measures the game's
     assert_eq!(TownsParams { enabled: false, ..TownsParams::game() }, TownsParams::default());
     // a run with it off never fills the state's tables, and its files have no new layer
-    let mut P = default_params();
+    let mut P = test_params();
     P.towns = TownsParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     let st = &r.state;
     assert!(!towns::kept(st));
     assert!(st.town_built.is_empty() && st.town_room.is_empty() && st.town_ground.is_empty());
@@ -76,7 +76,7 @@ fn on_in_the_game_and_nothing_kept_when_off() {
 
 #[test]
 fn the_sums_of_kept_ground() {
-    let C = default_content();
+    let C = test_content();
     let on = params(7, 0, 1750);
     let tp = &on.towns;
     let y0 = C.start_year;
@@ -117,7 +117,7 @@ fn the_sums_of_kept_ground() {
 #[test]
 fn a_town_cell_pays_at_least_the_ploughs_rent() {
     let P = params(7, 0, 1750);
-    let C = default_content();
+    let C = test_content();
     let s = sim::start(&P, C.clone());
     let st = &s.st;
     let i = (0..st.T_max).find(|&i| st.town_active[i] && st.town_ground[i].len() >= 3).expect("a town");
@@ -171,7 +171,7 @@ fn a_town_cell_pays_at_least_the_ploughs_rent() {
 #[test]
 fn a_town_with_nowhere_to_grow_crowds_the_ground_it_has() {
     let P = params(7, 0, 1750);
-    let C = default_content();
+    let C = test_content();
     let mut s = sim::start(&P, C.clone());
     let st = &mut s.st;
     let i = (0..st.T_max).find(|&i| st.town_active[i]).expect("a town");
@@ -251,7 +251,7 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
     // `carting.sourced` on, the towns grow from 87 cells to 114, and 2 cells leave town
     // ground for 29 that join, over the one in twenty the case allows
     P.carting.sourced = false;
-    let C = default_content();
+    let C = test_content();
     let mut s = sim::start(&P, C.clone());
     let y0 = C.start_year;
     // 1750 opens on old ground: the first towns' cells are dated before the start, the centre oldest
@@ -323,7 +323,7 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
     assert!(left * 20 <= joined, "{left} cells left town ground while {joined} joined: ground is kept");
     assert!(detached * 10 <= joined, "{detached} of {joined} new cells did not touch their town");
     // the port's towns stand on about as many cells in 1800 as in 1750
-    let port = sim::run_with(&without(7, 0, 1800), default_content(), false, true).expect("money is conserved");
+    let port = sim::run_with(&without(7, 0, 1800), test_content(), false, true).expect("money is conserved");
     assert!(end as f64 > 1.5 * town_cells(&port.state) as f64, "{end} cells against the port's {}", town_cells(&port.state));
     // and works stand on town ground with people beside them
     let st = &s.st;
@@ -340,7 +340,7 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
 #[test]
 fn a_long_deep_decline_gives_ground_up_one_cell_a_year() {
     let P = params(7, 0, 1750);
-    let C = default_content();
+    let C = test_content();
     let mut s = sim::start(&P, C.clone());
     let st = &mut s.st;
     let i = (0..st.T_max).find(|&i| st.town_active[i]).expect("a town");
@@ -385,7 +385,7 @@ fn a_long_deep_decline_gives_ground_up_one_cell_a_year() {
 fn a_new_town_is_reckoned_at_its_donors_wage() {
     // seed 7 founds its seventh town within a few years of 1750
     let found = |P: &Params| -> (State, usize, i64) {
-        let mut s = sim::start(P, default_content());
+        let mut s = sim::start(P, test_content());
         while s.year <= s.end_year {
             sim::run_year(&mut s).expect("money is conserved");
             let year = s.year - 1;
@@ -419,7 +419,7 @@ fn town_people_follow_the_years_mean_of_hands() {
     // under the game's rules since 20 November 2026 (docs/rules/towns.md)
     let mut P = params(3, 0, 1751);
     P.towns.mean_hands = true;
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let T = s.st.T_max;
     let mut sum = vec![0.0; T];
     for month in 0..12 {
@@ -444,7 +444,7 @@ fn town_people_follow_the_years_mean_of_hands() {
 #[test]
 fn the_record_and_the_live_view_carry_the_three_layers() {
     let P = params(3, 6, 1756);
-    let C = default_content();
+    let C = test_content();
     let mut s = sim::start(&P, C.clone());
     let stat = live_static(&s.st, &C);
     assert_eq!(stat.layers.len(), 12);
@@ -552,8 +552,8 @@ fn a_record_of_a_thousand_years_packs_every_year_it_plays() {
 fn kept_ground_conserves_money_and_is_deterministic() {
     // six families for forty years; run_with checks the money stock every month
     let P = params(3, 6, 1789);
-    let a = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-    let b = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let a = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
+    let b = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &a.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
@@ -567,5 +567,5 @@ fn kept_ground_conserves_money_and_is_deterministic() {
     // and alone, without the life cycle for works or families, a little longer
     let mut P = params(5, 0, 1809);
     P.works = WorksParams::default();
-    sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
 }

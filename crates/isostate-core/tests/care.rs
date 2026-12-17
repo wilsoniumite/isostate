@@ -26,7 +26,7 @@ const TO: i64 = 1935;
 /// many hands it takes and what share of its price they are paid are one
 /// island's history (docs/rules/README.md, "Where a test is played").
 fn params(care_on: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     isostate_core::params::test_island_land(&mut P);
     P.seed = 7;
     P.n_families = 6;
@@ -41,12 +41,12 @@ fn params(care_on: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, test_content()).expect("the game's tree lays")
 }
 
 fn run(P: &Params) -> sim::RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(P, Rules::Game.content(), false, true).expect("money is conserved every month")
+    sim::run_with(P, test_content(), false, true).expect("money is conserved every month")
 }
 
 /// On under the game's rules, and left out of the file when off (until 3
@@ -58,12 +58,12 @@ fn run(P: &Params) -> sim::RunResult {
 /// learning nothing by doing, found from 1908.
 #[test]
 fn care_stands_behind_its_switch() {
-    let mut port = default_params();
+    let mut port = test_params();
     port.care = CareParams::default();
     assert!(!port.care.enabled);
-    assert!(default_params().care.enabled, "care is on under the game's rules");
+    assert!(test_params().care.enabled, "care is on under the game's rules");
     assert!(!serde_json::to_string(&port).unwrap().contains("\"care\""), "with it off the file says nothing of care");
-    assert!(!care::present(&default_content()), "the port's content has no care");
+    assert!(!care::present(&test_content()), "the port's content has no care");
 
     let P = params(true);
     let C = content(&P);

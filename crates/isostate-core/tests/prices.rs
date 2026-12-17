@@ -6,10 +6,10 @@
 use isostate_core::econ::{money_total, step_month};
 use isostate_core::prices::{self, PriceParams};
 use isostate_core::sim::{self, RunResult, Sim};
-use isostate_core::{Params, default_content, default_params};
+use isostate_core::{Params, test_content, test_params};
 
 fn params(seed: u64, end_year: i64, prices: PriceParams) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
     P.prices = prices;
@@ -18,11 +18,11 @@ fn params(seed: u64, end_year: i64, prices: PriceParams) -> Params {
 
 fn run(P: &Params) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(P, default_content(), false, true).expect("money conserved")
+    sim::run_with(P, test_content(), false, true).expect("money conserved")
 }
 
 fn run_to(P: &Params, year: i64) -> Sim {
-    let mut s = sim::start(P, default_content());
+    let mut s = sim::start(P, test_content());
     while s.year <= year {
         sim::run_year(&mut s).expect("money conserved");
     }
@@ -206,7 +206,7 @@ fn a_town_founded_in_a_run_starts_from_another_towns_anchors() {
     // port's rules until 3 December 2026): the towns founded here go by the founding
     // rule that reads `prices::found_town`
     let P = { let mut P = isostate_core::params::every_rule_off(&params(3, 1770, PriceParams::game())); P.prices = PriceParams::game(); P };
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let G = s.st.price.cols;
     loop {
         assert!(s.year <= 1765, "no town was founded by 1765 on this seed");
@@ -367,7 +367,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
 /// the game's.
 #[test]
 fn the_brake_moves_with_the_two_numbers_it_leans_on() {
-    let game = isostate_core::default_params();
+    let game = isostate_core::test_params();
     // the game's brake is full on well above both
     assert!((prices::brake_floor(&game) - 1.0 / 0.3).abs() < 1e-12, "the floor is 1 / trade_cap at the game's numbers");
     assert!(game.prices.glut_stop_months > prices::brake_floor(&game));
@@ -392,7 +392,7 @@ fn the_brake_moves_with_the_two_numbers_it_leans_on() {
     assert!(moved.prices.glut_stop_months > prices::brake_floor(&moved));
     // with the brake off, or the merchants' prices off, there is nothing to hold
     game.with_json_overrides(r#"{"trade_cap": 0.125, "prices": {"glut_months": 0}}"#).expect("no brake");
-    let mut off = default_params();
+    let mut off = test_params();
     off.prices = PriceParams::default();
     off.with_json_overrides(r#"{"trade_cap": 0.125}"#).expect("with the merchants' prices off there is no brake");
     // a file says which file it was

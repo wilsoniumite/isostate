@@ -13,7 +13,7 @@ use isostate_core::longrun::{self, LongrunParams, STANDIN_CAP, WAGE_HI, WAGE_LO}
 use isostate_core::*;
 
 fn params(seed: u64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 0;
     P.longrun = LongrunParams { enabled: true, ..LongrunParams::game() };
@@ -23,7 +23,7 @@ fn params(seed: u64) -> Params {
 
 /// `years` recorded years of island `seed` under `P`, a year at a time.
 fn play(P: &Params, years: i64) -> sim::Sim {
-    let mut sim = sim::start(P, default_content());
+    let mut sim = sim::start(P, test_content());
     for _ in 0..years {
         sim::run_year(&mut sim).expect("money is conserved every month");
     }
@@ -33,8 +33,8 @@ fn play(P: &Params, years: i64) -> sim::Sim {
 #[test]
 fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
-    let game = default_params();
-    let mut port = default_params();
+    let game = test_params();
+    let mut port = test_params();
     port.longrun = LongrunParams::default();
     assert!(!port.longrun.enabled && game.longrun.enabled);
     assert!(!port.longrun.standin_growth && !game.longrun.standin_growth);
@@ -47,9 +47,9 @@ fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
 
 #[test]
 fn off_the_bounds_and_the_freight_are_the_older_constants() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.longrun = LongrunParams::default();
-    let C = default_content();
+    let C = test_content();
     let mut st = State::default();
     // whatever the state holds, an island with the switch off reads the constants
     st.longrun.anchor = 3.0;
@@ -68,9 +68,9 @@ fn off_the_bounds_and_the_freight_are_the_older_constants() {
 
 #[test]
 fn on_the_bounds_ride_on_the_anchor_and_the_wage_scale() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.longrun = LongrunParams { enabled: true, freight_from: 1750, ..LongrunParams::default() };
-    let C = default_content();
+    let C = test_content();
     let mut st = State::default();
     // before the warm-up ends nothing has moved
     assert_eq!(longrun::ceiling(&st, &P, &C, 0), P.price_ceiling * C.base_price[0]);
@@ -106,7 +106,7 @@ fn on_the_bounds_ride_on_the_anchor_and_the_wage_scale() {
 #[test]
 fn the_chain_is_the_observers_and_the_anchor_its_mean_of_five_years() {
     let P = params(3);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     let mut levels = vec![1.0];
     for _ in 0..12 {
         sim::run_year(&mut sim).expect("money is conserved every month");
@@ -130,7 +130,7 @@ fn the_chain_is_the_observers_and_the_anchor_its_mean_of_five_years() {
 fn the_freight_waits_for_its_year() {
     let mut P = params(5);
     P.longrun.freight_from = 1755;
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     for _ in 0..5 {
         assert_eq!(longrun::freight(&sim.st, &P).to_bits(), P.freight.to_bits(), "{}", sim.year);
         sim::run_year(&mut sim).expect("money is conserved every month");
@@ -151,7 +151,7 @@ fn the_freight_waits_for_its_year() {
 
 /// A run's facts, gathered as the sweep gathers them.
 fn facts_of(P: &Params) -> facts::Facts {
-    let mut s = sim::start(P, default_content());
+    let mut s = sim::start(P, test_content());
     let mut g = facts::Gathered::default();
     while s.year <= s.end_year {
         facts::run_year_noting(&mut s, &mut g).expect("money is conserved every month");

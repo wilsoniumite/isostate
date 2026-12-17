@@ -14,9 +14,9 @@ use isostate_core::*;
 #[test]
 fn on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
-    assert!(default_params().people.shelves_go);
+    assert!(test_params().people.shelves_go);
     // with the people's rule off, params.json does not mention it
-    let mut off = default_params();
+    let mut off = test_params();
     off.people = Default::default();
     let j = serde_json::to_string(&off).unwrap();
     assert!(!j.contains("shelves_go"), "the parameters name the switch");
@@ -25,11 +25,11 @@ fn on_in_the_game_and_unwritten_when_off() {
 /// An island of the game's in 1760 on island 3, its market areas as they stand
 /// in both `prev_catch` and `catch`, so that a test can redraw them by hand.
 fn island() -> (State, Content, Params) {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1760);
-    let r = sim::run_with(&P, default_content(), false, true).expect("the run finishes");
+    let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes");
     let mut st = r.state;
     st.prev_catch = st.catch.clone();
     assert!(st.town_new.iter().all(|&v| !v), "no town is new");
@@ -330,7 +330,7 @@ fn a_district_that_goes_and_comes_back() {
 fn no_hungry_january_after_a_town_takes_a_district() {
     let run = |shelves: bool| {
         // the people's rule with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-        let mut P = isostate_core::params::every_rule_off(&default_params());
+        let mut P = isostate_core::params::every_rule_off(&test_params());
         P.people = isostate_core::peopling::PeopleParams::game();
         P.seed = 16;
         P.n_families = 6;
@@ -346,7 +346,7 @@ fn no_hungry_january_after_a_town_takes_a_district() {
         // switched off after this case was written (docs/rules/towns.md, 20 November 2026)
         P.towns.mean_hands = true;
         P.people.shelves_go = shelves;
-        let mut s = sim::start(&P, default_content());
+        let mut s = sim::start(&P, test_content());
         let T = s.st.T_max;
         // (year, town, the worst of January to March) for every town that went short after taking a district
         let mut short = Vec::new();

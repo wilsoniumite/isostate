@@ -15,7 +15,7 @@ use isostate_core::ages;
 use isostate_core::*;
 
 fn params(medicine: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1770);
@@ -25,7 +25,7 @@ fn params(medicine: bool) -> Params {
 
 /// Island 7 played to the start of 1760.
 fn island() -> sim::Sim {
-    let mut sim = sim::start(&params(true), default_content());
+    let mut sim = sim::start(&params(true), test_content());
     while sim.year < 1760 {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{}: {e}", sim.year));
     }
@@ -41,8 +41,8 @@ fn cures(C: &Content) -> Vec<usize> {
 fn the_ideas_are_laid_only_while_the_people_are_kept_by_age() {
     let mut people_off = params(true);
     people_off.people.enabled = false;
-    let off = tree::content(&people_off, default_content()).unwrap();
-    let on = tree::content(&params(true), default_content()).unwrap();
+    let off = tree::content(&people_off, test_content()).unwrap();
+    let on = tree::content(&params(true), test_content()).unwrap();
     assert!(cures(&off).is_empty(), "the content without the game's people holds an idea of medicine");
     let names: Vec<&str> = cures(&on).iter().map(|&t| on.tech_name[t].as_str()).collect();
     assert_eq!(names, ["germ_theory", "antibiotics", "modern_medicine"]);
@@ -75,7 +75,7 @@ fn at_full_food_the_ideas_step_life_near_the_chain_of_tables() {
     // ideas whole lives near the k-th table's life; PROFILE's one shape within
     // each broad group keeps each a year or two under (the gaps are printed).
     let P = params(true);
-    let C = tree::content(&P, default_content()).unwrap();
+    let C = tree::content(&P, test_content()).unwrap();
     let ap = P.ages.clone();
     let full = P.people.y_still * P.ages.food_full;
     let chain = [49.0, 60.25, 68.47, 81.27];

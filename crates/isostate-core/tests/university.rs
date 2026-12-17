@@ -17,7 +17,7 @@ use isostate_core::purse::Book;
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -34,7 +34,7 @@ fn the_book_founds_a_university_in_the_seat_and_its_students_come() {
     // January 1906; from then students, staff and rooms, paid for; the treasury
     // still within one and three months; the books balance; money is checked
     // every month (`run_with`)
-    let r = sim::run_with(&params(5, 1910), Rules::Game.content(), false, true).unwrap_or_else(|e| panic!("{e}"));
+    let r = sim::run_with(&params(5, 1910), test_content(), false, true).unwrap_or_else(|e| panic!("{e}"));
     let st = &r.state;
     let u = &st.purse.uni;
     let seat = u.seat.expect("a seat");
@@ -72,7 +72,7 @@ fn a_university_is_founded_and_closed_by_hand() {
     // book founds the seat's in 1905, and the hand closes its own at the turn of
     // 1907, after which its town has no students
     let P = params(5, 1908);
-    let mut sim = sim::start(&P, Rules::Game.content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     while sim.year < 1903 {
         sim::run_year(&mut sim).unwrap();
@@ -103,7 +103,7 @@ fn a_university_is_founded_and_closed_by_hand() {
 fn with_the_university_off_the_purse_has_its_seat_and_nothing_more() {
     let mut P = params(5, 1906);
     P.state.university = false;
-    let r = sim::run_with(&P, Rules::Game.content(), false, true).unwrap_or_else(|e| panic!("{e}"));
+    let r = sim::run_with(&P, test_content(), false, true).unwrap_or_else(|e| panic!("{e}"));
     let u = &r.state.purse.uni;
     assert!(u.seat.is_some());
     assert!(u.unis.is_empty() && u.years.is_empty() && u.students.is_empty());

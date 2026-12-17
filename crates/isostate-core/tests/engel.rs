@@ -12,7 +12,7 @@ use isostate_core::engel::{self, EngelParams, RICH_SHARES};
 use isostate_core::mat::Mat;
 use isostate_core::observer::annual;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Content, Params, default_content, default_params};
+use isostate_core::{Content, Params, test_content, test_params};
 
 const STRENGTHS: [f64; 6] = [0.5, 1.0, 2.0, 3.0, 8.0, 60.0];
 
@@ -28,8 +28,8 @@ fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
     let off = isostate_core::sweep::set_field(&on, "engel.preview_meals", &serde_json::json!(false)).unwrap();
     assert!(!off.engel.preview_meals);
     assert!(serde_json::to_value(&off).unwrap()["engel"].get("preview_meals").is_none());
-    let old = sim::start(&off, default_content());
-    let mut s = sim::start(&on, default_content());
+    let old = sim::start(&off, test_content());
+    let mut s = sim::start(&on, test_content());
     assert!(old.st.engel.meals.pantry.is_empty());
     // Both markets have already spent the 1740s feeding their people.
     // Their orders, the first workshops and their closing stocks differ.
@@ -51,7 +51,7 @@ fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
 
 #[test]
 fn preview_meals_do_not_redistribute_the_same_drink_order_twice() {
-    let mut p = default_params();
+    let mut p = test_params();
     p.engel.preview_meals = true;
     p.wants.enabled = true;
     p.wants.ends = false;
@@ -91,7 +91,7 @@ fn bits(v: &[f64]) -> Vec<u64> {
 
 #[test]
 fn the_budget_is_spent_exactly_at_every_income() {
-    let C = default_content();
+    let C = test_content();
     for price in price_lists(&C) {
         let (share, unit) = service_mix(&price, &C.props, 0.25);
         let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
@@ -125,7 +125,7 @@ fn odd_curves_and_lopsided_sets_still_spend_the_budget() {
         content_from_str(&format!("{}{line}\n{}", &DEFAULT_CONTENT_TOML[..at], &DEFAULT_CONTENT_TOML[at..])).unwrap()
     };
     let contents = [
-        default_content(),
+        test_content(),
         with("shares_rich = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]"),
         with("shares_rich = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]"),
     ];
@@ -162,7 +162,7 @@ fn odd_curves_and_lopsided_sets_still_spend_the_budget() {
 
 #[test]
 fn up_to_the_reference_income_it_is_the_ports_rule() {
-    let C = default_content();
+    let C = test_content();
     for price in price_lists(&C) {
         let (_, unit) = service_mix(&price, &C.props, 0.25);
         let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
@@ -187,7 +187,7 @@ fn up_to_the_reference_income_it_is_the_ports_rule() {
 
 #[test]
 fn each_further_shilling_is_split_between_the_two_sets() {
-    let C = default_content();
+    let C = test_content();
     let (_, unit) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
     let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
     for k in STRENGTHS {
@@ -227,7 +227,7 @@ fn each_further_shilling_is_split_between_the_two_sets() {
 
 #[test]
 fn the_curve_has_no_step() {
-    let C = default_content();
+    let C = test_content();
     let (_, unit) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
     let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
     for k in STRENGTHS {
@@ -249,7 +249,7 @@ fn the_curve_has_no_step() {
 
 #[test]
 fn demand_falls_as_its_own_price_rises() {
-    let C = default_content();
+    let C = test_content();
     let (_, unit0) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
     let sub0: f64 = (0..C.S).map(|s| C.subsistence[s] * unit0[(0, s)]).sum();
     for k in STRENGTHS {
@@ -276,7 +276,7 @@ fn demand_falls_as_its_own_price_rises() {
 #[test]
 fn content_can_say_the_richer_set() {
     // the port's content has none, so it gets the mechanism's own, by name
-    let C = default_content();
+    let C = test_content();
     assert_eq!(C.service_name, RICH_SHARES.iter().map(|(n, _)| n.to_string()).collect::<Vec<_>>());
     assert_eq!(C.shares_rich, RICH_SHARES.iter().map(|&(_, v)| v).collect::<Vec<_>>());
     assert!((C.shares_rich.iter().sum::<f64>() - C.shares.iter().sum::<f64>()).abs() < 1e-12);
@@ -314,7 +314,7 @@ fn content_can_say_the_richer_set() {
     assert!(with("shares_lean = [0.1, 0.1, 0.2, 0.2, -0.1, 0.5]").is_err());
     // the game's (laid by the production tree, as a run lays it): 0.06 of a further shilling
     // from shelter and 0.14 from clothing, to comfort, and every other need as it was
-    let G = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
+    let G = isostate_core::tree::content(&test_params(), isostate_core::test_content()).unwrap();
     let need = |name: &str| G.service_name.iter().position(|n| n == name).unwrap();
     assert!((G.shares_rich[need("shelter")] - G.shares_lean[need("shelter")] - 0.06).abs() < 1e-12);
     assert!((G.shares_rich[need("clothing")] - G.shares_lean[need("clothing")] - 0.14).abs() < 1e-12);
@@ -326,7 +326,7 @@ fn content_can_say_the_richer_set() {
 
 #[test]
 fn the_lean_moves_the_richer_set_a_step_a_year_from_1901_to_1970() {
-    let C = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
+    let C = isostate_core::tree::content(&test_params(), isostate_core::test_content()).unwrap();
     assert_ne!(C.shares_lean, C.shares_rich);
     let on = EngelParams { lean: true, ..EngelParams::game() };
     // nothing up to and including 1900, nor ever with the switch off
@@ -362,18 +362,18 @@ fn run_to(P: &Params, end_year: i64) -> RunResult {
     let mut P = P.clone();
     P.end_year = Some(end_year);
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&P, default_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&P, test_content(), false, true).expect("money is conserved every month")
 }
 
 /// The game's rules with the curve off (until 3 December 2026, the port's rules).
 fn off_params() -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.engel = EngelParams::default();
     P
 }
 
 fn engel_params(seed: u64, strength: f64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.engel = curve(strength);
     P
@@ -382,16 +382,16 @@ fn engel_params(seed: u64, strength: f64) -> Params {
 #[test]
 fn the_games_rules_have_the_curve() {
     // (until 3 December 2026 the port's rules had it off)
-    assert!(default_params().engel.enabled);
+    assert!(test_params().engel.enabled);
     let port = serde_json::to_value(off_params()).unwrap();
     assert!(port.get("engel").is_none(), "with it off params.json says nothing of the curve");
-    assert_eq!(serde_json::to_value(default_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
+    assert_eq!(serde_json::to_value(test_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
     // switching it on by name, as the sweep does, gives the game's curve
     let set = off_params().with_json_overrides(r#"{"engel": {"enabled": true}}"#).unwrap();
     assert_eq!(set.engel, EngelParams::game());
-    // and the game's rules lean after 1900 as well (default_params sets it, a stage of the run to 2050)
+    // and the game's rules lean after 1900 as well (test_params sets it, a stage of the run to 2050)
     assert!(!off_params().engel.lean && !EngelParams::game().lean);
-    assert_eq!(default_params().engel, EngelParams { lean: true, ..EngelParams::game() });
+    assert_eq!(test_params().engel, EngelParams { lean: true, ..EngelParams::game() });
 }
 
 #[test]
@@ -413,7 +413,7 @@ fn the_sweep_switches_it_on_by_name_and_gives_its_facts() {
     assert!((fact("real_wage_chained_1756_vs_1750") / fact("real_wage_1756_vs_1750") - 1.0).abs() < 0.1);
     assert!(fact("real_income_1750") > 1.0 && fact("real_income_1750") < 3.0);
     // the needs of the content the run is played on, the tree's laid
-    let needs = isostate_core::tree::content(&default_params(), default_content()).unwrap().service_name;
+    let needs = isostate_core::tree::content(&test_params(), test_content()).unwrap().service_name;
     assert!((needs.iter().map(|n| fact(&format!("budget_{n}_1756"))).sum::<f64>() - 1.0).abs() < 1e-9);
     // land, mines and works are all of the work there is
     assert!((fact("farm_share_1756") + fact("mine_share_1756") + fact("industry_share_1756") - 1.0).abs() < 1e-9);
@@ -439,7 +439,7 @@ fn the_curve_conserves_money_and_runs_are_deterministic() {
     // the curve's series are there, found by name wherever they stand (another
     // mechanism switched on beside it may add its own before or after them),
     // the port's are all still there, and every month has a number
-    let port = sim::start(&{ let mut P = off_params(); P.end_year = Some(1750); P }, default_content());
+    let port = sim::start(&{ let mut P = off_params(); P.end_year = Some(1750); P }, test_content());
     let names = &a.state.series.names;
     for name in &port.st.series.names {
         assert!(names.contains(name), "the port's series {name} is gone");
@@ -491,7 +491,7 @@ fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
     let mut P = engel_params(3, EngelParams::game().strength);
     let years = 6;
     P.end_year = Some(1750 + years as i64 - 1);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     let G = sim.content.G;
     let (mut base_p, mut base_q) = (sim.st.cpi_base_prices.clone(), sim.st.cpi_basket.clone());
     let wage_base = sim.st.wage_base;

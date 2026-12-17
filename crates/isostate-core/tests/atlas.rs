@@ -141,8 +141,8 @@ fn the_command_line_is_checked_before_anything_runs() {
 fn every_kind_of_works_stands_right_of_the_land() {
     // the drawing is laid out from the data: the land on the left, the needs on the
     // right, and a kind of works to the right of every material it uses
-    let P = Rules::Game.params();
-    let C = isostate_core::tree::content(&P, Rules::Game.content()).unwrap();
+    let P = test_params();
+    let C = isostate_core::tree::content(&P, test_content()).unwrap();
     let L = atlas::layout(&C, &BTreeSet::new());
     let col = |i: usize| L.nodes[i].col;
     let last = L.cols - 1;
@@ -161,3 +161,6 @@ fn every_kind_of_works_stands_right_of_the_land() {
         assert!(col(L.works_node[m]) > 0 && col(L.works_node[m]) < last);
     }
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

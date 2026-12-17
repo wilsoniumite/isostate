@@ -149,7 +149,7 @@ fn without_the_books_the_making_is_refused_in_a_sentence() {
     let mut P = g.sim.params.clone();
     P.accounts.enabled = false;
     P.gauges.enabled = false;
-    g.sim = isostate_core::sim::start(&P, Rules::Game.content());
+    g.sim = isostate_core::sim::start(&P, test_content());
     while g.sim.year < 1752 {
         if g.month().expect("a month is played") {
             g.turn();
@@ -208,3 +208,6 @@ fn one_firm_can_send_two_goods_and_a_section_can_supply_itself() {
     assert_eq!(m.said.matches('.').count(), 3);
     assert!(m.said.split('.').all(|line| line.split_whitespace().count() <= 18));
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

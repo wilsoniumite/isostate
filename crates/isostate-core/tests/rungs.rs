@@ -25,7 +25,7 @@ const RUNG_IDEAS: [&str; 31] = [
 
 /// The game's rules with `tree.causes` and `tasks.rungs` as given.
 fn params(causes: bool, rungs: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.causes = causes;
     P.tasks.rungs = rungs;
     P
@@ -45,18 +45,18 @@ fn at_start(causes: bool, rungs: bool) -> Sim {
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1760);
-    sim::start(&P, default_content())
+    sim::start(&P, test_content())
 }
 
 #[test]
 fn off_the_switch_is_not_written_and_its_ideas_are_not_laid() {
-    let P = default_params();
+    let P = test_params();
     assert!(P.tasks.enabled && !P.tasks.rungs);
     let json = serde_json::to_string(&P.tasks).unwrap();
     assert!(!json.contains("rungs"), "params.json names the sleeping switch");
     // causes alone lays what stage 1 laid: none of the rungs' ideas, no parents, no ladder
     for causes in [false, true] {
-        let C = tree::content(&params(causes, false), default_content()).unwrap();
+        let C = tree::content(&params(causes, false), test_content()).unwrap();
         assert!(!C.rungs);
         for n in RUNG_IDEAS {
             assert!(!C.tech_name.iter().any(|x| x == n), "{n} is laid with the switch off (causes {causes})");
@@ -72,8 +72,8 @@ fn off_the_switch_is_not_written_and_its_ideas_are_not_laid() {
 
 #[test]
 fn on_the_rungs_are_laid_with_their_parents_and_every_use_has_its_ladder() {
-    let off = tree::content(&params(true, false), default_content()).unwrap();
-    let C = tree::content(&params(true, true), default_content()).unwrap();
+    let off = tree::content(&params(true, false), test_content()).unwrap();
+    let C = tree::content(&params(true, true), test_content()).unwrap();
     assert!(C.rungs && C.causes);
     // the ideas of causes as they were, and the rungs' after them
     assert_eq!(&C.tech_name[..off.NT], &off.tech_name[..]);
@@ -110,7 +110,7 @@ fn on_the_rungs_are_laid_with_their_parents_and_every_use_has_its_ladder() {
 fn a_rung_the_content_lacks_is_left_out() {
     let mut P = params(true, true);
     P.tree.leave_out = vec!["pneumatic_tyre".to_string()];
-    let C = tree::content(&P, default_content()).unwrap();
+    let C = tree::content(&P, test_content()).unwrap();
     assert!(!C.tech_name.iter().any(|n| n == "pneumatic_tyre" || n == "tractor_tyres"));
     let ceilings = |name: &str| C.tasks.uses[use_of(&C, name)].rungs.iter().map(|r| r.ceiling).collect::<Vec<_>>();
     assert_eq!(ceilings("lorry"), [1.5, 6.3, 8.3, 12.3, 19.0]);
@@ -200,7 +200,7 @@ fn a_towns_quality_climbs_its_ladder_with_its_know() {
 /// While know rises, rung by rung in any order, no use's quality ever falls.
 #[test]
 fn quality_never_falls_while_know_rises() {
-    let C = tree::content(&params(true, true), default_content()).unwrap();
+    let C = tree::content(&params(true, true), test_content()).unwrap();
     let steps: Vec<f64> = (0..=10).map(|i| i as f64 / 10.0).collect();
     for us in &C.tasks.uses {
         let n = us.rungs.len();
@@ -229,10 +229,10 @@ fn the_switch_is_refused_without_the_rule_or_causes_and_with_the_freeze() {
     let mut P = params(true, true);
     P.tasks.freeze_from = Some(1960);
     refused(P, "freeze_from");
-    let e = default_params().with_json_overrides(r#"{"tasks": {"rungs": true}}"#).unwrap_err();
+    let e = test_params().with_json_overrides(r#"{"tasks": {"rungs": true}}"#).unwrap_err();
     assert!(e.contains("tree.causes"), "{e}");
     // and taken otherwise, and written while on
-    let P = default_params().with_json_overrides(r#"{"tree": {"causes": true}, "tasks": {"rungs": true}}"#).unwrap();
+    let P = test_params().with_json_overrides(r#"{"tree": {"causes": true}, "tasks": {"rungs": true}}"#).unwrap();
     assert!(P.tasks.rungs);
     assert!(serde_json::to_string(&P.tasks).unwrap().contains("\"rungs\":true"));
     // fixed as the run begins: its ideas are laid on the content then

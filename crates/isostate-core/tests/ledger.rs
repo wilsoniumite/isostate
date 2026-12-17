@@ -7,7 +7,7 @@
 //! being built and their machines' plant; railways, canals and the
 //! university's rooms).
 //!
-//! Played under `default_params()` with six families, as the game's golden test
+//! Played under `test_params()` with six families, as the game's golden test
 //! is. The test leans on no island's history: whatever buyers a month has,
 //! they must add up. Which kinds were there is printed, not asserted (with
 //! `--nocapture`), since that is the island's history.
@@ -78,7 +78,7 @@ const ROOMS: Kind = (Buyer::University, Trade::Plant);
 #[test]
 fn a_short_plant_line_has_the_same_receipts_and_payments_as_a_full_one() {
     use isostate_core::ledger::{Fold, Line};
-    let C = default_content();
+    let C = test_content();
     let kind = (Buyer::WorksOrders, Trade::Plant);
     let goods = [1, 3, C.G - 1];
     let mut price = Mat::filled(2, C.G, 1.0);
@@ -223,13 +223,13 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
 }
 
 fn check(start: &str) {
-    let mut P = default_params();
+    let mut P = test_params();
     landfall::set_start(&mut P, start).expect("the start is one of the two");
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(*YEARS.last().unwrap());
     assert!(P.accounts.enabled, "the books are kept under the game's rules");
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     for &year in &YEARS {
         while sim.year < year {
             sim::run_year(&mut sim).expect("money is conserved");

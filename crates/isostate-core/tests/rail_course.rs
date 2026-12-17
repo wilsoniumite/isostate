@@ -17,7 +17,7 @@ use isostate_core::courses::{self, CourseBook};
 use isostate_core::*;
 
 fn params(on: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1850);
@@ -36,10 +36,10 @@ fn params(on: bool) -> Params {
 
 #[test]
 fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
-    assert!(default_params().ways.rail_course, "on in the game since roads stage 5c");
+    assert!(test_params().ways.rail_course, "on in the game since roads stage 5c");
     assert!(!params::test_island().ways.rail_course, "off on the tests' island");
     let runs: Vec<RunResult> = std::thread::scope(|sc| {
-        let hs: Vec<_> = [true, false].into_iter().map(|on| sc.spawn(move || sim::run_with(&params(on), default_content(), false, true).expect("money is conserved"))).collect();
+        let hs: Vec<_> = [true, false].into_iter().map(|on| sc.spawn(move || sim::run_with(&params(on), test_content(), false, true).expect("money is conserved"))).collect();
         hs.into_iter().map(|h| h.join().unwrap()).collect()
     });
     let (on, off) = (&runs[0], &runs[1]);
@@ -154,7 +154,7 @@ fn with_its_least_radius_no_course_turns_tighter_or_coils_but_in_spirals() {
     assert!(!params::test_island().ways.rail_radius, "off on the tests' island");
     let mut P = params(true);
     P.ways.rail_radius = true;
-    let run = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let run = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     let rc = &run.state.rc;
     let r = rail_course::RADIUS_M;
     let short = 0.25 / 16.0;
@@ -207,11 +207,11 @@ fn with_its_least_radius_no_course_turns_tighter_or_coils_but_in_spirals() {
 #[test]
 fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum() {
     assert!(!params::test_island().ways.rail_bank_price, "off on the tests' island");
-    assert!(!default_params().ways.rail_bank_price, "born off in the game");
+    assert!(!test_params().ways.rail_bank_price, "born off in the game");
     let mut P = params(true);
     P.ways.rail_bank_price = true;
     P.ways.rail_radius = false;
-    let run = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let run = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     let (st, rc) = (&run.state, &run.state.rc);
     let (w, h) = (st.world.W, st.world.H);
     let dm = |k: i32| (k as f32 * 0.25 * 10.0).round() as i16;
@@ -260,7 +260,7 @@ fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum()
 #[test]
 fn round_water_no_course_coils_to_lose_height_and_nothing_else_moves() {
     assert!(!params::test_island().ways.rail_round_water, "off on the tests' island");
-    assert!(default_params().ways.rail_round_water, "on in the game since 15 December 2026");
+    assert!(test_params().ways.rail_round_water, "on in the game since 15 December 2026");
     let runs: Vec<RunResult> = std::thread::scope(|sc| {
         let hs: Vec<_> = [true, false]
             .into_iter()
@@ -271,7 +271,7 @@ fn round_water_no_course_coils_to_lose_height_and_nothing_else_moves() {
                     landfall::landfall(&mut P);
                     P.end_year = Some(1852);
                     P.ways.rail_round_water = round;
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();

@@ -122,9 +122,9 @@ fn island(handling: bool, wear: bool, end: i64) -> Sim {
 #[test]
 fn island_7_stands_to_1900_and_the_station_acts_after() {
     // (until 3 December 2026 the port's rules had it off)
-    let mut port = default_params();
+    let mut port = test_params();
     port.haulage = HaulageParams::default();
-    assert!(!port.haulage.handling && !port.haulage.wear && default_params().haulage == HaulageParams::game());
+    assert!(!port.haulage.handling && !port.haulage.wear && test_params().haulage == HaulageParams::game());
     assert!(!serde_json::to_string(&port).unwrap().contains("haulage"), "off, the file says nothing of haulage");
     assert_eq!(haulage::FROM, 1901);
     let (mut on, off) = std::thread::scope(|s| {

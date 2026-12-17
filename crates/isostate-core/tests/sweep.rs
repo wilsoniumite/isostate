@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use isostate_core::cli::main_with_args;
-use isostate_core::{default_content, default_params, facts, sim};
+use isostate_core::{test_content, test_params, facts, sim};
 use serde_json::Value;
 
 fn scratch(name: &str) -> PathBuf {
@@ -162,7 +162,7 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     // played with the people's rule off (until 3 December 2026, the port's rules), as
     // when the growth against the old rate's cap was among its facts; and on the island maker's
     // island 3, whose land is frozen: how many cells the woods lead on is one history's number
-    let mut P = default_params();
+    let mut P = test_params();
     isostate_core::params::test_island_land(&mut P);
     P.people = Default::default();
     // and with the port's freight costs on the water, as before 11 December 2026: with
@@ -171,7 +171,7 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     P.carting.sourced = false;
     P.seed = 3;
     P.end_year = Some(1790);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut gathered = facts::Gathered::default();
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved");
@@ -371,9 +371,9 @@ fn a_full_works_table_is_said_plainly() {
     // A works' table with room for five more than the island starts with fills in
     // the first years, and from then on nothing can be founded. The run goes on, and
     // says so in a fact and a line of the summary; a table with room says nothing.
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 1;
-    let room = sim::start(&P, default_content()).st.F_count + 5;
+    let room = sim::start(&P, test_content()).st.F_count + 5;
     let dir = scratch("full");
     let out = dir.to_str().unwrap();
     let set = format!("F_max=20000,{room}");

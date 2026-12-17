@@ -31,11 +31,11 @@ use isostate_core::params::{Params, Rules};
 use isostate_core::sim::Sim;
 
 fn game(end: i64) -> (Params, isostate_core::content::Content) {
-    let mut P = Rules::Game.params();
+    let mut P = test_params();
     P.n_families = 6;
     P.seed = 7;
     P.end_year = Some(end);
-    (P, Rules::Game.content())
+    (P, test_content())
 }
 
 fn play(P: &Params, content: isostate_core::content::Content, list: &[Dated]) -> (Sim, Learnt) {
@@ -238,7 +238,10 @@ fn a_pin_by_drag_gives_the_island_of_the_same_dated_edit_from_the_command_line()
     let mut P = save::params(Rules::Game, 7, 6);
     P.end_year = Some(1810);
     let list = vec![Dated { before: (1801, 3), edit: hold }, Dated { before: (1801, 3), edit: find }];
-    let run = edits::play(&P, Rules::Game.content(), &list).unwrap();
+    let run = edits::play(&P, test_content(), &list).unwrap();
     assert_eq!(run.year, g.sim.year);
     assert_eq!(save::check(&run), save::check(&g.sim), "the drags' edits and the same list played with no window give the same island");
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

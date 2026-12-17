@@ -19,7 +19,7 @@ const PIT_USES: [&str; 2] = ["pit_haulage", "pit_minding"];
 
 /// The game's rules with `tree.causes` and `tasks.rungs` as given.
 fn params(causes: bool, rungs: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.causes = causes;
     P.tasks.rungs = rungs;
     P
@@ -43,11 +43,11 @@ const COLLIERY: [f64; 5] = [0.72, 0.19, 0.03, 0.04, 0.02];
 
 #[test]
 fn off_nothing_is_laid_and_the_collieries_keep_the_shared_line() {
-    let P = default_params();
+    let P = test_params();
     assert!(!P.tasks.rungs);
     assert!(!serde_json::to_string(&P).unwrap().contains("rungs"), "params.json names a sleeping switch");
     for causes in [false, true] {
-        let C = tree::content(&params(causes, false), default_content()).unwrap();
+        let C = tree::content(&params(causes, false), test_content()).unwrap();
         for n in PIT_USES {
             assert!(!C.tech_name.iter().any(|x| x == n), "the idea {n} is laid with the switch off (causes {causes})");
             assert!(!C.tasks.uses.iter().any(|u| u.name == n), "the use {n} is laid with the switch off (causes {causes})");
@@ -62,7 +62,7 @@ fn off_nothing_is_laid_and_the_collieries_keep_the_shared_line() {
 
 #[test]
 fn on_the_uses_are_laid_with_their_ladders_and_parents_and_the_colliery_has_its_line() {
-    let C = tree::content(&params(true, true), default_content()).unwrap();
+    let C = tree::content(&params(true, true), test_content()).unwrap();
     let needs = |n: &str| -> Vec<String> { C.tech_needs[idea(&C, n)].iter().map(|&p| C.tech_name[p].clone()).collect() };
     assert_eq!(needs("pit_haulage"), ["face_conveyor", "motor_vehicle"]);
     assert_eq!(needs("pit_minding"), ["office_computing"]);
@@ -108,7 +108,7 @@ fn a_world_lacking_a_new_idea_leaves_its_use_out() {
     let laid = |leave: &[&str]| -> Content {
         let mut P = params(true, true);
         P.tree.leave_out = leave.iter().map(|s| s.to_string()).collect();
-        tree::content(&P, default_content()).unwrap()
+        tree::content(&P, test_content()).unwrap()
     };
     let has = |C: &Content, n: &str| C.tasks.uses.iter().any(|u| u.name == n);
     let C = laid(&["pit_minding"]);
@@ -128,7 +128,7 @@ fn a_world_lacking_a_new_idea_leaves_its_use_out() {
 /// the digits the file writes.
 #[test]
 fn each_new_use_is_sized_as_its_comment_says() {
-    let C = tree::content(&params(true, true), default_content()).unwrap();
+    let C = tree::content(&params(true, true), test_content()).unwrap();
     let g = |n: &str| C.good_index[n];
     let kg = |n: &str| C.unit_t[g(n)].expect("a good with a mass") * 1000.0;
     let cutter = &C.tasks.uses[use_of(&C, "cutter")];
@@ -168,7 +168,7 @@ fn each_new_use_is_sized_as_its_comment_says() {
 fn a_use_without_pace_or_cap_laid_off_the_switch_is_refused() {
     let bare = "\n[[use]]\nname = \"bare\"\nclass = \"haul\"\non = [\"coalmine\"]\nfrom = 0.0\nreach = 0.5\nplant = { machinery = 1.0 }\nrun = {}\nminders = 0.1\nlife = 10.0\nscale = 1.0\n";
     let text = format!("{}{bare}", tasks::TASKS_TOML);
-    let off = tree::content(&params(false, false), default_content()).unwrap();
+    let off = tree::content(&params(false, false), test_content()).unwrap();
     let e = tasks::table_from(&off, &text).expect_err("a use with no pace laid with the switch off");
     assert!(e.contains("\"bare\"") && e.contains("tasks.rungs"), "{e}");
     let with_pace = format!("{}{bare}pace = 0.02\n", tasks::TASKS_TOML);
@@ -177,7 +177,7 @@ fn a_use_without_pace_or_cap_laid_off_the_switch_is_refused() {
     assert!(tasks::table_from(&off, &both).is_ok());
     // under the switch (causes on: the use waits on an idea of its name, which no content has, so it is
     // not laid at all; named outright on a rung idea it is laid, with neither read)
-    let on = tree::content(&params(true, true), default_content()).unwrap();
+    let on = tree::content(&params(true, true), test_content()).unwrap();
     let t = tasks::table_from(&on, &format!("{}{bare}idea = \"face_conveyor\"\n", tasks::TASKS_TOML)).expect("laid under the switch");
     let us = t.uses.iter().find(|u| u.name == "bare").expect("laid");
     assert_eq!((us.pace, us.cap), (0.0, 1.0));

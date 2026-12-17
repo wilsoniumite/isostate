@@ -12,7 +12,7 @@ use isostate_core::*;
 #[test]
 fn off_it_is_the_port_s_and_the_canals_own() {
     // on in the game's rules since 11 December 2026, off by its struct's default
-    let mut P = default_params();
+    let mut P = test_params();
     assert!(P.carting.sourced && !carting::CartingParams::default().sourced);
     P.carting.sourced = false;
     P.canals.cost = 0.2;
@@ -31,7 +31,7 @@ fn off_it_is_the_port_s_and_the_canals_own() {
 
 #[test]
 fn on_the_ways_stand_to_the_wagon_as_in_1830() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.carting.sourced = true;
     let c = carting::carry(&P);
     assert_eq!(c, Carry::sourced());
@@ -148,14 +148,14 @@ fn on_a_ship_loads_at_any_shore_for_a_landing() {
 /// (tests/far_cost.rs).
 #[test]
 fn on_a_journey_on_the_water_takes_the_time_it_took() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1752);
     landfall::set_start(&mut P, "landfall").unwrap();
     P.carting.sourced = true;
     assert!(P.people.far_cost);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     for month in 0..12 {
         sim::run_month(&mut sim, month).unwrap();

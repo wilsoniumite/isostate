@@ -120,7 +120,7 @@ fn the_gauge_walks_the_settings_as_the_sweep_sets_them() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let g = elegance::count(&Tree::from_dir(&root, elegance::SRC, elegance::DATA).expect("the core's source"));
     assert!(g.switches() > 50 && g.settings() > 200 && g.constants() > 100, "{} {} {}", g.switches(), g.settings(), g.constants());
-    let base = isostate_core::default_params();
+    let base = isostate_core::test_params();
     let doc = serde_json::to_value(&base).unwrap();
     for i in &g.items {
         // its value under the game's rules where params.json writes it, so

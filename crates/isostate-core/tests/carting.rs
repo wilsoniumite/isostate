@@ -9,7 +9,7 @@ use isostate_core::observer::annual;
 use isostate_core::*;
 
 fn params(on: bool, labor: f64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 3;
     P.end_year = Some(end_year);
     P.carting.enabled = on;
@@ -19,7 +19,7 @@ fn params(on: bool, labor: f64, end_year: i64) -> Params {
 
 fn run(P: &Params) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(P, default_content(), false, true).expect("money is conserved every month")
+    sim::run_with(P, test_content(), false, true).expect("money is conserved every month")
 }
 
 fn series<'a>(r: &'a RunResult, name: &str) -> &'a [f64] {
@@ -76,7 +76,7 @@ fn carters_come_out_of_the_supply_of_hands() {
     for adjust in [CartingParams::game().adjust, 1.0] {
         let mut P1 = params(true, 1.0, 1751);
         P1.carting.adjust = adjust;
-        let mut s = sim::start(&P1, default_content());
+        let mut s = sim::start(&P1, test_content());
         sim::run_year(&mut s).expect("money conserved");
         let (bill, wage, had) = (s.st.cart_bill.clone(), s.st.wage.clone(), s.st.carters.clone());
         assert!(bill.iter().sum::<f64>() > 0.0);
@@ -106,7 +106,7 @@ fn carters_come_out_of_the_supply_of_hands() {
 /// The share of town-months, February to December, in which a town's wage moved
 /// by half or more from the month before.
 fn wage_flips(P: &Params) -> f64 {
-    let mut s = sim::start(P, default_content());
+    let mut s = sim::start(P, test_content());
     s.check_money = true;
     let (mut flips, mut months) = (0usize, 0usize);
     let mut last = s.st.wage.clone();
@@ -176,7 +176,7 @@ fn with_the_games_people_off_the_carters_are_a_share_of_an_old_countrys_hands() 
     let mut P = params(true, CartingParams::game().labor, 1760);
     P.people.enabled = false;
     assert!(P.accounts.enabled);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut g = isostate_core::facts::Gathered::default();
     while s.year <= s.end_year {
         isostate_core::facts::run_year_noting(&mut s, &mut g).expect("money is conserved every month");

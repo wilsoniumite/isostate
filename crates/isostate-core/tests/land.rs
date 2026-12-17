@@ -22,17 +22,17 @@ fn form(w: &World) -> &Landform {
 #[test]
 fn on_in_the_game_and_the_old_island_has_no_landform() {
     // (until 3 December 2026 the port's rules were played on the old island)
-    assert!(default_params().land.enabled);
-    let mut P = default_params();
+    assert!(test_params().land.enabled);
+    let mut P = test_params();
     params::test_old_island(&mut P);
     assert!(serde_json::to_value(&P).unwrap().get("land").is_none(), "with the land off params.json does not mention it");
-    let (st, _) = init_state(&P, &default_content());
+    let (st, _) = init_state(&P, &test_content());
     assert!(st.world.landform.is_none());
     // and with the switch on, the island is the mechanism's (the island maker's: since stage 5c2
     // the land as it comes is a piece of a globe, tests/globeland.rs)
     let P = params::test_island();
-    assert!(P.land == LandParams::test_island() && !P.land.globe.enabled && default_params().land.globe.enabled);
-    let (st, _) = init_state(&P, &default_content());
+    assert!(P.land == LandParams::test_island() && !P.land.globe.enabled && test_params().land.globe.enabled);
+    let (st, _) = init_state(&P, &test_content());
     assert!(st.world.landform.is_some());
 }
 
@@ -333,7 +333,7 @@ fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1779);
-    let run = |P: &Params| sim::run_with(P, default_content(), false, true).expect("money is conserved every month");
+    let run = |P: &Params| sim::run_with(P, test_content(), false, true).expect("money is conserved every month");
     let (a, b) = (run(&P), run(&P));
     let st = &a.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
@@ -355,11 +355,11 @@ fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
     }
     assert!(header["land"]["fine"].as_u64().unwrap() >= 2);
     // a run on the old island has none of it
-    let mut P = default_params();
+    let mut P = test_params();
     params::test_old_island(&mut P);
     P.seed = 3;
     P.end_year = Some(1751);
-    let r = sim::run_with(&P, default_content(), false, true).unwrap();
+    let r = sim::run_with(&P, test_content(), false, true).unwrap();
     let blob = record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "port", false);
     let hlen = u32::from_le_bytes(blob[..4].try_into().unwrap()) as usize;
     let header: serde_json::Value = serde_json::from_slice(&blob[4..4 + hlen]).unwrap();

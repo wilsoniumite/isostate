@@ -28,7 +28,7 @@ fn bits(v: &[f64]) -> Vec<u64> {
 /// same week with the island's own numbers (docs/rules/README.md, "Where a
 /// test is played").
 fn game(n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     isostate_core::params::test_island_land(&mut P);
     P.n_families = n_families;
     P.end_year = Some(end_year);
@@ -40,7 +40,7 @@ fn game(n_families: usize, end_year: i64) -> Params {
 /// half: the game the viewer opens with. Run once for the tests that read it.
 fn whole_game() -> &'static RunResult {
     static RUN: OnceLock<RunResult> = OnceLock::new();
-    RUN.get_or_init(|| sim::run_with(&game(6, 1900), default_content(), false, true).expect("money is conserved every month"))
+    RUN.get_or_init(|| sim::run_with(&game(6, 1900), test_content(), false, true).expect("money is conserved every month"))
 }
 
 /// The same game with the chronicle switched off: the same economy to the last
@@ -50,7 +50,7 @@ fn whole_game_untold() -> &'static RunResult {
     RUN.get_or_init(|| {
         let mut P = game(6, 1900);
         P.chronicle = ChronicleParams::default();
-        sim::run_with(&P, default_content(), false, true).expect("money is conserved every month")
+        sim::run_with(&P, test_content(), false, true).expect("money is conserved every month")
     })
 }
 
@@ -70,12 +70,12 @@ fn class(e: &Event) -> String {
 #[test]
 fn switched_off_it_leaves_no_trace() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().chronicle.enabled);
-    let mut P = default_params();
+    assert!(test_params().chronicle.enabled);
+    let mut P = test_params();
     P.chronicle = ChronicleParams::default();
     P.n_families = 6;
     P.end_year = Some(1775);
-    let r = sim::run_with(&P, default_content(), false, true).unwrap();
+    let r = sim::run_with(&P, test_content(), false, true).unwrap();
     assert!(r.events.iter().all(|e| e.why.is_none() && e.kept.is_none()));
     let json = serde_json::to_string(&r.events).unwrap();
     assert!(!json.contains("\"why\"") && !json.contains("\"kept\""), "events.json has no keys of the chronicle's");
@@ -89,16 +89,16 @@ fn switched_off_it_leaves_no_trace() {
 #[test]
 fn it_never_touches_the_economy_and_runs_are_deterministic() {
     // forty years with it on, the money stock checked every month
-    let on = sim::run_with(&game(6, 1790), default_content(), false, true).expect("money is conserved with the chronicle on");
+    let on = sim::run_with(&game(6, 1790), test_content(), false, true).expect("money is conserved with the chronicle on");
     let st = &on.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-    let again = sim::run_with(&game(6, 1790), default_content(), false, true).unwrap();
+    let again = sim::run_with(&game(6, 1790), test_content(), false, true).unwrap();
     assert_eq!(serde_json::to_string(&on.events).unwrap(), serde_json::to_string(&again.events).unwrap(), "the same parameters give the same news");
     // and the same years with it off: every series is the same to the last bit
     let mut P = game(6, 1790);
     P.chronicle = ChronicleParams::default();
-    let off = sim::run_with(&P, default_content(), false, true).unwrap();
+    let off = sim::run_with(&P, test_content(), false, true).unwrap();
     assert_eq!(on.state.series.names, off.state.series.names);
     for (name, (a, b)) in on.state.series.names.iter().zip(on.state.series.data.iter().zip(&off.state.series.data)) {
         assert_eq!(bits(a), bits(b), "series {name} is the same with the chronicle on");
@@ -207,7 +207,7 @@ fn a_decade_keeps_a_handful() {
     P.prices.crumb = 0.0;
     P.linked.enabled = false;
     P.seed = 1;
-    let r_slump = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let r_slump = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     assert!(r_slump.events.iter().any(|e| e.kept == Some(true) && e.kind == "verdict"));
     // an alarm that a verdict has since dated is never kept beside it
     for run in [r, &r_slump] {
@@ -300,7 +300,7 @@ fn the_players_works_no_longer_flood_the_news() {
 
 #[test]
 fn a_works_ordered_by_hand_is_told_as_it_was() {
-    let mut s = sim::start(&game(3, 1770), default_content());
+    let mut s = sim::start(&game(3, 1770), test_content());
     let C = s.content.clone();
     let d = pending(&s.st, 0);
     let textiles = d[0].options.iter().position(|o| o.choice == Choice::Trade { group: Group::Textiles }).unwrap();
@@ -333,7 +333,7 @@ fn a_works_ordered_by_hand_is_told_as_it_was() {
 
 #[test]
 fn a_live_games_marks_end_where_the_recorded_run_puts_them() {
-    let mut s = sim::start(&game(6, 1812), default_content());
+    let mut s = sim::start(&game(6, 1812), test_content());
     let mut cursor = LiveCursor::new(&s.content);
     // what a viewer holds: each item as it was sent, then the changes
     let mut held: Vec<Option<bool>> = Vec::new();
@@ -374,7 +374,7 @@ fn kept_titles(events: &[Event]) -> Vec<&str> {
 
 #[test]
 fn ranking_a_decade() {
-    let P = default_params();
+    let P = test_params();
     // caps: two inventions, two turning points, one of any other kind, four in
     // all; ties to the earlier
     let mut ev = vec![
@@ -431,7 +431,7 @@ fn ranking_a_decade() {
     chronicle::rank(&mut last, &P, 1750, 1900, 1900);
     assert_eq!(kept_titles(&last), ["a", "b"]);
     let mut off = vec![item(1761.5, "discovery", 0.9, "a")];
-    chronicle::rank(&mut off, &{ let mut P = default_params(); P.chronicle = ChronicleParams::default(); P }, 1750, 1900, 1900);
+    chronicle::rank(&mut off, &{ let mut P = test_params(); P.chronicle = ChronicleParams::default(); P }, 1750, 1900, 1900);
     assert_eq!(off[0].kept, None);
 }
 
@@ -443,12 +443,12 @@ fn ranking_a_decade() {
 /// played; the rules of the chronicle alone.
 #[test]
 fn the_floor_stays_under_the_players_great_moments() {
-    for P in [default_params(), default_params()] {
+    for P in [test_params(), test_params()] {
         let Q = &P.chronicle;
         assert!(Q.floor < Q.own_great, "chronicle.floor {} is not under own_great {}: the player's place in the feed would be empty", Q.floor, Q.own_great);
     }
     // what it guards: a full decade, and the family's great moment at own_great
-    let P = default_params();
+    let P = test_params();
     let full = || {
         let mut ev = vec![
             item(1761.5, "discovery", 0.9, "invention a"),
@@ -476,7 +476,7 @@ fn the_floor_stays_under_the_players_great_moments() {
 /// way to the succession, which says whom the new head follows.
 #[test]
 fn a_succession_holds_to_the_facts_not_to_the_burials_wording() {
-    let P = default_params();
+    let P = test_params();
     let own = |title: &str, text: &str| -> Option<Event> {
         let mut e = item(1801.95, "family", P.chronicle.own_great, title);
         e.text = text.to_string();
@@ -502,11 +502,11 @@ fn a_succession_holds_to_the_facts_not_to_the_burials_wording() {
     chronicle::succession(&P, 0, &mut items, "Mary", Some(&burial("Kirkby", false)));
     assert_eq!(items[2].as_ref().unwrap().text, "Mary follows Henry Ashby, who died at 71 and is buried at Kirkby. The Ashbys are led from Fenmere.");
     // a rival's, the chronicle off, or nobody buried: as filed
-    for (P, family, b) in [(default_params(), 2, Some(burial("Fenmere", true))), ({ let mut P = default_params(); P.chronicle = ChronicleParams::default(); P }, 0, Some(burial("Fenmere", true))), (default_params(), 0, None)] {
+    for (P, family, b) in [(test_params(), 2, Some(burial("Fenmere", true))), ({ let mut P = test_params(); P.chronicle = ChronicleParams::default(); P }, 0, Some(burial("Fenmere", true))), (test_params(), 0, None)] {
         let mut items = year("Fenmere");
         chronicle::succession(&P, family, &mut items, "Mary", b.as_ref());
         assert_eq!(items[2].as_ref().unwrap().text, "The Ashbys are led from Fenmere.");
-        assert_eq!(items[1].as_ref().unwrap().weight, default_params().chronicle.own_great);
+        assert_eq!(items[1].as_ref().unwrap().weight, test_params().chronicle.own_great);
     }
 }
 
@@ -514,7 +514,7 @@ fn a_succession_holds_to_the_facts_not_to_the_burials_wording() {
 /// first decade is 1755 to 1759, and the 1760s are a decade of their own.
 #[test]
 fn a_run_from_1755_ranks_by_the_calendars_decades() {
-    let P = default_params();
+    let P = test_params();
     let kinds = ["crossing", "steep", "milestone", "town", "region"];
     // five heavy items of five kinds in the late 1750s, and five of the same kinds in the early 1760s
     let mut ev: Vec<Event> = kinds.iter().enumerate().map(|(i, k)| item(1755.5 + 0.8 * i as f64, k, 0.9 - 0.01 * i as f64, &format!("{k} in the 1750s"))).collect();
@@ -539,7 +539,7 @@ fn a_run_from_1755_ranks_by_the_calendars_decades() {
 /// decade, named for it, and counting from the first year recorded.
 #[test]
 fn a_run_from_1755_tells_its_decades_by_the_calendar() {
-    let mut C = default_content();
+    let mut C = test_content();
     C.start_year = 1755;
     // (to 1800: with the hands rationed, docs/rules/hands.md, seed 7 has no
     // decade's item to tell before the 1790s; with the works' two mends,
@@ -565,7 +565,7 @@ fn a_run_from_1755_tells_its_decades_by_the_calendar() {
 
 #[test]
 fn every_town_has_its_milestones() {
-    let P = default_params();
+    let P = test_params();
     let mut st = State { T_max: 3, ..State::default() };
     st.town_active = vec![true; 3];
     st.town_name = vec!["Ashby".to_string(), "Kelgate".to_string(), "Norford".to_string()];
@@ -608,7 +608,7 @@ fn every_town_has_its_milestones() {
 
 #[test]
 fn a_first_of_its_kind_is_the_first_ever() {
-    let (mut off, on) = (default_params(), default_params());
+    let (mut off, on) = (test_params(), test_params());
     off.chronicle = ChronicleParams::default();
     let mut st = State::default();
     assert!(chronicle::first_of_kind(&st, &on, 2, 5), "nothing held yet");
@@ -618,7 +618,7 @@ fn a_first_of_its_kind_is_the_first_ever() {
     assert!(chronicle::first_of_kind(&st, &on, 2, 6) && chronicle::first_of_kind(&st, &on, 3, 5));
     assert!(chronicle::first_of_kind(&st, &off, 2, 5), "switched off, it asks only what is owned today");
     // the works the families start with are remembered from the first day
-    let s = sim::start(&game(6, 1751), default_content());
+    let s = sim::start(&game(6, 1751), test_content());
     let held = (0..s.st.F_count).filter(|&f| s.st.f_owner[f] >= 0).count();
     assert!(held > 0 && !s.st.chron.kinds.is_empty());
     for f in (0..s.st.F_count).filter(|&f| s.st.f_owner[f] >= 0) {
@@ -628,7 +628,7 @@ fn a_first_of_its_kind_is_the_first_ever() {
 
 #[test]
 fn a_doubling_is_measured_from_the_first_years() {
-    let (mut off, on) = (default_params(), default_params());
+    let (mut off, on) = (test_params(), test_params());
     off.chronicle = ChronicleParams::default();
     // seven years of a series that starts low: 1750 alone would be a poor baseline
     let mut series = vec![50.0; 12];
@@ -643,9 +643,9 @@ fn a_run_without_families_has_its_history_too() {
     // seed 2 with nobody playing, the whole run. (It once stopped in mid-century:
     // a coal boom looked for its busiest pit in last month's output, which no
     // longer lines up with the pits once the year's land has been shared out.)
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 2;
-    let r = sim::run_with(&P, default_content(), false, true).expect("the run finishes and money is conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes and money is conserved");
     assert!(r.state.chron.kinds.is_empty() && r.events.iter().all(|e| e.kind != "family"), "no families, none of their news");
     let booms: Vec<&Event> = r.events.iter().filter(|e| e.title.starts_with("Coal boom around")).collect();
     assert!(!booms.is_empty(), "seed 2 has a coal boom");
@@ -668,7 +668,7 @@ fn a_founding_redraws_only_the_districts_it_was_cut_from() {
     // with both the island founds no town from 1772 to 1790, the years its canals
     // are dug and take carting a new market would have saved, and its fifth town
     // comes in 1791, not 1780. By 1810 it has founded nine, with canals or without.)
-    let mut s = sim::start(&game(6, 1800), default_content());
+    let mut s = sim::start(&game(6, 1800), test_content());
     let T = s.st.T_max;
     let (mut foundings, mut spared, mut carried) = (0, 0, 0);
     let mut before = vec![1750; T];
@@ -846,7 +846,7 @@ fn towns_and_districts_have_stories() {
     // game's rules switched on after, on 11 December 2026: a market saves less carting
     // where water is cheap, and seed 12 founds too few towns for a decade's digest
     P.carting.sourced = false;
-    let early = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let early = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     assert!(digests_of_new_towns(&early) >= 1, "seed 12 has a decade of new towns before 1800");
 }
 

@@ -7,10 +7,10 @@ use isostate_core::content::method_index;
 use isostate_core::machines::{self, MachineParams};
 use isostate_core::mat::Mat;
 use isostate_core::sim::{self, RunResult, Sim};
-use isostate_core::{Content, Params, default_content, default_params, econ, firms};
+use isostate_core::{Content, Params, test_content, test_params, econ, firms};
 
 fn game(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
     P
@@ -18,7 +18,7 @@ fn game(seed: u64, end_year: i64) -> Params {
 
 /// A game at January 1750, and its first active town.
 fn at_start() -> (Sim, usize) {
-    let s = sim::start(&game(3, 1751), default_content());
+    let s = sim::start(&game(3, 1751), test_content());
     let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
     (s, town)
 }
@@ -45,13 +45,13 @@ fn prices_with_machinery(s: &Sim, town: usize, p: f64) -> Mat {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().machines.enabled);
+    assert!(test_params().machines.enabled);
     // a run with it off keeps no machines and its machines never improve
-    let mut P = default_params();
+    let mut P = test_params();
     P.machines = MachineParams::default();
     P.seed = 3;
     P.end_year = Some(1753);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money conserved");
     assert_eq!(r.state.machine_stock.rows, 0, "no stock of machines is kept");
     assert_eq!(machines::island_quality(&r.state, &r.content, &r.params), 1.0);
 }
@@ -295,7 +295,7 @@ fn a_new_method_starts_from_its_predecessors_skill() {
 #[test]
 fn the_game_content_changes_only_the_converter_and_the_steel_rail_mill() {
     // the file of content as it is read, and the content a game is played with
-    let (port, game) = (isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap(), default_content());
+    let (port, game) = (isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap(), test_content());
     let (bessemer, mill) = (method_index(&port, "bessemer"), method_index(&port, "steel_rolling"));
     let (steel, bricks) = (port.gi("steel"), port.gi("bricks"));
     assert_eq!((port.G, port.M, port.NT), (game.G, game.M, game.NT));
@@ -336,7 +336,7 @@ fn machines_stand_as_promised(s: &Sim, had_a_month: &[bool], when: &str) {
 /// checked as `sim::run_with` checks it, and the machines held to their promise
 /// at every step. Returns the run and how many towns it saw founded.
 fn run(seed: u64, end_year: i64) -> (RunResult, usize) {
-    let mut s = sim::start(&game(seed, end_year), default_content());
+    let mut s = sim::start(&game(seed, end_year), test_content());
     let mut had_a_month = vec![false; s.st.T_max];
     let mut founded = 0;
     while s.year <= s.end_year {

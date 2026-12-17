@@ -18,7 +18,7 @@ use isostate_core::ages::{self, births, Cohorts};
 use isostate_core::*;
 
 fn params(start: &str, cut: bool, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -71,7 +71,7 @@ fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
 /// land, so that a caller can say the test saw what it means to.
 fn births_are_the_formula(start: &str, upto: i64, scale: f64) -> (usize, usize) {
     let P = params(start, true, upto);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     while sim.year < upto {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{start}, {}: {e}", sim.year));
     }
@@ -123,7 +123,7 @@ fn births_are_the_formula_in_every_town_of_a_year_from_landfall() {
 
 #[test]
 fn without_the_cut_children_a_woman_stay_in_the_old_ways_reach() {
-    let mut sim = sim::start(&params("settled", false, 1950), default_content());
+    let mut sim = sim::start(&params("settled", false, 1950), test_content());
     while sim.year <= sim.end_year {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{}: {e}", sim.year));
     }
@@ -156,7 +156,7 @@ fn without_the_cut_children_a_woman_stay_in_the_old_ways_reach() {
 /// inside England's own 4.10 to 4.31 then (Wrigley 1985).
 #[test]
 fn the_games_r0_is_4_15() {
-    let game = default_params();
+    let game = test_params();
     assert!((r0(&game) - 4.15).abs() < 0.005, "{}", r0(&game));
     assert_eq!(births::RISE, 0.40);
 }

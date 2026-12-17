@@ -1,6 +1,6 @@
 //! A planet's model survives the old preset's retirement.
 use isostate_core::globeland::{self, GlobeParams};
-use isostate_core::params::{Rules, default_params};
+use isostate_core::params::{Rules, test_params};
 use isostate_core::save::{Game, Switches};
 
 #[test]
@@ -20,7 +20,7 @@ fn the_retired_preset_is_refused_before_making_a_planet() {
 fn the_lowland_is_the_games_planet_and_off_the_planet_is_the_one_it_was() {
     let json = |s: isostate_globe::Settings| serde_json::to_value(s).unwrap();
     let g = GlobeParams::game();
-    assert!(g.arcshore && default_params().land.globe == g && !GlobeParams::default().arcshore);
+    assert!(g.arcshore && test_params().land.globe == g && !GlobeParams::default().arcshore);
     let mut laid = isostate_globe::Settings::default();
     for (name, v) in globeland::ARCSHORE {
         laid.set(name, v).unwrap();

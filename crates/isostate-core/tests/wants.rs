@@ -44,7 +44,7 @@ impl Lcg {
 
 /// The game's content at the game's stage of the tree.
 fn game_content() -> Content {
-    tree::lay(&default_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE).unwrap()
+    tree::lay(&test_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE).unwrap()
 }
 
 /// Random budgets a head and unit prices for `T` towns of the content's needs.
@@ -62,7 +62,7 @@ fn bits(a: &Mat, b: &Mat) -> bool {
 
 #[test]
 fn service_lists_follow_the_goods_in_the_content_as_played() {
-    for C in [default_content(), game_content()] {
+    for C in [test_content(), game_content()] {
         assert_eq!(C.servers.len(), C.S);
         for s in 0..C.S {
             let dense: Vec<_> = (0..C.G).filter_map(|g| (C.props[(g, s)] > 0.0).then_some((g, C.props[(g, s)]))).collect();
@@ -211,7 +211,7 @@ fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought
         P.wants.enabled = true;
         P.wants.paced_orders = paced;
         P.accounts = accounts::AccountsParams::game();
-        let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+        let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
         let w = &r.state.wants;
         assert!(!w.rent.is_empty() && w.purse.iter().all(|&p| p >= 0.0), "a purse below nought: {:?}", w.purse);
         assert_eq!(w.years.len(), r.state.acct.years.len(), "no warm-up in the observations");
@@ -261,7 +261,7 @@ fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought
         assert!(get("wants_stone_hh_1760") == 0.0, "households bought stone: {}", get("wants_stone_hh_1760"));
     }
     // off, nothing is kept
-    let r = sim::run_with(&params(1751, false), default_content(), false, true).unwrap();
+    let r = sim::run_with(&params(1751, false), test_content(), false, true).unwrap();
     assert!(r.state.wants.rent.is_empty() && r.state.wants.years.is_empty() && wants::facts(&r).is_empty());
 }
 
@@ -274,7 +274,7 @@ fn one_towns_purse_cannot_cover_anothers_shortfall() {
 
 #[test]
 fn a_room_rule_with_no_reference_price_or_negative_repair_is_refused() {
-    let p = default_params();
+    let p = test_params();
     for (field, value) in [("s_ref", 0.0), ("h_ref", 0.0), ("sigma", 0.0), ("upkeep", -0.1)] {
         let err = p.with_toml_overrides(&format!("[wants]\nenabled = true\n{field} = {value:?}")).unwrap_err();
         assert!(err.contains(field), "{err}");
@@ -285,7 +285,7 @@ fn a_room_rule_with_no_reference_price_or_negative_repair_is_refused() {
 fn a_months_rent_is_kept_in_the_town_and_in_a_copy_of_it() {
     let mut p = params(1751, false);
     p.wants.enabled = true;
-    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    let mut sim = sim::try_start(&p, test_content()).unwrap();
     sim::run_month(&mut sim, 0).unwrap();
     let t = sim.st.town_active.iter().position(|&a| a).unwrap();
     let told = inspect::tell(&sim, inspect::Thing::Town(t)).unwrap();
@@ -305,7 +305,7 @@ fn brewing_at_home_does_not_supply_a_second_supper() {
     p.wants.enabled = true;
     p.wants.room = false;
     assert!(!p.wants.meals);
-    let all = sim::try_start(&p, default_content()).unwrap();
+    let all = sim::try_start(&p, test_content()).unwrap();
     let mut found = false;
     for stock in [1.0, 0.001] {
         let mut a = all.clone();
@@ -404,7 +404,7 @@ fn the_drink_limit_reaches_households_and_landlords_before_the_market() {
     p.wants.enabled = true;
     p.wants.meals = true;
     p.wants.meals_first = true;
-    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    let mut sim = sim::try_start(&p, test_content()).unwrap();
     let g = sim.content.gi("grain");
     let b = sim.content.gi("beer");
     for t in 0..sim.st.T_max {
@@ -438,7 +438,7 @@ fn meals_first_moves_only_paid_grain_and_its_cost_up_to_the_floor() {
     p.wants.enabled = true;
     p.wants.meals = true;
     assert!(!p.wants.meals_first);
-    let mut a = sim::try_start(&p, default_content()).unwrap();
+    let mut a = sim::try_start(&p, test_content()).unwrap();
     let mut b = a.clone();
     b.params = b.params.with_toml_overrides("[wants]\nmeals_first = true").unwrap();
     let g = a.content.gi("grain");
@@ -510,7 +510,7 @@ fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices(
     use isostate_core::ledger::{Buyer, Trade};
     let mut p = params(1751, false);
     p.wants.facts = true;
-    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    let mut sim = sim::try_start(&p, test_content()).unwrap();
     let c = &sim.content;
     let wood = c.gi("timber");
     let coal = c.gi("coal");
@@ -560,15 +560,15 @@ fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices(
 fn watching_an_island_with_both_parts_off_leaves_the_run_unchanged() {
     for landfall in [false, true] {
         let mut p = params(1751, landfall);
-        let off = sim::run_with(&p, default_content(), false, true).unwrap();
+        let off = sim::run_with(&p, test_content(), false, true).unwrap();
         p.wants.facts = true;
         p.wants.meals = true; // inert while the rule is off
         p.wants.meals_first = true;
-        let watched = sim::run_with(&p, default_content(), false, true).unwrap();
+        let watched = sim::run_with(&p, test_content(), false, true).unwrap();
         assert!(events_json(&off) == events_json(&watched) && series_csv(&off) == series_csv(&watched));
         assert!(!wants::facts(&watched).is_empty() && watched.state.wants.purse.is_empty());
         p.wants = wants::WantsParams { enabled: true, room: false, ends: false, paced_orders: true, ..Default::default() };
-        let neither = sim::run_with(&p, default_content(), false, true).unwrap();
+        let neither = sim::run_with(&p, test_content(), false, true).unwrap();
         assert!(events_json(&off) == events_json(&neither) && series_csv(&off) == series_csv(&neither));
     }
 }
@@ -589,7 +589,7 @@ struct Two {
 /// Two towns at the content's base prices, with `pop` heads and `y` baskets a head each.
 fn two(pop: [f64; 2]) -> Two {
     let C = game_content();
-    let mut P = default_params();
+    let mut P = test_params();
     P.wants.enabled = true;
     let mut st = State { T_max: 2, ..State::default() };
     st.town_active = vec![true; 2];

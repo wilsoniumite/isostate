@@ -12,11 +12,11 @@
 use isostate_core::*;
 
 fn started(books: bool) -> sim::Sim {
-    let mut P = Rules::Game.params();
+    let mut P = test_params();
     P.seed = 3;
     P.end_year = Some(1751);
     P.accounts.enabled = books;
-    sim::start(&P, Rules::Game.content())
+    sim::start(&P, test_content())
 }
 
 /// A town that is on the map in 1750.

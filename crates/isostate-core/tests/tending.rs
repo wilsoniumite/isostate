@@ -28,7 +28,7 @@ const USES: [(&str, &str, f64, Option<&str>); 4] = [
 ];
 
 fn params(tending: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(TO);
@@ -39,7 +39,7 @@ fn params(tending: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, test_content()).expect("the game's tree lays")
 }
 
 fn use_of(C: &Content, name: &str) -> usize {
@@ -59,7 +59,7 @@ fn idea_of(C: &Content, name: &str) -> usize {
 /// with the switch off no use may be found and no idea is sought.
 #[test]
 fn tending_stands_behind_its_switch() {
-    let off = default_params();
+    let off = test_params();
     assert!(!off.tasks.tending, "the machines that tend stand off under the game's rules");
     let mut game = off.clone();
     game.tasks.tending = true;
@@ -194,7 +194,7 @@ fn island_7_to_1950() {
 /// 7's history, which the test says if a later rule changes it.
 #[test]
 fn own_run_feeds_no_shortage_of_its_own_good() {
-    let game = default_params();
+    let game = test_params();
     let mut port = game.clone();
     port.tasks.own_run = false;
     assert!(game.tasks.own_run, "on under the game's rules (until 3 December 2026 the port's had it off)");
@@ -247,7 +247,7 @@ fn own_run_feeds_no_shortage_of_its_own_good() {
 /// show it would take a run to 1980 at the least.)
 #[test]
 fn tending_wide_stands_behind_both_switches() {
-    let off = default_params();
+    let off = test_params();
     assert!(!off.tasks.tending_wide, "the wider reach stands off under the game's rules");
     assert!(!serde_json::to_string(&off).unwrap().contains("tending_wide"), "a run with the switch off writes the file it wrote before the switch");
     let mut wide_only = off.clone();

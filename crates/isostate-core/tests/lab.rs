@@ -78,10 +78,10 @@ fn an_arm_is_the_run_with_its_edits() {
     let done = lab::run(&o, &plan);
     let arm = done.sweeps[1].runs[0].outcome.as_ref().expect("the arm runs");
     // the island the lab plays, as a sweep plays it: the game's rules, six families, to 1800, island 7
-    let mut P = Rules::Game.params();
+    let mut P = test_params();
     (P.seed, P.n_families, P.end_year) = (7, 6, Some(1800));
     assert_eq!(P, { let mut Q = plan.params.clone(); Q.seed = 7; Q });
-    let plain = facts::annual_means(&edits::run_with(&P, Rules::Game.content(), &list).unwrap());
+    let plain = facts::annual_means(&edits::run_with(&P, test_content(), &list).unwrap());
     let bits = |a: &Vec<Vec<f64>>| a.iter().map(|s| s.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>();
     assert_eq!(bits(&arm.annual), bits(&plain));
 }
@@ -176,3 +176,6 @@ fn the_gates_areas_and_a_start_are_taken_as_the_sweep_takes_them() {
     assert!(lab::parse_args(&strings(&["--out", "unused", "--start", "settled,landfall", "--rule", "money.growth=0@1800"])).is_err());
     assert!(lab::parse_args(&strings(&["--out", "unused", "--start", "corner", "--rule", "money.growth=0@1800"])).is_err());
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

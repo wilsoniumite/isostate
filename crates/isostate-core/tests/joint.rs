@@ -74,7 +74,7 @@ fn params(on: bool, end: i64, landfall: bool) -> Params {
 fn on_with_the_games_content_the_run_is_the_games_to_the_byte() {
     for landfall in [false, true] {
         let runs: Vec<sim::RunResult> = std::thread::scope(|s| {
-            let hs: Vec<_> = [true, false].map(|on| s.spawn(move || sim::run_with(&params(on, 1751, landfall), default_content(), false, true).expect("money is conserved"))).into_iter().collect();
+            let hs: Vec<_> = [true, false].map(|on| s.spawn(move || sim::run_with(&params(on, 1751, landfall), test_content(), false, true).expect("money is conserved"))).into_iter().collect();
             hs.into_iter().map(|h| h.join().unwrap()).collect()
         });
         let (on, off) = (&runs[0], &runs[1]);
@@ -288,7 +288,7 @@ fn the_trial_world_lays_what_it_says() {
     let mut P = params::test_island().with_toml_overrides(&text).unwrap();
     assert!(P.joint.enabled && P.tree.world == "data/worlds/joint/tree.toml");
     P.tree.world = format!("{root}{}", P.tree.world);
-    let C = tree::content(&P, default_content()).expect("the trial's content is laid under the switch");
+    let C = tree::content(&P, test_content()).expect("the trial's content is laid under the switch");
     let (coke, mutton, gas, wool, coal) = (C.gi("coke"), C.gi("mutton"), C.gi("gas"), C.gi("wool"), C.gi("coal"));
     let pasture = C.sector_name.iter().position(|n| n == "pasture").unwrap();
     let gasworks = C.method_name.iter().position(|n| n == "gasworks").unwrap();
@@ -304,8 +304,8 @@ fn the_trial_world_lays_what_it_says() {
     assert_eq!(C.heat[coke], 2.23);
     assert!(C.fuel_goods.contains(&coke), "coke is burnt in the works");
     // the game is made from it under the switch, and refused without it
-    sim::try_start(&P, default_content()).expect("the trial's game is made");
+    sim::try_start(&P, test_content()).expect("the trial's game is made");
     P.joint.enabled = false;
-    let e = sim::try_start(&P, default_content()).err().expect("off, the trial is refused");
+    let e = sim::try_start(&P, test_content()).err().expect("off, the trial is refused");
     assert!(e.contains("pasture") && e.contains("mutton") && e.contains("interface 2"), "{e}");
 }

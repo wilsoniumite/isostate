@@ -34,8 +34,8 @@ impl Drop for TempDir {
 
 #[test]
 fn without_files_the_content_reads_the_tables_built_in() {
-    let P = default_params();
-    let C = tree::content(&P, default_content()).unwrap();
+    let P = test_params();
+    let C = tree::content(&P, test_content()).unwrap();
     assert_eq!(&C.abroad, abroad::table());
     let built_in = tasks::table_from(&C, tasks::TASKS_TOML).unwrap();
     assert_eq!(format!("{:?}", C.tasks), format!("{built_in:?}"));
@@ -43,15 +43,15 @@ fn without_files_the_content_reads_the_tables_built_in() {
 
 #[test]
 fn a_table_of_years_abroad_from_a_file_is_the_one_read() {
-    let mut P = default_params();
-    let C0 = tree::content(&P, default_content()).unwrap();
+    let mut P = test_params();
+    let C0 = tree::content(&P, test_content()).unwrap();
     let t = C0.tech_name.iter().position(|n| n == "railway").unwrap();
     assert_eq!(abroad::idea_year(&C0, t), abroad::table().idea.get("railway").copied());
     // the table built in, with the railway a century late
     let text = abroad::ABROAD_TOML.lines().map(|l| if l.starts_with("railway =") { "railway = 1925".to_string() } else { l.to_string() }).collect::<Vec<_>>().join("\n");
     let dir = TempDir::new("abroad");
     P.abroad.file = dir.file("abroad.toml", &text);
-    let C = tree::content(&P, default_content()).unwrap();
+    let C = tree::content(&P, test_content()).unwrap();
     assert_eq!(abroad::idea_year(&C, t), Some(1925));
     // every other idea as built in
     for (name, &y) in &abroad::table().idea {
@@ -63,14 +63,14 @@ fn a_table_of_years_abroad_from_a_file_is_the_one_read() {
 
 #[test]
 fn machines_for_tasks_from_a_file_are_the_ones_read() {
-    let mut P = default_params();
-    let C0 = tree::content(&P, default_content()).unwrap();
+    let mut P = test_params();
+    let C0 = tree::content(&P, test_content()).unwrap();
     let hoist = C0.tasks.uses.iter().find(|u| u.name == "hoist").expect("the hoist").found_after;
     assert_eq!(hoist, 1901);
     // the file built in, read from a file, is the table built in
     let dir = TempDir::new("machines");
     P.tasks.file = dir.file("tasks-same.toml", tasks::TASKS_TOML);
-    let same = tree::content(&P, default_content()).unwrap();
+    let same = tree::content(&P, test_content()).unwrap();
     assert_eq!(format!("{:?}", same.tasks), format!("{:?}", C0.tasks));
     // the hoist found from 1820: only its year differs
     let mut in_hoist = false;
@@ -85,27 +85,27 @@ fn machines_for_tasks_from_a_file_are_the_ones_read() {
         .collect::<Vec<_>>()
         .join("\n");
     P.tasks.file = dir.file("tasks-early.toml", &text);
-    let early = tree::content(&P, default_content()).unwrap();
+    let early = tree::content(&P, test_content()).unwrap();
     assert_eq!(early.tasks.uses.iter().find(|u| u.name == "hoist").unwrap().found_after, 1820);
     assert_eq!(early.tasks.uses.len(), C0.tasks.uses.len());
 }
 
 #[test]
 fn a_file_that_is_not_there_is_refused_by_name() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.abroad.file = "no/such/abroad.toml".to_string();
-    let e = tree::content(&P, default_content()).unwrap_err();
+    let e = tree::content(&P, test_content()).unwrap_err();
     assert!(e.contains("no/such/abroad.toml"), "{e}");
-    let mut P = default_params();
+    let mut P = test_params();
     P.tasks.file = "no/such/tasks.toml".to_string();
-    let e = tree::content(&P, default_content()).unwrap_err();
+    let e = tree::content(&P, test_content()).unwrap_err();
     assert!(e.contains("no/such/tasks.toml"), "{e}");
 }
 
 #[test]
 fn the_files_left_empty_are_not_written_into_the_params() {
     // so that a run's params.json, and every hash taken of it, is as it was
-    let P = default_params();
+    let P = test_params();
     let json = serde_json::to_value(&P).unwrap();
     assert!(json["abroad"].get("file").is_none());
     assert!(json["tasks"].get("file").is_none());
@@ -131,7 +131,7 @@ fn the_files_left_empty_are_not_written_into_the_params() {
 #[test]
 fn a_world_with_no_tree_to_lay_it_on_is_refused_by_name() {
     // tree.stage 0: the content's stage 0 alone, no tree laid
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.stage = 0;
     P.tree.leave_out = vec!["electricity".to_string()];
     let e = played(&P).unwrap_err();
@@ -141,7 +141,7 @@ fn a_world_with_no_tree_to_lay_it_on_is_refused_by_name() {
     let e = played(&P).unwrap_err();
     assert!(e.contains("tree.world") && e.contains("tree.stage is 0"), "{e}");
     // and lay_world, asked to lay a world on stage 0, says the same
-    let e = tree::lay_world(&default_content(), isostate_core::content::DEFAULT_CONTENT_TOML, 0, false, &["oil".to_string()], None).unwrap_err();
+    let e = tree::lay_world(&test_content(), isostate_core::content::DEFAULT_CONTENT_TOML, 0, false, &["oil".to_string()], None).unwrap_err();
     assert!(e.contains("tree.leave_out"), "{e}");
     // with neither set, stage 0 is the content as given
     P.tree.world.clear();
@@ -151,7 +151,7 @@ fn a_world_with_no_tree_to_lay_it_on_is_refused_by_name() {
 #[test]
 fn a_world_on_content_that_already_carries_the_tree_is_refused_by_name() {
     // the game's tree already laid: laying a world now would change nothing
-    let mut P = default_params();
+    let mut P = test_params();
     let laid = played(&P).unwrap();
     assert_eq!(laid.stage, P.tree.stage);
     P.tree.leave_out = vec!["electricity".to_string()];
@@ -171,7 +171,7 @@ fn machines_on_content_with_no_table_of_tasks_are_refused_by_name() {
     // a content read from a file alone (--content) has no table of tasks
     let alone = isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap();
     assert!(alone.tasks.is_empty());
-    let mut P = default_params();
+    let mut P = test_params();
     tree::content(&P, alone.clone()).unwrap();
     let dir = TempDir::new("no-tasks");
     P.tasks.file = dir.file("tasks.toml", tasks::TASKS_TOML);
@@ -183,7 +183,7 @@ fn machines_on_content_with_no_table_of_tasks_are_refused_by_name() {
 
 /// The game's content as a run under `P` is played on it.
 fn played(P: &Params) -> Result<Content, String> {
-    tree::content(P, default_content())
+    tree::content(P, test_content())
 }
 
 const POWER: [&str; 4] = ["electricity", "electricals", "oil", "fertiliser"];
@@ -202,7 +202,7 @@ adds = true
 #[test]
 fn the_worlds_machine_takes_the_place_of_the_old_one() {
     let dir = TempDir::new("reaper");
-    let mut P = default_params();
+    let mut P = test_params();
     let game = played(&P).unwrap();
     let sector = game.sector_name.iter().position(|k| k == "farm").unwrap();
     let slot = |c: &Content| machines::column_named(c, sector, "farm machinery").unwrap();
@@ -229,10 +229,10 @@ fn the_worlds_machine_takes_the_place_of_the_old_one() {
 fn the_worlds_machine_needs_knowledge_a_buyer_and_delivery() {
     // Change the one line in the file. The island supplies everything else.
     let dir = TempDir::new("reaper-market");
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.world = dir.file("field.toml", REAP);
     P.machines.life_months = 2.0;
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     let (st, C) = (&mut sim.st, &sim.content);
     let s = C.sector_name.iter().position(|k| k == "farm").unwrap();
     let t = st.town_active.iter().position(|&x| x).unwrap();
@@ -265,7 +265,7 @@ fn the_worlds_machine_needs_knowledge_a_buyer_and_delivery() {
 #[test]
 fn the_worlds_machine_orders_a_good_from_the_same_file() {
     let dir = TempDir::new("horse-gear");
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.world = dir.file("gear.toml", r##"
 [[meta.goods]]
 name = "harness"
@@ -293,7 +293,7 @@ adds = true
 #[test]
 fn the_worlds_machine_cannot_vanish_or_overrun_the_table() {
     let dir = TempDir::new("bad-reaper");
-    let mut P = default_params();
+    let mut P = test_params();
     for (text, what) in [
         (REAP.replace("farm_machinery", "unheard_of"), "unheard_of"),
         (REAP.replace("machinery =", "scythes ="), "scythes"),
@@ -312,7 +312,7 @@ fn the_worlds_machine_cannot_vanish_or_overrun_the_table() {
 
 #[test]
 fn goods_left_out_take_their_works_and_whatever_names_them() {
-    let mut P = default_params();
+    let mut P = test_params();
     let game = played(&P).unwrap();
     assert!(game.good_name.iter().any(|g| g == "electricity"));
     P.tree.leave_out = POWER.iter().map(|s| s.to_string()).collect();
@@ -347,7 +347,7 @@ fn goods_left_out_take_their_works_and_whatever_names_them() {
 
 #[test]
 fn a_name_left_out_that_the_tree_does_not_have_is_refused() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.leave_out = vec!["electricty".to_string()];
     let e = played(&P).unwrap_err();
     assert!(e.contains("electricty"), "{e}");
@@ -376,7 +376,7 @@ discover = { aether = 1000.0 }
 headline = "An aether engine at {town}"
 story = "{who} lights a flask of aether at {town}."
 "##;
-    let mut P = default_params();
+    let mut P = test_params();
     let dir = TempDir::new("world");
     P.tree.world = dir.file("world.toml", world);
     let C = played(&P).unwrap();
@@ -388,7 +388,7 @@ story = "{who} lights a flask of aether at {town}."
     assert_eq!(C.tech_disc.row(wagon)[oil], 0.0);
     assert!(C.tech_name.iter().any(|n| n == "aether_engine"));
     // the rest is the game's
-    let game = played(&default_params()).unwrap();
+    let game = played(&test_params()).unwrap();
     assert_eq!(C.method_name, game.method_name);
 }
 
@@ -401,7 +401,7 @@ goods = [
   { name = "electricity", label = "Aetheric current", weight = 20.0, price = 3.0, color = "#c0a0ff", traded = false, stock_months = 0.0 },
 ]
 "##;
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.leave_out = vec!["electricity".to_string()];
     let dir = TempDir::new("lay-again");
     P.tree.world = dir.file("world-again.toml", world);
@@ -417,7 +417,7 @@ goods = [
 /// is begun) made whole for a test, which runs in the crate's folder.
 fn world_params(name: &str) -> Params {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut P = default_params().load_over(&root.join(format!("data/worlds/{name}/params.toml"))).unwrap();
+    let mut P = test_params().load_over(&root.join(format!("data/worlds/{name}/params.toml"))).unwrap();
     let whole = |p: &mut String| {
         if !p.is_empty() {
             *p = root.join(&*p).to_string_lossy().into_owned();
@@ -457,7 +457,7 @@ fn the_steam_world_is_read_whole() {
 fn the_matter_world_is_read_whole() {
     let P = world_params("matter");
     let C = played(&P).unwrap();
-    let game = played(&default_params()).unwrap();
+    let game = played(&test_params()).unwrap();
     assert_eq!(C.good_name, game.good_name, "the world re-keys today's goods by name");
     assert_eq!(C.method_name, game.method_name, "the world re-keys today's methods by name");
     assert_eq!(C.sector_name, game.sector_name, "the world re-keys today's sectors by name");
@@ -526,7 +526,7 @@ fn the_still_world_meets_no_act_under_either_book() {
 /// laid.
 #[test]
 fn under_causes_the_floors_go_and_every_machine_waits_on_an_idea() {
-    let mut P = default_params();
+    let mut P = test_params();
     let off = played(&P).unwrap();
     assert!(!off.causes);
     assert!(off.tech_after.iter().any(|&y| y > 0), "the floors are laid while the switch is off");
@@ -568,7 +568,7 @@ fn under_causes_the_floors_go_and_every_machine_waits_on_an_idea() {
 /// can find under the switch, each line with its source.
 #[test]
 fn history_has_a_sourced_year_for_every_idea() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree.causes = true;
     let C = played(&P).unwrap();
     for t in (0..C.NT).filter(|&t| !C.tech_known[t]) {
@@ -612,7 +612,7 @@ fn the_worlds_read_the_same_with_causes_off_and_on() {
         assert_eq!(C.tech_after[t], 0, "the steam world's {n} has a floor year");
     }
     // and the still world takes nothing from the sea, on either start
-    let mut S = default_params();
+    let mut S = test_params();
     landfall::landfall(&mut S);
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let S = S.load_over(&root.join("data/worlds/still/params.toml")).unwrap();

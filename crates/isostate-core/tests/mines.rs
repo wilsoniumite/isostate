@@ -14,7 +14,7 @@ use isostate_core::*;
 
 /// The port with the mines switched on, as `--set mines.enabled=true` runs it.
 fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = n_families;
     P.end_year = Some(end_year);
@@ -33,7 +33,7 @@ fn bits(v: &[f64]) -> Vec<u64> {
 }
 
 fn run(P: &Params) -> RunResult {
-    sim::run_with(P, default_content(), false, true).expect("money is conserved")
+    sim::run_with(P, test_content(), false, true).expect("money is conserved")
 }
 
 /// The land under each extractive sector, in cells.
@@ -44,7 +44,7 @@ fn mine_area(st: &State, C: &Content) -> f64 {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().mines.enabled, "the game's mines are workings");
+    assert!(test_params().mines.enabled, "the game's mines are workings");
     // Both starts dig to order and count a mechanised pit paying royalties as active.
     assert_eq!(MineParams::game(), MineParams { enabled: true, glut: true, royalty_activity: true, ..MineParams::default() });
     // and a run with them off never fills the state's tables or the record
@@ -71,7 +71,7 @@ fn money_is_conserved_and_a_run_is_deterministic() {
 
 /// The game's rules under the commons, as `--rules game --regime commons` runs them.
 fn commons(seed: u64, n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = n_families;
     P.end_year = Some(end_year);
@@ -115,7 +115,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         P.works.keep_order = false;
         P.tree = Default::default();
         isostate_core::params::test_old_island(&mut P);
-        let mut s = sim::start(&P, default_content());
+        let mut s = sim::start(&P, test_content());
         let money = s.st.money_start;
         let (mut months, mut deepest) = (0, 0.0f64);
         // the least any town's households held, and when
@@ -160,7 +160,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
 
 #[test]
 fn the_fund_carries_its_own_debt_even_without_mines() {
-    let mut P = default_params();
+    let mut P = test_params();
     assert_eq!(P.commons, CommonsParams::carrying());
     P.mines = MineParams::default();
     assert!(P.commons.carry_debt);
@@ -182,7 +182,7 @@ fn a_fund_in_debt_is_repaid_by_its_rents_alone() {
 }
 
 fn repaid_by_rents_alone(P: &Params) {
-    let mut s = sim::start(P, default_content());
+    let mut s = sim::start(P, test_content());
     for month in 0..12 {
         sim::run_month(&mut s, month).unwrap();
     }
@@ -258,7 +258,7 @@ fn the_workings_give_the_surface_back() {
 #[test]
 fn the_land_arithmetic_holds_every_year() {
     let P = params(5, 0, 1765);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     while s.year <= s.end_year {
         sim::run_year(&mut s).unwrap();
@@ -331,7 +331,7 @@ fn a_lease_is_whole_and_nobody_sinks_inside_it() {
 #[test]
 fn the_royalty_is_paid_out_whole() {
     let P = params(3, 6, 1755);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     while s.year <= s.end_year {
         sim::run_year(&mut s).unwrap();
     }
@@ -431,7 +431,7 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
 
 #[test]
 fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
-    let off = default_params();
+    let off = test_params();
     assert!(!off.mines.tenure);
     assert!(serde_json::to_value(&off).unwrap()["mines"].get("tenure").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.tenure" && e.value == false));
@@ -444,7 +444,7 @@ fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
 
 #[test]
 fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
-    let mut P = default_params();
+    let mut P = test_params();
     let off = sweep::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap();
     assert!(!off.mines.royalty_activity);
     assert!(serde_json::to_value(&off).unwrap()["mines"].get("royalty_activity").is_none());
@@ -493,7 +493,7 @@ fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
 
 #[test]
 fn mine_tenure_reads_the_workings_own_idle_count_once() {
-    let mut P = default_params();
+    let mut P = test_params();
     let mut st = State {
         N: 2, catch: vec![0, 0], mine_year: 1928, mine_months: 12,
         mine_sectors: vec![1, 2], mine_opened: vec![0, 0, 1834, 0], mine_idle: vec![0; 4],
@@ -540,7 +540,7 @@ fn mine_tenure_keeps_a_new_market_beside_the_pit() {
     params::test_island_land(&mut P);
     P.found_activity = 0.0;
     P.found_distance = 0.0;
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     for month in 0..12 {
         sim::run_month(&mut s, month).unwrap();
     }
@@ -576,7 +576,7 @@ fn mine_tenure_keeps_a_new_market_beside_the_pit() {
 fn mine_tenure_holds_the_lease_until_the_review_gives_it_up() {
     let mut P = params(3, 0, 1752);
     params::test_island_land(&mut P);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     for month in 0..12 {
         sim::run_month(&mut s, month).unwrap();
     }
@@ -640,7 +640,7 @@ fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
     // water's second pass moved its history, and then had one.)
     let mut P = params(3, 0, 1752);
     isostate_core::params::test_island_land(&mut P);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     while s.year < s.end_year {
         sim::run_year(&mut s).unwrap();
     }
@@ -731,8 +731,8 @@ fn the_viewer_is_given_the_workings() {
 /// colliery and one farm, each able to make so much a month at full time.
 #[test]
 fn a_working_is_taken_at_the_size_of_its_market() {
-    let C = default_content();
-    let mut P = default_params();
+    let C = test_content();
+    let mut P = test_params();
     assert!(P.mines.glut);
     P.mines.glut = false;
     let s_coal = C.sector_name.iter().position(|n| n == "coalmine").unwrap();

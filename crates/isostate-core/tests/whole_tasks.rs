@@ -16,10 +16,10 @@ const PIT: [f64; K] = [0.0, 0.81, 0.0, 0.51, 0.0];
 
 #[test]
 fn off_by_default_and_refused_without_the_rule() {
-    let P = default_params();
+    let P = test_params();
     assert!(!P.tasks.whole, "the whole tasks stand off under the game's rules");
     assert!(!serde_json::to_string(&P).unwrap().contains("whole"), "params.json names a sleeping switch");
-    let mut on = default_params();
+    let mut on = test_params();
     on.tasks.whole = true;
     assert!(on.check().is_ok(), "on under the game's rules: {:?}", on.check());
     on.tasks.enabled = false;
@@ -31,10 +31,10 @@ fn off_by_default_and_refused_without_the_rule() {
 fn only_the_collieries_have_a_theta() {
     for causes in [false, true] {
         for rungs in [false, true] {
-            let mut P = default_params();
+            let mut P = test_params();
             P.tree.causes = causes;
             P.tasks.rungs = rungs && causes;
-            let C = tree::content(&P, default_content()).unwrap();
+            let C = tree::content(&P, test_content()).unwrap();
             for (s, n) in C.sector_name.iter().enumerate() {
                 let want = if n == "coalmine" { PIT } else { [0.0; K] };
                 assert_eq!(C.tasks.whole_sector[s], want, "{n} (causes {causes}, rungs {rungs})");
@@ -47,7 +47,7 @@ fn only_the_collieries_have_a_theta() {
 
 #[test]
 fn a_bad_theta_is_refused() {
-    let C = default_content();
+    let C = test_content();
     let base = isostate_core::tasks::TASKS_TOML;
     for bad in ["[0.1, 0.81, 0.0, 0.51, 0.0]", "[0.0, 1.2, 0.0, 0.51, 0.0]", "[0.0, 0.81, 0.0, 0.51, 0.5]", "[0.0, -0.1, 0.0, 0.0, 0.0]"] {
         let text = base.replace("theta = [0.0, 0.81, 0.0, 0.51, 0.0]", &format!("theta = {bad}"));
@@ -97,7 +97,7 @@ fn the_form_on_the_colliery_line() {
 /// with the switch off they hold no tending at all.
 #[test]
 fn island_5_to_1955_the_collieries_tending_goes_with_their_hauling() {
-    let mut on = default_params();
+    let mut on = test_params();
     on.seed = 5;
     on.n_families = 6;
     on.end_year = Some(1955);

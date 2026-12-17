@@ -62,18 +62,22 @@
 //! the run to 1900: its months and news to 1900 are those of the run that ends
 //! there, or the end year reaches back into the years before it.
 //!
-//! Unlike the port's hashes, these are meant to move: every change to the
-//! game's rules made on purpose moves at least one of them. When that happens
-//! they are taken again on the merged tree with one command,
+//! **What these hashes are for.** Since the 300-goods game became the main
+//! line (17 December 2026) the hashes are a checksum and nothing more: they say
+//! whether two machines play the same game (the Mac and Linux workflow runs
+//! this test against the hashes taken on Windows). They are not a gate on the
+//! game moving. Every change to the game's rules moves them, and that is
+//! expected: take them again on the merged tree with one command,
 //!
 //! ```text
 //! ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 //! ```
 //!
-//! which checks the two things above for both starts, writes the seven hashes of
-//! each start that moved into its file with the reason added below the file's
-//! earlier `# Taken:` lines (its history, kept), prints which moved, and passes;
-//! a start whose seven did not move keeps its file as it was. One start alone:
+//! which checks the two things above for both starts (those are faults
+//! whatever the hashes say), writes the seven hashes of each start that moved
+//! into its file with the reason as its one `# Taken:` line (the earlier line
+//! goes; git keeps the history), prints which moved, and passes; a start whose
+//! seven did not move keeps its file as it was. One start alone:
 //! add `landfall` to the command (after `--test golden_game`) for landfall's,
 //! or `--exact seed_7_under_the_games_rules_is_unchanged` after the `--` for
 //! the settled island's.
@@ -499,10 +503,9 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
 }
 
 /// The start's file written again with these hashes: every comment above the
-/// hashes kept as it is, the history of earlier `# Taken:` lines with it, `why`
-/// added below them as the newest, and the hashes below that, in the file's own
-/// line ends. (Until 20 November 2026 this replaced the history with `why`
-/// alone, and the history was put back by hand from git.)
+/// hashes kept as it is, up to the first `# Taken:` line, then `why` as the one
+/// `# Taken:` line (git keeps the earlier ones), and the hashes below it, in
+/// the file's own line ends.
 fn write_file(start: &Start, h: &Hashes, why: &str) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(start.file);
     let old = std::fs::read_to_string(&path).expect("the file of hashes can be read");
@@ -510,7 +513,7 @@ fn write_file(start: &Start, h: &Hashes, why: &str) {
     let mut text = String::new();
     for line in old.lines() {
         let t = line.trim();
-        if !t.is_empty() && !t.starts_with('#') {
+        if (!t.is_empty() && !t.starts_with('#')) || t.starts_with("# Taken:") {
             break;
         }
         text.push_str(line);
@@ -643,20 +646,18 @@ fn check(start: &Start) {
     if first != want {
         let only_late = first[..FIRST] == want[..FIRST];
         panic!(
-            "\n\nThe game moved: {what}, with default_content(), no longer gives the run it gave. What moved: {}.{}\n\
-             got\n{}expected (crates/isostate-core/tests/{file})\n{}\n\
-             The runs agree with each other, so the run is repeatable and the rules or the code changed.\n\
-             If that was meant (a stage of the rules pass or of the run to 2050, a rule mended or retuned, a new rule \
-             switched on in default_params()), take the new hashes on the merged tree with\n\n    \
+            "\n\nThe golden hashes of {what} no longer match crates/isostate-core/tests/{file}. What moved: {}.{}\n\
+             got\n{}expected\n{}\n\
+             These hashes are a checksum that says whether two machines play the same game; they move with \
+             every change to the game's rules, and that alone is no fault. The runs agree with each other, so \
+             the run is repeatable.\n\
+             If you changed the game, take the hashes again on the merged tree with\n\n    \
              ISOSTATE_GOLDEN_WRITE=\"what moved them and why\" cargo test -p isostate-core --test golden_game -- --nocapture\n\n\
-             and say in the commit message which moved and why.\n\
-             If nothing was meant to move, the change is at fault, not the file. Look for a hook moved across a \
-             read or a write of the month (the comment above econ::step_month lists the order that must hold), \
-             a rule acting where it should not, or, if the economy moved when only the books were touched, the \
-             books touching the economy. ISOSTATE_GOLDEN_DUMP=DIR writes the runs' files for a diff \
-             against the same from the commit before.\n",
+             and commit the files. If nothing in the game changed and this fails on another machine, that machine \
+             plays another game: look for maths of the system's own (docs/rules/README.md, \"The same game \
+             everywhere\"). ISOSTATE_GOLDEN_DUMP=DIR writes the runs' files for a diff.\n",
             which(&first, &want),
-            if only_late { " The played century, 1750 to 1900, held: only the years after 1900 moved." } else { "" },
+            if only_late { " The years 1750 to 1900 held: only the years after 1900 moved." } else { "" },
             lines(&first),
             lines(&want)
         );

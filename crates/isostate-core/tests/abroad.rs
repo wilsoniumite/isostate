@@ -8,7 +8,7 @@ use isostate_core::*;
 
 /// The game's content as a run is played on it: the tree's overlay laid on.
 fn content() -> Content {
-    tree::content(&default_params(), default_content()).unwrap()
+    tree::content(&test_params(), test_content()).unwrap()
 }
 
 #[test]
@@ -38,8 +38,8 @@ fn the_table_has_not_gone_stale_against_the_content() {
     // `found_after`. When this fails, make the table again (examples/abroad_table.rs).
     // The content with every idea in it: medicine's three are laid only while
     // `people.medicine` is on, as it is by default (docs/rules/medicine.md).
-    let P = default_params();
-    let C = tree::content(&P, default_content()).unwrap();
+    let P = test_params();
+    let C = tree::content(&P, test_content()).unwrap();
     let table = abroad::table();
     let unknown: Vec<String> =
         abroad::ABROAD_TOML.lines().filter_map(|l| l.strip_prefix("# ")).filter_map(|l| l.split_once(": not known abroad")).map(|(n, _)| n.to_string()).collect();
@@ -71,17 +71,17 @@ fn the_table_has_not_gone_stale_against_the_content() {
 
 #[test]
 fn off_under_both_sets_of_rules_and_on_with_the_landfall_start() {
-    for P in [default_params(), default_params()] {
+    for P in [test_params(), test_params()] {
         assert!(!P.abroad.ideas);
         assert!(!serde_json::to_string(&P).unwrap().contains("\"abroad\""), "abroad is written out while it is off");
     }
-    let mut P = default_params();
+    let mut P = test_params();
     landfall::set_start(&mut P, "landfall").unwrap();
     assert!(P.abroad.ideas);
     // off, the sea brings nothing and no use comes by it
     let C = content();
-    let off = default_params();
-    let sim = sim::start(&{ let mut p = off.clone(); p.end_year = Some(1751); p }, default_content());
+    let off = test_params();
+    let sim = sim::start(&{ let mut p = off.clone(); p.end_year = Some(1751); p }, test_content());
     assert!(abroad::sea(&sim.st, &C, &off, 1900).is_none());
     assert!((0..C.tasks.uses.len()).all(|u| !abroad::use_comes(&C, &off, u, 2050)));
     // on, a use comes `lag` years after abroad has it, and not a year before
@@ -96,7 +96,7 @@ fn off_under_both_sets_of_rules_and_on_with_the_landfall_start() {
 fn abroad_knows_an_idea_as_a_town_that_found_it_alone() {
     // nothing before its year, a quarter in it, then the logistic of a town with
     // nobody to learn from (dk = diffusion_rate (1 - k) k), to nearly all of it
-    let P = default_params();
+    let P = test_params();
     assert_eq!(abroad::know(&P, 1800, 1799), 0.0);
     assert!((abroad::know(&P, 1800, 1800) - 0.25).abs() < 1e-12);
     let mut was = 0.25;
@@ -115,10 +115,10 @@ fn abroad_knows_an_idea_as_a_town_that_found_it_alone() {
 fn a_sea_of_no_weight_spreads_ideas_as_the_island_alone() {
     // with abroad weighing nothing at every town and knowing nothing, the spreading
     // is the island's own, to the bit (seed 7 under the game's rules, played to 1760)
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.end_year = Some(1760);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     while sim.year <= sim.end_year {
         sim::run_year(&mut sim).unwrap();
     }
@@ -137,14 +137,14 @@ fn at_landfall_ideas_come_by_sea_to_the_port() {
     // immigration.enabled) with ideas by sea (abroad.ideas) on
     // and off, island 7 to 1790, six families: with the sea, ideas abroad knew
     // come to a port, never before abroad knew them, and are news
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1790);
     landfall::set_start(&mut P, "landfall").unwrap();
     assert!(P.abroad.ideas && P.immigration.enabled && P.frontier.enabled);
     let play = |P: &Params| {
-        let mut sim = sim::start(P, default_content());
+        let mut sim = sim::start(P, test_content());
         while sim.year <= sim.end_year {
             sim::run_year(&mut sim).expect("the money check holds");
         }

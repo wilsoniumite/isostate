@@ -14,7 +14,7 @@ use isostate_core::*;
 fn wood_orders_let_an_empty_market_with_new_buyers_start_cutting() {
     let mut p = params::test_island();
     p.woods.orders = true;
-    let mut s = sim::start(&p, default_content());
+    let mut s = sim::start(&p, test_content());
     let k = s.st.forestry_sector;
     let g = s.content.sector_good[k];
     // No sales, orders, stock, exports, or woodcutters already on the books.
@@ -38,7 +38,7 @@ fn wood_orders_let_an_empty_market_with_new_buyers_start_cutting() {
 
 #[test]
 fn wood_orders_are_opt_in_and_round_trip() {
-    let mut p = default_params();
+    let mut p = test_params();
     assert!(!p.woods.orders);
     assert!(serde_json::to_value(&p).unwrap()["woods"].get("orders").is_none());
     p.woods.orders = true;
@@ -51,10 +51,10 @@ fn the_rule_is_on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
     let off = WoodsParams::default();
     assert!(!off.enabled && !off.record && off.regrow == 3.0);
-    let on = default_params().woods;
+    let on = test_params().woods;
     assert!(on.enabled && on.record && on.regrow == 3.0);
     // off, params.json does not name it
-    let mut plain = default_params();
+    let mut plain = test_params();
     plain.woods = off.clone();
     let written = serde_json::to_value(plain).unwrap();
     assert!(written.get("woods").is_none());
@@ -97,7 +97,7 @@ fn played(P: &Params, C: Content) -> Sim {
 }
 
 fn game(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -165,7 +165,7 @@ fn with_the_rule_off_it_is_never_sought_and_the_island_is_the_island_without_it(
     let start = overlay[..start].rfind("[[tech]]").unwrap();
     let end = overlay[start..].find("\n\n").map_or(overlay.len(), |k| start + k);
     let without = format!("{}{}", &overlay[..start], &overlay[end..]);
-    let C = tree::lay(&default_content(), &without, 6).unwrap();
+    let C = tree::lay(&test_content(), &without, 6).unwrap();
     assert!(!C.tech_name.iter().any(|n| n == MANAGED));
     let none = played(&P, C);
     assert_eq!(save::check(&off), save::check(&none));

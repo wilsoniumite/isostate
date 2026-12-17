@@ -16,7 +16,7 @@ use std::sync::OnceLock;
 
 use isostate_core::accounts::Flow;
 use isostate_core::faults::{self, Found, Kind, Purse, Wanting, YearTable};
-use isostate_core::{default_content, default_params, sim};
+use isostate_core::{test_content, test_params, sim};
 use serde_json::Value;
 
 // ---------------------------------------------------------------- the sweep, off and on
@@ -390,8 +390,8 @@ fn a_good_asked_for_and_bought_by_nobody_for_five_years_is_found() {
 
 #[test]
 fn a_card_whose_output_outweighs_its_materials_is_found() {
-    let C = isostate_core::tree::content(&default_params(), default_content()).unwrap();
-    let cap = isostate_core::longrun::learn_cap(&default_params());
+    let C = isostate_core::tree::content(&test_params(), test_content()).unwrap();
+    let cap = isostate_core::longrun::learn_cap(&test_params());
     let m = C.method_name.iter().position(|n| n == "charcoal_burning").unwrap();
     let named = |found: &[Found]| found.iter().filter(|f| f.what.starts_with("charcoal_burning,")).count();
     assert_eq!(named(&faults::card_mass(&C, cap)), 0, "two of timber make one of charcoal");
@@ -434,8 +434,8 @@ fn mass_made_from_nothing_in_a_year_is_found() {
 #[test]
 fn the_carriage_taken_from_the_books_is_the_trade_s_own() {
     // under the game's rules: the first year, its months watched
-    let P = default_params();
-    let mut s = sim::start(&P, default_content());
+    let P = test_params();
+    let mut s = sim::start(&P, test_content());
     let year = s.year;
     let mut range: HashMap<(usize, usize), (f64, f64)> = HashMap::new();
     for month in 0..12 {

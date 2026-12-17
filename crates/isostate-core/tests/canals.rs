@@ -21,7 +21,7 @@ const END: i64 = 1860;
 /// test is played"); money conserved with canals on a piece of a globe is
 /// held by the game's golden test and the gate's sweeps.
 fn params(on: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     isostate_core::params::test_island_land(&mut P);
     P.seed = 3;
     P.end_year = Some(END);
@@ -31,7 +31,7 @@ fn params(on: bool) -> Params {
 
 fn run(on: bool) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&params(on), default_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&params(on), test_content(), false, true).expect("money is conserved every month")
 }
 
 /// One run with the canals on, shared by the tests below.
@@ -253,7 +253,7 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
     P.end_year = Some(1800);
     let k = isostate_core::canals::NAVVY_ADJUST;
     assert!(k > 0.0 && k < 1.0);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     sim.check_money = true;
     let T = sim.st.T_max;
     let mut was = vec![0.0; T];
@@ -300,7 +300,7 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
 #[test]
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     // (the island maker's island 7: how many canals fifty years dig is one history's number)
-    let mut P = default_params();
+    let mut P = test_params();
     isostate_core::params::test_island_land(&mut P);
     P.seed = 7;
     P.n_families = 6;
@@ -310,7 +310,7 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     // canals of 45 links, under the 50 the case asks
     P.carting.sourced = false;
     assert!(P.canals.enabled && P.railways.enabled && P.carting.enabled);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
@@ -341,11 +341,11 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
 #[test]
 fn canals_alone_or_in_company_are_the_same_mechanism() {
     // the switch is one field of the parameters, and the game has it on (until 3 December 2026 the port's rules had it off)
-    assert!(default_params().canals.enabled);
-    let off = default_params().with_json_overrides(r#"{"canals": {"enabled": false}}"#).unwrap();
+    assert!(test_params().canals.enabled);
+    let off = test_params().with_json_overrides(r#"{"canals": {"enabled": false}}"#).unwrap();
     assert_eq!(off.canals, canals::CanalParams { enabled: false, ..canals::CanalParams::game() });
     // at its struct's default, the parameters' file does not mention them
-    let mut plain = default_params();
+    let mut plain = test_params();
     plain.canals = canals::CanalParams::default();
     assert!(!serde_json::to_string(&plain).unwrap().contains("\"canals\""));
 }

@@ -463,11 +463,11 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     // any rules would do; the game's, with six families, to 1765
     let mut P = save::params(Rules::Game, 7, 6);
     P.end_year = Some(1765);
-    let mut plain = isostate_core::sim::start(&P, Rules::Game.content());
+    let mut plain = isostate_core::sim::start(&P, test_content());
     while plain.year <= plain.end_year {
         isostate_core::sim::run_year(&mut plain).unwrap();
     }
-    let listed = edits::play(&P, Rules::Game.content(), &[]).unwrap();
+    let listed = edits::play(&P, test_content(), &[]).unwrap();
     assert_eq!(save::check(&listed), save::check(&plain));
     assert_eq!(listed.events.len(), plain.events.len());
     // and a list is carried out in its months, in the order of its dates
@@ -477,7 +477,7 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
             {"before": [1762, 4], "edit": {"what": "rule", "name": "hands.ration", "value": false}}]"#,
     )
     .unwrap();
-    let edited = edits::play(&P, Rules::Game.content(), &list).unwrap();
+    let edited = edits::play(&P, test_content(), &list).unwrap();
     let hand: Vec<(f64, &str)> = edited.events.iter().filter(|e| e.kind == "hand").map(|e| (e.year, e.title.as_str())).collect();
     eprintln!("{hand:?}");
     assert_eq!(hand.len(), 3);
@@ -486,16 +486,16 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     assert!(hand[2].1.contains("hands.ration, true to false"), "{}", hand[2].1);
     assert!(!edited.params.hands.ration);
     assert_ne!(save::check(&edited), save::check(&plain));
-    let run = edits::run_with(&P, Rules::Game.content(), &list).unwrap();
+    let run = edits::run_with(&P, test_content(), &list).unwrap();
     assert_eq!(run.params, P, "the run's parameters are those it began with");
     assert_eq!(edited.params.money.growth, 0.0);
     // a refused edit stops the run, in a sentence that names it
     let bad = vec![Dated { before: (1758, 3), edit: Edit::Rule { name: "seed".into(), value: serde_json::json!(3) } }];
-    let why = edits::play(&P, Rules::Game.content(), &bad).unwrap_err();
+    let why = edits::play(&P, test_content(), &bad).unwrap_err();
     eprintln!("{why}");
     assert!(why.contains("before March 1758") && why.contains("seed"), "{why}");
     let late = vec![Dated { before: (1790, 1), edit: Edit::Harvest { town: None, factor: 0.9 } }];
-    assert!(edits::play(&P, Rules::Game.content(), &late).is_err());
+    assert!(edits::play(&P, test_content(), &late).is_err());
 }
 
 /// A rule's switch thrown in a running island `months` months into a year,
@@ -858,7 +858,7 @@ fn a_works_by_hand_refused_leaves_no_trace() {
     let mut g = Game::new(7, 6, 1_000);
     let mut P = g.sim.params.clone();
     P.carting.sourced = false;
-    g.sim = isostate_core::sim::start(&P, isostate_core::default_content());
+    g.sim = isostate_core::sim::start(&P, isostate_core::test_content());
     for _ in 0..51 {
         g.year().unwrap();
         g.turn();
@@ -976,7 +976,7 @@ fn a_list_with_a_works_by_hand_is_played_before_january_and_refused_after() {
     // (g) under the game's rules with six families, to 1800
     let mut P = save::params(Rules::Game, 7, 6);
     P.end_year = Some(1799);
-    let before = edits::play(&P, Rules::Game.content(), &[]).unwrap();
+    let before = edits::play(&P, test_content(), &[]).unwrap();
     assert_eq!(before.year, 1800);
     let st = &before.st;
     let town = (0..st.T_max).filter(|&t| st.town_active[t]).max_by(|&a, &b| st.pop[a].total_cmp(&st.pop[b])).unwrap();
@@ -989,14 +989,14 @@ fn a_list_with_a_works_by_hand_is_played_before_january_and_refused_after() {
         .expect("a works that may be built");
     P.end_year = Some(1800);
     let list = vec![Dated { before: (1800, 1), edit: Edit::BuildWorks { method: method.clone(), cell } }];
-    let played = edits::play(&P, Rules::Game.content(), &list).unwrap();
+    let played = edits::play(&P, test_content(), &list).unwrap();
     let hand: Vec<&str> = played.events.iter().filter(|e| e.kind == "hand").map(|e| e.title.as_str()).collect();
     eprintln!("{hand:?}");
     assert_eq!(hand.len(), 1);
     assert!(hand[0].starts_with("By hand: ") && hand[0].contains("built for"));
     // dated before March, it is refused before anything is played
     let late = vec![Dated { before: (1800, 3), edit: Edit::BuildWorks { method, cell } }];
-    let why = edits::play(&P, Rules::Game.content(), &late).unwrap_err();
+    let why = edits::play(&P, test_content(), &late).unwrap_err();
     eprintln!("{why}");
     assert!(why.contains("before March 1800") && why.contains("build_works") && why.contains("date it before January"), "{why}");
 }
@@ -1069,3 +1069,6 @@ fn ten_works_by_hand() {
     }
     assert!(drift(&g) < 1e-6);
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

@@ -36,7 +36,7 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
 #[test]
 fn every_year_is_a_setting_at_its_old_value() {
     let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1909, 1900, 1950];
-    for (port, P) in [(true, isostate_core::params::every_rule_off(&default_params())), (false, default_params())] {
+    for (port, P) in [(true, isostate_core::params::every_rule_off(&test_params())), (false, test_params())] {
         let got = years(&P);
         let want: Vec<i64> = want.iter().enumerate().map(|(k, &y)| if port && k == 4 { 1750 } else { y }).collect();
         assert_eq!(got.iter().map(|x| x.1).collect::<Vec<_>>(), want, "{got:?}");
@@ -51,7 +51,7 @@ fn every_year_is_a_setting_at_its_old_value() {
         (1901, 1901, 1901, 1909, 1900, 1950)
     );
     // the switch of when is off under both sets of rules
-    assert!(!default_params().lorry.from_motor && !default_params().lorry.from_motor);
+    assert!(!test_params().lorry.from_motor && !test_params().lorry.from_motor);
 }
 
 /// Begun with the motor vehicle (`lorry.from_motor`): before the island finds
@@ -66,7 +66,7 @@ fn every_year_is_a_setting_at_its_old_value() {
 /// the 1740s' bare living, 4 December 2026, whose first century grows slower). Against `main` itself the months before the
 /// find cannot all agree: `main` keeps made roads from 1901, and the motor
 /// vehicle is not found before 1905 (docs/rules/years.md, "Begun with the
-/// motor vehicle"). Played under every rule `default_params` has on; its case
+/// motor vehicle"). Played under every rule `test_params` has on; its case
 /// needs `lorry.keep`, `highways.trunk`, `tasks.lorry` (the idea is sought
 /// only with the lorry) and `state.enabled` (the treasury pays for the
 /// trunk roads), all set by name.
@@ -81,7 +81,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
         } else {
             (P.lorry.keep_from, P.highways.trunk_from) = (3000, 3000);
         }
-        let mut s = sim::start(&P, Rules::Game.content());
+        let mut s = sim::start(&P, test_content());
         let mut found = None;
         let mut keeping = Vec::new();
         while s.year <= 1970 && found.is_none_or(|y| s.year <= y + 1) {

@@ -4,7 +4,7 @@
 //! stream, and the run stops where the two differ: in a proposal, in any
 //! method's return on any site, in a method the bound passed over that the
 //! full weighing would have proposed, or in where the stream is left. These
-//! runs play the game's rules as they stand (`default_params()`), with six
+//! runs play the game's rules as they stand (`test_params()`), with six
 //! families, from both starts; any rule that changes their history changes
 //! only which cases the check meets, never what it holds. Under the game's
 //! rules every method of today's content has a share of its labour in the
@@ -19,7 +19,7 @@ fn checked_run(start: &str, seed: u64, end_year: i64, tasks: bool) -> entry::Cou
 }
 
 fn checked_recipes(start: &str, seed: u64, end_year: i64, tasks: bool, fixed: bool) -> entry::Counts {
-    let mut P = default_params();
+    let mut P = test_params();
     P.tasks.enabled = tasks;
     landfall::set_start(&mut P, start).unwrap();
     P.seed = seed;
@@ -27,7 +27,7 @@ fn checked_recipes(start: &str, seed: u64, end_year: i64, tasks: bool, fixed: bo
     P.end_year = Some(end_year);
     entry::set_check(true);
     let _ = entry::take_counts();
-    let mut C = default_content();
+    let mut C = test_content();
     if fixed {
         C = tree::content(&P, C).unwrap();
         C.m_fixed_inputs.fill(true);

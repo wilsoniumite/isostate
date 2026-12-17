@@ -12,7 +12,7 @@
 use isostate_core::*;
 
 fn params(seed: u64, start: &str, on: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(1752);
@@ -32,9 +32,9 @@ fn play_year(sim: &mut sim::Sim) {
 
 #[test]
 fn the_switch_is_on_in_the_games_rules_on_both_starts() {
-    let P = default_params();
+    let P = test_params();
     assert!(P.people.far_cost);
-    let mut L = default_params();
+    let mut L = test_params();
     landfall::set_start(&mut L, "landfall").unwrap();
     assert!(L.people.far_cost, "landfall leaves it on");
     let off = sweep::set_field(&P, "people.far_cost", &sweep::parse_value("false")).unwrap();
@@ -50,7 +50,7 @@ fn the_switch_is_on_in_the_games_rules_on_both_starts() {
 /// `H` its hands and `alpha` its sector's share of land. Played before 1900,
 /// where no machine holds any land work (which the far cost does not charge).
 fn a_hand_does_less_work(start: &str) {
-    let mut sim = sim::start(&params(3, start, true), default_content());
+    let mut sim = sim::start(&params(3, start, true), test_content());
     play_year(&mut sim);
     let c = sim.st.far.c.clone();
     assert_eq!(c.len(), sim.st.N);
@@ -91,9 +91,9 @@ fn a_hand_does_one_over_one_plus_c_of_a_hands_work_at_landfall() {
 /// `c`, read: reckoned on the land the towns work, never below nothing, and
 /// its parts sum to it; the money check holds every month of three years.
 fn the_reading(start: &str) {
-    let mut off = sim::start(&params(3, start, false), default_content());
+    let mut off = sim::start(&params(3, start, false), test_content());
     assert!(off.st.far.c.is_empty() && off.st.far.need_acc.data.is_empty());
-    let mut on = sim::start(&params(3, start, true), default_content());
+    let mut on = sim::start(&params(3, start, true), test_content());
     assert_eq!(on.st.far.c.len(), on.st.N);
     while on.year <= on.end_year {
         play_year(&mut on);
@@ -166,7 +166,7 @@ fn the_journeys_path(start: &str) {
     // 7's give 89, and 2,242 of its 6,126 squares are reached sooner by the motor)
     let mut P = params(if start == "landfall" { 7 } else { 3 }, start, true);
     P.carting.sourced = false;
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     play_year(&mut sim);
     let P = sim.params.clone();
     let st = &mut sim.st;

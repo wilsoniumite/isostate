@@ -678,9 +678,8 @@ mod tests {
         assert!(waits(&ask), "no planet is kept in a new folder");
         // (0.3.1) no planet is made until somebody asks: the map comes back at once, the region
         // not made and nothing drawn, and the planet is still not kept
-        let t = Instant::now();
         let unmade = make(&ask, 1, true);
-        assert!(!unmade.made && unmade.fault.is_none() && unmade.towns == 0 && t.elapsed().as_secs_f32() < 5.0, "{:?} in {:?}", unmade.fault, t.elapsed());
+        assert!(!unmade.made && unmade.fault.is_none() && unmade.towns == 0, "{:?}", unmade.fault);
         let bare = BARE.iter().map(|&v| to_u8(v)).collect::<Vec<_>>();
         assert!(unmade.rgba.chunks(4).all(|px| px[..3] == bare[..]), "an unmade planet is drawn");
         assert!(waits(&ask) && !isostate_core::globeland::planet_seen(1, &p.land.globe), "a planet was made though nobody asked");

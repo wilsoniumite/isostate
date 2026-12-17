@@ -27,9 +27,9 @@ fn params(on: bool, end: i64, hurdle: f64) -> Params {
 
 #[test]
 fn off_nothing_is_kept_and_on_only_the_shore_edges_move() {
-    assert!(!default_params().ports.enabled, "asleep: off in the game's rules");
+    assert!(!test_params().ports.enabled, "asleep: off in the game's rules");
     let P = params(false, 1752, 0.05);
-    let off = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let off = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     assert!(off.state.ports == PortState::default());
     assert!(!off.events.iter().any(|e| e.kind == "port"));
     assert!(ports::facts(&off).is_empty());
@@ -72,7 +72,7 @@ fn off_nothing_is_kept_and_on_only_the_shore_edges_move() {
 fn a_berth_is_never_built_where_its_saving_does_not_pay() {
     // no saving pays a hurdle this high: nothing is built and nothing is inherited, but
     // what nature made (the mouths of navigable tideways) and nothing more
-    let r = sim::run_with(&params(true, 1800, 1e12), default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&params(true, 1800, 1e12), test_content(), false, true).expect("money is conserved");
     let ps = &r.state.ports;
     assert!(ps.built.is_empty() && ps.works.is_empty(), "{:?}", ps.built);
     assert!(!r.state.projects.iter().any(|pr| pr.serves == ports::QUAY));
@@ -84,7 +84,7 @@ fn a_berth_is_never_built_where_its_saving_does_not_pay() {
 #[test]
 fn money_balances_to_the_penny_while_the_trusts_build() {
     // with no hurdle, every berth that saves anything pays: the trusts build what their rate allows
-    let r = sim::run_with(&params(true, 1830, 0.0), default_content(), false, true).expect("money is conserved every month");
+    let r = sim::run_with(&params(true, 1830, 0.0), test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");

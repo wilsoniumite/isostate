@@ -10,7 +10,7 @@ use isostate_core::families::{self, Strategy};
 use isostate_core::*;
 
 fn params(n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.n_families = n_families;
     P.end_year = Some(end_year);
     P
@@ -32,8 +32,8 @@ fn report(s: &Sim, k: usize) -> FamilyReport {
 fn families_conserve_money_and_runs_are_deterministic() {
     // six families for sixty years; run_year checks the money stock every month
     let P = params(6, 1809);
-    let a = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-    let b = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+    let a = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
+    let b = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &a.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
@@ -72,7 +72,7 @@ fn families_conserve_money_and_runs_are_deterministic() {
 }
 
 fn weaving_family() -> (Sim, usize, usize) {
-    let mut s = sim::start(&params(1, 1751), default_content());
+    let mut s = sim::start(&params(1, 1751), test_content());
     let (st, C, P) = (&mut s.st, &mut s.content, &s.params);
     let d = &pending(st, 0)[0];
     let textiles = d.options.iter().position(|o| o.choice == Choice::Trade { group: Group::Textiles }).unwrap();
@@ -227,7 +227,7 @@ fn a_branch_saves_machine_running_goods_but_keeps_the_recipe() {
 #[test]
 fn the_player_chooses_from_short_lists() {
     let P = params(3, 1770);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     assert_eq!(s.st.families[0].strategy, Strategy::Player);
     // the first decision: the trade, defaulting to the seat's strongest
@@ -338,7 +338,7 @@ fn the_player_chooses_from_short_lists() {
 fn a_passive_family_trains_its_children_in_different_trades() {
     // every decision left to its default for forty years
     let P = params(3, 1789);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut saved = (0.0, 0.0);
     while s.year <= s.end_year {
         sim::run_year(&mut s).unwrap();
@@ -372,7 +372,7 @@ fn branches_wind_down_one_holding_a_year() {
     // 2026: with `crossings.standing` on, the seat branch of planet 3's history sells more
     // than one holding in one of the two years
     P.crossings.standing = false;
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     // the passive player's seat branch grows in its default trade for a few years
     for _ in 0..8 {
         sim::run_year(&mut s).unwrap();
@@ -404,7 +404,7 @@ fn branches_wind_down_one_holding_a_year() {
 #[test]
 fn ai_families_play_by_the_same_rules() {
     let P = params(6, 1785);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let cells0: Vec<usize> = (0..6).map(|k| s.st.cell_owner.iter().filter(|&&o| o == k as i64).count()).collect();
     while s.year <= s.end_year {
         sim::run_year(&mut s).unwrap();
@@ -428,7 +428,7 @@ fn ai_families_play_by_the_same_rules() {
 #[test]
 fn live_api_reports_every_year_once() {
     let P = params(6, 1755);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let stat = live_static(&s.st, &s.content);
     let N = stat.W * stat.H;
     assert!(stat.elev.len() == N && stat.terrain.len() == N && stat.river.len() == N && stat.down.len() == N);
@@ -440,15 +440,9 @@ fn live_api_reports_every_year_once() {
     let mut firms_seen = BTreeSet::new();
     let mut towns_seen = BTreeSet::new();
     let mut n_events = 0;
-    // what each year took to simulate, and what live_year then took to report it
-    let (mut years, mut reports) = (Vec::new(), Vec::new());
     while s.year <= s.end_year {
-        let t = std::time::Instant::now();
         sim::run_year(&mut s).unwrap();
-        years.push(t.elapsed().as_secs_f64());
-        let t = std::time::Instant::now();
         let y = live_year(&mut cursor, &s.st, &s.content, &s.params, &s.events);
-        reports.push(t.elapsed().as_secs_f64());
         assert_eq!(y.year, s.year - 1);
         assert_eq!(y.index as i64, y.year - s.content.start_year);
         for l in [&y.layers.land_use, &y.layers.mix_a, &y.layers.mix_s, &y.layers.rent, &y.layers.catch] {
@@ -466,16 +460,9 @@ fn live_api_reports_every_year_once() {
     }
     assert_eq!(firms_seen.len(), s.st.F_count);
     assert_eq!(n_events, s.events.len(), "each event is sent once");
-    // live_year costs less than a quarter of the year it reports (about a hundredth on a quiet
-    // machine: 1.1 ms against 120). Set against the year measured beside it, so that a busy machine
-    // slows both alike (it used to be held to 100 ms, and took 633 with two dozen builds running),
-    // and the middle year of each, so that one year that was interrupted does not decide it
-    let middle = |v: &mut Vec<f64>| {
-        v.sort_by(f64::total_cmp);
-        v[v.len() / 2]
-    };
-    let (year, report) = (middle(&mut years), middle(&mut reports));
-    assert!(report < year / 4.0, "live_year took {:.1} ms to report a year that took {:.1} ms to simulate (the middle of {} years)", report * 1e3, year * 1e3, years.len());
+    // (Until 17 December 2026 this also held live_year to a quarter of the year it reports, by
+    // the wall clock; a test timed by the clock passes only sometimes on a busy machine, so the
+    // cost is left to the speed sweep.)
     // (with the chronicle, docs/rules/chronicle.md, it weighs the news and tests/chronicle.rs holds
     // its weights: here only that each of the family's own items has one)
     let least = if P.chronicle.enabled { 1e-9 } else { 0.6 };
@@ -486,7 +473,7 @@ fn live_api_reports_every_year_once() {
 fn the_first_decision_waits_for_the_player() {
     // a viewer runs 1750 before the player sees the map
     let P = params(3, 1760);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     let cells0 = report(&s, 0).cells.len();
     sim::run_year(&mut s).unwrap();
@@ -505,7 +492,7 @@ fn the_first_decision_waits_for_the_player() {
     assert!(pending(&s.st, 0).iter().all(|d| d.member.is_some()), "only training decisions can be pending now");
 
     // left unanswered, it takes its default at the end of 1751
-    let mut t = sim::start(&P, default_content());
+    let mut t = sim::start(&P, test_content());
     sim::run_year(&mut t).unwrap();
     sim::run_year(&mut t).unwrap();
     assert!(pending(&t.st, 0).iter().all(|d| d.member.is_some()), "the default was taken at the end of 1751");
@@ -517,7 +504,7 @@ fn a_head_the_player_chooses_is_news() {
     // family at the year's end, which is news, and the player is asked who
     // should. Choosing another is news too (it used to be made and thrown away).
     let P = params(3, 1760);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     let fam = &mut s.st.families[0];
     let head = families::head(fam).unwrap();

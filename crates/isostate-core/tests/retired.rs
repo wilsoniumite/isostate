@@ -41,7 +41,7 @@ fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
     assert_eq!(RETIRED.len(), 19, "sixteen constants, two folded pairs, and two that went with the rule they served");
     for (n, &(key, became)) in RETIRED.iter().enumerate() {
         // the sweep's --set, over either set of rules (a mechanism left at its default is started from there)
-        for P in [default_params(), default_params()] {
+        for P in [test_params(), test_params()] {
             let err = sweep::set_field(&P, key, &json!(1)).expect_err(key);
             assert!(err.starts_with(&format!("--set {key}: ")), "{err}");
             says_retired(&err, key, became);
@@ -54,8 +54,8 @@ fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
         // a settings file, in TOML and in JSON, laid over the game's rules or read on its own
         let (toml, json) = as_files(key);
         for err in [
-            default_params().with_toml_overrides(&toml).expect_err(key),
-            default_params().with_json_overrides(&json).expect_err(key),
+            test_params().with_toml_overrides(&toml).expect_err(key),
+            test_params().with_json_overrides(&json).expect_err(key),
             Params::from_toml_str(&toml).expect_err(key),
             Params::from_json_str(&json).expect_err(key),
         ] {
@@ -65,7 +65,7 @@ fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
         // and from a file on disk, which names the file; every other one a JSON file
         let file = scratch(&format!("{n}.{}", if n % 2 == 0 { "toml" } else { "json" }));
         std::fs::write(&file, if n % 2 == 0 { &toml } else { &json }).unwrap();
-        let err = default_params().load_over(&file).expect_err(key);
+        let err = test_params().load_over(&file).expect_err(key);
         let _ = std::fs::remove_file(&file);
         assert!(err.contains(&file.display().to_string()), "{err}");
         says_retired(&err, key, became);
@@ -92,7 +92,7 @@ fn the_command_lines_refuse_a_retired_setting_before_anything_runs() {
 /// as a setting while the list still refused it could never be set.
 #[test]
 fn no_retired_name_is_a_setting_again() {
-    for P in [default_params(), default_params()] {
+    for P in [test_params(), test_params()] {
         let doc = serde_json::to_value(&P).unwrap();
         for &(key, _) in RETIRED {
             let (group, name) = key.split_once('.').unwrap();
@@ -102,7 +102,7 @@ fn no_retired_name_is_a_setting_again() {
     }
     // the settings that stay beside them are still settings (the critic's three wait for stage 6)
     for key in ["people.found_cells", "people.found_spacing", "carting.max_share", "canals.hurdle", "mines.sink", "mines.open_at", "railways.districts"] {
-        sweep::set_field(&default_params(), key, &json!(2)).unwrap_or_else(|e| panic!("{key}: {e}"));
+        sweep::set_field(&test_params(), key, &json!(2)).unwrap_or_else(|e| panic!("{key}: {e}"));
     }
 }
 
@@ -121,7 +121,7 @@ fn the_constants_are_the_values_the_settings_had() {
     let m = mines::MineParams::game();
     assert_eq!((m.sink, m.open_at.to_bits()), (40.0, (40.0f64 / 4.0).to_bits()));
 
-    let (C, P, st) = (default_content(), default_params(), State::default());
+    let (C, P, st) = (test_content(), test_params(), State::default());
     let w = railways::way(&st, &C, &P);
     assert_eq!(w.max_projects, railways::MAX_PROJECTS);
     // the railway keeps the port's two numbers that are one (docs/rules/railways.md)
@@ -142,7 +142,7 @@ fn the_constants_are_the_values_the_settings_had() {
 #[test]
 fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
     assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb"]);
-    let P = default_params();
+    let P = test_params();
     let mut old = serde_json::to_value(&P).unwrap();
     for key in params::FORGOTTEN {
         assert!(old.pointer(&format!("/{}", key.replace('.', "/"))).is_none(), "{key} is a setting again: take it off params::FORGOTTEN");
@@ -157,17 +157,17 @@ fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
     assert!(json.contains("\"decay\"") && json.contains("\"cluster_K_mult\"") && toml.contains("cluster_K_mult = 6.0"));
     assert_eq!(Params::from_json_str(&json).unwrap(), P, "params.json");
     assert_eq!(Params::from_toml_str(&toml).unwrap(), P, "TOML");
-    assert_eq!(default_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
-    assert_eq!(default_params().with_toml_overrides("seed = 7\ncluster_K_mult = 2.0\ndecay = [0.1]\n").unwrap().seed, 7);
+    assert_eq!(test_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
+    assert_eq!(test_params().with_toml_overrides("seed = 7\ncluster_K_mult = 2.0\ndecay = [0.1]\n").unwrap().seed, 7);
     for (n, text) in [&json, &toml].into_iter().enumerate() {
         let file = scratch(&format!("forgotten.{}", if n == 0 { "json" } else { "toml" }));
         std::fs::write(&file, text).unwrap();
-        let (read, over) = (Params::load(&file), default_params().load_over(&file));
+        let (read, over) = (Params::load(&file), test_params().load_over(&file));
         let _ = std::fs::remove_file(&file);
         assert_eq!((read.unwrap(), over.unwrap()), (P.clone(), P.clone()), "{}", file.display());
     }
     // the same numbers are on the goods' cards, and decay is read from there alone
-    let C = tree::content(&P, default_content()).unwrap();
+    let C = tree::content(&P, test_content()).unwrap();
     for (g, d) in decay.iter().enumerate() {
         assert_eq!((C.decay[g], tree::decay(&C)[g]), (Some(*d), *d), "{}", C.good_name[g]);
     }
@@ -184,7 +184,7 @@ fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
 /// without it, the other railway settings kept; typed today it is refused.
 #[test]
 fn an_old_params_file_that_names_railways_climb_still_reads() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.railways.cool_years = 7;
     let mut old = serde_json::to_value(&P).unwrap();
     old["railways"]["climb"] = json!(false);
@@ -194,7 +194,7 @@ fn an_old_params_file_that_names_railways_climb_still_reads() {
     assert!(toml.contains("climb = true"), "{toml}");
     assert_eq!(Params::from_json_str(&json).unwrap(), P, "params.json");
     assert_eq!(Params::from_toml_str(&toml).unwrap(), P, "TOML");
-    assert_eq!(default_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
-    assert_eq!(default_params().with_toml_overrides("[railways]\nclimb = true\ncool_years = 7\n").unwrap(), P);
+    assert_eq!(test_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
+    assert_eq!(test_params().with_toml_overrides("[railways]\nclimb = true\ncool_years = 7\n").unwrap(), P);
     assert!(sweep::set_field(&P, "railways.climb", &json!(true)).is_err());
 }

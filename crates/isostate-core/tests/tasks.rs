@@ -36,7 +36,7 @@ const LAND_END: i64 = 1945;
 const DRIVE_END: i64 = 1931;
 
 fn params(on: bool) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(END);
@@ -49,20 +49,20 @@ fn params(on: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, test_content()).expect("the game's tree lays")
 }
 
 #[test]
 fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
-    let game = default_params();
-    let mut port = default_params();
+    let game = test_params();
+    let mut port = test_params();
     port.tasks = TasksParams::default();
     assert!(!port.tasks.enabled && game.tasks.enabled);
     assert!(!serde_json::to_string(&port).unwrap().contains("\"tasks\""));
     // the file of content alone has no classes: they are laid from data/tasks.toml
     assert!(isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap().tasks.is_empty());
-    assert!(!default_content().tasks.is_empty());
+    assert!(!test_content().tasks.is_empty());
     let C = content(&game);
     assert_eq!(C.tasks.method.len(), C.M);
     assert!(C.tasks.closed[tasks::PRESENCE] && C.tasks.spread[tasks::PRESENCE].is_empty());
@@ -113,7 +113,7 @@ fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
 #[test]
 fn the_drive_is_laid_only_with_its_goods() {
     let at = |stage: u32| {
-        let mut P = default_params();
+        let mut P = test_params();
         P.tree.stage = stage;
         content(&P)
     };
@@ -156,7 +156,7 @@ fn the_drive_is_laid_only_with_its_goods() {
 /// `replaces`, and a use whose goods are missing, read from a file of their own.
 #[test]
 fn a_use_replaces_another_where_it_is_laid() {
-    let C = content(&default_params());
+    let C = content(&test_params());
     let head = "[tasks]\nclasses = [\"haul\", \"tend\", \"clerk\", \"judge\", \"presence\"]\nclosed = [\"presence\"]\n[tasks.spread]\nhaul = [[0.0, 0.3], [1.0, 100.0]]\n";
     let one = |name: &str, on: &str, good: &str, replaces: &str| {
         format!(
@@ -566,7 +566,7 @@ fn starved_of_plant_nothing_is_held() {
 #[test]
 fn computing_stands_behind_its_switch() {
     // (on under the game's rules; until 3 December 2026 the port's rules had it off)
-    let game = default_params();
+    let game = test_params();
     assert!(game.tasks.computing);
     let mut off = game.clone();
     off.tasks.computing = false;
@@ -741,7 +741,7 @@ fn computing_off_is_off_and_on_stays_in_reach() {
 #[test]
 fn office_machines_stand_behind_their_switch() {
     // (on under the game's rules; until 3 December 2026 the port's rules had it off)
-    let game = default_params();
+    let game = test_params();
     assert!(game.tasks.office_machines);
     let mut off = game.clone();
     off.tasks.office_machines = false;
@@ -873,7 +873,7 @@ fn office_machines_hold_no_more_than_a_quarter() {
 #[test]
 fn models_stand_behind_their_switch() {
     // (on under the game's rules; until 3 December 2026 the port's rules had it off)
-    let game = default_params();
+    let game = test_params();
     assert!(game.tasks.models);
     let mut off = game.clone();
     off.tasks.models = false;

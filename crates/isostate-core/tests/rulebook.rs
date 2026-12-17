@@ -15,7 +15,7 @@
 use std::collections::BTreeSet;
 
 use isostate_core::edits::{self, Edit};
-use isostate_core::params::{default_params, switches, RULES};
+use isostate_core::params::{test_params, switches, RULES};
 use isostate_core::rulebook::{player_names, rulebook, unfound, Entry, Kind, FIXED, WIDE, WIDE_OFFERS};
 use isostate_core::save::Game;
 use isostate_core::sweep::set_field;
@@ -26,7 +26,7 @@ fn entry<'a>(book: &'a [Entry], name: &str) -> Option<&'a Entry> {
 
 #[test]
 fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
-    for P in [default_params(), default_params()] {
+    for P in [test_params(), test_params()] {
         let book = rulebook(&P);
         // (the reader's own list of the fields is how the walk knows the order: seed first)
         assert_eq!(book.first().map(|e| e.name.as_str()), Some("seed"));
@@ -64,18 +64,18 @@ fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
 fn a_number_the_run_does_not_read_is_not_walked() {
     // under the game's rules money is issued at money.growth, and the port's money_growth
     // is read by nothing (money::rate), so the tab must not offer it
-    let book = rulebook(&default_params());
+    let book = rulebook(&test_params());
     assert!(entry(&book, "money_growth").is_none(), "money_growth is offered though it does nothing");
     assert!(entry(&book, "money.growth").is_some());
     // with money's rule off it is the rate, and is walked (until 3 December 2026, the port's rules)
     let port = rulebook(&{
-        let mut P = default_params();
+        let mut P = test_params();
         P.money = Default::default();
         P
     });
     assert!(entry(&port, "money_growth").is_some_and(|e| !e.offers.is_empty()));
     // and money's switch thrown off in a running game brings it back
-    let mut P = default_params();
+    let mut P = test_params();
     P.money.true_total = false;
     assert!(entry(&rulebook(&P), "money_growth").is_some());
     // the tasks stage's ceiling and freeze year are walked as nothing, and say so
@@ -83,7 +83,7 @@ fn a_number_the_run_does_not_read_is_not_walked() {
         let e = entry(&book, name).unwrap();
         assert!(e.value.is_null() && e.game.is_null() && e.offers.is_empty(), "{name}: {e:?}");
     }
-    let mut P = default_params();
+    let mut P = test_params();
     P.tasks.yield_cap = Some(3.0);
     P.tasks.freeze_from = Some(1960);
     let book = rulebook(&P);
@@ -93,7 +93,7 @@ fn a_number_the_run_does_not_read_is_not_walked() {
 
 #[test]
 fn the_player_choices_and_every_rules_switch_are_there() {
-    let book = rulebook(&default_params());
+    let book = rulebook(&test_params());
     for name in player_names() {
         let e = entry(&book, name).unwrap_or_else(|| panic!("{name} is pinned and not a rule's name"));
         assert!(matches!(e.kind, Kind::Number | Kind::Choice), "{name} is pinned and is {:?}", e.kind);
@@ -118,7 +118,7 @@ fn the_player_choices_and_every_rules_switch_are_there() {
 
 #[test]
 fn a_name_fixed_when_the_island_is_made_offers_nothing() {
-    let book = rulebook(&default_params());
+    let book = rulebook(&test_params());
     for name in ["seed", "W", "n_families", "tree.stage", "land.enabled", "accounts.enabled", "family_start_cash"] {
         let e = entry(&book, name).unwrap_or_else(|| panic!("{name} not walked"));
         assert_eq!(e.fixed.as_deref(), Some(FIXED), "{name}");
@@ -126,7 +126,7 @@ fn a_name_fixed_when_the_island_is_made_offers_nothing() {
     }
     for e in book.iter().filter(|e| e.fixed.is_some()) {
         assert!(e.offers.is_empty(), "{} is fixed and offers {:?}", e.name, e.offers);
-        assert!(edits::rule_refused(&default_params(), &e.name, &e.value).is_some(), "{} is fixed and an edit of it is not refused", e.name);
+        assert!(edits::rule_refused(&test_params(), &e.name, &e.value).is_some(), "{} is fixed and an edit of it is not refused", e.name);
     }
     // a number that is nothing under the game's rules offers nothing, and so do lists and words
     for e in &book {
@@ -192,11 +192,11 @@ fn what_the_walk_says_of_an_offer_is_what_the_edit_does_with_it() {
 #[test]
 fn the_dial_is_offered_in_multiples_and_set_by_hand_to_tenfold() {
     // The machines' dial (docs/rules/tasks.md) is turned in multiples, a tenth to a
-    // hundredfold, and stands among the most asked. Under default_params(): the dial's
+    // hundredfold, and stands among the most asked. Under test_params(): the dial's
     // offers are read from the rules, so the case leans on no island's history but
     // the dial being 1 under them (it says so if not).
     assert!(player_names().any(|n| n == "tasks.dial") && WIDE.contains(&"tasks.dial"));
-    let P = default_params();
+    let P = test_params();
     assert_eq!(P.tasks.dial, 1.0, "the game's dial is no longer 1: the words below are of its multiples");
     let book = rulebook(&P);
     let dial = entry(&book, "tasks.dial").unwrap();
@@ -229,51 +229,3 @@ fn the_dial_is_offered_in_multiples_and_set_by_hand_to_tenfold() {
     assert!(dial.offers.iter().any(|o| o.word == "As set" && o.refused.is_none()));
 }
 
-#[test]
-fn the_walk_of_the_games_rules_is_quick() {
-    let P = default_params();
-    let _ = rulebook(&P);
-    // The quickest of up to twenty walks, each timed alone, stopping at the first under the limit:
-    // what the walk itself costs, as near as the wall clock can tell it (see the limit below).
-    let limit = 2000.0;
-    let mut book = Vec::new();
-    let mut ms = f64::INFINITY;
-    for _ in 0..20 {
-        let t0 = std::time::Instant::now();
-        book = rulebook(&P);
-        ms = ms.min(t0.elapsed().as_secs_f64() * 1e3);
-        if ms < limit {
-            break;
-        }
-    }
-    let count = |k: fn(&Entry) -> bool| book.iter().filter(|e| k(e)).count();
-    eprintln!(
-        "the walk of default_params(): {} entries, {} switches ({} throwable), {} other switches, {} numbers ({} offering nothing), 1 choice, {} others, {} fixed; {:.1} ms",
-        book.len(),
-        count(|e| matches!(e.kind, Kind::Switch { .. })),
-        count(|e| e.kind == Kind::Switch { throwable: true }),
-        count(|e| e.kind == Kind::Flag),
-        count(|e| e.kind == Kind::Number),
-        count(|e| e.kind == Kind::Number && e.offers.is_empty()),
-        count(|e| e.kind == Kind::Other),
-        count(|e| e.fixed.is_some()),
-        ms
-    );
-    let offers: Vec<_> = book.iter().flat_map(|e| e.offers.iter()).collect();
-    let refused: Vec<&str> = offers.iter().filter_map(|o| o.refused.as_deref()).collect();
-    let mut other: Vec<&str> = refused.iter().copied().filter(|w| !w.ends_with("already")).collect();
-    other.sort();
-    other.dedup();
-    eprintln!("{} offers, {} refused ({} for the value it has already); the other refusals: {other:?}", offers.len(), refused.len(), refused.iter().filter(|w| w.ends_with("already")).count());
-    // The Rules tab walks the rules when it is opened, so the walk must not be felt: it took
-    // 35 ms alone in the dev profile on 19 November 2026, 66 ms on 26 November. It was held to
-    // half a second (50 ms before the core's tests ran all at once, crates/isostate-core/run_tests.py),
-    // but with every program running at once on a machine busy with other builds the walk is some
-    // ten times slower than alone: the mean of five reached 532 to 901 ms, and even the quickest of
-    // twenty 580 ms, and it stopped three landings at the gate (timber's first run, the build-speed
-    // batch's first two) with nothing wrong. So it is now the quickest of up to twenty walks that is
-    // held, to two seconds: that still catches a walk grown thirty times slower alone, or three
-    // times slower under the gate's load, which is the grossest of what this was for. A finer guard
-    // would time the walk by its thread's processor time, which std does not give.
-    assert!(ms < limit, "the quickest walk took {ms:.1} ms");
-}

@@ -38,9 +38,9 @@ fn header(blob: &[u8]) -> serde_json::Value {
 /// 3 December 2026, the port's run).
 #[test]
 fn switched_off_nothing_is_kept() {
-    assert!(default_params().gauges.enabled);
+    assert!(test_params().gauges.enabled);
     let r = run(Rules::Game, &{
-        let mut P = default_params();
+        let mut P = test_params();
         P.end_year = Some(1752);
         P.gauges.enabled = false;
         P

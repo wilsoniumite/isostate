@@ -212,7 +212,10 @@ fn the_panels_offers_are_the_trays_edits_and_a_session_with_them_plays_again_the
         Dated { before: (1790, 1), edit: forbid },
         Dated { before: (1791, 1), edit: close },
     ];
-    let run = edits::play(&P, Rules::Game.content(), &list).unwrap();
+    let run = edits::play(&P, test_content(), &list).unwrap();
     assert_eq!(run.year, g.sim.year);
     assert_eq!(save::check(&run), save::check(&g.sim), "the panel's edits and the same list played with no window give the same island");
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

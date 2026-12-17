@@ -13,10 +13,10 @@ use isostate_core::*;
 
 #[test]
 fn off_by_default_and_not_written_while_off() {
-    assert!(!default_params().trade.routes && !default_params().trade.local_first);
-    let j = serde_json::to_string(&default_params()).unwrap();
+    assert!(!test_params().trade.routes && !test_params().trade.local_first);
+    let j = serde_json::to_string(&test_params()).unwrap();
     assert!(!j.contains("\"trade\""), "the parameters name the rule while it is off");
-    let mut P = default_params();
+    let mut P = test_params();
     P.trade.routes = true;
     let j = serde_json::to_string(&P).unwrap();
     assert!(j.contains("\"routes\":true"));
@@ -37,7 +37,7 @@ fn local_first_is_independent_of_routes_and_repeatable() {
 
     // Two months from one state. Both arms are subject to the game's
     // monthly check that every payment reached another purse.
-    let mut start = sim::start(&off, default_content());
+    let mut start = sim::start(&off, test_content());
     // A town loses its crop while its merchants still quote the low
     // price and send the little they have to well stocked neighbours.
     let g = start.content.good_name.iter().position(|v| v == "grain").unwrap();
@@ -72,7 +72,7 @@ fn local_first_is_independent_of_routes_and_repeatable() {
 
 #[test]
 fn a_route_grows_while_the_gap_pays_and_shrinks_when_it_does_not() {
-    let P = default_params();
+    let P = test_params();
     // off: nothing, and nothing kept
     assert_eq!(trade::route(&mut [], &P, 2, 1, 0, 1, 0, 0.2), 0.0);
     let mut r = vec![0.0; 4];
@@ -131,12 +131,12 @@ fn apart(st: &State, C: &Content, P: &Params) -> Vec<(f64, usize, usize, usize)>
 /// and 182 on.)
 #[test]
 fn a_gap_held_open_by_the_brake_closes_on_two_towns() {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1759);
     P.trade.routes = false;
-    let r = sim::run_with(&P, default_content(), false, true).expect("the run finishes");
+    let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes");
     let (st0, C) = (r.state, r.content);
     let before = apart(&st0, &C, &P);
     let &(r0, i, j, g) = before

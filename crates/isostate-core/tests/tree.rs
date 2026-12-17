@@ -11,7 +11,7 @@ use isostate_core::mat::Mat;
 use isostate_core::sim::{self, RunResult};
 use isostate_core::content::DEFAULT_CONTENT_TOML;
 use isostate_core::tree::{self, TreeParams};
-use isostate_core::{Content, Params, default_content, default_params, observer};
+use isostate_core::{Content, Params, test_content, test_params, observer};
 
 /// The content without its one table that has no order of its own.
 fn printed(C: &Content) -> String {
@@ -21,7 +21,7 @@ fn printed(C: &Content) -> String {
 }
 
 fn game(seed: u64, families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = families;
     P.end_year = Some(end_year);
@@ -31,16 +31,16 @@ fn game(seed: u64, families: usize, end_year: i64) -> Params {
 #[test]
 fn on_in_the_game_and_stage_nothing_lays_nothing() {
     // (until 3 December 2026 the port's rules had it off)
-    assert_eq!(default_params().tree.stage, tree::GAME_STAGE);
+    assert_eq!(test_params().tree.stage, tree::GAME_STAGE);
     // at stage 0, the content a run is played on is the content given
-    let mut P = default_params();
+    let mut P = test_params();
     P.tree = TreeParams::default();
-    assert_eq!(printed(&tree::content(&P, default_content()).unwrap()), printed(&default_content()));
+    assert_eq!(printed(&tree::content(&P, test_content()).unwrap()), printed(&test_content()));
     // and params.json does not name it
     assert!(!serde_json::to_string(&P).unwrap().contains("\"tree\""));
     // the canals' clock is the canals' own without a stage, and for coal with one
-    let (off, on) = (default_content(), tree::game_content_at(1));
-    let P = default_params();
+    let (off, on) = (test_content(), tree::game_content_at(1));
+    let P = test_params();
     assert_eq!(TreeParams::default().canal_stone, 1.0);
     assert_eq!((tree::canal_clock(&off, &P, "stone"), tree::canal_clock(&off, &P, "coal")), (1.0, 1.0));
     assert_eq!((tree::canal_clock(&on, &P, "stone"), tree::canal_clock(&on, &P, "coal")), (P.tree.canal_stone, 1.0));
@@ -49,7 +49,7 @@ fn on_in_the_game_and_stage_nothing_lays_nothing() {
 
 #[test]
 fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
-    let port = default_content();
+    let port = test_content();
     let C = tree::game_content_at(1);
     assert_eq!(C.stage, 1);
     assert_eq!((port.G, port.S, port.NS, port.M), (16, 6, 7, 16));
@@ -72,7 +72,7 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     assert!(!C.traded[C.gi("building")] && !C.traded[C.gi("gas")] && C.traded[C.gi("beer")] && C.traded[C.gi("grain")]);
     // every good of the port's says its decay and opening stock on its card, as the tree's do
     // (until 10 December 2026 the port's were in two tables of the code)
-    let P = default_params();
+    let P = test_params();
     let decay = tree::decay(&C);
     for g in 0..port.G {
         assert!(C.decay[g].is_some() && C.stock0[g].is_some() && C.decay[g] == port.decay[g] && C.stock0[g] == port.stock0[g]);
@@ -153,7 +153,7 @@ stage = 2
 
 #[test]
 fn a_stage_is_a_ceiling_and_what_lies_above_it_is_not_there() {
-    let port = default_content();
+    let port = test_content();
     let one = tree::lay(&port, TWO_STAGES, 1).unwrap();
     let two = tree::lay(&port, TWO_STAGES, 2).unwrap();
     assert_eq!((one.G, one.M, two.G, two.M), (port.G + 1, port.M + 1, port.G + 2, port.M + 2));
@@ -173,7 +173,7 @@ fn a_stage_is_a_ceiling_and_what_lies_above_it_is_not_there() {
 
 #[test]
 fn an_overlay_that_is_wrong_says_so() {
-    let port = default_content();
+    let port = test_content();
     let bad = |text: &str| tree::lay(&port, text, 1).err().unwrap_or_else(|| panic!("this should not load:\n{text}"));
     // a good nobody has
     assert!(bad("[[method]]\nname = \"smithy\"\ninputs = { mithril = 1.0 }\n").contains("mithril"));
@@ -193,7 +193,7 @@ fn an_overlay_that_is_wrong_says_so() {
 
 #[test]
 fn one_width_for_every_need_is_the_ports_mix() {
-    let C = default_content();
+    let C = test_content();
     let mut price = Mat::zeros(3, C.G);
     for t in 0..3 {
         for g in 0..C.G {
@@ -211,7 +211,7 @@ fn one_width_for_every_need_is_the_ports_mix() {
 
 fn run(P: &Params) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(P, default_content(), false, true).expect("money is conserved with the tree laid")
+    sim::run_with(P, test_content(), false, true).expect("money is conserved with the tree laid")
 }
 
 fn year_mean(r: &RunResult, name: &str, year: i64) -> f64 {
@@ -279,11 +279,11 @@ fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
 fn the_tree_alone_runs_under_the_ports_rules() {
     // the tree at stage 1 over stage 0 under the game's rules (until 3 December 2026 this
     // was `--rules port --set tree.stage=1`, the tree with no other mechanism)
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 2;
     P.end_year = Some(1775);
     P.tree.stage = 1;
-    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     assert_eq!(r.content.G, 25);
     assert!(year_mean(&r, "out_building", 1774) > 0.0);
 }
@@ -294,7 +294,7 @@ fn the_tree_alone_runs_under_the_ports_rules() {
 /// the year turns, so the shortage is the spring's and has to be read month
 /// by month: the year is `sim::run_year`'s, taken apart.
 fn bricks_for_the_days_trade(P: &Params) -> f64 {
-    let mut s = sim::start(P, default_content());
+    let mut s = sim::start(P, test_content());
     s.check_money = true;
     let bricks = s.content.gi("bricks");
     let (mut sum, mut n) = (0.0, 0.0);
@@ -318,7 +318,7 @@ fn bricks_for_the_days_trade(P: &Params) -> f64 {
 
 #[test]
 fn plant_waits_and_the_bricklayers_are_served() {
-    assert!(default_params().tree.plant_waits && !TreeParams::default().plant_waits);
+    assert!(test_params().tree.plant_waits && !TreeParams::default().plant_waits);
     // seventy years with six families founding works: the island is short of
     // bricks, which every new works wants for its walls and the bricklayers
     // want every day

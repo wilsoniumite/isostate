@@ -40,7 +40,7 @@ use isostate_core::content::{Begins, Content, content_from_str, default_content_
 use isostate_core::sim::{self, Sim};
 use isostate_core::sweep::{self, Sweep};
 use isostate_core::util::{pairwise_sum_by, sum_in_order};
-use isostate_core::{default_content, default_params, tree};
+use isostate_core::{test_content, test_params, tree};
 
 /// A good's `begins` that lists it from the first month: an idea known at the
 /// start, the smithy. Until 10 December 2026 the tests wrote `begins = 1750`,
@@ -104,12 +104,12 @@ fn game_with(lines: &str, method: bool) -> Content {
 }
 
 /// The game's content from a whole text in the form of `data/content.toml`: its
-/// stage 0 as `default_content` makes it, and its tree laid over it.
+/// stage 0 as `test_content` makes it, and its tree laid over it.
 fn game_of(text: &str) -> Content {
     let base = default_content_of(text).expect("the scratch content is valid");
     // Lay the scratch world's own goods, with the same discoveries and
     // machine improvements that the game uses when the run begins.
-    let p = default_params();
+    let p = test_params();
     tree::lay_all(&base, text, p.tree.stage, (p.people.enabled, p.tree.causes, p.tasks.rungs), &[], None)
         .expect("the scratch content's tree is valid")
 }
@@ -449,7 +449,7 @@ fn a_good_that_begins_with_an_idea_begins_when_it_is_found() {
     assert!(!c.good_begun(g, 1952, &found) && c.good_begun(g, 1953, &found));
     // an idea the content does not have is refused
     let over = with_goods(DEFAULT_CONTENT_TOML, &good_lines(1, "\"no_such_idea\""));
-    let e = tree::lay(&default_content(), &over, default_params().tree.stage).unwrap_err();
+    let e = tree::lay(&test_content(), &over, test_params().tree.stage).unwrap_err();
     assert!(e.contains("no_such_idea"), "{e}");
 }
 
@@ -572,7 +572,7 @@ fn probe() {
         Ok(place) => one_good(&place, &begins, env("PROBE_METHOD", "0") == "1"),
         Err(_) => game_with(&lines, begins.contains("test_works")),
     };
-    let (mut P, ca) = (default_params(), game_with("", false));
+    let (mut P, ca) = (test_params(), game_with("", false));
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end);
