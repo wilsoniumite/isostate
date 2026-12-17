@@ -144,6 +144,8 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Badger => (5.0, 0.35),
         // Hustai's: a harem grazing on over the valleys' floors and the steppe, the stallion behind
         Form::Takhi => (7.0, 0.55),
+        // a band wandering the open desert and steppe, grazing as they go
+        Form::Khulan | Form::Kiang => (8.0, 0.6),
         // hinds and their calves browsing along the birch woods' edges, out and back into them
         Form::Maral => (7.0, 0.5),
         // never far from its burrow: a few lengths out to graze and back, still for long whiles

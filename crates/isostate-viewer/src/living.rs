@@ -408,6 +408,10 @@ pub fn habit(form: Form) -> Habit {
         // the cattail and the flatsedge, their floor the marsh's own, as the reed's; and the
         // savanna's bushwillow, over its grass, as the corkwood
         Form::Cattail | Form::Flatsedge | Form::Bushwillow => Habit::Open,
+        // the Mediterranean's treelets, dark the year round in the woods' shade; and the oak
+        // fern, green on the woods' floor from June and gone through the winter, as the wood fern
+        Form::StrawberryTree | Form::Bay => Habit::Evergreen,
+        Form::OakFern => Habit::Deciduous,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }

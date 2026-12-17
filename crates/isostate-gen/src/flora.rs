@@ -615,10 +615,26 @@ pub enum Form {
     /// three-sided stems, each topped with its umbel, four long leafy bracts drooping out from
     /// under a small cluster of golden-brown spikelets; straw through the dry season
     Flatsedge,
+    /// the strawberry tree, a treelet of the Mediterranean's woods and scrub (Arbutus unedo, and
+    /// drawn as it California's toyon and its madrone): a short, crooked stem of red-brown bark
+    /// forking low into two or three limbs, under a dense, rounded crown of dark glossy leaves,
+    /// five metres high at size 1 and nearly as wide; its round fruit red and orange over the
+    /// crown through the autumn and the winter
+    StrawberryTree,
+    /// the bay, a treelet of the Mediterranean's woods (Laurus nobilis, and drawn as it Chile's
+    /// peumo, boldo and quillay, the myrtle and the buckthorn): two or three slim grey stems from
+    /// one root under a dense crown of dark leaves, taller than it is wide, rounded to its top,
+    /// five and a half metres high at size 1
+    Bay,
+    /// the oak fern, a fern of the boreal and the cool woods' floor (Gymnocarpium dryopteris, and
+    /// drawn as it the beech fern): a low patch of small fronds from creeping roots, each a thin
+    /// stalk and a blade of three bright yellow-green triangles held out nearly level, a hand or
+    /// two high; gone from over its litter through the winter
+    OakFern,
 }
 
 impl Form {
-    pub const ALL: [Form; 108] = [
+    pub const ALL: [Form; 111] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -727,6 +743,9 @@ impl Form {
         Form::Cattail,
         Form::Bushwillow,
         Form::Flatsedge,
+        Form::StrawberryTree,
+        Form::Bay,
+        Form::OakFern,
     ];
 
     /// The name the catalogue knows it by.
@@ -840,6 +859,9 @@ impl Form {
             Form::Cattail => "cattail",
             Form::Bushwillow => "bushwillow",
             Form::Flatsedge => "flatsedge",
+            Form::StrawberryTree => "strawberry tree",
+            Form::Bay => "bay",
+            Form::OakFern => "oak fern",
         }
     }
 
@@ -894,6 +916,7 @@ impl Form {
                 | Form::Cattail
                 | Form::Bushwillow
                 | Form::Flatsedge
+                | Form::OakFern
         )
     }
 
@@ -934,6 +957,7 @@ impl Form {
                 | Form::JointFir
                 | Form::Heather
                 | Form::Cattail
+                | Form::StrawberryTree
         )
     }
 
@@ -941,9 +965,10 @@ impl Form {
     /// palm's dates, which hang on it while they ripen, as the months cool after the summer; the
     /// sausage tree's, which hang on it from the short rains to the middle of the year; and the
     /// cottongrass's heads, the white wool of its seeds, from late July into September; and the
-    /// joint-fir's fleshy red cones, which ripen on it late in the summer.
+    /// joint-fir's fleshy red cones, which ripen on it late in the summer; and the strawberry
+    /// tree's round fruit, red and orange through the autumn and the winter.
     pub fn fruits(self) -> bool {
-        matches!(self, Form::DatePalm | Form::SausageTree | Form::Cottongrass | Form::JointFir)
+        matches!(self, Form::DatePalm | Form::SausageTree | Form::Cottongrass | Form::JointFir | Form::StrawberryTree)
     }
 
     /// Where an animal of the trees sits in it (`Perch`), in the fork, where the stem divides into
@@ -2788,6 +2813,84 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             }
             spray(&mut green.evergreen, top, t, std::f32::consts::TAU / 5.0, 0.0025, shade(c, 1.06));
         }
+        Form::StrawberryTree => {
+            // the strawberry tree: a short, crooked stem of red-brown bark forking low into two
+            // or three limbs leaning out (`evergreen`, as all of it but its fruit); a dense crown
+            // of dark glossy leaves, a clump over each limb's end and a larger one over the fork,
+            // rounded and nearly as wide as it is tall; and its round fruit dotted over the
+            // crown's top and sides, red and orange (`blossom`, its fruit)
+            let b = &mut green.evergreen;
+            let bark = *f.strawberry_tree_bark;
+            b.frustum_turned(p, 0.0036 * s, 0.003 * s, STRAWBERRY_FORK * s, 5, t, 0.02, shade(bark, 0.92), None);
+            let fork = p + (Vec3::Y * STRAWBERRY_FORK + lean * 0.002) * s;
+            let c = var(*f.strawberry_tree, 4.4);
+            let n = 2 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 9.0 + i as f32 * 0.37).fract() - 0.5);
+                let (out, _) = heading(a);
+                let end = fork + (out * 0.009 + Vec3::Y * 0.013) * s;
+                b.beam(fork - Vec3::Y * 0.002 * s, end, 0.0026 * s, bark);
+                b.ball(end + Vec3::Y * 0.006 * s, 0.013 * s, 0.011 * s, 6, 2, shade(c, 0.9 + 0.05 * (i % 3) as f32), t + i as f32 * 1.1);
+            }
+            let crown = fork + Vec3::Y * 0.024 * s;
+            let from = b.pos.len();
+            b.ball(crown, 0.016 * s, 0.013 * s, 7, 2, shade(c, 1.04), t + 0.4);
+            // the fruit on the crown's own corners round its sides and over its shoulders, a
+            // little into it, so that none stands off it
+            let mut spots: Vec<Vec3> = Vec::new();
+            for q in &b.pos[from..] {
+                let v = Vec3::from(*q);
+                if v.y > crown.y - 0.007 * s && v.y < crown.y + 0.011 * s && !spots.iter().any(|w| w.distance(v) < 0.003 * s) {
+                    spots.push(v);
+                }
+            }
+            let fruit = *f.strawberry_tree_fruit;
+            for (k, v) in spots.into_iter().enumerate() {
+                green.blossom.ball(crown + (v - crown) * 0.94, 0.0021 * s, 0.0021 * s, 5, 2, shade(fruit, 0.9 + 0.08 * (k % 3) as f32), t + k as f32);
+            }
+        }
+        Form::Bay => {
+            // the bay: two or three slim grey stems from one root, rising close together and
+            // leaning a little apart (`evergreen`, as all of it); and a dense crown of dark leaves,
+            // three clumps one over the next, narrowing upward and rounded at the top, taller
+            // than it is wide
+            let b = &mut green.evergreen;
+            let bark = *f.bay_bark;
+            let c = var(*f.bay, 5.3);
+            let n = 2 + (pl.tint * 5.0) as usize % 2;
+            for i in 0..n {
+                let (out, _) = heading(t + i as f32 * std::f32::consts::TAU / n as f32);
+                b.beam(p + out * 0.001 * s, p + (out * 0.004 + Vec3::Y * 0.02) * s, 0.0024 * s, shade(bark, 0.94 + 0.05 * i as f32));
+            }
+            let top = p + lean * 0.002 * s;
+            b.ball(top + Vec3::Y * 0.022 * s, 0.015 * s, 0.013 * s, 7, 2, shade(c, 0.92), t);
+            b.ball(top + Vec3::Y * 0.036 * s, 0.012 * s, 0.012 * s, 7, 2, c, t + 0.7);
+            b.ball(top + Vec3::Y * 0.048 * s, 0.0075 * s, 0.008 * s, 6, 2, shade(c, 1.06), t + 1.4);
+        }
+        Form::OakFern => {
+            // the oak fern: a small flat mat of the brown litter it grows from, the year round
+            // (`evergreen`); and eight to ten small fronds over it from its creeping roots, each a
+            // thin stalk and a blade of three triangles, one out ahead and one to each side, held
+            // out nearly level, a bright yellow-green (`leaves`); and through the winter their
+            // dead blades lying flat on the litter (`bare`)
+            let c = var(*f.oak_fern, 4.7);
+            green.evergreen.ball(p + Vec3::Y * 0.0002 * s, 0.0055 * s, 0.0004 * s, 7, 2, shade(*f.dead_fronds, 0.55), t);
+            let n = 8 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let (out, side) = heading(t + i as f32 * 2.4);
+                let foot = p + out * if i == 0 { 0.0 } else { 0.002 + 0.0018 * (i % 3) as f32 } * s;
+                let high = 0.0028 + 0.0007 * (pl.tint * 5.0 + i as f32 * 0.37).fract();
+                let top = foot + (out * 0.0006 + Vec3::Y * high) * s;
+                let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
+                green.leaves.beam(foot, top, 0.0022 * s, shade(k, 0.85));
+                for (dir, len) in [(out, 0.0036), (side, 0.0028), (-side, 0.0028)] {
+                    let across = Vec3::Y.cross(dir) * 0.0017 * s;
+                    two_sided_tri(&mut green.leaves, [top - across, top + (dir * len + Vec3::Y * 0.0004) * s, top + across], k);
+                }
+                let (low, across) = (foot + Vec3::Y * 0.0005 * s, side * 0.0017 * s);
+                two_sided_tri(&mut green.bare, [low - across, low + (out * 0.0042 + Vec3::Y * 0.0003) * s, low + across], shade(*f.dead_fronds, 0.88 + 0.08 * (i % 3) as f32));
+            }
+        }
         Form::Heliconia => {
             // the giant herb: seven to nine leaves from one root, each a stalk rising and leaning
             // out, the outer (by turns) lower and further out, and at its top a paddle of a blade,
@@ -3258,6 +3361,9 @@ const GLASSWORT_PATCH: f32 = 0.0055;
 /// The treelet's stem, at size 1: how high its top is (six metres).
 const TREELET_TOP: f32 = 0.06;
 
+/// How high the strawberry tree's stem forks, at size 1.
+const STRAWBERRY_FORK: f32 = 0.012;
+
 /// The grove bamboo's tallest culms, at size 1: how high their tops are, before they nod
 /// (thirteen and a half metres).
 const GROVE_BAMBOO_TOP: f32 = 0.135;
@@ -3511,6 +3617,8 @@ mod tests {
                 Form::Bushwillow => assert!((0.03..0.055).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the savanna's flatsedge, its heads to the thigh or the waist)
                 Form::Flatsedge => assert!((0.0075..0.013).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::StrawberryTree | Form::Bay => assert!((0.045..0.065).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::OakFern => assert!((0.0025..0.005).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)
@@ -3551,7 +3659,7 @@ mod tests {
             kinds.insert(g.blossom.col.iter().any(|c| c[0] > 4.0 * c[1]));
         }
         assert_eq!(kinds.len(), 2, "{kinds:?}");
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree, Form::Cottongrass, Form::JointFir]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree, Form::Cottongrass, Form::JointFir, Form::StrawberryTree]);
         assert!(Form::ALL.into_iter().all(|f| !f.fruits() || f.blossoms()));
         // the sausage tree's fruit hangs in the open under its crown, within its spread: its
         // tops in the crown's underside, its ends below the crown, over the ground
@@ -3920,6 +4028,31 @@ mod tests {
         let root = b.evergreen.pos.iter().filter(|q| q[1] < 0.0).map(|q| q[0].hypot(q[2])).fold(0.0f32, f32::max);
         assert!(root < 0.004, "its stems' feet out to {root}");
         assert!(b.bare.bounds().unwrap().1.y < hi.y);
+    }
+
+    /// The Mediterranean's treelets and the oak fern: the strawberry tree nearly as wide as it is
+    /// tall, its fruit red and over its crown's top and sides, above where its stem forks; the bay
+    /// taller than it is wide by a third; and the oak fern a low patch three times as wide as it
+    /// is tall, its winter's dead blades lower still.
+    #[test]
+    fn the_strawberry_tree_bears_its_fruit_on_its_crown_and_the_bay_is_taller_than_wide() {
+        let pal = Palette::standard();
+        for tint in [0.1, 0.5, 0.9] {
+            let g = tinted(Form::StrawberryTree, tint, &pal);
+            let (lo, hi) = g.evergreen.bounds().unwrap();
+            let wide = (hi.x - lo.x).min(hi.z - lo.z);
+            assert!((0.7..1.1).contains(&(wide / hi.y)), "{lo:?} {hi:?}");
+            let (flo, fhi) = g.blossom.bounds().unwrap();
+            assert!(flo.y > 2.0 * STRAWBERRY_FORK && fhi.y < hi.y + 0.002 && flo.x > lo.x - 0.002 && fhi.x < hi.x + 0.002, "its fruit {flo:?} {fhi:?} on {lo:?} {hi:?}");
+            assert!(g.blossom.col.iter().all(|c| c[0] > 3.0 * c[1] && c[0] > 3.0 * c[2]));
+            let b = tinted(Form::Bay, tint, &pal);
+            let (lo, hi) = b.evergreen.bounds().unwrap();
+            assert!(hi.y > 1.3 * (hi.x - lo.x).max(hi.z - lo.z), "{lo:?} {hi:?}");
+            let fern = tinted(Form::OakFern, tint, &pal);
+            let (lo, hi) = fern.leaves.bounds().unwrap();
+            assert!((hi.x - lo.x).min(hi.z - lo.z) > 3.0 * hi.y, "{lo:?} {hi:?}");
+            assert!(fern.bare.bounds().unwrap().1.y < 0.5 * hi.y);
+        }
     }
 
     /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.
