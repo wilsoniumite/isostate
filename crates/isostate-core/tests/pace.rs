@@ -1,46 +1,29 @@
 //! Pace (docs/rules/pace.md): works that ask each month for a twelfth of the
 //! plant still to come, not a quarter, so that it comes in over a year on the
-//! mean. On under the game's rules from 1901: the cure of the timber-and-brick
-//! cycle (docs/probes/tr-timber.md). Until 3 December 2026 the port's golden
-//! test held that nothing reached the port.
+//! mean. On under the game's rules: the cure of the timber-and-brick cycle
+//! (docs/probes/tr-timber.md).
 #![allow(non_snake_case)]
 
 use isostate_core::pace::{self, PaceParams, PORT_SHARE};
 use isostate_core::*;
 
 #[test]
-fn the_rule_is_on_under_the_game_and_unwritten_when_off() {
-    // (until 3 December 2026 the port's rules had it off)
-    assert_eq!(test_params().pace, PaceParams::on());
-    let off = PaceParams::default();
-    assert!(!off.enabled && off.months == 12.0 && off.from == 1901);
-    assert!(PaceParams::on().enabled && PaceParams::on().months == 12.0 && PaceParams::on().from == 1901);
-    // off, params.json does not name it; on, it does
-    let mut off = test_params();
-    off.pace = PaceParams::default();
-    assert!(serde_json::to_value(off).unwrap().get("pace").is_none());
-    assert!(serde_json::to_value(test_params()).unwrap().get("pace").is_some());
+fn the_rule_is_the_games_with_its_numbers() {
+    assert_eq!(test_params().pace, PaceParams::default());
+    assert_eq!(PaceParams::default().months, 12.0);
 }
 
-/// With the works reviewed each in its own month (`firms.by_month`), pace is
-/// the time to build from 1750, the recorded run's first year, whatever
-/// `from` says; the warm-up's months (which carry no year) are not paced, and
-/// pace off is the port's quarter still.
+/// With the works reviewed each in its own month (src/by_month.rs), pace is
+/// the time to build from 1750, the recorded run's first year; the warm-up's
+/// months (which carry no year) are not paced.
 #[test]
 fn by_month_paces_from_1750() {
-    let mut P = test_params();
-    P.firms.by_month = true;
-    assert_eq!(pace::first_year(&P), 1750);
+    let P = test_params();
+    assert_eq!(pace::FROM, 1750);
     let mut st = State::default();
     assert_eq!(pace::share(&st, &P), PORT_SHARE, "the warm-up is not paced");
     st.engel.year_now = 1749;
     assert_eq!(pace::share(&st, &P), PORT_SHARE);
     st.engel.year_now = 1750;
     assert_eq!(pace::share(&st, &P), 1.0 / 12.0);
-    P.pace.from = 1950;
-    assert_eq!(pace::share(&st, &P), 1.0 / 12.0, "from is not read under the switch");
-    P.pace.enabled = false;
-    assert_eq!(pace::share(&st, &P), PORT_SHARE);
-    P.firms.by_month = false;
-    assert_eq!(pace::first_year(&P), 1950);
 }

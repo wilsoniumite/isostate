@@ -519,7 +519,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     towns::new_town_year(st, P, &founded, &mut pbar, &mut wbar);
     crate::machines::new_towns(st, &founded);
     // by month: a new town's last twelve months are that year, as just set
-    crate::by_month::new_towns(st, P, &founded);
+    crate::by_month::new_towns(st, &founded);
     st.prev_catch = st.catch.clone();
     // haulage (docs/rules/haulage.md): the year the cost graph is made at the close of
     crate::haulage::year(st, year);
@@ -552,7 +552,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // did; only the ground turns here (and the year's tally of what was added,
     // which the room's store no longer reads). The warm-up reviews and enters
     // at the year's end, as ever.
-    let by_month = crate::by_month::on(P) && !warm;
+    let by_month = !warm;
     let closed = if by_month {
         crate::works::year_room(st, C, P);
         st.bm.closed.clone()

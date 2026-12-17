@@ -183,7 +183,7 @@ fn whole_plant_is_paid_once_and_the_unfinished_bill_can_be_abandoned() {
     let mut P = params::test_island();
     P.works.whole_plant = true;
     P.works.plant_parts = false;
-    P.pace.enabled = false; // a quarter each month
+    P.pace.months = 4.0; // a quarter each month
     landfall::set_start(&mut P, "landfall").unwrap();
     let mut C = test_content();
     let (m, stone, iron) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));

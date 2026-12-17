@@ -414,7 +414,7 @@ pub struct Params {
     pub lorry: crate::lorry::LorryParams,
     /// Works that ask each month for a twelfth of the plant still to come, not
     /// a quarter, so that it comes in over a year on the mean
-    /// (on under the game's rules from 1901; see docs/rules/pace.md).
+    /// (from 1750, the recorded run's first year; see docs/rules/pace.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub pace: crate::pace::PaceParams,
     /// From 1901 a load pays a station's handling to be put on a train and
@@ -460,10 +460,6 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
-    /// The works' life cycle beyond the port's: each works reviewed in its
-    /// own month (off under the game's rules; see docs/rules/works.md, part K).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub firms: crate::firms::FirmsParams,
     /// The ways' switches that are not one way's own: the railway's course
     /// laid by the simulation and kept (on under the game's rules since roads
     /// stage 5c, off on the tests' island; see docs/rules/rail-course.md).
@@ -628,7 +624,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::squares::SquaresParams>("squares"),
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
-    said::<crate::firms::FirmsParams>("firms"),
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
@@ -970,7 +965,7 @@ pub fn default_params() -> Params {
         traffic: crate::traffic::TrafficParams::game(),
         who_works: crate::who_works::WhoWorksParams::game(),
         lorry: crate::lorry::LorryParams::game(),
-        pace: crate::pace::PaceParams::on(),
+        pace: crate::pace::PaceParams::default(),
         haulage: crate::haulage::HaulageParams::game(),
         highways: crate::highways::HighwayParams::game(),
         start: crate::landfall::StartParams::default(),
@@ -980,7 +975,6 @@ pub fn default_params() -> Params {
         squares: crate::squares::SquaresParams::game(),
         courses: crate::courses::CourseParams::game(),
         carriage: crate::carriage::CarriageParams::default(),
-        firms: crate::firms::FirmsParams { by_month: true },
         ways: crate::rail_course::WaysParams::game(),
         // A landing can grow into a port on either start.
         ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
@@ -1143,11 +1137,13 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// rule's table.
 /// On 17 December 2026 `machines.enabled` (off, the port's machines bought whatever they cost) and `machines.donor_stock` (always on) went.
 /// Also that day the works' own switch `works.enabled` (off, the port's works: no life cycle) and six lesser switches always on: `works.count_spread`, `works.family_extends`, `works.spread_first`, `works.keep_order`, `works.by_method` and `works.in_blocks`.
+/// Also that day `firms`, whose one switch `firms.by_month` was always on (each works reviewed in its own month), and `pace.enabled` (off, the port's quarter a month) with `pace.from`, which the review by month did not read.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
     "machines.enabled", "machines.donor_stock",
     "works.enabled", "works.count_spread", "works.family_extends", "works.spread_first", "works.keep_order", "works.by_method", "works.in_blocks",
+    "firms", "pace.enabled", "pace.from",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

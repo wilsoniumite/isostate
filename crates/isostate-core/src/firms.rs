@@ -21,20 +21,6 @@ use crate::state::{Reason, State};
 use crate::util::{argmax, argsort, pairwise_sum, round_dp};
 use crate::works;
 
-/// Settings of the works' life cycle that are not the port's.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct FirmsParams {
-    /// Each works is reviewed in its own month, on its own last twelve months'
-    /// books and the last twelve months' prices and wages, and none at the
-    /// year's end; each town's entrants come in the town's own month, and the
-    /// year's room is a store that fills month by month (src/by_month.rs).
-    /// Off: every works reviewed, and every town's entrants, at the year's end.
-    pub by_month: bool,
-}
-
-impl crate::params::Rule for FirmsParams {}
-
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
     (0..C.M).map(|m| P.learn_cap.min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
 }

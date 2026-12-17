@@ -44,7 +44,7 @@ fn whole_plant_a_family_can_sell_an_unfinished_works_with_its_bill() {
     let (st, C, P) = (&mut s.st, &mut s.content, &mut s.params);
     // Give this family a single new plant with a four-month stone bill.
     P.works.whole_plant = true;
-    P.pace.enabled = false;
+    P.pace.months = 4.0; // a quarter each month
     let stone = C.gi("stone");
     C.m_cap.row_mut(m).fill(0.0);
     C.m_cap[(m, stone)] = 1.0;
