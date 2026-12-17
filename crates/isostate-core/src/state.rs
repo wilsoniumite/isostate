@@ -626,11 +626,6 @@ pub struct State {
     /// was thrown away of them, a table a year.
     pub joint: crate::joint::JointState,
 
-    // ---------------- wants (docs/rules/wants.md; empty while `wants.enabled` is off)
-    /// Each town's room, its order and its rent, the houses' purse, and the
-    /// year's sums for the facts.
-    pub wants: crate::wants::WantsState,
-
     // ---------------- city (docs/rules/city.md; empty while its rules are off)
     /// Each town's works' hands at the last yearly step, and its works'
     /// productivity factor for the year.

@@ -364,12 +364,9 @@ shares_lean = [0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.1]
 lord_shares = [0.03, 0.07, 0.28, 0.19, 0.07, 0.24, 0.04, 0.08]   # (stage 0: 0.04, 0.08, 0.30, 0.22, 0.08, 0.28)
 theta = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0]   # household goods are unlike each other: at 2.0 each keeps its share of the money
 stage = 1
-# Needs with an end (docs/rules/wants.md), read only under `wants.enabled`, which the game keeps off. Food's end
-# is 1.7 a head a month: the floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the
-# supply of a rich country today. Room lasts 60 years (matter's dwelling), and only building work puts it up: the
-# masons put 51 kg in place a unit, and a m2 of floor takes about a tonne of wall (0.6 to 1.4), so 0.05 m2 a unit.
+# Needs with an end, read by the five kitchens (engel.preview_meals). Food's end is 1.7 a head a month: the
+# floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the supply of a rich country today.
 ends = { food = 1.7 }
-room = { life = 60.0, builds = { building = 0.05 } }
 
 [services.change.props]
 building = { shelter = 3.0 }   # stone, brick and timber put up by men who know how

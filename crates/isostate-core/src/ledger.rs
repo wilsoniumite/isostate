@@ -72,8 +72,6 @@ pub enum Buyer {
     WorksOrders,
     Ways,
     University,
-    /// The houses' owners (docs/rules/wants.md): building work for room.
-    Houses,
 }
 
 /// The day's trade, served first under "plant waits", or an order for plant.
@@ -97,7 +95,7 @@ pub type Kind = (Buyer, Trade);
 /// The lines in the order their asks are added into what each market was
 /// asked, and what they got into what it sold. The day's trade comes first,
 /// since "plant waits" serves it first and reads what it alone asked.
-pub const ORDER: [Kind; 14] = [
+pub const ORDER: [Kind; 13] = [
     (Buyer::Households, Trade::Day),
     (Buyer::Landlords, Trade::Day),
     (Buyer::Works, Trade::Day),
@@ -111,7 +109,6 @@ pub const ORDER: [Kind; 14] = [
     (Buyer::Lorries, Trade::Plant),
     (Buyer::Ways, Trade::Plant),
     (Buyer::University, Trade::Plant),
-    (Buyer::Houses, Trade::Plant),
 ];
 
 fn place(kind: Kind) -> usize {

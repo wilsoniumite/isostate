@@ -560,8 +560,6 @@ macro_rules! state_parts {
                 linked: Default::default(),
                 // joint (docs/rules/joint.md): carried across as the menders are
                 joint: Default::default(),
-                // wants (docs/rules/wants.md): carried across as the joint rule's table is
-                wants: Default::default(),
                 market_news: Default::default(),
                 // city (docs/rules/city.md): carried across as the menders are
                 city: Default::default(),
@@ -723,7 +721,6 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();
     st.joint = carry.joint.clone();
-    st.wants = carry.wants.clone();
     st.market_news = carry.market_news.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();
