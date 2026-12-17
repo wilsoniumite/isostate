@@ -979,7 +979,7 @@ pub fn default_params() -> Params {
         firms: crate::firms::FirmsParams { by_month: true },
         ways: crate::rail_course::WaysParams::game(),
         // A landing can grow into a port on either start.
-        ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
+        ports: crate::ports::PortParams::game(),
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
         // The merchants below make the shipping decisions.

@@ -624,7 +624,7 @@ pub fn fixed_by_game(name: &str) -> bool {
     matches!(name.split('.').next(), Some("immigration"))
         || matches!(name,
             "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
-            | "firms.by_month" | "ports.enabled" | "agents.trade" | "agents.works"
+            | "firms.by_month" | "agents.trade" | "agents.works"
             | "engel.enabled" | "engel.preview_meals"
             | "mines.glut" | "prices.spoils_unkept" | "mines.royalty_activity"
             | "machines.donor_stock" | "commons.carry_debt" | "fuel.ration"

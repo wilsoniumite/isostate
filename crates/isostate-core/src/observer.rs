@@ -137,7 +137,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     // gauges: read off the books, after their series, only when both are on
     crate::gauges::add_series(&mut reg, P, n_months);
     // woods (docs/rules/woods.md): the woods' cover and timber in months of the wage
-    crate::woods::add_series(&mut reg, P, n_months);
+    crate::woods::add_series(&mut reg, n_months);
     // linked (docs/rules/measures.md): the cost of living, the wage and what is made, linked
     crate::linked::add_series(&mut reg, P, n_months);
     // pay (docs/rules/pay.md): each class's pay, reckoned from 1900
@@ -265,7 +265,7 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
         crate::engel::record_month(st, C, &mut s, t, wage, &P_nat);
     }
     // woods (docs/rules/woods.md): nothing while it does not record
-    crate::woods::record_month(st, C, P, &mut s, t, wage, &P_nat);
+    crate::woods::record_month(st, C, &mut s, t, wage, &P_nat);
     // linked (docs/rules/measures.md): nothing while it is off
     crate::linked::record_month(st, C, P, &mut s, t, wage, &P_nat);
     // state (docs/rules/state.md): nothing while the purse is off

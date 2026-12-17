@@ -437,7 +437,7 @@ mod tests {
         p.hands.feasible_bids = true;
         let known = tab(&p);
         assert!(known.entries().iter().all(|e| e.rule != "immigration"));
-        for name in ["tree.causes", "tasks.enabled", "tasks.rungs", "tasks.whole", "firms.by_month", "ports.enabled",
+        for name in ["tree.causes", "tasks.enabled", "tasks.rungs", "tasks.whole", "firms.by_month",
                      "agents.trade", "agents.works", "engel.enabled",
                      "engel.preview_meals", "market_news.enabled", "hands.feasible_bids"] {
             assert!(known.entry(name).is_none(), "{name}");

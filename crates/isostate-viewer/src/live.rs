@@ -146,7 +146,7 @@ impl TakenBack {
             // is told with that year's end)
             crossings: crossings.iter().map(|l| replay::CrossLink { a: l.a, b: l.b, bridged: l.bridged.filter(|&y| y <= back.game.last_year()), ferry: l.ferry }).collect(),
             // (a berth finished in the months of the year in progress is told with that year's end)
-            ports: if iso::ports::active(&s.params) { iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect() } else { Vec::new() },
+            ports: iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect(),
             series: (s.t.saturating_sub(back.game.month)..s.t).map(|t| (t, iso::live::month_series(&s.st, t))).collect(),
             // (nothing is left to take back once it has been)
             standing: standing(&back.game, &back.begun, None),

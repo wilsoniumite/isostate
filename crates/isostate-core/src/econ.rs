@@ -1243,8 +1243,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // (households, the works at work, the land), apart from the orders for
     // plant and for railways and canals. Only with the tree laid: without it
     // nothing that plant is built of is a works' daily input, and the rule
-    // measured as no gain
-    let R_now = ledger.add_asks(P.tree.plant_waits && C.stage > 0);
+    // measured as no gain (a switch, `tree.plant_waits`, until 17 December 2026)
+    let R_now = ledger.add_asks(C.stage > 0);
     let mut fill = Mat::zeros(T, G);
     for t in 0..T {
         for g in 0..G {

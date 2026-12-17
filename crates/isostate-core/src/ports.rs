@@ -39,9 +39,10 @@
 //!   navigable tideway is a quay by nature, since ships lie afloat in its
 //!   shelter, as the graph has had it since the land was made.
 //!
-//! Off, nothing here is read: the graph, the state and the record are as
-//! they were. Every flow of money is between purses `econ::money_total`
-//! counts, as the bridges' are.
+//! The rule had a switch until 17 December 2026 (`ports.enabled`), on in
+//! every game; off, every town's cell was a harbour nobody built and every
+//! other shore a landing. Every flow of money is between purses
+//! `econ::money_total` counts, as the bridges' are.
 
 use std::sync::OnceLock;
 
@@ -72,9 +73,6 @@ pub const NOT_BUILT: i32 = i32::MAX;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PortParams {
-    /// Every shore cell has a berth, charged by its kind and year, and towns
-    /// build quays, docks and terminals where their trade pays for them.
-    pub enabled: bool,
     /// The shore cells of each town reckoned in full a year, best first by
     /// their own traffic's saving.
     pub priced: usize,
@@ -82,21 +80,19 @@ pub struct PortParams {
     pub wages: f64,
 }
 
-impl crate::params::Rule for PortParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for PortParams {}
 
 impl Default for PortParams {
-    /// Off.
+    /// The game's.
     fn default() -> PortParams {
-        PortParams { enabled: false, priced: 3, wages: 2.0 }
+        PortParams { priced: 3, wages: 2.0 }
     }
 }
 
 impl PortParams {
-    /// The ports as built, on.
+    /// The ports as built.
     pub fn game() -> PortParams {
-        PortParams { enabled: true, ..PortParams::default() }
+        PortParams::default()
     }
 }
 
@@ -247,11 +243,6 @@ pub struct PortState {
     pub years: Vec<PortYear>,
 }
 
-/// Whether the rule acts in this run.
-pub fn active(P: &Params) -> bool {
-    P.ports.enabled
-}
-
 /// The berths for the state's island, made once: every cell a landing, and
 /// the mouth of a navigable tideway a quay by nature.
 fn ensure(st: &mut State) {
@@ -291,11 +282,8 @@ fn shore_edge(st: &State, a: usize, b: usize) -> Option<usize> {
 
 /// The berths in the cost graph (`land::update_transport`, right after the
 /// graph is built): each shore edge costs its cell's berth's charge of the
-/// year, both ways. Off, the graph is not touched.
-pub fn charges(st: &mut State, P: &Params, g: &mut tr::Graph) {
-    if !active(P) {
-        return;
-    }
+/// year, both ways.
+pub fn charges(st: &mut State, g: &mut tr::Graph) {
     ensure(st);
     let year = st.hl.year;
     let price: Vec<f64> = (0..KINDS as u8).map(|k| charge(k, year)).collect();
@@ -449,9 +437,6 @@ fn cost_of(st: &State, kind: u8, t: usize) -> f64 {
 /// recorded year the shore gets the berths its trade pays for; and each
 /// town's harbour trust puts the best berth that would pay for itself in hand.
 pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
-    if !active(P) {
-        return;
-    }
     ensure(st);
     st.ports.traffic = shore_traffic(st);
     if warm {
@@ -627,8 +612,8 @@ fn note_year(st: &mut State, year: i64) {
 /// The month's end for the harbour works (after `econ::step_month`): a works
 /// short of cash calls on its town for more, and a works whose stone is all
 /// bought opens its berth.
-pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &mut Vec<Event>) {
-    if !active(P) || st.ports.works.is_empty() {
+pub fn month(st: &mut State, C: &Content, year_float: f64, events: &mut Vec<Event>) {
+    if st.ports.works.is_empty() {
         return;
     }
     let gs = C.gi("stone");

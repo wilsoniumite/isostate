@@ -310,7 +310,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
     }
     let mut plan: Vec<usize> = ["tools", "cloth", "iron", "charcoal", "bricks", "services"].iter().map(|n| C.gi(n)).collect();
     // tree: the 1750 trades of the goods the port does not have (none under the port)
-    plan.extend(crate::tree::seed_plan(C, P, &mut need));
+    plan.extend(crate::tree::seed_plan(C, &mut need));
     let fits = |st: &State, cell, m, K| {
         if works::minimum(C, P, m) > 0.0 { works::cell_fits(st, C, P, cell, m, K) } else { works::water_fits(st, C, cell, m, K) }
     };
@@ -767,7 +767,7 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     // crossings (docs/rules/crossings.md): bridges that are built open
     crate::crossings::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // ports (docs/rules/ports.md): berths that are built open
-    crate::ports::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    crate::ports::month(st, C, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // highways (docs/rules/highways.md): the treasury pays its works, and finished ones open
     crate::highways::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     crate::turn_times::lap(&mut laps, crate::turn_times::Step::MonthAfter);
