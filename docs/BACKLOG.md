@@ -47,6 +47,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - What's new sits over the news cards at the top right.
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
 - `tools/release.py` tells players of the old saves' folder.
+- A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found (`market_news.rs`).
 
 **On the map**
 - Roads cross rivers where the simulation has no ford or bridge.
