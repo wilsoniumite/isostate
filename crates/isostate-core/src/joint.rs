@@ -161,7 +161,7 @@ pub fn check_content(C: &Content) -> Result<(), String> {
 /// town's stock and sales of the good. One where the merchants' brake is off.
 fn take_for(st: &State, P: &Params, t: usize, g: usize, month: f64) -> f64 {
     let pp = &P.prices;
-    if !pp.enabled || pp.glut_months <= 0.0 {
+    if pp.glut_months <= 0.0 {
         return 1.0;
     }
     crate::prices::take_from(pp, st.inv[(t, g)], st.outflow[(t, g)], month)

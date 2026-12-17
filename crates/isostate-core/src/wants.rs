@@ -1,6 +1,6 @@
 //! The households' choice over the needs: the linear expenditure system, with
 //! Engel's lean where it acts, and with a need bent toward an end where one is
-//! given (the five kitchens' drink and the landlords' ends, `engel.preview_meals`).
+//! given (the five kitchens' drink and the landlords' ends).
 //! Also what the kitchens' meals moved between food and drink.
 
 use isostate_globe::m;

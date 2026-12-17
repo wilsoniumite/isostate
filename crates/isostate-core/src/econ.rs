@@ -49,7 +49,7 @@ use crate::params::{Params, RentRegime};
 use crate::prices;
 use crate::state::{MonthStats, State};
 use crate::works;
-use crate::util::{bincount, bool_f, pairwise_sum, pairwise_sum_by, pow_ln};
+use crate::util::{bincount, pairwise_sum, pairwise_sum_by, pow_ln};
 
 pub fn sigmoid(x: f64) -> f64 {
     1.0 / (1.0 + m::exp(-x.clamp(-50.0, 50.0)))
@@ -546,7 +546,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::accounts::open_month(st);
     // money (docs/rules/money.md): the month's issue is reckoned on the money
     // there is now, before any of it is between purses
-    let money_base = crate::money::month_base(st, P);
+    let money_base = crate::money::month_base(st);
     // longrun (docs/rules/longrun.md): the freight, and below the bounds on the
     // wage and on prices, ride on the year's anchor (the constants while it is
     // off); the freight is read where it is used, as `carriage::freight_at`,
@@ -594,15 +594,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // The five kitchens reckon drink out of what is left after ordering
     // food. Apply the appetite once, at that point. The landlords have
     // one budget for everything, including food.
-    let at_table = if P.engel.preview_meals {
-        crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD)
-    } else {
-        None
-    };
+    let at_table = crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD);
     // engel: past a reference income the households' marginal shares lean toward
     // a richer set (docs/rules/engel.md); landlords, below, keep their own. After
     // 1900 the richer set itself may lean toward comfort (engel's lean)
-    let choose = |hpc: &[f64]| if P.engel.enabled {
+    let choose = |hpc: &[f64]| {
         let rich = engel::rich_now(C, &P.engel, st.engel.year_now);
         // care (docs/rules/care.md): each town's richer set gives care room by
         // its want, once the town knows of care (None, and the set as it is, before)
@@ -610,18 +606,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             Some(rows) => crate::wants::choose(hpc, &unit, gamma, beta, crate::wants::Rich::Rows(&rows), &P.engel, None),
             None => crate::wants::choose(hpc, &unit, gamma, beta, crate::wants::Rich::One(&rich), &P.engel, None),
         }
-    } else {
-        crate::wants::choose(hpc, &unit, gamma, beta, crate::wants::Rich::Off, &P.engel, None)
     };
-    let (q_hh, subcost, meal_orders) = if P.engel.preview_meals {
-        st.engel.meals.orders(C, &st.pop, &pc, &unit, &st.price, &props, at_table.as_ref(), choose)
-    } else {
-        let (q, sub) = choose(&pc);
-        (q, sub, crate::preview_meals::Orders::default())
-    };
+    let (q_hh, subcost, meal_orders) = st.engel.meals.orders(C, &st.pop, &pc, &unit, &st.price, &props, at_table.as_ref(), choose);
     // Landlords choose independently before the households' actual food
     // purchases replace the common mix in the spending accounts.
-    let lord_ends = if P.engel.preview_meals { Some(C.ends.as_slice()) } else { None };
+    let lord_ends = Some(C.ends.as_slice());
     let (q_l, _) = crate::wants::choose_with_drink(&lpc, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, lord_ends, at_table.as_ref());
     let mut d_lord = goods_from_services(&q_l, &share, &props);
     let (mut share, mut unit) = (share, unit);
@@ -889,12 +878,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // Both operating rules face the same merchant take, input fill and hiring lag.
     let firm_demand = |w: f64, i: usize| -> (f64, f64, f64) {
-        let (u, du) = if P.agents.works {
+        let (u, du) = {
             let (q, slope) = crate::agents::plant(P, pout[i], nonlabor[i], l[i], w);
             (q * take[i], slope)
-        } else {
-            let m = pout[i] - nonlabor[i] - l[i] * w;
-            (sigmoid((m / pout[i].max(1e-9) - P.util_target_margin) / P.util_band) * bool_f(pout[i] > 0.0) * take[i], 0.0)
         };
         let Lf = Lprev_f[i] + kf * (K[i] * u * l[i] * phi_prev[i] - Lprev_f[i]);
         (Lf.max(0.0), u, du)
@@ -996,18 +982,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let (lf, u, du) = firm_demand(wt, i);
             df += lf;
             if slope && lf > 0.0 && u > 0.0 {
-                if P.agents.works {
-                    dd += kf * K[i] * l[i] * phi_prev[i] * take[i] * du;
-                    continue;
-                }
-                // dLf/dx = kf K l phi du/dx, du/dx = u (1 - u) dz/dx, dz/dx = -l w / (pout band)
-                let z = ((pout[i] - nonlabor[i] - l[i] * wt) / pout[i].max(1e-9) - P.util_target_margin) / P.util_band;
-                if z.abs() < 50.0 {
-                    let dz = -l[i] * wt / pout[i].max(1e-9) / P.util_band;
-                    // prices: u is the merchants' take times the sigmoid s, so du/dz is
-                    // take s (1 - s) = u (1 - u / take); with a take of 1, the port's line
-                    dd += kf * K[i] * l[i] * phi_prev[i] * u * (1.0 - u / take[i]) * dz;
-                }
+                dd += kf * K[i] * l[i] * phi_prev[i] * take[i] * du;
             }
         }
         (d + df, dd)
@@ -1356,7 +1331,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let fill_heat = if h[i] > 0.0 { pairwise_sum_by(NF, |k| hshare[(i, k)] * fill[(t, fuels[k])]) } else { 1.0 };
         // The output limit already counts only heat the works can get. Make
         // both its purchases and the heat series use that same mix.
-        if P.fuel.ration && h[i] > 0.0 {
+        if h[i] > 0.0 {
             crate::fuel::delivered(hshare.row_mut(i), &fuels, fill.row(t), fill_heat);
         }
         let phi = fill_in.min(fill_heat) * run.map_or(1.0, |r| r.output(fr));
@@ -1376,9 +1351,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 // A drive can get less current than the recipe allowed.
                 // Count only what it bought as input, or the difference
                 // appears in the books as a negative purchase of fuel.
-                if P.fuel.ration {
-                    materials[(i, g)] = use_f[(i, g)];
-                }
+                materials[(i, g)] = use_f[(i, g)];
             }
         }
         if !running.is_empty() {
@@ -1528,13 +1501,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         st.engel.meals.month.at_sale(g, &st.inv, &ledger.asked);
     }
     // engel: what households spent on each need, noted for the observer before prices move
-    if P.engel.enabled {
-        engel::note_month(st, C, &pc, &subcost, &q_hh, &share, fill);
-        if let Some(m) = &meals {
-            let cost: f64 = m.moved_cost.iter().sum();
-            st.engel.need_spend[0] += cost;
-            st.engel.need_spend[m.table] -= cost;
-        }
+    engel::note_month(st, C, &pc, &subcost, &q_hh, &share, fill);
+    if let Some(m) = &meals {
+        let cost: f64 = m.moved_cost.iter().sum();
+        st.engel.need_spend[0] += cost;
+        st.engel.need_spend[m.table] -= cost;
     }
 
     // households and landlords buy goods; households pay urban rent
@@ -1737,19 +1708,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 for &g in &tg {
                     let k = (i * na + j) * G + g;
                     tau[k] = crate::carriage::freight_at(st, P, ti) * C.weight[g] * c + P.handling * p[(ti, g)];
-                    if P.agents.trade {
-                        continue;
-                    }
-                    let Some(quote) = destination(ti, tj, g) else { continue };
-                    let gap = quote - p[(ti, g)] - tau[k];
-                    let frac = if i == j { 0.0 } else { (gap / quote.max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
-                    want[k] = frac * st.inv[(ti, g)];
                 }
             }
         }
-        if P.agents.trade {
-            crate::agents::shipments(P, &A_idx, &tg, p, &st.inv, &tau, &mut want, destination);
-        }
+        crate::agents::shipments(P, &A_idx, &tg, p, &st.inv, &tau, &mut want, destination);
         let p = &st.price;
         let mut scale = vec![0.0; na * G];
         for i in 0..na {
@@ -1770,9 +1732,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
             }
         }
-        if P.agents.trade {
-            crate::agents::accept_imports(P, C, &A_idx, &tg, &st.inv, &ledger.asked, &st.outflow, &mut qt);
-        }
+        crate::agents::accept_imports(P, C, &A_idx, &tg, &st.inv, &ledger.asked, &st.outflow, &mut qt);
         let mut ex_q = Mat::zeros(na, G);
         let mut im_q = Mat::zeros(na, G);
         for i in 0..na {
@@ -1898,16 +1858,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             if st.town_active[t] {
                 let lo_p = crate::longrun::floor(st, P, C, g);
                 let hi_p = crate::longrun::ceiling(st, P, C, g);
-                if P.prices.enabled {
-                    // prices: the rule below moves a slow anchor, and the price
-                    // stands above or below it with the merchants' stock (none
-                    // on a good that spoils, under `prices.no_spoil_markup`)
-                    prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
-                } else {
-                    let p0 = st.price[(t, g)];
-                    let newp = p0 * m::exp((P.price_speed * gap + P.price_flow * imbalance).clamp(-0.12, 0.12));
-                    st.price[(t, g)] = newp.clamp(lo_p, hi_p);
-                }
+                // prices: the rule moves a slow anchor, and the price stands
+                // above or below it with the merchants' stock (none on a good
+                // that spoils)
+                prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
             }
             st.pexp[(t, g)] = (1.0 - P.expect_rate) * st.pexp[(t, g)] + P.expect_rate * st.price[(t, g)];
         }
@@ -1954,12 +1908,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // commons: a common fund in debt pays no dividend, and asks nobody for one
     let fund_div = 0.9 * crate::commons::fund_to_share(st, P);
     st.fund_cash -= fund_div;
-    // the port counts here, while the month's incomes are in `hh_inc` and the
-    // dividends just taken out are in `fdiv` and `mdiv`, and so counts short
-    let m_tot = match money_base {
-        Some(m) => m,
-        None => money_total(st),
-    };
+    let m_tot = money_base;
     let issue = crate::money::rate(P) / 12.0 * m_tot;
     st.issued += issue;
     // state (docs/rules/state.md): the month's pay as it was banked, before the

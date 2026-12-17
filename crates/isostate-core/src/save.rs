@@ -82,20 +82,12 @@ pub fn content_last_year(rules: Rules) -> i64 {
 }
 
 /// Whether a game under these rules may be played to the year `to`: from the
-/// content's last year to `LATEST_YEAR`, and past the content's last year only
-/// under rules with the long run on (`longrun.enabled`), whose bounds on prices
-/// and the wage ride on the island's own cost of living and so can last.
-/// Said as a clause, as `families_allowed` is.
+/// content's last year to `LATEST_YEAR`. Said as a clause, as
+/// `families_allowed` is.
 pub fn last_year_allowed(rules: Rules, to: i64) -> Result<(), String> {
     let first = content_last_year(rules);
     if to < first || to > LATEST_YEAR {
         return Err(format!("a game is played to a year from {first} to {LATEST_YEAR}, not {to}"));
-    }
-    if to > first && !rules.params().longrun.enabled {
-        return Err(format!(
-            "a game under the {} rules ends in {first}, because the long run (docs/rules/longrun.md) is off under them, and so it cannot be played to {to}",
-            rules.as_str()
-        ));
     }
     Ok(())
 }

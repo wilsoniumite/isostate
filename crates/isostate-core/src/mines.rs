@@ -26,7 +26,7 @@
 //!   a working's sinkers and its bad months come out of it, as they come out
 //!   of a town's landlords. Under the game's rules the fund carries such a
 //!   loss as a debt against its rents and charges it to nobody
-//!   (`commons::fund_to_share`, on its own switch).
+//!   (`commons::fund_to_share`).
 //! - C. a working has to be sunk: `sink` hands for a year at the town's wage,
 //!   who raise nothing, paid out of the royalty (the landowner's outlay). So
 //!   nobody opens a pit head for a few tons, and the workings stand apart.
@@ -109,7 +109,7 @@ pub struct MineParams {
     /// G. The merchants take a working's make only as far as its market asks
     /// (`merchants_take`), and a town sinks no working into a glut of its
     /// good. Both starts use this rule (docs/rules/mines.md, "G. At the
-    /// size of the market"). Needs `prices.enabled`.
+    /// size of the market").
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub glut: bool,
     /// D. A year's royalty covering a hand's wages also counts as activity.
@@ -730,7 +730,6 @@ fn asked(st: &State, t: usize, g: usize) -> f64 {
 /// new working of it (`review`). Never while the rule is off.
 pub fn glutted(st: &State, P: &Params, t: usize, g: usize) -> bool {
     P.mines.glut
-        && P.prices.enabled
         && P.prices.glut_months > 0.0
         && st.town_active.get(t).copied().unwrap_or(false)
         && st.inv[(t, g)] > P.prices.glut_months * asked(st, t, g)
@@ -753,7 +752,7 @@ pub fn glutted(st: &State, P: &Params, t: usize, g: usize) -> bool {
 /// None while the rule is off.
 pub fn merchants_take(st: &State, C: &Content, P: &Params, et: &[usize], sec: &[usize], make: &[f64]) -> Option<Vec<f64>> {
     let pp = &P.prices;
-    if !(P.mines.enabled && P.mines.glut && pp.enabled && pp.glut_months > 0.0) || st.mine_sectors.is_empty() {
+    if !(P.mines.enabled && P.mines.glut && pp.glut_months > 0.0) || st.mine_sectors.is_empty() {
         return None;
     }
     let (T, G) = (st.T_max, C.G);

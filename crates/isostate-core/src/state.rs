@@ -379,8 +379,8 @@ pub struct State {
     /// works, mines, building and railway orders), whether or not they got it.
     pub requests: Mat,
 
-    // ---------------- prices (see prices.rs). The anchors are
-    // empty while `prices.enabled` is off; the rest is for probes and tests.
+    // ---------------- prices (see prices.rs). The anchors, and the rest for
+    // probes and tests.
     /// (T, G): the slow anchor of each town's price of each good, moved by the
     /// port's price rule; the price stands above or below it with the stock.
     pub price_anchor: Mat,
@@ -402,7 +402,7 @@ pub struct State {
     #[cfg(feature = "wage-trace")]
     pub wage_trace: Vec<crate::econ::WageTrace>,
 
-    // ---------------- engel (empty while `engel.enabled` is off)
+    // ---------------- engel
     /// What the observer keeps for the chained price index and the budget shares.
     pub engel: crate::engel::EngelState,
 
@@ -436,10 +436,6 @@ pub struct State {
     pub harvest_past: Vec<f64>,
     /// The last year a dearth was announced.
     pub harvest_dearth_year: i64,
-    /// With families: the rent the weather has taken from each cell this year so
-    /// far (negative where it gave), and over the last complete year.
-    pub harvest_rent_gap: Vec<f64>,
-    pub harvest_rent_gap_year: Vec<f64>,
 
     // ---------------- chronicle (empty unless `chronicle.enabled`)
     /// What the chronicle remembers of towns and families between years.
@@ -592,7 +588,7 @@ pub struct State {
     /// berth, the works under way and the berths built.
     pub ports: crate::ports::PortState,
 
-    // ---------------- longrun (docs/rules/longrun.md; empty while `longrun.enabled` is off)
+    // ---------------- longrun (docs/rules/longrun.md; empty until the warm-up ends)
     /// The chained cost of living and the wage scale the bounds and the freight ride on.
     pub longrun: crate::longrun::LongrunState,
 

@@ -178,12 +178,8 @@ pub fn dearth_depth(pp: &PeopleParams, food_min: f64) -> f64 {
 
 /// Deaths and sailings both answer to the same shortage. The newspaper
 /// separately reports whether the whole town ran short.
-pub(crate) fn town_dearth(st: &State, P: &Params, t: usize) -> f64 {
-    if P.engel.preview_meals {
-        st.engel.meals.peak_dearth(t)
-    } else {
-        dearth_depth(&P.people, st.food_min_acc[t])
-    }
+pub(crate) fn town_dearth(st: &State, _P: &Params, t: usize) -> f64 {
+    st.engel.meals.peak_dearth(t)
 }
 
 /// How far drains and clean water have come at `y` baskets a head, 0 to 1:
@@ -719,9 +715,7 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
             }
         }
         prices_go_with_trade(st, C, P, &share);
-        if P.engel.preview_meals {
-            st.engel.meals.move_with_cells(&share);
-        }
+        st.engel.meals.move_with_cells(&share);
         let (pop, hh, lord, wage) = (st.pop.clone(), st.hh_cash.clone(), st.lord_cash.clone(), st.wage.clone());
         let (merch, inv, outflow) = (st.merch_cash.clone(), st.inv.clone(), st.outflow.clone());
         let (hh_earned, lord_earned) = (st.hh_income_prev.clone(), st.lord_income_prev.clone());

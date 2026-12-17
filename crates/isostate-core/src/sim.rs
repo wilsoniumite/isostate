@@ -232,9 +232,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     land::delta_fields(&mut st, C, P);
     // The first firms and the markets of the 1740s already serve the five
     // budgets. Food bought in December stays in those same cupboards in January.
-    if P.engel.preview_meals {
-        st.engel.meals.pantry = vec![Default::default(); st.T_max];
-    }
+    st.engel.meals.pantry = vec![Default::default(); st.T_max];
     (st, pbar, wbar)
 }
 
@@ -285,7 +283,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
     let T = st.T_max;
     let props = C.household_props(&st.tech_year);
     let (mut share, mut unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
-    let q = if P.engel.preview_meals {
+    let q = {
         let rich = crate::engel::rich_now(C, &P.engel, C.start_year);
         let drink = crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD);
         let (q, _, meals) = st.engel.meals.orders(C, &st.pop, &vec![2.1; T], &unit, pbar, &props, drink.as_ref(), |cash| {
@@ -293,8 +291,6 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
         });
         meals.mix(C, &mut share, &mut unit, pbar);
         q
-    } else {
-        econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0
     };
     let d = econ::goods_from_services(&q, &share, &props);
     let mut need = Mat::zeros(T, C.G);

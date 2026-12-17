@@ -989,11 +989,11 @@ fn decay_of(C: &Content, g: usize) -> f64 {
 /// next month sells and no more. `econ::step_month` and the books
 /// (`accounts::note_month`) both read this, so the books count the loss as
 /// spoiled. With no such good it is `decay`, to the bit.
-pub fn month_loss(C: &Content, P: &Params) -> Vec<f64> {
+pub fn month_loss(C: &Content, _P: &Params) -> Vec<f64> {
     let mut d = decay(C);
     for (g, v) in d.iter_mut().enumerate() {
-        // under `prices.spoils_unkept` a good that spoils is not kept either
-        if !keeps(C, g) || crate::prices::unkept(&P.prices, *v) {
+        // a good that spoils is not kept either
+        if !keeps(C, g) || crate::prices::unkept(*v) {
             *v = 1.0;
         }
     }
@@ -1014,9 +1014,9 @@ pub fn keeps(C: &Content, g: usize) -> bool {
 /// larger. For a good that does not keep, the month's asking against its
 /// making, `(asked - made) / max(asked, made)`, and nothing where neither.
 pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, asked: f64, made: f64) -> f64 {
-    // under `prices.spoils_unkept` a good that spoils is read as one that does not keep
+    // a good that spoils is read as one that does not keep
     let months = C.stock_months.get(g).copied().flatten();
-    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };
+    let months = if crate::prices::unkept(decay_of(C, g)) { Some(0.0) } else { months };
     match months {
         Some(m) if m == 0.0 => {
             let big = asked.max(made);
@@ -1036,10 +1036,10 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
 /// The stock the merchants mean to hold of good `g` against smoothed sales of
 /// `outflow`, as [`price_gap`] reads it: `stock_months` (or the island's
 /// `price_target_months`) of them. None for a good that is not stocked (one
-/// that does not keep, and under `prices.spoils_unkept` one that spoils).
+/// that does not keep, and one that spoils).
 pub fn stock_target(C: &Content, P: &Params, g: usize, outflow: f64) -> Option<f64> {
     let months = C.stock_months.get(g).copied().flatten();
-    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };
+    let months = if crate::prices::unkept(decay_of(C, g)) { Some(0.0) } else { months };
     match months {
         Some(m) if m == 0.0 => None,
         Some(m) => Some(m * outflow),

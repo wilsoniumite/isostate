@@ -4,21 +4,6 @@ use isostate_core::ledger::{Buyer, Trade};
 use isostate_core::*;
 
 #[test]
-fn new_games_burn_the_fuels_delivered_and_the_sweep_can_compare_both_rules() {
-    let enabled = test_params();
-    assert!(enabled.fuel.ration);
-    let p = enabled.with_toml_overrides("[fuel]\nration = false").unwrap();
-    assert!(!p.fuel.ration);
-    let json = serde_json::to_value(&p).unwrap();
-    assert!(json.get("fuel").is_none());
-    assert_eq!(p.with_toml_overrides("[fuel]\nration = true").unwrap(), enabled);
-    assert_eq!(Params::from_json_str(&serde_json::to_string(&enabled).unwrap()).unwrap(), enabled);
-    assert!(p.with_toml_overrides("[fuel]\nrations = true").is_err());
-    // fuel.fallback is gone: an old file that names it reads as if it did not
-    assert_eq!(enabled.with_toml_overrides("[fuel]\nfallback = true").unwrap(), enabled);
-}
-
-#[test]
 #[ignore = "plays through the first electric drives on a colony"]
 fn running_a_motor_cannot_burn_negative_fuel() {
     // When the drive is short the hands can still do some of its work.
@@ -29,7 +14,6 @@ fn running_a_motor_cannot_burn_negative_fuel() {
     p.n_families = 6;
     p.end_year = Some(1940);
     p.accounts.enabled = true;
-    p.fuel.ration = true;
     landfall::landfall(&mut p);
     let mut s = sim::start(&p, test_content());
     let field = accounts::GOODS_FIELDS.iter().position(|&x| x == "works_fuel").unwrap();
@@ -76,32 +60,17 @@ fn a_short_fuel_stays_within_the_works_allocation() {
             sim.st.price[(t, g)] = c.heat[g];
         }
     }
-    let mut old = sim.st.clone();
-    p.fuel.ration = false;
-    let before = econ::month_ledger(&mut old, c, &p);
-    p.fuel.ration = true;
     let after = econ::month_ledger(&mut sim.st, c, &p);
     let line = (Buyer::Works, Trade::Day);
-    let (a, b) = (before.line(line).unwrap(), after.line(line).unwrap());
-    assert_eq!(a.ask.data, b.ask.data);
-    assert_eq!(before.fill.data, after.fill.data);
-    let mut shifted = 0.0;
+    let b = after.line(line).unwrap();
     for row in 0..b.town.len() {
         let t = b.town[row];
-        let mut heat_before = 0.0;
-        let mut heat_after = 0.0;
         for &g in &c.fuel_goods {
             let got = b.got[(row, g)];
             let allocated = b.ask[(row, g)] * after.fill[(t, g)];
             assert!(got <= allocated * (1.0 + 1e-10) + 1e-12, "{row}, {g}: {got} against {allocated}");
-            // Any fuel also used as material is unchanged in the two runs.
-            heat_before += a.got[(row, g)] * c.heat[g];
-            heat_after += got * c.heat[g];
         }
-        assert!((heat_after - heat_before).abs() <= 1e-10 * heat_before.max(1.0));
-        shifted += a.got[(row, coal)] - b.got[(row, coal)];
     }
-    assert!(shifted > 1e-6, "no works would have burnt coal");
     for t in 0..sim.st.T_max {
         assert!(after.sold[(t, coal)] <= 1e-10);
     }

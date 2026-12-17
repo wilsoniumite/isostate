@@ -2,8 +2,7 @@
 //! exactly at every income, nothing changes below the reference income, every
 //! further shilling is split somewhere between the two sets of shares, demand
 //! still falls as a price rises, content can say the richer set, and a run with
-//! the curve on conserves money, repeats itself and buys less bread. With the
-//! curve off the golden test (tests/golden.rs) covers that nothing changed.
+//! the curve conserves money, repeats itself and buys less bread.
 #![allow(non_snake_case)]
 
 use isostate_core::content::{DEFAULT_CONTENT_TOML, content_from_str};
@@ -23,17 +22,8 @@ fn curve(strength: f64) -> EngelParams {
 fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
     let mut on = isostate_core::params::test_island();
     on.end_year = Some(1750);
-    assert!(on.engel.preview_meals);
-    let off = isostate_core::params::set_field(&on, "engel.preview_meals", &serde_json::json!(false)).unwrap();
-    assert!(!off.engel.preview_meals);
-    assert!(serde_json::to_value(&off).unwrap()["engel"].get("preview_meals").is_none());
-    let old = sim::start(&off, test_content());
     let mut s = sim::start(&on, test_content());
-    assert!(old.st.engel.meals.pantry.is_empty());
-    // Both markets have already spent the 1740s feeding their people.
-    // Their orders, the first workshops and their closing stocks differ.
-    assert_ne!(s.st.inv, old.st.inv);
-    assert_ne!(s.st.hh_cash, old.st.hh_cash);
+    // The market has already spent the 1740s feeding its people.
     let mut stock = s.st.engel.meals.month.closing;
     assert!(stock > 0.);
     for month in 0..12 {
@@ -121,7 +111,7 @@ fn odd_curves_and_lopsided_sets_still_spend_the_budget() {
         let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
         for y_ref in [-1.0, 0.0, 0.5, 1.0, 1.3, 7.5, 1e6] {
             for strength in [-2.0, 1e-3, 3.0, 500.0] {
-                let E = EngelParams { enabled: true, y_ref, strength, ..EngelParams::default() };
+                let E = EngelParams { y_ref, strength, ..EngelParams::default() };
                 let mut last = vec![0.0; C.S];
                 let mut y = 0.05;
                 while y < 400.0 {
@@ -239,14 +229,11 @@ fn demand_falls_as_its_own_price_rises() {
 fn the_lean_moves_the_richer_set_a_step_a_year_from_1901_to_1970() {
     let C = isostate_core::tree::content(&test_params(), isostate_core::test_content()).unwrap();
     assert_ne!(C.shares_lean, C.shares_rich);
-    let on = EngelParams { lean: true, ..EngelParams::game() };
-    // nothing up to and including 1900, nor ever with the switch off
+    let on = EngelParams::game();
+    // nothing up to and including 1900
     for year in [1750, 1899, 1900] {
         assert_eq!(engel::lean_weight(&on, year), 0.0);
         assert_eq!(engel::rich_now(&C, &on, year), C.shares_rich);
-    }
-    for year in [1901, 1950, 2050] {
-        assert_eq!(engel::rich_now(&C, &EngelParams::game(), year), C.shares_rich);
     }
     // a seventieth a year, complete in 1970 and after
     assert!((engel::lean_weight(&on, 1901) - 1.0 / 70.0).abs() < 1e-15);
@@ -276,33 +263,11 @@ fn run_to(P: &Params, end_year: i64) -> RunResult {
     sim::run_with(&P, test_content(), false, true).expect("money is conserved every month")
 }
 
-/// The game's rules with the curve off (until 3 December 2026, the port's rules).
-fn off_params() -> Params {
-    let mut P = test_params();
-    P.engel = EngelParams::default();
-    P
-}
-
 fn engel_params(seed: u64, strength: f64) -> Params {
     let mut P = test_params();
     P.seed = seed;
     P.engel = curve(strength);
     P
-}
-
-#[test]
-fn the_games_rules_have_the_curve() {
-    // (until 3 December 2026 the port's rules had it off)
-    assert!(test_params().engel.enabled);
-    let port = serde_json::to_value(off_params()).unwrap();
-    assert!(port.get("engel").is_none(), "with it off params.json says nothing of the curve");
-    assert_eq!(serde_json::to_value(test_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
-    // switching it on by name, as the sweep does, gives the game's curve
-    let set = off_params().with_json_overrides(r#"{"engel": {"enabled": true}}"#).unwrap();
-    assert_eq!(set.engel, EngelParams::game());
-    // and the game's rules lean after 1900 as well (test_params sets it, a stage of the run to 2050)
-    assert!(!off_params().engel.lean && !EngelParams::game().lean);
-    assert_eq!(test_params().engel, EngelParams { lean: true, preview_meals: true, ..EngelParams::game() });
 }
 
 #[test]
@@ -320,18 +285,13 @@ fn the_curve_conserves_money_and_runs_are_deterministic() {
     assert_eq!(a.events, b.events);
     // the curve's series are there, found by name wherever they stand (another
     // mechanism switched on beside it may add its own before or after them),
-    // the port's are all still there, and every month has a number
-    let port = sim::start(&{ let mut P = off_params(); P.end_year = Some(1750); P }, test_content());
+    // and every month has a number
     let names = &a.state.series.names;
-    for name in &port.st.series.names {
-        assert!(names.contains(name), "the port's series {name} is gone");
-    }
     let budgets: Vec<String> = a.content.service_name.iter().map(|s| format!("budget_{s}")).collect();
     assert_eq!(budgets[..6], ["budget_food", "budget_warmth", "budget_shelter", "budget_clothing", "budget_implements", "budget_comfort"]);
     let indices = ["cpi_chained", "real_wage_chained", "real_income"].map(String::from);
     for name in indices.iter().chain(&budgets) {
         assert!(names.contains(name), "the curve's series {name} is missing");
-        assert!(!port.st.series.names.contains(name), "{name} is the port's, not the curve's");
         assert!(a.state.series.get(name).iter().all(|v| v.is_finite() && *v >= 0.0), "{name} has a month without a number");
     }
     // the budget shares are shares of one budget
@@ -350,21 +310,6 @@ fn six_families_and_the_curve_conserve_money() {
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-}
-
-#[test]
-fn a_curve_of_no_strength_is_the_port_with_more_series() {
-    let flat = run_to(&engel_params(5, 0.0), 1757);
-    let port = run_to(&{ let mut P = off_params(); P.seed = 5; P }, 1757);
-    // each of the port's series, found by name, is the port's to the bit
-    for (k, name) in port.state.series.names.iter().enumerate() {
-        assert_eq!(bits(flat.state.series.get(name)), bits(&port.state.series.data[k]), "series {name} differs from the port's");
-    }
-    assert_eq!(flat.events, port.events);
-    assert!(flat.state.series.names.len() > port.state.series.names.len());
-    // in the first month the chained index and the fixed basket's start from the same base
-    let (chained, fixed) = (flat.state.series.get("cpi_chained"), flat.state.series.get("cpi"));
-    assert!((chained[0] / fixed[0] - 1.0).abs() < 0.01, "{} against {}", chained[0], fixed[0]);
 }
 
 #[test]

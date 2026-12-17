@@ -430,16 +430,11 @@ mod tests {
         let mut p = default_params();
         p.tree.causes = true;
         p.tasks.rungs = true;
-        p.agents.trade = true;
-        p.agents.works = true;
-        p.engel.preview_meals = true;
         p.market_news.enabled = true;
-        p.hands.feasible_bids = true;
         let known = tab(&p);
         assert!(known.entries().iter().all(|e| e.rule != "immigration"));
         for name in ["tree.causes", "tasks.enabled", "tasks.rungs", "tasks.whole", "firms.by_month", "ports.enabled",
-                     "agents.trade", "agents.works", "engel.enabled",
-                     "engel.preview_meals", "market_news.enabled", "hands.feasible_bids"] {
+                     "market_news.enabled"] {
             assert!(known.entry(name).is_none(), "{name}");
         }
         for name in ["tasks.dial", "migration_rate"] {
@@ -469,7 +464,7 @@ mod tests {
                     assert!(e.offers.iter().any(|o| same(&o.value, &e.game)), "{name}");
                 }
             }
-            for name in ["hands.ration", "money.true_total", "people.enabled", "growth_cap"] {
+            for name in ["people.enabled", "growth_cap"] {
                 assert!(known.entry(name).is_none());
             }
         }

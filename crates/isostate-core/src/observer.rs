@@ -126,10 +126,8 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
         }
     }
     // engel: a chained cost of living, the real wage on it and the households'
-    // budget shares, only when the mechanism is on (a port run's list stays as it is)
-    if P.engel.enabled {
-        crate::engel::add_series(&mut reg, C, n_months);
-    }
+    // budget shares
+    crate::engel::add_series(&mut reg, C, n_months);
     // accounts: the income shares and ownership in years of wages, only when the books are kept
     if P.accounts.enabled {
         crate::accounts::add_series(&mut reg, n_months);
@@ -261,9 +259,7 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
         }
     }
     // engel: the chained index, one Fisher link a year, beside the fixed basket's
-    if P.engel.enabled {
-        crate::engel::record_month(st, C, &mut s, t, wage, &P_nat);
-    }
+    crate::engel::record_month(st, C, &mut s, t, wage, &P_nat);
     // woods (docs/rules/woods.md): nothing while it does not record
     crate::woods::record_month(st, C, P, &mut s, t, wage, &P_nat);
     // linked (docs/rules/measures.md): nothing while it is off

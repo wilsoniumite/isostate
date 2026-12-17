@@ -8,7 +8,7 @@
 //! from, and the viewer is given the workings.
 #![allow(non_snake_case)]
 
-use isostate_core::commons::{self, CommonsParams};
+use isostate_core::commons;
 use isostate_core::mines::{self, MineParams};
 use isostate_core::*;
 
@@ -91,7 +91,6 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // (docs/rules/land.md, "The switch") island 3 is another island, so the
         // case is played with the land off.
         let mut P = commons(3, families, end_year);
-        P.hands.ration = false;
         P.works.spread_first = false;
         P.works.keep_order = false;
         P.tree = Default::default();
@@ -128,23 +127,13 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // the debt is paid off out of the rents, and the dividend comes back
         assert!(s.st.fund_cash > 0.0, "{families} families: the fund holds {} at the end", s.st.fund_cash);
         // the rule itself: in debt the fund has nothing to share out, in credit
-        // what it holds; with its switch off it is the port's, debt and all;
-        // and it is the fund's own switch, not the mines'
+        // what it holds; and it is the fund's own rule, not the mines'
         let mut st = s.st.clone();
         assert_eq!(commons::fund_to_share(&st, &P), st.fund_cash);
         st.fund_cash = -5.0;
         assert_eq!(commons::fund_to_share(&st, &P), 0.0);
-        assert_eq!(commons::fund_to_share(&st, &Params { commons: CommonsParams::default(), ..P.clone() }), -5.0);
         assert_eq!(commons::fund_to_share(&st, &Params { mines: MineParams::default(), ..P.clone() }), 0.0);
     }
-}
-
-#[test]
-fn the_fund_carries_its_own_debt_even_without_mines() {
-    let mut P = test_params();
-    assert_eq!(P.commons, CommonsParams::carrying());
-    P.mines = MineParams::default();
-    assert!(P.commons.carry_debt);
 }
 
 #[test]
@@ -566,7 +555,4 @@ fn a_working_is_taken_at_the_size_of_its_market() {
     assert!(mines::glutted(&st, &P, 0, coal), "no working is sunk into a glut");
     st.inv[(0, coal)] = 900.0;
     assert_eq!(take(&st, &P).unwrap()[0], 0.0);
-    // and with the merchants' prices off there is no brake to read
-    P.prices.enabled = false;
-    assert!(take(&st, &P).is_none() && !mines::glutted(&st, &P, 0, coal));
 }
