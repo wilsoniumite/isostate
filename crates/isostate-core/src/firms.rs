@@ -725,7 +725,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         }
         let insolvent = st.f_cash[fid] < -(6.0 * st.f_cost_m[fid]).max(0.4 * capval) - 1.0;
         let tiny = st.f_K[fid] < 0.03 * C.m_K0[m] && !building;
-        let stale = building && K <= 0.0 && works::unbuilt_too_long(st, C, P, fid, year - st.f_born[fid], pbar);
+        let stale = building && K <= 0.0 && works::unbuilt_too_long(year - st.f_born[fid]);
         if insolvent || tiny || stale || st.f_loss_years[fid] >= 3 {
             closed.push(fid);
             continue;

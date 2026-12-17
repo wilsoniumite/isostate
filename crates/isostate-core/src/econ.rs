@@ -1269,10 +1269,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     if families::active(st) || P.people.enabled || P.mines.glut {
         st.requests = ledger.asked.clone();
     }
-    // Queue only the final deliveries.
-    if P.works.order_queue {
-        crate::works::order_queue(st, C, P, ledger.works_orders_mut());
-    }
     let fill = &ledger.fill;
     // tasks: where the land's machines' run goods were short, the machines stood
     // idle for that part of their work, and the crop is the smaller for it

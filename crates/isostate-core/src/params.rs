@@ -1135,9 +1135,16 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// routes (`trade.routes`, a route that paid kept and grown) and who send a
 /// delivery on to a town left short (`trade.local_first`): the merchants of
 /// `agents.trade` make those choices. And `fuel.fallback`, a works short of
-/// one fuel seeking another in the same market (`fuel.ration` stays). A name
-/// with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "wants", "trade", "fuel.fallback"];
+/// one fuel seeking another in the same market (`fuel.ration` stays). Two
+/// switches of the works never on went too: `works.order_queue` (scarce parts
+/// for first plants given to the site nearest done) and
+/// `works.build_extension` (a funded, half-delivered plant given a second six
+/// years before it was given up). A name with a dot is a setting inside a
+/// rule's table.
+pub const FORGOTTEN: &[&str] = &[
+    "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
+    "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
+];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.

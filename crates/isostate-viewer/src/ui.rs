@@ -1880,7 +1880,7 @@ fn panel_rebuild(
         Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows, fam.and_then(|v| v.player).filter(|_| sandbox.is_none())),
         Tab::Markets => {
             let meals = region_meals(hand.told.as_deref(), live.is_some() && k >= data.latest());
-            goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, &rules, meals));
+            goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, meals));
         }
         Tab::Family => family::family_panel(p, &f, fam, r, k, past, ui.expanded, ui.rival, stands),
         Tab::Holdings => family::holdings_panel(p, &f, fam, r, k, past),
@@ -2360,7 +2360,7 @@ fn unsold_until_made(price: &mut [f32], made: &[f32]) {
 /// is open and the goods list's sections and groups opened. Whether the goods
 /// list is past its fold, as drawn (`goods_list::FOLD_AT`).
 #[allow(clippy::too_many_arguments)]
-fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, rules: &crate::rulebook::RulesParams, meals: Option<&isostate_core::inspect::Group>) -> bool {
+fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, meals: Option<&isostate_core::inspect::Group>) -> bool {
     // three halves, chosen by a chip: the goods, the island as a whole, or its work; and the
     // first two either by the year or by the month (the Work half's figures are whole years')
     p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, ..default() }).with_children(|row| {
@@ -2383,9 +2383,8 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
             return false;
         }
         MarketsShow::Work => {
-            // pay by class is drawn at the dials the rules last told (a sandbox's), whose chips stand over it
-            let dials = crate::work_charts::Dials::of(rules.known.as_deref());
-            crate::work_charts::panel(p, f, images, r, k, dials, &|p| crate::rulebook::dial_chips(p, f, rules));
+            // pay by class is drawn at the game's dials
+            crate::work_charts::panel(p, f, images, r, k, crate::work_charts::Dials::default());
             return false;
         }
         MarketsShow::Prices => {}

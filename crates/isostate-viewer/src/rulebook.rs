@@ -8,7 +8,7 @@
 //! only when the answer differs from the one drawn.
 //!
 //! One group opens at a time. The same catalogue supplies the rows, their
-//! labels, the Work panel and scripted clicks. An altered group keeps its dot
+//! labels and scripted clicks. An altered group keeps its dot
 //! when closed. The full parameter walk remains available to the simulation.
 //!
 //! A chip pressed sends `Edit::Rule` as the tray sends its edits, under the
@@ -167,11 +167,8 @@ pub fn plugin(app: &mut App) {
 
 /// The rules are asked for when the tab opens and after any order's answer
 /// (`Game::answered`), and the tab is drawn again when the answer kept changes.
-/// The Markets panel's Work half asks and draws again in the same way, for the
-/// chips of the reckoning of pay that stand over its charts (`dial_chips`).
 fn ask(live: Res<Live>, game: Res<Game>, mut known: ResMut<Known>, mut ui: ResMut<UiState>, mut asked: Local<Option<u64>>, mut drawn: Local<u64>) {
-    let work = ui.tab == Some(crate::ui::Tab::Markets) && ui.markets == crate::ui::MarketsShow::Work;
-    if ui.tab != Some(crate::ui::Tab::Rules) && !work {
+    if ui.tab != Some(crate::ui::Tab::Rules) {
         // asked afresh when the tab opens again
         *asked = None;
         return;
@@ -337,22 +334,6 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
     });
 }
 
-/// The two dials of the reckoning of pay, as the tab draws them, for the Work
-/// half of the Markets panel to stand over its charts of pay: only in a
-/// sandbox, once the rules have been told.
-pub fn dial_chips(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams) {
-    if rules.sandbox.is_none() {
-        return;
-    }
-    let Some(known) = rules.known.as_ref().filter(|k| !k.entries().is_empty()) else { return };
-    let undo = set_last(rules);
-    for name in ["pay.bend", "pay.follow_years"] {
-        if let Some(e) = known.entry(name) {
-            name_row(p, f, e, plain(name), undo.as_ref());
-        }
-    }
-}
-
 /// The words over the tab.
 pub const ABOUT: &str = "Open a group to change how your island works. A dot marks changes you’ve made.";
 /// Before the first answer.
@@ -461,13 +442,13 @@ mod tests {
                      "engel.preview_meals", "market_news.enabled", "hands.feasible_bids"] {
             assert!(known.entry(name).is_none(), "{name}");
         }
-        for name in ["tasks.dial", "migration_rate", "pay.bend"] {
+        for name in ["tasks.dial", "migration_rate"] {
             assert!(known.entry(name).unwrap().offers.iter().any(|o| o.refused.is_none()), "{name}");
         }
     }
 
     #[test]
-    fn both_starts_offer_the_same_twenty_choices_once_without_system_switches() {
+    fn both_starts_offer_the_same_eighteen_choices_once_without_system_switches() {
         for landfall in [false, true] {
             let mut p = default_params();
             if landfall {
@@ -475,7 +456,7 @@ mod tests {
             }
             let known = tab(&p);
             let rows = known.entries();
-            assert_eq!(rows.len(), 20);
+            assert_eq!(rows.len(), 18);
             assert_eq!(known.open(), Some("Food and towns"));
             for &(group, names) in GROUPS {
                 assert_eq!(rows.iter().filter(|e| e.rule == group).count(), names.len());
