@@ -1503,8 +1503,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         sales_value[t] += hh_spend[t] + lord_spend[t];
     }
     // the lorry (docs/rules/tasks.md, "The lorry"): the hauliers own their lorries and pay for
-    // their oil and plant: under the hauliers' till out of the till their carting
-    // is paid into, and without it out of the households' purse
+    // their oil and plant out of the hauliers' till their carting is paid into,
+    // and what the till lacks out of the households' purse
     let cart_pay = ledger.paid(C, p, &LORRIES);
     for (t, &v) in cart_pay.iter().enumerate() {
         merch[t] += v;
