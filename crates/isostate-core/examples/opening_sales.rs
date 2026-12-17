@@ -1,7 +1,7 @@
 //! Measure monthly sales per resident for a compiled Matter world before its warm-up.
 //!
 //! cargo run --profile work -p isostate-core --example opening_sales -- \
-//!     --world data/worlds/matter --out opening.toml --csv observations.csv
+//!     --world DIR --out opening.toml --csv observations.csv
 //!
 //! Run from the repository root. Read just the three sibling TOML inputs from --world.
 //! Never load the world's old opening stocks or a game in progress. One observation
@@ -262,8 +262,12 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// The game's own Matter content (data/matter) as a world folder would give it.
     fn example() -> World {
-        World::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/worlds/matter")).unwrap()
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/matter");
+        let read = |key| std::fs::read_to_string(dir.join(key)).unwrap();
+        let params = "F_max = 500000\n[tree]\nworld = \"data/matter/content.toml\"\n[tasks]\nfile = \"data/matter/tasks.toml\"\n";
+        World { overlay: read("content.toml"), tasks: read("tasks.toml"), params: params.into() }
     }
 
     #[test]

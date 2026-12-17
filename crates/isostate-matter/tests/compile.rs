@@ -1,6 +1,5 @@
 //! The compile (src/compile.rs, docs/worlds/matter.md): the same bytes twice, every row the hand file names
-//! in matter's menu, every method at work in one kind of the world's tasks file, mass kept at the card, and,
-//! run by hand with `--ignored`, the world in data/worlds/matter/ being what the compile writes now.
+//! in matter's menu, every method at work in one kind of the world's tasks file, mass kept at the card.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -1274,25 +1273,6 @@ fn opening_inventory_is_the_target_number_of_months_once() {
     let v1: toml::Value = toml::from_str(changed).unwrap();
     let grain = |v: &toml::Value| v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some("grain")).unwrap()["stock0"].as_float().unwrap();
     assert!((2.0 * grain(&v1) - grain(&v)).abs() < 1e-11);
-}
-
-/// The world in data/worlds/matter/ is what the compile writes now. Not in the gate: a core piece that changes
-/// data/content.toml or data/tasks.toml would fail here, in a crate its builder never opened, and every content
-/// mend of matter's data would leave the gate's fast path. Run it with `--ignored` before landing a piece that
-/// measures the world, and recompile the world when it fails.
-#[test]
-#[ignore = "the world is recompiled in batches by whoever measures it; run with --ignored before such a landing"]
-fn the_world_is_what_the_compile_writes_now() {
-    let dir = root().join("data").join("worlds").join("matter");
-    let w = measured_world(&opening()).unwrap();
-    for (name, text) in &w.files {
-        let p = dir.join(name);
-        let on_disk = std::fs::read_to_string(&p).unwrap_or_default().replace("\r\n", "\n");
-        let first = on_disk.lines().zip(text.lines()).position(|(a, b)| a != b).map(|i| format!("line {}: {:?} on disk, {:?} now", i + 1, on_disk.lines().nth(i).unwrap_or(""), text.lines().nth(i).unwrap_or("")))
-            .unwrap_or_else(|| format!("{} lines on disk, {} now", on_disk.lines().count(), text.lines().count()));
-        assert!(on_disk == *text,
-            "data/worlds/matter/{name} is not what the compile writes now ({first}); recompile it from the repository's root:\n  cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter");
-    }
 }
 
 /// The staple food (data/diet.toml): each period's parts add up to its total and name a source that is there;

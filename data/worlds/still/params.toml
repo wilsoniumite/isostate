@@ -19,6 +19,8 @@ urban_density_growth = 0.0
 # too; the switch stays off so that the world is the same with that stage off)
 [tasks]
 enabled = false
+whole = false
+rungs = false
 
 [towns]
 d_old_growth = 0.0

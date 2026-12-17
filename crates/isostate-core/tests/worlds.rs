@@ -136,6 +136,18 @@ fn a_world_on_content_that_already_carries_the_tree_is_refused_by_name() {
     tree::content(&P, laid).unwrap();
 }
 
+/// The one world kept as data (data/worlds/still, docs/worlds/still.md): its
+/// `params.toml` reads over the game's rules as `--params` reads it, holds,
+/// and lays no content of its own, so the game's is played.
+#[test]
+fn the_still_world_reads_over_the_games_rules() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/worlds/still/params.toml")).unwrap();
+    let P = default_params().with_toml_overrides(&text).unwrap();
+    P.check().unwrap();
+    assert_eq!(P.discovery_rate, 0.0);
+    assert!(P.tree.world.is_empty() && P.tree.file.is_empty() && P.tasks.file.is_empty());
+}
+
 /// The game's content as a run under `P` is played on it.
 fn played(P: &Params) -> Result<Content, String> {
     tree::content(P, test_content())
