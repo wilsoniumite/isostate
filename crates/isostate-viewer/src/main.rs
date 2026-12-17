@@ -9,7 +9,12 @@
 //! With `--lab SHEET --out DIR` there is no game: the viewer writes contact
 //! sheets of the scenery's generators and stops (lab.rs).
 
+// a release on Windows opens no command prompt behind the game: its words go to the prompt it was
+// started from, or to a log file (console.rs)
+#![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
+
 mod ages_chart;
+mod console;
 mod back;
 mod probe;
 // the backlog seen from the help card, with her notes of the day
@@ -28,8 +33,6 @@ mod clock;
 mod conditions;
 mod course;
 mod cursor;
-mod family;
-mod fences;
 mod fields;
 mod frames;
 mod game;
@@ -172,11 +175,8 @@ struct Args {
     new: bool,
     named_run: bool,
     seed: u64,
-    families: usize,
     /// years to play before the window opens
     advance: usize,
-    /// give the player a works and some land at the start (for screenshots)
-    demo: bool,
     /// a new game was asked for (--new, --seed or another of a new game's options): the island's autosave is not gone on with
     fresh: bool,
     /// the new game begins at landfall, one town in a corner (`--landfall`;
@@ -193,8 +193,8 @@ struct Args {
     save: Option<String>,
     /// keep the game in the island's autosave though the start is not plain play
     keep: bool,
-    /// a sandbox: nobody plays a family, and the island is changed by hand (sandbox.rs). Asked
-    /// for with `--sandbox`; at the end of `parse` it is what opens (`sandbox_wanted`)
+    /// a live game, changed by hand (sandbox.rs): every game that is not a recorded run. Set at
+    /// the end of `parse`; `--sandbox` is still taken, and says nothing more
     sandbox: bool,
     /// the showcase island (showcase.rs): everything the game draws, with no game
     showcase: bool,
@@ -207,9 +207,6 @@ struct Args {
     /// print what the showcase grows and keeps at each of its places, and stop
     /// (showcase/report.rs)
     places: bool,
-    /// the family game was asked for (`--family`): a start with somebody at the window is
-    /// otherwise a sandbox
-    family: bool,
     /// the last year of a new game (`--to`); None: `isostate_core::save::LATEST_YEAR`
     to: Option<i64>,
     /// start with this spot clicked
@@ -275,17 +272,14 @@ Generate planet opens the map with a fresh number. Continue resumes the newest c
 save. Load game lets you choose a save. The game shows any replay warnings before play.
 
 A game is played on a region of a small planet, which the planet's number (--seed) makes.
-With no run named, the game is a sandbox: nobody plays a family, and the region is watched
-and changed by hand. With nothing else asked for, the planet's session is gone on with where
-it was left, behind a short card (Go on, or Begin again). --family plays the family game instead.
+With no run named, the region is watched and changed by hand. With nothing else asked for,
+the planet's session is gone on with where it was left, behind a short card (Go on, or Begin
+again).
 
   --start-page         open the main menu (with --size WxH, its window's size)
 
-  --family             the family game: one family among six, its orders, its cards, the
-                       ranking at the end. With nothing else asked for, the planet's saved
-                       family game is gone on with
   --new                a new game, whatever is saved (with nothing else asked for, the planet's
-                       session, or with --family its saved game, is gone on with)
+                       session is gone on with)
   --seed N             which planet (7); a new game
   --landfall           a new game begun at landfall: one town of 5,000 settlers in a corner of
                        the region, its people answering to the free land, and settlers coming
@@ -304,9 +298,9 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        planet's settings itself
   --load FILE          go on with this saved game
   --save FILE          keep the game in FILE instead of the planet's autosave
-  --keep               keep the game in the planet's autosave (a sandbox in its session) though
-                       the start is not plain play (--advance, --demo, --script); with nobody
-                       at the game it needs ISOSTATE_SAVES to name the folder
+  --keep               keep the game in the planet's session though the start is not plain
+                       play (--advance, --script); with nobody at the game it needs
+                       ISOSTATE_SAVES to name the folder
   --showcase           the showcase island: everything the game can draw set out on a
                        hand-drawn island (showcase.txt), with no game and only the seasons
   --list               print everything at the showcase and where it is, and stop
@@ -318,20 +312,16 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --town NAME          open with the camera on the town NAME names, as the game named it: the
                        first whose name is NAME, or begins with it, or has it in it, in any
                        case (\"--town sand\" finds Sandmere); --at, --dist and the rest still move it
-  --sandbox            a sandbox where the family game would open: pictures, a script and
-                       --demo play the family game unless this is given. In a sandbox a tray
-                       of tools under the clock changes the region by hand (money, people,
-                       the harvest) or runs it on a year, ten or twenty-five. A sandbox is
-                       kept in its planet's session (sandbox/island-7-families-6.json in the
-                       saved games' folder), never in the family's saved game; a plain start
-                       goes on with it, and any other start makes the game anew and sets
-                       the session before it aside (.previous.json)
-  --families N         how many great families (6; from 1 to 30)
+  --sandbox            a live game (every game that is not a recorded run is one; kept so that
+                       older commands still work). A tray of tools under the clock changes the
+                       region by hand (money, people, the harvest) or runs it on a year, ten or
+                       twenty-five. A game is kept in its planet's session (sandbox/island-7.json
+                       in the saved games' folder); a plain start goes on with it, and any other
+                       start makes the game anew and sets the session before it aside
+                       (.previous.json)
   --to YEAR            the last year a new game is played to (2050; from 1900 to 2050). Kept in
                        its save: a game gone on with is played to its own
-  --advance N          play N years before the game opens (in the family game a trial: it is
-                       kept among the trials, apart from the planet's own saved game)
-  --demo               the family builds a works and buys land in its first year (a trial too)
+  --advance N          play N years before the game opens
   --year Y             open on this year
   --size WxH           the size of the window or the pictures (1600x1000)
   --fps 30|60|screen   the most frames a second, for this run (the help card's choice is kept;
@@ -372,8 +362,8 @@ Pictures and checks with no window:
 
   --view PATH,YEAR,X,Z,YAW,PITCH,DIST[,SEASON][,WORDS]
                        a picture; give it once for each. Empty values fall back to
-                       the opening view. WORDS, in any order: a panel (family, holdings,
-                       markets, news, hand, rules, families or none), a map view as for
+                       the opening view. WORDS, in any order: a panel (markets,
+                       news, hand, rules, towns or none), a map view as for
                        --overlay, and island
                        or open:GOOD or open:GROUP (a goods group, by its name or label)
                        for what the Markets panel shows (island:months and
@@ -396,7 +386,7 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,new|planet|load|settings|credits][,family][,start:WORD][,tip:NAME][,begin][,goon]
+  --page-shot PATH[,new|planet|load|settings|credits][,start:WORD][,tip:NAME][,begin][,goon]
                        a picture of the main menu or the requested page. With begin,
                        open the chosen game and take a picture (PATH-island.png).
                        With goon, show the menu after pressing Continue without starting play.
@@ -560,9 +550,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         new: false,
         named_run: false,
         seed: 7,
-        families: 6,
         advance: 0,
-        demo: false,
         fresh: false,
         landfall: false,
         switches: isostate_core::save::Switches::default(),
@@ -576,7 +564,6 @@ fn parse(v: &[String]) -> Result<Args, String> {
         town: None,
         list: false,
         places: false,
-        family: false,
         to: None,
         pick: None,
         ground_debug: false,
@@ -686,22 +673,14 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
             "--places" => { a.places = true; a.showcase = true; }
-            "--family" => a.family = true,
-            "--families" => {
-                a.families = number(opt, &next(i)?)?;
-                // refused here, before an island is made for a number no game can have
-                isostate_core::save::families_allowed(a.families).map_err(|why| format!("{opt}: {why}; give a number in that range"))?;
-                i += 1;
-            }
             "--advance" => { a.advance = number(opt, &next(i)?)?; i += 1; }
             "--to" => {
                 let to = number(opt, &next(i)?)?;
-                // refused here, before an island is made, as --families is (a new game is under the game's rules)
+                // refused here, before an island is made (a new game is under the game's rules)
                 isostate_core::save::last_year_allowed(isostate_core::params::Rules::Game, to).map_err(|why| format!("{opt}: {why}; give a year in that range"))?;
                 a.to = Some(to);
                 i += 1;
             }
-            "--demo" => a.demo = true,
             "--pick" => { a.pick = Some(pair(opt, &next(i)?, ',')?); i += 1; }
             "--ground-debug" => a.ground_debug = true,
             "--class-map" => a.class_map = true,
@@ -775,7 +754,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
                 // view would otherwise be taken of the plain map
                 let known = |s: &str| s.starts_with("card:") || overlay::is_word(s) || ui::markets_word(s) || ui::Tab::parse(s).is_some() || s.eq_ignore_ascii_case("none");
                 if let Some(w) = words.iter().find(|s| !known(s)) {
-                    return Err(format!("{opt}: {w} is not a word a view takes: use a panel (family, holdings, markets, news, hand, rules, families or none), a map view as for --overlay, or island or open:GOOD for the Markets panel"));
+                    return Err(format!("{opt}: {w} is not a word a view takes: use a panel (markets, news, hand, rules, towns or none), a map view as for --overlay, or island or open:GOOD for the Markets panel"));
                 }
                 a.views.push(ShotSpec {
                     path: p.first().cloned().unwrap_or_else(|| "shot.png".into()),
@@ -801,14 +780,8 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if !a.named_run || a.load.is_some() {
         a.new = true;
     }
-    if a.family && a.sandbox {
-        return Err("--family plays the family game and --sandbox opens a game nobody plays a family in: give one of them, not both".into());
-    }
     if a.sandbox && !a.new {
         eprintln!("--sandbox changes a game by hand, and {} is a recorded history with no simulation behind it: it is opened as it was recorded", a.run);
-    }
-    if a.family && !a.new {
-        eprintln!("--family plays a game, and {} is a recorded history with no simulation behind it: it is opened as it was recorded", a.run);
     }
     if let (true, Some(file)) = (a.landfall, &a.load) {
         return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game is played again from the start it says without being told, so leave --landfall out to go on with {file}"));
@@ -818,7 +791,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
     }
     // the island's settings are tried on the start asked for now, before an island is made for a range no game can have
     if !a.island.plain() {
-        let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed, a.families);
+        let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed, 0);
         if a.landfall {
             isostate_core::landfall::landfall(&mut p);
         }
@@ -866,43 +839,22 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if a.to.is_some() && a.shots.is_none() && (a.load.is_some() || !a.new) {
         eprintln!("--to is for a new game: {} keeps the last year it has", a.load.as_deref().unwrap_or(&a.run));
     }
-    // what was asked for is settled: from here `a.sandbox` is what opens
-    a.sandbox = sandbox_wanted(&a);
+    // what was asked for is settled: from here `a.sandbox` says a live game opens (a
+    // recorded run is not changed by hand; the family game went with 0.6.0)
+    a.sandbox = a.new;
     Ok(a)
 }
 
-/// Which kind of game opens (docs/designs/sandbox.md, section 6.4). A live
-/// game with somebody at the window is a sandbox unless `--family` asks for
-/// the family game. One that nobody is at (it takes pictures, describes a
-/// spot, writes a class map or plays a script) and one that plays the demo's
-/// orders, which are the family's, are the family game unless `--sandbox`
-/// asks for a sandbox: the standard pictures and the scripted checks stand as
-/// they were. A recorded run is neither.
-fn sandbox_wanted(a: &Args) -> bool {
-    if !a.new {
-        return false;
-    }
-    if a.sandbox || a.family {
-        return a.sandbox;
-    }
-    let nobody_at_it = a.shots.is_some() || a.shot.is_some() || !a.views.is_empty() || a.describe.is_some() || a.probe.is_some() || a.class_map || a.script.is_some();
-    !nobody_at_it && !a.demo
-}
-
 /// The game the command line asks for, as `live::start` is to begin it or go
-/// on with it. Whether a sandbox opens is `a.sandbox`, settled in `parse`; the
-/// Opening then says the rest (`plain`, `keeping`): a plain start goes on with
-/// the island's sandbox session (`saves::session`), any other sandbox start
-/// makes the island anew and keeps it there, and `--family` alone goes on with
-/// the island's autosave.
+/// on with it. The Opening says the rest (`plain`, `keeping`): a plain start
+/// goes on with the planet's session (`saves::session`), and any other start
+/// makes the region anew and keeps it there.
 fn opening(a: &Args) -> live::Opening {
     // the standard shots are pictures too
     let pictures = !a.views.is_empty() || a.shot.is_some() || a.describe.is_some() || a.class_map || a.shots.is_some();
     live::Opening {
         seed: a.seed,
-        families: a.families,
         advance: a.advance,
-        demo: a.demo,
         load: a.load.clone(),
         save: a.save.clone(),
         fresh: a.fresh,
@@ -916,7 +868,6 @@ fn opening(a: &Args) -> live::Opening {
         landfall: a.landfall,
         switches: a.switches,
         island: a.island.clone(),
-        sandbox: a.sandbox,
         // every new game runs to 2050 unless --to says otherwise (and --shots plays to 1900)
         to: Some(a.to.unwrap_or(isostate_core::save::LATEST_YEAR)),
     }
@@ -1205,9 +1156,6 @@ const TERMINUS_WAIT: f32 = 2.0;
 struct InspectText;
 #[derive(Component)]
 struct InspectTitle;
-/// Where the game puts the orders the player can give about the picked thing.
-#[derive(Component)]
-struct InspectActions;
 
 /// What the player clicked on last.
 #[derive(Resource, Default)]
@@ -1248,6 +1196,7 @@ static FREDOKA: &[u8] = include_bytes!("../assets/fonts/Fredoka.ttf");
 
 fn main() {
     let t_start = std::time::Instant::now();
+    console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
     if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
         isostate_core::globeland::set_cache_dir(saves::folder().join("planets"));
@@ -1367,7 +1316,7 @@ fn main() {
     }
     let t0 = std::time::Instant::now();
     let mut showing = None;
-    let (r, live, families) = if args.showcase {
+    let (r, live) = if args.showcase {
         let (map, from) = showcase::map();
         let fair = showcase::fair::plan(&map, &look.palette);
         eprintln!("the showcase island, from {from}: {} sheets in {} districts", fair.blocks.len(), fair.districts.len());
@@ -1382,16 +1331,16 @@ fn main() {
             show.season = season.rem_euclid(1.0);
         }
         showing = Some(show);
-        (r, None, None)
+        (r, None)
     } else if args.new {
         let opening = opening(&args);
-        // a check may write an autosave, but never among the player's own saved games
+        // a check may write a session, but never among the player's own saved games
         if let Some(why) = opening.keep_refused(std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty())) {
             eprintln!("the game could not start: {why}");
             std::process::exit(1);
         }
         match live::start(&opening) {
-            Ok((r, l, f)) => (r, Some(l), Some(f)),
+            Ok((r, l)) => (r, Some(l)),
             Err(e) => {
                 eprintln!("the game could not start: {e}");
                 std::process::exit(1);
@@ -1402,7 +1351,7 @@ fn main() {
             eprintln!("--save is for a game: {} is a recorded run, and nothing is saved", args.run);
         }
         match replay::load(&args.run) {
-            Ok(r) => (r, None, None),
+            Ok(r) => (r, None),
             Err(e) => {
                 eprintln!("{e}");
                 // how to make a run is the answer to a file that is not there, not to one that is damaged
@@ -1457,25 +1406,6 @@ fn main() {
         let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} ({}; {})", s.name, s.pace, clock::length_words(clock::crossing(left, s.rate)))).collect();
         eprintln!("the clock's speeds, with how long the {} to {} would take: {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
     }
-    if let Some(me) = families.as_ref().and_then(|f| f.player()) {
-        let at = r.header.towns.get(me.seat).map(|t| cen[t.node]).unwrap_or((0.0, 0.0));
-        // (a sandbox's family 0 is nobody's: no family is played there, and the others are listed alone)
-        if args.sandbox {
-            eprintln!("a sandbox: nobody plays a family; the families are");
-            eprintln!("  the {} family of {} ({:.1},{:.1})", me.name, me.seat_name, at.0, at.1);
-        } else {
-            eprintln!("you are the {} family of {} ({:.1},{:.1}), with {} in hand", me.name, me.seat_name, at.0, at.1, ui::money(me.cash));
-        }
-        for fr in families.as_ref().map(|f| f.families.as_slice()).unwrap_or(&[]) {
-            if fr.rep.index != me.rep.index {
-                let at = r.header.towns.get(fr.seat).map(|t| cen[t.node]).unwrap_or((0.0, 0.0));
-                eprintln!("  the {} family of {} ({:.1},{:.1})", fr.name, fr.seat_name, at.0, at.1);
-            }
-        }
-        for firm in me.rep.firms.iter().filter_map(|&f| r.header.firms.get(f)).filter(|_| !args.sandbox) {
-            eprintln!("  {} at {},{}", firm.name, firm.cell % r.w, firm.cell / r.w);
-        }
-    }
     // a recorded run's map views, now its goods are known (a game's were checked before its island
     // was made, and are checked again against the goods it has)
     refuse_map_views(&args, |w| overlay::complaint(w, &r));
@@ -1488,7 +1418,7 @@ fn main() {
         // print what a click at this spot would show, then stop
         match pick::choose(&r, &g, &slots, &cen, &pick::near_of(&r, &slots, k0), x, z, k0) {
             Some(p) => {
-                println!("{}", describe(&r, &cen, p, k0, families.as_ref().map_or(&[][..], |f| f.method_group.as_slice())));
+                println!("{}", describe(&r, &cen, p, k0));
                 // with --overlay, what that overlay says of the spot, as the inspector would
                 if let Some(overlay::Choice { kind: Some(kind), which, .. }) = args.overlay.as_deref().and_then(|w| overlay::parse(w, &r)) {
                     if let Some(line) = overlay::said(&r, k0, pick_cell(&r, p), kind, which.unwrap_or(0), None) {
@@ -1516,8 +1446,8 @@ fn main() {
             z1 = z1.max(z + 1.0);
         }
     }
-    // a game opens over the family's home town; a replay over the whole island
-    let home = families.as_ref().and_then(|f| f.player()).and_then(|p| r.header.towns.get(p.seat)).map(|t| cen[t.node]);
+    // a game opens over its first town
+    let home = live.as_ref().and_then(|_| r.header.towns.first()).map(|t| cen[t.node]);
     let island = (((x0 + x1) * 0.5, (z0 + z1) * 0.5 + 4.0), (x1 - x0).max((z1 - z0) * 1.5) * 1.05);
     // the showcase opens over the fair's first districts
     let fair_view = showing.as_ref().and_then(|s| s.fair.districts.first()).map(|d| ((d.lo.x + d.hi.x) * 0.5 + 3.0, d.hi.y + 1.0));
@@ -1599,7 +1529,8 @@ fn main() {
             eprintln!("cannot make {dir}: {e}");
             std::process::exit(1);
         }
-        let seat = families.as_ref().and_then(|f| f.player()).map(|p| p.seat);
+        // (a game's pictures near its first town)
+        let seat = live.as_ref().and_then(|_| (!r.header.towns.is_empty()).then_some(0));
         let standard = if args.land_shots {
             shots::land_views(&r, &g, &cen, seat, shots::island_view(&r, args.size), dir)
         } else {
@@ -1614,7 +1545,7 @@ fn main() {
             if !args.island.plain() {
                 switches += &format!(", {}", args.island.words());
             }
-            format!("Planet {} with {}{}{switches}, {} by {} pixels",args.seed, families_words(args.families), if args.landfall { ", from landfall" } else { "" }, args.size.0, args.size.1)
+            format!("Planet {}{}{switches}, {} by {} pixels", args.seed, if args.landfall { ", from landfall" } else { "" }, args.size.0, args.size.1)
         } else {
             format!("{}, {} by {} pixels", args.run, args.size.0, args.size.1)
         };
@@ -1631,7 +1562,7 @@ fn main() {
     let headless = !views.is_empty() || args.script.is_some();
     app.insert_resource(game::Attended(!headless));
     // what a note typed at the window says of the game (note.rs)
-    let about = note_about(&args, &r, families.as_ref(), live.is_some(), headless, showing.as_ref().map(|s| s.from.as_str()));
+    let about = note_about(&args, &r, live.is_some(), headless, showing.as_ref().map(|s| s.from.as_str()));
     // a game opens in the season of its date; pictures, a recorded run, and a game opened where
     // the bar shows a year and no month (on a year gone by, or with its last year played) in high summer
     let dated0 = live.is_some() && views.is_empty() && k0 == latest && r.filled < r.ny;
@@ -1721,8 +1652,7 @@ fn main() {
         .add_plugins(whats_new::plugin)
         .add_plugins(start_page::game_plugin)
         .insert_resource(about)
-        .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain())
-        .add_systems(Update, icons::fit_crests);
+        .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain());
     year_systems(&mut app);
     // the seasons' clock is read by the ground, the trees, the sun and the date alike
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));
@@ -1736,13 +1666,10 @@ fn main() {
     app.add_systems(Update, back::taken_back.after(game::pump).before(rebuild_year).before(game::ask_site).run_if(resource_exists::<live::Live>));
     if let Some(l) = live {
         app.insert_resource(l);
-        // a game changed by hand: the tray of tools, and the family game's cards kept away
+        // a game changed by hand: the tray of tools
         if args.sandbox {
             app.insert_resource(sandbox::Sandbox::default());
         }
-    }
-    if let Some(f) = families {
-        app.insert_resource(f);
     }
     if let Some(show) = showing {
         app.insert_resource(show);
@@ -1794,7 +1721,7 @@ fn main() {
 /// where notes go (note.rs). A run nobody is at keeps a note only where
 /// `ISOSTATE_SAVES` names the folder, as `--keep` does, so a check never
 /// writes among the notes of whoever plays.
-fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, live: bool, headless: bool, showcase: Option<&str>) -> note::About {
+fn note_about(args: &Args, r: &Replay, live: bool, headless: bool, showcase: Option<&str>) -> note::About {
     let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
     let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
     // the showcase is made as a recorded run of island 1, and a note there said so (Lexi's notes
@@ -1815,21 +1742,18 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
         let rules = match rules {
             isostate_core::params::Rules::Game => "the game's rules",
         };
-        let n = families.map_or(args.families, |f| f.families.len());
         let kept = match opening(args).keeping() {
             live::Keeping::Named(p) => format!("kept in {}", p.display()),
-            live::Keeping::Autosave => format!("kept in {}", saves::autosave(r.header.meta.seed, n).display()),
-            live::Keeping::Trial(_) => format!("kept in {}", saves::trial(r.header.meta.seed, n).display()),
-            live::Keeping::Session => format!("kept in {}", saves::session(r.header.meta.seed, n).display()),
+            live::Keeping::Session => format!("kept in {}", saves::session(r.header.meta.seed).display()),
             live::Keeping::Nowhere => "not kept, since nobody is at it (a script or pictures)".to_string(),
         };
-        (format!("Planet {} with {}, under {rules}, {land}", r.header.meta.seed, families_words(n)), kept)
+        (format!("Planet {}, under {rules}, {land}", r.header.meta.seed), kept)
     } else {
         (format!("Planet {} as recorded, {land}", r.header.meta.seed), format!("read from {}", args.run))
     };
-    let begun = live.then(|| begun(args, r.header.meta.seed, families.map_or(args.families, |f| f.families.len()))).flatten();
+    let begun = live.then(|| begun(args, r.header.meta.seed)).flatten();
     let settings = begun.as_ref().map_or_else(|| if live { "not found: the saved game could not be read".to_string() } else { "as recorded".to_string() }, Begun::words);
-    let anew = begun.map(|b| (b.command(!args.sandbox), r.y0));
+    let anew = begun.map(|b| (b.command(), r.y0));
     note::About { island, settings, anew, kept_in, folder }
 }
 
@@ -1845,14 +1769,12 @@ fn town_named(towns: &[replay::Town], words: &str) -> Option<usize> {
     names.iter().position(|n| *n == w).or_else(|| names.iter().position(|n| n.starts_with(&w))).or_else(|| names.iter().position(|n| n.contains(&w)))
 }
 
-/// What a game was begun from, enough to begin it again: the island, its families, its
-/// start, the switches and settings it was made with, and its last year. Read from the saved game
+/// What a game was begun from, enough to begin it again: the island, its start, the switches and settings it was made with, and its last year. Read from the saved game
 /// it goes on with, or from the command line of a new one (Lexi, 2 December 2026: a note says
 /// these, so that the island it is about can be made again without the saved game).
 #[derive(Clone, Debug, PartialEq)]
 struct Begun {
     seed: u64,
-    families: usize,
     landfall: bool,
     switches: isostate_core::save::Switches,
     island: isostate_core::island::Island,
@@ -1861,15 +1783,13 @@ struct Begun {
 
 /// The game's beginning, from its command line or the saved game it goes on with; None where that
 /// cannot be read.
-fn begun(args: &Args, seed: u64, families: usize) -> Option<Begun> {
+fn begun(args: &Args, seed: u64) -> Option<Begun> {
     if args.new {
-        return Some(Begun { seed: args.seed, families: args.families, landfall: args.landfall, switches: args.switches, island: args.island.clone(), to: args.to });
+        return Some(Begun { seed: args.seed, landfall: args.landfall, switches: args.switches, island: args.island.clone(), to: args.to });
     }
     let path = match opening(args).keeping() {
         live::Keeping::Named(p) => p,
-        live::Keeping::Autosave => saves::autosave(seed, families),
-        live::Keeping::Trial(_) => saves::trial(seed, families),
-        live::Keeping::Session => saves::session(seed, families),
+        live::Keeping::Session => saves::session(seed),
         live::Keeping::Nowhere => return None,
     };
     let s = isostate_core::save::Save::from_text(&std::fs::read_to_string(path).ok()?).ok()?;
@@ -1880,7 +1800,7 @@ impl Begun {
     fn from_save(s: &isostate_core::save::Save) -> Begun {
         // (a save that does not say its last year is a game to 1900)
         let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea, experimental: s.experimental };
-        Begun { seed: s.seed, families: s.families, landfall: s.landfall, switches, island: s.island.clone(), to: Some(s.to.unwrap_or(1900)) }
+        Begun { seed: s.seed, landfall: s.landfall, switches, island: s.island.clone(), to: Some(s.to.unwrap_or(1900)) }
     }
 
     /// In words: "from landfall, rain=600,lakes=0, played to 1950".
@@ -1894,9 +1814,9 @@ impl Begun {
         w.join(", ")
     }
 
-    /// The command line that begins the same game anew, a family game or a sandbox.
-    fn command(&self, family: bool) -> String {
-        let mut c = format!("--new {} --seed {} --families {}", if family { "--family" } else { "--sandbox" }, self.seed, self.families);
+    /// The command line that begins the same game anew.
+    fn command(&self) -> String {
+        let mut c = format!("--new --seed {}", self.seed);
         if self.landfall {
             c.push_str(" --landfall");
         }
@@ -2497,7 +2417,7 @@ fn season_clock(time: Res<Time>, tl: Res<Timeline>, data: Res<Data>, live: Optio
     // a card that waits for the player stops the clock, which would ease the season onto the
     // date (at a year's turn, midwinter): it holds the season where it stands instead, until the
     // clock is played or moved (Lexi 88: "the pop-ups of choices resets the visual seasons")
-    let card = game.as_ref().is_some_and(|g| g.open.is_some());
+    let card = game.as_ref().is_some_and(|g| g.modal());
     if card && held.is_none() {
         *held = Some(tl.t);
     }
@@ -3149,7 +3069,6 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                     p.spawn((text(f, "", 14.0, MUTED), InspectText));
                     // a firm's card, as terms and numbers (firm_card.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), ..default() }, firm_card::FirmCard));
-                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), ..default() }, InspectActions));
                     // in a sandbox, what the simulation knows of the thing (inspector.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, inspector::InspectorBlock));
 
@@ -3192,10 +3111,6 @@ fn town_label(commands: &mut Commands, f: &Handle<Font>, t: usize, name: &str) {
         });
 }
 
-/// "1 family", "6 families": what the terminal and the sheet of pictures say of a game.
-fn families_words(n: usize) -> String {
-    if n == 1 { "1 family".to_string() } else { format!("{n} families") }
-}
 
 /// A number of people: whole, with a comma for the thousands, in millions from a million up.
 fn fmt_pop(p: f32) -> String {
@@ -3914,68 +3829,15 @@ fn pick_cell(r: &Replay, what: Pick) -> usize {
     }
 }
 
-/// How many sites a works' founders priced before they built: "The best of 14 sites priced", or the one.
-fn best_of(sites: i64) -> String {
-    if sites == 1 { "The one site priced".to_string() } else { format!("The best of {sites} sites priced") }
-}
-
 const DISP_NAMES: [&str; 12] = ["sea", "farmland", "pasture", "woodland", "heath", "quarry", "clay pit", "iron mine", "colliery", "works", "town", "derelict ground"];
 
-/// What a click on a works, a town, a pit or open country shows. `trades` is
-/// the family trade of every method, where the game at hand says (a played
-/// game's `FamilyView::method_group`; empty for a recorded run).
-fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize, trades: &[Option<isostate_core::families::Group>]) -> String {
+/// What a click on a town, a pit or open country shows: its first line the
+/// title, the rest the body. A works has a card of its own (firm_card.rs),
+/// and here only its name.
+fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize) -> String {
     let year = r.y0 + k as i32;
     match what {
-        Pick::Firm(f) => {
-            let firm = &r.header.firms[f];
-            let m = &r.header.methods[firm.method];
-            let good = r.header.goods.get(m.out).map(|g| g.label.to_lowercase()).unwrap_or_default();
-            let kk = replay::firm_k(r, f, k);
-            let size = kk / m.k0.max(1e-6);
-            let since = if firm.born < r.y0 { format!("working before {}", r.y0) } else { format!("since {}", firm.born) };
-            // the family trade it belongs to, which its name does not always say (a brewery is the estates')
-            let trade = trades.get(firm.method).copied().flatten().map_or(String::new(), |g| format!(" ({})", family::trade(g)));
-            let mut s = format!("{}\n{}{}, {}\nMakes up to {:.0} {} a month, {:.1} times a standard works.", firm.name, m.label, trade, since, kk, good, size);
-            if let Some(rs) = &firm.reason {
-                let num = |key: &str| rs.get(key).and_then(|v| v.as_f64()).unwrap_or(f64::NAN);
-                let town = rs.get("town").and_then(|v| v.as_i64()).and_then(|t| r.header.towns.get(t as usize)).map(|t| t.name.clone()).unwrap_or_else(|| "a nearby town".into());
-                let kind = rs.get("kind").and_then(|v| v.as_str()).unwrap_or("new");
-                let lead = match kind {
-                    "old" => format!("Already at work in {}; built new, it would return about {:.0}% a year.", r.y0, num("roi") * 100.0),
-                    "expansion" => format!("A second site, opened in {} when the first ran out of room; about {:.0}% a year expected.", num("year") as i64, num("roi") * 100.0),
-                    _ => format!("Built in {} with money from {}. {}: about {:.0}% a year on the capital.", num("year") as i64, town, best_of(num("n_cand") as i64), num("roi") * 100.0),
-                };
-                s.push_str(&format!("\n\nWhy here?  {}\nPer unit of {}: sells at {:.2}", lead, good, num("pout")));
-                if let Some(ins) = rs.get("inputs").and_then(|v| v.as_array()) {
-                    for q in ins {
-                        let g = q.get(0).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-                        let a = q.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0);
-                        let p = q.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0);
-                        let label = r.header.goods.get(g).map(|g| g.label.to_lowercase()).unwrap_or_default();
-                        s.push_str(&format!(", {:.2} {} at {:.2}", a, label, p));
-                    }
-                }
-                // the fuel its kilns, furnaces and coppers burn, which for a lime kiln, a pottery or
-                // a glass cone is the largest of its costs: without it the sums do not come to what is left
-                if let Some(h) = rs.get("heat").and_then(|v| v.as_array()) {
-                    let (a, p) = (h.first().and_then(|v| v.as_f64()).unwrap_or(0.0), h.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0));
-                    if a > 0.0 {
-                        s.push_str(&format!(", {:.2} of heat at {:.2}", a, p));
-                    }
-                }
-                if let Some(l) = rs.get("labor").and_then(|v| v.as_array()) {
-                    let (a, w) = (l.first().and_then(|v| v.as_f64()).unwrap_or(0.0), l.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0));
-                    if a > 0.0 {
-                        s.push_str(&format!(", {:.2} months of work at {:.2}", a, w));
-                    }
-                }
-                s.push_str(&format!(", leaving {:.2}.", num("margin")));
-                let displaced = rs.get("displaced").and_then(|v| v.as_str()).unwrap_or("the land");
-                s.push_str(&format!("\nBid {:.2} a month for the ground, outbidding {}.", num("rent"), displaced));
-            }
-            s
-        }
+        Pick::Firm(f) => r.header.firms[f].name.clone(),
         Pick::Town(t) => {
             let town = &r.header.towns[t];
             let i = k * r.n_towns + t;
@@ -4003,7 +3865,6 @@ fn inspect_panel(
     data: Res<Data>,
     ov: Res<overlay::MapOverlay>,
     months: Res<live::Months>,
-    fam: Option<Res<family::FamilyView>>,
     mut panel: Query<&mut Visibility, With<InspectPanel>>,
     mut txt: Query<(&mut Text, &mut Node), (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
@@ -4037,7 +3898,7 @@ fn inspect_panel(
         return;
     }
     if let Some(w) = picked.what {
-        let mut s = describe(&data.r, &data.cen, w, k, fam.as_ref().map_or(&[][..], |f| f.method_group.as_slice()));
+        let mut s = describe(&data.r, &data.cen, w, k);
         // with a map overlay on, what it says of the cell the thing stands on
         if let Some(line) = ov.said(&data.r, &months, k, pick_cell(&data.r, w)) {
             s.push_str("\n\n");
@@ -4514,11 +4375,6 @@ mod tests {
         assert_eq!(fmt_pop(f32::NAN), "0");
     }
 
-    #[test]
-    fn one_family_is_not_families() {
-        assert_eq!((families_words(1), families_words(6), families_words(30)), ("1 family".to_string(), "6 families".to_string(), "30 families".to_string()));
-    }
-
     fn news(year: f32, weight: f32, title: &str) -> replay::Event {
         replay::Event { year, kind: "family".into(), weight, title: title.into(), text: String::new(), cell: None, family: None, kept: None, seq: 0 }
     }
@@ -4575,7 +4431,7 @@ mod tests {
     fn every_option_is_still_read() {
         let a = args(
             "runs/x/run.bin --year 1846 --shot out.png --size 800x600 --at 31.5,29.5 --look looks/dusk.toml --yaw 25 --pitch 38 --dist 10 --frames 12 --wait 3 \
-             --no-tilt --seed 11 --families 4 --advance 20 --demo --pick 3,4.5 --ground-debug --class-map --season 0.25 --describe 7,8 \
+             --no-tilt --seed 11 --advance 20 --pick 3,4.5 --ground-debug --class-map --season 0.25 --describe 7,8 \
              --view a.png,1900,77.5,47.5,25,38,10,0.75,markets --view b.png,,,,,,,none --view c.png --script print              --lab works-kinds --out out/lab --tilt --loupe 3 --turn 45",
         )
         .unwrap();
@@ -4584,7 +4440,7 @@ mod tests {
         assert_eq!((a.at, a.look_file.as_deref(), a.yaw, a.pitch, a.dist), (Some((31.5, 29.5)), Some("looks/dusk.toml"), 25.0, 38.0, Some(10.0)));
         assert_eq!((a.frames, a.wait, a.tilt), (12, Some(3.0), false));
         assert_eq!((a.lab.as_deref(), a.out.as_deref(), a.lab_tilt, a.loupe, a.lab_turn), (Some("works-kinds"), Some("out/lab"), true, 3, Some(45.0)));
-        assert_eq!((a.seed, a.families, a.advance, a.demo), (11, 4, 20, true));
+        assert_eq!((a.seed, a.advance), (11, 20));
         assert_eq!((a.pick, a.describe), (Some((3.0, 4.5)), Some((7.0, 8.0))));
         assert_eq!((a.ground_debug, a.class_map, a.season, a.script.as_deref()), (true, true, Some(0.25), Some("print")));
         assert_eq!(a.views.len(), 3);
@@ -4617,7 +4473,7 @@ mod tests {
     fn no_run_named_means_a_new_game() {
         let a = args("").unwrap();
         assert!(a.new && !a.named_run);
-        assert_eq!((a.seed, a.families, a.advance, a.size, a.pitch, a.frames, a.wait, a.tilt), (7, 6, 0, (1600, 1000), shots::PLAY_PITCH, 40, None, true));
+        assert_eq!((a.seed, a.advance, a.size, a.pitch, a.frames, a.wait, a.tilt), (7, 0, (1600, 1000), shots::PLAY_PITCH, 40, None, true));
         assert!(args("--new --seed 3").unwrap().new);
         // a run and --new together: a new game, as before
         assert!(args("runs/x/run.bin --new").unwrap().new);
@@ -4660,57 +4516,48 @@ mod tests {
     }
 
     #[test]
-    fn a_plain_start_is_a_sandbox_and_the_family_game_is_asked_for() {
+    fn a_plain_start_goes_on_with_the_session_and_every_game_is_one_kind() {
         use live::Keeping;
-        // what opens, whether it is a plain start (which goes on with the island's session or autosave), and where it is kept
+        // what opens, whether it is a plain start (which goes on with the planet's session), and where it is kept
         let opens = |line: &str| {
             let a = args(line).unwrap();
             let o = opening(&a);
             (a.new, a.sandbox, o.plain(), o.keeping())
         };
-        // nobody asked for anything: a sandbox, gone on with from the island's session and kept there
+        // nobody asked for anything: a game, gone on with from the planet's session and kept there
         assert_eq!(opens(""), (true, true, true, Keeping::Session));
-        // any other sandbox start makes the island anew, and keeps it in the session all the same
+        // any other start makes the island anew, and keeps it in the session all the same
         for line in ["--seed 7", "--advance 40", "--new", "--sandbox --new"] {
             assert_eq!(opens(line), (true, true, false, Keeping::Session), "{line}");
         }
-        // the family game: a plain start, going on with the island's autosave as a plain start did before
-        assert_eq!(opens("--family"), (true, false, true, Keeping::Autosave));
-        // nobody at it: the family game unless a sandbox is asked for, and kept nowhere either way
-        // (a script goes on with an autosave where ISOSTATE_SAVES names a folder, which other tests in this
+        // nobody at it: kept nowhere
+        // (a script goes on with a session where ISOSTATE_SAVES names a folder, which other tests in this
         // program set, so whether it is a plain start is not asked here)
         let script = |line: &str| {
             let (new, sandbox, _, kept) = opens(line);
             (new, sandbox, kept)
         };
-        assert_eq!(script("--script print"), (true, false, Keeping::Nowhere));
-        assert_eq!(script("--script print --sandbox"), (true, true, Keeping::Nowhere));
+        assert_eq!(script("--script print"), (true, true, Keeping::Nowhere));
         // unless --keep asks for the session (refused where ISOSTATE_SAVES names no folder: `keep_refused`)
-        assert_eq!(script("--script print --sandbox --keep"), (true, true, Keeping::Session));
-        assert_eq!(script("--script print --keep"), (true, false, Keeping::Autosave));
-        assert!(!opens("--script print --sandbox --advance 40").2, "years played first are never a plain start");
+        assert_eq!(script("--script print --keep"), (true, true, Keeping::Session));
+        assert!(!opens("--script print --advance 40").2, "years played first are never a plain start");
         for line in ["--shots out/shots", "--land-shots out/land", "--shot a.png", "--view a.png,1800", "--describe 30,30", "--class-map --view a.png"] {
-            assert_eq!(opens(line), (true, false, false, Keeping::Nowhere), "{line}");
+            assert_eq!(opens(line), (true, true, false, Keeping::Nowhere), "{line}");
         }
-        assert_eq!(opens("--describe 30,30 --sandbox"), (true, true, false, Keeping::Nowhere));
-        // the demo is the family's orders
-        assert_eq!(opens("--demo"), (true, false, false, Keeping::Trial("--demo")));
-        assert_eq!(opens("--demo --sandbox"), (true, true, false, Keeping::Session));
-        // a saved game opens in whichever kind of game was asked for, and is kept as that kind is
+        // a saved game is gone on with and kept in the session
         assert_eq!(opens("--load mine.json"), (true, true, false, Keeping::Session));
-        assert_eq!(opens("--load mine.json --family"), (true, false, false, Keeping::Autosave));
-        // years played first: a sandbox still, as --advance asks nothing of who plays; the family game's is a trial
-        assert_eq!(opens("--family --advance 40"), (true, false, false, Keeping::Trial("--advance")));
-        // a place that was named is the place, either way
+        // a place that was named is the place
         assert_eq!(opens("--save s.json"), (true, true, false, Keeping::Named("s.json".into())));
-        // both at once is refused in a sentence
-        assert_eq!(args("--family --sandbox").err().unwrap(), "--family plays the family game and --sandbox opens a game nobody plays a family in: give one of them, not both");
-        // a recorded run is neither
+        // the family game's options went with it
+        for gone in ["--family", "--families 6", "--demo"] {
+            assert!(args(gone).err().unwrap().ends_with("is not an option"), "{gone}");
+        }
+        // a recorded run is no game
         let a = args("RUN.bin").unwrap();
-        assert!(!a.new && !a.sandbox && !a.family);
+        assert!(!a.new && !a.sandbox);
         assert!(!args("RUN.bin --sandbox").unwrap().sandbox);
-        // and a new game runs to 2050 whichever it is
-        assert_eq!((opening(&args("").unwrap()).to, opening(&args("--family").unwrap()).to), (Some(2050), Some(2050)));
+        // and a new game runs to 2050
+        assert_eq!(opening(&args("").unwrap()).to, Some(2050));
     }
 
     #[test]
@@ -4776,12 +4623,7 @@ mod tests {
         assert_eq!(args("--shot ./--new.png").unwrap().shot.as_deref(), Some("./--new.png"));
         assert_eq!(args("--load ./--odd.json").unwrap().load.as_deref(), Some("./--odd.json"));
         assert_eq!(args("--load -odd.json").unwrap().load.as_deref(), Some("-odd.json"));
-        // a number of families no game can have is refused with the options, before an island is made
-        assert_eq!(args("--families 0").err().unwrap(), "--families: a game has from 1 to 30 families, not 0; give a number in that range");
-        assert_eq!(args("--families 31").err().unwrap(), "--families: a game has from 1 to 30 families, not 31; give a number in that range");
-        assert_eq!(args("--families 4000000000").err().unwrap(), "--families: a game has from 1 to 30 families, not 4000000000; give a number in that range");
-        assert_eq!((args("--families 1").unwrap().families, args("--families 30").unwrap().families), (1, 30));
-        // and so is a last year no game can be played to; with none asked for, a new game runs to 2050
+        // a last year no game can be played to is refused with the options, before an island is made; with none asked for, a new game runs to 2050
         // (the default is the Opening's), and the standard pictures always play a game to 1900
         assert_eq!(args("--to 2051").err().unwrap(), "--to: a game is played to a year from 1900 to 2050, not 2051; give a year in that range");
         assert_eq!(args("--to 1899").err().unwrap(), "--to: a game is played to a year from 1900 to 2050, not 1899; give a year in that range");
@@ -4799,17 +4641,17 @@ mod tests {
         // refused: "rents" was once read as no panel, and the picture taken of the plain map
         assert_eq!(
             args("--view a.png,1850,,,,,,rents").err().unwrap(),
-            "--view: rents is not a word a view takes: use a panel (family, holdings, markets, news, hand, rules, families or none), a map view as for --overlay, or island or open:GOOD for the Markets panel"
+            "--view: rents is not a word a view takes: use a panel (markets, news, hand, rules, towns or none), a map view as for --overlay, or island or open:GOOD for the Markets panel"
         );
         assert!(args("--view a.png,1850,,,,,,wages,famly").err().unwrap().starts_with("--view: famly is not a word a view takes"));
         assert!(args("--view a.png,1850,,,,,,open:months").err().unwrap().starts_with("--view: open:months is not a word a view takes"));
-        for words in ["none", "None", "Family,price:coal", "news,island:months", "open:Coal:months", "holdings,plain,0.5"] {
+        for words in ["none", "None", "Markets,price:coal", "news,island:months", "open:Coal:months", "towns,plain,0.5"] {
             assert!(args(&format!("--view a.png,1850,,,,,,{words}")).is_ok(), "{words}");
         }
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--to", "--advance", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4892,18 +4734,18 @@ mod tests {
     /// command line as given, and read back from it the same.
     #[test]
     fn a_game_begun_says_how_and_begins_again_the_same() {
-        let a = args("--new --family --seed 39 --families 4 --landfall --island rain=1.5,woods=0.5 --to 1950").unwrap();
-        let b = begun(&a, 39, 4).unwrap();
+        let a = args("--new --seed 39 --landfall --island rain=1.5,woods=0.5 --to 1950").unwrap();
+        let b = begun(&a, 39).unwrap();
         assert_eq!(b.words(), "from landfall, rain=1.5,woods=0.5, played to 1950");
-        let again = b.command(true);
-        assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --island "), "{again}");
+        let again = b.command();
+        assert!(again.starts_with("--new --seed 39 --landfall --island "), "{again}");
         // the command read as a command line begins the same game
         let a2 = args(&again).unwrap();
-        assert_eq!(begun(&a2, 39, 4), Some(b));
-        // an island as it comes says so, and a sandbox is begun as one
-        let plain = begun(&args("--new --seed 7").unwrap(), 7, 6).unwrap();
+        assert_eq!(begun(&a2, 39), Some(b));
+        // an island as it comes says so
+        let plain = begun(&args("--new --seed 7").unwrap(), 7).unwrap();
         assert_eq!(plain.words(), "settled, the land as it comes");
-        assert_eq!(plain.command(false), "--new --sandbox --seed 7 --families 6");
+        assert_eq!(plain.command(), "--new --seed 7");
     }
 
     /// A town found by its name: whole first, then its start, then a part of it, in any case.
@@ -5053,9 +4895,9 @@ mod tests {
     fn a_town_older_than_the_run_is_dated_by_the_run_s_first_year() {
         // Ashby was founded in 1700; a run that begins in 1800 says so, and not 1750
         let r = replay::tiny(1800);
-        let said = describe(&r, &[], Pick::Town(0), 0, &[]);
+        let said = describe(&r, &[], Pick::Town(0), 0);
         assert!(said.starts_with("Ashby\na market town before 1800\n"), "{said}");
-        assert!(describe(&replay::tiny(1750), &[], Pick::Town(0), 0, &[]).contains("a market town before 1750"));
+        assert!(describe(&replay::tiny(1750), &[], Pick::Town(0), 0).contains("a market town before 1750"));
     }
 
     #[test]

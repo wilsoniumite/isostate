@@ -228,7 +228,6 @@ pub(crate) fn taken_back(
     mut data: ResMut<Data>,
     mut live: ResMut<Live>,
     mut tl: ResMut<Timeline>,
-    mut fam: ResMut<crate::family::FamilyView>,
     mut months: ResMut<crate::live::Months>,
     mut ui: ResMut<crate::ui::UiState>,
     mut picked: ResMut<Picked>,
@@ -286,8 +285,6 @@ pub(crate) fn taken_back(
 
     months.forget_from(to.t);
     live.taken_back(latest, to.months, to.standing.clone());
-    crate::game::families_back(&mut fam, &to.families, to.family.as_ref(), to.year as i32, to.filled);
-    fam.prospects = to.prospects.clone();
 
     // the clock at the moment the copy stands at, stopped
     tl.t = crate::clock::at(latest, to.months.min(11));

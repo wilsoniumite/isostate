@@ -1,5 +1,5 @@
 //! The game's checksum: planet 7 under the game's rules (`default_params()`
-//! and `default_content()`, the 300 goods) with six families, from 1750 to
+//! and `default_content()`, the 300 goods) with no great families, from 1750 to
 //! the end of `END`, from each of the two starts: the settled island's hashes
 //! in `golden_game.txt`, landfall's in `golden_landfall.txt`. The two starts
 //! are two tests of one program, each with its own file.
@@ -76,7 +76,7 @@ const SETTLED: Start = Start {
     word: "settled",
     file: "golden_game.txt",
     stored: include_str!("golden_game.txt"),
-    what: "planet 7 under default_params() with six families",
+    what: "planet 7 under default_params() with no great families",
     dump: "game6",
 };
 
@@ -84,7 +84,7 @@ const LANDFALL: Start = Start {
     word: "landfall",
     file: "golden_landfall.txt",
     stored: include_str!("golden_landfall.txt"),
-    what: "planet 7 at landfall under default_params() with six families",
+    what: "planet 7 at landfall under default_params() with no great families",
     dump: "landfall6",
 };
 
@@ -192,7 +192,7 @@ fn played(start: &Start, dump_to: Option<&std::path::Path>, history: &mut Option
     let mut P = default_params();
     landfall::set_start(&mut P, start.word).expect("the start is one of the two");
     P.seed = 7;
-    P.n_families = 6;
+    P.n_families = 0;
     P.end_year = Some(END);
     let r = match history {
         Some(h) => h.run(&P),

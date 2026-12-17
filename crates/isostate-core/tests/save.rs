@@ -1,32 +1,45 @@
-//! Saved games: a game played for thirty years with orders
-//! of every kind, saved, and loaded comes back the same to the last digit, and
-//! goes on the same; a save the rules no longer agree with loads anyway, and
-//! says what it could not repeat.
+//! Saved games: a game played for thirty years with edits by hand of many
+//! kinds, saved, and loaded comes back the same to the last digit, and goes on
+//! the same; a save the rules no longer agree with loads anyway, and says what
+//! it could not repeat.
 #![allow(non_snake_case)]
 
-use isostate_core::families::{self, Post};
+use isostate_core::edits::{Edit, Purse};
 use isostate_core::save::{self, Game, Order, Save};
 use isostate_core::*;
 
-fn report(g: &Game, k: usize) -> FamilyReport {
-    family_report(&g.sim.st, &g.sim.content, &g.sim.params, k).unwrap()
-}
-
-/// Everything the families' reports say, as text: two runs print the same
-/// only if every number in them is the same (serde_json writes the shortest
-/// digits that read back to the same float).
-fn reports(g: &Game) -> String {
-    (0..g.sim.st.families.len()).map(|k| serde_json::to_string(&report(g, k)).unwrap()).collect::<Vec<_>>().join("\n")
+fn by_hand(edit: Edit) -> Order {
+    Order::ByHand { edit }
 }
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
     g.sim.st.series.data.iter().map(|d| d.iter().map(|x| x.to_bits()).collect()).collect()
 }
 
-/// A scripted player, given the year just played: answers what is waiting
-/// (not always with the default), builds, buys land, posts people, changes
-/// what a branch does and moves the seat. Orders are only ever given between
-/// years, as in the game. Returns how many orders the simulation refused.
+/// The towns standing.
+fn towns(g: &Game) -> Vec<usize> {
+    (0..g.sim.st.T_max).filter(|&t| g.sim.st.town_active[t]).collect()
+}
+
+/// A works the hand may build now: the first method, on the first squares of
+/// the first town's market area, that the simulation would take.
+fn a_works(g: &Game) -> Option<Edit> {
+    let seat = towns(g)[0];
+    let near: Vec<usize> = (0..g.sim.st.N).filter(|&c| g.sim.st.catch[c] == seat as i64 && g.sim.st.world.land[c]).take(40).collect();
+    for method in &g.sim.content.method_name {
+        for &cell in &near {
+            let e = Edit::BuildWorks { method: method.clone(), cell };
+            if edits::check(&g.sim, &e).is_ok() {
+                return Some(e);
+            }
+        }
+    }
+    None
+}
+
+/// A scripted hand, given the year just played: a town's people, a purse and
+/// the harvest multiplied, and now and then a works built. Edits are given
+/// between years. Returns how many the simulation refused.
 fn orders_for(g: &mut Game) -> usize {
     let year = g.last_year();
     let mut refused = 0;
@@ -35,71 +48,23 @@ fn orders_for(g: &mut Game) -> usize {
             refused += 1;
         }
     };
-    // decisions: the default in even years, the last option in odd ones
-    for d in pending(&g.sim.st, 0) {
-        let option = if year % 2 == 0 { d.default } else { d.options.len() - 1 };
-        let o = Order::decide(&g.sim, d.id, option).unwrap();
-        give(g, o);
-    }
-    let r = report(g, 0);
-    let seat = r.seat;
-    let near: Vec<usize> = (0..g.sim.st.N).filter(|&c| g.sim.st.catch[c] == seat as i64 && g.sim.st.world.land[c]).collect();
-    // every third year: the best-paying works the family may build at the seat for half its cash
+    let ts = towns(g);
+    let town = ts[(year as usize) % ts.len()];
+    give(g, by_hand(Edit::People { town, factor: if year % 2 == 0 { 1.1 } else { 0.95 } }));
     if year % 3 == 0 {
-        let mut best: Option<(f64, usize, usize)> = None;
-        for &c in near.iter().take(60) {
-            let Ok(opts) = site_options(&g.sim.st, &g.sim.content, &g.sim.params, 0, c) else { continue };
-            for o in opts {
-                if let (Ok(s), Ok(())) = (o.sums, o.allowed) {
-                    if s.capital_cost <= 0.5 * r.cash && best.is_none_or(|b| s.expected_return > b.0) {
-                        best = Some((s.expected_return, o.method, c));
-                    }
-                }
-            }
-        }
-        if let Some((_, m, c)) = best {
-            let o = Order::found(&g.sim, m, c).unwrap();
-            give(g, o);
-        }
+        give(g, by_hand(Edit::Money { purse: Purse::Households, town: None, factor: 1.2 }));
     }
-    // every other year: the cheapest square around the seat that is not the family's
-    if year % 2 == 1 {
-        let cheapest = near
-            .iter()
-            .filter(|&&c| g.sim.st.cell_owner[c] != 0)
-            .map(|&c| (families::land_price(&g.sim.st, &g.sim.params, c), c))
-            .min_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((_, c)) = cheapest {
-            give(g, Order::BuyLand { cell: c });
-        }
+    if year % 4 == 1 {
+        give(g, by_hand(Edit::Harvest { town: Some(town), factor: 0.8 }));
     }
-    // every fifth year: an idle adult goes to run the first known trade in another town
     if year % 5 == 2 {
-        let r = report(g, 0);
-        let other = (0..g.sim.st.T_max).find(|&t| g.sim.st.town_active[t] && t != seat);
-        let idle = r.members.iter().find(|m| m.alive && m.age >= 18 && m.post == Post::Unposted);
-        if let (Some(town), Some(m), Some(&group)) = (other, idle, r.known.first()) {
-            give(g, Order::Post { member: m.index, posting: Posting::Manager { group, town } });
-        }
-    }
-    // every fourth year: the first branch holds, or grows again
-    if year % 4 == 3 {
-        let r = report(g, 0);
-        if let Some(b) = r.branches.first() {
-            let stance = if b.stance == Stance::Grow { Stance::Hold } else { Stance::Grow };
-            give(g, Order::Stance { group: b.group, town: b.town, stance });
-        }
-    }
-    // once: the seat moves to another town
-    if year == 1768 {
-        if let Some(town) = (0..g.sim.st.T_max).find(|&t| g.sim.st.town_active[t] && t != seat) {
-            give(g, Order::MoveSeat { town });
+        if let Some(e) = a_works(g) {
+            give(g, by_hand(e));
         }
     }
     // something the simulation refuses: it must leave no trace
-    let sea = (0..g.sim.st.N).find(|&c| !g.sim.st.world.land[c]).unwrap();
     let before = save::check(&g.sim);
-    assert!(g.give(Order::BuyLand { cell: sea }).is_err());
+    assert!(g.give(by_hand(Edit::People { town: usize::MAX, factor: 1.1 })).is_err());
     assert_eq!(save::check(&g.sim), before, "a refused order changes nothing");
     refused
 }
@@ -111,30 +76,31 @@ fn play(g: &mut Game, years: usize) {
     }
 }
 
+
 #[test]
 fn a_save_the_rules_no_longer_agree_with_says_so() {
-    let mut a = Game::small(7, 3, 5);
+    let mut a = Game::small(7, 0, 5);
     play(&mut a, 6);
     let saved = a.save(0);
-    let bought = saved.orders.iter().position(|g| matches!(g.order, Order::BuyLand { .. })).expect("the script bought land");
+    let edited = saved.orders.iter().position(|g| matches!(g.order.edit(), Edit::People { .. })).expect("the script changed a town's people");
 
     // orders the simulation refuses now are skipped and counted, and the rest is played
     let mut odd = saved.clone();
-    odd.orders.insert(0, save::Given { year: 1750, month: 0, order: Order::Found { method: "steam_loom_of_the_future".into(), cell: 10 } });
-    odd.orders.insert(1, save::Given { year: 1750, month: 0, order: Order::Decide { id: 999, choice: Choice::University } });
-    odd.orders.push(save::Given { year: 1900, month: 0, order: Order::MoveSeat { town: 0 } });
+    odd.orders.insert(0, save::Given { year: 1750, month: 0, order: by_hand(Edit::BuildWorks { method: "steam_loom_of_the_future".into(), cell: 10 }) });
+    odd.orders.insert(1, save::Given { year: 1750, month: 0, order: by_hand(Edit::Discover { tech: "a thing nobody knows".into(), town: 0 }) });
+    odd.orders.push(save::Given { year: 1900, month: 0, order: by_hand(Edit::People { town: 0, factor: 1.1 }) });
     let b = save::load_on_test_island(&odd, |_| {}).unwrap();
     assert_eq!(b.refused.len(), 3, "{:?}", b.refused);
     assert!(b.refused[0].1.contains("no method called"), "{}", b.refused[0].1);
-    assert!(b.refused[1].1.contains("no decision 999"), "{}", b.refused[1].1);
+    assert!(b.refused[1].1.contains("no method or technique called"), "{}", b.refused[1].1);
     assert!(b.refused[2].1.contains("after the save's last year"), "{}", b.refused[2].1);
     assert!(!b.drifted, "refused orders change nothing, so the island stands as it was saved");
     assert_eq!(b.game.orders, saved.orders, "the log to go on with holds what was carried out");
-    assert_eq!(reports(&b.game), reports(&a));
+    assert_eq!(save::check(&b.game.sim), save::check(&a.sim));
 
     // an order that is missing (as if the rules had refused it) leaves the island standing differently
     let mut less = saved.clone();
-    less.orders.remove(bought);
+    less.orders.remove(edited);
     let c = save::load_on_test_island(&less, |_| {}).unwrap();
     assert!(c.drifted, "the island is not as the save says it stood");
     assert_eq!(c.game.last_year(), a.last_year(), "it is still played to the year it was saved in");
@@ -181,21 +147,10 @@ fn to_turn(g: &mut Game) -> Vec<save::Outcome> {
     g.turn()
 }
 
-/// The cheapest square by the seat that the player's family does not hold.
-fn cheapest_square(g: &Game) -> usize {
-    let seat = report(g, 0).seat;
-    (0..g.sim.st.N)
-        .filter(|&c| g.sim.st.catch[c] == seat as i64 && g.sim.st.world.land[c] && g.sim.st.cell_owner[c] != 0)
-        .map(|c| (families::land_price(&g.sim.st, &g.sim.params, c), c))
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .unwrap()
-        .1
-}
-
 #[test]
 fn a_month_at_a_time_is_the_same_game_as_a_year_at_a_time() {
-    let mut a = Game::small(7, 6, 0);
-    let mut b = Game::small(7, 6, 0);
+    let mut a = Game::small(7, 0, 0);
+    let mut b = Game::small(7, 0, 0);
     for _ in 0..4 {
         a.year().unwrap();
         orders_for(&mut a);
@@ -213,41 +168,34 @@ fn a_month_at_a_time_is_the_same_game_as_a_year_at_a_time() {
 }
 
 #[test]
-fn orders_given_in_the_middle_of_a_year_wait_for_its_end() {
-    let mut a = Game::small(7, 6, 77);
+fn a_works_ordered_in_the_middle_of_a_year_waits_for_its_turn() {
+    let mut a = Game::small(7, 0, 77);
     play(&mut a, 3);
     let at_turn = a.clone();
     months(&mut a, 4);
     assert!(!a.at_turn());
     let untouched = save::check(&a.sim);
-    let me = report(&a, 0);
-    let square = cheapest_square(&a);
-    let other = (0..a.sim.st.T_max).find(|&t| a.sim.st.town_active[t] && t != me.seat).unwrap();
+    let works = a_works(&a).expect("a works the hand may build");
     let log = a.orders.len();
 
-    // given in May: nothing happens yet, and the family is shown as it will stand
-    assert_eq!(a.give(Order::BuyLand { cell: square }), Ok(save::Done::Waits));
-    assert_eq!(a.give(Order::MoveSeat { town: other }), Ok(save::Done::Waits));
-    let sea = (0..a.sim.st.N).find(|&c| !a.sim.st.world.land[c]).unwrap();
-    assert!(a.give(Order::BuyLand { cell: sea }).is_err(), "an order that could not be carried out today is refused today");
-    assert!(a.give(Order::BuyLand { cell: square }).is_err(), "and so is one that what already waits has made impossible");
-    assert_eq!(a.waiting, [Order::BuyLand { cell: square }, Order::MoveSeat { town: other }]);
+    // given in May: the works waits and nothing happens yet; an edit that does not wait is carried out at once
+    assert_eq!(a.give(by_hand(works.clone())), Ok(save::Done::Waits));
+    assert!(a.give(by_hand(Edit::BuildWorks { method: "steam_loom_of_the_future".into(), cell: 0 })).is_err(), "an order that could not be carried out today is refused today");
+    assert_eq!(a.waiting, [by_hand(works.clone())]);
     assert_eq!((a.orders.len(), save::check(&a.sim)), (log, untouched.clone()), "an order that waits changes nothing and is not in the log");
-    let seen = a.foreseen().expect("the family as it will stand");
-    assert_eq!(seen.next_seat, Some(other));
-    assert!(seen.cells.contains(&square) && !report(&a, 0).cells.contains(&square));
-    assert!(seen.cash < report(&a, 0).cash, "the land's price is counted as spent");
+    let town = towns(&a)[0];
+    assert_eq!(a.give(by_hand(Edit::People { town, factor: 1.1 })), Ok(save::Done::Done));
+    assert_eq!((a.orders.len(), a.orders[log].month), (log + 1, 4), "an edit that does not wait is logged with its month");
 
     // an order taken back is gone
-    assert_eq!(a.give(Order::MoveSeat { town: me.seat }), Ok(save::Done::Waits));
-    assert_eq!(a.cancel(2), Ok(Order::MoveSeat { town: me.seat }));
-    assert!(a.cancel(2).is_err());
-    assert_eq!(a.foreseen().unwrap().next_seat, Some(other));
+    assert_eq!(a.give(by_hand(works.clone())), Ok(save::Done::Waits));
+    assert_eq!(a.cancel(1), Ok(by_hand(works.clone())));
+    assert!(a.cancel(1).is_err());
 
-    // saved in May and loaded: the same month, the same orders waiting, the same island
+    // saved in July and loaded: the same month, the same orders waiting, the same island
     months(&mut a, 2);
     let saved = a.save(0);
-    assert_eq!((saved.year, saved.month, saved.waiting.len()), (1752, 6, 2));
+    assert_eq!((saved.year, saved.month, saved.waiting.len()), (1752, 6, 1));
     let text = saved.to_text();
     assert!(text.contains("\"month\": 6,") && text.contains("\"waiting\": [{"), "{text}");
     let read = Save::from_text(&text).unwrap();
@@ -259,33 +207,19 @@ fn orders_given_in_the_middle_of_a_year_wait_for_its_end() {
     let mut b = b.game;
     assert_eq!((b.month, &b.waiting, b.last_year()), (6, &a.waiting, 1752));
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
-    assert_eq!(serde_json::to_string(&b.foreseen()).unwrap(), serde_json::to_string(&a.foreseen()).unwrap());
     assert_eq!(b.save(0), saved, "saving the loaded game writes the same file");
 
-    // the year's end: the move is carried out before the books are closed and
-    // happens with them. The land comes up at the turn, after, and by then the
-    // seat has gone from beside it: an order that could be carried out when it
-    // was given can still be refused when its time comes, and the family is
-    // told why
+    // the turn: the works is built in both, and logged at month 0 of the turn
     for g in [&mut a, &mut b] {
-        while !g.month().unwrap() {}
-        assert_eq!(report(g, 0).seat, other, "the seat moved with the year's end");
-        let done = g.turn();
-        assert_eq!(done.len(), 2);
-        assert_eq!((&done[0].order, &done[0].result), (&Order::MoveSeat { town: other }, &Ok(save::Done::Done)));
-        assert_eq!(done[1].order, Order::BuyLand { cell: square });
-        assert!(done[1].result.as_ref().is_err_and(|why| why.contains("only around the seat")), "{done:?}");
-        assert!(!report(g, 0).cells.contains(&square));
-        assert!(g.waiting.is_empty() && g.foreseen().is_none() && g.turn().is_empty());
-        assert_eq!(g.orders.len(), log + 1, "the order that was refused is not in the log");
-        assert_eq!(g.orders[log], save::Given { year: 1752, month: 12, order: Order::MoveSeat { town: other } });
+        let done = to_turn(g);
+        assert_eq!(done, [save::Outcome { order: by_hand(works.clone()), result: Ok(save::Done::Done) }]);
+        assert!(g.waiting.is_empty() && g.turn().is_empty());
+        assert_eq!(g.orders.last(), Some(&save::Given { year: 1753, month: 0, order: by_hand(works.clone()) }));
     }
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
 
-    // the log plays again to the same island, the order of December in its place
-    let text = a.save(0).to_text();
-    assert!(text.contains("{\"year\":1752,\"month\":12,\"kind\":\"move_seat\""), "{text}");
-    let c = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    // the log plays again to the same island
+    let c = save::load_on_test_island(&Save::from_text(&a.save(0).to_text()).unwrap(), |_| {}).unwrap();
     assert!(c.refused.is_empty() && !c.drifted);
     assert_eq!(c.game.orders, a.orders);
     play(&mut a, 2);
@@ -295,42 +229,28 @@ fn orders_given_in_the_middle_of_a_year_wait_for_its_end() {
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
     assert_eq!(save::check(&c.sim), save::check(&a.sim));
 
-    // land ordered in May is bought exactly where land ordered at the following turn is:
-    // the two games are the same game
+    // a works ordered in May is built exactly as one ordered at the following turn: the two games are the same game
     let mut waited = at_turn.clone();
     months(&mut waited, 4);
-    let square = cheapest_square(&waited);
-    assert_eq!(waited.give(Order::BuyLand { cell: square }), Ok(save::Done::Waits));
-    assert!(matches!(to_turn(&mut waited)[0].result, Ok(save::Done::Bought(_))));
-    assert_eq!(waited.orders.last(), Some(&save::Given { year: 1753, month: 0, order: Order::BuyLand { cell: square } }));
+    assert_eq!(waited.give(by_hand(works.clone())), Ok(save::Done::Waits));
+    assert_eq!(to_turn(&mut waited)[0].result, Ok(save::Done::Done));
     let mut prompt = at_turn.clone();
     prompt.year().unwrap();
-    assert!(matches!(prompt.give(Order::BuyLand { cell: square }), Ok(save::Done::Bought(_))));
+    assert_eq!(prompt.give(by_hand(works.clone())), Ok(save::Done::Done));
     assert_eq!(waited.orders, prompt.orders, "both are in the log as carried out at the turn");
     waited.year().unwrap();
     prompt.year().unwrap();
     assert_eq!(save::check(&waited.sim), save::check(&prompt.sim));
-
-    // and a seat moved in May moves when a seat moved at the turn before would have
-    let mut late = at_turn.clone();
-    months(&mut late, 4);
-    late.give(Order::MoveSeat { town: other }).unwrap();
-    to_turn(&mut late);
-    let mut early = at_turn.clone();
-    early.give(Order::MoveSeat { town: other }).unwrap();
-    early.year().unwrap();
-    assert_eq!(reports(&late), reports(&early));
-    assert_eq!(save::check(&late.sim), save::check(&early.sim));
 }
 
 #[test]
 fn a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them() {
-    let mut a = Game::small(7, 6, 0);
+    let mut a = Game::small(7, 0, 0);
     play(&mut a, 3);
     months(&mut a, 4);
-    let square = cheapest_square(&a);
-    assert_eq!(a.give(Order::BuyLand { cell: square }), Ok(save::Done::Waits));
-    // December is played and the books are closed, but `turn` has not been called: the land still waits
+    let works = a_works(&a).expect("a works the hand may build");
+    assert_eq!(a.give(by_hand(works)), Ok(save::Done::Waits));
+    // December is played and the books are closed, but `turn` has not been called: the works still waits
     while !a.month().unwrap() {}
     let saved = a.save(0);
     assert_eq!((saved.year, saved.month, saved.waiting.len()), (1753, 0, 1));
@@ -341,7 +261,7 @@ fn a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them() {
     // the turn carries it out in both, and they are the same game after
     for g in [&mut a, &mut b] {
         let done = g.turn();
-        assert!(matches!(done[0].result, Ok(save::Done::Bought(_))), "{done:?}");
+        assert_eq!(done[0].result, Ok(save::Done::Done), "{done:?}");
         g.year().unwrap();
     }
     assert_eq!(b.orders, a.orders);
@@ -349,33 +269,13 @@ fn a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them() {
 }
 
 #[test]
-fn a_decision_answered_late_in_the_year_takes_the_place_of_its_default() {
-    // the family's first trade waits from the start; it is left unanswered into the spring
-    let mut g = Game::small(7, 6, 0);
-    g.year().unwrap();
-    let d = pending(&g.sim.st, 0).into_iter().next().expect("the first trade is still to choose");
-    let other = (0..d.options.len()).find(|&i| i != d.default).unwrap();
-    let Choice::Trade { group } = d.options[other].choice else { panic!("the first decision is the family's trade") };
-    assert!(!report(&g, 0).known.contains(&group));
-    months(&mut g, 3);
-    let o = Order::decide(&g.sim, d.id, other).unwrap();
-    assert_eq!(g.give(o.clone()), Ok(save::Done::Waits));
-    assert!(g.foreseen().unwrap().pending.iter().all(|p| p.id != d.id), "the family is shown as having decided");
-    assert!(pending(&g.sim.st, 0).iter().any(|p| p.id == d.id), "though nothing has changed yet");
-    let done = to_turn(&mut g);
-    assert_eq!(done, [save::Outcome { order: o, result: Ok(save::Done::Done) }]);
-    assert!(report(&g, 0).known.contains(&group), "the choice was made at the year's end, where the default would have been");
-    assert_eq!(g.orders.last().unwrap().month, 12);
-}
-
-#[test]
 fn a_file_that_says_what_no_game_could_have_written_is_refused() {
-    let mut g = Game::new(7, 3, 5);
+    let mut g = Game::new(7, 0, 5);
     play(&mut g, 2);
     let good = g.save(0);
     assert_eq!(good.sound(), Ok(()));
     // a game saved before its first year says the year before it, and one that is over its last
-    let unplayed = Game::new(7, 3, 5).save(0);
+    let unplayed = Game::new(7, 0, 5).save(0);
     assert_eq!((unplayed.year, unplayed.sound()), (1749, Ok(())));
     assert_eq!(Save { year: 1900, ..good.clone() }.sound(), Ok(()));
 
@@ -394,29 +294,28 @@ fn a_file_that_says_what_no_game_could_have_written_is_refused() {
     assert!(refused(Save { year: 1901, ..good.clone() }).contains("the year 1901"));
     assert!(refused(Save { year: 1748, ..good.clone() }).contains("the year 1748"));
     assert!(refused(Save { year: -3, ..good.clone() }).contains("the year -3"));
-    // families: the player's at least, and no more than have names
+    // families: none in a game now, and no more than have names
     assert_eq!(save::MAX_FAMILIES, 30);
-    assert!(refused(Save { families: 0, ..good.clone() }).ends_with("it names 0 families, and a game has from 1 to 30 families, not 0"));
-    assert!(refused(Save { families: 31, ..good.clone() }).contains("it names 31 families"));
+    assert!(refused(Save { families: 31, ..good.clone() }).ends_with("it names 31 families, and a game has from 0 to 30 families, not 31"));
     assert!(refused(Save { families: 4_000_000_000, ..good.clone() }).contains("it names 4000000000 families"));
-    assert_eq!(Save { families: 30, ..good.clone() }.sound(), Ok(()));
-    assert_eq!(save::families_allowed(1), Ok(()));
-    assert_eq!(save::families_allowed(0).unwrap_err(), "a game has from 1 to 30 families, not 0");
+    assert_eq!(good.families, 0);
+    assert_eq!(save::families_allowed(0), Ok(()));
+    assert_eq!(save::families_allowed(31).unwrap_err(), "a game has from 0 to 30 families, not 31");
     // months: a save is made with none to eleven of the year played
     assert_eq!(Save { month: 11, ..good.clone() }.sound(), Ok(()));
     assert!(refused(Save { month: 12, ..good.clone() }).contains("it says 12 months of a year had been played"));
     assert!(refused(Save { format: 0, ..good.clone() }).contains("layout 0"));
     // an order is dated twelve months into a year at the most
     let mut late = good.clone();
-    late.orders.push(save::Given { year: 1751, month: 13, order: Order::MoveSeat { town: 0 } });
+    late.orders.push(save::Given { year: 1751, month: 13, order: by_hand(Edit::People { town: 0, factor: 1.1 }) });
     assert!(refused(late).contains("an order dated 13 months into 1752"));
 
     // what an order names is the simulation's to refuse, one order at a time: the rest is played
     let mut wild = good.clone();
-    wild.orders.push(save::Given { year: 1751, month: 0, order: Order::BuyLand { cell: usize::MAX } });
-    wild.orders.push(save::Given { year: 1751, month: 0, order: Order::MoveSeat { town: usize::MAX } });
-    wild.orders.push(save::Given { year: 1751, month: 0, order: Order::Post { member: usize::MAX, posting: Posting::Unposted } });
-    wild.orders.push(save::Given { year: 1751, month: 0, order: Order::Found { method: g.sim.content.method_name[0].clone(), cell: usize::MAX } });
+    wild.orders.push(save::Given { year: 1751, month: 0, order: by_hand(Edit::People { town: usize::MAX, factor: 1.1 }) });
+    wild.orders.push(save::Given { year: 1751, month: 0, order: by_hand(Edit::CloseWorks { works: usize::MAX }) });
+    wild.orders.push(save::Given { year: 1751, month: 0, order: by_hand(Edit::FoundTown { cell: usize::MAX }) });
+    wild.orders.push(save::Given { year: 1751, month: 0, order: by_hand(Edit::BuildWorks { method: g.sim.content.method_name[0].clone(), cell: usize::MAX }) });
     let back = save::load(&Save::from_text(&wild.to_text()).unwrap(), |_| {}).unwrap();
     assert_eq!(back.refused.len(), 4, "{:?}", back.refused);
     assert_eq!(back.game.orders, good.orders);
@@ -425,37 +324,33 @@ fn a_file_that_says_what_no_game_could_have_written_is_refused() {
 
 #[test]
 fn orders_that_name_anything_at_all_are_refused_or_carried_out_and_the_game_goes_on() {
-    use isostate_core::families::{Choice, Group, Stance};
-    let mut g = Game::new(7, 3, 5);
+    let mut g = Game::new(7, 0, 5);
     play(&mut g, 3);
     let good = g.save(0);
-    // every number an order can hold, at its ends, just inside them and just outside: squares, towns,
-    // members of the family, decisions
+    // every number an edit can hold, at its ends, just inside them and just outside: squares, towns, works
     let numbers = [0usize, 1, 2, 3, 7, 63, 64, 65, 255, 9_999, 10_000, 10_001, 1 << 20, 1 << 32, usize::MAX / 2, usize::MAX - 1, usize::MAX];
     let methods: Vec<String> = g.sim.content.method_name.iter().take(4).cloned().chain(["a works nobody knows".to_string(), String::new()]).collect();
     let mut wild: Vec<Order> = Vec::new();
     for (i, &x) in numbers.iter().enumerate() {
-        let y = numbers[(i * 7 + 3) % numbers.len()];
-        let group = Group::ALL[i % Group::ALL.len()];
-        let stance = [Stance::Grow, Stance::Hold, Stance::WindDown][i % 3];
-        wild.push(Order::BuyLand { cell: x });
-        wild.push(Order::MoveSeat { town: x });
-        wild.push(Order::Found { method: methods[i % methods.len()].clone(), cell: x });
-        wild.push(Order::Found { method: methods[0].clone(), cell: x });
-        wild.push(Order::Stance { group, town: x, stance });
-        wild.push(Order::Post { member: x, posting: Posting::Manager { group, town: y } });
-        wild.push(Order::Post { member: y, posting: Posting::Unposted });
-        wild.push(Order::Decide { id: x as u64, choice: Choice::Apprentice { group, town: y } });
-        wild.push(Order::Decide { id: y as u64, choice: Choice::Head { member: x } });
-        wild.push(Order::Decide { id: x as u64, choice: Choice::Trade { group } });
-        wild.push(Order::Decide { id: x as u64, choice: Choice::University });
+        let factor = [0.0, 0.5, 1.5, -1.0, 1e-300, 1e300][i % 6];
+        wild.push(by_hand(Edit::People { town: x, factor }));
+        wild.push(by_hand(Edit::Money { purse: Purse::Landlords, town: Some(x), factor }));
+        wild.push(by_hand(Edit::Harvest { town: Some(x), factor }));
+        wild.push(by_hand(Edit::FoundTown { cell: x }));
+        wild.push(by_hand(Edit::BuildWorks { method: methods[i % methods.len()].clone(), cell: x }));
+        wild.push(by_hand(Edit::BuildWorks { method: methods[0].clone(), cell: x }));
+        wild.push(by_hand(Edit::CloseWorks { works: x }));
+        wild.push(by_hand(Edit::FoundUniversity { cell: x }));
+        wild.push(by_hand(Edit::CloseUniversity { town: x }));
+        wild.push(by_hand(Edit::Forbid { town: x, method: methods[i % methods.len()].clone() }));
+        wild.push(by_hand(Edit::RenameTown { town: x, name: format!("Wild {}", ["a", "b", "c"][i % 3]) }));
     }
-    // dated at every turn of the game, at each year's end (twelve months in) and, as no game dates
-    // an order, in the middle of a year; in any order; and left waiting
+    // dated at every turn of the game, at each year's end (twelve months in) and in the middle of
+    // a year; in any order; and left waiting
     let mut doctored = good.clone();
     doctored.orders = wild.iter().enumerate().map(|(i, o)| save::Given { year: 1749 + (i as i64 * 5) % 4, month: [0, 12, 5, 0, 11, 1][i % 6], order: o.clone() }).collect();
-    doctored.orders.push(save::Given { year: i64::MIN, month: 0, order: Order::MoveSeat { town: 1 } });
-    doctored.orders.push(save::Given { year: i64::MAX, month: 12, order: Order::MoveSeat { town: 1 } });
+    doctored.orders.push(save::Given { year: i64::MIN, month: 0, order: by_hand(Edit::People { town: 1, factor: 1.1 }) });
+    doctored.orders.push(save::Given { year: i64::MAX, month: 12, order: by_hand(Edit::People { town: 1, factor: 1.1 }) });
     doctored.month = 7;
     doctored.waiting = wild.clone();
     doctored.seed = u64::MAX;
@@ -469,7 +364,7 @@ fn orders_that_name_anything_at_all_are_refused_or_carried_out_and_the_game_goes
         let mut back = save::load(&Save::from_text(&text).expect("it is a saved game by its layout"), |_| {}).expect("it loads");
         let refused = back.refused.len();
         let carried = back.game.orders.len();
-        // and it goes on: the orders that wait are tried at the year's end and its turn, and two more years are played
+        // and it goes on: the orders that wait are tried at the year's turn, and two more years are played
         for _ in 0..2 {
             back.game.year().expect("the year is played");
             back.game.turn();
@@ -498,7 +393,7 @@ fn a_game_with_as_many_families_as_there_are_names_starts_and_plays() {
 #[test]
 fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     // a game's land is a piece of a globe, the land's rule on, and its save says so
-    let mut g = Game::new(7, 2, 0);
+    let mut g = Game::new(7, 0, 0);
     assert!(g.on_land() && g.sim.st.world.landform.is_some() && g.sim.params.land.globe.enabled);
     g.year().unwrap();
     let saved = g.save(0);
@@ -517,11 +412,13 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     // happen to agree. The saved planet cannot be prepared for replay either.
     assert_eq!(saved.params().unwrap().land.globe, g.sim.params.land.globe);
     assert!(!saved.planet_anew() && saved.same_land_anew());
+    // (a game of the earlier development build, layouts 7 and 8, is refused in a sentence of its own)
     for format in 4..save::FORMAT {
         let earlier = Save { format, ..saved.clone() };
-        assert_eq!(earlier.refused(), Some(save::EARLIER_WORLD));
+        let said = if format >= 7 { save::EARLIER_BUILD } else { save::EARLIER_WORLD };
+        assert_eq!(earlier.refused(), Some(said));
         assert!(earlier.params().is_err());
-        assert_eq!(save::load(&earlier, |_| panic!("earlier world")).unwrap_err(), save::EARLIER_WORLD);
+        assert_eq!(save::load(&earlier, |_| panic!("earlier world")).unwrap_err(), said);
         assert!(save::load_on_test_island(&earlier, |_| {}).is_err());
     }
     for incompatible in [
@@ -548,7 +445,7 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     // the tests' own islands: a game there says which it stands on, `load` refuses it as it
     // refuses those, and the tests' own door plays it again to the last digit
     for old_island in [false, true] {
-        let mut t = Game::on_test_island(params::Rules::Game, 7, 2, 0, 1900, old_island, false, save::Switches::default(), &Default::default()).unwrap();
+        let mut t = Game::on_test_island(params::Rules::Game, 7, 0, 0, 1900, old_island, false, save::Switches::default(), &Default::default()).unwrap();
         assert_eq!((t.on_land(), t.sim.st.world.landform.is_some(), t.sim.params.land.globe.enabled), (!old_island, !old_island, false));
         assert_ne!(t.sim.st.world.terrain, g.sim.st.world.terrain, "another island");
         t.year().unwrap();
@@ -579,10 +476,12 @@ fn a_save_made_on_the_first_island_is_read_and_not_played() {
     assert!(!text.contains("\"land\""), "the file is as main wrote it, with no line for the land");
     let saved = Save::from_text(text).unwrap();
     assert_eq!((saved.format, saved.land, saved.seed, saved.families, saved.year, saved.month), (2, false, 7, 6, 1774, 5));
-    assert_eq!(saved.orders.iter().filter(|g| matches!(g.order, Order::ByHand { .. })).count(), 2);
+    // (its orders, a family's among them, are not read: a game of an earlier layout is never played)
+    assert!(saved.orders.is_empty() && saved.waiting.is_empty());
     assert_eq!(saved.refused(), Some(save::EARLIER_LAND));
     assert_eq!(save::load(&saved, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
 }
+
 
 /// A save that does not say how far its game is played is a game to 1900, as
 /// every save before the run to 2050 was; a save's year is checked against its
@@ -590,7 +489,7 @@ fn a_save_made_on_the_first_island_is_read_and_not_played() {
 /// sentence, whether a game is begun with it or a save says it.
 #[test]
 fn a_games_last_year_is_kept_in_its_save_and_checked() {
-    let mut g = Game::new(7, 3, 5);
+    let mut g = Game::new(7, 0, 5);
     play(&mut g, 2);
     assert_eq!(g.to(), 1900);
     let good = g.save(0);
@@ -600,8 +499,8 @@ fn a_games_last_year_is_kept_in_its_save_and_checked() {
     assert!(!back.drifted);
     assert_eq!(back.game.to(), 1900);
     // a game to 1900 begun with its year has the very parameters of one begun without it
-    let g1900 = Game::under_to(params::Rules::Game, 7, 3, 5, 1900).unwrap();
-    assert_eq!(g1900.sim.params, Game::new(7, 3, 5).sim.params);
+    let g1900 = Game::under_to(params::Rules::Game, 7, 0, 5, 1900).unwrap();
+    assert_eq!(g1900.sim.params, Game::new(7, 0, 5).sim.params);
     assert_eq!(g1900.save(0).to, None);
 
     // a save of 1950 that does not say it is played past 1900 is refused as it always was; one that says 2050 is sound
@@ -620,7 +519,7 @@ fn a_games_last_year_is_kept_in_its_save_and_checked() {
     assert!(said(1899, "game").ends_with("not 1899"));
     assert_eq!(Save { to: Some(1900), ..good.clone() }.sound(), Ok(()));
     // and so is a game begun with one
-    assert!(Game::under_to(params::Rules::Game, 7, 3, 5, 2100).is_err());
+    assert!(Game::under_to(params::Rules::Game, 7, 0, 5, 2100).is_err());
     assert_eq!(save::last_year_allowed(params::Rules::Game, 1900), Ok(()));
     assert_eq!(save::LATEST_YEAR, 2050);
 }

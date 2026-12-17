@@ -914,12 +914,12 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, ideas: Option<&IslandIde
         // every group folded to its name at once, or opened again: the whole panel is long (Lexi 6)
         if ideas.is_some() {
             row.spawn(Node { column_gap: Val::Px(6.0), flex_shrink: 0.0, ..default() }).with_children(|b| {
-                crate::family::chip_button(b, f, FOLD_ALL, false, INK, FoldAll(true));
-                crate::family::chip_button(b, f, OPEN_ALL, false, INK, FoldAll(false));
-                crate::family::chip_button(b, f, "Close", false, INK, ClosePlate);
+                crate::ui::chip_button(b, f, FOLD_ALL, false, INK, FoldAll(true));
+                crate::ui::chip_button(b, f, OPEN_ALL, false, INK, FoldAll(false));
+                crate::ui::chip_button(b, f, "Close", false, INK, ClosePlate);
             });
         } else {
-            crate::family::chip_button(row, f, "Close", false, INK, ClosePlate);
+            crate::ui::chip_button(row, f, "Close", false, INK, ClosePlate);
         }
     });
 }
@@ -1174,17 +1174,17 @@ fn draw_foot(mut commands: Commands, font: Res<UiFont>, plate: Res<Plate>, q: Qu
         if let Some(d) = &plate.dropped {
             if d.offers.is_empty() {
                 foot.spawn(text(&f, &d.label, 12.5, INK));
-                foot.spawn(Node::default()).with_children(|r| crate::family::chip_button(r, &f, "Cancel", false, INK, CancelDrop));
+                foot.spawn(Node::default()).with_children(|r| crate::ui::chip_button(r, &f, "Cancel", false, INK, CancelDrop));
                 return;
             }
             foot.spawn(text(&f, &format!("By hand: {}, to {}", d.label, d.year), 14.0, HAND_INK));
             for o in &d.offers {
                 foot.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
-                    crate::family::chip_button(r, &f, &o.label, false, HAND_INK, OfferChip(o.clone()));
+                    crate::ui::chip_button(r, &f, &o.label, false, HAND_INK, OfferChip(o.clone()));
                     r.spawn(text(&f, &o.line, 11.5, INK));
                 });
             }
-            foot.spawn(Node::default()).with_children(|r| crate::family::chip_button(r, &f, "Cancel", false, INK, CancelDrop));
+            foot.spawn(Node::default()).with_children(|r| crate::ui::chip_button(r, &f, "Cancel", false, INK, CancelDrop));
             return;
         }
         if let Some(d) = plate.drag {

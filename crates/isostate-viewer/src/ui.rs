@@ -1,8 +1,8 @@
-//! The game interface: a top bar with the family, the date and the speed; a
-//! tabbed side panel (family, holdings, markets, news); and a timeline along
-//! the bottom with the year's news marked on it. In a sandbox the family's card
-//! is the island's, the tabs are hand, rules, markets, news and families, and
-//! the hand's ink is the accent (docs/designs/sandbox.md, 4.1).
+//! The game interface: a top bar with the island's card, the date and the
+//! speed; a tabbed side panel (in a game hand, rules, markets, news and towns;
+//! in a recorded history markets, news and towns); and a timeline along the
+//! bottom with the year's news marked on it. In a game the hand's ink is the
+//! accent (docs/designs/sandbox.md, 4.1).
 //!
 //! Everything is drawn in the same paper-and-ink style as the labels: warm
 //! cards with rounded corners and soft shadows, Fredoka for type.
@@ -17,7 +17,6 @@ use bevy::prelude::*;
 use bevy::ui::{FocusPolicy, RelativeCursorPosition, ScrollPosition};
 
 use crate::clock;
-use crate::family::{self, FamilyView};
 use crate::replay::{self, Replay};
 use crate::{Data, Timeline, UiFont};
 
@@ -30,16 +29,15 @@ pub const BTN: Color = Color::srgb(0.945, 0.905, 0.82);
 pub const BTN_HOVER: Color = Color::srgb(0.915, 0.86, 0.75);
 pub const BTN_DOWN: Color = Color::srgb(0.86, 0.79, 0.65);
 pub const GOOD: Color = Color::srgb(0.27, 0.52, 0.30);
-pub const BAD: Color = Color::srgb(0.72, 0.28, 0.24);
 
 /// The help card's lines (H): a sandbox's tools and Run on, renaming in a live game, and its foot.
 /// Escape puts a tool down and closes the inspection and the cards; the panels close by their
 /// number, and with nothing open Escape opens this card (`esc_card`).
 pub const HELP_SANDBOX: &str = "Choose a tool under the clock and set its options. Then click a town or the map. Esc puts the tool down.";
 pub const HELP_RUN_ON: &str = "Run on plays 1, 10 or 25 years and stops in January. Taking back an edit also undoes the time since it.";
-pub const HELP_RENAME: &str = "Click a town or family name to rename it.";
+pub const HELP_RENAME: &str = "Click a town's name to rename it.";
 pub const HELP_FOOT: &str = "H opens or closes this card. Esc puts a tool down, or closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
-/// The foot of a game with no tools (the family game's).
+/// The foot of a recorded history, which has no tools.
 pub const HELP_FOOT_NO_TOOLS: &str = "H opens or closes this card. Esc closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
 
 /// prices: warm for dearer than 1750, cool for cheaper; neither is good or bad
@@ -48,8 +46,6 @@ pub const CHEAPER: Color = Color::srgb(0.24, 0.47, 0.66);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tab {
-    Family,
-    Holdings,
     Markets,
     News,
     /// a sandbox's: everything done by hand (hand_tab.rs)
@@ -62,11 +58,8 @@ pub enum Tab {
 
 impl Tab {
     /// For the command line: "markets", "news", ... or anything else for no panel.
-    /// "families" is the Family tab, which is what a sandbox calls it.
     pub fn parse(s: &str) -> Option<Tab> {
         match s.to_ascii_lowercase().as_str() {
-            "family" | "families" => Some(Tab::Family),
-            "holdings" => Some(Tab::Holdings),
             "markets" => Some(Tab::Markets),
             "news" => Some(Tab::News),
             "hand" => Some(Tab::Hand),
@@ -76,13 +69,9 @@ impl Tab {
         }
     }
 
-    /// The tab's word; in a sandbox the Family tab is the Families, a place to
-    /// look at the six of them and no longer the player's own.
-    fn label(self, sandbox: bool) -> &'static str {
+    /// The tab's word.
+    fn label(self) -> &'static str {
         match self {
-            Tab::Family if sandbox => "Families",
-            Tab::Family => "Family",
-            Tab::Holdings => "Holdings",
             Tab::Markets => "Markets",
             Tab::News => "News",
             Tab::Hand => "Hand",
@@ -91,19 +80,17 @@ impl Tab {
         }
     }
 
-    /// The tabs on the bar, in order, which are also the keys 1 to 6:
-    /// a sandbox's (docs/designs/sandbox.md, 4.1) or the family game's.
+    /// The tabs on the bar, in order, which are also the keys 1 to 5: a
+    /// game's (docs/designs/sandbox.md, 4.1) or a recorded history's.
     pub fn bar(sandbox: bool) -> &'static [Tab] {
         if sandbox {
-            &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Family, Tab::Towns]
+            &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Towns]
         } else {
-            &[Tab::Family, Tab::Holdings, Tab::Markets, Tab::News, Tab::Towns]
+            &[Tab::Markets, Tab::News, Tab::Towns]
         }
     }
 }
 
-/// The accent of the interface: the hand's ink in a sandbox, the player's
-/// family's colour in the family game, a warm brown in a recorded history.
 /// Writes `v` into a field of a component only where it differs. A write marks the component
 /// changed even when it puts back what was there, and what follows a change is done again: the
 /// layout of the whole interface for a node, the shaping of a text for its font, the upload of its
@@ -116,11 +103,45 @@ pub fn put<T, V: PartialEq>(c: &mut Mut<T>, field: impl FnOnce(&mut T) -> &mut V
     }
 }
 
-pub fn accent(fam: Option<&FamilyView>, sandbox: bool) -> Color {
+/// The accent of the interface: the hand's ink in a game, a warm brown in a
+/// recorded history.
+pub fn accent(sandbox: bool) -> Color {
     if sandbox {
-        return crate::sandbox::HAND_INK;
+        crate::sandbox::HAND_INK
+    } else {
+        Color::srgb(0.55, 0.42, 0.30)
     }
-    fam.and_then(|v| v.player()).map(|p| p.colour).unwrap_or(Color::srgb(0.55, 0.42, 0.30))
+}
+
+/// A rounded chip button.
+pub fn chip_button<C: Component>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, on: bool, accent: Color, marker: C) {
+    let mut e = p.spawn((
+        Node { padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
+        BackgroundColor(if on { accent } else { BTN }),
+        Interaction::default(),
+        FocusPolicy::Block,
+        marker,
+    ));
+    if !on {
+        e.insert(Hoverable);
+    }
+    e.with_children(|c| {
+        c.spawn(text(f, label, 12.5, if on { Color::WHITE } else { INK }));
+    });
+}
+
+/// Small numbers in words, for the start of a sentence; larger ones as figures.
+pub fn number_word(n: usize) -> String {
+    const W: [&str; 13] = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    W.get(n).map(|s| s.to_string()).unwrap_or_else(|| n.to_string())
+}
+
+pub fn capitalised(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
+    }
 }
 
 /// Which news the News panel lists.
@@ -128,8 +149,6 @@ pub fn accent(fam: Option<&FamilyView>, sandbox: bool) -> Color {
 pub enum NewsShow {
     Major,
     All,
-    /// what the great families did (a live game only)
-    Families,
 }
 
 #[derive(Resource)]
@@ -141,10 +160,6 @@ pub struct UiState {
     pub hover: bool,
     /// bumped whenever panel content must be rebuilt for reasons other than the year
     pub dirty: u64,
-    /// the family member whose posts are shown
-    pub expanded: Option<usize>,
-    /// the rival family opened in the list of great families
-    pub rival: Option<usize>,
     /// how many items the News panel lists, newest first; Show more adds to it
     pub news_rows: usize,
     /// which half of the Markets panel shows
@@ -170,7 +185,7 @@ const NEWS_ROWS: usize = 120;
 
 impl Default for UiState {
     fn default() -> Self {
-        UiState { card: Default::default(), tab: Some(Tab::News), news: NewsShow::Major, hover: false, dirty: 0, expanded: None, rival: None, news_rows: NEWS_ROWS, markets: MarketsShow::Prices, good: None, goods_folds: Default::default(), goods_long: false, by_month: false, months: 0, built: None, drawn_at: 0.0 }
+        UiState { card: Default::default(), tab: Some(Tab::News), news: NewsShow::Major, hover: false, dirty: 0, news_rows: NEWS_ROWS, markets: MarketsShow::Prices, good: None, goods_folds: Default::default(), goods_long: false, by_month: false, months: 0, built: None, drawn_at: 0.0 }
     }
 }
 
@@ -251,8 +266,8 @@ pub struct TabLabel;
 pub enum TopPart {
     /// the whole bar, from edge to edge
     Bar,
-    /// the family's card
-    Family,
+    /// the island's card
+    Island,
     /// the card with the date, the speeds and the steps
     Clock,
     /// the tabs' card
@@ -283,18 +298,15 @@ pub struct MonthBar;
 /// The part of it that has gone by.
 #[derive(Component)]
 pub struct MonthBarFill;
-/// One of the numbers under the family name.
+/// One of the numbers under the island's name.
 #[derive(Component)]
 pub struct FortuneSlot(pub usize);
 #[derive(Component)]
-pub struct FamilyNameText;
+pub struct CardNameText;
 #[derive(Component)]
 pub struct Crest;
 #[derive(Component)]
 pub struct CrestLetter;
-/// The crest on the family's shield (icons.rs `CRESTS`; naming.rs, where it is chosen).
-#[derive(Component)]
-pub struct CrestIcon;
 #[derive(Component)]
 pub struct SidePanel;
 #[derive(Component)]
@@ -416,7 +428,7 @@ pub fn plugin(app: &mut App) {
 /// area lies and that its edge is the frontier (docs/rules/land.md, "Stage
 /// 5c1"). Put on once the world is built, which a live game does off the
 /// main thread; nothing is asked of the simulation.
-fn globe_place_tip(mut commands: Commands, names: Query<Entity, (With<FamilyNameText>, Without<crate::tips::Tip>)>, mut done: Local<bool>) {
+fn globe_place_tip(mut commands: Commands, names: Query<Entity, (With<CardNameText>, Without<crate::tips::Tip>)>, mut done: Local<bool>) {
     if *done {
         return;
     }
@@ -600,8 +612,8 @@ const CLOCK_BUTTON_PAD: f32 = 7.0;
 /// to fit: `bar` is the room from edge to edge, `family` and `clock` the
 /// widths of those cards and `tabs` the tabs' card with its words, all in the
 /// same pixels.
-pub fn tabs_must_shrink(bar: f32, family: f32, clock: f32, tabs: f32) -> bool {
-    family + clock + tabs + 2.0 * TOP_GAP > bar + 0.5
+pub fn tabs_must_shrink(bar: f32, island: f32, clock: f32, tabs: f32) -> bool {
+    island + clock + tabs + 2.0 * TOP_GAP > bar + 0.5
 }
 
 /// In a window too narrow for the three cards across the top, the tabs keep
@@ -616,12 +628,12 @@ fn tabs_fit(parts: Query<(&ComputedNode, &TopPart)>, mut labels: Query<&mut Node
     if !*short {
         *with_words = width(TopPart::Tabs);
     }
-    let (bar, family, clock) = (width(TopPart::Bar), width(TopPart::Family), width(TopPart::Clock));
+    let (bar, island, clock) = (width(TopPart::Bar), width(TopPart::Island), width(TopPart::Clock));
     // (before the first layout nothing has a width)
     if bar <= 0.0 || clock <= 0.0 || *with_words <= 0.0 {
         return;
     }
-    let shrink = tabs_must_shrink(bar, family, clock, *with_words);
+    let shrink = tabs_must_shrink(bar, island, clock, *with_words);
     if shrink != *short {
         *short = shrink;
         for mut n in &mut labels {
@@ -630,17 +642,16 @@ fn tabs_fit(parts: Query<(&ComputedNode, &TopPart)>, mut labels: Query<&mut Node
     }
 }
 
-pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam: Option<Res<FamilyView>>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
+pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
     let f = &font.0;
     let sandbox = sandbox.is_some();
-    // in a sandbox the hand's ink takes the family colour's place (docs/designs/sandbox.md, 4.1)
-    let crest_col = if sandbox { crate::sandbox::HAND_INK } else { fam.as_ref().and_then(|v| v.player()).map(|p| p.colour).unwrap_or(Color::srgb(0.55, 0.47, 0.38)) };
-    let family_name = fam.as_ref().and_then(|v| v.player()).map(|p| format!("The {} family", p.name)).unwrap_or_else(|| "A recorded history".into());
-    // a sandbox's card is the island's: its number on the crest, its name beside it
+    // in a game the hand's ink is the accent (docs/designs/sandbox.md, 4.1)
+    let crest_col = if sandbox { crate::sandbox::HAND_INK } else { Color::srgb(0.55, 0.47, 0.38) };
+    // the card is the island's: its number on the crest, its name beside it
     let seed = data.r.header.meta.seed;
-    let card_name = if sandbox { format!("Simulation \u{00b7} {}", island_name(seed)) } else { family_name.clone() };
+    let card_name = if sandbox { format!("Simulation \u{00b7} {}", island_name(seed)) } else { "A recorded history".to_string() };
 
-    // three cards across the top: the family, the date and the clock, the tabs
+    // three cards across the top: the island, the date and the clock, the tabs
     commands
         .spawn((crate::window_memory::HudTop::default(),
             Node { position_type: PositionType::Absolute, left: Val::Px(14.0), right: Val::Px(14.0), top: Val::Px(12.0), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(TOP_GAP), ..default() },
@@ -654,7 +665,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             // them stands in the middle of the window (Lexi 61); their own widths are still what the
             // tabs' fit measures (`tabs_fit`)
             top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::Start, ..default() }).with_children(|top| {
-            top.spawn((Node { flex_shrink: 0.0, ..default() }, TopPart::Family)).with_children(|wrap| {
+            top.spawn((Node { flex_shrink: 0.0, ..default() }, TopPart::Island)).with_children(|wrap| {
                 wrap.spawn((
                     card(Node {
                         height: Val::Px(62.0),
@@ -664,10 +675,10 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         border_radius: BorderRadius::all(Val::Px(16.0)),
                         ..default()
                     }),
-                    OpenTab(if sandbox { Tab::Hand } else { Tab::Family }),
+                    OpenTab(if sandbox { Tab::Hand } else { Tab::News }),
                 ))
                 .with_children(|left| {
-                    // a little shield with the family's initial, or in a sandbox the island's number
+                    // a little shield with the island's number
                     left.spawn((
                         Node {
                             width: Val::Px(32.0),
@@ -685,21 +696,12 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         FocusPolicy::Block,
                     ))
                     .with_children(|c| {
-                        if sandbox {
-                            let number = seed.to_string();
-                            c.spawn((text(f, &number, crest_number_size(&number), Color::WHITE), TextLayout::default().with_no_wrap(), CrestLetter));
-                        } else {
-                            // the family's crest, as its name gives it until one is chosen (a click on
-                            // the shield offers them: naming.rs)
-                            let surname = fam.as_ref().and_then(|v| v.player()).map_or("", |p| p.name.as_str());
-                            let crest = crate::saves::crest_of(None, surname);
-                            // (as wide as the shield is within its border)
-                            c.spawn((crate::icons::icon(&icons.crests[crest], crate::icons::CREST_SIZE, Color::WHITE), CrestIcon));
-                        }
+                        let number = seed.to_string();
+                        c.spawn((text(f, &number, crest_number_size(&number), Color::WHITE), TextLayout::default().with_no_wrap(), CrestLetter));
                     });
                     left.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
                         // (a click on it, in a game, gives the saved game another name: naming.rs)
-                        col.spawn((text(f, &card_name, 19.0, INK), FamilyNameText, Interaction::default(), FocusPolicy::Block));
+                        col.spawn((text(f, &card_name, 19.0, INK), CardNameText, Interaction::default(), FocusPolicy::Block));
                         col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(4.0), ..default() }).with_children(|row| {
                             let slot = |row: &mut ChildSpawnerCommands, i: usize, gap: bool| {
                                 row.spawn((text(f, "", 13.5, MUTED), FortuneSlot(i), Node { margin: UiRect::right(Val::Px(if gap { 8.0 } else { 0.0 })), ..default() }));
@@ -710,14 +712,6 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                                 slot(row, 0, true);
                                 row.spawn(crate::icons::icon(&icons.works, 15.0, MUTED));
                                 slot(row, 1, false);
-                            } else if fam.is_some() {
-                                slot(row, 0, true);
-                                row.spawn(crate::icons::icon(&icons.coin, 15.0, Color::WHITE));
-                                slot(row, 1, true);
-                                row.spawn(crate::icons::icon(&icons.works, 15.0, MUTED));
-                                slot(row, 2, true);
-                                row.spawn(crate::icons::icon(&icons.land, 15.0, MUTED));
-                                slot(row, 3, false);
                             } else {
                                 row.spawn(crate::icons::icon(&icons.people, 15.0, MUTED));
                                 slot(row, 0, true);
@@ -778,21 +772,6 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         }
                     });
                 });
-                // decisions waiting: a tab hanging under the clock, shown only while there are some
-                if data.live {
-                    wrap.spawn((
-                        Node { display: Display::None, padding: UiRect::axes(Val::Px(14.0), Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(12.0)), ..default() },
-                        BackgroundColor(crest_col),
-                        card_shadow(),
-                        Interaction::default(),
-                        FocusPolicy::Block,
-                        UiBlock,
-                        crate::game::DecisionBadge,
-                    ))
-                    .with_children(|bt| {
-                        bt.spawn((text(f, "", 14.5, Color::WHITE), TextLayout::default().with_no_wrap()));
-                    });
-                }
             });
             top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::End, ..default() }).with_children(|top| {
             top.spawn((Node { flex_shrink: 0.0, justify_content: JustifyContent::End, ..default() }, TopPart::Tabs)).with_children(|wrap| {
@@ -807,8 +786,6 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 .with_children(|right| {
                     for &t in Tab::bar(sandbox) {
                         let ic = match t {
-                            Tab::Family => &icons.family,
-                            Tab::Holdings => &icons.holdings,
                             Tab::Markets => &icons.markets,
                             Tab::News => &icons.news,
                             Tab::Hand => &icons.pen,
@@ -817,7 +794,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         };
                         right.spawn((Node { column_gap: Val::Px(6.0), ..button_node(11.0, 7.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, TabButton(t))).with_children(|bt| {
                             bt.spawn(crate::icons::icon(ic, 16.0, INK));
-                            bt.spawn((text(f, t.label(sandbox), 15.0, INK), TabLabel));
+                            bt.spawn((text(f, t.label(), 15.0, INK), TabLabel));
                         });
                     }
                 });
@@ -852,29 +829,6 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             });
             p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelHead));
             scroll_list(p, card, Node { flex_grow: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(6.0), padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelBody, |_| {});
-        });
-
-    // a reminder of the keys, under the panel
-    commands
-        .spawn((crate::showcase::NotInShowcase, card(Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(14.0),
-            bottom: Val::Px(12.0),
-            width: Val::Px(380.0),
-            height: Val::Px(46.0),
-            padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            border_radius: BorderRadius::all(Val::Px(14.0)),
-            ..default()
-        })))
-        .with_children(|h| {
-            for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "pan"), ("Tab", "map only")] {
-                h.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|kv| {
-                    keycap(kv, f, key);
-                    kv.spawn(text(f, what, 13.5, MUTED));
-                });
-            }
         });
 
     // the help card, shown with H
@@ -934,7 +888,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         ]);
                         let tabs = Tab::bar(sandbox);
                         let numbers = format!("1 to {}", tabs.len());
-                        let panels = tabs.iter().map(|t| t.label(sandbox)).collect::<Vec<_>>().join(", ");
+                        let panels = tabs.iter().map(|t| t.label()).collect::<Vec<_>>().join(", ");
                         group(right, "Panels and display", &[
                             (&numbers, &panels),
                             ("N", "Write a note with an optional screenshot"),
@@ -1244,12 +1198,11 @@ pub fn button_colours(mut q: Query<(&Interaction, &mut BackgroundColor, Has<Clea
     }
 }
 
-/// Selected tabs and the current speed are shown in the family's colour (the hand's ink in a sandbox).
+/// Selected tabs and the current speed are shown in the accent (the hand's ink in a game).
 #[allow(clippy::too_many_arguments)]
 fn active_styles(
     ui: Res<UiState>,
     tl: Res<Timeline>,
-    fam: Option<Res<FamilyView>>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
     tabs: Query<(&TabButton, &Interaction, &Children, Entity), Without<SpeedButton>>,
     speeds: Query<(&SpeedButton, &Interaction, &Children, Entity), Without<TabButton>>,
@@ -1257,7 +1210,7 @@ fn active_styles(
     mut cols: Query<&mut TextColor>,
     mut imgs: Query<&mut ImageNode>,
 ) {
-    let accent = accent(fam.as_deref(), sandbox.is_some());
+    let accent = accent(sandbox.is_some());
     // (`muted`: a step of the speed that can go no further has its word muted)
     let mut paint = |e: Entity, children: &Children, on: bool, muted: bool, inter: &Interaction| {
         if let Ok(mut bg) = bgs.get_mut(e) {
@@ -1355,13 +1308,12 @@ fn speed_clicks(mut tl: ResMut<Timeline>, data: Res<Data>, q: Query<(&Interactio
     }
 }
 
-fn news_filter_click(mut ui: ResMut<UiState>, data: Res<Data>, q: Query<&Interaction, (Changed<Interaction>, With<NewsFilter>)>) {
+fn news_filter_click(mut ui: ResMut<UiState>, q: Query<&Interaction, (Changed<Interaction>, With<NewsFilter>)>) {
     for i in &q {
         if *i == Interaction::Pressed {
             ui.news = match ui.news {
                 NewsShow::Major => NewsShow::All,
-                NewsShow::All if data.live => NewsShow::Families,
-                _ => NewsShow::Major,
+                NewsShow::All => NewsShow::Major,
             };
             ui.news_rows = NEWS_ROWS;
         }
@@ -1444,7 +1396,7 @@ fn timeline_drag(
 /// frame or two after, so anything drawn under the pointer trails it; and the dot stood at the
 /// year's turn, not at the pointer. So the system's pointer is hidden over the rail and the dot
 /// stands exactly where it was: nothing is left for it to trail. Where the dot cannot follow (in
-/// the family game, past the present, where a press goes no further) the pointer shows again.
+/// a game, past the present, where a press goes no further) the pointer shows again.
 #[allow(clippy::too_many_arguments)]
 fn timeline_hover(
     data: Res<Data>,
@@ -1582,7 +1534,7 @@ fn timeline_ticks(mut commands: Commands, data: Res<Data>, sandbox: Option<Res<c
     let span = (r.ny.max(2) - 1) as f32;
     // where the knob stands when the clock is on the item's date (`clock::news_time`)
     let at = |year: f32| ((year - r.y0 as f32 - 1.0) / span * 100.0).clamp(0.0, 100.0);
-    // (a recording or a family game has no hand: what it has of kind "hand" is news like any other)
+    // (a recording has no hand: what it has of kind "hand" is news like any other)
     let by_hand = |e: &&crate::replay::Event| sandbox.is_some() && e.kind == "hand";
     commands.entity(e).with_children(|track| {
         for e in r.header.events.iter().filter(|e| e.major() && !by_hand(e)) {
@@ -1619,15 +1571,12 @@ fn topbar_text(
     data: Res<Data>,
     sm: Option<Res<crate::SeasonMats>>,
     clock: Res<crate::SeasonClock>,
-    fam: Option<Res<FamilyView>>,
     live: Option<Res<crate::live::Live>>,
     stills: Option<Res<crate::ShotPlanArgs>>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
-    mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<FamilyNameText>)>,
-    mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<FamilyNameText>)>,
-    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>)>,
-    mut crest: Query<&mut ImageNode, With<CrestIcon>>,
-    icons: Option<Res<crate::icons::Icons>>,
+    mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<CardNameText>)>,
+    mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<CardNameText>)>,
+    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<CardNameText>, Without<DateText>, Without<FortuneSlot>)>,
     naming: Option<Res<crate::naming::Naming>>,
     save_name: Option<Res<crate::naming::SaveName>>,
 ) {
@@ -1649,11 +1598,9 @@ fn topbar_text(
             t.0 = s.clone();
         }
     }
-    // the card's name (Lexi 106: "If you're playing as a family it should say '[family] Family' and
-    // if you're in the free play it should say 'Simulation [name of save]'"): in a family game the
-    // family's, whatever the saved game is called (the card is the family's); in a sandbox the
-    // saved game's, the name given it or the island's (`saves::save_name`); as typed while it is
-    // renamed in place
+    // the card's name (Lexi 106: "if you're in the free play it should say 'Simulation [name of
+    // save]'"): the saved game's, the name given it or the island's (`saves::save_name`); as typed
+    // while it is renamed in place
     let typed = naming.as_ref().and_then(|n| n.card_typed()).map(|t| format!("{t}|"));
     let given = save_name.as_ref().and_then(|s| s.given.clone());
     let mut title = |want: String| {
@@ -1667,38 +1614,13 @@ fn topbar_text(
             }
         }
     };
-    let vals: Vec<String> = match fam.as_ref().and_then(|v| v.player()) {
+    let vals: Vec<String> = if sandbox.is_some() {
         // the island's card: its figures are those of the year on the clock
-        _ if sandbox.is_some() => {
-            title(typed.clone().unwrap_or_else(|| format!("Simulation \u{00b7} {}", crate::saves::save_name(given.as_deref(), "", r.header.meta.seed))));
-            island_figures(r, k).to_vec()
-        }
-        Some(p) => {
-            // the family is known as it stands today: beside an earlier date
-            // its card says which year its figures are of (in the name, the
-            // shorter line, so the cards beside it stay where they are)
-            let past = live.as_ref().is_some_and(|l| crate::game::now_of(k, data.latest(), l.seen) == crate::game::Now::Past);
-            let own = format!("{} Family", p.name);
-            // (and the crest on its shield: the one chosen, or the one its name gives it)
-            if let Some(icons) = &icons {
-                let want = &icons.crests[crate::saves::crest_of(save_name.as_ref().and_then(|s| s.crest), &p.name)];
-                for mut img in &mut crest {
-                    if img.image != *want {
-                        img.image = want.clone();
-                    }
-                }
-            }
-            title(match typed.clone() {
-                Some(t) => t,
-                None if past => format!("{own} in {}", r.y0 + data.latest() as i32),
-                None => own,
-            });
-            vec![format!("Worth {}", money(p.net_worth)), money(p.cash), format!("{}", p.works), format!("{}", p.land)]
-        }
-        None => {
-            let pop = replay::annual(r, "pop", k).unwrap_or(0.0);
-            vec![crate::fmt_pop(pop), format!("replay of seed {}", r.header.meta.seed)]
-        }
+        title(typed.clone().unwrap_or_else(|| format!("Simulation \u{00b7} {}", crate::saves::save_name(given.as_deref(), r.header.meta.seed))));
+        island_figures(r, k).to_vec()
+    } else {
+        let pop = replay::annual(r, "pop", k).unwrap_or(0.0);
+        vec![crate::fmt_pop(pop), format!("replay of seed {}", r.header.meta.seed)]
     };
     for (mut t, slot) in &mut slots {
         if let Some(v) = vals.get(slot.0) {
@@ -1715,7 +1637,7 @@ pub fn island_name(seed: u64) -> String {
 }
 
 /// How large the island's number is written on the crest, which is 32 pixels
-/// across: one or two figures as large as a family's initial, more smaller.
+/// across: one or two figures large, more smaller.
 fn crest_number_size(number: &str) -> f32 {
     match number.chars().count() {
         0..=2 => 19.0,
@@ -1801,7 +1723,6 @@ fn panel_rebuild(
     tl: Res<Timeline>,
     data: Res<Data>,
     font: Res<UiFont>,
-    fam: Option<Res<FamilyView>>,
     live: Option<Res<crate::live::Live>>,
     art: PanelArt,
     mut body: Query<(Entity, Option<&Children>, &mut ScrollPosition), With<PanelBody>>,
@@ -1838,7 +1759,7 @@ fn panel_rebuild(
     ui.built = Some(key);
     let Some(tab) = ui.tab else { return };
     for mut t in &mut title {
-        t.0 = tab.label(sandbox.is_some()).to_string();
+        t.0 = tab.label().to_string();
     }
     let Ok((be, children, mut scroll)) = body.single_mut() else { return };
     if let Some(ch) = children {
@@ -1859,31 +1780,24 @@ fn panel_rebuild(
     }
     let f = font.0.clone();
     let r = &data.r;
-    let fam = fam.as_deref();
     let PanelArt { mut images, icons } = art;
     let mut goods_long = None;
-    // the family is known as it stands today: its panels say so when the clock has been taken back
-    let past = live.as_ref().is_some_and(|l| crate::game::now_of(k, data.latest(), l.seen) == crate::game::Now::Past);
-    let accent = accent(fam, sandbox.is_some());
+    let accent = accent(sandbox.is_some());
     // the news of the year in progress is listed as it comes
     let in_progress = live.is_some() && k >= data.latest() && r.filled < r.ny;
     let news_to = r.y0 + k as i32 + in_progress as i32;
     // the last month that is over, or the newest before it that the run has (a month that has
     // come may wait a moment to go into the run, and the goods would have no price to show)
     let by_month = ui.by_month.then(|| replay::month_reached(r, clock::series_month(tl.t).saturating_sub(1)));
-    let stands = live.as_ref().map(|l| &l.standing).filter(|_| !past);
     if let (Tab::News, Some(he)) = (tab, he) {
         commands.entity(he).with_children(|p| news_head(p, &f, r, news_to, ui.news));
     }
     commands.entity(be).with_children(|p| match tab {
-        // (in a sandbox nobody's family is "Your family")
-        Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows, fam.and_then(|v| v.player).filter(|_| sandbox.is_none())),
+        Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows),
         Tab::Markets => {
             let meals = region_meals(hand.told.as_deref(), live.is_some() && k >= data.latest());
             goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, &rules, meals));
         }
-        Tab::Family => family::family_panel(p, &f, fam, r, k, past, ui.expanded, ui.rival, stands),
-        Tab::Holdings => family::holdings_panel(p, &f, fam, r, k, past),
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
         Tab::Towns => towns_panel(p, &f, r, k),
@@ -1916,8 +1830,7 @@ pub fn kind_colour(kind: &str) -> Color {
         "emigration" => Color::srgb(0.30, 0.34, 0.56),
         // what the hand did in a sandbox, in its ink
         "hand" => crate::sandbox::HAND_INK,
-        // what became of the player's own orders at a year's turn (`Toasts::say`): done, or not
-        "orders" => Color::srgb(0.62, 0.30, 0.45),
+        // an edit the game refused, or a name that could not be kept (`Toasts::say`)
         "orders_refused" => Color::srgb(0.70, 0.25, 0.22),
         // a note kept at the window (note.rs)
         "note" => crate::note::NOTE_INK,
@@ -1949,10 +1862,11 @@ pub fn kind_label(kind: &str) -> &'static str {
         "family" => "Families",
         "emigration" => "Emigration",
         "state" => "The state",
-        "orders" | "orders_refused" => "Your orders",
         "hand" => "By hand",
+        "orders_refused" => "Not done",
         "note" => "Your note",
         "follow" => "The view",
+        "game" => "The game",
         _ => "News",
     }
 }
@@ -2070,7 +1984,6 @@ fn news_wanted(e: &replay::Event, show: NewsShow) -> bool {
     match show {
         NewsShow::Major => e.major(),
         NewsShow::All => true,
-        NewsShow::Families => e.family.is_some(),
     }
 }
 
@@ -2087,7 +2000,6 @@ fn news_head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i
         let label = match show {
             NewsShow::Major => "Showing major",
             NewsShow::All => "Showing all",
-            NewsShow::Families => "Showing the families",
         };
         small_button(row, f, label, NewsFilter);
     });
@@ -2096,7 +2008,7 @@ fn news_head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i
 /// The news up to the end of `year`, newest first. A piece about a place is a
 /// button: pressed, it takes the view there and opens the note on it, as a
 /// row of the Hand tab does (`hand_tab::HandRow`; Lexi 3).
-fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow, rows: usize, player: Option<usize>) {
+fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow, rows: usize) {
     let wanted = |e: &replay::Event| news_wanted(e, show);
     let n = news_count(r, year, show);
     let mut shown = 0;
@@ -2118,12 +2030,7 @@ fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: 
             row.insert((Interaction::default(), FocusPolicy::Block, crate::hand_tab::HandRow(c)));
         }
         row.with_children(|row| {
-                // family news in the family's colour, the player's own marked as such
-                let (colour, label) = match e.family {
-                    Some(fi) if Some(fi) == player => (family::banner(fi), "Your family"),
-                    Some(fi) => (family::banner(fi), kind_label(&e.kind)),
-                    None => (kind_colour(&e.kind), kind_label(&e.kind)),
-                };
+                let (colour, label) = (kind_colour(&e.kind), kind_label(&e.kind));
                 chip(row, colour);
                 row.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 1.0, ..default() }).with_children(|col| {
                     col.spawn(text(f, &format!("{}  \u{00b7}  {}", label, clock::news_month(e.year)), 12.0, colour));
@@ -2365,12 +2272,12 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     // first two either by the year or by the month (the Work half's figures are whole years')
     p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, ..default() }).with_children(|row| {
         for (label, s) in [("Goods", MarketsShow::Prices), ("The region", MarketsShow::Island), ("Work", MarketsShow::Work)] {
-            family::chip_button(row, f, label, s == show, accent, MarketsChip(s));
+            crate::ui::chip_button(row, f, label, s == show, accent, MarketsChip(s));
         }
         row.spawn(Node { flex_grow: 1.0, ..default() });
         if show != MarketsShow::Work {
             for (label, months) in [("By year", false), ("By month", true)] {
-                family::chip_button(row, f, label, months == by_month.is_some(), accent, MonthsChip(months));
+                crate::ui::chip_button(row, f, label, months == by_month.is_some(), accent, MonthsChip(months));
             }
         }
     });
@@ -2442,7 +2349,7 @@ const INVESTOR_ROWS: usize = 10;
 
 /// What the foot of "What investors are building" says when there are more kinds of new works than it lists.
 fn investors_foot(kinds: usize) -> Option<String> {
-    (kinds > INVESTOR_ROWS).then(|| format!("The {} kinds with the best returns, of {kinds} built.", family::number_word(INVESTOR_ROWS)))
+    (kinds > INVESTOR_ROWS).then(|| format!("The {} kinds with the best returns, of {kinds} built.", crate::ui::number_word(INVESTOR_ROWS)))
 }
 
 #[cfg(test)]

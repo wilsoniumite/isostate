@@ -42,7 +42,7 @@ use isostate_core::globeland::Knob;
 use isostate_core::island::{default_of, range_of, Island, Part, SETTINGS};
 
 use crate::island_map::{self, MapAsk};
-use crate::saves::{self, Listed, Place};
+use crate::saves::{self, Listed};
 use crate::ui::{self, BTN, INK, MUTED, RULE};
 use crate::UiFont;
 
@@ -67,7 +67,6 @@ pub enum Mode {
 pub struct PictureAsk {
     pub path: String,
     screen: Screen,
-    pub family: bool,
     pub begin: bool,
     /// a name whose tooltip is opened and locked for the picture (`tip:Land`)
     pub tip: Option<String>,
@@ -140,7 +139,6 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "settings" | "more" => pic.screen = Screen::Settings,
                         "load" => pic.screen = Screen::Load,
                         "credits" => pic.screen = Screen::Credits,
-                        "family" => pic.family = true,
                         "begin" => pic.begin = true,
                         "new" => pic.screen = Screen::NewGame,
                         "planet" | "island" => pic.island = true,
@@ -172,7 +170,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, family, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -247,27 +245,18 @@ pub const SEASONS: [(&str, Option<f32>); 5] = [("Clock", None), ("Spring", Some(
 /// How many times taller the hills may be drawn, as `--relief` takes it (`newland::relief`); the
 /// first is the game's own.
 pub const RELIEFS: [(&str, f32); 4] = [("1×", 1.0), ("1.5×", 1.5), ("2×", 2.0), ("3×", 3.0)];
-/// The island a game is on when nobody says (`--seed`), and its families.
+/// The island a game is on when nobody says (`--seed`).
 pub const SEED: u64 = 7;
-pub const FAMILIES: usize = 6;
 pub const SIZE: (u32, u32) = (1600, 1000);
 /// Typing a planet number, stepping it and reading it back all take the same range.
 pub const MOST_SEED: u64 = u32::MAX as u64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Sandbox,
-    Family,
-}
-
 /// Every choice on the page, as the command line has it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choices {
-    pub kind: Kind,
     /// which of `starts()`
     pub start: usize,
     pub seed: u64,
-    pub families: usize,
     pub to: i64,
     pub advance: usize,
     /// which of `SEASONS`
@@ -285,7 +274,7 @@ pub struct Choices {
 
 impl Default for Choices {
     fn default() -> Self {
-        Choices { kind: Kind::Sandbox, start: 0, seed: SEED, families: FAMILIES, to: isostate_core::save::LATEST_YEAR, advance: 0, season: 0, relief: 0, size: SIZE, view: None, island: Island::default() }
+        Choices { start: 0, seed: SEED, to: isostate_core::save::LATEST_YEAR, advance: 0, season: 0, relief: 0, size: SIZE, view: None, island: Island::default() }
     }
 }
 
@@ -435,10 +424,8 @@ fn globe_hides(i: usize) -> bool {
 /// One choice, as a row of the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Field {
-    Kind,
     Start,
     Seed,
-    Families,
     To,
     Advance,
     Season,
@@ -455,7 +442,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const NEW: [Field; 6] = [Field::Kind, Field::Start, Field::Seed, Field::Families, Field::To, Field::Advance];
+    pub const NEW: [Field; 4] = [Field::Start, Field::Seed, Field::To, Field::Advance];
     pub const DISPLAY: [Field; 4] = [Field::Season, Field::Relief, Field::Size, Field::View];
 
     /// Planet controls, in the order of their groups.
@@ -486,10 +473,8 @@ impl Field {
             Field::Isle(i) => ON_PAGE[i.min(ON_PAGE.len() - 1)].label,
             Field::Knob(k) => knob(k).name,
             Field::Rivers => "Rivers",
-            Field::Kind => "Play",
             Field::Start => "Start",
             Field::Seed => "Planet",
-            Field::Families => "Families",
             Field::To => "Last year",
             Field::Advance => "Opens in",
             Field::Season => "Season",
@@ -503,12 +488,10 @@ impl Field {
     /// (docs/designs/words.md: three sentences at most, 18 words each).
     pub fn says(self) -> &'static str {
         match self {
-            Field::Kind => "In Sandbox you can watch the region grow and edit it. In a family game you control one family. Both modes save automatically.",
             Field::Start => "Settled begins with farms and towns across the region. Landfall begins with one harbour town. Planet settings control the starting population.",
             Field::Seed => "The planet number and its settings determine the landscape. Use Planet settings to choose a region on the map.",
-            Field::Families => "The great families hold land and firms across the region. In the family game you play one of them.",
             Field::To => "The game ends after this year. Resuming a saved game preserves its original end year.",
-            Field::Advance => "The region develops from 1750 until you take control in January of the selected year. Family games starting after 1751 have separate trial saves.",
+            Field::Advance => "The region develops from 1750 until you take control in January of the selected year.",
             Field::Season => "Clock changes the landscape with the seasons. Choose a season to show it all year. This affects the view only.",
             Field::Relief => "How many times taller the hills are drawn. The game draws them three times their height already. The simulation and every number shown keep the true heights.",
             Field::Size => "The size of the game's window, in pixels. The window can be made larger once the game is open.",
@@ -522,7 +505,7 @@ impl Field {
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Kind | Field::Start | Field::Season | Field::Relief | Field::Rivers)
+        matches!(self, Field::Start | Field::Season | Field::Relief | Field::Rivers)
     }
 
     /// The market towns are the settled island's. Landfall has one.
@@ -570,7 +553,6 @@ impl Choices {
     /// The names of a laid-out field's options, and which is chosen.
     pub fn options(&self, f: Field) -> (Vec<String>, usize) {
         match f {
-            Field::Kind => (vec!["Sandbox".into(), "Family game".into()], (self.kind == Kind::Family) as usize),
             Field::Start => (starts().iter().map(|s| s.name.to_string()).collect(), self.start),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
             Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
@@ -583,7 +565,6 @@ impl Choices {
     pub fn value(&self, f: Field) -> String {
         match f {
             Field::Seed => self.seed.to_string(),
-            Field::Families => self.families.to_string(),
             Field::To => self.to.to_string(),
             Field::Advance => (1751 + self.advance).to_string(),
             Field::Size => format!("{} \u{00d7} {}", self.size.0, self.size.1),
@@ -660,7 +641,6 @@ impl Choices {
     /// Choose a laid-out field's option `i`.
     pub fn set(&mut self, f: Field, i: usize) {
         match f {
-            Field::Kind => self.kind = if i == 1 { Kind::Family } else { Kind::Sandbox },
             Field::Start => {
                 let was = self.start;
                 self.start = i.min(starts().len().saturating_sub(1));
@@ -681,7 +661,6 @@ impl Choices {
         let go = |i: usize, n: usize| (i as i64 + by as i64).clamp(0, n as i64 - 1) as usize;
         match f {
             Field::Seed => self.seed = (self.seed as i64 + by as i64).clamp(1, MOST_SEED as i64) as u64,
-            Field::Families => self.families = (self.families as i64 + by as i64).clamp(1, isostate_core::save::MAX_FAMILIES as i64) as usize,
             Field::To => {
                 self.to = LAST_YEARS[go(at_or_below(&LAST_YEARS, &self.to), LAST_YEARS.len())];
                 // a game that would open after its last year opens as late as it can
@@ -726,7 +705,7 @@ impl Choices {
 
     /// Whether a number can be typed into the field (`type_in`).
     pub fn typed(f: Field) -> bool {
-        matches!(f, Field::Seed | Field::Families | Field::To | Field::Advance | Field::Isle(_) | Field::Knob(_))
+        matches!(f, Field::Seed | Field::To | Field::Advance | Field::Isle(_) | Field::Knob(_))
     }
 
     /// Keep a typed sign and ignore units and thousands separators ("1,000 m" is 1000).
@@ -748,11 +727,6 @@ impl Choices {
                 let n = v.round().clamp(1.0, MOST_SEED as f64);
                 fit(n, v, n.to_string());
                 self.seed = n as u64;
-            }
-            Field::Families => {
-                let n = v.round().clamp(1.0, isostate_core::save::MAX_FAMILIES as f64);
-                fit(n, v, n.to_string());
-                self.families = n as usize;
             }
             Field::To => {
                 self.to = nearest(&LAST_YEARS, v);
@@ -791,24 +765,18 @@ impl Choices {
     /// The line under a field: a term and a number where it can be, a short sentence where not.
     pub fn line(&self, f: Field) -> String {
         match f {
-            Field::Kind => match self.kind {
-                Kind::Sandbox => "Watch the region grow or edit it as you play.".into(),
-                Kind::Family => "Manage the land and firms of one family.".into(),
-            },
             Field::Start if self.landfall() => {
                 let people = self.island_said().people.unwrap_or(isostate_core::island::LANDFALL_PEOPLE.0);
                 format!("One harbour town with {} people.", ui::thousands(people as f32))
             }
             Field::Start => starts().get(self.start).map_or(String::new(), |s| s.line.to_string()),
             Field::Seed => "Change the number to explore another planet.".into(),
-            Field::Families => "Families own land and firms across the region.".into(),
             Field::To => format!("{} from 1750.", crate::clock::count((self.to - 1750 + 1).max(0) as usize, "year")),
             Field::Advance => {
                 if self.advance == 0 {
                     "Play begins after the first year.".into()
                 } else {
-                    let trial = if self.kind == Kind::Family { " Separate trial save." } else { "" };
-                    format!("{}{trial}", play_words(self.advance + 1))
+                    play_words(self.advance + 1)
                 }
             }
             Field::Season => if self.season == 0 { "The seasons follow the clock.".into() } else { "Held all year.".into() },
@@ -842,15 +810,12 @@ impl Choices {
 
     /// A new game uses the rules of the chosen start.
     pub fn args(&self) -> Vec<String> {
-        let mut v = vec![if self.kind == Kind::Family { "--family" } else { "--sandbox" }.to_string(), "--new".to_string()];
+        let mut v = vec!["--new".to_string()];
         if let Some(a) = starts().get(self.start).and_then(|s| s.arg) {
             v.push(a.to_string());
         }
         if self.seed != SEED {
             v.extend(["--seed".to_string(), self.seed.to_string()]);
-        }
-        if self.families != FAMILIES {
-            v.extend(["--families".to_string(), self.families.to_string()]);
         }
         if self.to != isostate_core::save::LATEST_YEAR {
             v.extend(["--to".to_string(), self.to.to_string()]);
@@ -870,10 +835,8 @@ impl Choices {
     pub fn to_text(&self) -> String {
         let start = starts().get(self.start).map_or("settled", |s| s.word);
         format!(
-            "The start page's last choices. Delete this file to forget them.\nkind: {}\nstart: {start}\nseed: {}\nfamilies: {}\nto: {}\nadvance: {}\nseason: {}\nrelief: {}\nsize: {}x{}\nview: {}\nisland: {}\n",
-            if self.kind == Kind::Family { "family" } else { "sandbox" },
+            "The start page's last choices. Delete this file to forget them.\nstart: {start}\nseed: {}\nto: {}\nadvance: {}\nseason: {}\nrelief: {}\nsize: {}x{}\nview: {}\nisland: {}\n",
             self.seed,
-            self.families,
             self.to,
             self.advance,
             SEASONS[self.season.min(SEASONS.len() - 1)].0,
@@ -894,10 +857,8 @@ impl Choices {
             let Some((key, value)) = line.split_once(": ") else { continue };
             let value = value.trim();
             match key {
-                "kind" => c.kind = if value == "family" { Kind::Family } else { Kind::Sandbox },
                 "start" => c.start = starts().iter().position(|s| s.word == value).unwrap_or(0),
                 "seed" => c.seed = value.parse().ok().filter(|s| (1..=MOST_SEED).contains(s)).unwrap_or(SEED),
-                "families" => c.families = value.parse().ok().filter(|&n| isostate_core::save::families_allowed(n).is_ok()).unwrap_or(FAMILIES),
                 "to" => c.to = value.parse().ok().filter(|y| LAST_YEARS.contains(y)).unwrap_or(c.to),
                 "advance" => c.advance = value.parse().ok().filter(|a| ADVANCES.contains(a)).unwrap_or(0),
                 "season" => c.season = SEASONS.iter().position(|s| s.0 == value).unwrap_or(0),
@@ -1085,17 +1046,10 @@ impl Page {
         v
     }
 
-    /// The saved game a new one with the choices as they stand would take the place of: the same
-    /// island and number of families, kept in the same place (a family game begun some years in
-    /// is a trial, kept apart).
+    /// The saved game a new one with the choices as they stand would take the place of: the
+    /// session of the same planet.
     pub fn clash(&self) -> Option<usize> {
-        let c = &self.choices;
-        let place = match c.kind {
-            Kind::Family if c.advance > 0 => Place::Trial,
-            Kind::Family => Place::Family,
-            Kind::Sandbox => Place::Sandbox,
-        };
-        self.saves.iter().position(|s| s.place == place && s.seed == c.seed && s.families == c.families)
+        self.saves.iter().position(|s| s.seed == self.choices.seed)
     }
 
     /// What the page says when it asks.
@@ -1105,9 +1059,9 @@ impl Page {
             let file = saves::previous(&s.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             format!("Its backup is saved as {file}. Open it with --load from the command line.")
         } else {
-            "This game has no orders or edits, so it gets no backup.".to_string()
+            "This game has no edits, so it gets no backup.".to_string()
         };
-        format!("“{}” \u{00b7} {} \u{00b7} Planet {} \u{00b7} {}\n\nStarting a new game replaces this save in the list. {backup}", s.name, save_date(s), s.seed, family_count(s.families))
+        format!("“{}” \u{00b7} {} \u{00b7} Planet {}\n\nStarting a new game replaces this save in the list. {backup}", s.name, save_date(s), s.seed)
     }
 
     fn move_focus(&mut self, by: i32) {
@@ -1149,10 +1103,6 @@ pub fn ago(when: u64, now: u64) -> String {
         172_800..1_209_600 => format!("{} days ago", secs / 86_400),
         _ => crate::note::day_and_time(when).0,
     }
-}
-
-fn family_count(n: usize) -> String {
-    if n == 1 { "1 family".into() } else { format!("{n} families") }
 }
 
 /// A saved game's date as the clock would show it: "March 1784", or the last
@@ -1307,9 +1257,6 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         Some(_) => Choices::default(),
         None => std::fs::read_to_string(kept_at()).map(|t| Choices::from_text(&t)).unwrap_or_default(),
     };
-    if picture.as_ref().is_some_and(|p| p.family) {
-        choices.kind = Kind::Family;
-    }
     if let Some(i) = picture.as_ref().and_then(|p| p.start.as_ref()).and_then(|w| starts().iter().position(|s| &s.word == w)) {
         choices.start = i;
     }
@@ -1328,7 +1275,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     page.show(picture.as_ref().map_or(Screen::Home, |p| {
         if p.island {
             Screen::Planet
-        } else if p.start.is_some() || p.seed.is_some() || p.family || p.begin {
+        } else if p.start.is_some() || p.seed.is_some() || p.begin {
             Screen::NewGame
         } else {
             p.screen
@@ -1523,15 +1470,10 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
 pub const FIRST_OPEN: &str = "planet needs generating";
 
 fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed, now: u64) {
-    let what = match s.place {
-        Place::Sandbox => "Sandbox".to_string(),
-        Place::Family => "Family game".to_string(),
-        Place::Trial => "Family game, a trial".to_string(),
-    };
     // (its island, where its name is not the island's own)
     let island = ui::island_name(s.seed);
     let mut details = if s.name == island { vec![] } else { vec![island] };
-    details.extend([save_date(s), family_count(s.families), format!("to {}", s.to)]);
+    details.extend([save_date(s), format!("to {}", s.to)]);
     if s.landfall {
         details.push("Landfall".into());
     }
@@ -1570,7 +1512,6 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
             l.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, ..default() }).with_children(|t| {
                 // its name: a click there types another in its place, a click elsewhere on the row goes on
                 t.spawn((ui::text(f, &s.name, 17.0, INK), Interaction::default(), FocusPolicy::Block, Press::Rename(i), SaveTitle(i)));
-                t.spawn(ui::text(f, &what, 15.0, if s.place == Place::Sandbox { CHOSEN } else { INK }));
             });
             l.spawn(ui::text(f, &details.join(" \u{00b7} "), 13.5, MUTED));
         });
@@ -1884,7 +1825,7 @@ fn name_in(page: &mut Page) {
     if typed.is_empty() {
         return;
     }
-    let own = saves::save_name(None, if s.place == Place::Sandbox { "" } else { &s.family }, s.seed);
+    let own = saves::save_name(None, s.seed);
     let folder = saves::folder();
     match saves::set_name(&folder, s.started, if typed == own { "" } else { &typed }) {
         Ok(()) => {
@@ -2927,10 +2868,10 @@ mod tests {
         for start in [
             "runs/rust7/run.bin",
             "runs/x/run.bin --year 1850 --shot out.png",
-            "--family",
+            "--keep",
             "--sandbox",
             "--new",
-            "--seed 11 --families 4",
+            "--seed 11",
             "--size 1600x1000",
             "--no-tilt",
             "--advance 5 --sandbox --shot trial.png",
@@ -2960,7 +2901,7 @@ mod tests {
         let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,island:rain=450,island:lakes=0,seed:11,time"), &[]) else { panic!("a picture") };
         assert!(p.island && p.time && p.seed == Some(11) && p.sets == Island::parse("rain=450,lakes=0").unwrap());
         assert!(wanted(&line("--page-shot p.png,island:rian=450"), &[]).unwrap_err().contains("rian"));
-        assert!(wanted(&line("--start-page --family"), &[]).unwrap_err().contains("--family is an option of a game"));
+        assert!(wanted(&line("--start-page --landfall"), &[]).unwrap_err().contains("--landfall is an option of a game"));
         assert!(wanted(&line("--page-shot"), &[]).is_err());
         assert!(wanted(&line("--page-shot p.png,blue"), &[]).unwrap_err().contains("blue"));
     }
@@ -2972,40 +2913,36 @@ mod tests {
     fn every_choice_gives_the_options_its_argument_gives() {
         type Check = fn(&crate::Args) -> bool;
         let rows: Vec<(&str, Box<dyn Fn(&mut Choices)>, &str, Check)> = vec![
-            ("as it opens: a new sandbox on island 7", Box::new(|_| {}), "--sandbox --new", |a| a.sandbox && a.new && a.fresh && a.seed == 7 && a.families == 6 && a.to.is_none() && a.advance == 0),
-            ("Play: Family game", Box::new(|c| c.set(Field::Kind, 1)), "--family --new", |a| !a.sandbox && a.family && a.fresh),
-            ("Start: Settled", Box::new(|c| c.set(Field::Start, 0)), "--sandbox --new", |a| a.sandbox && !a.landfall),
-            ("Planet: 8", Box::new(|c| c.step(Field::Seed, 1)), "--sandbox --new --seed 8", |a| a.seed == 8),
-            ("Planet: drawn, 412", Box::new(|c| c.seed = 412), "--sandbox --new --seed 412", |a| a.seed == 412),
-            ("Families: 5", Box::new(|c| c.step(Field::Families, -1)), "--sandbox --new --families 5", |a| a.families == 5),
-            ("Last year: 2025", Box::new(|c| c.step(Field::To, -1)), "--sandbox --new --to 2025", |a| a.to == Some(2025)),
-            ("Last year: 1900", Box::new(|c| c.to = 1900), "--sandbox --new --to 1900", |a| a.to == Some(1900)),
-            ("Opens in: 1760", Box::new(|c| c.step(Field::Advance, 1)), "--sandbox --new --advance 9", |a| a.advance == 9),
-            ("Opens in: 1900, family", Box::new(|c| { c.set(Field::Kind, 1); c.advance = 149; }), "--family --new --advance 149", |a| a.advance == 149 && !a.sandbox),
+            ("as it opens: a new game on island 7", Box::new(|_| {}), "--new", |a| a.sandbox && a.new && a.fresh && a.seed == 7 && a.to.is_none() && a.advance == 0),
+            ("Start: Settled", Box::new(|c| c.set(Field::Start, 0)), "--new", |a| a.sandbox && !a.landfall),
+            ("Planet: 8", Box::new(|c| c.step(Field::Seed, 1)), "--new --seed 8", |a| a.seed == 8),
+            ("Planet: drawn, 412", Box::new(|c| c.seed = 412), "--new --seed 412", |a| a.seed == 412),
+            ("Last year: 2025", Box::new(|c| c.step(Field::To, -1)), "--new --to 2025", |a| a.to == Some(2025)),
+            ("Last year: 1900", Box::new(|c| c.to = 1900), "--new --to 1900", |a| a.to == Some(1900)),
+            ("Opens in: 1760", Box::new(|c| c.step(Field::Advance, 1)), "--new --advance 9", |a| a.advance == 9),
             // (one land: the chips that chose the old island and the island maker's choose nothing)
-            ("Season: Summer", Box::new(|c| c.set(Field::Season, 2)), "--sandbox --new --season 0.5", |a| a.season == Some(0.5)),
-            ("Season: Winter", Box::new(|c| c.set(Field::Season, 4)), "--sandbox --new --season 0", |a| a.season == Some(0.0)),
-            ("Relief: 1.5×", Box::new(|c| c.set(Field::Relief, 1)), "--sandbox --new --relief 1.5", |a| a.relief == 1.5),
-            ("Relief: 1×, as the game comes", Box::new(|c| { c.set(Field::Relief, 2); c.set(Field::Relief, 0); }), "--sandbox --new", |a| a.relief == 1.0),
-            ("Window: 1920 x 1080", Box::new(|c| { c.step(Field::Size, 1); }), "--sandbox --new --size 1920x1080", |a| a.size == (1920, 1080)),
-            ("Map view: Rent", Box::new(|c| c.step(Field::View, 1)), "--sandbox --new --overlay rent", |a| a.overlay.as_deref() == Some("rent")),
-            ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--sandbox --new --landfall", |a| a.landfall && a.sandbox && a.fresh),
-            ("Start: Landfall, family", Box::new(|c| { c.set(Field::Kind, 1); c.set(Field::Start, 1); }), "--family --new --landfall", |a| a.landfall && !a.sandbox),
+            ("Season: Summer", Box::new(|c| c.set(Field::Season, 2)), "--new --season 0.5", |a| a.season == Some(0.5)),
+            ("Season: Winter", Box::new(|c| c.set(Field::Season, 4)), "--new --season 0", |a| a.season == Some(0.0)),
+            ("Relief: 1.5×", Box::new(|c| c.set(Field::Relief, 1)), "--new --relief 1.5", |a| a.relief == 1.5),
+            ("Relief: 1×, as the game comes", Box::new(|c| { c.set(Field::Relief, 2); c.set(Field::Relief, 0); }), "--new", |a| a.relief == 1.0),
+            ("Window: 1920 x 1080", Box::new(|c| { c.step(Field::Size, 1); }), "--new --size 1920x1080", |a| a.size == (1920, 1080)),
+            ("Map view: Rent", Box::new(|c| c.step(Field::View, 1)), "--new --overlay rent", |a| a.overlay.as_deref() == Some("rent")),
+            ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--new --landfall", |a| a.landfall && a.sandbox && a.fresh),
             // the island's settings, a row each (and every step of each below)
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
-            ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--sandbox --new", |a| a.island.plain()),
+            ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--new", |a| a.island.plain()),
             // the rivers as the planet ran them, said only when chosen, and off again says nothing
-            ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--sandbox --new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
-            ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--sandbox --new", |a| a.island.plain()),
-            ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--sandbox --new --island ore=0.25", |a| a.island.ore == Some(0.25)),
-            ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--sandbox --new --island stone=1.5", |a| a.island.stone == Some(1.5)),
-            ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--sandbox --new --island clay=0.75", |a| a.island.clay == Some(0.75)),
-            ("Woodland: ×2", Box::new(|c| c.island.woods = Some(2.0)), "--sandbox --new --island woods=2", |a| a.island.woods == Some(2.0)),
-            ("Population: 200,000", Box::new(|c| c.step(Field::Isle(9), 1)), "--sandbox --new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
-            ("Market towns: 12", Box::new(|c| c.island.towns = Some(12.0)), "--sandbox --new --island towns=12", |a| a.island.towns == Some(12.0)),
-            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(9), 1); }), "--sandbox --new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
+            ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
+            ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--new", |a| a.island.plain()),
+            ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--new --island ore=0.25", |a| a.island.ore == Some(0.25)),
+            ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--new --island stone=1.5", |a| a.island.stone == Some(1.5)),
+            ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--new --island clay=0.75", |a| a.island.clay == Some(0.75)),
+            ("Woodland: ×2", Box::new(|c| c.island.woods = Some(2.0)), "--new --island woods=2", |a| a.island.woods == Some(2.0)),
+            ("Population: 200,000", Box::new(|c| c.step(Field::Isle(9), 1)), "--new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
+            ("Market towns: 12", Box::new(|c| c.island.towns = Some(12.0)), "--new --island towns=12", |a| a.island.towns == Some(12.0)),
+            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(9), 1); }), "--new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
             // (landfall has one town; another start begins with its own people)
-            ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, 1); }), "--sandbox --new --landfall", |a| a.landfall && a.island.plain()),
+            ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, 1); }), "--new --landfall", |a| a.landfall && a.island.plain()),
         ];
         for (name, choose, want, check) in rows {
             let mut c = Choices::default();
@@ -3053,40 +2990,32 @@ mod tests {
     #[test]
     fn a_saved_game_is_gone_on_with_by_name_and_kept_where_it_was() {
         let dir = saves::test_dir("start-page-saves");
-        let listed = |place: Place, path: &str| Listed { has_orders: false, path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
-        let fam = crate::parse(&listed(Place::Family, "s/island-11-families-4.json").args()).unwrap();
-        assert!(!fam.sandbox && fam.family && fam.load.as_deref() == Some("s/island-11-families-4.json"));
-        assert_eq!(crate::opening(&fam).keeping(), crate::live::Keeping::Autosave);
-        let sb = crate::parse(&listed(Place::Sandbox, "s/sandbox/island-11-families-4.json").args()).unwrap();
-        assert!(sb.sandbox && sb.load.is_some());
+        let listed = |path: &str| Listed { has_orders: false, path: PathBuf::from(path), seed: 11, year: 1800, month: 3, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 11".into(), anew: None, planet: None };
+        let sb = crate::parse(&listed("s/sandbox/island-11.json").args()).unwrap();
+        assert!(sb.sandbox && sb.load.as_deref() == Some("s/sandbox/island-11.json"));
         assert_eq!(crate::opening(&sb).keeping(), crate::live::Keeping::Session);
-        let trial = crate::parse(&listed(Place::Trial, "s/trials/island-11-families-4.json").args()).unwrap();
-        assert_eq!(crate::opening(&trial).keeping(), crate::live::Keeping::Named("s/trials/island-11-families-4.json".into()));
-        for place in [Place::Family, Place::Sandbox, Place::Trial] {
-            let args = listed(place, "a folder/game.json").args();
-            assert_eq!(load_path(&args), Some("a folder/game.json"));
-        }
+        assert_eq!(load_path(&listed("a folder/game.json").args()), Some("a folder/game.json"));
         assert_eq!(load_path(&Choices::default().args()), None);
         // the window's choices go with it
-        let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed(Place::Sandbox, "a b/x.json")]) };
+        let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed("a b/x.json")]) };
         page.choices.step(Field::Size, -1);
-        assert_eq!(page.args(), ["--sandbox", "--load", "a b/x.json", "--size", "1600x900"]);
-        assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --sandbox --load \"a b/x.json\" --size 1600x900");
-        // the listing: each island's own game, session and trial, newest first, and nothing set aside
+        assert_eq!(page.args(), ["--load", "a b/x.json", "--size", "1600x900"]);
+        assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --load \"a b/x.json\" --size 1600x900");
+        // the listing: each planet's session, newest first, and nothing set aside, nor a game of the
+        // development build's names before 0.7.0
         std::fs::create_dir_all(dir.join("sandbox")).unwrap();
         std::fs::create_dir_all(dir.join("trials")).unwrap();
-        let game = isostate_core::save::Game::small(11, 4, 0);
+        let game = isostate_core::save::Game::small(11, 0, 0);
         let text = game.save(0).to_text();
-        for name in ["island-11-families-4.json", "island-11-families-4.1.json", "island-11-families-4.previous.json", "sandbox/island-11-families-4.json", "trials/island-11-families-4.json", "notes.json"] {
+        for name in ["island-11.json", "sandbox/island-11.json", "sandbox/island-11.1.json", "sandbox/island-11.previous.json", "sandbox/island-11-families-4.json", "notes.json"] {
             std::fs::write(dir.join(name), &text).unwrap();
         }
         let found = saves::listed_in(&dir);
-        let places: Vec<Place> = found.iter().map(|l| l.place).collect();
-        assert_eq!(found.len(), 3, "{places:?}");
-        assert!(places.contains(&Place::Family) && places.contains(&Place::Sandbox) && places.contains(&Place::Trial));
-        assert!(found.iter().all(|l| l.seed == 11 && l.families == 4 && l.year == 1749));
-        assert_eq!(saves::named_for("island-7-families-6.json"), Some((7, 6)));
-        assert_eq!(saves::named_for("island-7-families-6.previous.json"), None);
+        assert_eq!(found.len(), 1, "{:?}", found.iter().map(|l| l.path.clone()).collect::<Vec<_>>());
+        assert!(found.iter().all(|l| l.seed == 11 && l.year == 1749));
+        assert_eq!(saves::named_for("island-7.json"), Some(7));
+        assert_eq!(saves::named_for("island-7.previous.json"), None);
+        assert_eq!(saves::named_for("island-7-families-6.json"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3115,7 +3044,7 @@ mod tests {
     #[test]
     fn a_field_is_laid_again_only_when_what_it_shows_changes() {
         let mut c = Choices::default();
-        for field in [Field::Seed, Field::Families, Field::Size, Field::Kind, Field::Season] {
+        for field in [Field::Seed, Field::Size, Field::Season] {
             let before = shown_in(field, &c, None);
             assert_eq!(shown_in(field, &c.clone(), None), before, "{field:?} changed with nothing done");
             if Choices::typed(field) {
@@ -3141,9 +3070,7 @@ mod tests {
     #[test]
     fn the_choices_are_kept_and_read_back() {
         let mut c = Choices::default();
-        c.set(Field::Kind, 1);
         c.seed = 412;
-        c.step(Field::Families, 2);
         c.to = 1950;
         c.advance = 49;
         c.set(Field::Season, 3);
@@ -3159,13 +3086,14 @@ mod tests {
         // a setting out of every range is the usual island's
         assert_eq!(Choices::from_text("island: ore=0.5,people=10\n").island, Island::parse("ore=0.5").unwrap());
         // a file kept by 0.2 may say another land: there is one now, and the page opens on it
-        let kept = Choices::from_text("kind: family\nold_land: true\nisland: globe=0,hills=1450\n");
-        assert_eq!(kept, Choices { kind: Kind::Family, ..Choices::default() });
-        assert_eq!(kept.args().join(" "), "--family --new");
+        // (and the family game it may say, and its families, went with 0.7.0: what opens is a game)
+        let kept = Choices::from_text("kind: family\nfamilies: 4\nold_land: true\nisland: globe=0,hills=1450\n");
+        assert_eq!(kept, Choices::default());
+        assert_eq!(kept.args().join(" "), "--new");
         assert!(Choices::from_text("island: usual\n").island.plain());
         // Old menu choices never switch on extra rules for a new game.
         let old = Choices::from_text("kind: sandbox\nstart: landfall\nsettlers: off\nideas_by_sea: on\nexperimental: on\n");
-        assert_eq!(old.args(), ["--sandbox", "--new", "--landfall"]);
+        assert_eq!(old.args(), ["--new", "--landfall"]);
         // what cannot be read is left as it is by default
         assert_eq!(Choices::from_text("seed: x\nfamilies: 99\nto: 1913\nsize: 13x7\nview: rents\nnonsense"), Choices::default());
         // a game that would open after its last year opens as late as it can
@@ -3180,7 +3108,7 @@ mod tests {
     /// all of them and round, and Left or Right changes every field.
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
-        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
+        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1790, month: 0, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None };
         let mut page = page_of(Choices::default(), vec![listed.clone(), listed]);
         for (screen, start) in [(Screen::Home, 0), (Screen::NewGame, 0), (Screen::Planet, 0), (Screen::Planet, 1), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
             page.show(screen);
@@ -3222,7 +3150,7 @@ mod tests {
         // Reset puts every planet setting back.
         page.choices = Choices { island: Island::parse("hills=600,coal=2").unwrap(), ..Choices::default() };
         act(&mut page, Press::Reset);
-        assert!(page.choices.island.plain() && page.choices.args() == ["--sandbox", "--new"]);
+        assert!(page.choices.island.plain() && page.choices.args() == ["--new"]);
     }
 
     #[test]
@@ -3239,8 +3167,7 @@ mod tests {
     #[test]
     fn the_pages_lines_are_short() {
         let mut c = Choices::default();
-        for kind in [0, 1] {
-            c.set(Field::Kind, kind);
+        {
             for adv in [0, 9, 149] {
                 c.advance = adv;
                 for f in Field::NEW.iter().chain(&Field::DISPLAY) {
@@ -3312,7 +3239,7 @@ mod tests {
     fn a_piece_of_a_globe_and_its_knobs_are_a_command_line() {
         // The globe is the one world, implicit on the command line.
         let mut c = Choices::default();
-        assert_eq!(c.args().join(" "), "--sandbox --new");
+        assert_eq!(c.args().join(" "), "--new");
         // the island's land and coal stand aside, the knobs come in
         assert!(Field::Knob(0).shown(&c) && !Field::Isle(0).shown(&c) && !Field::Isle(4).shown(&c) && Field::Isle(5).shown(&c));
         c.step(Field::Knob(1), 1);
@@ -3320,7 +3247,7 @@ mod tests {
         // (a setting of the island's hidden is not said)
         c.island.hills = Some(1200.0);
         let args = c.args();
-        assert_eq!(args.join(" "), "--sandbox --new --island land=0.4,warmth=-3");
+        assert_eq!(args.join(" "), "--new --island land=0.4,warmth=-3");
         let a = crate::parse(&args).unwrap();
         assert!(a.island.on_globe() && a.island.knobs.get("land") == Some(&0.4));
         assert_eq!((c.value(Field::Knob(1)).as_str(), c.value(Field::Knob(2)).as_str()), ("40%", "-3 \u{00b0}C"));
@@ -3331,7 +3258,7 @@ mod tests {
         assert_eq!(Choices::from_text(&c.to_text()).island_said(), c.island_said());
         let mut page = Page { screen: Screen::Planet, ..page_of(c.clone(), vec![]) };
         act(&mut page, Press::Reset);
-        assert_eq!(page.choices.args().join(" "), "--sandbox --new");
+        assert_eq!(page.choices.args().join(" "), "--new");
         assert!(page.order().contains(&Focus::Field(Field::Knob(0))));
         page.show(Screen::Settings);
         assert!(page.order().contains(&Focus::Field(Field::Season)));
@@ -3373,7 +3300,7 @@ mod tests {
         act(&mut page, Press::View(1));
         assert_eq!(page.map_ask().view, island_map::PlanetView::Climate);
         act(&mut page, Press::Reset);
-        assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--sandbox", "--new", "--seed", "9998"]);
+        assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--new", "--seed", "9998"]);
     }
 
     #[test]
@@ -3422,10 +3349,6 @@ mod tests {
         // an island by its number, any number
         assert_eq!(c.type_in(Field::Seed, "4321"), Ok(None));
         assert_eq!(c.seed, 4321);
-        // families: no more than a game can have, and it says so
-        let said = c.type_in(Field::Families, "500").unwrap();
-        assert_eq!(c.families, isostate_core::save::MAX_FAMILIES);
-        assert!(said.is_some());
         // the last year: the nearest of those offered
         c.type_in(Field::To, "1940").unwrap();
         assert_eq!(c.to, 1950);
@@ -3445,46 +3368,42 @@ mod tests {
 
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
-        let saved = |place: Place, seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
-        let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)]);
+        let saved = |seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), seed, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: format!("Planet {seed}"), anew: None, planet: None };
+        let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved(7), saved(9)]);
         page.naming = Some((1, "West".into()));
         act(&mut page, Press::Rename(1));
         assert_eq!(page.naming, Some((1, "West".into())), "a second click must not erase a half-typed name");
-        // a sandbox of island 7 with six families is saved: Begin asks, and begins nothing yet
-        assert_eq!(page.clash(), Some(1));
+        // planet 7's session is saved: Begin asks, and begins nothing yet
+        assert_eq!(page.clash(), Some(0));
         act(&mut page, Press::Begin);
-        assert_eq!((page.confirm, page.go.is_some()), (Some(1), false));
-        let warning = page.clash_words(1);
-        for part in ["Fairfax Family", "Planet 7", "6 families", "no backup"] {
+        assert_eq!((page.confirm, page.go.is_some()), (Some(0), false));
+        let warning = page.clash_words(0);
+        for part in ["Planet 7", "no backup"] {
             assert!(warning.contains(part), "{warning}");
         }
-        page.saves[1].has_orders = true;
-        let warning = page.clash_words(1);
+        page.saves[0].has_orders = true;
+        let warning = page.clash_words(0);
         assert!(warning.contains("x.previous.json") && warning.contains("--load"), "{warning}");
-        assert_eq!(family_count(1), "1 family");
         // Keep save begins nothing; Replace save begins it
         act(&mut page, Press::KeepIt);
         assert_eq!((page.confirm, page.go.is_some()), (None, false));
         act(&mut page, Press::Begin);
         act(&mut page, Press::BeginAnyway);
         assert_eq!((page.confirm, page.go.clone()), (None, Some(page.choices.args())));
-        // the family game is kept apart from the sandbox, and one begun some years in apart again
-        page.choices.kind = Kind::Family;
-        assert_eq!(page.clash(), Some(0));
+        // a game begun some years in takes the session's place all the same; another planet its own
         page.choices.advance = 25;
-        assert_eq!(page.clash(), None);
+        assert_eq!(page.clash(), Some(0));
         page.choices.seed = 9;
-        assert_eq!(page.clash(), Some(2));
-        // another island, or another number of families, takes no game's place
-        page.choices.families = 5;
+        assert_eq!(page.clash(), Some(1));
+        page.choices.seed = 8;
         assert_eq!(page.clash(), None);
     }
     /// The page's new lines on its cards and beside Begin keep the glossary's rules for a card:
     /// twelve words a sentence at most, none of the words kept out.
     #[test]
     fn the_pages_card_lines_keep_to_twelve_words() {
-        let saved = Listed { has_orders: true, path: PathBuf::from("island-7-families-6.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
-        let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved]);
+        let saved = Listed { has_orders: true, path: PathBuf::from("island-7.json"), seed: 7, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None };
+        let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved]);
         let backed_up = page.clash_words(0);
         page.saves[0].has_orders = false;
         let not = page.clash_words(0);
@@ -3500,7 +3419,7 @@ mod tests {
                 assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
             }
         }
-        assert!(backed_up.contains("island-7-families-6.previous.json"), "{backed_up}");
+        assert!(backed_up.contains("island-7.previous.json"), "{backed_up}");
     }
 
     #[test]
@@ -3554,7 +3473,7 @@ mod tests {
     #[test]
     fn go_on_waits_for_a_saved_games_planet_not_stored_yet() {
         let globe = isostate_core::params::default_params().land.globe;
-        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), place: Place::Family, seed: 7, families: 6, year: 1750, month: 4, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: Some("0.4.2".into()), planet };
+        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1750, month: 4, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: Some("0.4.2".into()), planet };
         let unmade = listed(Some((4_000_000_007, globe.clone())));
         assert!(unmade.unmade() && !listed(None).unmade());
         let mut page = page_of(Choices::default(), vec![unmade, listed(None)]);

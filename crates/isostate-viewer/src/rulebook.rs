@@ -27,7 +27,7 @@ use isostate_core::edits::Edit;
 use isostate_core::rulebook::{display_value, label as plain, Entry, GROUPS};
 use serde_json::Value;
 
-use crate::family::chip_button;
+use crate::ui::chip_button;
 use crate::game::Game;
 use crate::live::{Cmd, Live, RulesNow};
 use crate::sandbox::{BUSY, HAND_INK, PAST};

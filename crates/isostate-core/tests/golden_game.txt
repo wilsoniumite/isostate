@@ -1,5 +1,5 @@
 # The game's golden hashes (tests/golden_game.rs): planet 7 under
-# default_params(), six families, the settled start.
+# default_params(), no great families, the settled start.
 #
 # A checksum, nothing more: it says whether two machines play the same game.
 # 64-bit FNV-1a of a run from 1750 to the end of 1775:

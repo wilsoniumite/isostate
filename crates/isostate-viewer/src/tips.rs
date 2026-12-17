@@ -438,13 +438,13 @@ fn candidates(
 }
 
 /// What a source opens: its own body, or one built now for the link it is.
-fn body_of(c: &Cand, g: &Glossary, island: Option<(&Data, usize)>, fam: Option<&crate::family::FamilyView>) -> Option<TipBody> {
+fn body_of(c: &Cand, g: &Glossary, island: Option<(&Data, usize)>) -> Option<TipBody> {
     if let Some(t) = &c.tip {
         return Some((**t).clone());
     }
     match c.link.as_ref()? {
         Link::Term(key) => Some(TipBody::term(g, key, None, Vec::new())),
-        Link::Method(m) => crate::firm_card::method_tip(&island?.0.r, *m, fam),
+        Link::Method(m) => crate::firm_card::method_tip(&island?.0.r, *m),
         Link::Town(t) => island.and_then(|(data, k)| crate::firm_card::town_tip(&data.r, *t, k)),
         Link::Good(gd) => island.and_then(|(data, k)| crate::firm_card::good_tip(&data.r, *gd, k)),
         Link::Group(gr) => island.and_then(|(data, _)| crate::firm_card::group_tip(&data.r, *gr)),
@@ -661,7 +661,7 @@ fn update(
     mut tips: ResMut<Tips>,
     time: Res<Time<Real>>,
     // (the start page has no island: its tooltips are its own and the glossary's, and a link to a thing is none of them)
-    (font, data, tl, fam, icons): (Res<UiFont>, Option<Res<Data>>, Option<Res<Timeline>>, Option<Res<crate::family::FamilyView>>, Option<Res<crate::icons::Icons>>),
+    (font, data, tl, icons): (Res<UiFont>, Option<Res<Data>>, Option<Res<Timeline>>, Option<Res<crate::icons::Icons>>),
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     cams: Query<&Camera, With<MainCam>>,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -737,7 +737,7 @@ fn update(
         let is_open = tips.stack.get(slot).is_some_and(|o| o.source == c.src);
         if parent_ok && !is_open && (rested >= OPEN_AFTER || at_once) {
             let island = data.as_deref().zip(tl.as_deref()).map(|(data, tl)| (data, (tl.t.floor() as usize).min(data.r.ny - 1)));
-            if let Some(body) = body_of(c, words::glossary(), island, fam.as_deref()) {
+            if let Some(body) = body_of(c, words::glossary(), island) {
                 let from = slot.min(tips.stack.len());
                 tips.close_from(&mut commands, from);
                 let card = spawn_card(&mut commands, &font.0, icons.as_ref().map(|i| &i.out), &body, slot);

@@ -2055,12 +2055,6 @@ pub fn class_key(g: &Ground, fx: f32, fy: f32) -> (usize, f32) {
     (c, uniform(&g.quant, sub_raw(px, py)) * 255.0)
 }
 
-/// The cell of the parcel's own point at a spot.
-pub fn own_cell(g: &Ground, fx: f32, fy: f32) -> usize {
-    let (cx, cy) = class_point(fx, fy);
-    (cy.floor().clamp(0.0, g.h as f32 - 1.0) as usize) * g.w + cx.floor().clamp(0.0, g.w as f32 - 1.0) as usize
-}
-
 /// The field at a map position, cut as finely as its parcel asks.
 pub fn field_at(g: &Ground, fx: f32, fy: f32) -> fields::Field {
     let (bl, pc, _) = fields::parcel(Vec2::new(fx, fy));
