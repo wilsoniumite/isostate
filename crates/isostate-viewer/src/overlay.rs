@@ -42,7 +42,7 @@ use crate::ui::chip_button;
 use crate::live::Months;
 use crate::ranges::{self, Ends, Range};
 use crate::replay::{self, Replay};
-use crate::ui::{self, text, INK, MUTED, RULE};
+use crate::ui::{self, text, INK, MUTED};
 use crate::{terrain, Data, SeasonMats, Timeline, UiFont};
 use trend::Span;
 
@@ -1795,8 +1795,8 @@ struct LegendCard;
 
 /// Room for a good's name between Back and Next on the price map's card: a label of 24 characters.
 const GOOD_BOX_W: f32 = 172.0;
-/// The card's width inside its padding.
-const CARD_W: f32 = 396.0;
+/// The card's padding either side: its figures are laid out to the column's width less this.
+const CARD_PAD: f32 = 14.0;
 
 /// Choose an overlay (or none).
 #[derive(Component, Clone, Copy)]
@@ -1827,18 +1827,17 @@ pub fn plugin(app: &mut App) {
 }
 
 fn setup(mut commands: Commands) {
-    // above the timeline, beside the side panel; its contents are made by legend_card
+    // the map's column, under the clock (layout.rs); its contents are made by legend_card
     commands.spawn((
         ui::card(Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(408.0),
-            bottom: Val::Px(70.0),
             flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(6.0),
-            padding: UiRect::axes(Val::Px(14.0), Val::Px(9.0)),
-            border_radius: BorderRadius::all(Val::Px(14.0)),
+            row_gap: Val::Px(2.0),
+            padding: UiRect::axes(Val::Px(CARD_PAD), Val::Px(10.0)),
+            border_radius: BorderRadius::all(Val::Px(16.0)),
+            overflow: Overflow::scroll_y(),
             ..default()
         }),
+        crate::layout::Place::fit(crate::layout::Slot::Column),
         LegendCard,
         crate::showcase::NotInShowcase,
     ));
@@ -1892,8 +1891,8 @@ fn input(
     }
     for (i, chip) in &chips {
         if *i == Interaction::Pressed {
-            // the pill, which shows while the map is plain, brings back the last overlay
-            let want = if chip.0.is_none() && ov.kind.is_none() { Some(ov.last) } else { chip.0 };
+            // the view shown, pressed again, leaves the map plain
+            let want = if chip.0 == ov.kind { None } else { chip.0 };
             ov.set(want);
         }
     }
@@ -2150,16 +2149,21 @@ fn legend_card(
     font: Res<UiFont>,
     icons: Res<crate::icons::Icons>,
     sheet: Option<Res<crate::shots::Sheet>>,
+    layout: Res<crate::layout::Layout>,
+    mut drawn_w: Local<f32>,
     mut card: Query<(Entity, Option<&Children>, &mut Visibility), With<LegendCard>>,
 ) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
-    if ov.card == Some(ov.version) {
+    // the legend's figures are laid out to the column's width, which a narrower window narrows
+    let card_w = (layout.rects.column.w - 2.0 * CARD_PAD).max(160.0);
+    if ov.card == Some(ov.version) && *drawn_w == card_w {
         return;
     }
     let Ok((e, children, mut vis)) = card.single_mut() else { return };
-    // the standard shots are of the island: the Map views button is left out of them, as the news is
+    // the standard shots are of the island: the map's column is left out of them while the map is plain, as the news is
     vis.set_if_neq(if sheet.is_some() && ov.kind.is_none() { Visibility::Hidden } else { Visibility::Inherited });
     ov.card = Some(ov.version);
+    *drawn_w = card_w;
     if let Some(ch) = children {
         for c in ch.iter() {
             commands.entity(c).despawn();
@@ -2173,148 +2177,159 @@ fn legend_card(
         _ => data.r.header.goods.get(ov.good).map(|g| g.label.clone()).unwrap_or_default(),
     };
     commands.entity(e).with_children(|p| {
-        let (Some(kind), Some(l)) = (kind, legend) else {
-            // the map is plain: a pill that brings the overlays back
-            p.spawn((
-                Node { align_items: AlignItems::Center, column_gap: Val::Px(7.0), padding: UiRect::axes(Val::Px(9.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
-                BackgroundColor(ui::BTN),
+        // the head: Map, and Plain map while a view is on
+        p.spawn(Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(7.0), margin: UiRect::bottom(Val::Px(2.0)), ..default() }).with_children(|row| {
+            row.spawn(crate::icons::icon(&icons.map, 17.0, INK));
+            row.spawn(text(&f, "Map", 19.0, INK));
+            row.spawn(Node { flex_grow: 1.0, ..default() });
+            ui::keycap(row, &f, "M");
+            if kind.is_some() {
+                ui::small_button(row, &f, "Plain map", OverlayChip(None));
+            }
+        });
+        for o in Overlay::ALL {
+            let on = Some(o) == kind;
+            // a row for each view, a dot lit where it is the one shown; its legend opens under it
+            let mut r = p.spawn((
+                Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+                BackgroundColor(if on { ui::PAPER_2 } else { Color::NONE }),
                 Interaction::default(),
                 FocusPolicy::Block,
-                ui::Hoverable,
-                OverlayChip(None),
-            ))
-            .with_children(|row| {
-                row.spawn(crate::icons::icon(&icons.map, 16.0, INK));
-                row.spawn(text(&f, "Map views", 13.5, INK));
-                ui::keycap(row, &f, "M");
+                OverlayChip(Some(o)),
+            ));
+            if !on {
+                r.insert((ui::Hoverable, ui::ClearAtRest));
+            }
+            r.with_children(|row| {
+                row.spawn((
+                    Node { width: Val::Px(12.0), height: Val::Px(12.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+                    BackgroundColor(if on { accent } else { Color::NONE }),
+                    BorderColor::all(if on { accent } else { MUTED }),
+                ));
+                let title = match (&legend, on) {
+                    (Some(l), true) => l.title.clone(),
+                    _ => o.chip().to_string(),
+                };
+                let mut t = row.spawn((text(&f, &title, 14.5, INK), Node { flex_shrink: 1.0, ..default() }));
+                // what the view shows is said in its tooltip, not on the card
+                if let (Some(l), true) = (&legend, on) {
+                    t.insert(crate::tips::Tip::new(&l.title, crate::tips::TipBody { term: l.title.clone(), says: crate::words::glossary().pieces(&l.note, None), ..default() }));
+                }
             });
-            return;
-        };
-        p.spawn(Node { width: Val::Px(CARD_W), align_items: AlignItems::Center, column_gap: Val::Px(7.0), ..default() }).with_children(|row| {
-            row.spawn(crate::icons::icon(&icons.map, 17.0, INK));
-            row.spawn((text(&f, &l.title, 17.0, INK), Node { flex_shrink: 1.0, ..default() }));
-            // Close puts the plain map back, as Plain map at the foot does (Lexi 60)
-            row.spawn(Node { flex_grow: 1.0, ..default() });
-            ui::small_button(row, &f, "Close", OverlayChip(None));
+            if !on {
+                continue;
+            }
+            let Some(l) = &legend else { continue };
+            p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::new(Val::Px(0.0), Val::Px(0.0), Val::Px(2.0), Val::Px(8.0)), ..default() }).with_children(|p| legend_body(p, &f, o, l, card_w, accent, trend_on, &chosen));
+        }
+    });
+}
+
+/// Under the view shown: its scale, the words of its tints, the movers, and
+/// the chips for how its colours are taken and which good it maps.
+#[allow(clippy::too_many_arguments)]
+fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: Overlay, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Span>, chosen: &str) {
+    if matches!(kind, Overlay::Price | Overlay::Made | Overlay::Deposits) {
+        // which good: one step back or on (the goods' page chooses it too)
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
+            ui::small_button(row, f, "Back", GoodStep(-1));
+            row.spawn(Node { width: Val::Px((card_w - 150.0).clamp(90.0, GOOD_BOX_W)), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
+                name.spawn((text(f, chosen, 14.0, INK), TextLayout::default().with_no_wrap()));
+            });
+            ui::small_button(row, f, "Next", GoodStep(1));
+            ui::keycap(row, f, "G");
         });
-        p.spawn((text(&f, &l.note, 12.5, MUTED), Node { width: Val::Px(CARD_W), ..default() }));
-        if !l.ramp.is_empty() {
-            // the scale: the tints as they lie on the map, a fine mark at each round figure,
-            // the figures under their marks, and what the two ends stand for
-            p.spawn(Node { width: Val::Px(CARD_W), height: Val::Px(12.0), margin: UiRect::top(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(6.0)), overflow: Overflow::clip(), ..default() }).with_children(|bar| {
-                for c in &l.ramp {
-                    bar.spawn((Node { flex_grow: 1.0, ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
-                }
-                for (at, _) in &l.ticks {
-                    bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Px((at * CARD_W - 0.5).clamp(0.0, CARD_W - 1.0)), top: Val::Px(0.0), width: Val::Px(1.0), height: Val::Px(12.0), ..default() }, BackgroundColor(INK.with_alpha(0.45))));
-                }
-            });
-            p.spawn(Node { width: Val::Px(CARD_W), height: Val::Px(15.0), ..default() }).with_children(|row| {
-                for (at, words) in &l.ticks {
-                    // the words centred on their mark, kept inside the card (about 6.5 px a letter)
-                    let w = 6.5 * words.chars().count() as f32 + 4.0;
-                    let left = (at * CARD_W - w / 2.0).clamp(0.0, CARD_W - w);
-                    row.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(left), width: Val::Px(w), justify_content: JustifyContent::Center, ..default() },)).with_children(|t| {
-                        t.spawn((text(&f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
-                    });
-                }
-            });
-            p.spawn(Node { width: Val::Px(CARD_W), justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|ends| {
-                ends.spawn(text(&f, &l.low, 11.5, MUTED));
-                ends.spawn(text(&f, &l.high, 11.5, MUTED));
-            });
-        }
-        if !l.keys.is_empty() {
-            // the tints that stand for a word: a swatch and its word each
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
-                for (c, words) in &l.keys {
-                    row.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
-                    row.spawn((text(&f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(8.0)), ..default() }));
-                }
-            });
-        }
-        if let Some((rising, falling)) = &l.movers {
-            // the movers: two columns of three towns, each row taking the camera there
-            p.spawn(Node { width: Val::Px(CARD_W), column_gap: Val::Px(12.0), margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|cols| {
-                for (head, list, ink) in [("Rising fastest", rising, rgb(RISE[4])), ("Falling fastest", falling, rgb(FALL[4]))] {
-                    cols.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: Val::Px(0.0), row_gap: Val::Px(1.0), ..default() }).with_children(|col| {
-                        col.spawn(text(&f, head, 12.0, MUTED));
-                        if list.is_empty() {
-                            col.spawn(text(&f, "none", 12.5, MUTED));
-                        }
-                        for m in list {
-                            col.spawn((
-                                Node { justify_content: JustifyContent::SpaceBetween, padding: UiRect::axes(Val::Px(4.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(5.0)), ..default() },
-                                BackgroundColor(Color::NONE),
-                                Interaction::default(),
-                                FocusPolicy::Block,
-                                MoverRow(m.town),
-                            ))
-                            .with_children(|row| {
-                                row.spawn((text(&f, &m.name, 13.0, INK), TextLayout::default().with_no_wrap()));
-                                row.spawn(text(&f, &format!("{} a year", trend::rate_words(m.rate)), 13.0, Color::srgb_u8(ink[0], ink[1], ink[2])));
-                            });
-                        }
-                    });
-                }
-            });
-            let floor = ui::thousands(trend::FLOOR_PEOPLE);
-            p.spawn((text(&f, &format!("Towns of {floor} people or more at the start; a click takes you there."), 11.5, MUTED), Node { width: Val::Px(CARD_W), ..default() }));
-        }
-        if let Some(range) = l.range {
-            // how the ends are taken: three small chips, the one in use lit
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
-                row.spawn(text(&f, "Colours from", 12.0, MUTED));
-                for r in Range::ALL {
-                    chip_button(row, &f, r.chip(), r == range, accent, RangeChip(r));
-                }
-            });
-        }
-        if let Some(ratio) = l.ratio {
-            // how the figures lie on the tints, on the four views that lie by ratio as they come
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
-                row.spawn((text(&f, "Scale", 12.0, MUTED), scale_tip()));
-                chip_button(row, &f, "By ratio", ratio, accent, ScaleChip(false));
-                chip_button(row, &f, "Even", !ratio, accent, ScaleChip(true));
-            });
-        }
-        // the Trend switch, greyed on the views that have no trend
+    }
+    if !l.ramp.is_empty() {
+        // the scale: the tints as they lie on the map, a fine mark at each round figure,
+        // the figures under their marks, and what the two ends stand for
+        p.spawn(Node { width: Val::Px(card_w), height: Val::Px(12.0), margin: UiRect::top(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(6.0)), overflow: Overflow::clip(), ..default() }).with_children(|bar| {
+            for c in &l.ramp {
+                bar.spawn((Node { flex_grow: 1.0, ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
+            }
+            for (at, _) in &l.ticks {
+                bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Px((at * card_w - 0.5).clamp(0.0, card_w - 1.0)), top: Val::Px(0.0), width: Val::Px(1.0), height: Val::Px(12.0), ..default() }, BackgroundColor(INK.with_alpha(0.45))));
+            }
+        });
+        p.spawn(Node { width: Val::Px(card_w), height: Val::Px(15.0), ..default() }).with_children(|row| {
+            for (at, words) in &l.ticks {
+                // the words centred on their mark, kept inside the card (about 6.5 px a letter)
+                let w = 6.5 * words.chars().count() as f32 + 4.0;
+                let left = (at * card_w - w / 2.0).clamp(0.0, (card_w - w).max(0.0));
+                row.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(left), width: Val::Px(w), justify_content: JustifyContent::Center, ..default() },)).with_children(|t| {
+                    t.spawn((text(f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
+                });
+            }
+        });
+        p.spawn(Node { width: Val::Px(card_w), justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|ends| {
+            ends.spawn(text(f, &l.low, 11.5, MUTED));
+            ends.spawn(text(f, &l.high, 11.5, MUTED));
+        });
+    }
+    if !l.keys.is_empty() {
+        // the tints that stand for a word: a swatch and its word each
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(3.0), flex_wrap: FlexWrap::Wrap, width: Val::Px(card_w), ..default() }).with_children(|row| {
+            for (c, words) in &l.keys {
+                row.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
+                row.spawn((text(f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(8.0)), ..default() }));
+            }
+        });
+    }
+    if let Some((rising, falling)) = &l.movers {
+        // the movers: two columns of three towns, each row taking the camera there
+        let floor = ui::thousands(trend::FLOOR_PEOPLE);
+        let tip = crate::tips::Tip::new("Movers", crate::tips::TipBody { term: "Movers".into(), says: crate::words::glossary().pieces(&format!("Towns of {floor} people or more at the start; a click takes you there."), None), ..default() });
+        p.spawn((Node { width: Val::Px(card_w), column_gap: Val::Px(10.0), margin: UiRect::top(Val::Px(2.0)), ..default() }, tip)).with_children(|cols| {
+            for (head, list, ink) in [("Rising", rising, rgb(RISE[4])), ("Falling", falling, rgb(FALL[4]))] {
+                cols.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: Val::Px(0.0), row_gap: Val::Px(1.0), ..default() }).with_children(|col| {
+                    col.spawn(text(f, head, 12.0, MUTED));
+                    if list.is_empty() {
+                        col.spawn(text(f, "none", 12.5, MUTED));
+                    }
+                    for m in list {
+                        col.spawn((
+                            Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(4.0), padding: UiRect::axes(Val::Px(4.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(5.0)), ..default() },
+                            BackgroundColor(Color::NONE),
+                            Interaction::default(),
+                            FocusPolicy::Block,
+                            MoverRow(m.town),
+                        ))
+                        .with_children(|row| {
+                            row.spawn((text(f, &m.name, 12.5, INK), TextLayout::default().with_no_wrap(), Node { flex_shrink: 1.0, overflow: Overflow::clip_x(), ..default() }));
+                            row.spawn((text(f, &trend::rate_words(m.rate), 12.5, Color::srgb_u8(ink[0], ink[1], ink[2])), TextLayout::default().with_no_wrap()));
+                        });
+                    }
+                });
+            }
+        });
+    }
+    if let Some(range) = l.range {
+        // how the ends are taken: three small chips, the one in use lit
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
+            row.spawn(text(f, "Colours", 12.0, MUTED));
+            for r in Range::ALL {
+                chip_button(row, f, r.chip(), r == range, accent, RangeChip(r));
+            }
+        });
+    }
+    if let Some(ratio) = l.ratio {
+        // how the figures lie on the tints, on the four views that lie by ratio as they come
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
-            let can = trend::trends(kind);
-            row.spawn(text(&f, "Trend", 12.0, if can { MUTED } else { MUTED.with_alpha(0.45) }));
+            row.spawn((text(f, "Scale", 12.0, MUTED), scale_tip()));
+            chip_button(row, f, "By ratio", ratio, accent, ScaleChip(false));
+            chip_button(row, f, "Even", !ratio, accent, ScaleChip(true));
+        });
+    }
+    if trend::trends(kind) {
+        // the Trend switch, on the views that have a trend
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
+            row.spawn(text(f, "Trend", 12.0, MUTED));
             let chips = std::iter::once((None, "Off")).chain(Span::ALL.into_iter().map(|s| (Some(s), s.chip())));
             for (s, word) in chips {
-                if can {
-                    chip_button(row, &f, word, s == trend_on, accent, TrendChip(s));
-                } else {
-                    // greyed: nothing to press
-                    row.spawn((Node { padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() }, BackgroundColor(ui::BTN.with_alpha(0.45)))).with_children(|c| {
-                        c.spawn(text(&f, word, 12.5, INK.with_alpha(0.3)));
-                    });
-                }
+                chip_button(row, f, word, s == trend_on, accent, TrendChip(s));
             }
         });
-        if matches!(kind, Overlay::Price | Overlay::Made | Overlay::Deposits) {
-            // which good: one step back or on, never a list to scroll
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
-                ui::small_button(row, &f, "Back", GoodStep(-1));
-                // as wide as the longest name there could be, so that Next stays under the pointer from good to good
-                row.spawn(Node { width: Val::Px(GOOD_BOX_W), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
-                    name.spawn((text(&f, &chosen, 14.0, INK), TextLayout::default().with_no_wrap()));
-                });
-                ui::small_button(row, &f, "Next", GoodStep(1));
-                ui::keycap(row, &f, "G");
-            });
-        }
-        // (task A) nine views are more than one line of chips holds: they go on to a second
-        p.spawn((Node { width: Val::Px(CARD_W), column_gap: Val::Px(5.0), row_gap: Val::Px(5.0), flex_wrap: FlexWrap::Wrap, padding: UiRect::top(Val::Px(7.0)), margin: UiRect::top(Val::Px(1.0)), border: UiRect::top(Val::Px(1.0)), align_items: AlignItems::Center, ..default() }, BorderColor::all(RULE))).with_children(|row| {
-            for o in Overlay::ALL {
-                chip_button(row, &f, o.chip(), o == kind, accent, OverlayChip(Some(o)));
-            }
-            row.spawn(Node { flex_grow: 1.0, ..default() });
-            chip_button(row, &f, "Plain map", false, accent, OverlayChip(None));
-        });
-    });
+    }
 }
 
 #[cfg(test)]

@@ -58,7 +58,7 @@ use crate::icons::{icon, Icons};
 use crate::live::{Cmd, Live};
 use crate::replay::Replay;
 use crate::rulebook::Known;
-use crate::ui::{card, text, BTN, INK, MUTED};
+use crate::ui::{text, BTN, INK, MUTED};
 use crate::{clock, Data, Pick, Picked, Timeline, Toasts, UiFont};
 
 /// The hand's ink, the blue-black of a pen (section 4.1).
@@ -553,6 +553,9 @@ const TRAY_WIDEST: f32 = 520.0;
 /// Where the tray is drawn.
 #[derive(Component)]
 struct TrayRoot;
+/// Where Run on's chips are drawn: in the clock's card (ui.rs).
+#[derive(Component)]
+pub struct RunOnRoot;
 /// The tray's first card, the tools and Run on.
 #[derive(Component)]
 struct TrayCard;
@@ -614,22 +617,13 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-fn setup(mut commands: Commands) {
-    // a strip across the screen, 80 px from the top, that centres the tray and
-    // takes no pointer itself: only the cards in it keep the pointer off the map
-    commands.spawn((crate::window_memory::HudTop::default(),
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(80.0),
-            left: Val::Px(0.0),
-            right: Val::Px(0.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            row_gap: Val::Px(6.0),
-            ..default()
-        },
-        TrayRoot,
-    ));
+fn setup(mut commands: Commands, slot: Query<Entity, With<crate::ui::TraySlot>>) {
+    // the tools stand at the head of the Edit page (ui.rs), and take no pointer themselves: only
+    // the cards in them keep the pointer off the map
+    let Ok(slot) = slot.single() else { return };
+    commands.entity(slot).with_children(|p| {
+        p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), ..default() }, TrayRoot));
+    });
 }
 
 /// The chips: a tool taken up or put down, a choice made, a run on begun or stopped.
@@ -1002,7 +996,8 @@ fn run_on(mut sb: ResMut<Sandbox>, mut game: ResMut<Game>, mut tl: ResMut<Timeli
 /// The tray, drawn again when a tool or a choice changes, a run on begins or
 /// ends, or what there is to take back changes.
 #[allow(clippy::too_many_arguments)]
-fn draw_tray(mut commands: Commands, mut sb: ResMut<Sandbox>, font: Res<UiFont>, icons: Res<Icons>, live: Res<Live>, q: Query<(Entity, Option<&Children>), With<TrayRoot>>, mut back: Local<Option<String>>) {
+#[allow(clippy::too_many_arguments)]
+fn draw_tray(mut commands: Commands, mut sb: ResMut<Sandbox>, font: Res<UiFont>, icons: Res<Icons>, live: Res<Live>, q: Query<(Entity, Option<&Children>), With<TrayRoot>>, runs: Query<(Entity, Option<&Children>), With<RunOnRoot>>, mut back: Local<Option<String>>) {
     let line = crate::take_back::tray_line(&live.standing);
     if *back != line {
         *back = line;
@@ -1021,12 +1016,35 @@ fn draw_tray(mut commands: Commands, mut sb: ResMut<Sandbox>, font: Res<UiFont>,
     let f = font.0.clone();
     let sb = &*sb;
     let back = back.clone();
+    // Run on, on the clock's card
+    if let Ok((runs, children)) = runs.single() {
+        for c in children.into_iter().flat_map(|c| c.iter()) {
+            commands.entity(c).despawn();
+        }
+        commands.entity(runs).with_children(|row| {
+            row.spawn(text(&f, "Run on", 12.5, MUTED));
+            for n in RUN_ON {
+                let on = sb.run.is_some_and(|r| r.chip == Some(n));
+                chip_button(row, &f, if n == 1 { "1 year".to_string() } else { format!("{n} years") }.as_str(), on, HAND_INK, RunOnChip(n));
+            }
+        });
+    }
     commands.entity(root).with_children(|p| {
         tray(p, &f, &icons, sb, back.as_deref());
         if sb.tool != Tool::Look {
             choices(p, &f, sb);
         }
     });
+}
+
+/// A block of the tray on the Edit page: a paler patch of the panel's paper.
+fn block() -> impl Bundle {
+    (
+        Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)), max_width: Val::Px(TRAY_WIDEST), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
+        BackgroundColor(crate::ui::PAPER_2),
+        Interaction::default(),
+        FocusPolicy::Block,
+    )
 }
 
 /// How many chips `width` pixels wide go in one row of a tray card at its widest.
@@ -1084,14 +1102,7 @@ fn tool_chip(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &Icons, tool
 /// them saying where the island would go back to (take_back.rs).
 fn tray(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &Icons, sb: &Sandbox, back: Option<&str>) {
     p.spawn((
-        card(Node {
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(6.0),
-            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-            max_width: Val::Px(TRAY_WIDEST),
-            border_radius: BorderRadius::all(Val::Px(12.0)),
-            ..default()
-        }),
+        block(),
         TrayCard,
     ))
     .with_children(|c| {
@@ -1100,16 +1111,11 @@ fn tray(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &Icons, sb: &Sand
                 tool_chip(row, f, icons, t, sb.tool == t);
             }
         });
-        chip_row(c, |row| {
-            row.spawn(text(f, "Run on:", 12.5, MUTED));
-            for n in RUN_ON {
-                let on = sb.run.is_some_and(|r| r.chip == Some(n));
-                chip_button(row, f, if n == 1 { "1 year".to_string() } else { format!("{n} years") }.as_str(), on, HAND_INK, RunOnChip(n));
-            }
-            if back.is_some() {
+        if back.is_some() {
+            chip_row(c, |row| {
                 chip_button(row, f, crate::take_back::TRAY_CHIP, false, HAND_INK, crate::take_back::TakeBackChip);
-            }
-        });
+            });
+        }
         if let Some(line) = back {
             c.spawn(text(f, line, 11.5, MUTED));
         }
@@ -1118,14 +1124,7 @@ fn tray(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &Icons, sb: &Sand
 
 /// The second card: the tool's choices, one chip inked in each row, and its line.
 fn choices(p: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
-    p.spawn(card(Node {
-        flex_direction: FlexDirection::Column,
-        row_gap: Val::Px(6.0),
-        padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-        max_width: Val::Px(TRAY_WIDEST),
-        border_radius: BorderRadius::all(Val::Px(12.0)),
-        ..default()
-    }))
+    p.spawn(block())
     .with_children(|c| {
         if sb.tool == Tool::Idea {
             // IDEAS-PLATE: the island's ideas as a timeline, with the hand on it (ideas_plate.rs)

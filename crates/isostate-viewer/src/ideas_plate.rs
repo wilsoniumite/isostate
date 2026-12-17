@@ -182,17 +182,13 @@ pub const LABEL_W: f32 = 250.0;
 /// The chart's margins at each end.
 const SIDE: f32 = 10.0;
 /// The panel's place: where the Making panel stands (town_flow.rs).
-const PANEL_LEFT: f32 = 14.0;
-const PANEL_TOP: f32 = 86.0;
-const PANEL_RIGHT: f32 = 14.0 + 380.0 + 12.0;
-const PANEL_BOTTOM: f32 = 70.0;
 const PAD: f32 = 16.0;
 /// The foot's height.
 const FOOT_H: f32 = 128.0;
 
 /// The chart's width for a window of this size.
 fn chart_w(win: Vec2) -> f32 {
-    (win.x - PANEL_LEFT - PANEL_RIGHT - 2.0 * PAD - LABEL_W - 14.0).max(360.0)
+    (crate::layout::wide(win).x - 2.0 * PAD - LABEL_W - 14.0).max(360.0)
 }
 
 // ---------------------------------------------------------------- the layout
@@ -556,13 +552,9 @@ fn image(w: usize, h: usize, px: Vec<u8>) -> Image {
 // ---------------------------------------------------------------- the systems
 
 fn spawn_panel(mut commands: Commands) {
-    commands.spawn((crate::window_memory::HudTop::default(),
+    commands.spawn((
+        crate::layout::Place::fill(crate::layout::Slot::Wide),
         Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(PANEL_LEFT),
-            top: Val::Px(PANEL_TOP),
-            right: Val::Px(PANEL_RIGHT),
-            bottom: Val::Px(PANEL_BOTTOM),
             padding: UiRect::all(Val::Px(PAD)),
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(4.0),
@@ -581,7 +573,12 @@ fn spawn_panel(mut commands: Commands) {
 }
 
 /// Open from the Idea tool's chip; shut with Close or Escape.
-fn open_close(open: Query<&Interaction, (Changed<Interaction>, With<OpenPlate>)>, close: Query<&Interaction, (Changed<Interaction>, With<ClosePlate>)>, keys: Res<ButtonInput<KeyCode>>, mut plate: ResMut<Plate>) {
+fn open_close(open: Query<&Interaction, (Changed<Interaction>, With<OpenPlate>)>, close: Query<&Interaction, (Changed<Interaction>, With<ClosePlate>)>, keys: Res<ButtonInput<KeyCode>>, mut plate: ResMut<Plate>, mut ui: ResMut<crate::ui::UiState>, mut was: Local<bool>) {
+    // the rail's Ideas opens it, and another of the rail's pages shuts it (ui.rs)
+    let tab = ui.tab == Some(crate::ui::Tab::Ideas);
+    if tab != *was {
+        plate.open = tab;
+    }
     if open.iter().any(|i| *i == Interaction::Pressed) {
         plate.open = true;
     }
@@ -595,6 +592,12 @@ fn open_close(open: Query<&Interaction, (Changed<Interaction>, With<OpenPlate>)>
             (plate.drag, plate.dropped) = (None, None);
         }
     }
+    // and the rail follows the plate, opened or shut by its own chips, keys or a script
+    let want = if plate.open { Some(crate::ui::Tab::Ideas) } else if tab { None } else { ui.tab };
+    if ui.tab != want {
+        ui.tab = want;
+    }
+    *was = ui.tab == Some(crate::ui::Tab::Ideas);
 }
 
 /// A script's step for the panel: `open`, `shut`, `fold:GROUP`, `unfold:GROUP`,

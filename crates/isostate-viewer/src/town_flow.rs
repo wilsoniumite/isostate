@@ -156,10 +156,6 @@ const FAINT_MOST: usize = 4;
 const THINNEST: f32 = 0.5;
 /// The panel's place on the window: clear of the bar across the top, the
 /// timeline under it and the card on the right (main.rs's `INSPECT_W`).
-const PANEL_LEFT: f32 = 14.0;
-const PANEL_TOP: f32 = 86.0;
-const PANEL_RIGHT: f32 = 14.0 + 380.0 + 12.0;
-const PANEL_BOTTOM: f32 = 70.0;
 const PAD: f32 = 16.0;
 /// Space above and below the chart for the title and the foot. The key
 /// takes as many extra lines as its sections need on this screen.
@@ -168,7 +164,7 @@ const FOOT: f32 = 30.0;
 
 /// The chart's size for a window of this size, in pixels of the interface.
 fn chart_size(win: Vec2) -> Vec2 {
-    Vec2::new((win.x - PANEL_LEFT - PANEL_RIGHT - 2.0 * PAD).max(420.0), (win.y - PANEL_TOP - PANEL_BOTTOM - 2.0 * PAD - HEAD - FOOT).max(240.0))
+    Vec2::new((crate::layout::wide(win).x - 2.0 * PAD).max(420.0), (crate::layout::wide(win).y - 2.0 * PAD - HEAD - FOOT).max(240.0))
 }
 
 // ---------------------------------------------------------------- the layout
@@ -733,13 +729,9 @@ fn image(w: usize, h: usize, px: Vec<u8>) -> Image {
 // ---------------------------------------------------------------- the systems
 
 fn spawn_panel(mut commands: Commands) {
-    commands.spawn((crate::window_memory::HudTop::default(),
+    commands.spawn((
+        crate::layout::Place::fill(crate::layout::Slot::Wide),
         Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(PANEL_LEFT),
-            top: Val::Px(PANEL_TOP),
-            right: Val::Px(PANEL_RIGHT),
-            bottom: Val::Px(PANEL_BOTTOM),
             padding: UiRect::all(Val::Px(PAD)),
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(4.0),

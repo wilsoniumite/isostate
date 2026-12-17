@@ -44,50 +44,39 @@ pub const HELP_FOOT_NO_TOOLS: &str = "H opens or closes this card. Esc closes a 
 pub const DEARER: Color = Color::srgb(0.80, 0.47, 0.22);
 pub const CHEAPER: Color = Color::srgb(0.24, 0.47, 0.66);
 
+/// The side panel's pages. The rail (`Rail`) chooses among them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tab {
+    /// the goods, the region and its work: three of the rail's buttons, by `UiState::markets`
     Markets,
     News,
-    /// a sandbox's: everything done by hand (hand_tab.rs)
+    /// a sandbox's: everything done by hand (hand_tab.rs), on the rail as Edit
     Hand,
     /// a sandbox's: the island's rules (rulebook.rs)
     Rules,
     /// every town standing, biggest first: a click picks one, a second takes the view there (Lexi 14)
     Towns,
+    /// a sandbox's: the region's ideas as a timeline, in the wide place (ideas_plate.rs)
+    Ideas,
 }
 
 impl Tab {
     /// For the command line: "markets", "news", ... or anything else for no panel.
     pub fn parse(s: &str) -> Option<Tab> {
         match s.to_ascii_lowercase().as_str() {
-            "markets" => Some(Tab::Markets),
+            "markets" | "goods" => Some(Tab::Markets),
             "news" => Some(Tab::News),
-            "hand" => Some(Tab::Hand),
+            "hand" | "edit" => Some(Tab::Hand),
             "rules" => Some(Tab::Rules),
             "towns" => Some(Tab::Towns),
+            "ideas" => Some(Tab::Ideas),
             _ => None,
         }
     }
 
-    /// The tab's word.
-    fn label(self) -> &'static str {
-        match self {
-            Tab::Markets => "Markets",
-            Tab::News => "News",
-            Tab::Hand => "Hand",
-            Tab::Rules => "Rules",
-            Tab::Towns => "Towns",
-        }
-    }
-
-    /// The tabs on the bar, in order, which are also the keys 1 to 5: a
-    /// game's (docs/designs/sandbox.md at v0.6.0, 4.1) or a recorded history's.
-    pub fn bar(sandbox: bool) -> &'static [Tab] {
-        if sandbox {
-            &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Towns]
-        } else {
-            &[Tab::Markets, Tab::News, Tab::Towns]
-        }
+    /// The page's name at its head.
+    pub fn label(self, half: MarketsShow) -> &'static str {
+        Rail::of(self, half).word()
     }
 }
 
@@ -256,23 +245,153 @@ impl UiState {
     }
 }
 
+/// A button on the rail (`Rail`).
 #[derive(Component)]
-pub struct TabButton(pub Tab);
-/// The word on a tab's button, beside its icon: dropped in a window too narrow for it (`tabs_fit`).
+pub struct RailButton(pub Rail);
+/// An icon drawn in its own colours (the coin keeps its gold), which a lit button does not ink.
 #[derive(Component)]
-pub struct TabLabel;
-/// The parts of the bar across the top, for `tabs_fit` to measure.
-#[derive(Component, Clone, Copy, PartialEq)]
-pub enum TopPart {
-    /// the whole bar, from edge to edge
-    Bar,
-    /// the island's card
-    Island,
-    /// the card with the date, the speeds and the steps
-    Clock,
-    /// the tabs' card
-    Tabs,
+pub struct OwnInk;
+/// Where a game's tools stand on the Edit page (sandbox.rs).
+#[derive(Component)]
+pub struct TraySlot;
+
+/// The rail's buttons (docs/designs/screens.md, section 1), each a panel:
+/// Goods, People and Money are the three halves of what was the Markets
+/// panel, Ideas the timeline of the region's ideas, Edit what was done by hand.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rail {
+    Goods,
+    People,
+    Towns,
+    Ideas,
+    Money,
+    News,
+    Edit,
+    Rules,
 }
+
+impl Rail {
+    /// The buttons at the rail's head, in order: a game's or a recorded history's.
+    pub fn top(sandbox: bool) -> &'static [Rail] {
+        if sandbox {
+            &[Rail::Goods, Rail::People, Rail::Towns, Rail::Ideas, Rail::Money, Rail::News]
+        } else {
+            &[Rail::Goods, Rail::People, Rail::Towns, Rail::Money, Rail::News]
+        }
+    }
+
+    /// The buttons at its foot: a game's edits and rules.
+    pub fn foot(sandbox: bool) -> &'static [Rail] {
+        if sandbox {
+            &[Rail::Edit, Rail::Rules]
+        } else {
+            &[]
+        }
+    }
+
+    /// Every button, head and foot: the keys 1 to 8 in this order.
+    pub fn all(sandbox: bool) -> Vec<Rail> {
+        Rail::top(sandbox).iter().chain(Rail::foot(sandbox)).copied().collect()
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Rail::Goods => "Goods",
+            Rail::People => "People",
+            Rail::Towns => "Towns",
+            Rail::Ideas => "Ideas",
+            Rail::Money => "Money",
+            Rail::News => "News",
+            Rail::Edit => "Edit",
+            Rail::Rules => "Rules",
+        }
+    }
+
+    /// The panel it opens, and the half of the old Markets panel where it is one.
+    pub fn tab(self) -> (Tab, Option<MarketsShow>) {
+        match self {
+            Rail::Goods => (Tab::Markets, Some(MarketsShow::Prices)),
+            Rail::People => (Tab::Markets, Some(MarketsShow::Island)),
+            Rail::Money => (Tab::Markets, Some(MarketsShow::Work)),
+            Rail::Towns => (Tab::Towns, None),
+            Rail::Ideas => (Tab::Ideas, None),
+            Rail::News => (Tab::News, None),
+            Rail::Edit => (Tab::Hand, None),
+            Rail::Rules => (Tab::Rules, None),
+        }
+    }
+
+    /// The button for a panel as it stands.
+    pub fn of(tab: Tab, half: MarketsShow) -> Rail {
+        match tab {
+            Tab::Markets => match half {
+                MarketsShow::Prices => Rail::Goods,
+                MarketsShow::Island => Rail::People,
+                MarketsShow::Work => Rail::Money,
+            },
+            Tab::Towns => Rail::Towns,
+            Tab::Ideas => Rail::Ideas,
+            Tab::News => Rail::News,
+            Tab::Hand => Rail::Edit,
+            Tab::Rules => Rail::Rules,
+        }
+    }
+
+    /// Whether it is the panel open.
+    pub fn lit(self, ui: &UiState) -> bool {
+        ui.tab.is_some_and(|t| Rail::of(t, ui.markets) == self)
+    }
+
+    /// Press it: its panel opens, or shuts when it is the one open.
+    pub fn press(self, ui: &mut UiState) {
+        if self.lit(ui) {
+            ui.tab = None;
+            return;
+        }
+        let (tab, half) = self.tab();
+        ui.tab = Some(tab);
+        if let Some(h) = half {
+            if ui.markets != h {
+                ui.markets = h;
+                ui.dirty += 1;
+            }
+        }
+    }
+}
+
+/// A button on the rail: its icon over its word.
+fn rail_button(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &crate::icons::Icons, item: Rail) {
+    let (ic, own) = match item {
+        Rail::Goods => (&icons.markets, false),
+        Rail::People => (&icons.people, false),
+        Rail::Towns => (&icons.cross, false),
+        Rail::Ideas => (&icons.lamp, false),
+        Rail::Money => (&icons.coin, true),
+        Rail::News => (&icons.news, false),
+        Rail::Edit => (&icons.pen, false),
+        Rail::Rules => (&icons.scales, false),
+    };
+    let mut b = p.spawn((
+        Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(2.0), padding: UiRect::axes(Val::Px(2.0), Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
+        BackgroundColor(Color::NONE),
+        Interaction::default(),
+        FocusPolicy::Block,
+        RailButton(item),
+    ));
+    // (the script's half:island and the like press the rail's button for that half)
+    if let (_, Some(half)) = item.tab() {
+        b.insert(MarketsChip(half));
+    }
+    b.with_children(|bt| {
+        if own {
+            bt.spawn((crate::icons::icon(ic, 20.0, Color::WHITE), OwnInk));
+        } else {
+            bt.spawn(crate::icons::icon(ic, 20.0, INK));
+        }
+        bt.spawn((text(f, item.word(), 12.0, INK), TextLayout::default().with_no_wrap()));
+    });
+}
+
 /// The clock's buttons: one that plays or pauses, saying which it will do, and
 /// a step slower and a step faster either side of the speed's name (Lexi 11:
 /// "a single word that you can speed up or slow down with a button on either
@@ -378,9 +497,6 @@ const KNOB_HOVER: f32 = 18.0;
 /// over it to indicate that you can jump to that moment in time").
 #[derive(Component)]
 pub struct TimelineGhost;
-/// Clicking this opens a tab (the family card opens the family).
-#[derive(Component)]
-pub struct OpenTab(pub Tab);
 /// One month on, then stop.
 #[derive(Component)]
 pub struct NextMonthButton;
@@ -419,7 +535,7 @@ pub fn plugin(app: &mut App) {
     app.add_systems(PreUpdate, esc_card.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::note::keys));
     app.init_resource::<UiState>().add_systems(PostStartup, setup_hud).add_systems(
         Update,
-        (button_colours, row_colours, (hotkeys, help_buttons).chain(), (tab_clicks, close_panel, town_rows).chain(), speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, speed_words, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, (timeline_knob, timeline_hover).chain(), timeline_ticks).chain(),
+        (button_colours, row_colours, (hotkeys, help_buttons).chain(), (tab_clicks, close_panel, town_rows).chain(), speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, speed_words, topbar_text, month_bar, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, (timeline_knob, timeline_hover).chain(), timeline_ticks).chain(),
     );
     app.add_systems(Update, globe_place_tip);
 }
@@ -600,46 +716,9 @@ pub fn card(node: Node) -> impl Bundle {
 /// Room for the date: "September 1784", the longest it gets.
 const DATE_WIDTH: f32 = 166.0;
 
-/// The gap between the cards across the top.
-const TOP_GAP: f32 = 12.0;
-
 /// The padding either side of the word on one of the clock's buttons: there
-/// are eight of them in a game, so every pixel here is sixteen across the bar.
+/// stand in the clock's card at the top right, which is no wider than the map's column.
 const CLOCK_BUTTON_PAD: f32 = 7.0;
-
-/// Whether the tabs must drop their words for the three cards across the top
-/// to fit: `bar` is the room from edge to edge, `family` and `clock` the
-/// widths of those cards and `tabs` the tabs' card with its words, all in the
-/// same pixels.
-pub fn tabs_must_shrink(bar: f32, island: f32, clock: f32, tabs: f32) -> bool {
-    island + clock + tabs + 2.0 * TOP_GAP > bar + 0.5
-}
-
-/// In a window too narrow for the three cards across the top, the tabs keep
-/// their icons and drop their words, so that none of them is pushed off the
-/// edge. The clock's card is the widest of the three (a month and a year, five
-/// speeds and the two steps) and cannot give way: with the words kept, a
-/// window 1280 wide would lose the Markets and News tabs. The words come back
-/// when there is room for them again.
-fn tabs_fit(parts: Query<(&ComputedNode, &TopPart)>, mut labels: Query<&mut Node, With<TabLabel>>, mut short: Local<bool>, mut with_words: Local<f32>) {
-    let width = |part: TopPart| parts.iter().find(|(_, p)| **p == part).map_or(0.0, |(c, _)| c.size().x * c.inverse_scale_factor);
-    // the tabs' width with their words is measured while they have them
-    if !*short {
-        *with_words = width(TopPart::Tabs);
-    }
-    let (bar, island, clock) = (width(TopPart::Bar), width(TopPart::Island), width(TopPart::Clock));
-    // (before the first layout nothing has a width)
-    if bar <= 0.0 || clock <= 0.0 || *with_words <= 0.0 {
-        return;
-    }
-    let shrink = tabs_must_shrink(bar, island, clock, *with_words);
-    if shrink != *short {
-        *short = shrink;
-        for mut n in &mut labels {
-            n.display = if shrink { Display::None } else { Display::Flex };
-        }
-    }
-}
 
 pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
     let f = &font.0;
@@ -650,171 +729,121 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
     let seed = data.r.header.meta.seed;
     let card_name = if sandbox { format!("Simulation \u{00b7} {}", island_name(seed)) } else { "A recorded history".to_string() };
 
-    // three cards across the top: the island, the date and the clock, the tabs
+    // the rail, at the left (docs/designs/screens.md, section 1): the crest, a
+    // button for each panel, and Edit and Rules at its foot
     commands
-        .spawn((crate::window_memory::HudTop::default(),
-            Node { position_type: PositionType::Absolute, left: Val::Px(14.0), right: Val::Px(14.0), top: Val::Px(12.0), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(TOP_GAP), ..default() },
-            GlobalZIndex(10),
-            TopPart::Bar,
+        .spawn((
+            card(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Stretch, padding: UiRect::axes(Val::Px(5.0), Val::Px(10.0)), row_gap: Val::Px(3.0), border_radius: BorderRadius::all(Val::Px(16.0)), ..default() }),
+            crate::layout::Place::fill(crate::layout::Slot::Rail),
             crate::showcase::NotInShowcase,
         ))
-        .with_children(|top| {
-            // the side cards take what their contents need, the clock the rest, so a narrower window still fits
-            // the two side cards each stand in an equal share of the bar, so that the clock between
-            // them stands in the middle of the window (Lexi 61); their own widths are still what the
-            // tabs' fit measures (`tabs_fit`)
-            top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::Start, ..default() }).with_children(|top| {
-            top.spawn((Node { flex_shrink: 0.0, ..default() }, TopPart::Island)).with_children(|wrap| {
-                wrap.spawn((
-                    card(Node {
-                        height: Val::Px(62.0),
-                        padding: UiRect::axes(Val::Px(14.0), Val::Px(8.0)),
+        .with_children(|rail| {
+            // a little shield with the island's number
+            rail.spawn(Node { justify_content: JustifyContent::Center, margin: UiRect::bottom(Val::Px(8.0)), ..default() }).with_children(|w| {
+                w.spawn((
+                    Node {
+                        width: Val::Px(34.0),
+                        height: Val::Px(40.0),
+                        justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
-                        column_gap: Val::Px(12.0),
-                        border_radius: BorderRadius::all(Val::Px(16.0)),
+                        border_radius: BorderRadius::new(Val::Px(5.0), Val::Px(5.0), Val::Px(17.0), Val::Px(17.0)),
+                        border: UiRect::all(Val::Px(2.0)),
                         ..default()
-                    }),
-                    OpenTab(if sandbox { Tab::Hand } else { Tab::News }),
+                    },
+                    BackgroundColor(crest_col),
+                    BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.75)),
+                    Crest,
                 ))
-                .with_children(|left| {
-                    // a little shield with the island's number
-                    left.spawn((
-                        Node {
-                            width: Val::Px(32.0),
-                            height: Val::Px(38.0),
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            border_radius: BorderRadius::new(Val::Px(5.0), Val::Px(5.0), Val::Px(16.0), Val::Px(16.0)),
-                            border: UiRect::all(Val::Px(2.0)),
-                            ..default()
-                        },
-                        BackgroundColor(crest_col),
-                        BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.75)),
-                        Crest,
-                        Interaction::default(),
-                        FocusPolicy::Block,
-                    ))
-                    .with_children(|c| {
-                        let number = seed.to_string();
-                        c.spawn((text(f, &number, crest_number_size(&number), Color::WHITE), TextLayout::default().with_no_wrap(), CrestLetter));
-                    });
-                    left.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
-                        // (a click on it, in a game, gives the saved game another name: naming.rs)
-                        col.spawn((text(f, &card_name, 19.0, INK), CardNameText, Interaction::default(), FocusPolicy::Block));
-                        col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(4.0), ..default() }).with_children(|row| {
-                            let slot = |row: &mut ChildSpawnerCommands, i: usize, gap: bool| {
-                                row.spawn((text(f, "", 13.5, MUTED), FortuneSlot(i), Node { margin: UiRect::right(Val::Px(if gap { 8.0 } else { 0.0 })), ..default() }));
-                            };
-                            if sandbox {
-                                // the island's people and its works standing, for the year on the clock
-                                row.spawn(crate::icons::icon(&icons.people, 15.0, MUTED));
-                                slot(row, 0, true);
-                                row.spawn(crate::icons::icon(&icons.works, 15.0, MUTED));
-                                slot(row, 1, false);
-                            } else {
-                                row.spawn(crate::icons::icon(&icons.people, 15.0, MUTED));
-                                slot(row, 0, true);
-                                slot(row, 1, false);
-                            }
+                .with_children(|c| {
+                    let number = seed.to_string();
+                    c.spawn((text(f, &number, crest_number_size(&number), Color::WHITE), TextLayout::default().with_no_wrap(), CrestLetter));
+                });
+            });
+            for &item in Rail::top(sandbox) {
+                rail_button(rail, f, &icons, item);
+            }
+            rail.spawn(Node { flex_grow: 1.0, ..default() });
+            for &item in Rail::foot(sandbox) {
+                rail_button(rail, f, &icons, item);
+            }
+        });
+
+    // the clock, top right: the date and the region's figures, the speeds, and in a game the steps and Run on
+    commands
+        .spawn((
+            card(Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(14.0), Val::Px(10.0)), row_gap: Val::Px(6.0), border_radius: BorderRadius::all(Val::Px(16.0)), ..default() }),
+            crate::layout::Place::fit(crate::layout::Slot::Clock),
+            crate::showcase::NotInShowcase,
+        ))
+        .with_children(|c| {
+            c.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
+                row.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
+                    col.spawn((text(f, "", 21.0, INK), TextLayout::default().with_no_wrap(), DateText));
+                    // how far through the month the clock stands
+                    col.spawn((Node { width: Val::Px(DATE_WIDTH - 8.0), height: Val::Px(3.0), margin: UiRect::vertical(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() }, BackgroundColor(RULE), MonthBar))
+                        .with_children(|bar| {
+                            bar.spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() }, BackgroundColor(crest_col), MonthBarFill));
                         });
+                    // (a click on it, in a game, gives the saved game another name: naming.rs)
+                    col.spawn((text(f, &card_name, 12.5, MUTED), TextLayout::default().with_no_wrap(), CardNameText, Interaction::default(), FocusPolicy::Block));
+                });
+                // the region's people and its works standing, for the year on the clock
+                row.spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::End, row_gap: Val::Px(2.0), padding: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|col| {
+                    let slot = |col: &mut ChildSpawnerCommands, i: usize, ic: &Handle<Image>| {
+                        col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(4.0), ..default() }).with_children(|r| {
+                            r.spawn(crate::icons::icon(ic, 14.0, MUTED));
+                            r.spawn((text(f, "", 13.5, INK), TextLayout::default().with_no_wrap(), FortuneSlot(i)));
+                        });
+                    };
+                    slot(col, 0, &icons.people);
+                    slot(col, 1, &icons.works);
+                });
+            });
+            c.spawn(Node { column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, ..default() }).with_children(|row| {
+                // Play or Pause, as wide as the wider of the two so nothing moves when it changes
+                row.spawn((Node { min_width: Val::Px(58.0), ..button_node(CLOCK_BUTTON_PAD, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::PlayPause)).with_children(|bt| {
+                    bt.spawn((text(f, "Pause", 14.0, INK), TextLayout::default().with_no_wrap()));
+                });
+                row.spawn(Node { margin: UiRect::left(Val::Px(4.0)), align_items: AlignItems::Center, ..default() }).with_children(|sp| {
+                    sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Slower)).with_children(|bt| {
+                        bt.spawn((text(f, "\u{2212}", 15.0, INK), TextLayout::default().with_no_wrap()));
+                    });
+                    sp.spawn(Node { width: Val::Px(SPEED_WORD_WIDTH + 12.0), justify_content: JustifyContent::Center, ..default() }).with_children(|w| {
+                        w.spawn((text(f, "", 14.0, INK), TextLayout::default().with_no_wrap(), SpeedWord));
+                    });
+                    sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Faster)).with_children(|bt| {
+                        bt.spawn((text(f, "+", 15.0, INK), TextLayout::default().with_no_wrap()));
                     });
                 });
             });
-            });
-            top.spawn(Node { flex_shrink: 0.0, flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(4.0), ..default() }).with_children(|wrap| {
-                wrap.spawn((
-                    card(Node {
-                        height: Val::Px(62.0),
-                        padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
-                        align_items: AlignItems::Center,
-                        column_gap: Val::Px(14.0),
-                        border_radius: BorderRadius::all(Val::Px(16.0)),
-                        ..default()
-                    }),
-                    TopPart::Clock,
-                ))
-                .with_children(|mid| {
-                    // as wide as the longest month and the note under it, so the buttons do not shift as the months go by
-                    mid.spawn(Node { flex_direction: FlexDirection::Column, width: Val::Px(DATE_WIDTH), ..default() }).with_children(|col| {
-                        col.spawn((text(f, "", 21.0, INK), TextLayout::default().with_no_wrap(), DateText));
-                        // how far through the month the clock stands
-                        col.spawn((Node { width: Val::Px(DATE_WIDTH - 8.0), height: Val::Px(3.0), margin: UiRect::vertical(Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() }, BackgroundColor(RULE), MonthBar))
-                            .with_children(|bar| {
-                                bar.spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() }, BackgroundColor(crest_col), MonthBarFill));
-                            });
-                        col.spawn((text(f, "", 11.5, MUTED), TextLayout::default().with_no_wrap(), StepNote));
+            if data.live {
+                // a month on, or on to the year's turn, then stop: the two rhythms of a turn
+                c.spawn(Node { column_gap: Val::Px(4.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
+                    row.spawn((button_node(CLOCK_BUTTON_PAD, 5.0), BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, NextMonthButton)).with_children(|bt| {
+                        bt.spawn((text(f, "Next month", 14.0, INK), TextLayout::default().with_no_wrap()));
                     });
-                    mid.spawn(Node { column_gap: Val::Px(4.0), ..default() }).with_children(|row| {
-                        // Play or Pause, as wide as the wider of the two so nothing moves when it changes
-                        row.spawn((Node { min_width: Val::Px(58.0), ..button_node(CLOCK_BUTTON_PAD, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::PlayPause)).with_children(|bt| {
-                            bt.spawn((text(f, "Pause", 14.0, INK), TextLayout::default().with_no_wrap()));
-                        });
-                        row.spawn(Node { margin: UiRect::left(Val::Px(4.0)), align_items: AlignItems::Center, ..default() }).with_children(|sp| {
-                            sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Slower)).with_children(|bt| {
-                                bt.spawn((text(f, "\u{2212}", 15.0, INK), TextLayout::default().with_no_wrap()));
-                            });
-                            sp.spawn(Node { width: Val::Px(SPEED_WORD_WIDTH + 12.0), justify_content: JustifyContent::Center, ..default() }).with_children(|w| {
-                                w.spawn((text(f, "", 14.0, INK), TextLayout::default().with_no_wrap(), SpeedWord));
-                            });
-                            sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Faster)).with_children(|bt| {
-                                bt.spawn((text(f, "+", 15.0, INK), TextLayout::default().with_no_wrap()));
-                            });
-                        });
-                        if data.live {
-                            // a month on, or on to the year's turn, then stop: the two rhythms of a turn
-                            row.spawn((Node { margin: UiRect::left(Val::Px(6.0)), ..button_node(CLOCK_BUTTON_PAD, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, NextMonthButton)).with_children(|bt| {
-                                bt.spawn((text(f, "Next month", 14.0, INK), TextLayout::default().with_no_wrap()));
-                            });
-                            row.spawn((button_node(CLOCK_BUTTON_PAD, 5.0), BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, YearEndButton)).with_children(|bt| {
-                                bt.spawn((text(f, "To January", 14.0, INK), TextLayout::default().with_no_wrap()));
-                            });
-                        }
+                    row.spawn((button_node(CLOCK_BUTTON_PAD, 5.0), BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, YearEndButton)).with_children(|bt| {
+                        bt.spawn((text(f, "To January", 14.0, INK), TextLayout::default().with_no_wrap()));
                     });
                 });
-            });
-            top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::End, ..default() }).with_children(|top| {
-            top.spawn((Node { flex_shrink: 0.0, justify_content: JustifyContent::End, ..default() }, TopPart::Tabs)).with_children(|wrap| {
-                wrap.spawn(card(Node {
-                    height: Val::Px(62.0),
-                    padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)),
-                    align_items: AlignItems::Center,
-                    column_gap: Val::Px(6.0),
-                    border_radius: BorderRadius::all(Val::Px(16.0)),
-                    ..default()
-                }))
-                .with_children(|right| {
-                    for &t in Tab::bar(sandbox) {
-                        let ic = match t {
-                            Tab::Markets => &icons.markets,
-                            Tab::News => &icons.news,
-                            Tab::Hand => &icons.pen,
-                            Tab::Rules => &icons.scales,
-                            Tab::Towns => &icons.cross,
-                        };
-                        right.spawn((Node { column_gap: Val::Px(6.0), ..button_node(11.0, 7.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, TabButton(t))).with_children(|bt| {
-                            bt.spawn(crate::icons::icon(ic, 16.0, INK));
-                            bt.spawn((text(f, t.label(), 15.0, INK), TabLabel));
-                        });
-                    }
-                });
-            });
-            });
+            }
+            // in a game, Run on 1, 10 or 25 years (sandbox.rs draws its chips here)
+            if sandbox {
+                c.spawn((Node { column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, ..default() }, crate::sandbox::RunOnRoot));
+            }
+            c.spawn((text(f, "", 11.5, MUTED), StepNote));
         });
 
     // the side panel
     commands
-        .spawn((crate::window_memory::HudTop::default(),
+        .spawn((
             card(Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(14.0),
-                top: Val::Px(86.0),
-                bottom: Val::Px(70.0),
-                width: Val::Px(380.0),
                 flex_direction: FlexDirection::Column,
                 padding: UiRect::new(Val::Px(16.0), Val::Px(10.0), Val::Px(12.0), Val::Px(12.0)),
                 border_radius: BorderRadius::all(Val::Px(16.0)),
                 ..default()
             }),
+            crate::layout::Place::fill(crate::layout::Slot::Panel),
             RelativeCursorPosition::default(),
             SidePanel,
             crate::showcase::NotInShowcase,
@@ -826,6 +855,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                 row.spawn((text(f, "News", 22.0, INK), PanelTitle));
                 small_button(row, f, "Close", ClosePanel);
             });
+            // (a game's tools, on the Edit page: sandbox.rs draws them here)
+            p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, row_gap: Val::Px(6.0), margin: UiRect::bottom(Val::Px(6.0)), display: Display::None, ..default() }, TraySlot));
             p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelHead));
             scroll_list(p, card, Node { flex_grow: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(6.0), padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelBody, |_| {});
         });
@@ -885,9 +916,9 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                             ("Left", "Back to January, then back a year"),
                             ("Page Down", "Back 10 years"),
                         ]);
-                        let tabs = Tab::bar(sandbox);
+                        let tabs = Rail::all(sandbox);
                         let numbers = format!("1 to {}", tabs.len());
-                        let panels = tabs.iter().map(|t| t.label()).collect::<Vec<_>>().join(", ");
+                        let panels = tabs.iter().map(|t| t.word()).collect::<Vec<_>>().join(", ");
                         group(right, "Panels and display", &[
                             (&numbers, &panels),
                             ("N", "Write a note with an optional screenshot"),
@@ -930,12 +961,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
     // the timeline
     let r = &data.r;
     commands
-        .spawn((crate::showcase::NotInShowcase, card(Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(408.0),
-            right: Val::Px(14.0),
-            bottom: Val::Px(12.0),
-            height: Val::Px(46.0),
+        .spawn((crate::showcase::NotInShowcase, crate::layout::Place::fill(crate::layout::Slot::Timeline), card(Node {
             padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)),
             align_items: AlignItems::Center,
             column_gap: Val::Px(12.0),
@@ -1090,20 +1116,16 @@ pub fn esc_card(
     }
 }
 
-fn toggle_tab(ui: &mut UiState, t: Tab) {
-    ui.tab = if ui.tab == Some(t) { None } else { Some(t) };
-}
-
 fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut help: Query<&mut Visibility, With<HelpCard>>, cards: Res<crate::game::CardOpen>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
     // the panels and the help wait while a card wants an answer
     if cards.0 {
         return;
     }
-    // the keys 1 to 5 are the tabs on the bar, in its order
-    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6];
-    for (&k, &t) in digits.iter().zip(Tab::bar(sandbox.is_some())) {
+    // the keys 1 to 8 are the rail's buttons, in its order
+    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8];
+    for (&k, &item) in digits.iter().zip(Rail::all(sandbox.is_some()).iter()) {
         if keys.just_pressed(k) {
-            toggle_tab(&mut ui, t);
+            item.press(&mut ui);
         }
     }
     if keys.just_pressed(KeyCode::KeyH) {
@@ -1113,11 +1135,22 @@ fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut help: Q
     }
 }
 
-/// The side panel shows while a tab is chosen.
-fn panel_visibility(ui: Res<UiState>, mut panel: Query<&mut Visibility, With<SidePanel>>) {
-    let want = if ui.tab.is_some() { Visibility::Inherited } else { Visibility::Hidden };
+/// The side panel shows while a page is chosen (the ideas stand in the wide
+/// place of their own), and asks the layout for its width; a game's tools
+/// show on the Edit page.
+fn panel_visibility(ui: Res<UiState>, mut width: ResMut<crate::layout::PanelWidth>, mut panel: Query<&mut Visibility, With<SidePanel>>, mut tray: Query<&mut Node, With<TraySlot>>) {
+    let open = ui.tab.is_some_and(|t| t != Tab::Ideas);
+    let want = if open { Visibility::Inherited } else { Visibility::Hidden };
     for mut v in &mut panel {
         v.set_if_neq(want);
+    }
+    let w = crate::layout::PanelWidth(open.then_some(crate::layout::PANEL_W));
+    if *width != w {
+        *width = w;
+    }
+    let shown = if ui.tab == Some(Tab::Hand) { Display::Flex } else { Display::None };
+    for mut n in &mut tray {
+        put(&mut n, |n| &mut n.display, shown);
     }
 }
 
@@ -1203,17 +1236,19 @@ fn active_styles(
     ui: Res<UiState>,
     tl: Res<Timeline>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
-    tabs: Query<(&TabButton, &Interaction, &Children, Entity), Without<SpeedButton>>,
-    speeds: Query<(&SpeedButton, &Interaction, &Children, Entity), Without<TabButton>>,
+    tabs: Query<(&RailButton, &Interaction, &Children, Entity), Without<SpeedButton>>,
+    speeds: Query<(&SpeedButton, &Interaction, &Children, Entity), Without<RailButton>>,
     mut bgs: Query<&mut BackgroundColor>,
     mut cols: Query<&mut TextColor>,
-    mut imgs: Query<&mut ImageNode>,
+    mut imgs: Query<&mut ImageNode, Without<OwnInk>>,
 ) {
     let accent = accent(sandbox.is_some());
     // (`muted`: a step of the speed that can go no further has its word muted)
-    let mut paint = |e: Entity, children: &Children, on: bool, muted: bool, inter: &Interaction| {
+    // (`bare`: a button that stands on the card's own paper until the pointer is on it, as the rail's do)
+    let mut paint = |e: Entity, children: &Children, on: bool, muted: bool, inter: &Interaction, bare: bool| {
         if let Ok(mut bg) = bgs.get_mut(e) {
-            put(&mut bg, |b| &mut b.0, if on { accent } else { match inter { Interaction::Pressed => BTN_DOWN, Interaction::Hovered => BTN_HOVER, Interaction::None => BTN } });
+            let rest = if bare { Color::NONE } else { BTN };
+            put(&mut bg, |b| &mut b.0, if on { accent } else { match inter { Interaction::Pressed => BTN_DOWN, Interaction::Hovered => BTN_HOVER, Interaction::None => rest } });
         }
         let ink = if on { Color::WHITE } else { INK };
         for c in children.iter() {
@@ -1226,7 +1261,7 @@ fn active_styles(
         }
     };
     for (t, i, ch, e) in &tabs {
-        paint(e, ch, ui.tab == Some(t.0), false, i);
+        paint(e, ch, t.0.lit(&ui), false, i, true);
     }
     // Play is lit while the clock is stopped, so a stopped clock is plain to see
     let (slowest, fastest) = (clock::SPEEDS[0].rate, clock::SPEEDS[clock::SPEEDS.len() - 1].rate);
@@ -1236,7 +1271,7 @@ fn active_styles(
             SpeedButton::Faster => tl.speed >= fastest - 1e-4,
             SpeedButton::PlayPause => false,
         };
-        paint(e, ch, *s == SpeedButton::PlayPause && !tl.playing, end, i);
+        paint(e, ch, *s == SpeedButton::PlayPause && !tl.playing, end, i, false);
     }
 }
 
@@ -1274,15 +1309,10 @@ fn speed_words(
     }
 }
 
-fn tab_clicks(mut ui: ResMut<UiState>, q: Query<(&Interaction, &TabButton), Changed<Interaction>>, open: Query<(&Interaction, &OpenTab), Changed<Interaction>>) {
-    for (i, t) in &q {
+fn tab_clicks(mut ui: ResMut<UiState>, q: Query<(&Interaction, &RailButton), Changed<Interaction>>) {
+    for (i, b) in &q {
         if *i == Interaction::Pressed {
-            toggle_tab(&mut ui, t.0);
-        }
-    }
-    for (i, t) in &open {
-        if *i == Interaction::Pressed {
-            ui.tab = Some(t.0);
+            b.0.press(&mut ui);
         }
     }
 }
@@ -1613,14 +1643,11 @@ fn topbar_text(
             }
         }
     };
-    let vals: Vec<String> = if sandbox.is_some() {
-        // the island's card: its figures are those of the year on the clock
+    // the region's figures on the clock's card are those of the year on the clock
+    if sandbox.is_some() {
         title(typed.clone().unwrap_or_else(|| format!("Simulation \u{00b7} {}", crate::saves::save_name(given.as_deref(), r.header.meta.seed))));
-        island_figures(r, k).to_vec()
-    } else {
-        let pop = replay::annual(r, "pop", k).unwrap_or(0.0);
-        vec![crate::fmt_pop(pop), format!("replay of seed {}", r.header.meta.seed)]
-    };
+    }
+    let vals = island_figures(r, k);
     for (mut t, slot) in &mut slots {
         if let Some(v) = vals.get(slot.0) {
             if t.0 != *v {
@@ -1758,7 +1785,7 @@ fn panel_rebuild(
     ui.built = Some(key);
     let Some(tab) = ui.tab else { return };
     for mut t in &mut title {
-        t.0 = tab.label().to_string();
+        t.0 = tab.label(ui.markets).to_string();
     }
     let Ok((be, children, mut scroll)) = body.single_mut() else { return };
     if let Some(ch) = children {
@@ -1800,6 +1827,8 @@ fn panel_rebuild(
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
         Tab::Towns => towns_panel(p, &f, r, k),
+        // (the ideas are drawn in their own wide card, ideas_plate.rs)
+        Tab::Ideas => {}
     });
     if let Some(long) = goods_long {
         ui.goods_long = long;
@@ -2267,19 +2296,15 @@ fn unsold_until_made(price: &mut [f32], made: &[f32]) {
 /// list is past its fold, as drawn (`goods_list::FOLD_AT`).
 #[allow(clippy::too_many_arguments)]
 fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, meals: Option<&isostate_core::inspect::Group>) -> bool {
-    // three halves, chosen by a chip: the goods, the island as a whole, or its work; and the
-    // first two either by the year or by the month (the Work half's figures are whole years')
-    p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, ..default() }).with_children(|row| {
-        for (label, s) in [("Goods", MarketsShow::Prices), ("The region", MarketsShow::Island), ("Work", MarketsShow::Work)] {
-            crate::ui::chip_button(row, f, label, s == show, accent, MarketsChip(s));
-        }
-        row.spawn(Node { flex_grow: 1.0, ..default() });
-        if show != MarketsShow::Work {
+    // three pages, each a button on the rail: the goods, the region's people, its money and work;
+    // the first two either by the year or by the month (the Work half's figures are whole years')
+    if show != MarketsShow::Work {
+        p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, justify_content: JustifyContent::End, ..default() }).with_children(|row| {
             for (label, months) in [("By year", false), ("By month", true)] {
                 crate::ui::chip_button(row, f, label, months == by_month.is_some(), accent, MonthsChip(months));
             }
-        }
-    });
+        });
+    }
     match show {
         MarketsShow::Island => {
             if let Some(meals) = meals {
@@ -2409,18 +2434,6 @@ mod tests {
         // everything listed: nothing to say, and no button
         assert_eq!(news_foot(88, 88), None);
         assert_eq!(news_foot(0, 0), None);
-    }
-
-    #[test]
-    fn the_tabs_drop_their_words_only_when_the_bar_is_too_narrow() {
-        // the cards about as they measure in a game: the family's 300, the clock's 720, the tabs' 400 with their words
-        let (family, clock, tabs) = (300.0, 720.0, 400.0);
-        // a window 1600 wide leaves 1572 between the margins, and one 1280 wide 1252
-        assert!(!tabs_must_shrink(1572.0, family, clock, tabs));
-        assert!(tabs_must_shrink(1252.0, family, clock, tabs));
-        // room for the three and the two gaps between them is room enough
-        assert!(!tabs_must_shrink(family + clock + tabs + 2.0 * TOP_GAP, family, clock, tabs));
-        assert!(tabs_must_shrink(family + clock + tabs + 2.0 * TOP_GAP - 1.0, family, clock, tabs));
     }
 
     #[test]

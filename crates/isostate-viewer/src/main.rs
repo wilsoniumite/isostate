@@ -50,6 +50,7 @@ mod inspector;
 // ISLAND-MAP: the start page's small map of a new island, made off the main thread (island_map.rs)
 mod island_map;
 mod lab;
+mod layout;
 mod live;
 mod living;
 mod sites;
@@ -1645,6 +1646,7 @@ fn main() {
         .insert_resource(picked)
         .init_resource::<Rails>()
         .add_plugins(ui::plugin)
+        .add_plugins(layout::plugin)
         .add_plugins(game::plugin)
         .add_plugins(sandbox::plugin)
         .add_plugins(hand_tab::plugin)
@@ -3021,22 +3023,19 @@ fn relief_said(relief: f32) -> Option<(String, String)> {
 /// The smallest window the game opens, in logical pixels (pictures with no window may be any size).
 const MIN_WINDOW: (f32, f32) = (1280.0, 720.0);
 
-/// How far the news as it happens and the note on what was clicked stand from the window's right edge.
-const TOAST_RIGHT: f32 = 14.0;
-/// The width of the note on what was clicked.
-const INSPECT_W: f32 = 380.0;
-
 // Interaction is deprecated in Bevy 0.20; see the note at the top of ui.rs
 #[allow(deprecated)]
 fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     let f = &font.0;
-    // the relief drawn, when it is not the game's own: a small line at the bottom right, over the
-    // timeline (under the note on what was clicked, when one is open), and in its tooltip that
+    // the relief drawn, when it is not the game's own: a small line at the foot of the map, at its
+    // right (layout.rs), and in its tooltip that
     // every number shown is true (`newland::relief`)
     if let Some(said) = relief_said(crate::newland::relief()) {
         commands
-            .spawn((
-                Node { position_type: PositionType::Absolute, right: Val::Px(TOAST_RIGHT), bottom: Val::Px(74.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+            .spawn((Node { justify_content: JustifyContent::End, align_items: AlignItems::End, ..default() }, layout::Place::fill(layout::Slot::MapFoot)))
+            .with_children(|foot| {
+            foot.spawn((
+                Node { padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
                 BackgroundColor(PAPER),
                 GlobalZIndex(4),
                 Interaction::default(),
@@ -3045,38 +3044,22 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
             .with_children(|p| {
                 p.spawn(ui::text(f, &said.0, 12.5, ui::MUTED));
             });
+            });
     }
     // news as it happens, top right under the tabs
-    commands.spawn((crate::window_memory::HudTop::default(),
-        Node {
-            position_type: PositionType::Absolute,
-            right: Val::Px(TOAST_RIGHT),
-            top: Val::Px(86.0),
-            width: Val::Px(340.0),
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(8.0),
-            ..default()
-        },
+    commands.spawn((
+        Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(8.0), ..default() },
+        layout::Place::fit(layout::Slot::Toasts),
         GlobalZIndex(5),
         ToastBox,
     ));
-    // the inspector, bottom right above the timeline. It stands on the timeline's card and grows
-    // upward with what it has to say, as far as the bar across the top and no further: its
-    // room is the column between the two, and past that its lines scroll under its title
-    // (a square at the seat can list every works the family could build there)
+    // the note of what was clicked, in the panel's place beside the rail (layout.rs), over the
+    // panel's list: past its room its lines scroll under its title
     commands
-        .spawn((crate::window_memory::HudTop::default(),
-            Node {
-                position_type: PositionType::Absolute,
-                right: Val::Px(TOAST_RIGHT),
-                top: Val::Px(86.0),
-                bottom: Val::Px(70.0),
-                width: Val::Px(INSPECT_W),
-                flex_direction: FlexDirection::Column,
-                justify_content: JustifyContent::End,
-                ..default()
-            },
-            GlobalZIndex(10),
+        .spawn((
+            Node { flex_direction: FlexDirection::Column, ..default() },
+            layout::Place::fill(layout::Slot::Panel),
+            GlobalZIndex(11),
             Visibility::Hidden,
             InspectPanel,
         ))
@@ -3267,19 +3250,12 @@ fn toasts(
     font: Res<UiFont>,
     ui: Res<UiState>,
     sheet: Option<Res<shots::Sheet>>,
-    picked: Res<Picked>,
     mut boxq: Query<(Entity, Option<&Children>, &mut Visibility, &mut Node), With<ToastBox>>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
     // with the news open the panel says it all; the standard shots are of the island, not the news
-    for (_, _, mut v, mut node) in &mut boxq {
+    for (_, _, mut v, _) in &mut boxq {
         v.set_if_neq(if ui.tab == Some(ui::Tab::News) || sheet.is_some() { Visibility::Hidden } else { Visibility::Inherited });
-        // the note on what was clicked stands at the right and can grow to the top (a long Build list):
-        // while it is open the news stands to the left of it rather than under it
-        let right = Val::Px(if picked.what.is_some() { TOAST_RIGHT + INSPECT_W + 12.0 } else { TOAST_RIGHT });
-        if node.right != right {
-            node.right = right;
-        }
     }
     let r = &data.r;
     let now = time.elapsed_secs();

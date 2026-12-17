@@ -1,0 +1,293 @@
+//! Where the interface's cards stand (docs/designs/screens.md, section 1): the
+//! rail at the left, one panel beside it, the date and the speeds at the top
+//! right with the map's column under them, and the timeline along the foot.
+//! The map is what is left between them.
+//!
+//! Every card that stands in one of these places carries `Place`, and `place`
+//! writes its position from `Rects::of` whenever the window, the clock's
+//! height or the panel's width changes. No card is placed by hand in pixels,
+//! and none moves aside for another: two cards that may be open at once are
+//! in two places.
+
+use bevy::prelude::*;
+use bevy::ui::ComputedNode;
+use bevy::window::{PrimaryWindow, WindowMode};
+
+/// The gap between a card and the window's edge.
+pub const EDGE: f32 = 12.0;
+/// The gap between two cards.
+pub const GAP: f32 = 10.0;
+/// The rail's width: an icon with its word under it.
+pub const RAIL_W: f32 = 70.0;
+/// The panel's width for a list or a page (the goods list's rows are drawn to it: `ui::GOODS_W`).
+pub const PANEL_W: f32 = 380.0;
+/// The timeline's height.
+pub const TIMELINE_H: f32 = 46.0;
+/// The map's column, and the clock above it: narrower in a window under 1600 wide.
+pub const COLUMN_W: f32 = 340.0;
+pub const COLUMN_NARROW_W: f32 = 300.0;
+/// The window width under which the column is the narrow one.
+const NARROW_UNDER: f32 = 1600.0;
+/// A wide page in the panel (a good's) is at most this wide.
+pub const PAGE_W: f32 = crate::goods_card::WIDTH;
+/// The news is no narrower than this beside the chip at the map's top left.
+const TOAST_MIN_W: f32 = 220.0;
+/// The chip at the map's top left.
+const MAP_HEAD_W: f32 = 150.0;
+/// The news that comes up as it happens is at most this wide.
+pub const TOAST_W: f32 = 340.0;
+
+/// A place on the screen.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Slot {
+    /// the rail of panels, at the left from the top to the timeline
+    Rail,
+    /// the panel beside the rail
+    Panel,
+    /// the panel and the map together, for the wide cards (a town's making, the ideas)
+    Wide,
+    /// the panel made wider for a page that needs it (a good's), as far as `PAGE_W`
+    Page,
+    /// the date and the speeds, top right
+    Clock,
+    /// the map's column, under the clock
+    Column,
+    /// the news as it happens: the top right corner of the map
+    Toasts,
+    /// the timeline along the foot
+    Timeline,
+    /// a line at the foot of the map, at its right (the relief drawn)
+    MapFoot,
+    /// a chip at the map's top left (What's new)
+    MapHead,
+}
+
+/// A card that stands in a place. `fill` cards are as tall as their place;
+/// the others are as tall as what they hold, and no taller than their place.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct Place {
+    pub slot: Slot,
+    pub fill: bool,
+}
+
+impl Place {
+    pub fn fill(slot: Slot) -> Place {
+        Place { slot, fill: true }
+    }
+    pub fn fit(slot: Slot) -> Place {
+        Place { slot, fill: false }
+    }
+}
+
+/// A rectangle in logical pixels, from the window's top left.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct R {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl R {
+    pub fn right(&self) -> f32 {
+        self.x + self.w
+    }
+    pub fn bottom(&self) -> f32 {
+        self.y + self.h
+    }
+    /// Whether two rectangles share any area.
+    #[cfg(test)]
+    pub fn overlaps(&self, o: &R) -> bool {
+        self.x < o.right() && o.x < self.right() && self.y < o.bottom() && o.y < self.bottom()
+    }
+}
+
+/// The places, worked out from the window.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Rects {
+    pub rail: R,
+    pub panel: R,
+    pub wide: R,
+    pub page: R,
+    pub clock: R,
+    pub column: R,
+    pub toasts: R,
+    pub timeline: R,
+    pub map_foot: R,
+    pub map_head: R,
+    /// what is left of the map between the panel and the column
+    pub map: R,
+}
+
+/// The width of the map's column in a window `w` wide.
+pub fn column_w(w: f32) -> f32 {
+    if w < NARROW_UNDER {
+        COLUMN_NARROW_W
+    } else {
+        COLUMN_W
+    }
+}
+
+impl Rects {
+    /// The places in a window `w` by `h` (logical pixels), with `top` taken
+    /// off the top (the strip in fullscreen), the clock's card `clock_h`
+    /// tall and the panel `panel_w` wide (none when it is shut).
+    pub fn of(w: f32, h: f32, top: f32, clock_h: f32, panel_w: Option<f32>) -> Rects {
+        let y0 = top + EDGE;
+        let timeline = R { x: EDGE, y: h - EDGE - TIMELINE_H, w: w - 2.0 * EDGE, h: TIMELINE_H };
+        let foot = timeline.y - GAP;
+        let rail = R { x: EDGE, y: y0, w: RAIL_W, h: foot - y0 };
+        let col_w = column_w(w);
+        let col_x = w - EDGE - col_w;
+        let clock = R { x: col_x, y: y0, w: col_w, h: clock_h };
+        let column = R { x: col_x, y: clock.bottom() + GAP, w: col_w, h: (foot - clock.bottom() - GAP).max(0.0) };
+        let px = rail.right() + GAP;
+        // the panel never reaches the column: a wide page is cut to the room there is
+        let room = (col_x - GAP - px).max(0.0);
+        let pw = panel_w.unwrap_or(0.0).min(room);
+        let panel = R { x: px, y: y0, w: pw, h: foot - y0 };
+        let wide = R { x: px, y: y0, w: room, h: foot - y0 };
+        let page = R { x: px, y: y0, w: PAGE_W.min(room), h: foot - y0 };
+        let map_x = if pw > 0.0 { panel.right() + GAP } else { px };
+        let map = R { x: map_x, y: y0, w: (col_x - GAP - map_x).max(0.0), h: foot - y0 };
+        // the news stands beside the chip at the map's top left, or under it where the map is narrow
+        let beside = map.w - MAP_HEAD_W - GAP;
+        let (tw, ty) = if beside >= TOAST_MIN_W { (TOAST_W.min(beside), y0) } else { (TOAST_W.min(map.w), y0 + 40.0 + GAP) };
+        let toasts = R { x: map.right() - tw, y: ty, w: tw, h: map.bottom() - ty };
+        let map_foot = R { x: map.x, y: map.bottom() - 26.0, w: map.w, h: 26.0 };
+        let map_head = R { x: map.x, y: y0, w: MAP_HEAD_W.min(map.w), h: 40.0 };
+        Rects { rail, panel, wide, page, clock, column, toasts, timeline, map_foot, map_head, map }
+    }
+
+    pub fn get(&self, s: Slot) -> R {
+        match s {
+            Slot::Rail => self.rail,
+            Slot::Panel => self.panel,
+            Slot::Wide => self.wide,
+            Slot::Page => self.page,
+            Slot::Clock => self.clock,
+            Slot::Column => self.column,
+            Slot::Toasts => self.toasts,
+            Slot::Timeline => self.timeline,
+            Slot::MapFoot => self.map_foot,
+            Slot::MapHead => self.map_head,
+        }
+    }
+}
+
+/// The wide place's size in a window of this size (with the clock at its usual height): what a
+/// wide card lays its chart out to.
+pub fn wide(win: Vec2) -> Vec2 {
+    let r = Rects::of(win.x, win.y, 0.0, 0.0, None).wide;
+    Vec2::new(r.w, r.h)
+}
+
+/// The places as they stand.
+#[derive(Resource, Default, Clone, Copy, Debug)]
+pub struct Layout {
+    pub rects: Rects,
+}
+
+/// The panel's width, as the side panel asks for it (ui.rs): none while it is shut.
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct PanelWidth(pub Option<f32>);
+
+impl Default for PanelWidth {
+    fn default() -> Self {
+        PanelWidth(Some(PANEL_W))
+    }
+}
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Layout>().init_resource::<PanelWidth>().add_systems(PostUpdate, place.before(bevy::ui::UiSystems::Layout));
+}
+
+/// Work the places out again when anything they come from has changed, and put each card in its own.
+fn place(
+    windows: Query<&Window, With<PrimaryWindow>>,
+    panel: Res<PanelWidth>,
+    mut layout: ResMut<Layout>,
+    clocks: Query<(&Place, &ComputedNode)>,
+    mut cards: Query<(Ref<Place>, &mut Node)>,
+) {
+    let Ok(win) = windows.single() else { return };
+    let size = Vec2::new(win.width(), win.height());
+    let top = if win.mode != WindowMode::Windowed { crate::window_memory::STRIP } else { 0.0 };
+    // the clock's card is as tall as what it holds (a sandbox's has Run on)
+    let clock_h = clocks.iter().find(|(p, _)| p.slot == Slot::Clock).map_or(0.0, |(_, c)| c.size().y * c.inverse_scale_factor);
+    let rects = Rects::of(size.x, size.y, top, clock_h, panel.0);
+    let moved = rects != layout.rects;
+    if moved {
+        *layout = Layout { rects };
+    }
+    for (p, mut n) in &mut cards {
+        if !moved && !p.is_added() && !p.is_changed() {
+            continue;
+        }
+        let r = rects.get(p.slot);
+        let want = |n: &Node| {
+            let mut m = n.clone();
+            m.position_type = PositionType::Absolute;
+            m.left = Val::Px(r.x);
+            m.top = Val::Px(r.y);
+            m.right = Val::Auto;
+            m.bottom = Val::Auto;
+            m.width = Val::Px(r.w);
+            if p.fill {
+                m.height = Val::Px(r.h);
+                m.max_height = Val::Auto;
+            } else {
+                m.height = Val::Auto;
+                m.max_height = Val::Px(r.h);
+            }
+            m
+        };
+        let m = want(&n);
+        if *n != m {
+            *n = m;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn every(r: &Rects) -> [(&'static str, R); 6] {
+        [("rail", r.rail), ("panel", r.panel), ("clock", r.clock), ("column", r.column), ("timeline", r.timeline), ("map", r.map)]
+    }
+
+    #[test]
+    fn nothing_overlaps_from_1280_by_720_up() {
+        for (w, h) in [(1280.0, 720.0), (1366.0, 768.0), (1600.0, 900.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+            for panel in [None, Some(PANEL_W), Some(604.0)] {
+                for top in [0.0, crate::window_memory::STRIP] {
+                    let r = Rects::of(w, h, top, 132.0, panel);
+                    let all = every(&r);
+                    for (i, (a, ra)) in all.iter().enumerate() {
+                        assert!(ra.x >= 0.0 && ra.y >= top && ra.right() <= w && ra.bottom() <= h, "{a} is off a {w}x{h} window: {ra:?}");
+                        for (b, rb) in &all[i + 1..] {
+                            // (a shut panel has no width, and stands nowhere)
+                            if ra.w > 0.0 && rb.w > 0.0 {
+                                assert!(!ra.overlaps(rb), "{a} and {b} overlap in a {w}x{h} window with the panel {panel:?}: {ra:?} {rb:?}");
+                            }
+                        }
+                    }
+                    // the map keeps a fair part of the window, and the news stands on it
+                    assert!(r.map.w >= 0.2 * w, "the map is {} wide in a {w}x{h} window with the panel {panel:?}", r.map.w);
+                    assert!(r.toasts.x >= r.map.x && r.toasts.right() <= r.map.right() + 0.01);
+                    assert!(!r.toasts.overlaps(&R { h: 40.0, ..r.map_head }), "the news and the chip overlap in a {w}x{h} window with the panel {panel:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_sketch_order_rail_panel_map_column() {
+        let r = Rects::of(1920.0, 1080.0, 0.0, 120.0, Some(PANEL_W));
+        assert!(r.rail.right() < r.panel.x && r.panel.right() < r.map.x && r.map.right() < r.column.x);
+        assert!(r.clock.bottom() < r.column.y && r.clock.x == r.column.x);
+        assert!(r.rail.bottom() < r.timeline.y && r.column.bottom() < r.timeline.y);
+        assert_eq!(r.timeline.x, r.rail.x);
+    }
+}

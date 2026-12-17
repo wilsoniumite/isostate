@@ -432,23 +432,12 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Ready>().add_systems(Startup, spawn_panel).add_systems(Update, (click, draw).chain());
 }
 
-// Use the same space as the inspector, growing upward from the
-// timeline. In a sandbox leave the two rows of tools free as well.
-fn spawn_panel(mut commands: Commands, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
+// The panel's place beside the rail, widened for the good's page (layout.rs).
+fn spawn_panel(mut commands: Commands) {
     commands
         .spawn((
-            crate::window_memory::HudTop::default(),
-            Node {
-                position_type: PositionType::Absolute,
-                top: Val::Px(if sandbox.is_some() { 184.0 } else { 86.0 }),
-                bottom: Val::Px(70.0),
-                right: Val::Px(16.0),
-                width: Val::Px(WIDTH),
-                max_width: Val::Percent(96.0),
-                flex_direction: FlexDirection::Column,
-                justify_content: JustifyContent::End,
-                ..default()
-            },
+            Node { flex_direction: FlexDirection::Column, ..default() },
+            crate::layout::Place::fill(crate::layout::Slot::Page),
             GlobalZIndex(14),
         ))
         .with_children(|room| {
