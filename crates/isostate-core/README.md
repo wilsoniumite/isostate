@@ -50,7 +50,7 @@ After December, `sim::end_year` runs `sim::yearly` and then closes the year.
 | State | `state::State`, one struct of arrays: per town, per cell, per firm. Free functions read and write it |
 | Rules | `params::Params`. Each rule keeps its numbers in a struct in its own module, with a switch. `default_params` is the game. `test_params` is the small content the tests play. A page for each rule is in [docs/rules/](../../docs/rules/) |
 | Content | `data/content.toml` (stage 0 and the tree's stages) with `data/matter/content.toml` laid over it: the 300 goods (`tree::content`). `data/tasks.toml`, `data/matter/tasks.toml` and `market_tasks.toml`: classes of task. `content.rs` turns names into indices |
-| The land | `globeland.rs`: a planet made by `isostate-globe`, a region of 240 by 168 km laid flat on 120 by 84 cells of 2 km. Planets are kept on disk (`globeland/planet.rs`, `cache_path`) |
+| The land | `globeland.rs`: a planet made by `isostate-globe`, a region 240 km north to south and 168 east to west, on cells of 2 km. Planets are kept on disk (`globeland/planet.rs`) |
 | Saves, edits, play | `save.rs`: a save is the seed, the rules and the edits, played again on loading. `edits.rs`; `live.rs`, what the viewer reads |
 
 ## Chance
