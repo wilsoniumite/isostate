@@ -74,7 +74,7 @@ pub struct HarvestParams {
     /// 0.15 is one and a half times what the price of grain moves in a year
     /// with the game's other rules beside it (0.10: households that lean off
     /// bread as they grow richer make it jumpier than the 0.08 this was first
-    /// set against, at 0.12; docs/rules/harvest.md, "In company").
+    /// set against, at 0.12; docs/rules/harvest.md, "Its numbers").
     pub dearth_rise: f64,
 }
 

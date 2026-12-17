@@ -107,11 +107,11 @@ fn twice_the_money_at_the_start_is_twice_the_money_in_every_month() {
 /// by 1846, so the case is played with that rule off. So are the two mends
 /// of 13 November, no stock markup on services (docs/rules/prices.md, "Goods
 /// that spoil") and land priced on the rent it paid (docs/rules/harvest.md,
-/// "The price of land"), and the works' two mends (docs/rules/works.md, parts
+/// "What must stay true"), and the works' two mends (docs/rules/works.md, parts
 /// G and H), which give it other histories again, and the production tree,
 /// docs/rules/tree.md, under which the port's count no longer takes the money
 /// below nothing by 1846. The case is the old island's: since the game's
-/// rules took the new land, docs/rules/land.md, "The switch", island 7 is
+/// rules took the new land, docs/rules/land.md, island 7 is
 /// another island, so it is played with the land off.)
 fn extreme() -> Params {
     let mut P = params(7, 6);

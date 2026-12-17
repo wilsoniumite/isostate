@@ -2,6 +2,7 @@
 //! Engel's lean where it acts, and with a need bent toward an end where one is
 //! given (the five kitchens' drink and the landlords' ends).
 //! Also what the kitchens' meals moved between food and drink.
+//! docs/rules/engel.md tells the rule.
 
 use isostate_globe::m;
 

@@ -344,7 +344,7 @@ pub fn land_price(st: &State, P: &Params, cell: usize) -> f64 {
     let t = st.catch[cell];
     let floor = if t >= 0 { 12.0 * P.land_rent_floor * st.wage[t as usize] } else { 0.0 };
     // harvest: the rent paid, as the weather left it (docs/rules/harvest.md,
-    // "The price of land")
+    // "What must stay true")
     let rent = st.cell_rent_year[cell];
     P.years_purchase * rent.max(floor)
 }
@@ -923,7 +923,7 @@ pub fn market_depth(st: &State, C: &Content, i: usize, m: usize, K: f64) -> (f64
     let share = (output / demand.max(1e-9)).min(1e6);
     let p = prices(st);
     // the typical good is the median of the goods every run has from the start, those
-    // with no `begins` (docs/rules/goods.md): a good that begins later, at its anchor or
+    // with no `begins` (docs/rules/tree.md): a good that begins later, at its anchor or
     // its ceiling before anybody makes it, would move the median by its place alone
     let mut ratios: Vec<f64> = (0..C.G).filter(|&x| C.good_begins[x] == crate::content::Begins::Start).map(|x| p[(i, x)] / C.base_price[x]).collect();
     ratios.sort_by(|a, b| a.total_cmp(b));

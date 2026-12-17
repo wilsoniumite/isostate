@@ -7,6 +7,7 @@
 //! stood in for a whole basket. Here an upgrade replaces part of the
 //! staple with milk or meat, using the tastes of the food trial (tools/food_trial).
 //! One ration counts once, whatever its price.
+//! The rule is told in docs/rules/engel.md, with the needs it sits on.
 
 use crate::{content::Content, mat::Mat, peopling::{PeopleParams, dearth_depth}};
 
