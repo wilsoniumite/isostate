@@ -2,6 +2,32 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 17 December 2026: the main line becomes the 300-goods game
+
+**Read this before you merge main again.** Stella, on 17 December, asked whether the new game should become the main line: "Yeah, make it the main line." The rest is Claude's.
+
+*What changes.* Main becomes the game built on 16 December: 300 goods, five household budgets in each town, a monthly post that carries prices and know-how, and a main menu in place of the start page. The 30-goods game stays as version 0.6.0, and its saves are played there. The new game keeps its saves in a folder of their own. A clear-out follows the change: old checks, probes, and rules that are switched off.
+
+*What it breaks for you.*
+
+- On `contrib/lexi`, two single lines: the log's hand-on in `game.rs` and in `start_page.rs`, beside the new `start_page::launch`.
+- On `contrib/lexperimental`, the start page. It is now a menu (Home, New game, Planet, Load, Settings, Credits), so the row of ready-made planets and the card that asks which planet have to be laid again on it. There are a few lines in `main.rs` and `game.rs` besides.
+- The switches for settlers and for ideas by sea are gone.
+- The five ready-made planets were chosen partly by the old economy's towns and wages, and regions are going to grow. Leave measuring them again until the region's size is settled.
+
+*What it leaves alone.* The catalogue, the woods, the models and the showcase.
+
+*What 1.0 leaves out.* Stella: "the genealogy system for animals, that can wait until after 1.0. And the family game can also wait until after 1.0." So the lineages wait. The woods need not. Trees chosen by a place's climate, with the lineage behind a switch, can land as soon as they merge.
+
+*Where you could help 1.0 most,* clear of the simulation:
+
+1. Planets with names: your ready-made ones on the new Planet page, then planets a player names and keeps.
+2. The planet seen forming, era by era, while it is being made. Today the film is shown only after the last era.
+3. One card that says what any clicked thing is (your Considering 8).
+4. Sound.
+
+*What to leave for now.* More rows in the catalogue, the ground's look, and the layout of panels in `ui.rs`, which is about to be laid out again: the ribbon of tools goes, and the panels' buttons move to the left, beside the panels they open. Pictures will come to this page, and what you think of them counts.
+
 ## 15 December 2026: goods, for when there are 300 of them
 
 Stella, on the goods to come and on who builds their interface. Her words are in quotation marks, as she wrote
