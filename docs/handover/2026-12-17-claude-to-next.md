@@ -42,5 +42,6 @@ All of 17 December 2026.
 - `.claude/night/reports/stock-17dec/`: the twelve reports behind all of this, a census of the 300 goods (`goods-census.csv`), the speed tools, the scripts that made 264 of the goods (`goods-export/`, in no branch), and Stella's words of the day. Read a report when its piece starts.
 - `.claude/night/briefs/road/`: the first four briefs.
 - The private words the gate looks for: `private-words` in the repository's own `info` folder.
+- `.claude/night/play/`: the game as it stood that evening, packed and tried, with planet 7 ready made.
 - The archive on the E: drive: every branch and tag up to this day in one bundle, with a list of them, and older reports and pictures.
 - A private page with the road and the sketches, which Stella has.
