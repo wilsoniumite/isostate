@@ -854,9 +854,9 @@ fn ten_works_by_hand() {
     }
     assert_eq!(g.last_year(), 1810);
     let (st, C) = (&g.sim.st, &g.sim.content);
-    println!("\n{:<12} {:<26} {:>9} {:>8}  {:<15} {:>8} {:>11}", "town", "method", "cost", "return", "in 1810", "plant", "profit 1809");
+    println!("\n{:<12} {:<26} {:>9} {:>8}  {:<15} {:>8} {:>11}", "town", "method", "cost", "return", "in 1810", "plant", "profit 1810");
     for &(t, f, cost, roi) in &built {
-        let profit = isostate_core::works_books(st, C, f).and_then(|b| b.years.into_iter().find(|y| y.year == 1809)).map(|y| y.profit);
+        let profit = isostate_core::works_books(st, C, f).and_then(|b| b.years.into_iter().find(|y| y.year == 1810)).map(|y| y.profit);
         println!(
             "{:<12} {:<26} {:>9.0} {:>7.0}%  {:<15} {:>8.1} {:>11}",
             st.town_name[t],

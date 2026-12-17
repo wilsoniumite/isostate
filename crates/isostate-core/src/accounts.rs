@@ -516,7 +516,8 @@ pub struct Hist {
     pub methods: Vec<f32>,
     pub towns: Vec<f32>,
     pub needs: Vec<f32>,
-    /// Year k's flows are `trade[trade_off[k]..trade_off[k + 1]]`; the same for `uses` and the works.
+    /// Year k's flows are `trade[trade_off[k]..trade_off[k + 1]]`; the same for `uses`, and for the
+    /// works, whose rows are the last complete year's only: an earlier year's are none.
     pub trade_off: Vec<u32>,
     pub trade: Vec<Flow>,
     pub use_off: Vec<u32>,
@@ -1619,6 +1620,12 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // (works founded at the year's end have a row too, with the year's end's capacity and cash in it)
     fit_works(&mut a, st.F_count);
     if a.keep_works {
+        // A works' row is kept for the last complete year only, the one its card shows. The
+        // colony has a hundred thousand works, and a row for each in every year was half of
+        // all the books held, with nobody to read it.
+        h.works_id.clear();
+        h.works.clear();
+        h.works_off.fill(0);
         b.last_works_in.clear();
         for f in 0..st.F_count.min(a.works.len() / KW) {
             let w = &mut a.works[f * KW..(f + 1) * KW];
@@ -2015,7 +2022,7 @@ pub struct WorksBooks {
     pub inputs: Vec<WorksInput>,
 }
 
-/// One works' books. None when the books are off or there is no such works;
+/// One works' books: the last complete year's. None when the books are off or there is no such works;
 /// with the works' part of them off (`accounts.works`), its years are empty.
 pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {
     let b = &st.acct;
