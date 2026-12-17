@@ -1,0 +1,31 @@
+# A banked stone lime kiln before machinery comes on sale. Use with
+# --trades bar_iron.toml. Compare separately from the furnace and
+# firebrick mill. Lime is needed for the next plants, including steel.
+#
+# M. L. Wolf and D. S. Snyder, A History of West Whiteland, updated
+# 2022, Limestone Quarries, Downing farm description published in 1861
+# https://www.westwhiteland.org/DocumentCenter/View/2227#page=51
+# An oval stone kiln standing 18 ft, tapering from 16 ft to 12 ft,
+# with a grate. A four-day burn made 1,400 bushels. Take the Pennsylvania
+# trade weight of 72 lb a bushel, which varied in practice. USDA
+# Farmers' Bulletin 259 (1906), pp. 6–7, Weight of Lime per Bushel
+# https://upload.wikimedia.org/wikipedia/commons/e/e2/Farmers%27_Bulletin._No._0259%2C_1906_-_Experiment_Station_Work%2C_XXXV_%28IA_CAT87201677%29.pdf#page=8
+# Both read 16 December 2026.
+#
+# Estimate twelve burns a year, 1,400 * 72 * 0.45359237 * 12 kg,
+# rounded to the nearest tonne. Try half that rate. Use the diameters
+# as inside dimensions for a circular approximation with two feet
+# of stone all round. The difference of the two truncated cones is
+# 576 pi cubic feet at the 2,400 kg/m3 of plant.toml. Count the flue
+# as solid. Allow a grate of 48 one-inch square wrought bars, each
+# 16 ft long, at 7,700 kg/m3. The wall thickness, grate and season are
+# assumptions. The game keeps its own minimum size, fuel and stone
+# per load, labour and common depreciation. It buys fractions of kilns
+# and makes no provision for separate grate replacement.
+[[plant_bill]]
+method = "lime_kiln"
+row = "quicklime by burn limestone in a kiln"
+annual_kg = 549000.0
+materials_kg = { stone = 123000.0, bar_iron = 1160.0 }
+estimate = "banked field kiln, a two-foot masonry shell and a heavy wrought grate, one burn a month"
+left_out = "bank and excavation, extra erection and repairs, losses and labour differences between firings"

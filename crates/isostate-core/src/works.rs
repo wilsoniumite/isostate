@@ -132,6 +132,10 @@ pub struct WorksParams {
     /// J. A good is sold where it is made when it is not carted between towns
     /// or is carted at this weight or more (services, at 4).
     pub block_weight: f64,
+    /// An order for capacity needs every part of the method's plant bill.
+    /// Off, each delivery builds its share of the remaining money value.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub plant_parts: bool,
 }
 
 impl crate::params::Rule for WorksParams {
@@ -161,6 +165,7 @@ impl Default for WorksParams {
             in_blocks: false,
             block_m2: 65.0,
             block_weight: 4.0,
+            plant_parts: false,
         }
     }
 }
@@ -415,18 +420,47 @@ pub fn max_K(C: &Content, P: &Params, m: usize) -> f64 {
     }
 }
 
-/// Whether `cell` has room for K more capacity of method m. The port never
-/// asks (it looks only at how full the cell is already).
+/// A stream is shared by the works on its cell. Reserve the method's
+/// site rating at K0, scaled by the capacity already built and ordered.
+/// Read the live books so closure, growth and a second order this month
+/// all count immediately, without a second ledger of reservations.
+pub fn water_fits(st: &State, C: &Content, cell: usize, m: usize, K: f64) -> bool {
+    let kw = C.m_water_kw.get(m).copied().unwrap_or(0.0);
+    if kw == 0.0 {
+        return true;
+    }
+    let Some(&power) = st.world.landform.as_ref().and_then(|lf| lf.power.get(cell)) else { return false };
+    let mut load = kw * K / C.m_K0[m];
+    if !(power > 0.0 && load <= power as f64) {
+        return false;
+    }
+    for (f, &c) in st.f_cell[..st.F_count].iter().enumerate() {
+        if c == cell && st.f_alive[f] {
+            let other = st.f_method[f];
+            let kw = C.m_water_kw[other];
+            if kw > 0.0 {
+                load += kw * (st.f_K[f] + st.f_order_K[f]) / C.m_K0[other];
+            }
+        }
+    }
+    load <= power as f64
+}
+
+/// Whether `cell` has room for K more capacity of method m. A required
+/// water site binds even when the works' land rule is off.
 pub fn cell_fits(st: &State, C: &Content, P: &Params, cell: usize, m: usize, K: f64) -> bool {
     // J. the floor let in the cell's blocks is ground taken too
     let floor = st.cell_floor.get(cell).copied().unwrap_or(0.0);
-    !P.works.enabled || st.cell_K_share[cell] + floor + land_take(C, P, m, K) <= 1.0
+    (!P.works.enabled || st.cell_K_share[cell] + floor + land_take(C, P, m, K) <= 1.0)
+        && water_fits(st, C, cell, m, K)
 }
 
 /// `cell_fits` for someone who will be told why not (the family's site list).
 pub fn room_on_cell(st: &State, C: &Content, P: &Params, cell: usize, m: usize, K: f64) -> Result<(), String> {
     if cell_fits(st, C, P, cell, m, K) {
         Ok(())
+    } else if !water_fits(st, C, cell, m, K) {
+        Err(format!("the cell has too little water power left for {} of this size", C.method_label[m].to_lowercase()))
     } else {
         Err(format!("the cell has no room left for {} of this size", C.method_label[m].to_lowercase()))
     }
@@ -523,6 +557,30 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
 }
 
 // ---------------------------------------------------------------- A. building
+
+/// Capacity ready after deliveries have come off the order. The most
+/// outstanding units of capacity for any one part must wait. The rest can
+/// start. Parts ahead of the others are already paid for and on site:
+/// adding to the same order increases both the bill and the capacity due.
+pub fn plant_ready(on_order: f64, bill: &[f64], left: &[f64]) -> f64 {
+    let mut waiting = 0.0_f64;
+    for (&per_unit, &due) in bill.iter().zip(left) {
+        if per_unit > 0.0 {
+            // Compare a wholly missing part in its own units. Dividing a
+            // large untouched order back can round down by more than 1e-9.
+            if due >= on_order * per_unit {
+                return 0.0;
+            }
+            waiting = waiting.max(due / per_unit);
+        }
+    }
+    // A round trip through quantity and back may leave a trace with no
+    // delivery at all. The month only runs works above 1e-9 capacity.
+    // Keep smaller gains on the order until they add up, so a trace
+    // cannot rescue a never-built works at its review.
+    let ready = on_order - waiting;
+    if ready > 1e-9 { ready } else { 0.0 }
+}
 
 /// Whether a works with K built and `on_order` still to come counts as building
 /// (and so may not grow, shrink or be judged idle).
@@ -625,6 +683,9 @@ pub fn within_purse(C: &Content, P: &Params, m: usize, K: f64, purse: f64, unit_
 /// Under the port, all of them.
 pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f64, mut cells: Vec<usize>) -> Vec<usize> {
     if !P.works.enabled {
+        if C.m_water_kw.get(m).is_some_and(|&kw| kw > 0.0) {
+            cells.retain(|&c| water_fits(st, C, c, m, K));
+        }
         return cells;
     }
     if room_left(st, C, P, i, m) < 0.999 * P.entry_K_frac * C.m_K0[m] {

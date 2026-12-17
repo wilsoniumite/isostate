@@ -396,6 +396,9 @@ pub struct State {
     /// A test sets this to find each town's wage by the Python's plain bisection,
     /// every midpoint evaluated, with no Newton steps to say where the root is.
     pub plain_bisection: bool,
+    /// The latest market, only in a diagnostic build. No history in a game.
+    #[cfg(feature = "wage-trace")]
+    pub wage_trace: Vec<crate::econ::WageTrace>,
 
     // ---------------- engel (empty while `engel.enabled` is off)
     /// What the observer keeps for the chained price index and the budget shares.
@@ -562,6 +565,9 @@ pub struct State {
     /// month, and the months counted.
     pub mine_acc: Mat,
     pub mine_months: usize,
+    /// One hand's wages at each pit head's market, summed over the same
+    /// months as its royalty. Empty unless mines.royalty_activity is on.
+    pub mine_wages: Vec<f64>,
     /// The sinkers each new working in each town has this month, and the year
     /// of the last review (a working it opened is being sunk).
     pub mine_crew_each: Vec<f64>,
@@ -623,6 +629,11 @@ pub struct State {
     /// The goods made together, the merchants' take of each by town, and what
     /// was thrown away of them, a table a year.
     pub joint: crate::joint::JointState,
+
+    // ---------------- wants (docs/rules/wants.md; empty while `wants.enabled` is off)
+    /// Each town's room, its order and its rent, the houses' purse, and the
+    /// year's sums for the facts.
+    pub wants: crate::wants::WantsState,
 
     // ---------------- city (docs/rules/city.md; empty while its rules are off)
     /// Each town's works' hands at the last yearly step, and its works'

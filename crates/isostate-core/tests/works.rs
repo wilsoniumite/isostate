@@ -10,6 +10,68 @@ use isostate_core::mat::Mat;
 use isostate_core::works::{self, WorksParams};
 use isostate_core::*;
 
+#[test]
+fn water_sites_take_their_share_as_works_open_and_grow() {
+    let P = default_params();
+    let world = |overlay| tree::lay_world(&default_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(overlay));
+    let prior = world("").unwrap();
+    assert!(prior.m_water_kw.iter().all(|&x| x == 0.0));
+    let C = world(r#"
+        [[method]]
+        name = "edge_tool_works"
+        require_site = true
+        [[method]]
+        name = "paper_mill"
+        require_site = true
+    "#).unwrap();
+    let edge = method(&C, "edge_tool_works");
+    let paper = method(&C, "paper_mill");
+    let smith = method(&C, "smithy");
+    let K = C.m_K0[edge];
+    assert_eq!((C.m_water_kw[edge], C.m_water_kw[paper]), (6.0, 8.0));
+    assert_eq!(tree::lay(&C, "", 6).unwrap().m_water_kw, C.m_water_kw);
+    let mut st = State { cell_K_share: vec![0.0; 2], ..State::default() };
+    assert!(works::cell_fits(&st, &prior, &P, 0, edge, K));
+    assert!(!works::cell_fits(&st, &C, &P, 0, edge, K));
+    st.world.landform = Some(Box::new(landcells::Landform { power: vec![7.0, 0.0], ..Default::default() }));
+    assert!(works::cell_fits(&st, &C, &P, 0, edge, K));
+    assert!(works::cell_fits(&st, &C, &P, 1, smith, K));
+    assert!(!works::cell_fits(&st, &C, &P, 1, edge, K));
+    st.F_count = 2;
+    st.f_alive = vec![true, true];
+    st.f_cell = vec![0, 0];
+    st.f_method = vec![edge, paper];
+    st.f_town = vec![0, 0];
+    st.f_owner = vec![0, 1];
+    st.f_K = vec![K / 4.0, C.m_K0[paper] / 2.0];
+    st.f_order_K = vec![0.0, 0.0];
+    // At 5.5 kW another quarter fits exactly. Even an unbuilt order
+    // must block a second claim on that 1.5 kW.
+    assert!(works::cell_fits(&st, &C, &P, 0, edge, K / 4.0));
+    assert_eq!(works::family_extension(&st, &C, &P, 0, 0, edge, K / 4.0), Some(0));
+    assert!(!works::cell_fits(&st, &C, &P, 0, edge, K / 4.0 + 1.0));
+    st.f_order_K[0] = K / 4.0;
+    assert_eq!(works::family_extension(&st, &C, &P, 0, 0, edge, K / 4.0), None);
+    assert!(works::room_on_cell(&st, &C, &P, 0, paper, 1.0).unwrap_err().contains("water power"));
+    let mut off = P.clone();
+    off.works.enabled = false;
+    assert!(works::sites_with_room(&st, &C, &off, 0, edge, K / 4.0, vec![0, 1]).is_empty());
+    st.f_alive[1] = false;
+    assert_eq!(works::sites_with_room(&st, &C, &off, 0, edge, K / 4.0, vec![0, 1]), [0]);
+    st.cell_K_share[0] = 1.0;
+    assert!(!works::cell_fits(&st, &C, &P, 0, edge, K / 4.0));
+}
+
+#[test]
+fn water_sites_reject_a_missing_or_bad_rating() {
+    for site in ["", "site = { field = 'power', kw = 0.0 }", "site = { field = 'power', kw = nan }",
+        "site = { field = 'power', kw = 2.0 }\nK0 = 0.0", "site = { field = 'other', kw = 6.0 }"] {
+        let overlay = format!("[[method]]\nname = 'smithy'\nrequire_site = true\n{site}\n");
+        let err = tree::lay_world(&default_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(&overlay)).unwrap_err();
+        assert!(err.contains("power site") && err.contains("smithy"), "{err}");
+    }
+}
+
 /// The port with the life cycle switched on, as `--set works.enabled=true` runs it:
 /// the two mends of the pass over the rules (parts G and H) stay off.
 fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
@@ -37,6 +99,148 @@ fn alive(st: &State) -> Vec<usize> {
 
 fn method(C: &Content, name: &str) -> usize {
     C.method_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no method {name}"))
+}
+
+#[test]
+fn a_fixed_recipe_keeps_its_iron_as_the_smithy_grows_and_learns() {
+    let world = |value| format!("[[method]]\nname = \"smithy\"\nfixed_inputs = {value}\n");
+    let base = default_content();
+    assert_eq!(base.m_fixed_inputs, vec![false; base.M]);
+    let C = tree::lay(&base, &world(true), 6).unwrap();
+    let m = method(&C, "smithy");
+    assert!(C.m_fixed_inputs[m]);
+    assert_eq!(C.m_fixed_inputs.iter().filter(|&&b| b).count(), 1);
+    assert_eq!(tree::lay(&C, "", 6).unwrap().m_fixed_inputs, C.m_fixed_inputs);
+    let old = tree::lay(&C, &world(false), 6).unwrap();
+    assert_eq!(old.m_fixed_inputs, vec![false; C.M]);
+    let capacity = [C.m_K0[m] / 4.0, C.m_K0[m] * 4.0];
+    let prod = [0.64, 3.0];
+    let inputs = |c| econ::firm_coefficients(c, &[m, m], &capacity, &prod);
+    let (a, h, l) = inputs(&C);
+    let (other, heat, labour) = inputs(&old);
+    assert!(C.m_in.row(m).iter().any(|&v| v > 0.0));
+    for i in 0..2 {
+        assert_eq!(a.row(i), C.m_in.row(m));
+        assert_ne!(other.row(i), a.row(i));
+    }
+    assert!(h[0] > h[1] && l[0] > l[1]);
+    assert_eq!((h, l), (heat, labour));
+}
+
+#[test]
+fn plant_parts_can_be_tried_without_changing_the_default_record() {
+    let off = default_params();
+    assert!(!off.works.plant_parts);
+    assert!(serde_json::to_value(&off).unwrap()["works"].get("plant_parts").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.plant_parts" && e.value == false));
+    let on = sweep::set_field(&off, "works.plant_parts", &serde_json::json!(true)).unwrap();
+    assert!(on.works.plant_parts);
+    let read: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
+    assert_eq!(read.works, on.works);
+    assert_eq!(sweep::set_field(&on, "works.plant_parts", &serde_json::json!(false)).unwrap(), off);
+}
+
+#[test]
+fn plant_parts_can_arrive_in_different_months_and_the_order_can_grow() {
+    let bill = [3.0, 0.5, 0.0];
+    // Four units ordered. All the stone arrives, but only one unit's iron.
+    assert_eq!(works::plant_ready(4.0, &bill, &[0.0, 1.5, 0.0]), 1.0);
+    // Three still due. An extension adds two units to the same order.
+    assert_eq!(works::plant_ready(5.0, &bill, &[6.0, 2.5, 0.0]), 0.0);
+    // All the iron arrives. The stone on hand finishes the first three.
+    assert_eq!(works::plant_ready(5.0, &bill, &[6.0, 0.0, 0.0]), 3.0);
+    assert_eq!(works::plant_ready(2.0, &bill, &[0.0, 0.0, 0.0]), 2.0);
+    assert_eq!(works::plant_ready(2.0, &[0.0], &[0.0]), 2.0);
+}
+
+#[test]
+fn plant_parts_rounding_cannot_start_a_works_without_its_iron() {
+    // All of a forge's bars still to come. Dividing by the per-unit bill
+    // can round down by one bit even though none was delivered.
+    for per_unit in [0.03937, 0.04971, 0.01267, 1.0e-8] {
+        for order in [1.2, 8.0, 2339.0, 1.0e6, 15_000_007.0] {
+            assert_eq!(works::plant_ready(order, &[per_unit], &[order * per_unit]), 0.0);
+        }
+    }
+    // A gain smaller than what the month can run stays in the order.
+    assert_eq!(works::plant_ready(1.0, &[1.0], &[1.0 - 5e-10]), 0.0);
+    assert!(works::plant_ready(1.0, &[1.0], &[1.0 - 2e-9]) > 1e-9);
+}
+
+#[test]
+fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
+    let mut P = params::test_island();
+    P.works.plant_parts = true;
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let mut C = default_content();
+    let (m, stone, iron) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
+    C.m_cap.row_mut(m).fill(0.0);
+    C.m_cap[(m, stone)] = 3.0;
+    C.m_cap[(m, iron)] = 1.0e-8;
+    let (mut st, mut streams) = init_state(&P, &C);
+    let t = st.town_active.iter().position(|&a| a).unwrap();
+    let cell = st.town_node[t];
+    let f = firms::create_firm(
+        &mut st, &C, &P, &mut streams.firms, t, m, cell, 4.0, 0.0, state::Reason::default(), 1750, 100.0, Some("Test".into()), None,
+    ).unwrap();
+    let stone_price = st.price[(t, stone)];
+    st.inv[(t, stone)] = 1.0e6;
+    st.inv[(t, iron)] = 0.0;
+    let mut usual = st.clone();
+    let mut off = P.clone();
+    off.works.plant_parts = false;
+    step_month(&mut usual, &C, &off);
+    step_month(&mut st, &C, &P);
+    let received = 12.0 - st.f_order[(f, stone)];
+    assert!(received > 0.0);
+    assert!((st.f_cash[f] - (100.0 - received * stone_price)).abs() < 1e-10);
+    assert_eq!(usual.f_cash[f], st.f_cash[f]);
+    assert_eq!(usual.f_order.row(f), st.f_order.row(f));
+    assert!(usual.f_K[f] > 0.0);
+    assert_eq!((st.f_K[f], st.f_order_K[f]), (0.0, 4.0));
+
+    // Even when all the stone is on site, a small missing quantity can
+    // hold up the whole works. No extra grace at the six-year review.
+    st.f_order[(f, stone)] = 0.0;
+    st.inv[(t, iron)] = 0.0;
+    step_month(&mut st, &C, &P);
+    assert_eq!((st.f_K[f], st.f_order_K[f], st.f_order[(f, iron)]), (0.0, 4.0, 4.0e-8));
+    let (prices, wages) = (st.price.clone(), st.wage.clone());
+    firms::review(&mut st, &C, &P, &mut streams.firms, 1756, &prices, &wages);
+    assert!(st.f_alive[f]);
+    let money = econ::money_total(&st);
+    let stock = st.inv.clone();
+    firms::review(&mut st, &C, &P, &mut streams.firms, 1757, &prices, &wages);
+    assert!(!st.f_alive[f]);
+    assert_eq!(st.f_order_K[f], 0.0);
+    assert!(st.f_order.row(f).iter().all(|&x| x == 0.0));
+    assert_eq!(stock, st.inv);
+    assert!((econ::money_total(&st) - money).abs() < 1e-6);
+}
+
+#[test]
+fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
+    let mut P = params::test_island();
+    P.seed = 4;
+    P.end_year = Some(1750);
+    P.n_families = 6;
+    P.works.plant_parts = true;
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let mut s = sim::start(&P, default_content());
+    sim::run_year(&mut s).unwrap();
+    let st = &s.st;
+    let mut open = 0;
+    for i in alive(st) {
+        let due = st.f_order_K[i];
+        if due > 0.0 {
+            open += 1;
+            let bill = s.content.m_cap.row(st.f_method[i]);
+            for (&left, &part) in st.f_order.row(i).iter().zip(bill) {
+                assert!(left <= due * part + 1e-9);
+            }
+        }
+    }
+    assert!(open > 0 && alive(st).iter().any(|&i| st.f_K[i] > 0.0));
 }
 
 #[test]

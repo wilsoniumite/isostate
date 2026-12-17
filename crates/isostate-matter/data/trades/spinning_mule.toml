@@ -1,0 +1,12 @@
+# Give a woollen mill power to spin but leave the weaving to the hand loom.
+# The powered mill in data/content.toml looks for forty years of cloth and
+# 900 units of machinery. Try the cloth experience alone for the earlier
+# process. An island may learn either first. The plant is the mill in
+# data/plant.toml, a cotton mill used as an estimate for wool.
+[[technique]]
+method = "spinning_mule"
+works = "Mule spinning and hand weaving"
+good = "cloth"
+group = "textiles"
+row = "wool spun and woven by mule and hand loom"
+experience = 40.0

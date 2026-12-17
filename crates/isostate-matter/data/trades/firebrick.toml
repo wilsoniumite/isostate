@@ -1,0 +1,14 @@
+# The fireclay lining of an iron or steel furnace. Use the same load
+# and loss in storage as common brick. The compiler reads the general
+# ceramics bill in data/plant.toml, an estimate from the brickworks.
+# A kiln's own 1,200 degree lining can be made of firestone.
+[[trade]]
+good = "firebrick"
+label = "Firebrick"
+color = "#ce8051"
+decay = 0.002
+kg = 29.0
+method = "firebrick_kiln"
+works = "Firebrick kiln"
+group = "building"
+row = "fireclay brick (refractory) by fire kaolin and quartz"

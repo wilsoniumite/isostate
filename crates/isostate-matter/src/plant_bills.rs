@@ -317,7 +317,8 @@ pub fn key_for(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Option<&'static
     let k = crate::kinds::kind_of(m, d, pr, r)?;
     let kind = &crate::kinds::all()[k].name;
     let mut best: Option<(&BillData, usize)> = None;
-    for b in file().bill.iter().filter(|b| &b.kind == kind && fits(&b.refine, m, pr, r)) {
+    let bills = file().bill.iter().chain(pr.extra_bills.iter().flat_map(|f| f.bill.iter()));
+    for b in bills.filter(|b| &b.kind == kind && fits(&b.refine, m, pr, r)) {
         let n = b.refine.count();
         if best.map(|(_, bn)| n > bn).unwrap_or(true) {
             best = Some((b, n));
@@ -330,7 +331,7 @@ pub fn key_for(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Option<&'static
 /// of different make.
 pub fn bill_for(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Option<Bill> {
     let key = key_for(m, d, pr, r)?;
-    bills().into_iter().find(|b| b.key == key)
+    bills().into_iter().find(|b| b.key == key).or_else(|| pr.extra_bills.iter().find_map(|f| compute(f, key)))
 }
 
 /// The machinery kinds a bill may name, as matter-machines first wrote them (`prod:machinery:<kind>`, a

@@ -62,6 +62,10 @@ pub enum Step {
     Transport,
     /// `rail::plan`.
     RailPlan,
+    /// Needs with an end (docs/rules/wants.md), inside the months: the room's
+    /// month, the owners' order and month's end, the households' and the
+    /// landlords' choice where the ends act, and the notes for the facts.
+    Wants,
     // The year's end outside `yearly`, system by system (`sim::end_year`)
     /// `accounts::close_year`: the books.
     EndBooks,
@@ -130,7 +134,7 @@ pub enum Step {
     MonthByMonth,
 }
 
-const N: usize = 41;
+const N: usize = 42;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -142,6 +146,7 @@ const NAMES: [&str; N] = [
     "same_counts",
     "update_transport",
     "rail::plan",
+    "wants",
     "end: books",
     "end: tasks",
     "end: machines",

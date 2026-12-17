@@ -54,6 +54,10 @@ pub struct MachineParams {
     /// lower and the steel rail mill is never found: the rails that teach the
     /// island to roll rails are the ones the collieries lay at a loss.
     pub adopt_wagonways: bool,
+    /// A district changing market keeps the old town's share of land
+    /// equipped, including when that share is zero.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub donor_stock: bool,
     /// Months a machine stands. The machines at work move towards what is being
     /// bought by one part in this many each month.
     pub life_months: f64,
@@ -112,6 +116,7 @@ impl Default for MachineParams {
             adopt_span: 6.0,
             adopt_pumps: false,
             adopt_wagonways: false,
+            donor_stock: false,
             life_months: 96.0,
             quality_Q0: 1_000_000.0,
             quality_b: 0.6,
@@ -729,6 +734,25 @@ pub struct Bill {
 /// `econ::sector_tfp` with the machines switched on: `mult` is the sector's
 /// multiplier before any machine (tools, husbandry).
 ///
+/// A new town's district belonged to a market last month. Copy that
+/// market's equipped shares before redrawing the boundaries and judging
+/// the first land bids. A share describes the land served, so the former
+/// market keeps the same share on the land remaining to it.
+pub fn new_towns(st: &mut State, P: &Params, founded: &[usize]) {
+    if !P.machines.enabled || !P.machines.donor_stock || st.machine_stock.rows == 0 {
+        return;
+    }
+    let cols = st.machine_stock.cols;
+    for &new in founded {
+        let old = st.catch[st.town_node[new]];
+        if old < 0 || old as usize == new {
+            continue;
+        }
+        let start = old as usize * cols;
+        st.machine_stock.data.copy_within(start..start + cols, new * cols);
+    }
+}
+
 /// What the machines add comes from the machines standing (`State::machine_stock`);
 /// what is bought comes from who keeps theirs up at these prices.
 ///
@@ -846,7 +870,9 @@ pub fn port_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, pr
 /// supplied this month (`st.fill`). A month the engine works cannot deliver does not flood the pits;
 /// years of it do. A town not yet founded has none and is marked -1, so that
 /// its first month starts from what its settlers keep up: they bring their
-/// engines with them. Called at the end of `econ::step_month`.
+/// engines with them. With `donor_stock` the district starts from its
+/// previous market's share instead where there was one. Called at the
+/// end of `econ::step_month`.
 pub fn end_month(st: &mut State, C: &Content, P: &Params) {
     let M = &P.machines;
     if !M.enabled {

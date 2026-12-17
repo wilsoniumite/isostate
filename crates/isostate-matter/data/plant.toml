@@ -584,7 +584,9 @@ key = "cloth:mill"
 kind = "cloth"
 refine = { key = "mule" }
 unit = "m2 of cloth"
-works = "a cotton mill of about 4,000 spindles and 170 looms in two granite buildings of three stories, 118 by 44 ft and 90 by 40 ft (New England, 1830s), with its mill gearing; every row spun on the mule takes it, of any fibre, by the square metre"
+# Montgomery pp. 190–191 identifies the two buildings at Matoaca.
+# https://upload.wikimedia.org/wikipedia/commons/9/99/A_practical_detail_of_the_cotton_manufacture_of_the_United_States_of_America_%28microform%29_-_and_the_state_of_the_cotton_manufacture_of_that_country_contrasted_and_compared_with_that_of_Great_Britain_%28IA_cihm_38363%29.pdf#page=200
+works = "a cotton mill of about 4,000 spindles and 170 looms in two granite buildings of three storeys, 118 by 44 ft and 90 by 40 ft (Matoaca, Virginia, 1830s), with its mill gearing. Every row spun on the mule takes it, of any fibre, by the square metre"
 left_out = "the water wheel or engine (the row buys work); the machine shop and sizing house"
 capacity = { value = 1451496.0, says = "a cotton mill of 5,000 spindles will manufacture one ton of goods per day, 300 tons per annum", factor = "4,000 spindles' share; a ton taken as 2,000 lb; 0.15 kg of cotton cloth a square metre (matter's own, living.rs)", src = "montgomery-1840", page = "pp. 191, 202", est = "estimated, because the ton is not said to be the short ton" }
 life = { value = 33.3, says = "in most factories an average of 3 per cent for buildings will generally be found appropriate", factor = "one over the rate", src = "matheson-1910", page = "p. 69" }

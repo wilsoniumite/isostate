@@ -1194,6 +1194,10 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     for (name, kind, v) in crate::ground::facts(r) {
         b.num(name, kind, v);
     }
+    // wants (docs/rules/wants.md): room, rent, stone by buyer and food's end (only where watched)
+    for (name, kind, v) in crate::wants::facts(r) {
+        b.num(name, kind, v);
+    }
     // city (docs/rules/city.md): the largest town's townsfolk, its share and the second's over it
     for (name, kind, v) in crate::city::facts(r) {
         b.num(name, kind, v);

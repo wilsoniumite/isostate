@@ -131,6 +131,36 @@ a run with it is another run from 1750: leave it off only to rewrite the century
 into its header for a later good (nothing for the others, so `run.bin` of today's content is as it
 was).
 
+### When households can order a new good
+
+`begins` need not keep a good out of household choices. A
+world can also put `shop_when_known = true` on a good with
+an idea. The households and the landlords then leave that
+good out of each need until the island knows the idea. At
+the opening the artisans count the same basket. So do the
+rural households comparing the price of living here and
+in town. If a method is known from the start, there is no
+wait. Leave another supplier for each need at the opening
+or the content is refused.
+
+Consider [a bar of soap](../designs/matter-compile.md#a-trade-that-starts-with-an-invention)
+that stands alongside soap and chemicals. Before the island
+knew how to make it, the opening survey across sixteen
+islands found orders for 0.153 loads of the bar per head and
+no sales. Some of the money that would have gone to the
+other wares was already spoken for. With the new rule all
+those orders were zero. Across the sixteen islands every
+good's opening orders and the records of the ten years of
+warm-up agreed to the byte with the comparison in which
+the bar had no household use.
+
+Discovery lets the buyer ask. The seller may still have
+nothing on the shelf. This is one decision for the whole
+island. It does not wait for a particular town to learn
+the method or take its first delivery. Purchases for
+building and for use in other works are unchanged by this
+rule.
+
 ## The game's golden hashes
 
 The first era (`1750-1900`) holds when a good of a later year or idea is added: its `out_` column is

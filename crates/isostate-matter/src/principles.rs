@@ -254,6 +254,8 @@ pub struct Principles {
     pub info: HashMap<usize, Info>,
     pub products: Vec<Product>,
     pub product_index: HashMap<String, usize>,
+    /// Bills for processes added to this menu alone, outside the common plant file.
+    pub extra_bills: Vec<&'static crate::plant_bills::File>,
     /// rows a template meant to write and could not (a material route whose outputs held more atoms
     /// than its inputs, a good it named that is not there): each a line saying why
     pub failed: Vec<String>,

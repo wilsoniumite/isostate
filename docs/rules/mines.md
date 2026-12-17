@@ -104,21 +104,75 @@ abandoned when it has stood idle (under one hand on a year's average) for
 `idle_years` (10); its cells are then free, and a neighbour that can reach
 them takes them over.
 
-Nothing else ends a working that has hands. **A town goes round a pit head
-at work**: under the port a town kept off a cell that was mostly iron mine
-or colliery and built freely over quarries and clay pits, which were a slice
-of every cell and lost a slice; a working is one place with the lease of a
-dozen cells behind it, so the port's rule for mines is kept for all four
-(`mines::blocks_town`). An idle working is no obstacle: the town takes the
-cell and the working is given up, as is one on the cell a new town is
-founded on. **Works may fill the cell beside it**: the pit head was there
-first, the works came for the coal, and its surface is what room they leave
-it. (The first build gave a working up when works filled six tenths of its
-cell or a closed works left it derelict. See "What the review found".)
+**A town goes round a pit head at work.** Under the port a town kept off
+a cell that was mostly iron mine or colliery and built freely over
+quarries and clay pits, which were a slice of every cell and lost a slice.
+A working is one place with the lease of a dozen cells behind it, so the
+port's rule for mines is kept for all four (`mines::blocks_town`). Under
+the game's rules a town may take an idle working's cell. The centre of a
+new town can displace even a busy pit. **Works may fill the cell beside
+it.** The pit head was there first, the works came for the coal, and its
+surface is what room they leave it. (The first build gave a working up
+when works filled six tenths of its cell or a closed works left it
+derelict. See "What the review found".)
 
 A working raises from its first month. The sinkers are the price of opening
 it, not a wait: the year of sinking and the first year of raising are the
 same year.
+
+**Tenure during a slump** (`mines.tenure`, off). A pit that has paid for
+its shaft can still lose it in a single quiet year. The town chooses its
+ground before the workings are reviewed. At less than one hand the pit
+head no longer stands in the town's way. If the town builds there the
+whole lease goes, even when the pit has been raising ore.
+
+On landfall 4, in the trial where the furnaces bought their firebrick,
+Oakham's iron mine on square 271 opened in 1834. In 1929 it
+employed 0.63 hands on average and raised 7,246 units of ore a month.
+Oakham took the square that December. The town used up its stocks in
+1930 and made no iron in 1931. Repeating that one decision from the
+same December, with the town kept off that square for one review, the
+mine employed 18.86 hands in 1930 and raised 79,545 units a month.
+Oakham made 62,050 units of iron a month in 1931. This was an
+intervention at one pit. Turning on tenure for the whole island from
+the start can change where even the first new towns grow.
+
+With tenure, the town waits as long as the ordinary review would keep
+the working. The town reads the idle count including the year just
+ended. At ten idle years running it may take the site that December.
+A year averaging at least one hand breaks the run. Only the review
+writes the count. The test applies to each pit head with a market and
+a positive deposit, including a working with no hands this year.
+Wear makes a deposit poorer by degrees. There is no new minimum
+grade. A deposit [taken away by hand](#deposits-laid-down-or-taken-away-by-hand)
+loses the protection once the review records its richness as zero.
+
+Only the pit head is protected. A town can still grow over the deposit
+beside it. A new market can form around the pit's work, but the
+automatic choice of a centre skips the pit head too. A town ordered
+by hand still goes where it was put. The rules for rent, royalties,
+sinking and hiring stay the same. A pit that never works again may keep a
+valuable building site for several years. The trial asks what that
+costs alongside the cost of sinking a replacement.
+
+**A small pit that pays** (`mines.royalty_activity`, off). A pit with
+less than one hand can still supply a town. Counting any output would
+also save a pit whose last few hands are leaving by degrees, raising
+less each month. Try counting a year as active if the pit employed at
+least one hand on average **or** its royalty for the year covered one
+hand's wages for the same months. Use what the working actually paid,
+after carting, inputs, wages and any cost of sinking. A loss one month
+counts against a gain the next. The wages are the sum of the monthly
+wages in the market the working served, before a new town or road can
+change its market. Both sums must be positive and finite.
+
+The town and the annual review read the same test. As usual the review
+alone writes the idle count. With `mines.tenure` the town also waits
+through the years of slack work allowed by the lease. Without it a
+single slack year still leaves the square open to the town. Choosing
+a new town's centre still respects a lease only under tenure. The test
+changes neither a bid nor a payment. A royalty is earned when the
+merchants take the ore, even if it stays on their shelves.
 
 **E. Depth.** Everything raised from a cell is counted against it, and the
 richness the hands meet falls as they go deeper: `f / (1 + dug / (reserve *
@@ -204,6 +258,8 @@ these.
 | `year_room` | 0.15 | new workings a year, as a share of the town's monthly trade in the good; 0 for no limit |
 | `reserve` | 20,000,000 | output, per unit of richness, at which a cell's richness has halved; 0 and a deposit never tires |
 | `hands_per_cell` | 8,000 | hands that fill a cell with pit heads, yards and spoil |
+| `tenure` | false | a town leaves a working its pit head until the usual idle review |
+| `royalty_activity` | false | a working paying a hand's wages in royalty also counts as active |
 
 Two settings went in stage 5 of the pass over the rules
 (`docs/designs/rules-pass.md`, section 4.5). `payback` (4) was the years in
@@ -1418,6 +1474,75 @@ it). People in 1900 664,245 against 672,930; towns 22.2 against 21.6; works
 same within 5 per cent in 1800, 1850 and 1900, stone 18 per cent less in
 1900. Of 1,239 facts 1,021 differ, one starred (the owners' dividends over the
 landlords' in 1750, 0.679 against 0.644, which the warm-up sets).
+
+### What reserving the pit head changes
+
+Try `--set mines.tenure=true` from the start on both sets of eight
+game islands with six families. The comparison covers all open
+pits. It already changes the land occupied during the opening
+years, before anybody can choose a new town. Fourteen pairs
+differ in 1750. Landfall 5 changes the next year. Landfall 39
+agrees through 2050.
+
+Iron per head is in units per resident per month. Its price is
+in hours of wages per unit. Both are means over 2031–50, giving
+each island equal weight. Population is the mean in 2050.
+
+| Start | Keep the pit head | Iron per head | Hours | People |
+|---|---|---:|---:|---:|
+| Settled | As usual | 0.1488 | 21.06 | 559,615 |
+| Settled | Until review | 0.1500 | 23.16 | 561,751 |
+| Landfall | As usual | 0.1567 | 22.23 | 1,589,522 |
+| Landfall | Until review | 0.1482 | 26.05 | 1,546,063 |
+
+Eleven islands pay more for iron. On settled 4 ore goes from
+2.29 hours to 10.84. On landfall 3 ore gets cheaper but coal
+rises from 50.40 hours to 93.43. Across the sixteen islands,
+the years with hunger from 1770 rise from one to five. Keep
+the rule off. A working pit with a small crew and an abandoned
+square with an unexpired lease may warrant different treatment.
+
+### The furnace that bought its firebrick
+
+Repeat the comparison in the [world with a coke oven and a
+firebrick kiln](../worlds/matter.md). On landfall 4 the first
+annual figures to change are those for 1776, over a century
+before Oakham lost its mine. The island has 31 years with hunger
+after 1900 instead of 70. There are 285,099 people in 2050
+against 9,182. In both runs the island makes less than a
+millionth of a unit of iron per head per month over the last
+twenty years.
+
+Of the 41 years with hunger saved across the landfalls, 39
+belong to this one island. Across the settled islands the
+count rises from 27 to 33. Iron is cheaper on ten of the
+sixteen islands in 2031–50. The island-wide change can move
+the trouble a long way in time. It still leaves the furnace
+without a supply.
+
+### What a hand's wages in royalty change
+
+On landfall 4 with six families, compare four runs from the start
+through 1850. With the game's goods, the first working to stay open
+under `mines.royalty_activity` is a colliery on cell 367. It covers
+one hand's wages in royalty in 1742 and 1743. The idle count starts
+again in 1744. When it closes in 1751 under the usual rule, the new
+count is eight. This happens with or without tenure.
+
+| Monthly output in 1850 | Usual | Royalty | Tenure | Both |
+|---|---:|---:|---:|---:|
+| Iron, game's goods | 3,442 | 3,135 | 3,034 | 3,211 |
+| Bar iron, 33 goods | 12.67 | 15.16 | 18.60 | 16.63 |
+
+The second comparison uses the weekly clay shaft and brick clamp
+with `works.plant_parts`, trading coke, firebrick and bars separately.
+Here the first working saved by the royalty test is a quarry on
+cell 5949 in 1792. It had paid enough in 1783–85, though by 1792
+it barely raised two loads in a year. No iron mine below one hand
+earns enough in any of the four runs through 1850. The year without
+bars moves from 1845 to 1847 under the royalty test alone. With
+tenure, bars continue from their first full year to 1850 either way.
+The differences in output reflect the changes elsewhere on the island.
 
 ## Checking it
 
