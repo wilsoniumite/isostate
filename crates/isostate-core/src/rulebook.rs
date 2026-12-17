@@ -60,8 +60,6 @@ pub const GROUPS: &[(&str, Rows)] = &[
         ("state.university_share", "Share of students going to university"),
     ]),
     ("Work and pensions", &[
-        ("pay.bend", "Effect of wages on hiring"),
-        ("pay.follow_years", "Time to retrain for new work"),
         ("state.pension_age", "Retirement age"),
         ("state.pension_share", "Pension as a share of the local wage"),
     ]),
@@ -89,22 +87,16 @@ pub fn display_value(name: &str, value: &Value) -> String {
     match name {
         "money.growth" | "hurdle" | "canals.hurdle" | "rail_hurdle" | "state.pension_share"
         | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" => format!("{}%", rounded(100.0 * x)),
-        "pay.follow_years" | "state.school_years" => format!("{} years", rounded(x)),
+        "state.school_years" => format!("{} years", rounded(x)),
         _ => rounded(x).to_string(),
     }
 }
 
 /// Numbers offered at figures of their own rather than as shares of the game's:
-/// the reckoning of pay's two dials (docs/rules/pay.md), at the figures the
-/// argument over them is had at. How far demand bends: 0.3 is the island's
-/// machines at their margin, 2 what demand does where hands also take other
-/// tasks inside a job. Years for hands to follow the work: from a few to a
-/// working life's half. And the state's four chips (docs/rules/state.md):
-/// "The book" (below nothing) leaves the law to the book of acts; any other
-/// figure overrides it from the year it is set.
-pub const FIGURES: [(&str, &[(&str, f64)]); 6] = [
-    ("pay.bend", &[("0.1", 0.1), ("0.3", 0.3), ("1", 1.0), ("2", 2.0)]),
-    ("pay.follow_years", &[("5 years", 5.0), ("10 years", 10.0), ("20 years", 20.0), ("30 years", 30.0)]),
+/// the state's four chips (docs/rules/state.md). "The book" (below nothing)
+/// leaves the law to the book of acts; any other figure overrides it from the
+/// year it is set.
+pub const FIGURES: [(&str, &[(&str, f64)]); 4] = [
     ("state.school_years", &[("The book", -1.0), ("None", 0.0), ("6 years", 6.0), ("9 years", 9.0), ("11 years", 11.0), ("13 years", 13.0)]),
     ("state.pension_age", &[("The book", -1.0), ("60", 60.0), ("65", 65.0), ("70", 70.0)]),
     ("state.pension_share", &[("The book", -1.0), ("None", 0.0), ("A fifth", 0.2), ("A quarter", 0.25), ("Two fifths", 0.4)]),
@@ -305,7 +297,7 @@ fn offers_of(run: &Params, name: &str, kind: Kind, game: &Value) -> Vec<Offer> {
         Kind::Switch { .. } | Kind::Flag => vec![offer("On", json!(true)), offer("Off", json!(false))],
         Kind::Choice => vec![offer("Landlords", json!("landlords")), offer("Commons", json!("commons"))],
         Kind::Number if FIGURES.iter().any(|f| f.0 == name) => {
-            // figures of their own (the reckoning of pay's dials)
+            // figures of their own (the state's chips)
             let table = FIGURES.iter().find(|f| f.0 == name).map_or(&[][..], |f| f.1);
             table.iter().map(|&(word, x)| offer(word, json!(x))).collect()
         }
