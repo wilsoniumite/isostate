@@ -293,7 +293,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
             continue;
         }
         // the port's count of town people, smoothed
-        // (who works, docs/rules/who-works.md: the town's people in work, counted by age)
+        // (who works, docs/rules/hands.md: the town's people in work, counted by age)
         let share = 0.04 + 0.8 * st.ind_labor[i] / crate::who_works::hands(st, P, i).max(1.0);
         let raw = st.pop[i] * share.clamp(0.06, 0.95);
         // state (docs/rules/state.md, "The university"): its students are townsfolk

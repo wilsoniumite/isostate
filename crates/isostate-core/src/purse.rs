@@ -38,8 +38,7 @@
 //!
 //! With `state.enabled` off every hook returns at once and nothing is drawn:
 //! a run is the same to the byte. With it on and the book at `none`, every rate
-//! and programme stays at nothing, and the run is again the same (the proof at
-//! the top of the page).
+//! and programme stays at nothing, and nothing is paid or taken.
 
 use isostate_globe::m;
 use serde::{Deserialize, Serialize};

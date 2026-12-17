@@ -639,7 +639,7 @@ pub struct State {
     /// and each year's sums. The observer's alone.
     pub tf: crate::traffic::TrafficState,
 
-    // ---------------- who works (docs/rules/who-works.md)
+    // ---------------- who works (docs/rules/hands.md)
     /// Each town's share of its people in work this year, and each year's count by age.
     pub who_works: crate::who_works::WhoState,
 

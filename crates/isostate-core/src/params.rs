@@ -379,7 +379,7 @@ pub struct Params {
     pub traffic: crate::traffic::TrafficParams,
     /// Who works, by age: school, the university and the pension take hands
     /// out of work, counted on the people kept by age from the first month
-    /// (see docs/rules/who-works.md).
+    /// (see docs/rules/hands.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub who_works: crate::who_works::WhoWorksParams,
     /// The lorry's roads: its saving had by the road under it, and from 1901 no

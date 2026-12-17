@@ -815,7 +815,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     lap(&mut laps, Step::MonthFirms);
     // ---------------- labour market: one wage per town clears supply and demand
-    // who works (docs/rules/who-works.md): the people in work counted by age from the
+    // who works (docs/rules/hands.md): the people in work counted by age from the
     // first month, or with the game's people off an old country's share of the people
     let mut supply: Vec<f64> = crate::who_works::supply(st, P);
     // carting (docs/rules/carting.md): the hands that carted last month's goods are not for hire

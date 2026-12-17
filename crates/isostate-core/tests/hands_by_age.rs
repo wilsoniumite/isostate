@@ -1,4 +1,4 @@
-//! Hands counted by age from 1750 (docs/rules/who-works.md): each town's
+//! Hands counted by age from 1750 (docs/rules/hands.md): each town's
 //! hands are its people in work counted by age from the first month of the
 //! warm-up, by the same rule in 1750 as in 2050, and the first count of both
 //! starts is an old country's, the stationary people at a bare living.

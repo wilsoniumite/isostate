@@ -9,7 +9,7 @@
 //! Their figures are a whole year's, written when the year closes, so in the
 //! months of a year still open the pyramid is the last year's.
 //!
-//! Beneath them, "Who works" (docs/rules/who-works.md): the share of the
+//! Beneath them, "Who works" (docs/rules/hands.md): the share of the
 //! people in work, of all and of each age, from `work_share` and the four
 //! series by age, which are counted by age from 1750; a run without them
 //! draws nothing.
@@ -126,7 +126,7 @@ pub fn said(r: &Replay, k: usize) -> Option<String> {
 }
 
 /// What the headings' tooltips say: how a town's people are counted by age (docs/rules/played.md),
-/// and who of them works (docs/rules/who-works.md).
+/// and who of them works (docs/rules/hands.md).
 pub const AGES_SAYS: &str = "Each town's people by single years of age. Births come from its women aged 15 to 44. Deaths come from each age's death rate.";
 pub const WORK_SAYS: &str = "The share of each age group available for work, year by year. Children at school, university students and pensioners do not work.";
 
@@ -172,7 +172,7 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
             let c = Lines { width: CHART_W, height: 70.0, lines: &lines, mark: k, years: young.len().max(old.len()), first_year: r.y0, from_zero: true };
             chart::spawn_lines(col, f, images, &c, &pct);
         }
-        // who works, by age (docs/rules/who-works.md), beside the people by age
+        // who works, by age (docs/rules/hands.md), beside the people by age
         spawn_work(col, f, images, r, k);
     });
 }

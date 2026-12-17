@@ -671,7 +671,7 @@ fn print_state(world: &mut World, note: &str) {
             if let Some(line) = crate::ages_chart::said(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }
-            // and who works by age (docs/rules/who-works.md)
+            // and who works by age (docs/rules/hands.md)
             if let Some(line) = crate::ages_chart::said_work(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }

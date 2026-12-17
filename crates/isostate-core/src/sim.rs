@@ -88,7 +88,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     }
     // played (docs/rules/played.md): each town's people by single years of age, before the warm-up
     crate::ages::make(&mut st, P, C.start_year);
-    // who works (docs/rules/who-works.md): with the people kept by age, hands counted by age from here
+    // who works (docs/rules/hands.md): with the people kept by age, hands counted by age from here
     crate::who_works::start(&mut st, P, C.start_year - P.warmup_years);
 
     // cells
@@ -165,7 +165,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     st.imp_pc = vec![0.006; T];
     st.urban_rent = vec![0.0; T];
     st.urban_pop = pop.iter().map(|p| 0.1 * p).collect();
-    // who works (docs/rules/who-works.md): the hands counted by age on the rows just made
+    // who works (docs/rules/hands.md): the hands counted by age on the rows just made
     let hands: Vec<f64> = (0..T).map(|t| crate::who_works::hands(&st, P, t)).collect();
     st.ag_labor = hands.iter().map(|h| 0.7 * h).collect();
     st.ind_labor = hands.iter().map(|h| 0.08 * h).collect();
@@ -889,7 +889,7 @@ pub fn end_year(sim: &mut Sim) {
     // state (docs/rules/state.md): the year put away, the book read, and next
     // year's laws, teachers, pensioners and rate on pay, on the ages just closed
     time(Step::EndPurse, || crate::purse::close_year(st, C, P, year));
-    // who works (docs/rules/who-works.md): each town's people in work for next
+    // who works (docs/rules/hands.md): each town's people in work for next
     // year, counted by age on the ages, the schools and the pension just set
     time(Step::EndWhoWorks, || crate::who_works::close_year(st, P, year));
     // care (docs/rules/care.md): the watcher's year, after December's month

@@ -1,5 +1,5 @@
 //! A town cannot hire hands it does not have
-//! (`docs/rules/hands.md`; stage 2 of `docs/designs/rules-pass.md`, 4.1).
+//! (`docs/rules/hands.md`).
 //!
 //! Each month the port looks for a town's wage between half and twice last
 //! month's, and never above 500. The land's hands move only `labor_adjust_ex`

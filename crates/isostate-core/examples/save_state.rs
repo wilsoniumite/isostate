@@ -569,7 +569,7 @@ macro_rules! state_parts {
                 purse: Default::default(),
                 // traffic (docs/rules/traffic.md): carried across as the menders are
                 tf: Default::default(),
-                // who works (docs/rules/who-works.md): carried across as the menders are
+                // who works (docs/rules/hands.md): carried across as the menders are
                 who_works: Default::default(),
                 // haulage (docs/rules/haulage.md): carried across as the menders are
                 hl: Default::default(),

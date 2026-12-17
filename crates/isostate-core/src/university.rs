@@ -543,7 +543,7 @@ pub fn cohort_years(st: &State, P: &Params) -> f64 {
 /// The staff are not for hire (`econ::step_month`, after the schools'
 /// teachers): each town's staff are hired out of its hands, at most
 /// `HANDS_MOST` of them. (The students are out of work already: the hands are
-/// counted by age, docs/rules/who-works.md.)
+/// counted by age, docs/rules/hands.md.)
 pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
     if !on(P) || st.purse.uni.students.is_empty() {
         return;

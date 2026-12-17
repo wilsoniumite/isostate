@@ -1,5 +1,5 @@
 //! Who works, by age: school, the university and the pension take hands out of
-//! work. `docs/rules/who-works.md` is the longer account.
+//! work. `docs/rules/hands.md`, "Who works, by age", is the account.
 //!
 //! A town's hands for hire are counted from its people by single years of age
 //! (`ages.rs`), from the first month of the warm-up, by the same rule in 1750
@@ -56,7 +56,7 @@ pub struct WhoWorksParams {
 impl crate::params::Rule for WhoWorksParams {}
 
 impl Default for WhoWorksParams {
-    /// The game's (docs/rules/who-works.md, "Its numbers").
+    /// The game's (docs/rules/hands.md, "Its numbers").
     fn default() -> WhoWorksParams {
         WhoWorksParams { child: 0.25, working: 0.70, old: 0.55, pensioned: 0.08 }
     }
