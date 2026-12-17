@@ -208,7 +208,7 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     // `carting.sourced` on, the ships carry what the canals would and fifty years dig 5
     // canals of 45 links, under the 50 the case asks
     P.carting.sourced = false;
-    assert!(P.canals.enabled && P.railways.enabled && P.carting.enabled);
+    assert!(P.canals.enabled && P.carting.enabled);
     let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);

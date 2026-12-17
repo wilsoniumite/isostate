@@ -207,9 +207,7 @@ pub struct Params {
     pub rail_stone_per_cell: f64,
     pub rail_hurdle: f64,
     pub rail_induced: f64,
-    pub rail_max_projects: usize,
     pub rail_know: f64,
-    pub spur_min_flow: f64,
     // towns
     pub found_activity: f64,
     pub found_distance: f64,
@@ -906,9 +904,7 @@ pub fn default_params() -> Params {
         rail_stone_per_cell: 30.0,
         rail_hurdle: 0.06,
         rail_induced: 2.5,
-        rail_max_projects: 6,
         rail_know: 0.25,
-        spur_min_flow: 20000.0,
         // towns
         found_activity: 600.0,
         found_distance: 10.0,

@@ -17,7 +17,6 @@ use crate::ndimage::{self, Mode};
 use crate::observer;
 use crate::params::Params;
 use crate::people;
-use crate::rail;
 use crate::record::{self, Record};
 use crate::rng::{Rngs, make_rngs};
 use crate::state::{Event, State};
@@ -573,8 +572,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // act (they price land on the year's rents)
     harvest::yearly(st, C, P, &mut rng.harvest, year, events, warm);
     if !warm {
-        crate::turn_times::time(crate::turn_times::Step::RailPlan, || rail::plan(st, C, P, &mut rng.rail, year, &pbar, events));
-        rail::plan_spurs(st, C, P, &mut rng.rail, year, &pbar, events);
+        crate::turn_times::time(crate::turn_times::Step::RailPlan, || crate::railways::plan(st, C, P, year, &pbar, events));
         // canals (docs/rules/canals.md): their promoters look round too
         crate::canals::plan(st, C, P, year, &pbar, events);
         notable_closures(st, C, P, &closed, year, events);
@@ -763,7 +761,7 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     // longrun (docs/rules/longrun.md): the month goes into the year's link of the
     // chain, and December's closes it and sets next year's anchor
     crate::longrun::note_month(st, C, P);
-    rail::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    crate::railways::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // canals (docs/rules/canals.md): canals that are dug open
     crate::canals::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // crossings (docs/rules/crossings.md): bridges that are built open

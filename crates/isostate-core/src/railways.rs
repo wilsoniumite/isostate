@@ -1,11 +1,9 @@
 //! The game's railways: branch lines priced on what they save, at a believable
 //! cost (`docs/rules/railways.md`).
 //!
-//! Under the port the network is built in one rush and stops at about 1,000 km
-//! in the 1850s, because its promoters only ever look at pairs of towns and at
-//! the 25 busiest cells of the map, and the whole of it costs two to four per
-//! cent of a year's output. With `railways.enabled` the promoters of `ways.rs`
-//! take over from `rail::plan` and `rail::plan_spurs`:
+//! The promoters of `ways.rs` plan the lines (the port's own planner, which
+//! looked only at pairs of towns and at the 25 busiest cells of the map, went
+//! on 17 December 2026):
 //!
 //! - they also look at every town without track and at the districts that spend
 //!   most on carting, and run a branch to each from the nearest point of the
@@ -31,17 +29,12 @@ use crate::ways::{self, BuildCost, SERVES_TOWN, SERVES_TRUNK, Way, Words};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RailwayParams {
-    /// The game's promoters replace the port's.
-    pub enabled: bool,
     /// Rails, timber and stone per cell of line, as a multiple of the port's
     /// (`rail_rails_per_cell` and its two neighbours).
     pub cost_mult: f64,
     /// Months a line takes if the market fills every order (the port's take
     /// ten). Anything under 1 is taken as 1.
     pub build_months: f64,
-    /// Promoters price rails at the year's price times one plus the rails all
-    /// lines have on order over a year's make of rails.
-    pub order_book: bool,
     /// Districts looked at each year: those with the largest carting bill.
     pub districts: usize,
     /// A district is looked at only this many cells or more from track...
@@ -53,7 +46,7 @@ pub struct RailwayParams {
 }
 
 impl crate::params::Rule for RailwayParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
+    const SWITCH: Option<&'static str> = None;
 }
 
 /// A main line's ruling grade, 1 in 100. The Settle and Carlisle's
@@ -68,14 +61,11 @@ pub const RULING: f64 = 1.0 / 100.0;
 pub const BANK: f64 = 1.0 / 37.7;
 
 impl Default for RailwayParams {
-    /// Off: what the port runs with. The other numbers are the game's, so that
-    /// `--set railways.enabled=true` measures the mechanism as it is played.
+    /// The game's numbers.
     fn default() -> RailwayParams {
         RailwayParams {
-            enabled: false,
             cost_mult: 5.0,
             build_months: 24.0,
-            order_book: true,
             districts: 8,
             branch_gap: 3.0,
             district_spacing: 6.0,
@@ -87,7 +77,7 @@ impl Default for RailwayParams {
 impl RailwayParams {
     /// The game's railways.
     pub fn game() -> RailwayParams {
-        RailwayParams { enabled: true, ..RailwayParams::default() }
+        RailwayParams::default()
     }
 }
 
@@ -139,7 +129,9 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         know: P.rail_know,
         hurdle: P.rail_hurdle,
         induced: P.rail_induced,
-        order_book: R.order_book.then(|| C.gi("rails")),
+        // promoters price rails at the year's price times one plus the rails all
+        // lines have on order over a year's make of rails
+        order_book: Some(C.gi("rails")),
         max_projects: MAX_PROJECTS,
         districts: R.districts,
         branch_gap: R.branch_gap,
@@ -165,13 +157,13 @@ pub fn build_cost() -> BuildCost {
     BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: 40.0, laid: 0.15 }
 }
 
-/// The yearly step (called from `rail::plan` when the mechanism is on).
+/// The yearly step.
 pub fn plan(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, events: &mut Vec<Event>) {
     let way = way(st, C, P);
     ways::plan(st, C, P, &way, year, pbar, events);
 }
 
-/// The monthly step (called from `rail::progress`): nothing to do unless one of
+/// The monthly step: nothing to do unless one of
 /// the game's lines is building.
 pub fn progress(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &mut Vec<Event>) {
     if !st.projects.iter().any(|pr| pr.way == ways::RAILWAY) {

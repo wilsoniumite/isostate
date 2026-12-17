@@ -98,10 +98,10 @@ fn the_player_choices_and_every_rules_switch_are_there() {
     let growth = entry(&book, "money.growth").unwrap();
     let offered: Vec<(&str, f64)> = growth.offers.iter().map(|o| (o.word.as_str(), o.value.as_f64().unwrap())).collect();
     assert_eq!(offered, [("None", 0.0), ("Half", 0.00875), ("As set", 0.0175), ("Half again", 0.0175 * 1.5), ("Double", 0.035)]);
-    // a whole number is offered whole, and once: rail_max_projects 6 is 0, 3, 6, 9, 12
-    let projects = entry(&book, "rail_max_projects").unwrap();
-    assert!(projects.offers.iter().all(|o| o.value.is_u64()), "{:?}", projects.offers);
-    assert_eq!(projects.offers.iter().map(|o| o.value.as_u64().unwrap()).collect::<Vec<_>>(), [0, 3, 6, 9, 12]);
+    // a whole number is offered whole, and once: candidates 32 is 0, 16, 32, 48, 64
+    let candidates = entry(&book, "candidates").unwrap();
+    assert!(candidates.offers.iter().all(|o| o.value.is_u64()), "{:?}", candidates.offers);
+    assert_eq!(candidates.offers.iter().map(|o| o.value.as_u64().unwrap()).collect::<Vec<_>>(), [0, 16, 32, 48, 64]);
 }
 
 #[test]

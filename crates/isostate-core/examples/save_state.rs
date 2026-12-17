@@ -639,7 +639,7 @@ state_parts! {
     t_fmach: "knowledge", forestry_sector: "knowledge", method_Q: "knowledge", method_A: "knowledge",
     y_acc: "accumulators", price_acc: "accumulators", wage_acc: "accumulators", town_prod: "accumulators", town_prod_year: "accumulators",
     cumprod: "accumulators", trade_F: "accumulators", trade_F_year: "accumulators", food_min_acc: "accumulators", projects: "accumulators",
-    rail_links: "accumulators", rail_cooldown: "accumulators", spur_done: "accumulators", cell_flow_year: "accumulators", rail_opened: "accumulators",
+    cell_flow_year: "accumulators", rail_opened: "accumulators",
     m_rent: "accumulators", m_invest: "accumulators", m_merch_margin: "accumulators", m_trade_value: "accumulators",
     ex_cell: "extractive", ex_sector: "extractive", ex_town: "extractive", ex_lam: "extractive", ex_field: "extractive", ex_tau: "extractive",
     ex_Lprev: "extractive", ex_labor: "extractive", ex_out: "extractive",

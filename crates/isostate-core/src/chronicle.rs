@@ -819,14 +819,10 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
         format!("{:.1} times the coal they raised in {was}", now / then)
     };
     // what carries it away, if that is new
-    let carried = if P.railways.enabled {
-        // the game's railways (docs/rules/railways.md): a line with no second town
-        // may be a branch to farms, woods or works as well as to pits, or the town's
-        // own first line, so the promoters' book is asked what the line was for
-        carried_by(name, was, crate::railways::line_for_coal(st, C, t, was as f64), "A branch line to the collieries", &st.town_name)
-    } else {
-        carried_by(name, was, port_line_for_coal(st, t, was as f64), "A mineral line", &st.town_name)
-    };
+    // the game's railways (docs/rules/railways.md): a line with no second town
+    // may be a branch to farms, woods or works as well as to pits, or the town's
+    // own first line, so the promoters' book is asked what the line was for
+    let carried = carried_by(name, was, crate::railways::line_for_coal(st, C, t, was as f64), "A branch line to the collieries", &st.town_name);
     // and what the price says about why
     let (p1, p0) = (ch.prices[k][(t, coal)], ch.prices[k - back][(t, coal)]);
     let dp = if p0 > 0.0 { p1 / p0 - 1.0 } else { 0.0 };
@@ -868,21 +864,6 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
         format!("{now:.0} against {then:.0} in {was} (it needs {} times as much), and {} of the region's (it needs {})", Q.boom_growth, fmt_pct(now / total, 0), fmt_pct(Q.boom_share, 0)),
     );
     events.push(ev);
-}
-
-/// `railways::line_for_coal` for the port's railways (`State::rail_opened`):
-/// a mineral spur has no second town, and every other line runs between two.
-fn port_line_for_coal(st: &State, t: usize, since: f64) -> Option<crate::railways::CoalLine> {
-    let reaches = |r: &crate::state::RailOpened| r.b >= 0 && (r.a == t || r.b == t as i64);
-    let lines = &st.rail_opened;
-    let k = lines.iter().rposition(|r| r.year >= since && (r.a == t || r.b == t as i64))?;
-    let r = &lines[k];
-    if r.b < 0 {
-        return Some(crate::railways::CoalLine { opened: r.year, colliery: true, from: None, nth: 0, first: r.year });
-    }
-    let to_town: Vec<f64> = lines[..=k].iter().filter(|m| reaches(m)).map(|m| m.year).collect();
-    let other = if r.a == t { r.b as usize } else { r.a };
-    Some(crate::railways::CoalLine { opened: r.year, colliery: false, from: (other != t).then_some(other), nth: to_town.len(), first: to_town[0] })
 }
 
 /// What a coal boom says carries the coal away: a branch to the pits, or a
