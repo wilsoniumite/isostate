@@ -1,6 +1,5 @@
-//! The people, kept by town and by single years of age. `docs/rules/ages.md`
-//! is the longer account, and docs/rules/people.md says how the rows are the
-//! island's people.
+//! The people, kept by town and by single years of age. `docs/rules/people.md`
+//! is the longer account.
 //!
 //! Each town's people are a row of single years, 0 to 79 and 80 and over, and
 //! a town's people are the sum of its row (`write_pop`). Once a year, town by
@@ -13,7 +12,7 @@
 //!   carries (`births`, docs/rules/births.md).
 //! - **Deaths**: each year of age dies at a yearly hazard that falls with food
 //!   (the town's baskets a head) and with the medicine the town knows, three
-//!   ideas of the tree (`medicine`, docs/rules/medicine.md), plus crowding's
+//!   ideas of the tree (`medicine`, docs/rules/people.md), plus crowding's
 //!   toll, less what drains save; a dearth's deaths fall twice as heavily under
 //!   five and over 64.
 //! - **Everyone left is a year older**, and those turning fifteen take the
@@ -121,7 +120,7 @@ pub const INTAKE_AGE: usize = 18;
 pub struct AgesParams {
     /// Yearly hazard of the children, the working ages and the old at a bare
     /// living with nothing known of medicine (times `PROFILE` by group), read
-    /// from a life table (docs/rules/played.md, "The bare living").
+    /// from a life table (docs/rules/people.md, "Its numbers").
     pub hazard: [f64; 3],
     /// How far full food lowers each broad group's hazard: by `exp(-food * this)`,
     /// the log of the ratio of the table at a bare living to the table at life
@@ -146,7 +145,7 @@ impl Default for AgesParams {
     /// The game's: the hazards at a bare living read from the West table at
     /// life 32 (England about 1681, a people that stood still: the still
     /// people's reading, the game's since births compare the living with the
-    /// living the young grew up in; docs/rules/played.md, "The bare living").
+    /// living the young grew up in; docs/rules/people.md, "Its numbers").
     fn default() -> AgesParams {
         AgesParams { hazard: [0.0349, 0.0222, 0.1095], food: [0.77, 0.57, 0.32], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
     }
@@ -499,7 +498,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
     st.ages.town_births = vec![0.0; T];
     st.ages.town_y_raised = vec![f64::NAN; T];
     // the children a woman that replace a people at a bare living, from the hazards there
-    // with nothing known of medicine, whatever the island knows (docs/rules/medicine.md)
+    // with nothing known of medicine, whatever the island knows (docs/rules/people.md)
     let r0 = births::r0(&hazards(ap, P.people.y_still, P.people.y_still, 0.0, NOTHING));
     let mut rate = vec![0.0; T];
     for t in 0..T {
@@ -754,7 +753,7 @@ fn figures(st: &mut State, C: &Content, year: i64) {
         births_k: k(sums.births),
         deaths_k: k(sum(&sums.deaths)),
         children: if sums.women > 0.0 { births::MOTHERS.len() as f64 * sums.births / sums.women } else { f64::NAN },
-        // no deaths among nobody is no hazard: life is not read while any group holds nobody (docs/rules/ages.md, "Life at birth")
+        // no deaths among nobody is no hazard: life is not read while any group holds nobody (docs/rules/people.md, "What must stay true")
         life: if sums.people.iter().all(|&p| p > 0.0) { life_at_birth(&h) } else { f64::NAN },
         under15: share(YOUNG),
         working: share(WORKING),

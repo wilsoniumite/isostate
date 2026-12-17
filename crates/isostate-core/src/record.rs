@@ -353,7 +353,7 @@ pub struct Record {
     pub rail_first: Vec<u32>,
     /// The land hands on every square, `hands_byte`, laid out as `layers` is.
     pub hands: Vec<u8>,
-    /// births' watchers by town (docs/rules/births.md, "Watchers"), `[year *
+    /// births' watchers by town (docs/rules/births.md, "How it works"), `[year *
     /// T + town]`, read by no rule: the year's births; house rent a head in
     /// baskets, the year's mean; and the women of 15 to 44's mean living over
     /// the living they grew up in, `y / raised` (not a number where there

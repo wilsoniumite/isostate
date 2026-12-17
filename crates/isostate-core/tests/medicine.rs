@@ -1,4 +1,4 @@
-//! Medicine as three ideas (docs/rules/medicine.md): a town's hazards read
+//! Medicine as three ideas (docs/rules/people.md): a town's hazards read
 //! what it knows of them and its food, and nothing of the year, so the same
 //! knowledge and food give the same hazards in any year and any town; and
 //! `R0` and so the births are read with nothing known.
@@ -44,7 +44,7 @@ fn life(h: &[f64; ages::GROUPS]) -> f64 {
 
 #[test]
 fn at_full_food_the_ideas_step_life_near_the_chain_of_tables() {
-    // the strengths are read from one chain of life tables (docs/rules/medicine.md):
+    // the strengths are read from one chain of life tables (docs/rules/people.md):
     // Farr's healthy districts (49.0), England and Wales 1930-32 (60.3), 1950-52
     // (68.5) and 2017-19 (81.3). A fed, uncrowded town that knows the first k
     // ideas whole lives near the k-th table's life; PROFILE's one shape within

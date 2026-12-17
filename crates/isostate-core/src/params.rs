@@ -363,7 +363,7 @@ pub struct Params {
     pub city: crate::city::CityParams,
     /// The people's ages: the hazards of a bare living and how far food lowers
     /// them, read where the people are kept by town and age (see
-    /// docs/rules/ages.md and docs/rules/played.md).
+    /// docs/rules/people.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ages: crate::ages::AgesParams,
     /// The state's purse: a treasury that balances by rule, a rate on pay,

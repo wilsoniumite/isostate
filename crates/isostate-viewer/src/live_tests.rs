@@ -627,7 +627,7 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     // (the reckoning of pay, counted among the books' own, has no figure before 1900: docs/rules/pay.md)
     let own: Vec<&String> = a.r.series_names.iter().filter(|n| isostate_core::accounts::own_series(n) && !n.starts_with("pay_")).collect();
     // the books' eight, and the gauges' read off them (docs/rules/gauges.md), which come the same way,
-    // and the reckoning of the people's ages (docs/rules/ages.md)
+    // and the reckoning of the people's ages (docs/rules/people.md)
     assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES);
     for name in own {
         let held = replay::monthly(&a.r, name, 0, 48);

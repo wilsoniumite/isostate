@@ -563,7 +563,7 @@ macro_rules! state_parts {
                 market_news: Default::default(),
                 // city (docs/rules/city.md): carried across as the menders are
                 city: Default::default(),
-                // ages (docs/rules/ages.md): carried across as the menders are
+                // ages (docs/rules/people.md): carried across as the menders are
                 ages: Default::default(),
                 // state (docs/rules/state.md): carried across as the menders are
                 purse: Default::default(),

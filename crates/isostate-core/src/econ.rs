@@ -832,8 +832,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::purse::take_teachers(st, P, &mut supply);
     // nor are the university's students and staff (docs/rules/state.md, "The university")
     crate::university::take_hands(st, P, &mut supply);
-    // people (docs/rules/people.md, "The hands that come with a district"): in the
-    // first month after the year's turn a town that took a district has at least
     let supply = supply;
     // Short-run labour demand moves only part of the way to the long-run optimum,
     // so a price blip does not empty the fields in a month.

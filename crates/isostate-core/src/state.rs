@@ -624,7 +624,7 @@ pub struct State {
     /// productivity factor for the year.
     pub city: crate::city::CityState,
 
-    // ---------------- ages (docs/rules/ages.md)
+    // ---------------- ages (docs/rules/people.md)
     /// Each town's people by single years of age and their schooling: a town's
     /// people are the sum of its row.
     pub ages: crate::ages::AgesState,

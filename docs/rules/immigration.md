@@ -4,7 +4,7 @@ People who come to the island by ship, drawn by how much better a port lives tha
 
 ## How it works
 
-The code is `immigration.rs`. The switch is `immigration.enabled`: off by default, on with the landfall start ([landfall.md](landfall.md)), which uses `ImmigrationParams::game()` (on, with `shun_hungry`). It is a switch of the Rules tab (`Rule::SWITCH`). Once a year `peopling::growth` calls `immigration::year`, after those who took ship in a hungry year and before the rows make the year's births and deaths ([played.md](played.md)).
+The code is `immigration.rs`. The switch is `immigration.enabled`: off by default, on with the landfall start ([landfall.md](landfall.md)), which uses `ImmigrationParams::game()` (on, with `shun_hungry`). It is a switch of the Rules tab (`Rule::SWITCH`). Once a year `peopling::growth` calls `immigration::year`, after those who took ship in a hungry year and before the rows make the year's births and deaths ([people.md](people.md)).
 
 1. **The ports.** Every active town on the coast with people.
 2. **Hungry ports.** With `shun_hungry`, a town whose worst month's food (`food_min_acc`) fell under `people::FAMINE_LINE`, 0.82, is marked hungry this year. A port is passed by this year and the `shun_years − 1` after (`immigration::shunned`). Only famine counts: a port short of food but above the line still draws settlers.

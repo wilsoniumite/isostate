@@ -197,7 +197,7 @@ pub struct Content {
     /// How far an idea of medicine lowers the yearly hazard of children, the
     /// working ages and the old where a town knows it whole and its food is
     /// full (the overlay's `medicine`; nought for every other idea). Laid only
-    /// while the people are played (`tree::content`, docs/rules/medicine.md).
+    /// while the people are played (`tree::content`, docs/rules/people.md).
     pub tech_medicine: Vec<[f64; 3]>,
     /// Square metres of ground a hand of the method's plant takes, as the books
     /// reckon it (`works::land_take`, docs/rules/works.md, "The ground a works
@@ -665,7 +665,7 @@ pub(crate) struct RawMethod {
     /// Its parents, by name (`Content::tech_needs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) needs: Vec<String>,
-    // medicine (docs/rules/medicine.md)
+    // medicine (docs/rules/people.md)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) medicine: Option<[f64; 3]>,
     // works' ground (docs/rules/works.md, "The ground a works takes")

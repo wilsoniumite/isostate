@@ -59,7 +59,7 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     }
     // chronicle: the year's hunger says how short the food ran, before the measure is cleared
     crate::chronicle::famine_provenance(st, P, year, events);
-    // ages (docs/rules/ages.md): the year's flows run on the rows, and the people are written from them
+    // ages (docs/rules/people.md): the year's flows run on the rows, and the people are written from them
     crate::ages::year(st, C, P, &y, year);
     st.y_acc.iter_mut().for_each(|v| *v = 0.0);
     st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
@@ -101,7 +101,7 @@ pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
     }
     // people (docs/rules/people.md): a town takes in only as many as it can house
     crate::peopling::limit_arrivals(st, P, &act, &mut flow);
-    // ages (docs/rules/ages.md): migrants carry their ages and schooling
+    // ages (docs/rules/people.md): migrants carry their ages and schooling
     crate::ages::migrate(st, P, &act, &flow);
     let cash_pc: Vec<f64> = act.iter().map(|&t| st.hh_cash[t].max(0.0) / st.pop[t].max(1.0)).collect();
     // the money in runs down the columns one by one; the money out is pairwise

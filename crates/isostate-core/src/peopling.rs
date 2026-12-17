@@ -1,4 +1,4 @@
-//! The game's rules for people (`P.people`; docs/rules/people.md):
+//! The game's rules for people (`P.people`; docs/rules/people.md, docs/rules/towns-founded.md):
 //! a population that answers to how people live, towns founded all century, and
 //! households that go with their cells when a market's area changes.
 //!
@@ -30,11 +30,11 @@ use crate::world::site_context;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PeopleParams {
-    // ---- births and deaths (docs/rules/births.md, docs/rules/ages.md)
+    // ---- births and deaths (docs/rules/births.md, docs/rules/people.md)
     /// A bare living: the baskets a head at which food lowers no hazard, where
     /// the births that replace a people (`R0`) are read, and the living the
     /// first people grew up in. 1.3, tuned under the old yearly net rate on
-    /// islands 1 to 6 and kept, not refitted (docs/rules/people.md, "The
+    /// islands 1 to 6 and kept, not refitted (docs/rules/people.md, "Its
     /// numbers"). Births no longer compare income with it (docs/rules/births.md).
     pub y_still: f64,
     /// Extra deaths a year per head of those living on town ground in a great town.
@@ -197,7 +197,7 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
     // immigration (docs/rules/immigration.md): settlers by ship to the ports, added to their rates
     crate::immigration::year(st, P, y, year, &mut g, events);
     st.pp_growth = g.clone();
-    // ages (docs/rules/ages.md): who took ship from each town, for the reckoning of ages
+    // ages (docs/rules/people.md): who took ship from each town, for the reckoning of ages
     crate::ages::sailed(st, P, &left);
     // news when a thousandth of the island takes ship in one year
     let gone = pairwise_sum(&left);
@@ -734,7 +734,7 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                 }
             }
         }
-        // ages (docs/rules/ages.md): the newcomers bring their ages and schooling
+        // ages (docs/rules/people.md): the newcomers bring their ages and schooling
         crate::ages::move_with_cells(st, P, &pop, &share);
         crate::ages::write_pop(st, P);
         // the town's wage starts the year as the average of what its old hands and its

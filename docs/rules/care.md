@@ -46,7 +46,7 @@ History's year for the method is 1911, when insurance against sickness paid the 
 ## What is wrong with it
 
 - The want is a fixed share of a budget set by the town's age. Real income decides little: above the reference income the richer set governs the whole budget.
-- It leans on the ages, a reckoning beneath the played people ([ages.md](ages.md)), and care does not lower the old's deaths.
+- It leans on the ages, a reckoning beneath the played people ([people.md](people.md)), and care does not lower the old's deaths.
 - The owners buy none, so as more income goes to rent and profit care's share of all spending falls behind households'.
 - Nobody but households pays. Care out of the rate (the treasury buying each town's care for its old, as it hires teachers) is not built; its place is the book of acts in `purse.rs`.
 - In its first decade much of what is made is lost at the month's end, made before households know it well.

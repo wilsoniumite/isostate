@@ -493,7 +493,7 @@ fn people(sim: &mut Sim, town: usize, factor: f64) -> Result<(String, String, Op
     town_ok(sim, town)?;
     let (st, P) = (&mut sim.st, &sim.params);
     let before = st.pop[town];
-    // played (docs/rules/played.md): every age scaled, and the people written from the rows
+    // people (docs/rules/people.md): every age scaled, and the people written from the rows
     crate::ages::by_hand(st, P, town, factor);
     st.by_hand.people += st.pop[town] - before;
     let title = format!("By hand: {name}'s people, {} to {}", fmt_thousands_f0(before), fmt_thousands_f0(st.pop[town]));

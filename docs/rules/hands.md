@@ -6,7 +6,7 @@ How many of a town's people work, and that a town cannot hire more. `who_works.r
 
 ### Who works, by age
 
-1. Each town's people are kept by single years of age ([ages.md](ages.md)). Its share in work is counted on them by `who_works::count`, by the same rule from the warm-up's first month to 2050: where the rows are made (`who_works::start`, from `sim::init_before_firms`), again as the first year opens, and at every year's end for the year to come (`who_works::close_year`, after `purse::close_year`).
+1. Each town's people are kept by single years of age ([people.md](people.md)). Its share in work is counted on them by `who_works::count`, by the same rule from the warm-up's first month to 2050: where the rows are made (`who_works::start`, from `sim::init_before_firms`), again as the first year opens, and at every year's end for the year to come (`who_works::close_year`, after `purse::close_year`).
 2. Under ten nobody works. Of ten to fourteen, those not at school work at `child`. Of fifteen to 64, those not at school and not at the university work at `working`. Of 65 and over, those no pension reaches work at `old`, those it reaches at `pensioned`.
 3. A child is at school from five (`purse::SCHOOL_FROM`) for the more of two: what its town's income buys (`ages::births::school_line` at the town's `ybar`) and what the treasury pays this year (`purse.school_level * purse.cut`, [state.md](state.md)). Eleven years take the fifteen-year-olds out too.
 4. The university's students (`university::living`) come out of the fifteen to 24s, youngest first. A pension reaches those over its age, times `purse.cut`; set under 65 by hand it reaches the working ages too.

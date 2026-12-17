@@ -1,7 +1,7 @@
 //! The island's people by age, at the foot of the island half of the Markets
-//! panel (docs/rules/ages.md): the pyramid in the year on the clock, and the
+//! panel (docs/rules/people.md): the pyramid in the year on the clock, and the
 //! shares under 15 and over 64 year by year. Both are the people the island
-//! plays, each town's kept by single years of age (docs/rules/played.md).
+//! plays, each town's kept by single years of age (docs/rules/people.md).
 //!
 //! Read from the core's series (`ages_g00` to `ages_g16`, `ages_under15`,
 //! `ages_over64`), which every game and every run recorded under the game's
@@ -125,7 +125,7 @@ pub fn said(r: &Replay, k: usize) -> Option<String> {
     ))
 }
 
-/// What the headings' tooltips say: how a town's people are counted by age (docs/rules/played.md),
+/// What the headings' tooltips say: how a town's people are counted by age (docs/rules/people.md),
 /// and who of them works (docs/rules/hands.md).
 pub const AGES_SAYS: &str = "Each town's people by single years of age. Births come from its women aged 15 to 44. Deaths come from each age's death rate.";
 pub const WORK_SAYS: &str = "The share of each age group available for work, year by year. Children at school, university students and pensioners do not work.";

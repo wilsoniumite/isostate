@@ -425,7 +425,7 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
 }
 
 /// As [`lay`], with the ideas of medicine (an entry with a `medicine` line,
-/// docs/rules/medicine.md) laid too where `cures` says so (the game always
+/// docs/rules/people.md) laid too where `cures` says so (the game always
 /// lays them). Without them the content is the content without the ideas of
 /// medicine.
 pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<Content, String> {
@@ -871,7 +871,7 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
         }
         return files(P, C);
     }
-    // the ideas of medicine (docs/rules/medicine.md)
+    // the ideas of medicine (docs/rules/people.md)
     let cures = true;
     let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
     // Ship the same tables in the viewer, command-line game and replay.

@@ -704,7 +704,7 @@ fn note_year(st: &State, C: &Content, ch: &mut ChronicleState, year: i64) {
 /// every town that held some of its ground the year before. Those are the
 /// towns `people::resettle_new_towns` takes its people from.
 ///
-/// Under the game's rules for people (docs/rules/people.md) households go with
+/// Under the game's rules for people (docs/rules/towns-founded.md) households go with
 /// their cells every year, founding or no founding: a road or a railway can
 /// carry a district from one market to another, and a town's people jump when
 /// it does. A town that gained or lost `REDRAWN_SHARE` of its people that way

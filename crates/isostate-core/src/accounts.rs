@@ -1698,7 +1698,7 @@ pub fn year_series(st: &State, year: i64) -> Vec<(usize, f64)> {
 pub fn own_series(name: &str) -> bool {
     // (the gauges', read off the books, are theirs too: docs/rules/gauges.md; and the
     // reckonings of pay by class and of the people's ages, which only watch:
-    // docs/rules/pay.md, docs/rules/ages.md; and births' watcher, docs/rules/births.md)
+    // docs/rules/pay.md, docs/rules/people.md; and births' watcher, docs/rules/births.md)
     name.starts_with("acct_") || name.starts_with("gauge_") || name.starts_with("pay_") || name.starts_with("ages_") || name == "births_y_raised"
 }
 

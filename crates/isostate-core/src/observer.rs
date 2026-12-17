@@ -146,7 +146,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     // care (docs/rules/care.md): its hands, its part of the spending and its price
     // (before the ages, too)
     crate::care::add_series(&mut reg, C, P, n_months);
-    // ages (docs/rules/ages.md): the people's ages, kept by town and age
+    // ages (docs/rules/people.md): the people's ages, kept by town and age
     crate::ages::add_series(&mut reg, P, n_months);
     // state (docs/rules/state.md): the rate on pay, and what the treasury pays out
     crate::purse::add_series(&mut reg, P, n_months);

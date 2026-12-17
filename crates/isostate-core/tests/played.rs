@@ -1,4 +1,4 @@
-//! The people kept by town and age (docs/rules/played.md): a town's people
+//! The people kept by town and age (docs/rules/people.md): a town's people
 //! are the sum of its rows, exactly, in every town at the start and at every
 //! year's end of a run to 1900, from both starts, and no month's money check
 //! fails on the way; and an edit by hand scales every age.

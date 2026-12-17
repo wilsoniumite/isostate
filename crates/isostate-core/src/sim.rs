@@ -86,7 +86,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     for (k, &w) in wts.iter().enumerate() {
         st.pop[k] = crate::landfall::people(P) * w / wsum;
     }
-    // played (docs/rules/played.md): each town's people by single years of age, before the warm-up
+    // people (docs/rules/people.md): each town's people by single years of age, before the warm-up
     crate::ages::make(&mut st, P, C.start_year);
     // who works (docs/rules/hands.md): with the people kept by age, hands counted by age from here
     crate::who_works::start(&mut st, P, C.start_year - P.warmup_years);
@@ -480,7 +480,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         people::growth(st, C, P, year, events);
         people::migration(st, C, P, year);
         tech::discovery(st, C, P, &mut rng.tech, year, events);
-        // people (docs/rules/people.md): the founding rule runs below, once the year's roads are known
+        // towns founded (docs/rules/towns-founded.md): the founding rule runs below, once the year's roads are known
     } else {
         st.y_ratio = st.y_acc.iter().map(|v| v / 12.0).collect();
         st.y_acc.iter_mut().for_each(|v| *v = 0.0);
@@ -695,7 +695,7 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::longrun::start(&mut st, P, y0);
     // linked (docs/rules/measures.md): the first link is the warm-up's last month, as the basket is
     crate::linked::start(&mut st, &C, P);
-    // ages (docs/rules/ages.md): each town's schooling bought with the warm-up's incomes
+    // ages (docs/rules/people.md): each town's schooling bought with the warm-up's incomes
     let y_start = st.y_ratio.clone();
     crate::ages::start(&mut st, P, &y_start);
     // who works: the first year counted on the warm-up's incomes
@@ -884,7 +884,7 @@ pub fn end_year(sim: &mut Sim) {
     time(Step::EndOwners, || crate::owners::close_year(st, C, P, year));
     // pay (docs/rules/pay.md): each class's pay reckoned from the tasks' record, watched only
     time(Step::EndPay, || crate::pay::close_year(st, C, P, year));
-    // ages (docs/rules/ages.md): every row held to its town's people, and the year's figures
+    // ages (docs/rules/people.md): every row held to its town's people, and the year's figures
     time(Step::EndAges, || crate::ages::close_year(st, C, P, year));
     // state (docs/rules/state.md): the year put away, the book read, and next
     // year's laws, teachers, pensioners and rate on pay, on the ages just closed
