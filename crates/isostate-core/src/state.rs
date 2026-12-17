@@ -60,11 +60,11 @@ pub struct Project {
     pub roi: f64,
     pub cost: f64,
     pub length_km: f64,
-    // ---- ways (docs/rules/railways.md): the port's own projects leave these at their defaults
-    /// Whose project this is: `ways::PORT` (0) for the port's promoters, `ways::RAILWAY`
+    // ---- ways (docs/rules/railways.md)
+    /// Whose project this is: `ways::PORT` (0) for none of the ways (none is made now), `ways::RAILWAY`
     /// for the game's.
     pub way: u8,
-    /// Months the line takes if the market fills every order; 0 means the port's ten.
+    /// Months the line takes if the market fills every order; 0 means ten.
     pub months: f64,
     /// What the line is for: `ways::SERVES_TRUNK`, `ways::SERVES_TOWN`, or the
     /// land-use code of the district a branch runs to.
@@ -74,7 +74,7 @@ pub struct Project {
     /// Who put it in: (landlords or households, town, amount).
     pub subs: Vec<(bool, usize, f64)>,
     // ---- canals (docs/rules/canals.md)
-    /// Wages paid on every shilling of materials; 0 means the port's three tenths.
+    /// Wages paid on every shilling of materials; 0 means three tenths.
     pub wages: f64,
     /// The wages the project paid last month (canals: its navvies are hands
     /// taken from the town that supplies it).

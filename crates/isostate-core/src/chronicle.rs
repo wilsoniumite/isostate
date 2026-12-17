@@ -111,7 +111,7 @@ impl crate::params::Rule for ChronicleParams {
 }
 
 impl Default for ChronicleParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> ChronicleParams {
         ChronicleParams {
             enabled: false,

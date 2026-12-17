@@ -169,7 +169,7 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
                 assert!(hops <= lf.rivers.len(), "seed {seed}: the rivers below river {k} join in a ring");
             }
         }
-        // the globe's water in the game (docs/designs/globe.md): no water is kept as sea that does
+        // the globe's water in the game (docs/designs/globe.md at the tag v0.6.0): no water is kept as sea that does
         // not reach the open sea, across the map's edge; every river that runs out across the
         // frontier, or comes in over it, reaches the map's edge; and no river stands above the
         // sea at its mouth (no point of it within 250 m of the sea more than 3 m up)
@@ -342,7 +342,7 @@ fn pockets_hold(seed: u64, a: &globeland::Area) -> (usize, usize) {
     (mended.pockets.len(), mended.pockets.iter().filter(|p| p.spills).count())
 }
 
-/// The globe's water, a second pass (docs/designs/globe.md, "The globe's water
+/// The globe's water, a second pass (docs/designs/globe.md at the tag v0.6.0, "The globe's water
 /// in the game"): the small planet's areas have no pocket of sea, so two are
 /// dug in seed 1's: a pit of nine nodes 30 m under the sea where its biggest
 /// river runs, far from the sea and the edge, the land above it draining into

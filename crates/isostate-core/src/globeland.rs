@@ -114,7 +114,7 @@ pub struct GlobeParams {
     pub lat: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lon: Option<f64>,
-    /// The planet's lowland, "arcshore" (docs/designs/globe.md, "The arms
+    /// The planet's lowland, "arcshore" (docs/designs/globe.md at the tag v0.6.0, "The arms
     /// measured together" and "The lowland made the game's"): the six
     /// settings of `ARCSHORE` laid on the planet's after its knobs. On in the
     /// game since 14 December 2026 (`game()`); off in `Default`, as every
@@ -126,7 +126,7 @@ pub struct GlobeParams {
     /// Written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
-    /// The high mountains by their cause (docs/designs/globe.md, "The high
+    /// The high mountains by their cause (docs/designs/globe.md at the tag v0.6.0, "The high
     /// mountains by their cause" and "The fold's second try"): a riding
     /// continent shortens over its trench (`isostate_globe::Settings::shorten`),
     /// on arcs whose magma is laid behind the whole trench (`arc_whole`), both
@@ -466,14 +466,14 @@ pub const CORN_BEST: f64 = 1.0;
 // ------------------------------------------------------------------ the gate's areas
 
 /// The landing gate's eight pieces of a globe (`sweep --seeds gate`; stage
-/// 5c2, docs/designs/globe.md): a planet's number, the globe's knobs it is
+/// 5c2, docs/designs/globe.md at the tag v0.6.0): a planet's number, the globe's knobs it is
 /// made with (none: the planet as it comes), and what it is there for. Chosen
 /// from planets 1 to 40 for what they cover between them, not for how their
 /// histories run: every area as it comes crosses tropical, dry and temperate
 /// ground (the area's search asks for all three), so each is named for what it
 /// has most of or alone. Chosen again on 15 December 2026 on the lowland's
 /// planets (`arcshore`), where five of the eight chosen on 5 December no
-/// longer had what they were named for (docs/designs/globe.md, "The gate's
+/// longer had what they were named for (docs/designs/globe.md at the tag v0.6.0, "The gate's
 /// eight chosen again").
 pub const GATE_AREAS: [(u64, &str, &str); 8] = [
     (11, "", "temperate and wet, a long coast, a great river coming in"),
@@ -542,7 +542,7 @@ pub fn corn_land(world: &World) -> f64 {
 /// 1-8 --island` prints them). A ruler for an area's ground, rich or poor,
 /// and no rule's: the settled start's people are the start's on any land
 /// (stage 5c2 tried them in proportion to the corn land and left it out:
-/// docs/designs/globe.md, "Stage 5c2").
+/// docs/designs/globe.md at the tag v0.6.0, "Stage 5c2").
 pub const ISLAND_CORN_LAND: f64 = 3138.0;
 
 /// How the planet's coal and iron (0 to 255, the grade within 300 m) become
@@ -1046,7 +1046,7 @@ pub fn drain_order(sea: &[bool], rcv: &[u32]) -> Vec<u32> {
 /// x^⅔, A in m^⅓ by the grain: 0.10 for sand of 0.2 mm, 0.063 for silt of
 /// 0.1 mm), down to the depth the waves stop moving the bed (the closure
 /// depth, some 10 m on an open coast), and beyond it the wedge's front falling
-/// one in twenty to the planet's floor. Within `SILT_M` of a river's mouth the
+/// one in a hundred to the planet's floor. Within `SILT_M` of a river's mouth the
 /// bed is the river's silt, finer and so gentler.
 pub const SHELF_SAND_A: f64 = 0.10;
 pub const SHELF_SILT_A: f64 = 0.063;

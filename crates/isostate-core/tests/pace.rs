@@ -4,7 +4,7 @@
 //! (docs/probes/tr-timber.md).
 #![allow(non_snake_case)]
 
-use isostate_core::pace::{self, PaceParams, PORT_SHARE};
+use isostate_core::pace::{self, PaceParams, QUARTER_SHARE};
 use isostate_core::*;
 
 #[test]
@@ -21,9 +21,9 @@ fn by_month_paces_from_1750() {
     let P = test_params();
     assert_eq!(pace::FROM, 1750);
     let mut st = State::default();
-    assert_eq!(pace::share(&st, &P), PORT_SHARE, "the warm-up is not paced");
+    assert_eq!(pace::share(&st, &P), QUARTER_SHARE, "the warm-up is not paced");
     st.engel.year_now = 1749;
-    assert_eq!(pace::share(&st, &P), PORT_SHARE);
+    assert_eq!(pace::share(&st, &P), QUARTER_SHARE);
     st.engel.year_now = 1750;
     assert_eq!(pace::share(&st, &P), 1.0 / 12.0);
 }

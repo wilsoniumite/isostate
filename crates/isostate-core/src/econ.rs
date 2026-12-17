@@ -1306,7 +1306,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 if taken < G {
                     fill_in = fill_in.min(1.0);
                 }
-                // tasks (docs/rules/tending.md, "The slumps"): a works whose
+                // tasks (docs/rules/tasks.md, "A machine short of its run good"): a works whose
                 // machines run on the good it makes runs them on its own making, so
                 // the market's shortage of that good does not stand them idle
                 fr = r.run.iter().filter(|&&(g, _)| !C.method_makes(fm[i], g)).map(|&(g, _)| fill[(t, g)]).fold(1.0, f64::min);

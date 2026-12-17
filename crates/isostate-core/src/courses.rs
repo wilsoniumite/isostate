@@ -1,7 +1,8 @@
 //! Courses: which ways the carts wore, where each passes through its cells
 //! and the course it runs between them, kept by the simulation
-//! (`docs/rules/courses.md`). It only watches: nothing in the economy
-//! reads it. The squares (`squares.rs`) turn to it, and the record keeps it.
+//! (`docs/rules/courses.md`). The highways price a trunk road on its course
+//! (`price_trunk`, `trunk_floor`); the squares (`squares.rs`) turn to it, and
+//! the record keeps it.
 //!
 //! - **Which ways exist.** The viewer has drawn a road between two cells only
 //!   where carts wore one since 26 November 2026 (its `network::drawn_links`).
@@ -66,7 +67,7 @@ pub struct CourseParams {
 impl crate::params::Rule for CourseParams {}
 
 impl Default for CourseParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> CourseParams {
         CourseParams { enabled: false }
     }
@@ -1671,7 +1672,7 @@ pub struct WaterRun {
 /// Every stretch of the drawn courses that lies over standing water, read
 /// every eighth of a square (16 m) along each course. Reads the ground
 /// (`know`) and changes nothing else. For the measure of what the roads do
-/// about water (docs/designs/globe.md, "Before 0.3.0").
+/// about water (docs/designs/globe.md at the tag v0.6.0, "Before 0.3.0").
 pub fn water_runs(st: &mut State) -> Vec<WaterRun> {
     let mut out = Vec::new();
     if !st.wc.kept() || st.world.landform.is_none() {

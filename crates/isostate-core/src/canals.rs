@@ -30,8 +30,7 @@
 //!   heard of one passes it on at a fifth of the rate (`hearsay`). So the canal
 //!   age moves across the island at the pace canals are dug. The know-how is
 //!   kept here and not in the content's list of inventions, so that the canals
-//!   are the same canals at every stage of the content (and were under the
-//!   port's rules and the game's, until 3 December 2026), and so that
+//!   are the same canals at every stage of the content, and so that
 //!   switching them on or off leaves the dates of every other invention where
 //!   they were.
 //!
@@ -101,7 +100,7 @@ impl crate::params::Rule for CanalParams {
 }
 
 impl Default for CanalParams {
-    /// Off: what the port runs with. The other numbers are the game's, so that
+    /// Off: the game without this rule. The other numbers are the game's, so that
     /// `--set canals.enabled=true` measures the mechanism as it is played.
     fn default() -> CanalParams {
         CanalParams {
@@ -418,7 +417,7 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         rise,
         wages: K.wages.max(1e-9),
         wharf: Some(crate::carting::carry(P).wharf),
-        // a month at the least: `Project::months` of 0 marks a project of the port's
+        // a month at the least: `Project::months` of 0 marks a project of no way's
         build_months: K.build_months.max(1.0),
         build,
         knows: canal_knows,

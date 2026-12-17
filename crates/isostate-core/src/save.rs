@@ -594,7 +594,7 @@ pub struct Save {
     #[serde(default, skip_serializing_if = "crate::island::Island::plain")]
     pub island: crate::island::Island,
     /// Whether the planet the game stood on has the lowland
-    /// (`GlobeParams::arcshore`; docs/designs/globe.md, "The lowland made the
+    /// (`GlobeParams::arcshore`; docs/designs/globe.md at the tag v0.6.0, "The lowland made the
     /// game's"): `"lowland": true` in every save of a game on a piece of a
     /// globe in layout 5. A save of an earlier layout says nothing of it,
     /// and one of a later layout says the land's model in its place

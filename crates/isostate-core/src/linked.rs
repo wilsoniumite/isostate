@@ -63,7 +63,7 @@ impl crate::params::Rule for LinkedParams {
 }
 
 impl Default for LinkedParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> LinkedParams {
         LinkedParams { enabled: false, link: 5, window: 5 }
     }

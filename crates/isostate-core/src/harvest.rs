@@ -83,7 +83,7 @@ impl crate::params::Rule for HarvestParams {
 }
 
 impl Default for HarvestParams {
-    /// Off: what the port runs with. The numbers are the game's, so that
+    /// Off: the game without this rule. The numbers are the game's, so that
     /// `--set harvest.enabled=true` measures the mechanism as it is played.
     fn default() -> HarvestParams {
         HarvestParams {

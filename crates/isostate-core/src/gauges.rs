@@ -36,7 +36,7 @@ impl crate::params::Rule for GaugesParams {
 }
 
 impl Default for GaugesParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> GaugesParams {
         GaugesParams { enabled: false }
     }

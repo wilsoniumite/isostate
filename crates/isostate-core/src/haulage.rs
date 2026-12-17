@@ -10,7 +10,7 @@
 //!   (`transport::dijkstra_layers`). A load is on the ground or on a train, and
 //!   pays `station` to be put on a train and again to be taken off: the work of
 //!   a goods yard, lifting it from a cart to a wagon and making the wagon up
-//!   into a train, which is the work of the quay the port's graph has always
+//!   into a train, which is the work of the quay the cost graph has always
 //!   charged a load put on a ship (`transport::PORT_COST`). A cart on the road
 //!   beside the line, or crossing it, pays nothing for the line. The charge is
 //!   in the cost graph's units, so it is carting: money a load's carting bill
@@ -69,9 +69,9 @@ pub const FROM: i64 = 1901;
 /// again to take it off: the wharf's charge for putting it on a boat
 /// (`canals.wharf`, 0.4), by the same rule, since lifting a load from a cart
 /// to a wagon is the same work as lifting it to a boat. (The harbour's 0.6,
-/// `transport::PORT_COST`, is a ship's longer loading.) In the game it is
-/// history's charge for changing between road and water
-/// (docs/rules/modes.md), the wharf's too.
+/// `transport::PORT_COST`, is a ship's longer loading.) It is history's
+/// charge for changing between road and water (docs/rules/modes.md), the
+/// wharf's too.
 pub fn station(P: &Params) -> f64 {
     crate::carting::carry(P).wharf
 }
@@ -97,7 +97,7 @@ pub fn on(st: &State, P: &Params) -> bool {
     P.carriage.in_hands || st.hl.year >= P.haulage.handling_from
 }
 
-/// The year's cost graph (`land::update_transport`): the port's, or from 1901
+/// The year's cost graph (`land::update_transport`): the railway on the ground, or from 1901
 /// (`haulage.handling_from`) the one whose railway is a layer of its own.
 pub fn build_graph(st: &State, P: &Params, port: &[bool], road_mult: &[f64; 4]) -> tr::Graph {
     // (docs/rules/modes.md: the river, the sea and the harbour at history's costs)
@@ -215,7 +215,7 @@ pub(crate) fn step(st: &State, water: &mut Water, rails: &mut Rails, i: usize, p
 /// has just laid on each square, `traffic`). With the railway a layer of its
 /// own, a stretch by train is one step of a tree from where it was boarded to
 /// where it was left, so the squares between were passed over: the weight is
-/// laid on them here, as the port's walk lays it on every square a load
+/// laid on them here, as the walk of the trees lays it on every square a load
 /// passes, so that `traffic` is what it always was and the railway's fares are
 /// reckoned on it. From 1901 (`haulage.wear_from`) the weight each square is
 /// worn by is returned: what left it toward its market by road (and, at a

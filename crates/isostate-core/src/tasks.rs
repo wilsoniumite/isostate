@@ -66,7 +66,7 @@ use crate::mat::Mat;
 // pace (docs/rules/pace.md): the three orders for plant of the machines for
 // tasks ask the port's quarter a month, and only the works' orders for capacity
 // are paced (ledger.rs says why not yet all four)
-use crate::pace::PORT_SHARE;
+use crate::pace::QUARTER_SHARE;
 use crate::params::Params;
 use crate::state::State;
 
@@ -1375,7 +1375,7 @@ pub fn orders(st: &mut State, C: &Content, P: &Params) -> Option<Line> {
         towns.push(t);
         let mut value = 0.0;
         for (j, &g) in pg.iter().enumerate() {
-            req[(r, g)] = PORT_SHARE * st.tasks.f_order[f][j];
+            req[(r, g)] = QUARTER_SHARE * st.tasks.f_order[f][j];
             value += req[(r, g)] * st.price[(t, g)];
         }
         let short = value - st.f_cash[f].max(0.0);
@@ -1663,7 +1663,7 @@ pub fn land_orders(st: &State, C: &Content, lm: &LandMonth, et: &[usize], sec: &
             }
             for (j, &g) in C.tasks.plant_goods.iter().enumerate() {
                 let need = aim.iter().find(|p| p.0 == g).map_or(0.0, |p| w * p.1);
-                plant[(r, g)] = PORT_SHARE * (need - st.tasks.land_plant[t][s][j]).max(0.0);
+                plant[(r, g)] = QUARTER_SHARE * (need - st.tasks.land_plant[t][s][j]).max(0.0);
             }
         }
     }
@@ -2213,13 +2213,13 @@ pub fn cart_orders(st: &State, C: &Content, P: &Params, budgets: &[f64]) -> Opti
         if let Some(aim) = mix_of(st, C, P, t, &sh, &whole_of_carting(C), &st.tasks.cart_auto[t], &|k| cart_parts(st, t, k), &price) {
             for (j, &g) in C.tasks.plant_goods.iter().enumerate() {
                 let need = aim.plant.iter().find(|p| p.0 == g).map_or(0.0, |p| w * p.1);
-                let x = PORT_SHARE * (need - st.tasks.cart_plant[t][j]).max(0.0);
+                let x = QUARTER_SHARE * (need - st.tasks.cart_plant[t][j]).max(0.0);
                 if x > 0.0 {
                     plant[(t, g)] = x;
                     any = true;
                 }
                 if till {
-                    keep[t] += x / PORT_SHARE * price(g);
+                    keep[t] += x / QUARTER_SHARE * price(g);
                 }
             }
         }

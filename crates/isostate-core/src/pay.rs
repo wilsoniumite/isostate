@@ -79,7 +79,7 @@ impl crate::params::Rule for PayParams {
 }
 
 impl Default for PayParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> PayParams {
         PayParams { watch: false, bend: 0.3, follow_years: 10.0 }
     }

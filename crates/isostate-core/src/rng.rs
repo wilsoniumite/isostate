@@ -103,7 +103,7 @@ pub fn land_stream(seed: u64) -> Rng {
 }
 
 /// The draws of one year's search for one idea that a machine for tasks waits
-/// on (`tasks::Use::idea`, docs/rules/tending.md): made
+/// on (`tasks::Use::idea`, docs/rules/tasks.md): made
 /// afresh from the seed, the idea's name and the year, so that they keep no
 /// state to save and take nothing from the tree's own stream, whose draws for
 /// every other idea stand as they were.

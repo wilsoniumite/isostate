@@ -66,7 +66,7 @@ pub struct CareParams {
 impl crate::params::Rule for CareParams {}
 
 impl Default for CareParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> CareParams {
         CareParams { enabled: false, base: 0.0, per_old: 0.65, over80: 3.0, cap: 0.5 }
     }

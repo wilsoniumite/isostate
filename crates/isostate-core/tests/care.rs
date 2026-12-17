@@ -1,16 +1,9 @@
 //! Care (docs/rules/care.md): a need for work of presence in
 //! the towns, served by one good made by one method, which no machine of the
-//! tasks' rule takes, which is never kept, and which the island finds about
-//! 1911.
+//! tasks' rule takes and which is never kept.
 //!
-//! The island runs are played on island 7 to 1935 under the game's rules with
-//! six families, with the switches their cases lean on set by name
-//! (`care.enabled` and `accounts.enabled`) and every other rule as the game has it, the people kept
-//! by age among them. What they
-//! check holds on any island's history (one run against another, books that add
-//! up, a stock that is never more than a month's making), but for one thing:
-//! that island 7 finds care and buys it by 1935, which the tests say if a later
-//! rule stops it.
+//! The one test left reads the want's arithmetic on the content as the game's
+//! tree lays it; it plays no run.
 #![allow(non_snake_case)]
 
 use isostate_core::care::{self, CareParams};

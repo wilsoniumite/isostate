@@ -1,16 +1,17 @@
 //! A town cannot hire hands it does not have
 //! (`docs/rules/hands.md`).
 //!
-//! Each month the port looks for a town's wage between half and twice last
-//! month's, and never above 500. The land's hands move only `labor_adjust_ex`
+//! Each month `econ::step_month` looks for a town's wage between half and
+//! twice last month's, and never above 500 times the wage scale
+//! (`longrun::WAGE_HI`). The land's hands move only `labor_adjust_ex`
 //! (0.15) of the way to what their employers want, so most of a month's demand
 //! is last month's hands, whatever the wage. When those carried hands alone are
-//! more than the town has for hire, no wage in the bracket clears the market,
-//! the search stops at the top, and everyone asked for is put to work and paid:
-//! the town has more people at work than it has people, its wage doubles, and
-//! next month it can double again.
+//! more than the town has for hire, no wage in the bracket clears the market.
+//! Left at that, the search would stop at the top and everyone asked for would
+//! be put to work and paid: the town would have more people at work than it has
+//! people, its wage would double, and next month it could double again.
 //!
-//! Here the hands a town has to spare (its people of working
+//! So the hands a town has to spare (its people of working
 //! age, less its carters, its sinkers and its navvies, as before) are shared
 //! out. If at the highest wage the month allows the hands asked for are still
 //! more than that, the wage is set at the highest wage and every employer in
@@ -21,8 +22,8 @@
 //! A town with nothing left after the others are taken out hires nobody.
 //!
 //! Nothing else changes: production, the materials asked for, the wages paid
-//! and the rents follow from the hands got, as they follow from the hands
-//! asked for in the port.
+//! and the rents follow from the hands got, as they would follow from the
+//! hands asked for.
 
 use isostate_globe::m;
 

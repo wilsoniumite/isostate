@@ -1,15 +1,14 @@
 //! The game's railways: branch lines priced on what they save, at a believable
 //! cost (`docs/rules/railways.md`).
 //!
-//! The promoters of `ways.rs` plan the lines (the port's own planner, which
-//! looked only at pairs of towns and at the 25 busiest cells of the map, went
-//! on 17 December 2026):
+//! The promoters of `ways.rs` plan the lines:
 //!
 //! - they also look at every town without track and at the districts that spend
 //!   most on carting, and run a branch to each from the nearest point of the
 //!   network;
 //! - every line is valued on the carting it would save over the whole map;
-//! - a cell of line takes `cost_mult` times the port's rails, timber and stone,
+//! - a cell of line takes `cost_mult` times the plain rails, timber and stone
+//!   (`rail_rails_per_cell` and its two neighbours),
 //!   and `build_months` to lay;
 //! - they read the order book for rails before they price a line, so a crowd of
 //!   schemes prices the next one out until the rail mills catch up.
@@ -29,11 +28,11 @@ use crate::ways::{self, BuildCost, SERVES_TOWN, SERVES_TRUNK, Way, Words};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RailwayParams {
-    /// Rails, timber and stone per cell of line, as a multiple of the port's
-    /// (`rail_rails_per_cell` and its two neighbours).
+    /// Rails, timber and stone per cell of line, as a multiple of
+    /// `rail_rails_per_cell` and its two neighbours.
     pub cost_mult: f64,
-    /// Months a line takes if the market fills every order (the port's take
-    /// ten). Anything under 1 is taken as 1.
+    /// Months a line takes if the market fills every order (a project with none of
+    /// its own takes ten). Anything under 1 is taken as 1.
     pub build_months: f64,
     /// Districts looked at each year: those with the largest carting bill.
     pub districts: usize,
@@ -106,8 +105,8 @@ fn rail_knows(st: &State, t: usize) -> f64 {
 }
 
 /// The railway as the promoters of `ways.rs` see it. The hurdle, the induced
-/// traffic, the know-how and the materials per cell are the port's numbers; the
-/// rest are `RailwayParams`.
+/// traffic, the know-how and the materials per cell are `Params`' plain numbers;
+/// the rest are `RailwayParams`.
 pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
     let R = &P.railways;
     let mut materials = vec![0.0; C.G];
@@ -122,7 +121,7 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         rise: Vec::new(),
         wages: 0.3,
         wharf: None,
-        // a month at the least: `Project::months` of 0 marks a project of the port's
+        // a month at the least: `Project::months` of 0 marks a project of no way's
         build_months: R.build_months.max(1.0),
         build: build_cost(),
         knows: rail_knows,
@@ -196,8 +195,7 @@ pub struct CoalLine {
 /// when the first came, at any time, so that "the railway that reached" a town
 /// is said only of its first line. A branch to the district's farms, woods,
 /// quarries or works is passed over: it is on the same list of opened lines
-/// (`State::rail_opened`, with no second town, where the port has only its
-/// mineral spurs), but it is not what brings the coal down.
+/// (`State::rail_opened`, with no second town), but it is not what brings the coal down.
 pub fn line_for_coal(st: &State, C: &Content, t: usize, since: f64) -> Option<CoalLine> {
     let reaches = |l: &ways::Line| match l.serves {
         SERVES_TRUNK => l.a == t || l.b == t,
