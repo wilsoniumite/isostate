@@ -14,10 +14,8 @@
 //! now finds the moving line in 1948.)
 #![allow(non_snake_case)]
 
-use isostate_core::tasks::{self, TasksParams};
+use isostate_core::tasks::{self};
 use isostate_core::*;
-
-const TO: i64 = 1950;
 
 /// The four uses and the ideas they wait on, in the file's order.
 const USES: [(&str, &str, f64, Option<&str>); 4] = [
@@ -27,16 +25,6 @@ const USES: [(&str, &str, f64, Option<&str>); 4] = [
     ("lights_out_line", "lights_out_line", 1.0, Some("models")),
 ];
 
-fn params(tending: bool) -> Params {
-    let mut P = test_params();
-    P.seed = 7;
-    P.n_families = 6;
-    P.end_year = Some(TO);
-    // the lorry (docs/rules/lorry.md), after the four in the file, off by name: these runs are played without it
-    P.tasks = TasksParams { enabled: true, land: true, office_machines: true, tending, lorry: false, ..TasksParams::game() };
-    P
-}
-
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
     isostate_core::tree::content(P, test_content()).expect("the game's tree lays")
@@ -44,10 +32,6 @@ fn content(P: &Params) -> Content {
 
 fn use_of(C: &Content, name: &str) -> usize {
     C.tasks.uses.iter().position(|u| u.name == name).unwrap_or_else(|| panic!("no use {name:?} in the table"))
-}
-
-fn idea_of(C: &Content, name: &str) -> usize {
-    C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name:?} in the content"))
 }
 
 /// The later machines that tend reaching the land, the pits and the carts

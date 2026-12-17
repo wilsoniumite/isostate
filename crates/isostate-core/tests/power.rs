@@ -4,21 +4,11 @@
 //! the island as it was.
 #![allow(non_snake_case)]
 
-use isostate_core::accounts::{KMO, MONTH_FIELDS};
 use isostate_core::content::method_index;
 use isostate_core::families::Group;
-use isostate_core::sim;
 use isostate_core::content::DEFAULT_CONTENT_TOML;
 use isostate_core::tree;
-use isostate_core::{Content, Params, test_content, test_params, save};
-
-fn game(seed: u64, families: usize, end_year: i64) -> Params {
-    let mut P = test_params();
-    P.seed = seed;
-    P.n_families = families;
-    P.end_year = Some(end_year);
-    P
-}
+use isostate_core::test_params;
 
 #[test]
 fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
@@ -97,41 +87,4 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     a.good_index.clear();
     b.good_index.clear();
     assert_eq!(format!("{a:?}"), format!("{b:?}"));
-}
-
-/// The fingerprint (`save::check`) of island 7 with six families played to
-/// 1900 under the game's rules with `tree.stage = 1`, as the build this stage
-/// was cut from (night/g-to2050-5c-plant at 7e42fa6, where the game's rules
-/// were stage 1) plays it. Taken there with the code of this test.
-/// Taken again on 3 December 2026 when every sum over the goods was put in one
-/// plain order (night/g-one-rules-b), which moves every island in its last digits.
-/// Taken again on 4 December 2026 when the people came to be kept by town and
-/// age in the game's rules (night/g-people-s6): the older rule of people, under
-/// which it was taken, went then, and cannot be turned back on here. So since
-/// then this holds stage 1's island under today's people, not stage 1's. Taken
-/// again the same day for the numbers the people were chosen again with (S6,
-/// commit 2). Taken again the evening of the same day, when births came to
-/// compare the young's living with the living they grew up in, on the still
-/// people's hazards (night/g-births-relative), which moves the people from 1750.
-/// Taken again on 15 December 2026 (5ef1051b60a7716a before), when the core's
-/// sines, exponentials and powers became the pure-Rust `libm`'s, the same on
-/// every system (tests/same_maths.rs): the island and its run moved in their
-/// last bits. And again later that day (a894aa6b75201c37 before), when the
-/// land units' powers of work and yield came to be taken as `exp(y ln x)`
-/// (`util::pow_ln`, for speed): the run moved in its last bits from 1750.
-const STAGE_ONE_1900: &str = "64411aede717080f";
-
-/// The game's content at stage 6 with both works known from the start, so
-/// that a short run has stations in some towns and not in others. A station of
-/// the usual size (1,500 a month, with five years of its output in plant) is
-/// more than a town of 1750 can raise, so here its usual size is 20.
-fn known_from_the_start() -> Content {
-    let mut C = tree::game_content_at(6);
-    for name in ["coal_power_station", "electrical_works"] {
-        let m = method_index(&C, name);
-        C.tech_known[m] = true;
-    }
-    let st = method_index(&C, "coal_power_station");
-    C.m_K0[st] = 20.0;
-    C
 }

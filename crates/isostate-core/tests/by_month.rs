@@ -8,7 +8,6 @@
 //! (tests/golden_game.rs), on both starts' files.
 #![allow(non_snake_case)]
 
-use isostate_core::firms::FirmsParams;
 use isostate_core::mat::Mat;
 use isostate_core::sim;
 use isostate_core::*;

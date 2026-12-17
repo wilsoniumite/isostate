@@ -29,10 +29,6 @@ fn run_to(P: &Params, year: i64) -> Sim {
     s
 }
 
-fn same_series(a: &RunResult, b: &RunResult) -> bool {
-    a.state.series.data.iter().zip(&b.state.series.data).all(|(x, y)| x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()))
-}
-
 #[test]
 fn twenty_years_with_families_conserve_money() {
     let mut P = params(5, 1770, PriceParams::game());

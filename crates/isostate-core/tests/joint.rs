@@ -21,7 +21,7 @@
 #![allow(non_snake_case)]
 
 use isostate_core::cli::{events_json, series_csv};
-use isostate_core::content::{self, Content, DEFAULT_CONTENT_TOML, default_content_of};
+use isostate_core::content::{Content, DEFAULT_CONTENT_TOML, default_content_of};
 use isostate_core::*;
 
 /// The game's content as text with the test goods and the two cards' lists
@@ -140,22 +140,6 @@ fn sheep_run(end: i64) -> (sim::RunResult, Fall) {
     }
     (sim::finish(s), fall)
 }
-
-/// Slag, which nothing buys, falls below a twentieth of its base inside 48
-/// months of its first make in a town. The number was stated before the test
-/// first ran, from this reckoning: at `prices::MAX_STEP`, 0.12 a month in logs,
-/// no price falls to a twentieth (ln 20 = 3.0) in under 25 months. With
-/// nothing asked of slag the month's imbalance is -1, so its anchor falls by
-/// `price_flow` 0.08 a month, and with the shelves long the stock's gap is
-/// between -0.4 (a town shipping the most `trade_cap` lets it, 0.3 of its
-/// stock a month) and -1 (one shipping nothing), which is another 0.012 to
-/// 0.03 at `price_speed`: 0.09 to 0.11 a month, or 27 to 33 months to a
-/// twentieth, the price running a little ahead of its anchor by the markup.
-/// 48 leaves room for the first months, in which the stock and the sales
-/// that set the gap are still filling. It is well under the probe's 192 to
-/// 227 months to a thousandth (docs/designs/matter-probe.md), and a slower
-/// fall would be a finding to report, not a number to widen.
-const SLAG_MONTHS: usize = 48;
 
 /// The price step reads what was offered: for iron, made together (the coke
 /// furnace's named output beside its slag) and partly refused, the month's

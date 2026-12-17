@@ -4,18 +4,7 @@
 
 use isostate_core::edits::Edit;
 use isostate_core::params::Rules;
-use isostate_core::save::{self, Game, Order, Save, Switches};
-
-fn series_bits(g: &Game) -> Vec<Vec<u64>> {
-    g.sim.st.series.data.iter().map(|d| d.iter().map(|x| x.to_bits()).collect()).collect()
-}
-
-fn years(g: &mut Game, n: usize) {
-    for _ in 0..n {
-        g.year().unwrap();
-        g.turn();
-    }
-}
+use isostate_core::save::{self, Game, Order, Save};
 
 fn months(g: &mut Game, n: usize) {
     for _ in 0..n {
@@ -26,8 +15,6 @@ fn months(g: &mut Game, n: usize) {
 fn throw(name: &str, on: bool) -> Order {
     Order::ByHand { edit: Edit::Rule { name: name.to_string(), value: serde_json::json!(on) } }
 }
-
-const NO_SETTLERS: Switches = Switches { settlers: Some(false), ideas_by_sea: None, experimental: false };
 
 #[test]
 fn an_order_cannot_replace_the_rules_of_the_game() {

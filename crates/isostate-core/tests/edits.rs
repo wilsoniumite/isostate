@@ -13,7 +13,6 @@
 
 use isostate_core::econ;
 use isostate_core::edits::{self, Dated, Edit, Purse};
-use isostate_core::params::{self, Rules};
 use isostate_core::save::{self, Game, Given, Order, Save};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
@@ -496,46 +495,6 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     assert!(why.contains("before March 1758") && why.contains("seed"), "{why}");
     let late = vec![Dated { before: (1790, 1), edit: Edit::Harvest { town: None, factor: 0.9 } }];
     assert!(edits::play(&P, test_content(), &late).is_err());
-}
-
-/// A rule's switch thrown in a running island `months` months into a year,
-/// five years played, thrown back, five more: whether it comes through, and
-/// the island's fingerprint (`save::check`) at the turn ten years on if it does.
-fn switch_trial(base: &Game, name: &str, months: usize) -> Result<String, String> {
-    let mut g = base.clone();
-    for _ in 0..months {
-        g.month()?;
-    }
-    let throw = |g: &mut Game| -> Result<(), String> {
-        let now = isostate_core::params::set_field(&g.sim.params, name, &serde_json::json!(true)).unwrap();
-        let on = now == g.sim.params;
-        let value = serde_json::json!(!on);
-        g.sim.params = isostate_core::params::set_field(&g.sim.params, name, &value)?;
-        Ok(())
-    };
-    let played = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || -> Result<String, String> {
-        for _ in 0..2 {
-            throw(&mut g)?;
-            for _ in 0..5 {
-                g.year()?;
-                g.turn();
-            }
-        }
-        // (written so that a NaN fails: the monthly money check lets one by)
-        let st = &g.sim.st;
-        if !(drift(&g) < 1e-6) || !(econ::money_total(st) > 0.0) {
-            return Err(format!("the money is {:.6e}, and drifted by {:.3e} of the stock", econ::money_total(st), drift(&g)));
-        }
-        let towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        if let Some(&t) = towns.iter().find(|&&t| !st.pop[t].is_finite() || !st.wage[t].is_finite() || (0..st.price.cols).any(|k| !st.price[(t, k)].is_finite())) {
-            return Err(format!("{}'s people, wage or prices are not a number", st.town_name[t]));
-        }
-        Ok(save::check(&g.sim))
-    }));
-    match played {
-        Ok(r) => r,
-        Err(p) => Err(format!("panicked: {}", p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())),
-    }
 }
 
 // ---------------------------------------------------------------- stage 7a (section 6.7)

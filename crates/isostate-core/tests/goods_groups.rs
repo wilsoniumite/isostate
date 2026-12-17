@@ -52,17 +52,6 @@ fn every_good_of_the_game_is_in_exactly_one_group_and_every_group_in_a_section()
     }
 }
 
-fn world_params(name: &str) -> Params {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut P = default_params().load_over(&root.join(format!("data/worlds/{name}/params.toml"))).unwrap();
-    for p in [&mut P.tree.file, &mut P.tree.world, &mut P.tasks.file, &mut P.abroad.file, &mut P.state.book_file] {
-        if !p.is_empty() {
-            *p = root.join(&*p).to_string_lossy().into_owned();
-        }
-    }
-    P
-}
-
 fn played(seed: u64, end: i64) -> RunResult {
     let mut P = Rules::Game.params();
     P.seed = seed;

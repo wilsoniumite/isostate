@@ -23,21 +23,6 @@ fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
     P
 }
 
-/// The same without kept town ground.
-fn without(seed: u64, n_families: usize, end_year: i64) -> Params {
-    let mut P = params(seed, n_families, end_year);
-    P.towns = TownsParams::default();
-    P
-}
-
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| x.to_bits()).collect()
-}
-
-fn town_cells(st: &State) -> usize {
-    st.urban.iter().filter(|&&u| u).count()
-}
-
 /// The names of the arrays in a packed run.
 fn arrays(blob: &[u8]) -> Vec<(String, Vec<u64>)> {
     let n = u32::from_le_bytes(blob[..4].try_into().unwrap()) as usize;
@@ -197,47 +182,6 @@ fn a_town_with_nowhere_to_grow_crowds_the_ground_it_has() {
     let top = st.town_ground[i].iter().map(|&c| layers[1][c]).max().unwrap();
     assert_eq!(top, 255);
     assert!(st.town_ground[i].iter().all(|&c| st.urban_res[c] / RES_UNIT < 255.0 || layers[1][c] == 255));
-}
-
-/// What must hold of kept ground in any year.
-fn check_ground(st: &State, C: &Content, P: &Params, year: i64) {
-    let N = st.N;
-    let mut owner = vec![-1i64; N];
-    for i in 0..st.T_max {
-        let list = &st.town_ground[i];
-        if !st.town_active[i] {
-            assert!(list.is_empty());
-            continue;
-        }
-        assert_eq!(list[0], st.town_node[i], "{year}: {}'s first cell is its centre", st.town_name[i]);
-        for &c in list {
-            assert_eq!(owner[c], -1, "{year}: cell {c} is in two towns");
-            owner[c] = i as i64;
-            assert_eq!(st.catch[c], i as i64, "{year}: a town's ground is in its market area");
-            assert!(st.world.land[c]);
-        }
-        let res: f64 = list.iter().map(|&c| st.urban_res[c]).sum();
-        let room: f64 = list.iter().map(|&c| st.town_room[c]).sum();
-        if room >= 1.0 {
-            assert!((res - st.urban_pop[i]).abs() < 1e-6 * st.urban_pop[i].max(1.0), "{year}: every town person lives on a cell");
-        }
-        let bill: f64 = list.iter().map(|&c| st.cell_urban_rent[c]).sum();
-        assert!((bill - st.urban_rent[i]).abs() < 1e-9 * bill.max(1.0), "{year}: the town's bill is its cells' rents");
-    }
-    for c in 0..N {
-        assert_eq!(st.urban[c], owner[c] >= 0, "{year}: cell {c}");
-        if st.urban[c] {
-            assert!(st.town_built[c] > 1500 && st.town_built[c] <= year, "{year}: cell {c} built {}", st.town_built[c]);
-            // (the works' share has moved on since the room was reckoned, so only the bounds are checked)
-            let clear = towns::room(C, P, year, st.town_built[c]);
-            assert!(st.town_room[c] <= clear + 1e-9 && st.town_room[c] >= P.towns.works_room * clear - 1e-9);
-            assert!(st.land_use[c] == st.uses.urban);
-            assert!(st.town_ground_rent[c] >= 0.0 && st.land_rent_only[c] == st.town_ground_rent[c]);
-            assert!(st.cell_urban_rent[c] <= st.town_ground_rent[c] + 1e-9, "works on the cell pay for their part themselves");
-        } else {
-            assert_eq!((st.town_built[c], st.town_room[c], st.urban_res[c]), (0, 0.0, 0.0));
-        }
-    }
 }
 
 #[test]

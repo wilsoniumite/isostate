@@ -6,7 +6,6 @@
 //! island it gave before they were settings.
 #![allow(non_snake_case)]
 
-use isostate_core::sim;
 use isostate_core::params::{parse_value, set_field};
 use isostate_core::*;
 

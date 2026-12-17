@@ -31,29 +31,6 @@ fn the_people_are_the_rows(sim: &sim::Sim, when: &str) {
     }
 }
 
-fn the_rows_make_the_people_to_1900(start: &str) {
-    let mut sim = sim::start(&params(start, true, 1900), test_content());
-    the_people_are_the_rows(&sim, "after the warm-up");
-    assert_eq!(sim.st.ages.cohorts(0).unwrap().width(), 1, "single years");
-    let mut years = 0;
-    while sim.year <= sim.end_year {
-        sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{start}, {}: {e}", sim.year));
-        the_people_are_the_rows(&sim, &format!("{start}, the end of {}", sim.year - 1));
-        years += 1;
-    }
-    assert_eq!(years, 151);
-    let st = &sim.st;
-    let island: f64 = (0..st.T_max).map(|t| st.pop[t]).sum();
-    assert!(island > 0.0, "{start}: {island} people");
-    // the year's figures are kept one a year
-    assert_eq!(st.ages.years.len(), 151);
-    // every age holds people from the first year on both starts, so life at birth is read in
-    // every year, and is a life (docs/rules/ages.md, "Life at birth")
-    for v in &st.ages.years {
-        assert!(v.groups.iter().all(|&n| n > 0.0) && v.life > 20.0 && v.life < 90.0, "{start}, {}: life {}", v.year, v.life);
-    }
-}
-
 #[test]
 fn the_rows_are_made_before_the_warm_up() {
     // made where the people are first set: a stationary people at a bare

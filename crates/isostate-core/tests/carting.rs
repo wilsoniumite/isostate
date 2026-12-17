@@ -103,31 +103,3 @@ fn carters_come_out_of_the_supply_of_hands() {
     assert!(goods(&on) < 0.99 * goods(&off), "{} of goods a month with carters against {} without", goods(&on), goods(&off));
 }
 
-/// The share of town-months, February to December, in which a town's wage moved
-/// by half or more from the month before.
-fn wage_flips(P: &Params) -> f64 {
-    let mut s = sim::start(P, test_content());
-    s.check_money = true;
-    let (mut flips, mut months) = (0usize, 0usize);
-    let mut last = s.st.wage.clone();
-    while s.year <= s.end_year {
-        let year = s.year;
-        for month in 0..12 {
-            sim::run_month(&mut s, month).expect("money is conserved every month");
-            for t in (0..s.st.T_max).filter(|&t| s.st.town_active[t] && s.st.pop[t] > 0.0) {
-                if month > 0 && last[t] > 0.0 {
-                    months += 1;
-                    flips += ((s.st.wage[t] / last[t]).ln().abs() >= 1.5f64.ln()) as usize;
-                }
-            }
-            last = s.st.wage.clone();
-        }
-        let Sim { st, content: C, params: P, rngs, events, rec, .. } = &mut s;
-        sim::yearly(st, C, P, rngs, year, events, false);
-        observer::yearly(st, C, P, year, events);
-        record::snapshot(rec, st, C, P, (year - C.start_year) as usize);
-        s.year += 1;
-    }
-    flips as f64 / months.max(1) as f64
-}
-

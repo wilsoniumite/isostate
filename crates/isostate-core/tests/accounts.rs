@@ -6,7 +6,6 @@
 #![allow(non_snake_case)]
 
 use isostate_core::accounts::{self, GOODS_FIELDS, KG, KL, KM, KT, KW, METHOD_FIELDS, TOWN_FIELDS, WORKS_FIELDS};
-use isostate_core::observer::annual;
 use isostate_core::*;
 
 fn params(rules: Rules, seed: u64, families: usize, end_year: i64, books: bool) -> Params {

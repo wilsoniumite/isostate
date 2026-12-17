@@ -171,36 +171,4 @@ fn played(P: &Params) -> Result<Content, String> {
     tree::content(P, test_content())
 }
 
-const POWER: [&str; 4] = ["electricity", "electricals", "oil", "fertiliser"];
-
-// A trial on the same field. The line replaces the old machine in its
-// standing column, including the old way it rode on quality.
-const REAP: &str = r#"
-[[improvement]]
-name = "farm machinery"
-known_by = "farm_machinery"
-lift = { farm = 0.04 }
-buys = { machinery = 0.0003 }
-adds = true
-"#;
-
-/// The parameters of a world kept in `data/worlds/NAME/params.toml`, laid over
-/// the game's, with its files' paths (from the repository's root, where a run
-/// is begun) made whole for a test, which runs in the crate's folder.
-fn world_params(name: &str) -> Params {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut P = test_params().load_over(&root.join(format!("data/worlds/{name}/params.toml"))).unwrap();
-    let whole = |p: &mut String| {
-        if !p.is_empty() {
-            *p = root.join(&*p).to_string_lossy().into_owned();
-        }
-    };
-    whole(&mut P.tree.file);
-    whole(&mut P.tree.world);
-    whole(&mut P.tasks.file);
-    whole(&mut P.abroad.file);
-    whole(&mut P.state.book_file);
-    P
-}
-
 // ---------------------------------------------------------------- step 4, stage 1

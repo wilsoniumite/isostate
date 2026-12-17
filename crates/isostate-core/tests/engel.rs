@@ -8,9 +8,8 @@
 
 use isostate_core::content::{DEFAULT_CONTENT_TOML, content_from_str};
 use isostate_core::econ::{self, goods_from_services, service_mix};
-use isostate_core::engel::{self, EngelParams, RICH_SHARES};
+use isostate_core::engel::{self, EngelParams};
 use isostate_core::mat::Mat;
-use isostate_core::observer::annual;
 use isostate_core::sim::{self, RunResult};
 use isostate_core::{Content, Params, test_content, test_params};
 

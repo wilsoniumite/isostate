@@ -79,29 +79,3 @@ fn a_route_grows_while_the_gap_pays_and_shrinks_when_it_does_not() {
     // the other routes untouched
     assert_eq!((r[0], r[2], r[3]), (0.0, 0.0, 0.0));
 }
-
-/// Each pair of towns and good the trade carries on, with the prices more than
-/// 1.1 times the carriage apart while the cheaper town has stock: the gap
-/// over the carriage, (cheaper, dearer, good).
-fn apart(st: &State, C: &Content, P: &Params) -> Vec<(f64, usize, usize, usize)> {
-    let A: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-    let mut v = Vec::new();
-    for g in tree::traded_goods(C) {
-        for &i in &A {
-            if !(st.inv[(i, g)] > 0.0) {
-                continue;
-            }
-            for &j in &A {
-                if i == j || !st.town_cost[(i, j)].is_finite() {
-                    continue;
-                }
-                let tau = carriage::freight_at(st, P, i) * C.weight[g] * st.town_cost[(i, j)] + P.handling * st.price[(i, g)];
-                let d = st.price[(j, g)] - st.price[(i, g)];
-                if d > 1.1 * tau {
-                    v.push((d / tau, i, j, g));
-                }
-            }
-        }
-    }
-    v
-}

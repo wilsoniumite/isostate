@@ -10,18 +10,7 @@
 //! `tree.causes` set by name, since the switch is refused without it.
 #![allow(non_snake_case)]
 
-use isostate_core::ladder::{self, Known};
-use isostate_core::sim::{self, Sim};
 use isostate_core::*;
-
-/// The rungs' 31 ideas of their own (their first rungs ride on each use's
-/// own idea, laid by `tree.causes`; the pit's two machines' first ideas are
-/// rung ideas too, docs/designs/pit-machines.md, laid only with the switch).
-const RUNG_IDEAS: [&str; 31] = [
-    "unit_drive", "fork_lift", "thyristor_drive", "tractor_tyres", "three_point_hitch", "four_wheel_drive", "satellite_steering", "face_conveyor", "power_loader", "powered_supports",
-    "pit_haulage", "pit_minding", "self_propelled_combine", "corn_head", "rotary_combine", "punched_cards", "electric_typewriter", "desk_computer", "web", "rented_computing", "reasoning_models", "lean_line", "cnc",
-    "flexible_cell", "cheaper_robot", "cobot", "pneumatic_tyre", "diesel_lorry", "articulated_lorry", "container", "routed_lorry",
-];
 
 /// The game's rules with `tree.causes` and `tasks.rungs` as given.
 fn params(causes: bool, rungs: bool) -> Params {
@@ -29,23 +18,6 @@ fn params(causes: bool, rungs: bool) -> Params {
     P.tree.causes = causes;
     P.tasks.rungs = rungs;
     P
-}
-
-fn idea(C: &Content, name: &str) -> usize {
-    C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name}"))
-}
-
-fn use_of(C: &Content, name: &str) -> usize {
-    C.tasks.uses.iter().position(|u| u.name == name).unwrap_or_else(|| panic!("no use {name}"))
-}
-
-/// January 1750 on island 3 with six families, to 1760, under `params`.
-fn at_start(causes: bool, rungs: bool) -> Sim {
-    let mut P = params(causes, rungs);
-    P.seed = 3;
-    P.n_families = 6;
-    P.end_year = Some(1760);
-    sim::start(&P, test_content())
 }
 
 #[test]

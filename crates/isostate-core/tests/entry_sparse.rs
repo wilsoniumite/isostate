@@ -14,10 +14,6 @@
 
 use isostate_core::*;
 
-fn checked_run(start: &str, seed: u64, end_year: i64, tasks: bool) -> entry::Counts {
-    checked_recipes(start, seed, end_year, tasks, false)
-}
-
 fn checked_recipes(start: &str, seed: u64, end_year: i64, tasks: bool, fixed: bool) -> entry::Counts {
     let mut P = test_params();
     P.tasks.enabled = tasks;

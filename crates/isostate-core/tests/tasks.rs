@@ -24,17 +24,6 @@ use isostate_core::*;
 
 const END: i64 = 1925;
 
-/// The end of the runs that wait for the hoist on the land: 1945. (1925, as the
-/// rest, until 4 December 2026, when the people came to be kept by age on the
-/// 1740s' bare living and island 7's first century grew slower.)
-const LAND_END: i64 = 1945;
-
-/// The end of the two runs that wait for the drive to run in a works: 1931.
-/// (1925, as the rest, until 14 December 2026, when the planet came to be made
-/// in libm's maths: planet 7 now finds the drive in 1917 and has no town with
-/// electricity until 1930, when its first works are built with drives.)
-const DRIVE_END: i64 = 1931;
-
 fn params(on: bool) -> Params {
     let mut P = test_params();
     P.seed = 7;
@@ -113,17 +102,6 @@ fn the_schedule_adds_up() {
 /// The place of the use named in the game's table.
 fn use_of(C: &Content, name: &str) -> usize {
     C.tasks.uses.iter().position(|u| u.name == name).unwrap_or_else(|| panic!("no use {name:?} in the table"))
-}
-
-/// Runs `P` on content `C` to its end, and gives `save::check` of it.
-fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
-    std::thread::spawn(move || {
-        let mut s = sim::start(&P, C);
-        while s.year <= s.end_year {
-            sim::run_year(&mut s).expect("money is conserved every month");
-        }
-        save::check(&s)
-    })
 }
 
 /// The year island 7 has found every machine of the table for hauling (the

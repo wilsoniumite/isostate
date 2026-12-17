@@ -23,7 +23,6 @@
 //! 2026, with the rule set by name and six families.
 #![allow(non_snake_case)]
 
-use isostate_core::cli::{events_json, series_csv};
 use isostate_core::content::{DEFAULT_CONTENT_TOML, default_content_of};
 use isostate_core::econ;
 use isostate_core::engel::{self, EngelParams};
