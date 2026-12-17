@@ -309,8 +309,8 @@ pub struct CourseBook {
     /// Every built way searched in full each time, as the search was before
     /// it was made quicker: no memo, no price bracket, no quick search's guess, and each step
     /// carried on its own (`carry`, not `carry_step`'s shared rows). Nothing
-    /// sets it but a test, which plays an island both ways and finds the same
-    /// courses (tests/courses.rs).
+    /// sets it but a test, which prices a short game's ways both ways and
+    /// finds the same courses (tests/courses.rs).
     pub plain: bool,
 }
 

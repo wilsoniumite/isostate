@@ -365,3 +365,32 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
     }
     assert!(places.len() > 800 && found.len() > 1000, "{} places, {} courses", places.len(), found.len());
 }
+
+/// The builder's quicker search (the trunk road's memo, the quick search's
+/// guess and the shared rows of a square's steps) finds the courses and bills
+/// the plain one finds (`CourseBook::plain`), to the bit: the ways of a short
+/// game on the small content priced as trunk roads in one year and again in
+/// the next, by a book searching each way and a book searching plainly. The
+/// second year is laid from the memo by the quicker book alone.
+#[test]
+fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
+    let r = sim::run_with(&params(5, 1755), test_content(), false, true).expect("money is conserved");
+    let links: Vec<usize> = r.state.wc.courses.keys().take(16).map(|&l| l as usize).collect();
+    assert!(links.len() >= 8, "ways worn: {}", links.len());
+    let priced = |plain: bool| {
+        let mut st = r.state.clone();
+        st.wc.plain = plain;
+        let mut years = Vec::new();
+        for year in [1756, 1757] {
+            let bills: Vec<Option<f64>> = links.iter().map(|&l| courses::price_trunk(&mut st, l, year)).collect();
+            // (read as text, since a bill not reckoned is NaN, which equals nothing)
+            years.push((format!("{bills:?}"), format!("{:?}", st.wc.priced.values().map(|p| (&p.course, &p.samples, &p.bill)).collect::<Vec<_>>())));
+        }
+        (years, st.wc.searched[courses::TRUNK as usize])
+    };
+    let ((quick, q), (plain, p)) = (priced(false), priced(true));
+    assert!(quick.iter().all(|(b, _)| b.contains("Some")), "no link was priced");
+    assert!(q.remembered > 0, "the quicker book laid nothing from its memo");
+    assert!(p.remembered == 0 && p.bracketed == 0);
+    assert!(quick == plain, "the quicker search found other courses or bills");
+}
