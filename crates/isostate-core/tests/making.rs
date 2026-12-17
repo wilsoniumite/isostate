@@ -20,7 +20,6 @@
 use isostate_core::accounts;
 use isostate_core::inspect::{Thing, tell};
 use isostate_core::making::{Kind, MOST_LAND, MOST_SECTIONS, MOST_WORKS, Making};
-use isostate_core::params::Rules;
 use isostate_core::save::Game;
 
 fn sum(m: &Making, g: usize, from: &dyn Fn(Kind) -> bool, to: &dyn Fn(Kind) -> bool) -> f64 {

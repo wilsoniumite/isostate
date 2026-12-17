@@ -1,5 +1,5 @@
 # The game's golden hashes at landfall (tests/golden_game.rs): planet 7
-# under default_params(), six families, the landfall start.
+# under default_params(), no great families, the landfall start.
 #
 # A checksum, nothing more: it says whether two machines play the same game.
 # 64-bit FNV-1a of a run from 1750 to the end of 1775:
@@ -11,8 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: (old hashes, to be taken again)
-1750-1775 economy  0x0000000000000000
-1750-1775 books    0x0000000000000000
-1750-1775 news     0x0000000000000000
-1750-1775 run.bin  0x0000000000000000
+# Taken: 17 December 2026: one-game-main with the apparatus cleared and no
+# great families; the checksum now plays 1750 to 1775
+1750-1775 economy  0x8b85e730c490f639
+1750-1775 books    0xf135bc36ab90af5b
+1750-1775 news     0x764c935ffead5a43
+1750-1775 run.bin  0xe0e8022ef65f566f

@@ -6,14 +6,9 @@
 #![allow(non_snake_case)]
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
 use isostate_core::chronicle::{self, ChronicleParams, Why};
 use isostate_core::*;
-
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| x.to_bits()).collect()
-}
 
 /// The game's rules, played with owners off (docs/rules/owners.md): under it
 /// island 7 tells only four stories of its first and second towns, where
@@ -36,35 +31,8 @@ fn game(n_families: usize, end_year: i64) -> Params {
     P
 }
 
-/// Seed 7 with six families under the game's rules, the whole century and a
-/// half: the game the viewer opens with. Run once for the tests that read it.
-fn whole_game() -> &'static RunResult {
-    static RUN: OnceLock<RunResult> = OnceLock::new();
-    RUN.get_or_init(|| sim::run_with(&game(6, 1900), test_content(), false, true).expect("money is conserved every month"))
-}
-
-/// The same game with the chronicle switched off: the same economy to the last
-/// bit, with the news as the port and the other mechanisms file it.
-fn whole_game_untold() -> &'static RunResult {
-    static RUN: OnceLock<RunResult> = OnceLock::new();
-    RUN.get_or_init(|| {
-        let mut P = game(6, 1900);
-        P.chronicle = ChronicleParams::default();
-        sim::run_with(&P, test_content(), false, true).expect("money is conserved every month")
-    })
-}
-
 fn decade(e: &Event) -> i64 {
     ((e.year.floor() as i64 - 1750) / 10).min(14)
-}
-
-fn class(e: &Event) -> String {
-    match e.kind.as_str() {
-        "railway" | "rail_plan" => "railway".to_string(),
-        "harvest" | "dearth" => "harvest".to_string(),
-        "family" if e.family == Some(0) => "own".to_string(),
-        kind => kind.to_string(),
-    }
 }
 
 #[test]
@@ -404,31 +372,4 @@ fn a_run_without_families_has_its_history_too() {
     let Q = &r.params.chronicle;
     assert_eq!(by_decade.len(), 15);
     assert!(by_decade.values().all(|n| (isostate_core::chronicle::AT_LEAST..=Q.per_decade).contains(n)), "{by_decade:?}");
-}
-
-/// A decade of new towns is one item, filed for exactly the decades of the
-/// eighteenth century that have the towns for one, with each town's year, and
-/// kept unless the decade is full of heavier things (the player's place aside).
-/// Gives the number of digests there are.
-fn digests_of_new_towns(r: &RunResult) -> usize {
-    let digests: Vec<&Event> = r.events.iter().filter(|e| e.kind == "town" && e.title.contains("new towns in the 17")).collect();
-    let min = r.params.chronicle.new_towns_min.max(1);
-    let founded_in = |d: i64| (0..r.state.T_max).filter(|&t| r.state.town_active[t] && (1750 + 10 * d..1760 + 10 * d).contains(&r.state.town_founded[t])).count();
-    let due: std::collections::BTreeSet<i64> = (0..5).filter(|&d| founded_in(d) >= min).collect();
-    assert_eq!(digests.iter().map(|e| decade(e)).collect::<std::collections::BTreeSet<i64>>(), due, "a digest for each decade of new towns, and no other");
-    let mut decades = std::collections::BTreeSet::new();
-    for digest in &digests {
-        assert!(decades.insert(decade(digest)), "one digest a decade: {}", digest.title);
-        let years = format!("({}", 175 + decade(digest));
-        assert!(digest.text.contains(&years) && digest.why.is_some(), "{}: {}", digest.title, digest.text);
-        let kept: Vec<&Event> = r.events.iter().filter(|e| e.kept == Some(true) && decade(e) == decade(digest)).collect();
-        // the player's place: the heaviest of the family's own items that were kept, the earlier of equals
-        let own = kept.iter().enumerate().filter(|(_, e)| class(e) == "own").fold(None, |best: Option<usize>, (k, e)| match best {
-            Some(b) if kept[b].weight >= e.weight => Some(b),
-            _ => Some(k),
-        });
-        let outweighed = kept.len() == r.params.chronicle.per_decade && kept.iter().enumerate().all(|(k, e)| Some(k) == own || e.weight > digest.weight);
-        assert!(digest.kept == Some(true) || outweighed, "{} is kept, or the decade's {} are all heavier, the player's place aside", digest.title, kept.len());
-    }
-    digests.len()
 }

@@ -15,18 +15,7 @@
 use isostate_core::island::Island;
 use isostate_core::landcells::{generate_land, land_alone};
 use isostate_core::params::{Rules, test_island};
-use isostate_core::save::{self, Game, Order, Save, Switches};
-
-fn series_bits(g: &Game) -> Vec<Vec<u64>> {
-    g.sim.st.series.data.iter().map(|d| d.iter().map(|x| x.to_bits()).collect()).collect()
-}
-
-fn years(g: &mut Game, n: usize) {
-    for _ in 0..n {
-        g.year().unwrap();
-        g.turn();
-    }
-}
+use isostate_core::save::{self, Game, Save, Switches};
 
 #[test]
 fn a_save_of_an_earlier_version_is_read_and_refused_in_one_sentence() {

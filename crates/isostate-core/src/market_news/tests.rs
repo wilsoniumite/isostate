@@ -186,7 +186,7 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
         game.month().unwrap();
     }
     let file = game.save(0);
-    assert_eq!(file.format, 8);
+    assert_eq!(file.format, crate::save::FORMAT);
     assert!(file.rules.market_news);
     let read = Save::from_text(&file.to_text()).unwrap();
     let mut again = save::load(&read, |_| {}).unwrap();

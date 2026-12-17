@@ -26,10 +26,6 @@ fn run(rules: Rules, P: &Params) -> RunResult {
     sim::run_with(P, rules.content(), false, true).expect("money is conserved every month")
 }
 
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| x.to_bits()).collect()
-}
-
 fn header(blob: &[u8]) -> serde_json::Value {
     let n = u32::from_le_bytes(blob[..4].try_into().unwrap()) as usize;
     serde_json::from_slice(&blob[4..4 + n]).unwrap()

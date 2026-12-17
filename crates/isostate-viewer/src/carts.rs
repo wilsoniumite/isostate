@@ -727,7 +727,7 @@ mod tests {
         // The case is played twice: with every road drawn, as it was found (`network::ALL_IN_TEST`),
         // and with the roads the carts wore (`network::drawn_links`), on which there are fewer
         // main roads and so fewer rounds (9 in 1800 where there were 10 or more)
-        let r = crate::live::played_at_stage(7, 6, 150, 1, true).expect("the game starts");
+        let r = crate::live::played_at_stage(7, 150, 1, true).expect("the game starts");
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
         for all in [true, false] {
@@ -771,7 +771,7 @@ mod tests {
     fn the_carts_and_the_traffic_view_find_no_way_on_the_main_thread() {
         use crate::overlay::{MapOverlay, Overlay, Scale};
         use std::sync::Arc;
-        let mut game = isostate_core::save::Game::new(7, 6, 0);
+        let mut game = isostate_core::save::Game::small(7, 0, 0);
         assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
         for _ in 0..40 {
             game.year().unwrap();

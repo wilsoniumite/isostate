@@ -11,7 +11,7 @@
 //! game has them on 15 December 2026.
 #![allow(non_snake_case)]
 
-use isostate_core::ports::{self, LANDING, PortState};
+use isostate_core::ports::{self, LANDING};
 use isostate_core::*;
 
 /// The frozen island to `end`, with the ports on or off and the crossings' hurdle given.

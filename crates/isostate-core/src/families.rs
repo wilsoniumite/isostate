@@ -1,3 +1,5 @@
+//! UNUSED BY A NEW GAME: a game begins with no great families (`save::params`); this module stays only until incomes and ownership are rebuilt, and goes then.
+//!
 //! Families: the player's and its rivals'.
 //!
 //! A family owns works and land, draws their dividends and rents, spends part of

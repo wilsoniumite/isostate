@@ -36,11 +36,6 @@ fn run(P: &Params) -> RunResult {
     sim::run_with(P, test_content(), false, true).expect("money is conserved")
 }
 
-/// The land under each extractive sector, in cells.
-fn mine_area(st: &State, C: &Content) -> f64 {
-    (0..C.NS).filter(|&s| mines::is_extractive(C, s)).map(|s| st.lam.row(s).iter().sum::<f64>()).sum()
-}
-
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)

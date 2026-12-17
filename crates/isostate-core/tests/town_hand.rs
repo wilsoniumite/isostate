@@ -15,11 +15,10 @@
 #![allow(non_snake_case)]
 
 use isostate_core::econ;
-use isostate_core::edits::{self, Dated, Edit};
+use isostate_core::edits::{self, Edit};
 use isostate_core::inspect::{self, Thing};
 use isostate_core::making::Making;
-use isostate_core::params::Rules;
-use isostate_core::save::{self, Done, Game, Order, Save};
+use isostate_core::save::{Done, Game, Order};
 
 fn by_hand(edit: Edit) -> Order {
     Order::ByHand { edit }

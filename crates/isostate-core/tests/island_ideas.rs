@@ -23,10 +23,10 @@
 //! theirs.
 #![allow(non_snake_case)]
 
-use isostate_core::edits::{self, Dated, Edit, PinWhen};
+use isostate_core::edits::{Edit, PinWhen};
 use isostate_core::inspect::{Learnt, Thing, tell_with};
 use isostate_core::island_ideas::{IslandIdeas, drop_choices};
-use isostate_core::params::{Params, Rules};
+use isostate_core::params::Params;
 use isostate_core::sim::Sim;
 
 fn game(end: i64) -> (Params, isostate_core::content::Content) {
@@ -35,17 +35,6 @@ fn game(end: i64) -> (Params, isostate_core::content::Content) {
     P.seed = 7;
     P.end_year = Some(end);
     (P, test_content())
-}
-
-fn play(P: &Params, content: isostate_core::content::Content, list: &[Dated]) -> (Sim, Learnt) {
-    let mut learnt = Learnt::default();
-    let sim = edits::play_noting(P, content, list, |s, m| {
-        if m.is_none() {
-            learnt.year_end(s);
-        }
-    })
-    .expect("the island plays");
-    (sim, learnt)
 }
 
 /// The island as it stands in January of `until`, in a run to `end`, watched as the thread watches it.

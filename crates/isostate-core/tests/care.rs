@@ -13,10 +13,7 @@
 //! rule stops it.
 #![allow(non_snake_case)]
 
-use isostate_core::accounts::{GOODS_FIELDS, KG, KM, METHOD_FIELDS};
 use isostate_core::care::{self, CareParams};
-use isostate_core::content::Begins;
-use isostate_core::tasks;
 use isostate_core::*;
 
 const TO: i64 = 1935;
@@ -40,11 +37,6 @@ fn params(care_on: bool) -> Params {
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
     isostate_core::tree::content(P, test_content()).expect("the game's tree lays")
-}
-
-fn run(P: &Params) -> sim::RunResult {
-    // run_with checks every month that money only changed by what was issued
-    sim::run_with(P, test_content(), false, true).expect("money is conserved every month")
 }
 
 /// The want gives care room in the richer set: the other needs give it in

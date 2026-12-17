@@ -6,7 +6,6 @@
 #![allow(non_snake_case)]
 
 use isostate_core::pace::{self, PaceParams, PORT_SHARE};
-use isostate_core::sim;
 use isostate_core::*;
 
 #[test]

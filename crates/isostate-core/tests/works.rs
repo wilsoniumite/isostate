@@ -89,10 +89,6 @@ fn port(seed: u64, n_families: usize, end_year: i64) -> Params {
     P
 }
 
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| x.to_bits()).collect()
-}
-
 fn alive(st: &State) -> Vec<usize> {
     (0..st.F_count).filter(|&f| st.f_alive[f]).collect()
 }
@@ -908,28 +904,6 @@ fn a_concern_that_cannot_pay_keeps_everyones_money() {
     assert!((econ::money_total(&st) - rich).abs() < 1e-9 * rich);
     // under the port there is no such thing
     assert!(!works::extend_sister(&mut st, &C, &port(7, 0, 1750), parent, dK, unit));
-}
-
-/// What the test below reads off a run's last state.
-struct Shape {
-    works: usize,
-    largest: f64,
-    industry_cells: usize,
-    /// mean path cost to market of the hands of mills, looms, smithies and engine works
-    walk: f64,
-}
-
-fn shape(st: &State, C: &Content) -> Shape {
-    let ids = alive(st);
-    let light: Vec<usize> = ["textile_mill", "hand_loom", "smithy", "engine_works"].iter().map(|n| method(C, n)).collect();
-    let hands: f64 = ids.iter().filter(|&&f| light.contains(&st.f_method[f])).map(|&f| st.f_labor[f]).sum();
-    let walked: f64 = ids.iter().filter(|&&f| light.contains(&st.f_method[f])).map(|&f| st.f_labor[f] * st.dcatch[st.f_cell[f]]).sum();
-    Shape {
-        works: ids.len(),
-        largest: ids.iter().map(|&f| st.f_K[f] / C.m_K0[st.f_method[f]]).fold(0.0, f64::max),
-        industry_cells: st.land_use.iter().filter(|&&u| u == st.uses.industry).count(),
-        walk: walked / hands.max(1e-9),
-    }
 }
 
 #[test]

@@ -13,7 +13,6 @@
 
 use isostate_core::econ;
 use isostate_core::edits::{self, Dated, Edit, Purse};
-use isostate_core::params::{self, Rules};
 use isostate_core::save::{self, Game, Given, Order, Save};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
@@ -233,8 +232,8 @@ fn an_edit_is_written_in_the_log_as_the_design_says() {
         serde_json::to_string(&Edit::Money { purse: Purse::Households, town: None, factor: 2.0 }).unwrap(),
         r#"{"what":"money","purse":"households","factor":2.0}"#
     );
-    // an edit never waits and is never word to the family
-    assert!(!by_hand(Edit::Harvest { town: None, factor: 0.7 }).for_year_end());
+    // an edit of these kinds never waits
+    assert!(!Edit::Harvest { town: None, factor: 0.7 }.at_turn());
 }
 
 // ---------------------------------------------------------------- stage 3 (section 6.3)
@@ -496,46 +495,6 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     assert!(why.contains("before March 1758") && why.contains("seed"), "{why}");
     let late = vec![Dated { before: (1790, 1), edit: Edit::Harvest { town: None, factor: 0.9 } }];
     assert!(edits::play(&P, test_content(), &late).is_err());
-}
-
-/// A rule's switch thrown in a running island `months` months into a year,
-/// five years played, thrown back, five more: whether it comes through, and
-/// the island's fingerprint (`save::check`) at the turn ten years on if it does.
-fn switch_trial(base: &Game, name: &str, months: usize) -> Result<String, String> {
-    let mut g = base.clone();
-    for _ in 0..months {
-        g.month()?;
-    }
-    let throw = |g: &mut Game| -> Result<(), String> {
-        let now = isostate_core::params::set_field(&g.sim.params, name, &serde_json::json!(true)).unwrap();
-        let on = now == g.sim.params;
-        let value = serde_json::json!(!on);
-        g.sim.params = isostate_core::params::set_field(&g.sim.params, name, &value)?;
-        Ok(())
-    };
-    let played = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || -> Result<String, String> {
-        for _ in 0..2 {
-            throw(&mut g)?;
-            for _ in 0..5 {
-                g.year()?;
-                g.turn();
-            }
-        }
-        // (written so that a NaN fails: the monthly money check lets one by)
-        let st = &g.sim.st;
-        if !(drift(&g) < 1e-6) || !(econ::money_total(st) > 0.0) {
-            return Err(format!("the money is {:.6e}, and drifted by {:.3e} of the stock", econ::money_total(st), drift(&g)));
-        }
-        let towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        if let Some(&t) = towns.iter().find(|&&t| !st.pop[t].is_finite() || !st.wage[t].is_finite() || (0..st.price.cols).any(|k| !st.price[(t, k)].is_finite())) {
-            return Err(format!("{}'s people, wage or prices are not a number", st.town_name[t]));
-        }
-        Ok(save::check(&g.sim))
-    }));
-    match played {
-        Ok(r) => r,
-        Err(p) => Err(format!("panicked: {}", p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())),
-    }
 }
 
 // ---------------------------------------------------------------- stage 7a (section 6.7)
@@ -834,35 +793,11 @@ fn the_edits_that_wait_are_written_in_the_log_and_read_back() {
     assert_eq!(line, r#"{"year":1820,"kind":"by_hand","edit":{"what":"close_works","works":77}}"#);
     assert_eq!(serde_json::from_str::<Given>(&line).unwrap(), given);
     for edit in [Edit::BuildWorks { method: "x".into(), cell: 1 }, Edit::CloseWorks { works: 2 }] {
-        assert!(edit.at_turn());
-        assert!(!by_hand(edit).for_year_end(), "it waits for the turn, not for December's end");
+        assert!(edit.at_turn(), "it waits for the turn");
     }
     for edit in [Edit::People { town: 1, factor: 0.5 }, Edit::FoundTown { cell: 1 }, Edit::Discover { tech: "x".into(), town: 1 }] {
         assert!(!edit.at_turn());
     }
-}
-
-#[test]
-fn a_familys_order_with_an_edit_waiting_is_tried_as_before() {
-    // (f) five months into 1790, a works ordered by hand waits; a family's
-    // order is then tried on a copy of the island that passes it over
-    let mut g = at_1790();
-    let town = the_town(&g);
-    let (cell, method, _, _) = farm_square(&g, town);
-    for _ in 0..5 {
-        g.month().unwrap();
-    }
-    let mut plain = g.clone();
-    assert_eq!(g.give(by_hand(Edit::BuildWorks { method, cell })).unwrap(), save::Done::Waits);
-    let seat = g.sim.st.families[save::PLAYER].seat;
-    let elsewhere = biggest_towns(&g).into_iter().find(|&t| t != seat).unwrap();
-    for order in [Order::MoveSeat { town: elsewhere }, Order::MoveSeat { town: g.sim.st.T_max + 2 }] {
-        let (a, b) = (g.give(order.clone()), plain.give(order.clone()));
-        eprintln!("{order:?}: {a:?} with the edit waiting, {b:?} without");
-        assert_eq!(a, b);
-    }
-    assert_eq!(g.waiting.len(), plain.waiting.len() + 1);
-    assert_eq!(g.foreseen().map(|r| r.seat), plain.foreseen().map(|r| r.seat));
 }
 
 #[test]

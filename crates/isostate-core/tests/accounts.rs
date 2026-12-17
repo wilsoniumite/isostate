@@ -6,7 +6,6 @@
 #![allow(non_snake_case)]
 
 use isostate_core::accounts::{self, GOODS_FIELDS, KG, KL, KM, KT, KW, METHOD_FIELDS, TOWN_FIELDS, WORKS_FIELDS};
-use isostate_core::observer::annual;
 use isostate_core::*;
 
 fn params(rules: Rules, seed: u64, families: usize, end_year: i64, books: bool) -> Params {
@@ -22,6 +21,32 @@ fn params(rules: Rules, seed: u64, families: usize, end_year: i64, books: bool) 
 fn run(rules: Rules, P: &Params) -> RunResult {
     // run_with checks every month that money only changed by what was issued
     sim::run_with(P, rules.content(), false, true).expect("money is conserved every month")
+}
+
+/// An edit by hand as an order.
+fn by_hand(edit: edits::Edit) -> save::Order {
+    save::Order::ByHand { edit }
+}
+
+/// Money made by hand for every household: an edit at a turn that moves money, as a player's does.
+fn money() -> save::Order {
+    by_hand(edits::Edit::Money { purse: edits::Purse::Households, town: None, factor: 1.2 })
+}
+
+/// A works the hand may build now, by the first town: an edit that waits for the year's turn.
+fn a_works(g: &save::Game) -> save::Order {
+    let st = &g.sim.st;
+    let seat = (0..st.T_max).find(|&t| st.town_active[t]).expect("a town");
+    let near: Vec<usize> = (0..st.N).filter(|&c| st.catch[c] == seat as i64 && st.world.land[c]).take(40).collect();
+    for method in &g.sim.content.method_name {
+        for &cell in &near {
+            let e = edits::Edit::BuildWorks { method: method.clone(), cell };
+            if edits::check(&g.sim, &e).is_ok() {
+                return by_hand(e);
+            }
+        }
+    }
+    panic!("no works the hand may build by the first town")
 }
 
 fn bits(v: &[f64]) -> Vec<u64> {
@@ -251,16 +276,12 @@ fn the_books_follow_what_a_player_does_between_years() {
 
 #[test]
 fn a_loaded_game_has_its_books_again() {
-    // a save is the player's orders; loading plays the years over, books and all
+    // a save is the player's edits; loading plays the years over, books and all
     let mut g = save::Game::small(3, 6, 0);
-    let d = pending(&g.sim.st, 0);
-    g.give(save::Order::decide(&g.sim, d[0].id, 0).unwrap()).unwrap();
     for _ in 0..3 {
         g.year().unwrap();
     }
-    let seat = g.sim.st.families[0].seat as i64;
-    let cell = (0..g.sim.st.N).find(|&c| g.sim.st.catch[c] == seat && may_buy_land(&g.sim.st, 0, c).is_ok()).expect("some land to buy at the seat");
-    g.give(save::Order::BuyLand { cell }).expect("the land is bought");
+    g.give(money()).expect("the money is made");
     g.year().unwrap();
     let again = save::load_on_test_island(&g.save(0), |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
@@ -309,31 +330,25 @@ fn same_books(a: &sim::Sim, b: &sim::Sim, when: &str) {
 
 #[test]
 fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
-    // A game played a month at a time and saved in June, with land bought at
-    // the last turn, and a move of the seat and more land waiting for the
-    // year's end. Loaded, it has the books it had; and stepped on by the
-    // month, through the year's end where what waited is carried out and well
+    // A game played a month at a time and saved in June, with money made by
+    // hand at the last turn, the harvest cut in June and a works waiting for
+    // the year's turn. Loaded, it has the books it had; and stepped on by the
+    // month, through the turn where what waited is carried out and well
     // into the year after the next, its books are those of the game that was
     // never left: the sums the books were running in June came back too.
     let mut g = save::Game::small(3, 6, 0);
-    let d = pending(&g.sim.st, 0);
-    g.give(save::Order::decide(&g.sim, d[0].id, 0).unwrap()).unwrap();
     for _ in 0..2 {
         g.year().unwrap();
         g.turn();
     }
-    let seat = g.sim.st.families[0].seat;
-    let land = |g: &save::Game| (0..g.sim.st.N).find(|&c| g.sim.st.catch[c] == seat as i64 && may_buy_land(&g.sim.st, 0, c).is_ok()).expect("some land to buy at the seat");
-    let cell = land(&g);
-    g.give(save::Order::BuyLand { cell }).expect("the land is bought");
+    g.give(money()).expect("the money is made");
     for _ in 0..5 {
         assert!(!g.month().unwrap());
     }
-    let other = (0..g.sim.st.T_max).find(|&t| t != seat && g.sim.st.town_active[t]).expect("another town");
-    assert_eq!(g.give(save::Order::MoveSeat { town: other }), Ok(save::Done::Waits));
-    assert_eq!(g.give(save::Order::BuyLand { cell: land(&g) }), Ok(save::Done::Waits));
+    assert_eq!(g.give(a_works(&g)), Ok(save::Done::Waits));
+    assert_eq!(g.give(by_hand(edits::Edit::Harvest { town: None, factor: 0.9 })), Ok(save::Done::Done));
     let saved = save::Save::from_text(&g.save(0).to_text()).unwrap();
-    assert_eq!((saved.year, saved.month, saved.orders.len(), saved.waiting.len()), (1751, 5, 2, 2));
+    assert_eq!((saved.year, saved.month, saved.orders.len(), saved.waiting.len()), (1751, 5, 2, 1));
 
     let again = save::load_on_test_island(&saved, |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
@@ -361,12 +376,12 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
             turns += 1;
             let (done, done_again) = (g.turn(), h.turn());
             assert_eq!(format!("{done:?}"), format!("{done_again:?}"), "what became of the orders that waited");
-            assert_eq!(done.len(), if turns == 1 { 2 } else { 0 });
+            assert_eq!(done.len(), if turns == 1 { 1 } else { 0 });
             same_books(&g.sim, &h.sim, "at a year's turn");
         }
     }
     same_books(&g.sim, &h.sim, "in April 1754");
-    assert_eq!((g.sim.st.acct.years.len(), g.month, g.sim.st.families[0].seat), (4, 3, other));
+    assert_eq!((g.sim.st.acct.years.len(), g.month), (4, 3));
     assert_eq!(g.orders, h.orders);
     for y in &g.sim.st.acct.years {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}", y.year);
@@ -440,18 +455,14 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
         assert!(!loaded.drifted && loaded.refused.is_empty(), "{:?}", loaded.refused);
         loaded.game
     };
-    let d = pending(&g.sim.st, 0);
-    g.give(save::Order::decide(&g.sim, d[0].id, 0).unwrap()).unwrap();
     let mut at_turn = None;
     // Decembers whose close the year's end moved, in prices or wages, and in the families' cash
     let (mut moved, mut spent) = (0, 0);
     while g.sim.t < 2 * 12 + 5 {
-        // land bought at the turn of 1752, as a player's purchase moves the family's cash between years
+        // money made by hand at the turn of 1752, as a player's edit moves money between years
         if (g.last_year(), g.month) == (1751, 0) {
             at_turn = Some(again(&g));
-            let seat = g.sim.st.families[0].seat as i64;
-            let cell = (0..g.sim.st.N).find(|&c| g.sim.st.catch[c] == seat && may_buy_land(&g.sim.st, 0, c).is_ok()).expect("some land to buy at the seat");
-            g.give(save::Order::BuyLand { cell }).expect("the land is bought");
+            g.give(money()).expect("the money is made");
         }
         let turned = g.month().unwrap();
         let m = live::live_month(&mut cursor, &g.sim.st, &C, &P, &g.sim.events, g.sim.t - 1);
@@ -487,7 +498,7 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     for m in kept.iter().filter(|m| m.month != 11) {
         same_month(&sent[m.index], m, &own, "loaded in June");
     }
-    // one loaded at the turn of 1752, before the land was bought, has 1751's twelve
+    // one loaded at the turn of 1752, before the money was made, has 1751's twelve
     let kept = live::months_kept(&at_turn.unwrap().sim.st, &C);
     assert_eq!(kept.iter().map(|m| m.index).collect::<Vec<_>>(), (12..24).collect::<Vec<_>>());
     for m in kept.iter().filter(|m| m.month != 11) {
@@ -526,8 +537,7 @@ fn a_works_founded_at_the_years_end_is_in_that_years_books() {
 
 #[test]
 fn a_copy_of_the_island_shares_the_years_put_away() {
-    // An order given in the middle of a year is tried on a copy of the island
-    // (`save::Game::give`), and the interface asks for two more. The years the
+    // A game is copied (the interface keeps copies to take an edit back). The years the
     // books have put away (33 MB by 1900) are not copied with it: the copy
     // and the game hold the same ones, and whichever closes a year first
     // while the other still stands takes its own.
@@ -548,11 +558,9 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
     let copied = g.sim.st.acct.copied_bytes();
     assert!(copied < 16_000_000, "a copy takes {copied} bytes of the books");
 
-    // the copies an order makes come and go, and the game's history is where it was
-    let seat = g.sim.st.families[0].seat;
-    let other = (0..g.sim.st.T_max).find(|&t| t != seat && g.sim.st.town_active[t]).expect("another town");
-    assert_eq!(g.give(save::Order::MoveSeat { town: other }), Ok(save::Done::Waits));
-    assert!(g.foreseen().is_some());
+    // an order that waits leaves the game's history where it was
+    let works = a_works(&g);
+    assert_eq!(g.give(works.clone()), Ok(save::Done::Waits));
     assert_eq!(room(&g.sim), before);
 
     // a copy that is kept: it shares the years put away, and has the same books
@@ -577,7 +585,7 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
             alone.turn();
         }
     }
-    alone.give(save::Order::MoveSeat { town: other }).unwrap();
+    alone.give(works).unwrap();
     alone.year().unwrap();
     same_whole(&g.sim, &alone.sim, "a game that was copied and one that was not");
 }
@@ -771,3 +779,4 @@ fn a_town_and_a_works_can_be_asked_for() {
     assert!(r.state.acct.hist.works_id.is_empty() && r.state.acct.hist.n == 3 && !r.state.acct.year(2).unwrap().goods.is_empty());
     assert!(accounts::works_books(&r.state, &r.content, 0).is_some_and(|w| w.years.is_empty()));
 }
+

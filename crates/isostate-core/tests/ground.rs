@@ -17,10 +17,10 @@
 //! numbers it prints are the outcome of night/g-ground-brush.
 #![allow(non_snake_case)]
 
-use isostate_core::edits::{self, Dated, Edit, Ground};
+use isostate_core::edits::{self, Edit, Ground};
 use isostate_core::econ;
 use isostate_core::params::Rules;
-use isostate_core::save::{self, Done, Game, Order, Save};
+use isostate_core::save::{self, Game, Order};
 
 fn by_hand(edit: Edit) -> Order {
     Order::ByHand { edit }
@@ -61,19 +61,6 @@ fn coal_row(g: &Game) -> usize {
 fn pits_on(g: &Game, cells: &[usize]) -> Vec<(usize, i32)> {
     let (st, r) = (&g.sim.st, coal_row(g));
     cells.iter().filter(|&&c| st.mine_opened[r * st.N + c] != 0).map(|&c| (c, st.mine_opened[r * st.N + c])).collect()
-}
-
-/// The coal a town's district holds.
-fn coal_in(g: &Game, t: usize) -> f64 {
-    let st = &g.sim.st;
-    (0..st.N).filter(|&c| st.catch[c] == t as i64).map(|c| st.world.coal[c]).sum()
-}
-
-/// Coal's price in town t, and in the town's wages, as December closed.
-fn coal_price(g: &Game, t: usize) -> (f64, f64) {
-    let st = &g.sim.st;
-    let coal = g.sim.content.gi("coal");
-    (st.price[(t, coal)], st.price[(t, coal)] / st.wage[t].max(1e-9))
 }
 
 #[test]

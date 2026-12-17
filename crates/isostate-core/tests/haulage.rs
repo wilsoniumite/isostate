@@ -10,9 +10,7 @@
 //! weights that add up), but for one thing: that island 7 has track by 1902.
 #![allow(non_snake_case)]
 
-use isostate_core::haulage::{self, HaulageParams};
 use isostate_core::transport::{self as tr, Graph, BY_GROUND, BY_TRAIN, NO_PRED, RAIL_COST};
-use isostate_core::*;
 
 /// A map of `W` by 3 squares, every step on the ground costing `ground` a
 /// square (a straight one; a diagonal sqrt 2 of it), with track along the
@@ -90,28 +88,4 @@ fn the_station_is_a_layer_of_its_own() {
     }
     let f = tr::dijkstra(&flat, &[(at(1, 1), 0.0)], None);
     assert!((f.dist[far] - RAIL_COST * (W - 3) as f64).abs() < 1e-12 && f.by.is_empty());
-}
-
-/// Island 7 under the game's rules with six families, to `end`, with the two switches as given.
-fn island(handling: bool, wear: bool, end: i64) -> Sim {
-    let rules = Rules::Game;
-    let mut P = rules.params();
-    isostate_core::params::small(&mut P);
-    P.seed = 7;
-    P.n_families = 6;
-    P.end_year = Some(end);
-    P.traffic.enabled = true;
-    P.haulage = HaulageParams { handling, wear, ..HaulageParams::default() };
-    let mut sim = sim::start(&P, rules.content());
-    while sim.year <= sim.end_year {
-        sim::run_year(&mut sim).expect("money is conserved every month");
-        if sim.year - 1 == 1900 {
-            break;
-        }
-    }
-    sim
-}
-
-fn st_wharf(s: &Sim) -> f64 {
-    haulage::station(&s.params)
 }

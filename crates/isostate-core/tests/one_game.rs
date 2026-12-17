@@ -191,7 +191,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
             assert!((needs - paid).abs() <= 1e-5 * paid.abs() + 1e-3, "column {i} needs {needs}, paid {paid}");
         }
         let written = game.save(124);
-        assert_eq!(written.format, 8);
+        assert_eq!(written.format, save::FORMAT);
         let mut earlier = written.clone();
         earlier.format = 6;
         assert!(earlier.params().is_err() && save::load(&earlier, |_| {}).is_err());
