@@ -1,0 +1,38 @@
+# Honest goods: from matter to the game, and everything raw from a place
+
+## Today
+
+The 300 goods came from three places: 30 from matter's own compile, 6 from a trial beside it, and 264 from an export made in one evening whose scripts were never in git. For the 264 the recipe is matter's: inputs, hours, heat. Weights, opening prices, plant, sizes, usefulness and know-how are formulas and guesses. A census of all 300 (17 December 2026) found:
+
+- 21 raw goods come from nothing. A copper ore works has no inputs and needs no ground.
+- Lead, tin, antimony and indium are made from coal and coke, because the fold lost their ore. Cotton, flax and hemp need no land.
+- 71 goods weigh more than what goes into them, and 234 of the 264 weigh exactly the same a load.
+- 176 of 391 ideas are known in 1750, a typewriter among them. The rest wait for a round number, such as 15,000 loads of iron times how deep in the tree they sit.
+- Plant costs next to nothing, so in 1800 a brickworks returned 120,511% a year.
+- 68 goods have one buyer and are steps inside a works: ore, broken ore, concentrate.
+- 32 factory machines are bought by households.
+
+## What a good is
+
+**A good is something that changes hands and can leave the yard.** Steps in between belong to the works that does them ([works.md](works.md)). That gives about 250 today, and the number follows from matter.
+
+## To build, in order
+
+1. **One command.** `cargo run -p isostate-matter -- compile` writes everything in `data/matter/`. The export's scripts are in the archive on Stella's machine (`matter-preview`); their work moves into the crate, and every choice made by hand goes into one file with its reason. A test fails when the files differ from what the command writes.
+2. **Names** from matter's own keys. Today they are row numbers (`m1698`) that move whenever matter changes, and the core names three of them.
+3. **The compile refuses what is false:** a good with no maker or no buyer; anything that weighs more than its inputs; a raw good with no ground under it; a return in the opening year outside a wide band. Real weights, plant bills and prices from matter, at the wage the game pays.
+4. **Ores from the planet.** Matter's `crust.rs` lays 64 kinds of deposit from the planet's own history, already measured against Earth, in under a second. Run it when the region is handed over. The core's two fields, coal and ore, become a list of kinds, each with its depth and richness for every node. Every ore is dug by a mine on its deposit. Kept regions are made once again.
+5. **Crops from the climate.** Each crop has the months, warmth and water it needs ([husbandry.md](husbandry.md)), and grows on land. Cotton in the hot south and wheat in the cool north is a reason to trade. Fish come from the sea and the rivers.
+6. **Who knows how.** Matter gives each idea its parents and the materials and heat it needs. What triggers a find is work done near it: the chance each year follows the years of work put into the steps that use the same materials and heat, counted the same way for every idea. One number for all ideas replaces 113 thresholds. What is known in 1750 is what matter's dates say was known.
+7. **Machines go to those who use them,** freight to the carters, and a household's liking for a good comes from what it does: calories, warmth, hours of light, kilometres.
+8. **Several goods from one run:** a herd gives milk, meat and hides; a coke oven gives coke, gas and tar; lead ore gives silver. `joint.rs` is built and tried, and is switched on here.
+
+Pieces 1 to 3 are one line of work. Piece 4 can be built beside them, and then 5. Piece 6 needs 2.
+
+## Done when
+
+A run of both starts has no steel without iron ore from a mine, no town making copper without copper in reach, no typewriter in 1800, and a page lists every number in the content that a person chose.
+
+Rulers to read, never to steer by: the order in which ideas come, the share of hands in farming, tonnes of coal and iron a head.
+
+Older pages it leans on: [matter.md](matter.md), [matter-compile.md](matter-compile.md), [matter-crust.md](matter-crust.md), [prospecting.md](prospecting.md), [core-interfaces.md](core-interfaces.md).
