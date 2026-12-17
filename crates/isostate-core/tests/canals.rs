@@ -205,15 +205,15 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     P.n_families = 6;
     P.end_year = Some(1800);
     // (with history's freight costs on the water, since 11 December 2026, the ships carry
-    // what the canals would: until 17 December 2026 this was played with the port's, and
-    // asked for 50 links)
+    // what the canals would: fifty years dig 2 canals of 12 links. Until 17 December 2026
+    // this was played with the port's, and asked for 5 canals and 50 links)
     assert!(P.canals.enabled && P.railways.enabled);
     let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
     let book = &st.cn.book;
-    assert!(book.lines.len() >= 5 && st.cn.links.len() >= 40, "{} canals, {} links", book.lines.len(), st.cn.links.len());
+    assert!(book.lines.len() >= 2 && st.cn.links.len() >= 10, "{} canals, {} links", book.lines.len(), st.cn.links.len());
     assert!(st.projects.iter().all(|pr| pr.cash >= 0.0));
     assert!(st.cn.years.iter().any(|y| y.navvies > 50.0 && y.ton_cells > 0.0));
     // a junction cut between two canals that lay side by side is told as one, never

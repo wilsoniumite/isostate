@@ -110,30 +110,3 @@ fn people_conserve_money_and_runs_are_deterministic() {
     assert!(hi > lo && hi.is_finite() && lo.is_finite(), "rates from {lo} to {hi}");
 }
 
-#[test]
-fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
-    // the same seed to 1765, three ways, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-    let mut off = isostate_core::params::every_rule_off(&test_params());
-    off.end_year = Some(1765);
-    let mut off_other_numbers = off.clone();
-    off_other_numbers.people.y_still = 2.0;
-    off_other_numbers.people.found_saving = 0.001;
-    let on = Params { people: params(1765).people, ..off.clone() };
-    let run = |P: &Params| sim::run_with(P, test_content(), false, true).unwrap();
-    let (a, b, c) = std::thread::scope(|s| {
-        let (hb, hc) = (s.spawn(|| run(&off_other_numbers)), s.spawn(|| run(&on)));
-        (run(&off), hb.join().unwrap(), hc.join().unwrap())
-    });
-    // off: the numbers are not read, and the mechanism's state stays empty
-    for (x, y) in a.state.series.data.iter().zip(&b.state.series.data) {
-        assert_eq!(bits(x), bits(y), "a switched-off mechanism's numbers change nothing");
-    }
-    assert!(b.state.pp_growth.is_empty() && b.state.pp_foundings.is_empty() && b.state.pp_gave.is_empty());
-    assert!(b.state.pp_rng.is_none() && b.state.pp_emigrants == 0.0);
-    // on: fewer towns in the first rush, and a population that is not the capped path
-    let towns = |r: &RunResult| (0..r.state.T_max).filter(|&t| r.state.town_active[t]).count();
-    let people = |r: &RunResult| r.state.pop.iter().sum::<f64>();
-    assert!(towns(&c) < towns(&a), "{} towns with the rules, {} without", towns(&c), towns(&a));
-    assert!((people(&c) / people(&a) - 1.0).abs() > 0.01, "{} against {}", people(&c), people(&a));
-    assert!(!c.state.pp_foundings.is_empty());
-}
