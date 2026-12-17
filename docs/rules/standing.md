@@ -206,7 +206,7 @@ version. It is printed, not counted. (Its `last_town_founded` is of runs to
 
 ## The twelve, area by area
 
-Since stage 5c2 of the globe ([globe.md](../designs/globe.md), "Stage 5c2")
+Since stage 5c2 of the globe ([globe.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/globe.md), "Stage 5c2")
 the gate's eight runs are pieces of a globe chosen to be unlike: rich ground
 and poor, coal and none, a long coast and an inland basin. The twelve were read
 on the mean: a fact was inside when the mean of the eight lay between the least

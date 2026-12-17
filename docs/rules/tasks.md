@@ -1313,7 +1313,7 @@ after 1900 in one area of eight. Processor time on over off: 1.02 settled,
 
 ### The pit's machines
 
-Read from sources in [pit-machines.md](../designs/pit-machines.md) and laid
+Read from sources in [pit-machines.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/pit-machines.md) and laid
 under `tasks.rungs` alone, so with it off nothing moves (the gate's sweep at
 1900 and the eight islands to 2050: every fact equal):
 
@@ -1392,7 +1392,7 @@ putters' minding and the deputies' watch over a face of hand-getters went too.
 The tasks rule as it stands cannot see that, since each class keeps its share
 of an hour whatever the other classes' machines hold, and so a pit can never
 come below its tending and judging however good its face machines get
-([pit-machines.md](../designs/pit-machines.md), "The ceiling-to-hands
+([pit-machines.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/pit-machines.md), "The ceiling-to-hands
 check"). The switch is `tasks.whole`, **off** by default and under the game's
 rules, read each month (it may be turned on in a game under way). Built on 15
 December 2026 as form A of that page's "Letting a whole task go to machines".
@@ -1431,7 +1431,7 @@ and judging's 3,746, which would make the face's machines a hundred times dearer
 than the work they do; the tasks that served hand-getting were not the hardest of
 their class.
 
-**The collieries' `theta`**, read in [pit-machines.md](../designs/pit-machines.md),
+**The collieries' `theta`**, read in [pit-machines.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/pit-machines.md),
 "The pit after 1950, read": tend 0.81, judge 0.51, clerk 0, presence 0, the share
 of each class's hands a unit of coal that went from 1950 to 1973 over haul's own.
 They are upper bounds, since the pits' growth and the closures are in them too;

@@ -228,7 +228,7 @@ trade to the experiment.
 | Sickle | 12 → 14 | 14 → 9 | — | — |
 | Horse reaper | 11 → 16 | 21 → 10 | — | — |
 
-The [two harvest trials](../worlds/matter.md) end in 1900.
+The [two harvest trials](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md) end in 1900.
 On landfall 17 with the reaper the count fell from ten to three.
 The other four years saved across the eight landfalls came on
 3 and 39. Yet settled 11 alone went from two to six. After

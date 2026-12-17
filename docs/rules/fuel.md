@@ -94,7 +94,7 @@ are the denominator in the check. It reported a relative error of
 ## Both starts through 2050, 16 December 2026
 
 Eight areas of each start, with six families. The compiled world is
-the [thirty-good trial](../worlds/matter.md#what-a-shop-opens-with-16-december-2026).
+the [thirty-good trial](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#what-a-shop-opens-with-16-december-2026).
 No island filled its table of works. Each column gives the result
 with the switch off, then on.
 

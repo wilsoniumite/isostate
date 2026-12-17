@@ -357,7 +357,7 @@ from 2,706,655 in 2000 to 433,157 in 2050. In 25 of the
 
 ### Landfall 39 with seven extra trades
 
-With the usual building rule and the [36 goods](../worlds/matter.md#the-first-smith-in-a-world-with-36-goods),
+With the usual building rule and the [36 goods](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#the-first-smith-in-a-world-with-36-goods),
 fifteen starts reached 2050. The remaining one lost the
 money check in December 1980. There is no rent for rooms
 in this trial. The lease of land for a works is enough.

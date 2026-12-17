@@ -7,7 +7,7 @@ and beneath it `people.school_cut`, on. Code: `src/ages/births.rs`, called from
 core (people kept by town and age), the game's since S6 the same day, and since
 the evening of that day comparing the young's living with the living they grew
 up in: the rule the study of what births compare a wage to chose
-([docs/designs/births-compare.md](../designs/births-compare.md)).
+([docs/designs/births-compare.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/births-compare.md)).
 
 ## What it is for
 
@@ -134,7 +134,7 @@ series `ages_children` and the facts `ages_children_Y` at 1800, 1850, 1900,
 
 **What it does not explain.** The record gives these to other causes, which the
 game does not hold yet (each source is listed in full on the study page,
-[births-compare.md](../designs/births-compare.md), "Sources"):
+[births-compare.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/births-compare.md), "Sources"):
 
 - **the rise to 1816**: mostly a shift of marriage at the same wage (Crafts and
   Mills 2020), with wage work for life, which let the young marry without
@@ -175,7 +175,7 @@ band.
 | `R0` | 4.15, computed | the stationary people of the hazards at a bare living: Coale and Demeny's West at life 32, England about 1681, a people that stood still (Wrigley, "Population growth: England, 1680-1820", *ReFRESH* 1, 1985); not written in ([played.md](played.md), "The bare living") |
 | `births::RISE` | 0.40 | England's gross reproduction rate rose from a little over 2.0 to almost 3.0 from 1681 to the 1810s, nearly all of it marriage: 0.9 x 0.44 (Wrigley 1985). The words allow 0.40 to 0.45; 0.40 is the low end. The source measures a shift of marriage over 130 years, much of it not an answer to the wage (Crafts and Mills 2020); here it is the slope where the young live as they grew up, and the ceiling. A check, not a source: the short-run answers of English births to the wage are 0.12 (Lee and Anderson 2002), 0.21 to 0.32 (Møller and Sharp 2014), 0.23 to 0.51 (Kelly and Ó Gráda 2012), and 0.44 across parishes (Boyer 1989) |
 | `raised` | the town's `ybar` when the cohort turned fifteen | after Easterlin's yardstick, the parents' income when the young were in their teens (R. A. Easterlin, *Birth and Fortune*, 1987, as quoted in D. J. Macunovich 2011). `ybar` reads mostly the childhood years, not the teens (above): its ten (`SCHOOL_YEARS_BACK`) and fifteen (`SCHOOLED_AT`) are schooling's, borrowed, with no source of their own. It adds no number to the game |
-| `y` | baskets a head, after rent and the rate on pay | the game's, which births have always read; a judgement named before any island ([births-compare.md](../designs/births-compare.md), `relative`) |
+| `y` | baskets a head, after rent and the rate on pay | the game's, which births have always read; a judgement named before any island ([births-compare.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/births-compare.md), `relative`) |
 | `births::TFR_LOW` | 1.7 | the middle of the rich countries' children a woman from 1975 to 2020, 1.5 to 1.9 (OECD; the World Bank's high-income group; from memory). A period rate: the year's births to women of each age, summed over the ages, which falls below what women end with while they have their children later |
 | `births::RAMP` | 3 to 9 years | children a woman against women's mean years of school across countries about 2010 (the UN's births, Barro and Lee's schooling; from memory): below about 3 years nearly every country has 5.5 to 7.5; from 3 to 9 they fall steeply; above about 9 every country has 1.3 to 2.0 |
 | `frontier.births` | 0.4 | about seven children a woman in the colonies against about five in an old country (Franklin 1751; Yasuba 1962; Easterlin 1976; [frontier.md](frontier.md); from memory) |
