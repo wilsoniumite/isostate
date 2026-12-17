@@ -51,19 +51,6 @@ pub struct TreeParams {
     /// from here). An entry in it that says no stage is of stage 1. Empty is
     /// the one built in.
     pub file: String,
-    /// Open 1750 with the new goods' trades in place (the methods the overlay
-    /// marks `seed = true`), as the port opens with its smiths and weavers.
-    /// Without it they are founded during the warm-up decade, a works a year.
-    pub seed_trades: bool,
-    /// Plant waits: where a market is short, households and the works at work
-    /// are served first and the orders for new plant and for the materials of
-    /// railways and canals share what is left (`econ::step_month`). Under the
-    /// port everyone is cut alike, which is harmless while nothing that plant
-    /// is built of is also a works' daily input; with the tree bricks, sawn
-    /// timber, lime and glass are both, and each spring's orders for plant
-    /// stopped the builders. It acts only with a stage laid: at stage 0 a run
-    /// is the run without the tree.
-    pub plant_waits: bool,
     /// With a stage laid, the stone the canals' first survey waits for
     /// (`canals.discover_stone`) is this share of its number. That number was
     /// set on an island that heaps raw stone into walls; with builders the
@@ -105,25 +92,25 @@ pub struct TreeParams {
     pub causes: bool,
 }
 
-/// The tree's stage, its file, its seeded trades, what it leaves out, its
+/// The tree's stage, its file, what it leaves out, its
 /// world and whether ideas come by their causes are laid over the content as
 /// the run begins (`tree::content`), and are fixed then; its other numbers act
 /// month by month and may be set.
 impl crate::params::Rule for TreeParams {
-    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["stage", "file", "seed_trades", "leave_out", "world", "causes"]);
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["stage", "file", "leave_out", "world", "causes"]);
 }
 
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
-        TreeParams { stage: 0, file: String::new(), seed_trades: true, plant_waits: false, canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false }
+        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false }
     }
 }
 
 impl TreeParams {
     /// The game's tree: the highest stage that works.
     pub fn game() -> TreeParams {
-        TreeParams { stage: GAME_STAGE, plant_waits: true, canal_stone: 0.35, ..TreeParams::default() }
+        TreeParams { stage: GAME_STAGE, canal_stone: 0.35, ..TreeParams::default() }
     }
 }
 
@@ -1116,13 +1103,16 @@ pub fn canal_clock(C: &Content, P: &Params, good: &str) -> f64 {
     if C.stage > 0 && good == "stone" { P.tree.canal_stone } else { 1.0 }
 }
 
-/// The 1750 trades of the goods the port does not have. `need` is what each
+/// The 1750 trades of the goods the port does not have: 1750 opens with the
+/// new goods' trades in place (the methods the overlay marks `seed = true`),
+/// as the port opens with its smiths and weavers (a switch,
+/// `tree.seed_trades`, until 17 December 2026). `need` is what each
 /// town's households want of every good a month (and, for the port's goods,
 /// what its own plan adds); this adds what the seeded works will themselves
 /// buy of the new goods, and returns the goods to found works for, in the
 /// order they are to be founded (a good before the goods it is made of).
-pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
-    if C.stage == 0 || !P.tree.seed_trades {
+pub fn seed_plan(C: &Content, need: &mut Mat) -> Vec<usize> {
+    if C.stage == 0 {
         return Vec::new();
     }
     let mut plan: Vec<usize> = Vec::new();

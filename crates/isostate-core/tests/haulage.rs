@@ -1,7 +1,7 @@
 //! Haulage (docs/rules/haulage.md): from 1901 the railway a
 //! layer of its own in the cost graph, a load paying the wharf's charge to be
-//! put on a train and again to be taken off (`haulage.handling`); and a road
-//! worn by its own traffic, not the railway's (`haulage.wear`).
+//! put on a train and again to be taken off; and a road worn by its own
+//! traffic, not the railway's.
 //!
 //! The searches are checked on a made-up map. The island run is played on
 //! island 7 to 1906 under the game's rules with six families, with the two

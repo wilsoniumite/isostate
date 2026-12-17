@@ -83,9 +83,6 @@ pub struct StateParams {
     pub pension_age: f64,
     /// The pension as a share of the wage, by hand; below nothing, the book's.
     pub pension_share: f64,
-    /// The university (docs/rules/state.md, "The university"): a programme of
-    /// the treasury with a place, founded in the island's seat.
-    pub university: bool,
     /// The share of each cohort the university takes, by hand; below nothing,
     /// the book's (history's, `university::book::SHARE`).
     pub university_share: f64,
@@ -119,7 +116,6 @@ impl Default for StateParams {
             school_years: -1.0,
             pension_age: -1.0,
             pension_share: -1.0,
-            university: false,
             university_share: -1.0,
             university_years: 3.0,
             university_hands: 0.15,
@@ -132,7 +128,7 @@ impl Default for StateParams {
 impl StateParams {
     /// The game's purse, on the default book.
     pub fn game() -> StateParams {
-        StateParams { enabled: true, university: true, ..StateParams::default() }
+        StateParams { enabled: true, ..StateParams::default() }
     }
 }
 
@@ -504,10 +500,8 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     reg.add("state_months_held", "The treasury, in months of its spending", "state", "months", n_months);
     reg.add("state_teachers", "Teachers", "state", "hands", n_months);
     reg.add("state_pensioners", "Pensioners", "state", "people", n_months);
-    if P.state.university {
-        reg.add("state_university_share", "The university over income", "state", "share", n_months);
-        reg.add("state_students", "Students at the university", "state", "people", n_months);
-    }
+    reg.add("state_university_share", "The university over income", "state", "share", n_months);
+    reg.add("state_students", "Students at the university", "state", "people", n_months);
 }
 
 /// The month's figures (`observer::record_month`), with `gdp` the month's output.
@@ -526,10 +520,8 @@ pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize, gdp: f64) 
     s.set("state_months_held", t, if spend > 0.0 { p.treasury / spend } else { 0.0 });
     s.set("state_teachers", t, m.teachers);
     s.set("state_pensioners", t, m.pensioners);
-    if P.state.university {
-        s.set("state_university_share", t, share(m.university + p.uni.month_rooms));
-        s.set("state_students", t, p.uni.students.iter().sum());
-    }
+    s.set("state_university_share", t, share(m.university + p.uni.month_rooms));
+    s.set("state_students", t, p.uni.students.iter().sum());
 }
 
 /// The island's people's share in towns, its share over 64 and its baskets a
@@ -736,7 +728,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // the year put away, its foundings, the year's students moved, next year's staff
     crate::university::choose_seat(st, year);
     // highways (docs/rules/highways.md): what the works in hand will want next year
-    let works_next = crate::highways::spend_next(st, P);
+    let works_next = crate::highways::spend_next(st);
     let mut uni_news = Vec::new();
     let uc = crate::university::close_year(st, C, P, year, &mut uni_news);
     let p = &mut st.purse;

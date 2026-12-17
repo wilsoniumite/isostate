@@ -24,7 +24,6 @@ fn an_order_cannot_replace_the_rules_of_the_game() {
         let before = game.sim.params.clone();
         for (name, value) in [("immigration.enabled", false),
             ("market_news.enabled", false),
-            ("ports.enabled", false),
             ("tree.causes", false), ("tasks.rungs", false)] {
             assert!(game.give(throw(name, value)).is_err(), "{name}");
         }

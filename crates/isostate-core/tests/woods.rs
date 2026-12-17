@@ -14,9 +14,9 @@ use isostate_core::*;
 fn the_rule_is_on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
     let off = WoodsParams::default();
-    assert!(!off.enabled && !off.record && off.regrow == 3.0);
+    assert!(!off.enabled && off.regrow == 3.0);
     let on = test_params().woods;
-    assert!(on.enabled && on.record && on.regrow == 3.0);
+    assert!(on.enabled && on.regrow == 3.0);
     // off, params.json does not name it
     let mut plain = test_params();
     plain.woods = off.clone();

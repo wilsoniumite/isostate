@@ -16,7 +16,7 @@
 //! more on its own after `firms::update_productivity` makes it, since a review
 //! by month would make it twelve times a year), the cost graph and paths
 //! (`land::update_transport`, every call of the year, the founding of towns'
-//! trials among them), and the railways' planning (`rail::plan`). Two
+//! trials among them), and the railways' planning (`railways::plan`). Two
 //! broader parts are timed for scale: the yearly step (`sim::yearly`) within
 //! the year's end, and the land's use (`land::update_land_use` and
 //! `land::delta_fields`) within the yearly step.
@@ -60,7 +60,7 @@ pub enum Step {
     SameCounts,
     /// `land::update_transport`, every call.
     Transport,
-    /// `rail::plan`.
+    /// `railways::plan`.
     RailPlan,
     /// Needs with an end (`wants::choose`), inside the months: the households'
     /// and the landlords' choice where an end acts.
@@ -144,7 +144,7 @@ const NAMES: [&str; N] = [
     "update_productivity",
     "same_counts",
     "update_transport",
-    "rail::plan",
+    "railways::plan",
     "wants",
     "end: books",
     "end: tasks",

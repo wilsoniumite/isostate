@@ -203,9 +203,7 @@ pub struct Params {
     pub rail_stone_per_cell: f64,
     pub rail_hurdle: f64,
     pub rail_induced: f64,
-    pub rail_max_projects: usize,
     pub rail_know: f64,
-    pub spur_min_flow: f64,
     // detectors
     pub crossing_lo: f64,
     pub crossing_hi: f64,
@@ -861,9 +859,7 @@ pub fn default_params() -> Params {
         rail_stone_per_cell: 30.0,
         rail_hurdle: 0.06,
         rail_induced: 2.5,
-        rail_max_projects: 6,
         rail_know: 0.25,
-        spur_min_flow: 20000.0,
         // detectors
         crossing_lo: 0.45,
         crossing_hi: 0.55,
@@ -929,7 +925,7 @@ pub fn default_params() -> Params {
         carriage: crate::carriage::CarriageParams::default(),
         ways: crate::rail_course::WaysParams::game(),
         // A landing can grow into a port on either start.
-        ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
+        ports: crate::ports::PortParams::game(),
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
         // The merchants below make the shipping decisions.
@@ -1101,7 +1097,10 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// And `owners`, whose one switch `owners.enabled` was on (off, the port's works no family held paid all to the households).
 /// And the mines' own switch `mines.enabled` (off, the port's pits bidding for surface like farms) with `mines.glut` and `mines.royalty_activity`, always on.
 /// And the tasks' own switch `tasks.enabled` (off, the port's hands without machines for tasks) with seven lesser switches always on: `tasks.land`, `tasks.computing`, `tasks.models`, `tasks.office_machines`, `tasks.lorry`, `tasks.own_run` and `tasks.whole` (a use of the tasks' file stands behind no switch since).
-/// A name with a dot is a setting inside a rule's table.
+/// Also that day the switches of the ways, the land, the woods, the ports and
+/// the state that were on in every game (the port's rail planner with
+/// `railways.enabled`, and its two numbers `rail_max_projects` and
+/// `spur_min_flow`). A name with a dot is a setting inside a rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
@@ -1115,6 +1114,7 @@ pub const FORGOTTEN: &[&str] = &[
     "owners",
     "mines.enabled", "mines.glut", "mines.royalty_activity",
     "tasks.enabled", "tasks.land", "tasks.computing", "tasks.models", "tasks.office_machines", "tasks.lorry", "tasks.own_run", "tasks.whole",
+    "railways.enabled", "railways.order_book", "rail_max_projects", "spur_min_flow", "canals.navvies", "crossings.standing", "lorry.roads", "lorry.keep", "lorry.till", "haulage.handling", "haulage.wear", "highways.trunk", "highways.bypass", "courses.nodes_sea", "courses.made_stays", "ways.rail_radius", "ways.rail_round_water", "tree.seed_trades", "tree.plant_waits", "land.metres", "woods.record", "ports.enabled", "state.university",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

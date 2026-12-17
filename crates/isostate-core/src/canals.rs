@@ -74,8 +74,6 @@ pub struct CanalParams {
     pub lock_cells: f64,
     /// Wages paid on every shilling of materials: a canal is mostly digging.
     pub wages: f64,
-    /// The navvies are hands taken from the town that supplies the works.
-    pub navvies: bool,
     /// Months a canal takes if the market fills every order.
     pub build_months: f64,
     /// The yearly return on cost a canal must promise, on the carting it saves
@@ -116,7 +114,6 @@ impl Default for CanalParams {
             clay: 200.0,
             lock_cells: 80.0,
             wages: 2.0,
-            navvies: true,
             build_months: 36.0,
             hurdle: 0.1,
             discover_coal: 3.0e6,
@@ -510,7 +507,7 @@ pub fn progress(st: &mut State, C: &Content, P: &Params, year_float: f64, events
 /// fall by half. The navvies move `NAVVY_ADJUST` of the way to what the bill
 /// pays for; over the life of a canal that comes to the same hands.
 pub fn take_navvies(st: &mut State, P: &Params, supply: &mut [f64]) {
-    if !P.canals.enabled || !P.canals.navvies {
+    if !P.canals.enabled {
         return;
     }
     if !st.projects.iter().any(|pr| pr.way == ways::CANAL) && st.cn.navvies.iter().all(|&n| n <= 0.0) {

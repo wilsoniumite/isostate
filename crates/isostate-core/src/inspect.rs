@@ -310,9 +310,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
         g.row(format!("the University of {}", st.town_name[t]), said);
     }
     // ports (docs/rules/ports.md): the town's best berth and its year, and one being built
-    if crate::ports::active(P) {
-        g.row("its berth", crate::ports::town_berth(st, t));
-    }
+    g.row("its berth", crate::ports::town_berth(st, t));
     groups.push(g);
 
     groups.extend(short_meal(&st.engel.meals.month, t, C.start_year, sim.t));
@@ -577,7 +575,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     // woods (docs/rules/woods.md): how thick its woods stand against what the
     // ground could carry, and whether its market's foresters manage them
     let pot = st.world.forest_pot[c];
-    if P.woods.record && pot > 0.0 {
+    if pot > 0.0 {
         let managed = match crate::woods::known_at(st, C, P, c) {
             Some(k) if k >= 0.005 => format!(", managed by {} of its foresters", pct(k)),
             _ => String::new(),

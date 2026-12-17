@@ -107,7 +107,7 @@ pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
     // haulage (docs/rules/haulage.md): from 1901 the railway a layer of its own, with a station's charge
     let mut graph = crate::haulage::build_graph(st, _P, &port, &mult);
     // ports (docs/rules/ports.md): each shore edge costs its berth's charge of the year
-    crate::ports::charges(st, _P, &mut graph);
+    crate::ports::charges(st, &mut graph);
     // canals (docs/rules/canals.md): the canals open so far, as a layer of water over the cells
     crate::canals::float(st, _P, &mut graph);
     // crossings (docs/rules/crossings.md): a way over water with no bridge costs a ford or a ferry

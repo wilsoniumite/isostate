@@ -3,10 +3,11 @@
 //! (`docs/rules/highways.md`).
 //!
 //! After 1900 the builder of main roads is the state (docs/designs/ways.md, part
-//! 4), and the state counts everybody's time. Two rules, each behind a switch
-//! of its own and each acting only after 1900:
+//! 4), and the state counts everybody's time. Two rules, each acting only
+//! after 1900 (each was a switch until 17 December 2026, on in every game:
+//! `highways.trunk` and `highways.bypass`):
 //!
-//! - **Trunk roads** (`highways.trunk`, from `TRUNK_FROM`). Each year the state
+//! - **Trunk roads** (from `TRUNK_FROM`). Each year the state
 //!   looks at the cheapest way over the ground between every two large towns
 //!   (`LARGE` of all townsfolk or more, the `LARGE_MOST` largest), and prices
 //!   bettering the part of it not yet a trunk road: each of its links at the
@@ -25,7 +26,7 @@
 //!   budget for works goes. A trunk road is bettered on the old road's
 //!   squares, on courses of its own between their places, and no trunk road
 //!   fords a river.
-//! - **Bypasses** (`highways.bypass`). For each town a
+//! - **Bypasses**. For each town a
 //!   finished trunk road passes through, the state prices two cures for the
 //!   town's stretch of it, the high street the trunk road was not bettered
 //!   through: a way round over the cheapest squares outside every town's
@@ -49,12 +50,9 @@
 //! reckons next year's bill for the works in hand with its programmes, so the
 //! rate on pay rises to pay for them (`purse::close_year`).
 //!
-//! Watched whatever the switches, while the traffic record is kept: the
-//! through traffic of each square and each town (what passes a town's ground
-//! by road on its way between two other towns), and the treasury's year.
-//!
-//! Off, nothing here acts: the cost graph, the roads and the purse are as they
-//! were.
+//! Watched: the through traffic of each square and each town (what passes a
+//! town's ground by road on its way between two other towns), and the
+//! treasury's year.
 
 use serde::{Deserialize, Serialize};
 
@@ -66,13 +64,9 @@ use crate::transport as tr;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HighwayParams {
-    /// From `trunk_from` the treasury betters the ways between the large towns
-    /// into trunk roads, where the traffic pays for them.
-    pub trunk: bool,
-    /// The treasury bypasses a town a trunk road passes through, or widens
-    /// its high street, where what it saves pays.
-    pub bypass: bool,
-    /// The first year at whose end a trunk road may be put in hand (not read
+    /// The first year at whose end a trunk road may be put in hand: from it
+    /// the treasury betters the ways between the large towns into trunk
+    /// roads, where the traffic pays for them (not read
     /// under `lorry.from_motor`, when it is the motor vehicle's find).
     pub trunk_from: i64,
 }
@@ -80,16 +74,16 @@ pub struct HighwayParams {
 impl crate::params::Rule for HighwayParams {}
 
 impl Default for HighwayParams {
-    /// Off: what the port runs with.
+    /// The game's.
     fn default() -> HighwayParams {
-        HighwayParams { trunk: false, bypass: false, trunk_from: TRUNK_FROM }
+        HighwayParams { trunk_from: TRUNK_FROM }
     }
 }
 
 impl HighwayParams {
-    /// The game's: both on.
+    /// The game's.
     pub fn game() -> HighwayParams {
-        HighwayParams { trunk: true, bypass: true, ..HighwayParams::default() }
+        HighwayParams::default()
     }
 }
 
@@ -229,16 +223,6 @@ pub struct HighwayState {
     pub years: Vec<HwYear>,
 }
 
-/// Whether either rule acts.
-pub fn on(P: &Params) -> bool {
-    P.highways.trunk || P.highways.bypass
-}
-
-/// Whether the through traffic and the treasury's year are watched.
-fn watching(P: &Params) -> bool {
-    on(P) || P.traffic.enabled
-}
-
 fn ensure(st: &mut State) {
     let N = st.N;
     let h = &mut st.hw;
@@ -370,8 +354,8 @@ fn way_money(st: &mut State, P: &Params, cells: &[usize], new: &[usize], or: usi
 /// The year's cost graph (`haulage::build_graph`, before the canals, the tolls
 /// and the fords are laid on it): a trunk road's squares cost `trunk_mult`, on
 /// the ground's edges (not by train or boat).
-pub fn graph(st: &State, P: &Params, g: &mut tr::Graph, mult: &[f64; 4]) {
-    if !on(P) || st.hw.trunk.len() != st.N || !st.hw.trunk.iter().any(|&y| y != NOT) {
+pub fn graph(st: &State, g: &mut tr::Graph, mult: &[f64; 4]) {
+    if st.hw.trunk.len() != st.N || !st.hw.trunk.iter().any(|&y| y != NOT) {
         return;
     }
     let (N, H, W) = (st.N, st.world.H, st.world.W);
@@ -409,11 +393,9 @@ pub fn graph(st: &State, P: &Params, g: &mut tr::Graph, mult: &[f64; 4]) {
 }
 
 /// The year's weight by road over each square, as `sim::update_roads` wore the roads with it.
-pub fn note_wear(st: &mut State, P: &Params, wear: &[f64]) {
-    if on(P) {
-        st.hw.wear.clear();
-        st.hw.wear.extend_from_slice(wear);
-    }
+pub fn note_wear(st: &mut State, wear: &[f64]) {
+    st.hw.wear.clear();
+    st.hw.wear.extend_from_slice(wear);
 }
 
 /// The ground alone of this year's cost graph: no trains, no boats; an edge of
@@ -606,7 +588,7 @@ fn put_in_hand(st: &mut State, C: &Content, P: &Params, serves: u8, cells: &[usi
 /// watched, the year put away, and the trunk roads and bypasses that pay put
 /// in hand.
 pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
-    if !watching(P) || warm {
+    if warm {
         return;
     }
     ensure(st);
@@ -627,7 +609,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     st.hw.now = HwYear { year: year + 1, ..HwYear::default() };
     st.hw.thru = thru;
     st.hw.town_thru = town;
-    if !on(P) || st.hw.wear.len() != st.N || !P.state.enabled {
+    if st.hw.wear.len() != st.N || !P.state.enabled {
         return;
     }
     let budget = WORKS_SHARE * st.purse.base_last;
@@ -642,14 +624,12 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     } else {
         year >= P.highways.trunk_from
     };
-    if P.highways.trunk && trunk_due {
+    if trunk_due {
         plan_trunk(st, C, P, year, budget, &mut room, &mut started);
     }
     // bypasses: no year of their own (it never bound: docs/rules/years.md); a
     // bypass is only for a town a trunk road passes through
-    if P.highways.bypass {
-        plan_bypass(st, C, P, year, budget, &mut room, &mut started);
-    }
+    plan_bypass(st, C, P, year, budget, &mut room, &mut started);
     fund(st, C);
 }
 
@@ -915,7 +895,7 @@ fn fund(st: &mut State, C: &Content) {
 /// The month's end for the state's ways (after `econ::step_month`): what the
 /// works spent, the treasury's next payment, and finished works open.
 pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &mut Vec<Event>) {
-    if !on(P) || st.hw.works.is_empty() {
+    if st.hw.works.is_empty() {
         return;
     }
     for pr in st.projects.iter().filter(|pr| is_state(pr)) {
@@ -1003,10 +983,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &
 /// What the works in hand will want of the treasury next year, at December's
 /// prices: the rest of each one's bill, no more than twelve months of it
 /// (`purse::close_year` adds it to next year's spending).
-pub fn spend_next(st: &State, P: &Params) -> f64 {
-    if !on(P) {
-        return 0.0;
-    }
+pub fn spend_next(st: &State) -> f64 {
     st.projects
         .iter()
         .filter(|pr| is_state(pr))
@@ -1039,8 +1016,8 @@ pub fn mark(st: &State, trans: &mut [u8]) {
 }
 
 /// The trunk roads and bypasses as they stand, for the run's header.
-pub fn header(st: &State, P: &Params) -> Option<serde_json::Value> {
-    if !on(P) || st.hw.routes.is_empty() && st.hw.bypasses.is_empty() {
+pub fn header(st: &State) -> Option<serde_json::Value> {
+    if st.hw.routes.is_empty() && st.hw.bypasses.is_empty() {
         return None;
     }
     Some(serde_json::json!({ "routes": st.hw.routes, "bypasses": st.hw.bypasses }))

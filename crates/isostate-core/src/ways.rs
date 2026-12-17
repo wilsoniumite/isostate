@@ -1282,20 +1282,14 @@ mod tests {
         path
     }
 
-    /// metres (docs/rules/land.md, "What a way reads of the height"): off, a
-    /// way reads `World::h`; with `land.metres` it reads a cell that `h` stops
-    /// at 1 by its metres, and every other cell by `h` to the bit, so that two
+    /// metres (docs/rules/land.md, "What a way reads of the height"): a way
+    /// reads a cell that `h` stops at 1 by its metres, and every other cell by
+    /// `h` to the bit, so that two
     /// cells at 3,000 and 2,400 m are 0.4 of a unit of height apart to the
     /// railway's route and the port's rail graph alike.
     #[test]
     fn a_way_reads_the_height_past_h_ref_in_metres() {
-        // played with the rule off, then on, by name: on in the game's rules since 10 December 2026
-        let (mut P, C) = (default_params(), default_content());
-        P.land.metres = false;
-        let (st, _) = init_state(&P, &C);
-        assert!(st.world.landform.as_ref().is_some_and(|lf| lf.metres.is_empty()));
-        assert!(matches!(crate::landcells::way_heights(&st.world), std::borrow::Cow::Borrowed(_)));
-        P.land.metres = true;
+        let (P, C) = (default_params(), default_content());
         let (st, _) = init_state(&P, &C);
         let (w, lf) = (&st.world, st.world.landform.as_ref().unwrap());
         let h = crate::landcells::way_heights(w);

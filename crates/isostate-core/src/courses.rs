@@ -12,9 +12,10 @@
 //!   first years, in every year so far), goes back to grass after
 //!   `WORN_WINDOW` years in which it never did, and a trunk road's or a
 //!   bypass's link stands while `road_segments`' rule joins it. A link once
-//!   drawn stays drawn, as a quiet road, while its road stays made
-//!   (`CourseParams::made_stays`): the railway takes the carting, not the
-//!   road. The weight is
+//!   drawn stays drawn, as a quiet road, while its road stays made (both
+//!   its cells level 2 or 3), until the economy unmakes it: the railway takes
+//!   the carting, not the road. Only what is drawn moves: the courses are
+//!   found, and the squares worn, by the carts' rule alone. The weight is
 //!   read as the record's byte keeps it (`traffic::goods_byte`), so that the
 //!   two agree to the link.
 //! - **A cell's place.** The ways through a cell pass at one place, chosen the
@@ -60,23 +61,6 @@ pub struct CourseParams {
     /// The simulation keeps which ways the carts wore, each cell's place and
     /// each way's course, and the squares face them.
     pub enabled: bool,
-    /// The squares a way is found over take the sea from the land's nodes: a
-    /// square is standing water where the node nearest it is under the sea,
-    /// which is where the picture draws the shore (halfway from a node of the
-    /// sea to one of the land), as a lake's squares always were. Off, a
-    /// square is the sea's only where the smooth surface through the nodes
-    /// is under it, which beside a steep coast is a strip far narrower than
-    /// the sea drawn, and a way is laid across a bay as over low ground
-    /// (docs/rules/courses.md, "The sea's squares"). Read on a piece of a
-    /// globe only: the island maker's land is frozen.
-    pub nodes_sea: bool,
-    /// A made road stays drawn: a link once drawn is drawn, as a quiet road,
-    /// while both its cells stay made road (level 2 or 3), though the carts
-    /// no longer wear it, until the economy unmakes it. Off, it goes back to
-    /// grass after the years of wear it lost (`WORN_WINDOW`). Only what is
-    /// drawn moves: the courses are found, and the squares worn, by the
-    /// carts' rule alone (docs/rules/courses.md, "A made road stays drawn").
-    pub made_stays: bool,
 }
 
 impl crate::params::Rule for CourseParams {}
@@ -84,14 +68,14 @@ impl crate::params::Rule for CourseParams {}
 impl Default for CourseParams {
     /// Off: what the port runs with.
     fn default() -> CourseParams {
-        CourseParams { enabled: false, nodes_sea: false, made_stays: false }
+        CourseParams { enabled: false }
     }
 }
 
 impl CourseParams {
     /// The game's courses.
     pub fn game() -> CourseParams {
-        CourseParams { enabled: true, nodes_sea: true, made_stays: true }
+        CourseParams { enabled: true }
     }
 }
 
@@ -257,8 +241,8 @@ pub struct CourseBook {
     heavy: Vec<u32>,
     /// By link: worn now.
     pub worn: Vec<bool>,
-    /// By link: drawn this year (worn, or a state's road `road_segments` joins; with
-    /// `CourseParams::made_stays`, or drawn last year and still made road).
+    /// By link: drawn this year (worn, or a state's road `road_segments` joins,
+    /// or drawn last year and still made road).
     pub drawn: Vec<bool>,
     /// By link: the year it was first drawn, 0 never.
     pub first: Vec<i16>,
@@ -274,8 +258,10 @@ pub struct CourseBook {
     pub near: Vec<Vec<[f32; 4]>>,
     /// By cell: the ground, read the first time a way needs it.
     patches: Vec<Option<Box<Patch>>>,
-    /// The squares take the sea from the land's nodes (`CourseParams::nodes_sea`,
-    /// on a piece of a globe): set as the book is started, before any ground is read.
+    /// The squares take the sea from the land's nodes (on a piece of a globe: a
+    /// square is standing water where the node nearest it is under the sea, which
+    /// is where the picture draws the shore; the island maker's land is frozen):
+    /// set as the book is started, before any ground is read.
     pub(crate) nodes_sea: bool,
     /// By cell: the river lengths within reach of it, with their half widths, in cells.
     rivers: Vec<Vec<[f32; 5]>>,
@@ -408,7 +394,7 @@ fn start_book(st: &mut State, P: &Params) {
         placed: vec![0; N],
         near: vec![Vec::new(); N],
         patches: vec![None; N],
-        nodes_sea: P.courses.nodes_sea && P.land.globe.enabled,
+        nodes_sea: P.land.globe.enabled,
         rivers,
         told_drawn: vec![false; N * 4],
         ..CourseBook::default()
@@ -483,7 +469,7 @@ fn patch(st: &State, rivers: &[[f32; 5]], c: usize) -> Patch {
         let (x, y) = (cx + ((k % FINE) as f32 + 0.5) / FINE as f32, cy + ((k / FINE) as f32 + 0.5) / FINE as f32);
         let m = crossings::metres_at(&l, x, y);
         let n = crossings::node_at(&l, x, y);
-        // (the sea's squares by the nodes, `CourseParams::nodes_sea`: the node nearest is under the sea)
+        // (the sea's squares by the nodes: the node nearest is under the sea)
         let sea = st.wc.nodes_sea && lf.height[n] <= 0.0;
         p.ground[k] = if m <= 0.0 || sea || l.lake(n) > 0 {
             WATER_SQ
@@ -905,11 +891,11 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
                 let on = |v: &[i32], x: usize| v.get(x).is_some_and(|&t| t != crate::highways::NOT);
                 (on(&st.hw.trunk, c) && on(&st.hw.trunk, m)) || (on(&st.hw.bypass, c) && on(&st.hw.bypass, m))
             };
-            // drawn by the carts' rule; and with `made_stays`, a link drawn last year stays drawn
+            // drawn by the carts' rule; and a link drawn last year stays drawn
             // while its road stays made, as a quiet road. Only the first finds courses, so the
             // courses and the worn squares are the carts' alone
             let worn = lv >= 2 && ((state && joined(st, c, s)) || st.wc.worn[l]);
-            st.wc.drawn[l] = worn || (P.courses.made_stays && lv >= 2 && st.wc.drawn[l]);
+            st.wc.drawn[l] = worn || (lv >= 2 && st.wc.drawn[l]);
             if worn {
                 if st.wc.first[l] == 0 {
                     st.wc.first[l] = year.clamp(i16::MIN as i64, i16::MAX as i64) as i16;

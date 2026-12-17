@@ -86,7 +86,6 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         }
         assert!(p.tree.causes && p.tasks.rungs);
         assert!(p.market_news.enabled);
-        assert!(p.ports.enabled);
         let loss = isostate_core::tree::month_loss(c, p);
         assert_eq!(loss[c.gi("services")], 1.);
         assert!(loss[c.gi("grain")] < 1.);

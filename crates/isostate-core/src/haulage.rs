@@ -2,9 +2,10 @@
 //! (`docs/rules/haulage.md`).
 //!
 //! Two mends of the ways after 1900, so that the lorry can take the short
-//! hauls, each behind a switch of its own:
+//! hauls (each was a switch of its own until 17 December 2026, on in every
+//! game: `haulage.handling` and `haulage.wear`):
 //!
-//! - **The station** (`haulage.handling`): from the cost graph made at the close
+//! - **The station**: from the cost graph made at the close
 //!   of 1901 the railway is a layer of its own over the cells, as a canal is
 //!   (`transport::dijkstra_layers`). A load is on the ground or on a train, and
 //!   pays `station` to be put on a train and again to be taken off: the work of
@@ -14,13 +15,10 @@
 //!   beside the line, or crossing it, pays nothing for the line. The charge is
 //!   in the cost graph's units, so it is carting: money a load's carting bill
 //!   pays, and carters' hands (`carting.rs`).
-//! - **Wear** (`haulage.wear`): from 1901 a road is worn by what goes over it
+//! - **Wear**: from 1901 a road is worn by what goes over it
 //!   by cart (or lorry), not by the trains, boats and ships that pass the same
 //!   squares (`sim::update_roads`). The weight passing each square, which the
 //!   railway's fares are reckoned on, still counts every mode.
-//!
-//! Off, nothing here acts: the graph is built as the port builds it, and the
-//! roads are worn as they always were.
 
 use std::collections::BTreeMap;
 
@@ -35,32 +33,29 @@ use crate::transport as tr;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HaulageParams {
-    /// From `handling_from` the railway is a layer of its own in the cost
-    /// graph, and a load pays `station` to be put on a train and again to be
-    /// taken off.
-    pub handling: bool,
-    /// From `wear_from` a road is worn by the weight that goes over it by road alone.
-    pub wear: bool,
-    /// The first year at whose close the cost graph has the station (not read
+    /// The first year at whose close the cost graph has the station: the
+    /// railway is a layer of its own in the cost graph, and a load pays
+    /// `station` to be put on a train and again to be taken off (not read
     /// under carriage in hands, which lays the charge on a train's edges alone).
     pub handling_from: i64,
-    /// The first year at whose close the roads are worn by their own traffic.
+    /// The first year at whose close a road is worn by the weight that goes
+    /// over it by road alone.
     pub wear_from: i64,
 }
 
 impl crate::params::Rule for HaulageParams {}
 
 impl Default for HaulageParams {
-    /// Off: what the port runs with.
+    /// The game's.
     fn default() -> HaulageParams {
-        HaulageParams { handling: false, wear: false, handling_from: FROM, wear_from: FROM }
+        HaulageParams { handling_from: FROM, wear_from: FROM }
     }
 }
 
 impl HaulageParams {
-    /// The game's: both on.
+    /// The game's.
     pub fn game() -> HaulageParams {
-        HaulageParams { handling: true, wear: true, ..HaulageParams::default() }
+        HaulageParams::default()
     }
 }
 
@@ -99,17 +94,17 @@ pub fn year(st: &mut State, year: i64) {
 pub fn on(st: &State, P: &Params) -> bool {
     // carriage in hands (docs/rules/carriage.md): the charge is laid only on a
     // train's edges, so it needs no year of its own
-    P.haulage.handling && (P.carriage.in_hands || st.hl.year >= P.haulage.handling_from)
+    P.carriage.in_hands || st.hl.year >= P.haulage.handling_from
 }
 
 /// The year's cost graph (`land::update_transport`): the port's, or from 1901
-/// under `haulage.handling` the one whose railway is a layer of its own.
+/// (`haulage.handling_from`) the one whose railway is a layer of its own.
 pub fn build_graph(st: &State, P: &Params, port: &[bool], road_mult: &[f64; 4]) -> tr::Graph {
     // (docs/rules/modes.md: the river, the sea and the harbour at history's costs)
     let carry = crate::carting::carry(P);
     let mut g = tr::build_graph_carried(&st.world, &st.road, &st.rail, port, &st.cover, road_mult, on(st, P).then(|| station(P)), &carry);
     // highways (docs/rules/highways.md): a trunk road's squares cheaper, a town's streets slow
-    crate::highways::graph(st, P, &mut g, road_mult);
+    crate::highways::graph(st, &mut g, road_mult);
     g
 }
 
@@ -222,13 +217,13 @@ pub(crate) fn step(st: &State, water: &mut Water, rails: &mut Rails, i: usize, p
 /// where it was left, so the squares between were passed over: the weight is
 /// laid on them here, as the port's walk lays it on every square a load
 /// passes, so that `traffic` is what it always was and the railway's fares are
-/// reckoned on it. Under `haulage.wear`, from 1901, the weight each square is
+/// reckoned on it. From 1901 (`haulage.wear_from`) the weight each square is
 /// worn by is returned: what left it toward its market by road (and, at a
 /// town's own square, what arrived there by road), the trade between towns the
 /// same. None when the roads are worn by `traffic` as they always were.
 pub fn wear(st: &State, P: &Params, year: i64, traffic: &mut [f64]) -> Option<Vec<f64>> {
     let trains = st.graph.has_train() && !st.hl.by.is_empty();
-    let worn = P.haulage.wear && year >= P.haulage.wear_from;
+    let worn = year >= P.haulage.wear_from;
     if !trains && !worn {
         return None;
     }
