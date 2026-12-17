@@ -4,9 +4,9 @@ Written by the session that took stock of everything on 17 December and cleaned 
 
 ## 1. Now
 
-**`main` is clean and nothing is in flight.** On 17 December the 300-goods game, the new gate, the clear-out and the short pages landed. So did three mends made on the way: the one slow loop (the colony's years 1950 to 1955 take 52 seconds of processor time where they took 92), books half as heavy, and a report that reads how well people live. GitHub holds `main` and Lexi's branches. Nothing else is worth keeping that is not in the archive.
+**`main` is clean and nothing is in flight.** On 17 December the 300-goods game, the new gate, the clear-out and the short pages landed. So did three mends made on the way: the one slow loop (the colony's years 1950 to 1955 take 52 seconds of processor time where they took 92), books half as heavy, and a report that reads how well people live. GitHub holds `main` and Lexi's three branches (`contrib/lexi`, `contrib/lexperimental` and `claude/realms-biome-sectioning-dtejyh`). Everything else is in the archive.
 
-**One branch waits for Stella's yes:** `lexi-land`, on her machine. It is Lexi's rounds 135 to 165 merged with the new main: birds in the air, new plants and flowers, and a log of each sitting. The tests around them pass, and a new game's picture moves by 0.3% at most. I tried to land it, and the app's safety check refused, because Stella had not asked for it. Ask her, then merge `main` into it and land.
+**One branch waits for Stella's yes:** `lexi-land`, on her machine. It is Lexi's rounds 135 to 165 merged with the new main: birds in the air, new plants and flowers, and a log of each sitting. The tests around them pass, and a new game's picture moves by 0.3% at most. I tried to land it, and the app's safety check refused, because Stella had not asked for it. Show her `docs/shots/contrib/lexi/birds-in-flight-r164.jpg` from that branch and ask her. Then merge `main` into it and land.
 
 **The very next step is [saves that keep the world](../designs/saves.md).** Its brief is written. After it: one window, then the layout. Beside them, for a second builder: "nobody pays with money they lack". The briefs are in `.claude/night/briefs/road/` on Stella's machine.
 
@@ -31,9 +31,9 @@ All of 17 December 2026.
 
 ## 4. Doubts
 
-- **The settled start empties because its people are rich too early.** On planet 7 it goes from 286,000 people in 1860 to 73,000 in 2050. I traced it: one hand on the land feeds ten people in 1750 (four or five in England), so incomes open at ten times a bare living and stand at 60 times by 1860. Schooling follows income, births follow schooling, and children a woman pass under 2.2 by 1859. Mend the farm's labour with the goods ([goods](../designs/goods.md)). Leave births alone.
-- **The colony tells the opposite story** on the same planet: 2.4 million people in 1950 and still growing, with a real wage in 1900 at a third of 1750's.
-- **33 of the 86 rules are made up,** by [RULES.md](../RULES.md)'s marks, and about 375 numbers were picked by hand. Expect the game to get stranger before it gets truer, each time a cap comes out. That is the plan, not a fault.
+- **The settled start empties because its people are rich too early.** On planet 7 it goes from 278,000 people in 1865 to 63,000 in 2050. Schooling follows income, births follow schooling, and children a woman are down to 2.2 by 1865. Incomes open at ten times a bare living because one hand on the land feeds ten people in 1750 (four or five in England). Then they climb to 142 times by 1900, as machines fall to a twenty-fourth of their price. The first part is traced, the second only seen ([goods](../designs/goods.md)). Mend them with the goods, and leave births alone.
+- **The colony tells the opposite story** on the same planet: 3.7 million people in 2013, with a real wage in 1900 at a third of 1750's.
+- **32 of the 86 rules are made up,** by [RULES.md](../RULES.md)'s marks, and about 375 numbers were picked by hand. Expect the game to get stranger before it gets truer, each time a cap comes out. That is the plan, not a fault.
 - **The works design is the largest bet.** W1 moves nothing and is safe. If W2's counted shops do not agree with shops played one by one, stop and think before W3.
 - **I wrote eight design pages in one afternoon** from twelve readers' reports. The decisions are mine and argued. The file names and lines were read in the code that day, and some will have moved.
 

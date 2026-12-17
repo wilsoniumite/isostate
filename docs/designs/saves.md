@@ -42,7 +42,7 @@ Counting the shops ([works](works.md), W2) will take most of the works' part awa
 2. **The file.** A short readable head (game version, planet, region, name, date, people, a small picture), then the two parts packed: the closed years, a block for each, and the living state. A closed year never changes, so its block is written once and copied as it is from then on. Only the living state is packed anew. That keeps an autosave in 1900 to about 45 MB of work. Saves have names the player gives. The old list of edits stays inside it, for the undo and for a note of what was done.
 3. **Autosave** each January, on a thread of its own, without a hitch on the screen. The last three are kept.
 4. **Opening.** Straight into the month it was left. A save made by another version opens if every part can be read. If not, the game says so in one sentence.
-5. **One test holds it all:** save in any month, open, play ten years, and compare with the game that was never closed. Both starts, at 1751, 1800 and 1900.
+5. **One test holds it all:** save in any month, open, play five years, and compare with the game that was never closed. Both starts, at 1751, 1800 and June 1800, and once at 1900 by hand.
 6. Then delete the replaying: `save::load`'s months, "drifted", the waiting card and its words.
 
 ## Done when

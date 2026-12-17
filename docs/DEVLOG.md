@@ -24,7 +24,7 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 **A short gate, kept in git.** `tools/gate.py` merges, looks for private words, tests what changed, takes a picture and pushes. The old one took 84 minutes to land its last page.
 
-**Every rule has its mark.** [RULES.md](RULES.md) lists 86 rules of a new game: 13 true, 40 half and 33 made up, with the numbers picked by hand and the 13 places where a year of the calendar decides. Rules that were never switched on are gone, 18,000 lines of them, and a rule's own page is now one page.
+**Every rule has its mark.** [RULES.md](RULES.md) lists 86 rules of a new game: 13 true, 41 half and 32 made up, with the numbers picked by hand and the 13 places where a year of the calendar decides. Rules that were never switched on are gone, 18,000 lines of them, and a rule's own page is now one page.
 
 **Short documents.** A start page, the road to 1.0, a backlog of two screens, and a design page for each large piece. The viewer's own page went from 295 KB to 11.
 

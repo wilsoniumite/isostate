@@ -12,7 +12,9 @@ The 300 goods came from three places: 30 from matter's own compile, 6 from a tri
 - 68 goods have one buyer and are steps inside a works: ore, broken ore, concentrate.
 - 32 factory machines are bought by households.
 
-**And a living is too cheap from the first month.** One hand on the land feeds ten people in 1750. In England then it was four or five. A month's wage buys 19 rations of grain against 8 to 10, and food takes 12% of a household's budget, where it took well over half. So people are rich at once. On the settled start they live at 60 times a bare living by 1860, are schooled for eight years and have 2.2 children a woman, which is why that start empties: 286,000 people in 1860, 73,000 in 2050. The births rule does what it says. The place to look first is the farm (`[[sector]] farm` in `data/matter/content.toml`: alpha 0.4644, A 280.2), whose hours came from matter. `isostate-core report` prints all of these figures.
+**And a living is too cheap from the first month.** One hand on the land feeds ten people in 1750. In England then it was four or five. A month's wage buys 19 rations of grain against 8 to 10, and food takes 12% of a household's budget, where it took well over half. So people open at ten times a bare living. On the settled start they stand at 25 times by 1840, 60 by 1860 and 142 by 1900, are schooled for eight years by 1860 and have 2.2 children a woman, which is why that start empties: 278,000 people in 1865, 63,000 in 2050. The births rule does what it says.
+
+Two things make them rich. The opening is the farm's (`[[sector]] farm` in `data/matter/content.toml`: alpha 0.4644, A 280.2), whose hours came from matter. The climb comes after the first railway of 1842: in forty years a machine falls to a twenty-fourth of its price and grain to a quarter, while the boosts that machines and tools give a farm are numbers picked by hand (`machines.rs`). The second part was seen and not traced. `isostate-core report` prints all of these figures.
 
 ## What a good is
 
