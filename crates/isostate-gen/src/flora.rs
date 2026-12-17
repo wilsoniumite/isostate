@@ -609,10 +609,16 @@ pub enum Form {
     /// an open, rounded crown of grey-green leaves in clumps, four metres high at size 1 and about
     /// as wide; bare through the dry season, a fan of grey twigs at each stem's end
     Bushwillow,
+    /// a flatsedge, the sedge of the savanna's and the warm lands' wet ground (Cyperus: the
+    /// nutsedges, the giant flatsedges of Africa's rivers and their kin, the papyrus apart): a
+    /// tuft of narrow leaves arching out, to the knee at size 1, and over it three or four
+    /// three-sided stems, each topped with its umbel, four long leafy bracts drooping out from
+    /// under a small cluster of golden-brown spikelets; straw through the dry season
+    Flatsedge,
 }
 
 impl Form {
-    pub const ALL: [Form; 107] = [
+    pub const ALL: [Form; 108] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -720,6 +726,7 @@ impl Form {
         Form::Heather,
         Form::Cattail,
         Form::Bushwillow,
+        Form::Flatsedge,
     ];
 
     /// The name the catalogue knows it by.
@@ -832,6 +839,7 @@ impl Form {
             Form::Heather => "heather",
             Form::Cattail => "cattail",
             Form::Bushwillow => "bushwillow",
+            Form::Flatsedge => "flatsedge",
         }
     }
 
@@ -885,6 +893,7 @@ impl Form {
                 | Form::Reaumuria
                 | Form::Cattail
                 | Form::Bushwillow
+                | Form::Flatsedge
         )
     }
 
@@ -3188,6 +3197,49 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             }
             green.leaves.ball(p + Vec3::Y * 0.033 * s, 0.013 * s, 0.008 * s, 6, 2, shade(c, 1.04), t + 0.6);
         }
+        Form::Flatsedge => {
+            // the flatsedge: a low brown foot of its old leaves' bases, the year round
+            // (`evergreen`); out of it a tuft of eleven to thirteen narrow leaves arching out, the
+            // inner (by turns) the more upright, to the knee at size 1; over them three or four
+            // stems leaning a little out, each topped with its umbel, four long leafy bracts
+            // drooping out from under a small cluster of golden-brown spikelets (`leaves`);
+            // through the dry season the same leaves straw and fallen lower, the stems standing
+            // straw under their heads gone brown (`bare`)
+            let c = var(*f.flatsedge, 5.1);
+            let (straw, heads) = (*f.flatsedge_straw, *f.flatsedge_heads);
+            green.evergreen.frustum_turned(p, 0.0024 * s, 0.0026 * s, 0.0022 * s, 5, t, 0.0006 * s, shade(straw, 0.55), Some(shade(straw, 0.62)));
+            let crown = p + Vec3::Y * 0.0022 * s;
+            let n = 11 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let (out, side) = heading(a);
+                let o = (i % 3) as f32 / 2.0;
+                let foot = crown + out * 0.0008 * s;
+                let mid = foot + (out * (0.0018 + 0.0014 * o) + Vec3::Y * (0.0042 - 0.0012 * o)) * s;
+                let tip = foot + (out * (0.0042 + 0.002 * o) + Vec3::Y * (0.0026 - 0.002 * o)) * s;
+                frond(&mut green.leaves, foot, mid, tip, side * 0.0013 * s, 0.9, shade(c, 0.9 + 0.05 * (i % 3) as f32), 1.08);
+                let dmid = foot + (out * (0.0028 + 0.0012 * o) + Vec3::Y * (0.002 - 0.0006 * o)) * s;
+                let dtip = p + (out * (0.0062 + 0.0016 * o) + Vec3::Y * 0.0004) * s;
+                frond(&mut green.bare, foot, dmid, dtip, side * 0.0013 * s, 0.9, shade(straw, 0.9 + 0.06 * (i % 3) as f32), 1.05);
+            }
+            let m = 3 + (pl.tint * 5.0) as usize % 2;
+            for j in 0..m {
+                let a = t + 0.5 + j as f32 * std::f32::consts::TAU / m as f32;
+                let (out, _) = heading(a);
+                let foot = crown + out * 0.0006 * s;
+                let top = foot + (out * 0.0018 + Vec3::Y * (0.0056 + 0.0012 * (j % 2) as f32)) * s;
+                green.leaves.beam(foot, top, 0.0018 * s, shade(c, 0.95));
+                green.bare.beam(foot, top, 0.0018 * s, shade(straw, 0.88));
+                for k in 0..4 {
+                    let (bo, bs) = heading(a + 0.3 + k as f32 * std::f32::consts::TAU / 4.0);
+                    let bmid = top + (bo * 0.003 + Vec3::Y * 0.0006) * s;
+                    let btip = top + (bo * 0.0058 - Vec3::Y * 0.0014) * s;
+                    frond(&mut green.leaves, top, bmid, btip, bs * 0.0016 * s, 0.9, shade(c, 1.02), 1.05);
+                }
+                green.leaves.ball(top + Vec3::Y * 0.0009 * s, 0.0022 * s, 0.0021 * s, 5, 2, heads, a);
+                green.bare.ball(top + Vec3::Y * 0.0009 * s, 0.0022 * s, 0.0021 * s, 5, 2, shade(heads, 0.75), a);
+            }
+        }
     }
 }
 
@@ -3457,6 +3509,8 @@ mod tests {
                 // (the cattail two metres and more; the savanna's bushwillow three to five)
                 Form::Cattail => assert!((0.018..0.03).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Bushwillow => assert!((0.03..0.055).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the savanna's flatsedge, its heads to the thigh or the waist)
+                Form::Flatsedge => assert!((0.0075..0.013).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)

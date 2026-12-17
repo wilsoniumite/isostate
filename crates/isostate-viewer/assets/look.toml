@@ -393,6 +393,12 @@ asphodels = "#eee3e2"
 # New Zealand's mountain daisies, big white daisies over silver leaves on its
 # tussock and its herbfields in January: a clean white
 "mountain daisies" = "#f4f3ee"
+# the arctic poppies' cups over the high Arctic's stony ground and its scree in
+# July, nodding on their hairy stalks: a pale lemon yellow, some white
+"arctic poppies" = "#f0e27a"
+# the louseworts' spikes over the tundra and the mountains' meadows in June,
+# the woolly and the hairy ones the commonest of the north: a rose pink
+louseworts = "#d77aa6"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -1190,6 +1196,13 @@ cattail_spike = "#b39a5c"
 cattail_fluff = "#e0d6c4"
 bushwillow = "#7a8a52"
 bushwillow_bark = "#7d7a70"
+# the flatsedge of the savanna's and the warm lands' wet ground (17 December): its
+# leaves and its bracts a fresh bright green, a little yellower than the
+# papyrus's, straw through the dry season, and its umbels' spikelets a golden
+# brown, a dull brown when dry
+flatsedge = "#6a9a45"
+flatsedge_straw = "#bda26c"
+flatsedge_heads = "#8b7140"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1764,6 +1777,45 @@ swan_goose_neck = "#eadfcb"
 swan_goose_dark = "#4d3a2c"
 swan_goose_bill = "#1e1c1b"
 swan_goose_legs = "#e38a3c"
+# The grouse of the northern forests (the missing biota surveyed again, its
+# sixth, round 162).
+# the capercaillie: the cock slate-black, his breast glossed green and his
+# wings brown; the hen barred brown, her breast a plain rufous
+capercaillie = "#2e3133"
+capercaillie_breast = "#2b4a3c"
+capercaillie_wing = "#5b4733"
+capercaillie_hen = "#8a6a46"
+capercaillie_hen_breast = "#b8743c"
+# the black grouse: the cock blue-black, the hen grey-brown and barred
+black_grouse = "#1d2029"
+black_grouse_hen = "#7d6549"
+# the hazel grouse: grey-brown mottled, its wings rusty, its breast pale and
+# spotted
+hazel_grouse = "#7e7568"
+hazel_grouse_pale = "#cdbfa6"
+hazel_grouse_wing = "#8b6849"
+# the ruffed grouse: grey-brown barred, buff beneath
+ruffed_grouse = "#7b6751"
+ruffed_grouse_pale = "#cdb894"
+# the spruce grouse: the cock slate grey, the hen barred brown
+spruce_grouse = "#4c4e52"
+spruce_grouse_hen = "#7c6248"
+# the grouse's marks: the black of the tails' bands, the ruffs and the throats,
+# the white of the black grouse's wing and under his tail, the cocks' red brows
+# and the capercaillie's cock's pale bill
+grouse_black = "#1e1c1b"
+grouse_white = "#f2f1ec"
+grouse_red = "#c8322a"
+grouse_bill = "#d8d0b8"
+# the red-crowned crane: white, its bill olive-horn
+red_crowned_crane = "#f1f1ec"
+red_crowned_crane_bill = "#a9a27e"
+# the blue crane: pale blue-grey, its long tertials dark grey, its crown pale
+# and its bill pinkish ochre
+blue_crane = "#a6b0b8"
+blue_crane_tertials = "#5c636a"
+blue_crane_crown = "#dfe2e1"
+blue_crane_bill = "#c7b495"
 
 [water]
 river = "#5d9fc4"

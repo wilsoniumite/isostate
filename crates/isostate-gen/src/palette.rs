@@ -445,6 +445,9 @@ pub struct Flora {
     pub cattail_fluff: Colour,
     pub bushwillow: Colour,
     pub bushwillow_bark: Colour,
+    pub flatsedge: Colour,
+    pub flatsedge_straw: Colour,
+    pub flatsedge_heads: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
@@ -814,6 +817,30 @@ pub struct Fauna {
     pub swan_goose_dark: Colour,
     pub swan_goose_bill: Colour,
     pub swan_goose_legs: Colour,
+    pub capercaillie: Colour,
+    pub capercaillie_breast: Colour,
+    pub capercaillie_wing: Colour,
+    pub capercaillie_hen: Colour,
+    pub capercaillie_hen_breast: Colour,
+    pub black_grouse: Colour,
+    pub black_grouse_hen: Colour,
+    pub hazel_grouse: Colour,
+    pub hazel_grouse_pale: Colour,
+    pub hazel_grouse_wing: Colour,
+    pub ruffed_grouse: Colour,
+    pub ruffed_grouse_pale: Colour,
+    pub spruce_grouse: Colour,
+    pub spruce_grouse_hen: Colour,
+    pub grouse_black: Colour,
+    pub grouse_white: Colour,
+    pub grouse_red: Colour,
+    pub grouse_bill: Colour,
+    pub red_crowned_crane: Colour,
+    pub red_crowned_crane_bill: Colour,
+    pub blue_crane: Colour,
+    pub blue_crane_tertials: Colour,
+    pub blue_crane_crown: Colour,
+    pub blue_crane_bill: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]

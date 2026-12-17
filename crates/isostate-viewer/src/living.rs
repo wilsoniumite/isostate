@@ -405,9 +405,9 @@ pub fn habit(form: Form) -> Habit {
         // steppe's; and the heather, the moor's cover itself
         Form::Reaumuria | Form::JointFir => Habit::Open,
         Form::Heather => Habit::Heath,
-        // the cattail, its floor the marsh's own, as the reed's; and the savanna's bushwillow,
-        // over its grass, as the corkwood
-        Form::Cattail | Form::Bushwillow => Habit::Open,
+        // the cattail and the flatsedge, their floor the marsh's own, as the reed's; and the
+        // savanna's bushwillow, over its grass, as the corkwood
+        Form::Cattail | Form::Flatsedge | Form::Bushwillow => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }

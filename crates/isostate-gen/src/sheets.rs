@@ -1290,8 +1290,9 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
         &[Form::Reed, Form::Papyrus, Form::Sedge, Form::Glasswort],
         // the cold deserts' dwarf shrubs, the reaumuria and the joint-fir, and the moors' heather
         &[Form::Reaumuria, Form::JointFir, Form::Heather],
-        // the marshes' and the lakes' edges' cattail, and West Africa's savanna's bushwillow
-        &[Form::Cattail, Form::Bushwillow],
+        // the marshes' and the lakes' edges' cattail, West Africa's savanna's bushwillow, and the
+        // warm lands' wet ground's flatsedge
+        &[Form::Cattail, Form::Bushwillow, Form::Flatsedge],
     ];
     rows.iter()
         .map(|forms| {
@@ -1968,6 +1969,32 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
             ("one grazing", one(Form::SwanGoose, 1.0, 1.0, 0.0, false)),
             ("one walking", Animal { stride: 1.0, ..one(Form::SwanGoose, 1.0, 0.0, 0.0, false) }),
             ("a gosling", one(Form::SwanGoose, 0.75, 0.0, 0.0, false)),
+        ],
+        // the grouse of the northern woods, their cocks drawn apart where they are: the
+        // capercaillie's cock displaying, his tail fanned, and walking with it folded, and his
+        // brown hen; the black grouse's cock with his lyre, and his hen pecking; the hazel
+        // grouse and the ruffed grouse, cock and hen alike; and the spruce grouse's cock and hen
+        &[
+            ("a capercaillie cock,\ndisplaying", one(Form::Capercaillie, 1.0, 0.0, 0.0, true)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Capercaillie, 1.0, 0.0, 0.0, true) }),
+            ("a hen", one(Form::Capercaillie, 1.0, 0.0, 0.0, false)),
+        ],
+        &[
+            ("a black grouse cock", one(Form::BlackGrouse, 1.0, 0.0, 0.0, true)),
+            ("a hen, pecking", one(Form::BlackGrouse, 1.0, 1.0, 0.0, false)),
+            ("a hazel grouse", one(Form::HazelGrouse, 1.0, 0.0, 0.0, false)),
+            ("a ruffed grouse", one(Form::RuffedGrouse, 1.0, 0.0, 0.0, false)),
+        ],
+        &[
+            ("a spruce grouse cock", one(Form::SpruceGrouse, 1.0, 0.0, 0.0, true)),
+            ("a hen, walking", Animal { stride: 1.0, ..one(Form::SpruceGrouse, 1.0, 0.0, 0.0, false) }),
+        ],
+        // and two more cranes: East Asia's red-crowned crane and South Africa's blue crane
+        &[
+            ("a red-crowned crane", one(Form::RedCrownedCrane, 1.0, 0.0, 0.0, false)),
+            ("one feeding", one(Form::RedCrownedCrane, 1.0, 1.0, 0.0, false)),
+            ("a blue crane", one(Form::BlueCrane, 1.0, 0.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::BlueCrane, 1.0, 0.0, 0.0, false) }),
         ],
     ];
     cells.extend(rest.iter().map(row_of));

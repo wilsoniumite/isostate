@@ -531,10 +531,46 @@ pub enum Form {
     /// the back from its crown and pale fawn in front, its breast pale buff; its long bill black
     /// and its legs orange
     SwanGoose,
+    /// the western capercaillie (Tetrao urogallus) of the old pine and spruce forests from
+    /// Scotland and Scandinavia to Siberia, and the black-billed capercaillie of Siberia's larches
+    /// (T. urogalloides) drawn as it: the largest of the grouse on the ptarmigan's shape, the cock
+    /// slate-black, his breast glossed green and his wings brown, a red brow over his eye and a
+    /// shaggy beard at his throat, his pale bill hooked; his long round tail fanned up behind him
+    /// as he stands to display; the hen a third smaller, barred brown and black, her breast a
+    /// plain rufous
+    Capercaillie,
+    /// the black grouse (Lyrurus tetrix) of the forests' edges, the bogs and the heaths from
+    /// Britain to Siberia: the cock blue-black, a white bar on his wing and white under his tail,
+    /// his outer tail feathers curled out to each side in a lyre, a red brow over his eye; the
+    /// hen smaller, grey-brown, barred and with a forked tail
+    BlackGrouse,
+    /// the hazel grouse (Tetrastes bonasia) of the thick spruce and the mixed woods from France to
+    /// the Pacific: small and plump, grey-brown mottled over its back, its wings rusty, its breast
+    /// pale and spotted, a black band across the end of its grey tail and (the cock's) a black
+    /// throat in a white edge
+    HazelGrouse,
+    /// the ruffed grouse (Bonasa umbellus) of North America's aspen, birch and mixed woods, from
+    /// Alaska to the Appalachians: the hazel grouse's shape larger, grey-brown barred, a ruff of
+    /// black feathers at each side of its neck and its long tail fanned, with a broad black band
+    /// across its end
+    RuffedGrouse,
+    /// the spruce grouse (Canachites canadensis) of North America's spruce and pine forests across
+    /// the boreal north: the cock slate grey, his throat and breast black, his flanks spotted
+    /// white, a red comb over his eye and his black tail tipped rusty; the hen barred brown
+    SpruceGrouse,
+    /// the red-crowned crane (Grus japonensis) of the Amur's and the Ussuri's marshes, and of
+    /// Hokkaido the year round: the common crane's shape larger, white, its neck black but for a
+    /// broad white band from behind its eye down its nape, its tertials' bustle black over its
+    /// white tail, its crown bare and red
+    RedCrownedCrane,
+    /// the blue crane (Grus paradisea) of South Africa's grasslands and the Karoo, its national
+    /// bird: the common crane's shape, pale blue-grey all over, its head large and its crown pale,
+    /// its long dark grey tertials trailing behind it near to the ground
+    BlueCrane,
 }
 
 impl Form {
-    pub const ALL: [Form; 102] = [
+    pub const ALL: [Form; 109] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -637,6 +673,13 @@ impl Form {
         Form::Greylag,
         Form::CanadaGoose,
         Form::SwanGoose,
+        Form::Capercaillie,
+        Form::BlackGrouse,
+        Form::HazelGrouse,
+        Form::RuffedGrouse,
+        Form::SpruceGrouse,
+        Form::RedCrownedCrane,
+        Form::BlueCrane,
     ];
 
     pub fn name(self) -> &'static str {
@@ -743,6 +786,13 @@ impl Form {
             Form::Greylag => "greylag goose",
             Form::CanadaGoose => "Canada goose",
             Form::SwanGoose => "swan goose",
+            Form::Capercaillie => "capercaillie",
+            Form::BlackGrouse => "black grouse",
+            Form::HazelGrouse => "hazel grouse",
+            Form::RuffedGrouse => "ruffed grouse",
+            Form::SpruceGrouse => "spruce grouse",
+            Form::RedCrownedCrane => "red-crowned crane",
+            Form::BlueCrane => "blue crane",
         }
     }
 
@@ -764,7 +814,9 @@ impl Form {
     /// heavier of horn, and the musk ox's, larger, their horns meeting in a boss across the brow;
     /// and of the birds, the bustards' males, far larger, the great bustard's with his chestnut
     /// breast and his whiskers, the turkey's tom with his beard and his fan, the pheasant's cock,
-    /// the peacock with his train and the junglefowl's cock with his comb and his sickles.
+    /// the peacock with his train and the junglefowl's cock with his comb and his sickles; and of
+    /// the grouse, the capercaillie's cock, slate-black and far larger, the black grouse's, blue-
+    /// black with his lyre, and the spruce grouse's, slate grey and black.
     pub fn males_apart(self) -> bool {
         self.antlered()
             || matches!(
@@ -789,6 +841,9 @@ impl Form {
                     | Form::Pheasant
                     | Form::Peafowl
                     | Form::Junglefowl
+                    | Form::Capercaillie
+                    | Form::BlackGrouse
+                    | Form::SpruceGrouse
             )
     }
 
@@ -942,6 +997,15 @@ impl Form {
                 Form::Greylag => 0.0116 * GREYLAG,
                 Form::CanadaGoose => 0.0118 * CANADA_GOOSE,
                 Form::SwanGoose => 0.0125 * SWAN_GOOSE,
+                // the grouse, bill to tail, on the ptarmigan's shape: the cocks' where they are
+                // drawn apart (a hen is drawn smaller), the capercaillie's cock his tail fanned
+                Form::Capercaillie => 0.0058 * CAPERCAILLIE,
+                Form::BlackGrouse => 0.0058 * BLACK_GROUSE,
+                Form::HazelGrouse => 0.0058 * HAZEL_GROUSE,
+                Form::RuffedGrouse => 0.0058 * RUFFED_GROUSE,
+                Form::SpruceGrouse => 0.0058 * SPRUCE_GROUSE,
+                Form::RedCrownedCrane => 0.017 * RED_CROWNED,
+                Form::BlueCrane => 0.017 * BLUE_CRANE,
             }
     }
 }
@@ -2988,6 +3052,159 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.limb(v(0.001, 0.0023, 0.0), head.at(0.25, 0.0, 0.0), 0.0013, 0.0013, body);
             b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.75, -0.0001, 0.0), [0.0014, 0.0014], [0.0014, 0.0014], body);
         }
+        Form::Capercaillie | Form::BlackGrouse | Form::HazelGrouse | Form::RuffedGrouse | Form::SpruceGrouse => {
+            // the grouse of the northern forests, each on the ptarmigan's shape at its own size,
+            // the cocks drawn apart where they differ: the capercaillie's, the black grouse's and
+            // the spruce grouse's; their short bills finer than the far view draws, but the
+            // capercaillie's cock's, pale and hooked
+            let young = a.size < YOUNG;
+            let cock = a.male && !young && a.form.males_apart();
+            let big = match a.form {
+                Form::Capercaillie => CAPERCAILLIE * if cock { 1.0 } else { CAPERCAILLIE_HEN },
+                Form::BlackGrouse => BLACK_GROUSE * if cock { 1.0 } else { BLACK_GROUSE_HEN },
+                Form::HazelGrouse => HAZEL_GROUSE,
+                Form::RuffedGrouse => RUFFED_GROUSE,
+                _ => SPRUCE_GROUSE * if cock { 1.0 } else { SPRUCE_GROUSE_HEN },
+            };
+            // its back's colour, its breast's and belly's beneath, its folded wing's, its tail's,
+            // and the band across its tail's end, the ruffed grouse's (the hazel grouse's band
+            // and the spruce grouse's rusty tip finer than the far view draws on tails as short as
+            // theirs, the hazel grouse's tail drawn the darker grey for it)
+            let (body, pale, wing, tail, band) = match (a.form, cock) {
+                (Form::Capercaillie, true) => {
+                    let slate = var(*f.capercaillie);
+                    (slate, *f.capercaillie_breast, *f.capercaillie_wing, shade(slate, 0.85), None)
+                }
+                (Form::Capercaillie, false) => {
+                    let brown = var(*f.capercaillie_hen);
+                    (brown, *f.capercaillie_hen_breast, shade(brown, 0.9), shade(brown, 0.85), None)
+                }
+                (Form::BlackGrouse, true) => {
+                    let black = var(*f.black_grouse);
+                    (black, black, black, shade(black, 0.9), None)
+                }
+                (Form::BlackGrouse, false) => {
+                    let brown = var(*f.black_grouse_hen);
+                    (brown, shade(brown, 1.1), shade(brown, 0.92), shade(brown, 0.85), None)
+                }
+                (Form::HazelGrouse, _) => {
+                    let grey = var(*f.hazel_grouse);
+                    (grey, *f.hazel_grouse_pale, *f.hazel_grouse_wing, shade(grey, 0.72), None)
+                }
+                (Form::RuffedGrouse, _) => {
+                    let brown = var(*f.ruffed_grouse);
+                    (brown, *f.ruffed_grouse_pale, shade(brown, 0.9), brown, Some(*f.grouse_black))
+                }
+                (_, true) => {
+                    let slate = var(*f.spruce_grouse);
+                    (slate, *f.grouse_black, shade(slate, 0.9), *f.grouse_black, None)
+                }
+                _ => {
+                    let brown = var(*f.spruce_grouse_hen);
+                    (brown, shade(brown, 1.12), shade(brown, 0.92), shade(brown, 0.8), None)
+                }
+            };
+            b.s *= big;
+            // two short legs, feathered in the body's colour, the near one forward in a step
+            for (z, sign) in [(0.0005, 1.0), (-0.0005, -1.0)] {
+                b.limb(v(0.0002, 0.0015, z), v(0.0002 + 0.0008 * step * sign, -0.0005, z * 1.2), 0.001, 0.001, shade(pale, 0.92));
+            }
+            // the plump body, its breast and belly beneath, and its folded wing along its side
+            let trunk = Trunk { from: v(-0.0018, 0.002, 0.0), to: v(0.0015, 0.0019, 0.0), a: [0.0018, 0.0017], b: [0.002, 0.0019] };
+            b.trunk(&trunk, body);
+            b.lump(v(-0.001, 0.0013, 0.0), v(0.0011, 0.0013, 0.0), 0.0016, 0.0011, pale);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.06, 0.6], [-0.8, 0.5])), wing);
+                if a.form == Form::BlackGrouse && cock {
+                    // the white bar across his folded wing
+                    b.mark(trunk.side(side, patch([0.38, 0.6], [-0.5, 0.45])), *f.grouse_white);
+                }
+            }
+            if a.form == Form::Capercaillie && cock {
+                // the green gloss of his breast, forward and low
+                b.lump(v(0.0008, 0.0017, 0.0), v(0.0016, 0.0019, 0.0), 0.0017, 0.0014, *f.capercaillie_breast);
+            }
+            if a.form == Form::BlackGrouse && cock {
+                // the white under his tail, its coverts fluffed out as he stands
+                b.lump(v(-0.0015, 0.0017, 0.0), v(-0.0027, 0.0021, 0.0), 0.0012, 0.001, *f.grouse_white);
+            }
+            // the tail: the capercaillie's cock's fanned up behind him in a half wheel as he
+            // stands to display; the black grouse's cock's lyre, its outer feathers curled out to
+            // each side; the ruffed grouse's long and spread, the black band across its end; the
+            // rest folded, low behind
+            let display = cock && step == 0.0 && h < 0.5;
+            if a.form == Form::Capercaillie && display {
+                let hub = v(-0.0018, 0.0026, 0.0);
+                let (r1, r2) = (0.0022, 0.0031);
+                let n = 7;
+                for k in 0..n {
+                    let ang = |k: f32| -1.35 + 2.7 * k / n as f32;
+                    let ray = |a: f32, r: f32| hub + v(-0.0004 * r / r2, a.cos() * r, a.sin() * r);
+                    let (a0, a1) = (ang(k as f32), ang(k as f32 + 1.0));
+                    b.tri(hub, ray(a0, r1), ray(a1, r1), tail);
+                    b.tri(ray(a0, r1), ray(a0, r2), ray(a1, r2), shade(tail, 0.85));
+                    b.tri(ray(a0, r1), ray(a1, r2), ray(a1, r1), shade(tail, 0.85));
+                }
+            } else if a.form == Form::BlackGrouse && cock {
+                b.taper(v(-0.0018, 0.0022, 0.0), v(-0.0028, 0.0025, 0.0), [0.0015, 0.0012], [0.0016, 0.0011], tail);
+                for side in [1.0, -1.0] {
+                    let root = v(-0.0026, 0.0025, 0.0004 * side);
+                    let mid = v(-0.0034, 0.0028, 0.0014 * side);
+                    b.taper(root, mid, [0.0012, 0.001], [0.0011, 0.001], tail);
+                    b.taper(mid, v(-0.0036, 0.0034, 0.0026 * side), [0.0011, 0.001], [0.001, 0.001], tail);
+                }
+            } else {
+                let (end, wide) = match a.form {
+                    Form::Capercaillie => (v(-0.0042, 0.0022, 0.0), 0.0021),
+                    Form::RuffedGrouse => (v(-0.0039, 0.0023, 0.0), 0.0026),
+                    _ => (v(-0.0034, 0.0024, 0.0), 0.0018),
+                };
+                let root = v(-0.0018, 0.0022, 0.0);
+                match band {
+                    // (the band the tail's outer half, as long along it as the far view's grain
+                    // lets it be drawn)
+                    Some(c) => {
+                        let at = root.lerp(end, 0.5);
+                        b.taper(root, at, [0.0015, 0.0012], [wide * 0.92, 0.0012], tail);
+                        b.taper(at, end, [wide * 0.92, 0.0012], [wide, 0.0012], c);
+                    }
+                    None => b.taper(root, end, [0.0015, 0.0012], [wide, 0.0011], tail),
+                }
+            }
+            // the round head on its short neck, up to watch or down to peck: the capercaillie's
+            // cock's held high on his longer neck; his shaggy beard, the ruffed grouse's black
+            // ruffs at the neck's sides, the spruce grouse's cock's black throat, and the cocks'
+            // red brows
+            let (poll, neck) = if a.form == Form::Capercaillie && cock { (v(0.0019, 0.0043, 0.0), 0.0015) } else { (v(0.0016, 0.0036, 0.0), 0.0013) };
+            let head = Head::between([poll, v(0.0024, 0.0012, 0.0)], [-0.2, -1.2], 0.0016, h);
+            let face = if a.form == Form::SpruceGrouse && cock { shade(body, 0.85) } else { body };
+            b.limb(v(0.001, 0.0023, 0.0), head.at(0.25, 0.0, 0.0), neck, neck, body);
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.75, -0.0001, 0.0), [0.0014, 0.0014], [0.0014, 0.0014], face);
+            if a.form == Form::RuffedGrouse {
+                for side in [1.0, -1.0] {
+                    let at = head.at(-0.1, -0.0004, 0.0).lerp(v(0.001, 0.0023, 0.0), 0.45) + Vec3::Z * 0.0005 * side;
+                    b.lump(at, at + v(-0.0005, -0.0007, 0.0005 * side), 0.0012, 0.0012, *f.grouse_black);
+                }
+            }
+            if cock {
+                let throat = head.at(0.35, -0.0006, 0.0);
+                match a.form {
+                    Form::Capercaillie => {
+                        b.lump(throat, throat + v(0.0001, -0.0011, 0.0), 0.0011, 0.001, shade(body, 0.8));
+                        b.spike(head.at(0.65, -0.0002, 0.0), head.at(1.05, -0.0005, 0.0), [0.001, 0.001], *f.grouse_bill);
+                    }
+                    Form::SpruceGrouse => b.lump(throat, throat + v(-0.0006, -0.0009, 0.0), 0.0011, 0.001, *f.grouse_black),
+                    _ => {}
+                }
+                // (each brow as small as the far view's grain lets it be drawn, whatever the
+                // bird's size: the spruce grouse's along the most of his head, the capercaillie's
+                // a spot over his eye)
+                let (w, half) = (0.00135 / big, 0.4 / big);
+                for side in [1.0, -1.0] {
+                    b.lump(head.at(0.35 - half, 0.0005, 0.0005 * side), head.at(0.35 + half, 0.0005, 0.0005 * side), w, w, *f.grouse_red);
+                }
+            }
+        }
         Form::BarnacleGoose => {
             let young = a.size < YOUNG;
             // grey over its back and folded wings, barred black and white, finer than the far view
@@ -3563,7 +3780,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             let head = Head::between([v(0.0011, 0.0027, 0.0), v(0.0015, 0.0011, 0.0)], [-0.15, -1.1], 0.0017, h);
             b.taper(head.at(-0.3, 0.0, 0.0), head.at(1.0, -0.0001, 0.0), [0.0019, 0.0019], [0.0014, 0.0014], fore.unwrap_or(coat));
         }
-        Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane => {
+        Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane | Form::RedCrownedCrane | Form::BlueCrane => {
             // the cranes: tall on their long legs, the neck long and the bill as long as the head
             // or longer, the tertials drooping over the tail in a bustle; each kind its size and
             // its colours: its body's, its primaries' under the bustle, the bustle's and its
@@ -3586,6 +3803,15 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                     let grey = var(*f.demoiselle_crane);
                     (DEMOISELLE, grey, shade(grey, 0.62), grey, *f.demoiselle_crane_tips)
                 }
+                Form::RedCrownedCrane => {
+                    // white, but the black of its tertials' bustle over its white tail
+                    let white = var(*f.red_crowned_crane);
+                    (RED_CROWNED, white, white, *f.crane_black, *f.crane_black)
+                }
+                Form::BlueCrane => {
+                    let grey = var(*f.blue_crane);
+                    (BLUE_CRANE, grey, shade(grey, 0.58), *f.blue_crane_tertials, shade(*f.blue_crane_tertials, 0.8))
+                }
                 _ => {
                     let slate = var(*f.crowned_crane);
                     (CROWNED, slate, *f.crane_black, *f.crowned_crane_tertials, shade(*f.crowned_crane_tertials, 0.82))
@@ -3600,6 +3826,8 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 }
                 Form::Sarus => ([body, body, *f.sarus_red], *f.sarus_red, *f.sarus_legs, *f.crane_bill, 1.05),
                 Form::DemoiselleCrane => ([black; 3], black, black, *f.crane_bill, 0.6),
+                Form::RedCrownedCrane => ([black; 3], black, shade(black, 1.4), *f.red_crowned_crane_bill, 1.05),
+                Form::BlueCrane => ([body; 3], body, black, *f.blue_crane_bill, 0.7),
                 _ => {
                     let pale = *f.crowned_crane_neck;
                     ([pale; 3], black, black, *f.crane_bill_dark, 0.55)
@@ -3623,7 +3851,13 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             // the bustle, arching up off the rump and drooping over the tail, its tips the darker
             b.lump(v(-0.0014, 0.0121, 0.0), v(-0.0044, 0.0117, 0.0), 0.0034, 0.0022, bustle);
             b.taper(v(-0.0042, 0.0117, 0.0), v(-0.0066, 0.0089, 0.0), [0.0032, 0.0022], [0.0024, 0.0017], bustle);
-            b.taper(v(-0.0062, 0.0093, 0.0), v(-0.0076, 0.0079, 0.0), [0.0023, 0.0017], [thin * 1.6, thin * 1.4], tips);
+            if a.form == Form::BlueCrane {
+                // its long tertials trailing behind it near to the ground
+                b.taper(v(-0.0062, 0.0093, 0.0), v(-0.0082, 0.0062, 0.0), [0.0023, 0.0017], [0.0016, 0.0012], bustle);
+                b.taper(v(-0.008, 0.0065, 0.0), v(-0.0088, 0.0046, 0.0), [0.0016, 0.0012], [thin * 1.6, thin * 1.4], tips);
+            } else {
+                b.taper(v(-0.0062, 0.0093, 0.0), v(-0.0076, 0.0079, 0.0), [0.0023, 0.0017], [thin * 1.6, thin * 1.4], tips);
+            }
             // the long neck, up and a little forward to watch or down to the ground to feed, in
             // its thirds' colours; the head and the bill on it
             let head = Head::between([v(0.0058, 0.0166, 0.0), v(0.009, 0.0026, 0.0)], [-0.12, -1.35], 0.0034 * (0.55 + 0.45 * bill_len), h);
@@ -3654,6 +3888,17 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 Form::Sarus => {
                     // its pale grey-green crown over the bare red of its head
                     b.lump(head.at(-0.04, 0.0006, 0.0), head.at(0.3, 0.0004, 0.0), 0.0014, thin * 1.4, *f.sarus_crown);
+                }
+                Form::RedCrownedCrane => {
+                    // the red of its bare crown, and the broad white band from behind its eye down
+                    // its nape to the foot of its neck
+                    b.lump(head.at(-0.1, 0.0006, 0.0), head.at(0.45, 0.0006, 0.0), thin * 1.4, thin * 1.4, *f.crane_red);
+                    let low = quad(foot, bend, top, 0.12) + v(-0.0008, 0.0003, 0.0);
+                    b.limb(head.at(-0.15, 0.0002, 0.0), low, thin * 1.5, thin * 1.9, *f.red_crowned_crane);
+                }
+                Form::BlueCrane => {
+                    // its large head, the pale crown swelling over its eyes and back over its nape
+                    b.lump(head.at(-0.25, 0.0005, 0.0), head.at(0.4, 0.0006, 0.0), 0.0019, 0.0017, *f.blue_crane_crown);
                 }
                 Form::DemoiselleCrane => {
                     // the long black plumes hanging over its breast from the foot of its neck,
@@ -4381,6 +4626,29 @@ const DEMOISELLE: f32 = 0.82;
 /// over it.
 const CROWNED: f32 = 0.92;
 
+/// How large the red-crowned crane is drawn against the common crane: some 1.5 m tall, the
+/// largest of the cranes but the sarus.
+const RED_CROWNED: f32 = 1.18;
+
+/// How large the blue crane is drawn against the common crane: some 1.0 to 1.2 m tall, its long
+/// tertials trailing behind.
+const BLUE_CRANE: f32 = 0.95;
+
+/// How large the grouse are drawn against the Svalbard ptarmigan (some 35 cm long), each cock's
+/// where they are drawn apart: the capercaillie's some 85 cm, the black grouse's 55, the hazel
+/// grouse 36, the ruffed grouse 45 and the spruce grouse 40.
+const CAPERCAILLIE: f32 = 2.4;
+const BLACK_GROUSE: f32 = 1.55;
+const HAZEL_GROUSE: f32 = 1.05;
+const RUFFED_GROUSE: f32 = 1.28;
+const SPRUCE_GROUSE: f32 = 1.13;
+
+/// How large the grouse's hens are drawn against their cocks: the capercaillie's some 60 cm
+/// against his 85, the black grouse's 42 against his 55, the spruce grouse's a little smaller.
+const CAPERCAILLIE_HEN: f32 = 0.72;
+const BLACK_GROUSE_HEN: f32 = 0.78;
+const SPRUCE_GROUSE_HEN: f32 = 0.95;
+
 /// How large the marabou is drawn against the white stork: some 1.2 to 1.5 m tall, hunched, against
 /// its 1.0 to 1.15.
 const MARABOU: f32 = 1.28;
@@ -5021,6 +5289,17 @@ mod tests {
                 Form::Greylag => (0.0145..0.0195, 0.018..0.024),
                 Form::CanadaGoose => (0.019..0.024, 0.022..0.028),
                 Form::SwanGoose => (0.017..0.022, 0.019..0.025),
+                // the grouse of the northern woods, their cocks: the capercaillie's with his tail
+                // fanned as tall as he is long, the black grouse's with his lyre, the hazel
+                // grouse the ptarmigan's size; and two more cranes, the red-crowned between the
+                // common crane and the sarus, the blue crane a little under the common crane
+                Form::Capercaillie => (0.017..0.024, 0.017..0.024),
+                Form::BlackGrouse => (0.009..0.0125, 0.014..0.019),
+                Form::HazelGrouse => (0.0057..0.008, 0.0082..0.0115),
+                Form::RuffedGrouse => (0.007..0.0097, 0.011..0.0155),
+                Form::SpruceGrouse => (0.0065..0.009, 0.0088..0.0123),
+                Form::RedCrownedCrane => (0.028..0.035, 0.027..0.034),
+                Form::BlueCrane => (0.022..0.029, 0.022..0.029),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -5051,9 +5330,9 @@ mod tests {
         assert!(height(Form::Fox) > 1.1 * height(Form::Macaque));
         // the fishing cat as tall as a fox at the shoulder; the water monitor, its head up, lower
         // than all but Ballarat's three low ones and Cairo's mongoose and hare (and the others
-        // listed, the pheasant's and the junglefowl's hens last), and longer than the fox and the
-        // fishing cat by half
-        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot | Form::Ptarmigan | Form::MountainHare | Form::SnowshoeHare | Form::Lemming | Form::NorwayLemming | Form::CollaredLemming | Form::Pheasant | Form::Junglefowl);
+        // listed, the pheasant's and the junglefowl's hens, and the grouse's, last), and longer
+        // than the fox and the fishing cat by half
+        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot | Form::Ptarmigan | Form::MountainHare | Form::SnowshoeHare | Form::Lemming | Form::NorwayLemming | Form::CollaredLemming | Form::Pheasant | Form::Junglefowl | Form::Capercaillie | Form::BlackGrouse | Form::HazelGrouse | Form::RuffedGrouse | Form::SpruceGrouse);
         assert!(height(Form::FishingCat) > 1.3 * height(Form::WaterMonitor) && Form::ALL.into_iter().all(|f| f == Form::WaterMonitor || low(f) || height(f) > height(Form::WaterMonitor)));
         // Ballarat's: the grey kangaroo's doe sitting up a good deal taller than the fox, and her
         // buck a third as large again; the swamp wallaby lower than her by a fifth; the wombat
@@ -5224,9 +5503,22 @@ mod tests {
         assert!(cranes.into_iter().all(|f| f == Form::DemoiselleCrane || height(f) > 1.05 * height(Form::DemoiselleCrane)));
         assert!(height(Form::Jabiru) > height(Form::Marabou) && height(Form::Marabou) > height(Form::WhiteStork));
         assert!(height(Form::Ostrich) > 1.1 * height(Form::Emu) && height(Form::Emu) > 1.05 * height(Form::Rhea) && height(Form::Rhea) > 1.2 * height(Form::LesserRhea));
-        for form in [Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl] {
+        for form in [Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl, Form::Capercaillie, Form::BlackGrouse] {
             assert!(male_height(form) > 1.08 * height(form), "{form:?}");
         }
+        // the red-crowned crane under the sarus and over the common crane, the blue crane
+        // between the common crane and the demoiselle
+        assert!(height(Form::Sarus) > 1.05 * height(Form::RedCrownedCrane) && height(Form::RedCrownedCrane) > 1.1 * height(Form::Crane));
+        assert!(height(Form::Crane) > height(Form::BlueCrane) && height(Form::BlueCrane) > 1.1 * height(Form::DemoiselleCrane));
+        // the grouse: the capercaillie's cock far the largest, his tail fanned over twice the
+        // ptarmigan's height, and his hen a good deal smaller but still over the black grouse's
+        // cock; then the ruffed grouse, the spruce grouse and the hazel grouse, the last the
+        // ptarmigan's size; the spruce grouse's hen a little smaller than her cock
+        assert!(male_height(Form::Capercaillie) > 2.5 * height(Form::Ptarmigan) && male_length(Form::Capercaillie) > 1.05 * length(Form::Capercaillie));
+        assert!(length(Form::Capercaillie) > 1.05 * male_length(Form::BlackGrouse) && male_length(Form::BlackGrouse) > 1.15 * length(Form::BlackGrouse));
+        assert!(length(Form::RuffedGrouse) > 1.15 * length(Form::SpruceGrouse) && length(Form::SpruceGrouse) > length(Form::HazelGrouse));
+        assert!((height(Form::HazelGrouse) / height(Form::Ptarmigan) - 1.0).abs() < 0.15);
+        assert!(male_height(Form::SpruceGrouse) > 1.04 * height(Form::SpruceGrouse));
         // Patagonia's deer: the huemul shorter than the white-tailed deer and taller than the
         // roe, the pudú not much over half the roe's height; and the ring-tailed lemur, its tail
         // held up, far over the brown lemur, whose tail hangs
@@ -5247,7 +5539,7 @@ mod tests {
         assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer, Form::Reindeer, Form::Sambar, Form::Huemul, Form::Pudu]);
         assert_eq!(
             Form::ALL.into_iter().filter(|f| f.males_apart() && !f.antlered()).collect::<Vec<_>>(),
-            [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle, Form::Gaur, Form::Bison, Form::Wisent, Form::MuskOx, Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl]
+            [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle, Form::Gaur, Form::Bison, Form::Wisent, Form::MuskOx, Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl, Form::Capercaillie, Form::BlackGrouse, Form::SpruceGrouse]
         );
         // the macropods, the rabbit and the hare hop; the koala, the Amazon's monkeys and its sloth
         // sit in the trees
@@ -5416,8 +5708,9 @@ mod tests {
         // the air and on the ground by turns)
         for form in Form::ALL {
             // as many faces either way: the ears and the antlers go down with the head (the
-            // turkey's tom folds his fan to lower his, so it is his hen's that are counted)
-            let male = form != Form::Turkey;
+            // turkey's tom and the capercaillie's cock fold their fans to lower theirs, so it is
+            // their hens' that are counted)
+            let male = !matches!(form, Form::Turkey | Form::Capercaillie);
             let up = built(Animal { male, ..Animal::standing(form) });
             let down = built(Animal { head: 1.0, male, ..Animal::standing(form) });
             assert_eq!(up.pos.len(), down.pos.len(), "{form:?}");
@@ -5461,3 +5754,4 @@ mod tests {
         }
     }
 }
+
