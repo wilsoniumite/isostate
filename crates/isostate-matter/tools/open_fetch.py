@@ -9,7 +9,7 @@ nowhere else. Run it again with --no-fetch to trim the raw files once more witho
     python tools/open_fetch.py --raw <folder> --no-fetch
     python tools/open_fetch.py --raw <folder> --only wikidata
 
-The sources (docs/designs/matter-open-data.md says more):
+The sources (docs/designs/matter-sources.md, "The second check: open data, run by anyone" says more):
   Wikidata, through its query service (CC0): the elements' and minerals' properties.
   NIST's open release of the NBS tables of chemical thermodynamic properties (mds2-2124): the
     compounds' enthalpies of formation and entropies, and the elements' entropies.
