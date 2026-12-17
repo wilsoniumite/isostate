@@ -736,7 +736,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // the year put away, its foundings, the year's students moved, next year's staff
     crate::university::choose_seat(st, year);
     // highways (docs/rules/highways.md): what the works in hand will want next year
-    let works_next = crate::highways::spend_next(st, P);
+    let works_next = crate::highways::spend_next(st);
     let mut uni_news = Vec::new();
     let uc = crate::university::close_year(st, C, P, year, &mut uni_news);
     let p = &mut st.purse;

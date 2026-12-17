@@ -26,8 +26,6 @@ fn the_station_charge_needs_no_year_in_hands() {
     assert!(!haulage::on(&st, &P), "off, the charge waits for 1901");
     P.carriage.in_hands = true;
     assert!(haulage::on(&st, &P), "in hands, the charge is laid from the first year");
-    P.haulage.handling = false;
-    assert!(!haulage::on(&st, &P), "the station's own switch still rules");
 }
 
 /// Island 7 run to 1754 from a start with the three switches on: it runs, the

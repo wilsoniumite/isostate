@@ -438,7 +438,7 @@ pub fn update_roads(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
     let worn = &wear;
     // highways (docs/rules/highways.md): the weight by road, which the state's sums read
-    crate::highways::note_wear(st, P, worn);
+    crate::highways::note_wear(st, worn);
     let [t1, t2, t3] = P.road_thresholds;
     let thr = [0.0, t1, t2, t3];
     let keeping = crate::lorry::keeping(st, C, P, year);

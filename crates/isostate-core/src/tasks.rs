@@ -1025,7 +1025,7 @@ pub struct TasksState {
     /// lorries' oil and their plant cost, as paid.
     pub cart_paid_run: Vec<f64>,
     pub cart_paid_plant: Vec<f64>,
-    /// By town, under the hauliers' till (`lorry.till`; empty without it): the
+    /// By town, the hauliers' till (empty until the carting is first costed): the
     /// till, and the share of this month's carting pay that is the lorries'
     /// (`cart_cost` over `cart_hands * wage + cart_cost`, at the wage the
     /// carters were hired at).
@@ -2263,15 +2263,13 @@ pub fn cart_hiring(st: &mut State, C: &Content, P: &Params) -> bool {
         st.tasks.cart_cost[t] = m;
     }
     // the hauliers' till: the lorries' part of each hour of the carting's work
-    if P.lorry.till {
-        let T = st.T_max;
-        st.tasks.cart_till.resize(T, 0.0);
-        st.tasks.cart_split.resize(T, 0.0);
-        for t in 0..T {
-            let (h, m) = (st.tasks.cart_hands[t], st.tasks.cart_cost[t]);
-            let all = h * st.wage[t] + m;
-            st.tasks.cart_split[t] = if st.town_active[t] && m > 0.0 && all > 0.0 { m / all } else { 0.0 };
-        }
+    let T = st.T_max;
+    st.tasks.cart_till.resize(T, 0.0);
+    st.tasks.cart_split.resize(T, 0.0);
+    for t in 0..T {
+        let (h, m) = (st.tasks.cart_hands[t], st.tasks.cart_cost[t]);
+        let all = h * st.wage[t] + m;
+        st.tasks.cart_split[t] = if st.town_active[t] && m > 0.0 && all > 0.0 { m / all } else { 0.0 };
     }
     true
 }
@@ -2283,7 +2281,7 @@ pub fn cart_hiring(st: &mut State, C: &Content, P: &Params) -> bool {
 pub struct CartBuy {
     pub run: Mat,
     pub plant: Mat,
-    /// By town, under the hauliers' till (`lorry.till`; empty without it): what
+    /// By town, under the hauliers' till (empty without it): what
     /// the till keeps back at the month's end, the plant its lorries still lack
     /// for the share the carting means to hold and the month's oil, at the
     /// month's prices; and the most the town's households may put into it this
@@ -2296,7 +2294,7 @@ pub struct CartBuy {
 /// `budgets` is what each town's households spend this month (rent and
 /// goods), set before this is asked.
 ///
-/// Under the hauliers' till (`lorry.till`, docs/rules/lorry.md, "The lorry's
+/// Under the hauliers' till (docs/rules/lorry.md, "The lorry's
 /// bill") each town's order is then cut to what its carting can pay at the
 /// month's prices: what the till holds, and what the town's households may put
 /// into it from their savings, the cash they will not spend this month, up to
@@ -2311,7 +2309,7 @@ pub fn cart_orders(st: &State, C: &Content, P: &Params, budgets: &[f64]) -> Opti
     let (T, G) = (st.T_max, C.G);
     let sh = C.tasks.carting;
     let (mut run, mut plant) = (Mat::zeros(T, G), Mat::zeros(T, G));
-    let till = P.lorry.till && st.tasks.cart_till.len() == T;
+    let till = st.tasks.cart_till.len() == T;
     let (mut keep, mut put) = if till { (vec![0.0; T], vec![0.0; T]) } else { (Vec::new(), Vec::new()) };
     let mut any = false;
     for t in (0..T).filter(|&t| st.town_active[t]) {
@@ -2383,8 +2381,8 @@ pub fn cart_deliver(st: &mut State, C: &Content, run: &Line, plant: &Line, fill:
 /// the households paid it before): out of the till, and what the till lacks out
 /// of the households' purse, which `cart_orders` bounded by `CartBuy::put`.
 /// Without the till, out of the households' purse as the lorry first landed.
-pub fn cart_pay(st: &mut State, P: &Params, b: &CartBuy, paid: &[f64]) {
-    if !(P.lorry.till && b.put.len() == paid.len() && st.tasks.cart_till.len() == paid.len()) {
+pub fn cart_pay(st: &mut State, b: &CartBuy, paid: &[f64]) {
+    if !(b.put.len() == paid.len() && st.tasks.cart_till.len() == paid.len()) {
         for (t, &v) in paid.iter().enumerate() {
             st.hh_cash[t] -= v;
         }
@@ -2407,7 +2405,7 @@ pub fn cart_pay(st: &mut State, P: &Params, b: &CartBuy, paid: &[f64]) {
 /// till paid out whole. Nothing without the till.
 pub fn cart_till_close(st: &mut State, P: &Params, b: Option<&CartBuy>, hh_inc: &mut [f64]) {
     let T = hh_inc.len();
-    if !(P.lorry.till && st.tasks.cart_till.len() == T) {
+    if st.tasks.cart_till.len() != T {
         return;
     }
     let labor = P.carting.labor;

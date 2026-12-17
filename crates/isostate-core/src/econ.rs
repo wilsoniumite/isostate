@@ -356,7 +356,7 @@ pub fn money_total(st: &State) -> f64 {
         + pairwise_sum(&st.lord_income);
     // state (docs/rules/state.md): the treasury, nothing while the purse is off
     let total = if st.purse.treasury != 0.0 { total + st.purse.treasury } else { total };
-    // the lorry (docs/rules/lorry.md): the hauliers' tills, none without `lorry.till`
+    // the lorry (docs/rules/lorry.md): the hauliers' tills
     let total = if st.tasks.cart_till.is_empty() { total } else { total + pairwise_sum(&st.tasks.cart_till) };
     if families::active(st) { total + families::cash_total(st) } else { total }
 }
@@ -1549,14 +1549,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // the lorry (docs/rules/lorry.md): the hauliers own their lorries and pay for
     // their oil and plant: under the hauliers' till out of the till their carting
-    // is paid into (`lorry.till`), and without it out of the households' purse
+    // is paid into, and without it out of the households' purse
     let cart_pay = ledger.paid(C, p, &LORRIES);
     for (t, &v) in cart_pay.iter().enumerate() {
         merch[t] += v;
         sales_value[t] += v;
     }
     if let (Some(b), Some((_, got))) = (&cbuy, ledger.together(&LORRIES)) {
-        crate::tasks::cart_pay(st, P, b, &cart_pay);
+        crate::tasks::cart_pay(st, b, &cart_pay);
         crate::tasks::note_cart_paid(st, &got, ledger.got(LORRIES[1]).unwrap());
     }
     if families::active(st) {
@@ -1979,7 +1979,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::purse::month(st, P, &w, &pay_banked, &mut hh_inc);
     // the lorry (docs/rules/lorry.md, "The lorry's bill"): the lorries' part of the
     // month's carting pay goes into the hauliers' till, and what it need not keep
-    // comes back out to the households (nothing without `lorry.till`)
+    // comes back out to the households
     crate::tasks::cart_till_close(st, P, cbuy.as_ref(), &mut hh_inc);
 
     for t in 0..T {

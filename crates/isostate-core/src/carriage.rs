@@ -31,7 +31,7 @@
 //! trunk roads, the port's own railway planner, and the year's book of fares.
 //!
 //! With the switch on, `longrun.freight_from` and landfall's stopgap are not
-//! read, and the railway's station charge (`haulage.handling`) is laid from the
+//! read, and the railway's station charge (`haulage::station`) is laid from the
 //! first year, since it is only ever laid on a train's edges
 //! (`haulage::on`). Off, every function here returns what `longrun::freight`
 //! returns, to the bit, and nothing else is read.
