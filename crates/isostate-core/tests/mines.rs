@@ -65,9 +65,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // tree laid no common fund on islands 1 to 10 is in debt for a single month
         // to 1770, with six families or none. The rule is the commons' own and the
         // tree does not touch it, so it is tried on the island as it was without it.
-        // And on the old island: since the game's rules took the new land
-        // (docs/rules/land.md) island 3 is another island, so the
-        // case is played with the land off.
+        // On the tests' land (the case was the old island's, which went on 17 December 2026).
         let mut P = commons(3, families, end_year);
         P.tree = Default::default();
         isostate_core::params::test_land_on(&mut P);
@@ -382,7 +380,7 @@ fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
 
 #[test]
 fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
-    // (held back on the island maker's island 3, the tests' frozen island, at stage 5c2 of the globe: the case is
+    // (island 3 of the tests' land; held back on the island maker's island 3 at stage 5c2 of the globe: the case is
     // two workings of fifty hands each in that island's third year. Planet 3 had them until the
     // water's second pass moved its history, and then had one.)
     let mut P = params(3, 0, 1752);

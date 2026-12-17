@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use isostate_core::chronicle::{self, ChronicleParams, Why};
 use isostate_core::*;
 
-/// The game's rules. On the island maker's island 7, whose land is frozen: every test here reads
+/// The game's rules. On island 7 of the tests' land, whose ground is frozen: every test here reads
 /// the news of one island's history (how many towns it founds, which stories
 /// it tells, how many items a year), and a piece of a globe's history moves
 /// with every mend of the globe. They were played on planet 7 at stage 5c2 of

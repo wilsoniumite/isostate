@@ -18,7 +18,7 @@ use isostate_core::*;
 
 const TO: i64 = 1935;
 
-/// The island maker's island 7, whose land is frozen: when care is found, how
+/// Island 7 on the tests' land, whose ground is frozen: when care is found, how
 /// many hands it takes and what share of its price they are paid are one
 /// island's history (docs/rules/README.md, "Where a test is played").
 fn params(care_on: bool) -> Params {

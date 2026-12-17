@@ -28,8 +28,8 @@
 //! - the climate, each cell's twelve months, is carried in `Landform::climate`
 //!   (`Months`), made again from the planet each time and never recorded.
 //!
-//! Off, nothing here runs: that is the tests' frozen island
-//! (`params::test_island`), which no game is played on.
+//! The tests' land is such a region frozen in a file (`params::test_land`,
+//! `GlobeParams::frozen`), built here as any planet's; no game is played on it.
 //!
 //! A planet takes about a minute on all threads, so each made `Area` is kept on
 //! disk by the island's number, the globe's settings, the file's format and
@@ -572,9 +572,9 @@ pub fn corn_land(world: &World) -> f64 {
     (0..world.land.len()).filter(|&c| world.land[c] && world.terrain[c] != MOUNTAINS && !wild.is_some_and(|lf| lf.is_wild(c))).map(|c| world.fertility[c]).sum()
 }
 
-/// The corn land of the island as it comes, cells: the mean of islands 1 to 8, 3,080 to 3,229
-/// (`corn_land` of each; `cargo run -p isostate-core --example globe_areas --
-/// 1-8 --island` prints them). A ruler for an area's ground, rich or poor,
+/// The corn land of the island maker's islands, cells: the mean of islands 1 to 8, 3,080 to
+/// 3,229 (`corn_land` of each, taken before the island maker went on 17 December 2026). A
+/// ruler for an area's ground, rich or poor,
 /// and no rule's: the settled start's people are the start's on any land
 /// (stage 5c2 tried them in proportion to the corn land and left it out:
 /// docs/designs/globe.md, "Stage 5c2").

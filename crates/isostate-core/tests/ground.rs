@@ -7,8 +7,8 @@
 //! strokes saved and loaded, and a run with no window given the same strokes
 //! as a dated list, come back the same to the last digit.
 //!
-//! Every case is played on the island maker's island 7 (the tests' frozen island,
-//! whose land is frozen: each case is one island's history, a town with no
+//! Every case is played on island 7 of the tests' land (`params::test_land`,
+//! whose ground is frozen: each case is one island's history, a town with no
 //! coal in its district, the first city's pits; docs/rules/README.md, "Where
 //! a test is played") under the game's rules with six families, and
 //! compares a game with a copy of itself left untouched. It

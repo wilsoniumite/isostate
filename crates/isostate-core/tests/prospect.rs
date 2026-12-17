@@ -3,7 +3,7 @@
 //! (`Landform::deposits`) are the squares' own fields, laid out over their
 //! nodes, with each node's depth to the deposit's top and what of it shows.
 //! No rule reads them yet, so nothing here plays a game: the land alone is
-//! made, on the tests' frozen island and on a small planet's area (the
+//! made, on the tests' land and on a small planet's area (the
 //! globe's own tests' planet, kept on disk in the full one's place).
 #![allow(non_snake_case)]
 

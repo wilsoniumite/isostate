@@ -4,7 +4,7 @@
 //! harbour trusts build; and every row of `data/ports.toml` says where it
 //! comes from.
 //!
-//! Played on the tests' frozen island (`params::test_island`), under the game's
+//! Played on the tests' land (`params::test_land`), under the game's
 //! rules with the rules its cases lean on set by name: the crossings, whose `hurdle` and `rate` the trusts read, as the
 //! game has them on 15 December 2026.
 #![allow(non_snake_case)]
@@ -12,7 +12,7 @@
 use isostate_core::ports::{self, LANDING};
 use isostate_core::*;
 
-/// The frozen island to `end`, with the crossings' hurdle given.
+/// The tests' land to `end`, with the crossings' hurdle given.
 fn params(end: i64, hurdle: f64) -> Params {
     let mut P = params::test_land();
     P.seed = 3;
