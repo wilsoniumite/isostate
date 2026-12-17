@@ -33,7 +33,7 @@ use crate::state::State;
 /// at the highest wage the month allows (`hi`, a log wage), where `demand(t,
 /// x)` is town `t`'s hands asked for at log wage `x`, as the search sums them.
 /// Each such town's wage is set at that highest wage.
-pub fn short_towns(st: &State, P: &Params, hi: &[f64], supply: &[f64], demand: &dyn Fn(usize, f64) -> f64, w: &mut [f64]) -> Vec<bool> {
+pub fn short_towns(st: &State, _P: &Params, hi: &[f64], supply: &[f64], demand: &dyn Fn(usize, f64) -> f64, w: &mut [f64]) -> Vec<bool> {
     let mut short = vec![false; w.len()];
     for t in 0..w.len() {
         if st.town_active[t] && demand(t, hi[t]) > supply[t] {

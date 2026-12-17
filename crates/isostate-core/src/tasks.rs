@@ -2091,7 +2091,7 @@ fn life_of(C: &Content, f: usize, st: &State) -> f64 {
 
 /// A use on the carting has been found and may act: the lorry
 /// (docs/rules/lorry.md). Until then the carters are the port's to the byte.
-fn cart_on(st: &State, P: &Params) -> bool {
+fn cart_on(st: &State, _P: &Params) -> bool {
     active(st) && !st.tasks.cart_auto.is_empty()
 }
 

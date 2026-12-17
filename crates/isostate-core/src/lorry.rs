@@ -92,7 +92,7 @@ pub const MOTOR: &str = "motor_vehicle";
 /// share of the lorry's saving had there. The saving is `1 - kappa`, kappa the
 /// cost of an hour of the carting's work over the wage in the year just closed;
 /// before the lorry carts anything kappa is unset and this is `ROAD_MULT`.
-pub fn road_mult(st: &State, P: &Params) -> [f64; 4] {
+pub fn road_mult(st: &State, _P: &Params) -> [f64; 4] {
     let k = st.tasks.cart_kappa;
     if !(k > 0.0 && k < 1.0) {
         return ROAD_MULT;
@@ -125,22 +125,16 @@ pub fn kept(keeping: bool, level: u8) -> bool {
     keeping && level >= 2
 }
 
-/// The lorry's series, after the reckoning of pay's and before the ages', only while the lorry may be found (a
-/// run with it off keeps the list it kept): `lorry_share`, the share of the
+/// The lorry's series, after the reckoning of pay's and before the ages': `lorry_share`, the share of the
 /// carting's hauling the lorries in place did in the month, each town by its
 /// carting's work (nought before the find), which the viewer's Traffic view
 /// reads to tell road freight by lorry from road freight by cart.
-pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
-    if true {
-        reg.add("lorry_share", "Hauling done by lorry, of the carting's", "transport", "share", n_months);
-    }
+pub fn add_series(reg: &mut crate::observer::Series, _P: &Params, n_months: usize) {
+    reg.add("lorry_share", "Hauling done by lorry, of the carting's", "transport", "share", n_months);
 }
 
 /// The month's figure (`observer::record_month`).
-pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: usize) {
-    if false {
-        return;
-    }
+pub fn record_month(st: &State, _P: &Params, s: &mut crate::observer::Series, t: usize) {
     let tk = &st.tasks;
     let (mut a, mut b) = (0.0, 0.0);
     for i in 0..tk.cart_work.len().min(tk.cart_held.len()).min(st.town_active.len()) {
