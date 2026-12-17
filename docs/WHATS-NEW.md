@@ -4,13 +4,17 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.6.0
 
-**Follow a ribbon.** In a sandbox, pick a town and press K for Making. Click a ribbon to see which goods travel that way. Click the underlined name in the key to open the group’s card. The wool and cloth trade has finally unravelled.
-
-**Fuel at the works.** Under experimental rules, a furnace burns the mix of fuels the town can supply. A shortage of electricity for a motor also shows up in the works’ purchases. The switch is off to begin with.
+**The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
 
 **Follow a good.** In Markets, open Goods and choose a group or a single good. Follow the links from coal to steel to machinery and back. Between towns shows how much the journey adds to the price. Even coal goes up in the world.
 
-**The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
+**Taking stock.** The count beside a goods group now tells you how many goods will open. A trade that has fallen idle still has its place. Look at the foot of the list for goods the island has yet to make.
+
+**Follow a ribbon.** In a sandbox, pick a town and press K for Making. Click a ribbon to see which goods travel that way. Click the underlined name in the key to open the group’s card. The wool and cloth trade has finally unravelled.
+
+**Curves.** Railways turn no tighter than a train can, 264 m at the least. Lines that lost height in knots on a hillside now curve round the hill or go through it. The railways have stopped knitting.
+
+**Going on with a save.** Games from 0.5.0 keep their original land. A replay can come out differently. Keep a copy of the old save if you want to go back. Version 0.5.0 cannot read a game saved by this version.
 
 **Ports.** Under experimental rules, towns build quays and docks where trade pays. A shore without one is a landing, dearer and for small craft. A town's card shows its berth and year. Quays are drawn at the water.
 
@@ -18,7 +22,9 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Whole tasks.** Under experimental rules, machines at coal pits take whole tasks. As they take the hauling, the minding and overseeing it needed go too. A pit needs fewer hands for its coal.
 
-**Curves.** Railways turn no tighter than a train can, 264 m at the least. Lines that lost height in knots on a hillside now curve round the hill or go through it. The railways have stopped knitting.
+**Fuel at the works.** In a sandbox, turn on fuel.ration in Rules. A furnace burns the mix of fuels the town can supply. A shortage of electricity for a motor also shows up in the works’ purchases. Experimental leaves this switch off.
+
+**Room to let.** In a research trial, households rent rooms. This rule stays off in the game. Owners pay for repairs and order building work when the rent will cover it. A slowly growing pile of rocks is not a house.
 
 ## 0.5.0
 

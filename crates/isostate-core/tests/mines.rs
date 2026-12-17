@@ -432,6 +432,209 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
 }
 
 #[test]
+fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
+    let off = default_params();
+    assert!(!off.mines.tenure);
+    assert!(serde_json::to_value(&off).unwrap()["mines"].get("tenure").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.tenure" && e.value == false));
+    let on = sweep::set_field(&off, "mines.tenure", &serde_json::json!(true)).unwrap();
+    assert!(on.mines.tenure);
+    let back: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
+    assert_eq!(back.mines, on.mines);
+    assert_eq!(sweep::set_field(&on, "mines.tenure", &serde_json::json!(false)).unwrap(), off);
+}
+
+#[test]
+fn royalty_activity_is_optional_and_compares_a_whole_hand_over_the_same_months() {
+    let off = default_params();
+    assert!(!off.mines.royalty_activity);
+    assert!(serde_json::to_value(&off).unwrap()["mines"].get("royalty_activity").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.royalty_activity" && e.value == false));
+    let mut P = sweep::set_field(&off, "mines.royalty_activity", &serde_json::json!(true)).unwrap();
+    assert!(P.mines.royalty_activity);
+    let back: Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
+    assert_eq!(back.mines, P.mines);
+    assert_eq!(sweep::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap(), off);
+
+    // Two seams under one cell pay separate royalties at one market's wage.
+    // Only the second working is open. December's wage alone would be too low.
+    let mut st = State {
+        N: 2, catch: vec![1, 0], mine_year: 1928, mine_months: 11,
+        mine_sectors: vec![1, 2], mine_opened: vec![0, 0, 1834, 0], mine_idle: vec![9; 4],
+        mine_rich: mat::Mat::filled(2, 2, 1.0), mine_acc: mat::Mat::zeros(6, 2), mine_crew_each: vec![0.0; 2],
+        ex_town: vec![1], ex_cell: vec![0], ex_sector: vec![2], wage_acc: vec![0.0, 22.0],
+        ..State::default()
+    };
+    st.mine_acc[(4, 0)] = 100.0;
+    st.mine_acc[(5, 0)] = 24.0;
+    mines::note_month(&mut st, &P, &[500.0], &[0.5], &[-1.0], &[0.5, 1.0]);
+    assert_eq!(st.mine_wages[0], 23.0);
+    assert_eq!(st.mine_acc[(5, 0)], 23.0);
+    assert!(!mines::blocks_town(&st, &off, 0));
+    // The new catchment at review must not reprice last year's work.
+    st.catch[0] = 0;
+    for tenure in [false, true] {
+        P.mines.tenure = tenure;
+        for (bill, paid, working) in [
+            (23.0, 23.0, true), (23.0, 22.99, false), (23.0, 1e-70, false), (23.0, -1.0, false),
+            (0.0, 0.0, false), (0.0, 1.0, false), (-1.0, 1.0, false), (f64::NAN, 1.0, false),
+            (23.0, f64::INFINITY, false), (23.0, f64::NAN, false),
+        ] {
+            st.mine_wages[0] = bill;
+            st.mine_acc[(5, 0)] = paid;
+            assert_eq!(mines::blocks_town(&st, &P, 0), working, "tenure={tenure}, bill={bill}, paid={paid}");
+            assert_eq!(st.mine_idle[2], 9);
+        }
+        st.mine_acc[(1, 0)] = 12.0;
+        st.mine_acc[(5, 0)] = -100.0;
+        assert!(mines::blocks_town(&st, &P, 0));
+        st.mine_acc[(1, 0)] = 0.0;
+    }
+}
+
+#[test]
+fn mine_tenure_reads_the_workings_own_idle_count_once() {
+    let mut P = default_params();
+    let mut st = State {
+        N: 2, catch: vec![0, 0], mine_year: 1928, mine_months: 12,
+        mine_sectors: vec![1, 2], mine_opened: vec![0, 0, 1834, 0], mine_idle: vec![0; 4],
+        mine_rich: mat::Mat::zeros(2, 2), mine_acc: mat::Mat::zeros(6, 2), mine_hands: mat::Mat::zeros(2, 2),
+        ..State::default()
+    };
+    st.mine_rich[(1, 0)] = 0.8;
+    st.mine_hands[(1, 0)] = 15.0;
+    st.mine_acc[(1, 0)] = 0.63 * 12.0;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    P.mines.tenure = true;
+    assert!(mines::blocks_town(&st, &P, 0));
+    assert!(!mines::blocks_town(&st, &P, 1));
+    st.mine_idle[2] = 9;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    assert_eq!(st.mine_idle[2], 9);
+    st.mine_acc[(1, 0)] = 12.0;
+    assert!(mines::blocks_town(&st, &P, 0), "a full hand breaks the run of idle years");
+    st.mine_acc[(1, 0)] = 0.0;
+    st.mine_months = 0;
+    st.mine_hands[(1, 0)] = 0.0;
+    assert!(mines::blocks_town(&st, &P, 0), "nine idle years already on the books");
+    st.mine_months = 12;
+    st.mine_idle[2] = 0;
+    for (years, kept) in [(0, false), (1, false), (2, true)] {
+        P.mines.idle_years = years;
+        assert_eq!(mines::blocks_town(&st, &P, 0), kept);
+    }
+    st.mine_rich[(1, 0)] = 0.0;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    st.mine_rich[(1, 0)] = 0.8;
+    st.catch[0] = -1;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    st.catch[0] = 0;
+    P.mines.enabled = false;
+    assert!(!mines::blocks_town(&st, &P, 0));
+}
+
+/// Both ways of founding a town always build on its centre, even when
+/// its other ground avoids the pit. Put a working on the preferred site.
+#[test]
+fn mine_tenure_keeps_a_new_market_beside_the_pit() {
+    let mut P = params(3, 0, 1752);
+    params::test_island_land(&mut P);
+    P.found_activity = 0.0;
+    P.found_distance = 0.0;
+    let mut s = sim::start(&P, default_content());
+    for month in 0..12 {
+        sim::run_month(&mut s, month).unwrap();
+    }
+    s.st.cell_flow_year = s.st.cell_flow.clone();
+    let centre = |st: &State, p: &Params| {
+        if p.people.enabled {
+            peopling::candidates(st, &s.content, p)[0].cell
+        } else {
+            let mut a = st.clone();
+            let made = people::found_towns(&mut a, &s.content, p, &mut s.rngs.people.clone(), s.year, &mut Vec::new());
+            a.town_node[made[0]]
+        }
+    };
+    for people in [true, false] {
+        P.people.enabled = people;
+        P.mines.tenure = false;
+        let mut st = s.st.clone();
+        let c = centre(&st, &P);
+        st.mine_opened[c] = 1700;
+        st.mine_rich[(0, c)] = 1.0;
+        st.mine_idle[c] = 0;
+        st.mine_acc[(0, c)] = 0.0;
+        assert_eq!(centre(&st, &P), c);
+        P.mines.tenure = true;
+        assert!(mines::blocks_town(&st, &P, c));
+        assert_ne!(centre(&st, &P), c);
+    }
+}
+
+/// Give an actual working a lean year and let the town grow to every
+/// available square. Test the allocation and the review in their real order.
+#[test]
+fn mine_tenure_holds_the_lease_until_the_review_gives_it_up() {
+    let mut P = params(3, 0, 1752);
+    params::test_island_land(&mut P);
+    let mut s = sim::start(&P, default_content());
+    for month in 0..12 {
+        sim::run_month(&mut s, month).unwrap();
+    }
+    let (st, C) = (&mut s.st, &s.content);
+    let (N, R) = (st.N, st.mine_sectors.len());
+    let k = (0..R * N).find(|&k| {
+        let c = k % N;
+        st.mine_opened[k] != 0 && st.mine_opened[k] as i64 != st.mine_year && st.mine_rich[(k / N, c)] > 0.0
+            && !st.urban[c] && st.land_use[c] != st.uses.industry && !land::mine_use(C, st.land_use[c])
+            && (0..R).all(|r| r == k / N || st.mine_opened[r * N + c] == 0)
+    }).expect("a single pit head outside a town");
+    let (r, c) = (k / N, k % N);
+    let t = st.catch[c] as usize;
+    let opened = st.mine_opened[k];
+    let deposit = (0..N).find(|&d| st.mine_head[r * N + d] == c as i32).unwrap();
+    st.mine_acc[(r, c)] = 0.63 * st.mine_months as f64;
+    assert!(st.mine_wages.is_empty());
+    st.urban_pop[t] = 1e9;
+    st.pop[t] = 1e9;
+    for towns in [true, false] {
+        P.towns.enabled = towns;
+        for (tenure, idle, keeps) in [(false, 0, false), (true, 0, true), (true, 8, true), (true, 9, false)] {
+            let mut a = st.clone();
+            a.mine_idle[k] = idle;
+            P.mines.tenure = tenure;
+            land::update_land_use(&mut a, C, &P, s.year, &st.pbar, &st.wbar, false);
+            assert_eq!(a.urban[c], !keeps, "towns {towns}, tenure {tenure}, idle {idle}, cell {c}");
+            assert_eq!(a.mine_opened[k], if keeps { opened } else { 0 });
+            assert_eq!(a.mine_left[k], if keeps { 0 } else { s.year as i32 });
+            assert_eq!(a.mine_head[r * N + deposit] == c as i32, keeps);
+            assert_eq!(a.mine_idle[k], if keeps { idle + 1 } else { 0 });
+            assert_eq!(a.ex_cell.iter().zip(&a.ex_sector).any(|(&h, &sector)| h == c && sector == a.mine_sectors[r]), keeps);
+        }
+        // A paid-up working resets the count on the very review that
+        // would otherwise end its lease, with either town allocation.
+        P.mines.royalty_activity = true;
+        for tenure in [false, true] {
+            P.mines.tenure = tenure;
+            for (multiple, keeps) in [(0.99, false), (1.0, true)] {
+                let mut a = st.clone();
+                a.mine_idle[k] = 9;
+                a.mine_wages = vec![0.0; N];
+                a.mine_wages[c] = st.wage_acc[t];
+                a.mine_acc[(2 * R + r, c)] = multiple * st.wage_acc[t];
+                assert_eq!(mines::blocks_town(&a, &P, c), keeps);
+                land::update_land_use(&mut a, C, &P, s.year, &st.pbar, &st.wbar, false);
+                assert_eq!(a.urban[c], !keeps);
+                assert_eq!(a.mine_opened[k], if keeps { opened } else { 0 });
+                assert_eq!(a.mine_idle[k], 0);
+                assert_eq!(mines::blocks_town(&a, &P, c), keeps);
+            }
+        }
+        P.mines.royalty_activity = false;
+    }
+}
+
+#[test]
 fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
     // (held back on the island maker's island 3, the tests' frozen island, at stage 5c2 of the globe: the case is
     // two workings of fifty hands each in that island's third year. Planet 3 had them until the

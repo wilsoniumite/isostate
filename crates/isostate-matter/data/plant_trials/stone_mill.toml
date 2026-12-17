@@ -1,0 +1,27 @@
+# A yard buying a stone grinder and a wooden frame before machinery
+# comes on sale. Use with --trades firebrick.toml. The yard still buys
+# bricks and sawn wood. Its operating row includes water power.
+#
+# Charles Wood saw clay ground by stone for bricks at Stourbridge
+# in 1754. See Mike Kingman, A Mid-Eighteenth-Century Brick Clay Mill?,
+# British Brick Society Information 124 (2013), p. 6, read 16 December 2026.
+# https://britishbricksoc.co.uk/wp-content/uploads/2013/09/BBS_124_2013_Jun_.pdf
+# He gives neither the mill's drive and weight nor a refractory grade.
+#
+# Keep the proxy already used for firebrick in data/plant.toml, the
+# Nottingham brickworks (ceramics and glass:brick). See Dobson (1850),
+# pp. 79, 84, 88–89, https://archive.org/details/rudimentarytrea00dobsgoog
+# Annual 4,380,954 kg, kilns 259,228 kg, shed cover 36,000 kg and
+# floor 135,453 kg in bricks, shed timber 18,000 kg. These are estimates
+# for ordinary brick. Replace the estimated 2,000 kg clay mill with
+# that mass each of stone and additional sawn wood. As a sensitivity
+# add 2,000 kg of wrought iron for fittings. Keep the common plant
+# wear rate. There is no separate replacement interval for the grinder
+# here, or measured refractory yield or allowance for extra hand work.
+[[plant_bill]]
+method = "firebrick_kiln"
+row = "fireclay brick (refractory) by fire kaolin and quartz"
+annual_kg = 4380954.0
+materials_kg = { bricks = 430681.0, lumber = 20000.0, stone = 2000.0 }
+estimate = "grinding stone and wooden gear bounded at the original clay mill mass each"
+left_out = "iron fittings, erection, carriage within yard and differences in labour"

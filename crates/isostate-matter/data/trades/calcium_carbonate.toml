@@ -1,0 +1,14 @@
+# The glasshouses and soda works take the purified compound. Hand sorting
+# yields 0.45 kg of calcite per kg crushed, then 0.98 kg of carbonate per
+# kg of calcite. The crusher can sell to this works or be folded into it.
+# Keep stone's load and loss. The plant bill is an estimate from salt works.
+[[trade]]
+good = "calcium_carbonate"
+label = "Calcium carbonate"
+color = "#b5badf"
+decay = 0.002
+kg = 39.9
+method = "carbonate_works"
+works = "Carbonate works"
+group = "coal"
+row = "purify calcite to CaCO3"

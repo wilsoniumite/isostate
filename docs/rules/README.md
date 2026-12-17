@@ -1188,7 +1188,9 @@ away.
   of the deposit within its reach, sunk at a cost, paying a royalty to the
   cells it works under and taking land by its hands, so the diggings hold a
   few cells of the island instead of a fifth of it. [mines.md](mines.md),
-  `mines.enabled`.
+  `mines.enabled`. Under `mines.tenure` (off), a town leaves a pit head
+  standing through a short spell of idleness. Under `mines.royalty_activity`
+  (off), a pit paying a hand's wages in royalty also counts as active.
 - **canals**: a canal age before the railways. Somebody surveys a canal once
   enough coal and stone are dug, towns learn from the canals that work, and
   promoters dig where the carting saved pays: a layer of water over the map
@@ -1235,7 +1237,8 @@ away.
   highest wage the month allows leaves more hands wanted than the town has
   to spare, the wage stays there and every employer in the town is cut by
   the same share to the hands there are, and carries forward what it got.
-  [hands.md](hands.md), `hands.ration`.
+  [hands.md](hands.md), `hands.ration`. Separately, `hands.feasible_bids`
+  (off) limits each field's bid to work its town could supply.
 - **money**: the month's new money is reckoned on all the money there is
   when the month begins, at 0.0175 a year, so that it grows 1.764 per cent a
   year on every island, the rate today's islands had, where the port's count
@@ -1264,6 +1267,9 @@ away.
   still costs before it pays a dividend, so the money for an extension is not
   paid out to its owners while the plant is still to come and the works then
   closed for the debt. [works.md](works.md), part H, `works.keep_order`.
+- **parts of a works** (`works.plant_parts`, off). A works pays for each
+  delivery as usual, but starts only as much capacity as it has all the
+  materials for. [works.md](works.md), part A.
 - **longrun**: the bounds on every price and on the wage ride on a chained
   cost of living the simulation keeps for itself (the ceilings on the higher
   of it and the wage), and from 1900 the freight does too, so that the
@@ -1316,6 +1322,8 @@ away.
   as fast where it is known, so that the island no longer runs out of timber
   after 1950; and the woods' cover and timber's price in months of the wage
   recorded (`woods.record`). [woods.md](woods.md), `woods.enabled`.
+  The separate [woodcutters' orders](woods.md#the-woodcutters-orders)
+  (`woods.orders`, off) limit desired cutting to the town's market.
 - **crossings** (acts on the new land only, and does nothing on the old
   island): crossing water costs a ford's charge by its width, or a ferry's
   over 25 m, and a parish builds a bridge out of its rate, with its own men,
@@ -1511,6 +1519,12 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
   the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
   the byte with it on. [joint.md](joint.md), `joint.enabled`.
+- **wants** (off, and off in the game; judged in the matter world first): needs with an end. Shelter leaves the
+  monthly budget: each town holds a stock of floor in m², let at a rent that clears it, wanted by the housing
+  literature's elasticities (income 0.7, price 0.5), and renewed, repaired and grown by the houses' owners out of
+  a purse of their own while rent pays for new room; only building work puts room up. Food gets an end, 1.7 a
+  head a month, inside the same linear expenditure system, which it is to the bit where no need has one.
+  [wants.md](wants.md), `wants.enabled` (with `wants.room` and `wants.ends` for the ablation pass).
 - **a stock sold down is not a shortage** (off, born asleep on 16 December 2026): the share of the shelves'
   draw that the merchants sold in place of the works their brake turned away counts, in the price's flow term,
   as come to market, so a market selling from a long stock no longer reads short and climbs to its ceiling
@@ -1519,6 +1533,7 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   routes. What a route between two towns sent is remembered and grown while the gap more than pays the
   carriage, so a lasting flow needs no lasting gap; and what the month's gaps wanted of a town past the cap on
   its stock is asked of its market, as orders on its makers. [trade.md](trade.md), `trade.routes`.
+  The separate `trade.local_first` trial (off) redirects spare deliveries to short towns.
 - **Fuel at the works** (off in the game). A works burns the mix of fuels
   the town can deliver to it. Any other input in short supply leaves some
   of each fuel in the shop. [fuel.md](fuel.md), `fuel.ration`.

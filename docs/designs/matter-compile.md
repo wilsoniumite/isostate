@@ -1067,6 +1067,495 @@ as in the smaller world. The oven opens with no coke in stock. The
 two runs agree on every observation of the opening and the warm-up.
 Only the two furnaces change their bills and tasks.
 
+### A second trade, firebrick
+
+A furnace needs a lining. To offer another trade on the
+same island, add this argument to each of the two compile
+commands for coke.
+
+```
+--trades crates/isostate-matter/data/trades/firebrick.toml
+```
+
+Keep the coke argument. Use a fresh output directory for each
+comparison, including the sales measurement and the sweep. The
+first run has both trades. In the next, add `--fold firebrick` to
+the two compile commands. The furnaces still buy coke but make
+their own linings. `--keep-folded` would leave both trades inside the
+works. The compiler refuses a name absent from the extra trades.
+
+Like common bricks, firebricks come in loads of 29 kg. The kiln's
+bill is an estimate from that of a brickworks. At the smallest
+plant in the account the kiln makes 2,098 loads in a month.
+It fires clay and quartz. Its own lining at 1,200 °C can be
+firestone, so the first kiln can be built before there is a trade
+in firebrick.
+
+Three blast furnaces, the crucible works and the converter buy
+firebrick while running. The weight bought, put through the kiln,
+gives the clay, stone, heat and hours by class taken off their
+bills. The gasworks and the coke oven also buy it when building.
+Their old plant bills charged the clay and stone alone. Buying
+the finished brick pays for the kiln's work as well. The base
+price of gas rises from 0.002769 to 0.002980, that of coke from
+0.01129 to 0.01153.
+
+### Two trades from the quarry
+
+Keep coke and firebrick. Add these arguments to both compiles
+and measure opening sales afresh in each world. For the comparison
+also add `--fold crushed_limestone --fold calcium_carbonate` to both
+compiles. The two makers are still known, but their customers do
+the work themselves.
+
+```
+--trades crates/isostate-matter/data/trades/crushed_limestone.toml
+--trades crates/isostate-matter/data/trades/calcium_carbonate.toml
+```
+
+A load weighs 39.9 kg, the same as stone. The crusher takes the
+row called rich. The cap on valuable minerals gives it exactly the
+quarry's typical composition of 90% calcite, 6% dolomite and 4%
+quartz. The island still has one stone market for limestone,
+dolomite and silica sand. Hand sorting yields 0.45 kg of calcite
+per kg crushed, purification 0.98 kg of carbonate per kg of calcite.
+Three blast furnaces, the lime kiln, cement works and carbonate
+works buy crushed stone. The glasshouses and soda works buy the
+purified compound. No plant bill changes.
+
+Both worlds have 34 goods. With six families on the eight gate
+areas, both suppliers produced on every traded island by 1900.
+On landfall 5 both started in 1753. On landfall 39 the carbonate
+works stopped for 34 years and resumed in 1790.
+
+The table gives median output per resident in 1900 to the nearest
+kilogram.
+
+| Start | Where made | Crushed limestone | Calcium carbonate | Soap and chemicals | Glass |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Settled | Separate works | 1,412 | 229 | 393 | 333 |
+| Settled | Inside the buyer | 0 | 0 | 1,983 | 700 |
+| Landfall | Separate works | 2,626 | 567 | 1,111 | 395 |
+| Landfall | Inside the buyer | 0 | 0 | 2,717 | 515 |
+
+With separate works, glass per resident was lower in all 16
+comparisons, soap and chemicals in 15 and the real wage in 14.
+The soap and chemicals total counts
+16.3 kg loads for every use. In 1900 over 99.9% came from the
+Leblanc and Solvay works in every run. With separate works on
+area 7, households, landlords and families bought 93% of that
+trade settled and 94% on landfall. Bulk soda itself serves as
+household wares.
+
+Scale and skill still reduce material inputs. In those two runs
+the Solvay works used 8.52 and 8.26 kg of calcium carbonate per
+load of soda against 15.39 kg in the recipe. Keep the two sales
+as a comparison while those quantities are in question.
+
+### A price for something nobody can yet make
+
+The game starts some goods at the highest price the market allows.
+Try that for every good with no land sector and no known maker
+by adding `--open-dear` to both compile commands. Repeat the sales
+measurement between them. The base price stays on the card. Only
+the opening price of steel and gas changes in these worlds.
+
+In the 32-good trial the first orders per resident, giving both
+starts and their eight islands equal weight, were as follows.
+
+| Firebrick | Opening prices | Gas | Steel | Coal | Tools |
+|---|---|---:|---:|---:|---:|
+| Made inside | Usual | 56.54 | 1.365 | 1.539 | <0.001 |
+| Bought | Usual | 51.58 | 1.365 | 2.477 | <0.001 |
+| Made inside | At the ceiling where unsupplied | <0.001 | <0.001 | 52.817 | 0.0449 |
+| Bought | At the ceiling where unsupplied | <0.001 | <0.001 | 52.817 | 0.0449 |
+
+Neither gas nor steel sells a unit. The order matters because a
+household that plans to heat its home with gas asks for less coal.
+At the higher opening prices the measured month calls for over
+a tonne and a half of coal per resident. In the tenth year of
+warm-up the shops sell just 1.30 and 1.40 loads a month,
+respectively. At the end of that year the shops have 12.79 and
+12.29 loads left per resident, against 14.25 and 11.47 with the
+usual prices. The opening quote explains the very different first
+orders. It does little to explain how much stays on the shelves.
+Keep this comparison separate from the thirty-good world.
+
+### Cast and wrought iron
+
+Add `--trades crates/isostate-matter/data/trades/bar_iron.toml` to
+the two compile commands in the firebrick trial. Make another world
+with the same three trades and `--fold bar_iron`. Measure sales
+afresh in both. Each now has 33 goods. The finery has a place in
+both lists of works, even in the comparison where no buyer asks
+for its bars.
+
+The old `iron` market accepts cast and wrought iron alike. To take
+one of them out, `separate_from` names the market it is leaving and
+gives the remaining good a label. The product leaving must be a
+second name on that card, sold by the same weight. The bloomery
+now makes wrought iron straight from ore. The finery makes it
+from pig. The blast furnaces still sell cast iron. At the estimated
+size of a forge the finery can turn out 2,339 loads of 18.1 kg
+a month.
+
+Smiths, millwrights, engine builders and crucible steelmakers buy
+bars. So do the builders of the furnaces themselves. Reuniting
+the irons recovers the former quantities on every old works bill,
+including the iron to build it. A rail works that does its own
+refining still takes pig. So does the Bessemer converter.
+
+| First quote per load | Together | Apart |
+|---|---:|---:|
+| Cast iron | 0.1110 | 0.2497 |
+| Wrought iron | 0.1110 | 0.1117 |
+| Tools | 0.2448 | 0.2451 |
+| Rails | 0.1639 | 0.3420 |
+| Steel | 0.1103 | 0.2468 |
+
+A smith can still buy from a bloomery. A buyer who needs cast
+iron has lost the cheap offer. Take care with the figures. The
+core's founding plan, purchases by name and the history of the
+iron trade still follow `iron`. On the separate islands the
+bloomery no longer counts towards that output. The first forge
+itself needs some bars to build, and the opening allowance comes
+from actual sales on the provisional islands. Check the first
+years of production before reading a high price as a shortage
+of ore.
+
+### Keeping the ingredients fixed
+
+In the limestone comparison with both trades, add
+`--fixed-inputs ammonia_soda` to **both** compiler calls for
+one island. Repeat the flag for each additional method. Measure
+the opening again for each world. Use the same trades and the
+same opening procedure for the control. As with the trade files,
+write to a fresh directory.
+
+The [rule for a works](../rules/works.md#fixed-ingredients)
+takes the quantities on a fixed card as they stand. The compiler
+therefore writes the quantities in the bill directly. Usually
+it multiplies them by `A0^0.35 / 1.1` so they come out right
+after the size and skill adjustments at the reference works.
+The price calculation uses the same fixed quantities at both
+the usual size and the established works. Heat, labour and
+plant stay on their former rules.
+
+For instance the Solvay process takes 15.3923 kg of calcium
+carbonate for a 16.3 kg unit of soda. A load of carbonate
+weighs 39.9 kg. The ordinary card says 0.3507 loads, to be
+multiplied by 1.1 at the reference works and less as it learns.
+The fixed card says 0.3858 loads at any size, or 15.3934 kg
+after rounding.
+
+Only the inputs that reach the works as goods are fixed. The
+brine pan is still part of the works and the calcium chloride
+made alongside the soda has no price here. No share of material
+has been assigned to that chloride. The compiler refuses a
+bill split between outputs by value, any dropped inputs or a
+method with heat folded into the goods by `heat_as`. It also
+refuses a kept method, a method with no material input and
+a name given twice. The checked-in world uses the ordinary
+cards throughout.
+
+### Learning a further method
+
+A file given to `--trades` can add a `[[technique]]` to an
+existing trade. For example, use the same opening procedure as
+for coke with this argument on both compiles.
+
+```
+--trades crates/isostate-matter/data/trades/spinning_mule.toml
+```
+
+The island knows how to spin and weave wool by hand. The new
+row spins on the mule but still weaves by hand. A third row,
+already in the world, drives the loom too. All three sell the
+same load of cloth, 17.27 square metres. Their bills give
+88.25, 49.08 and 7.63 hours per load respectively before the
+rent of the site. Nearly all those hours are estimates. The
+middle works uses the same estimate from a cotton mill as the
+last, including the looms. Its usual size comes from the
+bill's least plant of 483,835 square metres a year, or 2,335
+loads a month. The old powered mill keeps its usual 150.
+
+`experience = 40.0` means the amount of cloth made in forty
+years at the island's own rate in the warm-up. The chance of
+finding the method rises with the amount actually made.
+This is the powered mill's test for cloth, without its test
+for machinery. If there was no output the core sets the
+amount required to 10¹⁸. A list such as
+`needs = ["hand_loom"]` adds parents. Name each method once,
+after it has been added. On the island the mule and the
+powered mill can be found in either order. Only the powered
+mill is in the table of ideas from abroad.
+
+The first decade in matter is a note on the card. It sets
+no year for discovery. The compiler checks that the new
+process has one product, a plant bill and inputs available
+at the opening. It folds the dye and the water wheel as on
+the existing cards. A row needing a new fuel or a new
+source of power will need that supply accounted for first.
+The new method begins with ordinary skill and has no separate
+learning curve. Its task mix comes from its own work.
+
+### A trade that starts with an invention
+
+A new `[[trade]]` may name the methods the island must learn
+first. With no `needs` it must be possible in 1750 as before.
+With parents the island starts without the method or the
+trade. When the last parent is known it can find the new
+method by the ordinary chance for an idea with parents.
+The works still has to pay its way. The opening price is
+reckoned from the first maker, as for the other goods
+missing at the start. Try this pair of arguments.
+
+```
+--trades crates/isostate-matter/data/trades/hard_soap.toml --fixed-inputs soap_works
+```
+
+The [soap card](../../crates/isostate-matter/data/trades/hard_soap.toml)
+asks for a single addition to matter's menu. The example
+installs it on reading the row. A library caller can use
+`soap::add(&mut mx)` before compiling. The process waits on
+`alkali_works`. The dates for knowing about alkali and for
+being able to supply soda in matter can be decades apart.
+Here any works selling the good called chemicals can supply
+the soda, even one burning wood for potash.
+
+The [pan and its sources](../../crates/isostate-matter/data/soap.toml)
+give a wet bar. A 16.3 kg load takes 10.64 kg of tallow
+and buys 0.1164 loads of soda and 0.04877 loads of lime.
+The lye is made in the works. There is no credit for spent
+lye or precipitated chalk. The small pan is an estimate,
+3,000 lb a charge and forty charges a year, or 278 loads a
+month. Its brickwork, iron and timber enter the bill.
+
+The `fold` names the hay crop in the staple diet. The
+compiler charges for the tallow's share of keeping a cow,
+including 74.49 kg of hay a load. The site rent enters the
+labour bill. Neither pasture nor the number of cows on the
+island limits this supply yet.
+
+`wares = { value = 1.3, shop_when_known = true }` gives a load
+the same use to a household as a load of soap and chemicals
+once the island knows the method. Omit `shop_when_known` to
+offer the bar from the start. See [the opening orders](../rules/goods.md#when-households-can-order-a-new-good).
+Omit the whole line to leave the bar out of household purchases.
+Add `replaces = "chemicals"` inside the braces to take
+that use away from the previous good from the start. Its
+industrial uses remain. This comparison can change the
+opening as well as the later demand for soap. Measure sales
+afresh in each world.
+
+### Soap for washing at home
+
+Use the opening survey for the bar without any wares use.
+Give its world folder to the example.
+
+```
+cargo run --profile work -p isostate-core --example washing -- WORLD 7 settled 1900
+```
+
+The example plays one island with rent and limits to demand.
+At the first year after the island learns to boil a bar, it
+makes a copy. Both copies stop counting sacks of chemicals
+as household wares. They keep the industrial uses of soda.
+One transfers two percentage points of its budget
+above the floors from wares to washing. The other gives it none.
+Append `0.01` to try one point.
+
+The rows marked `common` run through the year of discovery.
+When the end year comes first, or is the year of discovery,
+only these rows appear. The example says which happened on
+standard error. Keep these islands in the count of how many
+found the method by the end year. Only the runs with a full
+year to compare have `control` and `washing` rows.
+
+The comparison counts the soap needed to wash a kilogram
+of cloth. It leaves out the water, heat and time taken to
+wash it. The hand washing row allows 15 g of tallow a
+kilogram. Each kilogram of wet bar contains 0.653 kg of
+tallow, enough for about 43.5 kg of cloth. The trial uses
+matter's high example of 300 kg of washing a head a year
+as the upper limit to demand. That would take just under
+6.9 kg of bars a head a year.
+
+A [household budget of 1852](https://radar.brookes.ac.uk/radar/file/e6330d00-0efd-0710-c9fe-92f7f2b2900e/1/dubber1997making.pdf#page=168)
+allowed three pence a week for soap for five people. That
+is 2.18% of the total including rent. The trial weights
+are guesses. A share of the whole year's spending on soap
+does not tell us how much of the next penny would go to
+the wash.
+
+### Trying a different bill for the same works
+
+To test the cost of putting up a works, a `[[plant_bill]]`
+names the method and its row. Give the mass in kilograms
+of each material in the building and equipment, and the
+kilograms of product a year the works could turn out.
+These are the goods the builder buys in the compiled world.
+Each must have a weight per unit. To find the load of a
+material per unit of monthly capacity, divide its mass
+by the mass of one load of it. Multiply by twelve times
+the mass of one load of the product and divide by the
+annual capacity.
+
+Use `--plant-bill FILE` as often as needed on both passes
+of the compiler. Each method takes at most one bill. The
+row must supply the whole method. There is no new method
+or product. Apart from [repairs](#repairing-a-shaft-between-firings),
+operating costs still come from the row, the
+usual size from the original plant or the game's card,
+and wear from the game's rule. Base prices are calculated
+again, so take a fresh survey for an ordinary comparison.
+
+For example, with the coke, firebrick and bar iron trades,
+add both of these arguments.
+
+```
+--plant-bill crates/isostate-matter/data/plant_trials/clay_shaft.toml
+--plant-bill crates/isostate-matter/data/plant_trials/brick_clamp.toml
+```
+
+The [clay shaft](../../crates/isostate-matter/data/plant_trials/clay_shaft.toml)
+and [brick clamp](../../crates/isostate-matter/data/plant_trials/brick_clamp.toml)
+put an optimistic lower cost on the first buildings. The
+ordinary bloomery inherits the rolls and other equipment
+of a much later works. It needs both sorts of iron before
+it can make a bar. A smithy needs forty loads of bricks.
+The brickworks needs 28.32 loads of bricks for its kiln.
+Replacing just the equipment at the bloomery still leaves
+a smith short of bricks.
+
+The shaft comparison lets five kilograms of rough bloom
+stand for as much finished bar every week. It charges
+70 kg of clay to put up the shaft. At 4% wear that
+allows 2.8 kg of clay a year for renewal. Rebuilding
+it every week would take 3,640 kg. The clamp uses the
+bricks being fired and a shelter of rough poles.
+The estimates leave out lost metal, tools and extra work.
+
+On landfall 4 with the three trades and `works.plant_parts`,
+hold the opening stocks fixed at those of the original
+33 goods. Recalculate the base prices. These are loads
+a month in 1850, after the same ten years of warm-up and
+a century of play.
+
+| Plant | Ore | Bars | Bricks | Tools |
+|---|---:|---:|---:|---:|
+| Ordinary | 0 | 0 | 0 | 0 |
+| Shaft alone | 0 | 0 | 0 | 0 |
+| Clamp alone | 22.19 | 0 | 73.13 | 0 |
+| Both | 68.50 | 12.67 | 231.13 | 23.84 |
+| Both, with half the annual output per shaft | 43.95 | 16.27 | 293.52 | 31.05 |
+| Both, with sawn boards for the shelter | 12.79 | 5.44 | 0 | 0 |
+
+With both changes and the weekly shaft the first local ore
+came in 1830. From 1851 to 1900 there were 549 months
+with bars and 577 with tools out of 600. The island
+still went without cast iron and machinery.
+
+With the [spinning mule](#learning-a-further-method),
+try `--plant-bill crates/isostate-matter/data/plant_trials/spinning.toml`.
+The [bill](../../crates/isostate-matter/data/plant_trials/spinning.toml)
+keeps the cotton mill's shell and annual capacity but leaves
+out the power looms. It allows wood for hand looms outside
+the mill. The machinery bill falls from 2.427 loads to 1.312
+per unit of monthly capacity. Sawn timber rises from 0.7204
+to 1.163. On settled 7 no annual reading changed to 2050.
+
+Repeat [the smaller mill comparison](../worlds/matter.md#can-anyone-afford-the-mill)
+at a usual size of 150 loads a month. With the lighter plant
+the first output comes in 1788. Its share of cloth peaks at
+9.78% in 1852 but comes to just 0.283% over all the years
+to 1900. Neither size is a reading of the capacity of an
+actual woollen mill.
+
+### The first cast iron
+
+Take the shaft and clamp on landfall 4 above. To try the
+charcoal furnace without a bill for its own iron, add the
+[dry stack](../../crates/isostate-matter/data/plant_trials/dry_stack.toml).
+To grind the clay for firebrick before machinery is available,
+add the [stone mill](../../crates/isostate-matter/data/plant_trials/stone_mill.toml).
+To burn lime before buying machinery, add the
+[field kiln](../../crates/isostate-matter/data/plant_trials/field_kiln.toml).
+
+```
+--plant-bill crates/isostate-matter/data/plant_trials/dry_stack.toml
+--plant-bill crates/isostate-matter/data/plant_trials/stone_mill.toml
+--plant-bill crates/isostate-matter/data/plant_trials/field_kiln.toml
+```
+
+As before keep the opening stocks of the 33 goods, with new
+base prices. The table counts the first year with any cast
+output after the warm-up and the mean monthly output in loads
+in two years. A dash means the trial stopped in 1850.
+
+| Add to shaft and clamp | First cast | Cast in 1850 | Cast in 1900 |
+|---|---:|---:|---:|
+| Neither | None by 1850 | 0 | – |
+| Stack alone | None by 1850 | 0 | – |
+| Mill alone | None by 1850 | 0 | – |
+| Stack and mill | 1853 | 0 | 44.75 |
+| Stack and mill, heavier ironwork | 1848 | 2.97 | 32.41 |
+| Stack, mill and kiln | 1836 | 46.98 | 2,053.15 |
+| All three, half as many lime burns a year | 1837 | 141.27 | 3,877.18 |
+
+The furnace needs a little firebrick every month. At the old
+yard, 104,061 units of capacity to make that brick were waiting
+for machinery in 1850. With the new bills the first furnace
+can open while lime is still scarce. It takes lime to build
+a coke oven or a coke furnace. A change to the lime kiln can
+therefore make a great difference to how much iron the island
+makes. The earlier or smaller kiln need not give the lower
+output fifty years later.
+
+Do the three new works depend on stores of the very goods
+they make? Take away the starting ore, bar and cast iron,
+lime, steel, firebrick, machinery and rails. Start without
+the inherited charcoal furnace and lime kilns. Now no bars,
+cast iron, lime or firebrick are made in the warm-up. The
+first local ore comes in 1838, lime in 1839, firebrick in
+December 1840 and charcoal iron in January 1841. This test
+still has tools, fuel, stone and ordinary bricks. It still
+allows a builder to put up a fraction of a working furnace.
+
+### Repairing a shaft between firings
+
+An estimate for the material used up in a firing can go on
+the plant bill as `renewal_kg_per_kg`. Give the kilograms of
+each material used up per kilogram of product. Use materials
+already in the plant and keep the works' own product out.
+This requires `--fixed-inputs` for the method. Otherwise a
+more skilful smith would wear away less clay at every firing
+without our having made any estimate of the saving.
+
+For example, replace the clay shaft argument above with these
+two arguments.
+
+```
+--plant-bill crates/isostate-matter/data/plant_trials/renewed_shaft.toml
+--fixed-inputs bloomery
+```
+
+The [Elba experiment](https://elearning.uniroma1.it/pluginfile.php/609056/course/section/78525/Benvenuti%20et%20al.%2C%202016.pdf#page=5)
+used 70 kg of clay for a furnace. The researchers broke part
+of the front to get out about 5 kg of rough bloom. They give
+no weight for a repair. Try the whole mass after each smelt
+as a high allowance, keeping the optimistic yield of 5 kg
+of finished bar. That adds 14 kg of clay per kilogram of bar,
+or about 6.98 loads of clay for one load of bar. At 52 smelts
+a year it adds 3,640 kg a year. A tenth of that repair needs
+364 kg.
+
+The builder still buys the first shaft and allows for ordinary
+wear. The smith now buys the extra clay with the ore. Both
+the new price and the orders for clay count it. To compare
+against no extra clay, give the bloomery the original shaft
+and keep `--fixed-inputs bloomery` in both runs.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.

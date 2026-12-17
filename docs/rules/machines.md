@@ -68,6 +68,36 @@ starts from what its people keep up. This reaches the mines too: their pumps
 and wagonways are bought as the port buys them, but what they add now follows
 eight years of deliveries, not last month's.
 
+**A district changing market.** With `machines.donor_stock = true`,
+land around a new town keeps the shares equipped in the market
+it belonged to in December. Use the same old market as for
+[the wage at founding](towns.md), even if the wage rule is off.
+The shares apply to the land served, so the former market keeps
+the same shares on its remaining ground. There is no order,
+delivery or payment for the transfer. Each market then replaces
+what wears out according to its own deliveries. With no former
+market or no month on record, use the usual opening rule.
+
+The option matters even before the first monthly orders. In
+[the shaft and clamp comparison](../designs/matter-compile.md#trying-a-different-bill-for-the-same-works)
+on landfall 4, Garby first judged a pit at the end of 1829.
+Its old market, Wolfbrook, had no pumps or wagonways at work
+on iron ore. The ordinary estimate for Garby counted both.
+They multiplied output at given work by 3.6. The credit for
+the pit came to 337.59 local monthly wages, against ten
+required. It opened. The island raised 1.73 loads a month
+in 1830.
+
+Replay just that review from the same December, giving Garby
+the shares from Wolfbrook. The credit fell to 4.72 and the
+pit stayed shut. The first year with at least a load of ore
+a month was 1832. Even so, over 1830–1850 the island made
+7.89 loads of bars a month in place of 5.85. Leaving the rule
+on after that one review gave the same annual outputs of ore,
+bars and tools through 1850. This comparison says little about
+a district with several old markets. It uses only the one at
+the site of the new town. The rule stays off.
+
 **3. Machines get better with the steel poured.** Quality is
 `(1 + Q / quality_Q0) ^ quality_b`, where Q is all the steel the island has
 made, by any method; it stops at `quality_cap`. This is the law the methods'

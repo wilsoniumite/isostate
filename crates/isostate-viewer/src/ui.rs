@@ -2643,7 +2643,7 @@ mod tests {
                 let mut clicks = 0;
                 let gr = key.group_of[g];
                 let shows = |folds: &Folds| lines(key, &listed, folds).0.iter().any(|l| matches!(l, Line::Good(x, _) if *x == g));
-                if !lines(key, &listed, &folds).0.iter().any(|l| matches!(l, Line::Group(x) if *x == gr)) && !shows(&folds) {
+                if !lines(key, &listed, &folds).0.iter().any(|l| matches!(l, Line::Group(x, _) if *x == gr)) && !shows(&folds) {
                     folds.section(key.groups[gr].section, long);
                     clicks += 1;
                 }

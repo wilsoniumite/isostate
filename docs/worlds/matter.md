@@ -866,3 +866,395 @@ The trial leaves the thirty-good world as it was. The new chain
 can open and keep going. Why the price of iron runs away on
 some landfalls needs a closer look at the ore, the fuel and
 what happens to their buyers.
+
+## A stream for the edge-tool works
+
+Run the following from the root, then use each of the four
+`params.toml` files on both starts of area 7 through 1900 with
+six families and the game's rules.
+
+```
+cargo run --profile work -p isostate-matter --example water_works -- --trial runs/water
+```
+
+`old` repeats the thirty-good island. `site` requires
+[enough water power](../rules/works.md#sharing-a-stream) at
+the old hours. The last two change the hours there as well.
+All four keep the steel bill, opening stocks and other methods.
+
+An American works took 20 hours 24 minutes to make a dozen grass
+scythes in 1835. Four operations used water. See *Hand and Machine
+Labor*, [unit 262, volume I, p. 230](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol1.pdf#page=230)
+and [volume II, pp. 1000–01](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=578).
+The return gives length but no weight. [Myrdal's Swedish
+examples, pp. 11–14](https://www.su.se/download/18.11777a0b1993704a0586b52/1758028100524/MyrdalJ15J15_myrdal.pdf#page=7)
+suggest about a kilogram for a blade that long. At that weight
+(`kilogram`) the works takes 1.70 hours per kg. At 700 g
+(`light`) it takes 2.43. Both estimates use a single implement
+to stand for a whole trade.
+
+| On landfall 7 through 1900 | First output | Share of tools made | Squares in use, summed over year ends | Of which over capacity |
+|---|---:|---:|---:|---:|
+| Old | 1770 | 3.87% | 2,873 | 2,381 |
+| Requiring water | 1770 | 2.01% | 2,204 | 0 |
+| Water and 1 kg | 1770 | 12.04% | 5,954 | 0 |
+| Water and 700 g | 1770 | 4.02% | 3,687 | 0 |
+
+In the first run 2,016 of the 2,873 observations were on dry
+ground. Count a square once at each year end, however many works
+share it. The limit held even as the works grew. In the 1 kg
+case there were 1,328 instances of an existing works ending the
+year with more capacity built or on order.
+
+On settled 7, all four knew the method by 1797. Neither of the
+first two opened such a works. The last two first made tools in
+1800 and 1802 and supplied just 0.108% and 0.034% of tools
+through 1900. The importance of the trade depends on much more
+than the hours saved at the hammer.
+
+## The furnace lining, 16 December 2026
+
+Add [a kiln for firebrick](../designs/matter-compile.md) to the
+coke trial. Both islands have the same 32 goods and the same
+list of works. In one, five makers of iron and steel buy their
+lining. An oven or gasworks also buys firebrick to build with.
+In the comparison those works do the extra work themselves.
+Each has its own opening prices and stocks, so the two histories
+can part in 1750. Measure a load of iron as above.
+
+| Start | Firebrick | Iron per head 1881–1900 | Hours 1881–1900 | Iron per head 2031–50 | Hours 2031–50 |
+|---|---|---:|---:|---:|---:|
+| Settled | Made inside | 2.19 | 11.19 | 4.22 | 3.76 |
+| Settled | Bought | 2.45 | 5.01 | 4.42 | 2.16 |
+| Landfall | Made inside | 1.76 | 16.16 | 3.07 | 99.31 |
+| Landfall | Bought | 2.33 | 14.14 | 2.58 | 167.14 |
+
+On fifteen islands the separate kiln made firebrick in 1750.
+On landfall 5 it started in 1753. The eight landfalls together
+went from fifteen years with hunger to ten in 1770–1900, and
+from one to 73 in 1901–2050. Of those 73 years, 70 were on
+area 4. The most places for works used on any island came to
+275,781 out of 500,000.
+
+### Oakham loses its ore
+
+On landfall 4 with the separate kiln, the cold and hot blast
+furnaces burning coke in Oakham made 32,913 loads of iron a
+month in 1927. In 1928 they had capacity for 122,141 loads a
+month and made less than one. The town could fill their orders
+for coke, ore and stone. Almost no firebrick reached them. When
+the lining came back the furnaces made over 32,000 loads a
+month in both 1929 and 1930.
+
+The mine had opened in 1834. In 1928 the town held over a
+million loads of ore. The merchants ordered no more from the
+pit that year. The men still on the books raised 23,300 loads
+a month. In 1929 the mine raised 7,250 with 0.63 of a hand
+on average. Below one hand the pit ceased to reserve its square.
+The town took it at the end of 1929, in the first year of
+slack work. The usual ten idle years before abandonment never
+came into play. By 1931 the furnaces had their lining but no
+ore. They made nothing. The island
+still had over a million loads of ore on hand.
+
+The island's population peaked at 2.67 million in 1941.
+In 2050 it had 9,182 people, against 2.92 million with
+firebrick made inside. The comparison from 1750 alone cannot
+tell us how much of that fall came from the loss of one pit.
+
+### What one more December buys
+
+Take a copy of that island after December's work in 1929, before
+the yearly review. In one copy let the town grow as usual. In a
+second mark just that square as mine ground for the review. In a
+third do so every December the pit still has its lease and the
+town could take the site. Leave the workers, wages, stores,
+machinery and random draws alone. The copy left alone repeats
+every year's population and output of ore and iron to the
+precision of the survey.
+
+With the ground kept, the mine hired 18.86 hands in 1930 and
+raised 79,545 loads a month. In 1931 Oakham made 62,050 loads
+of iron a month. The island went on growing past three million
+people. In the second copy the town took the pit at the end of
+1955. In the third the pit closed after ten slack years at the
+end of 1964. Even with the ground secure the last year's output
+was under one load.
+
+| Keep the ground | Peak year | Peak population | Population in 2050 | Years with hunger from 1929 |
+|---|---:|---:|---:|---:|
+| As usual | 1941 | 2,672,566 | 9,182 | 70 |
+| December 1929 | 1957 | 3,104,966 | 17,103 | 69 |
+| While leased | 1958 | 3,108,386 | 17,948 | 67 |
+
+Taking the ground explains the loss of this supply in 1931.
+Keeping it buys another generation. Look next at why it paid
+so little to mine the ore still there. On landfall 5 with a
+separate oven, following the [shortage of iron](../designs/iron-supply.md)
+leads all the way back to orders for ordinary bricks.
+
+## Two kinds of iron, 16 December 2026
+
+[Give wrought iron a market of its own](../designs/matter-compile.md)
+alongside coke and firebrick. Keep all 33 goods in both runs. With
+the irons pooled the finery can still open and put bars in store.
+No works orders them separately. With the irons apart the bloomery
+and finery supply the smiths and the builders of new ironworks.
+
+### What the smith charges
+
+Hours of wages for a unit of tools, averaged over 1881–1900 on
+each island. Give the eight islands of each start equal weight.
+
+| Start | Iron market | Mean hours | Median hours | Years with hunger 1770–1900 | Years with hunger 1901–2050 |
+|---|---|---:|---:|---:|---:|
+| Settled | Pooled | 14.13 | 9.45 | 7 | 12 |
+| Settled | Separate | 13.32 | 6.08 | 5 | 26 |
+| Landfall | Pooled | 27.09 | 3.92 | 7 | 57 |
+| Landfall | Separate | 102.34 | 1.44 | 3 | 71 |
+
+On ten of the sixteen islands tools became cheaper. On landfall 39
+the price rose from 70.46 hours to 715.54. That one island is
+enough to turn the mean for the landfalls. The figures for hunger
+are sums of island years. Area 4 accounts for 54 of the 57 late
+years on landfall with pooled iron and 69 of the 71 with the
+markets apart.
+
+### Where the first bar comes from
+
+The first forge's building bill calls for bars. The opening can
+provide works already built and stock on hand.
+The island still guarantees a maker of `iron`, which now means
+cast iron. It makes no such promise for bars. Count a trade as
+under way when it averages at least a load a month for a year.
+With two irons the finery reached that mark between 1761 and
+1849. On landfall 4 the bloomery reached it in 1825, the smiths
+in 1837 and the finery in 1849. With one iron the smiths reached
+it in 1781.
+
+The split also leaves some old uses of `iron` in place. The
+household price of implements, the names read by discoveries and
+the rails made by works with their own refining still refer to
+the old good. Before making this the usual world, try providing
+the tools and bars that founding a works actually takes and
+check each of those uses.
+
+### The first three bloomeries on landfall 4
+
+With the irons apart, Larkness starts the warm-up with a smithy,
+a charcoal furnace and 0.352 loads of bars. The smiths use up the
+bars in October 1740. In February 1745 three bloomeries make
+0.0215 loads between them from ore brought ashore. The builders
+have received lumber and a little lime, with both irons still
+entirely on order. The game lets a works start in proportion to
+the value of plant delivered, even with an essential part
+missing. By May 1746 the ore is gone too.
+
+With one iron Penport opens a pit on cell 383 in 1777. The town
+builds over it after 1786, when 0.63 hands raised 65 loads of ore
+a month. The island raises none in 1787–1834. With two irons
+Stonewell opens the first pit on cell 272 in 1822. In 1833 it
+raises 431 loads a month with 0.90 hands. That is its tenth year
+running below one hand, so it closes. The town builds over its
+successor on 271 after 1837, when 0.52 hands raised 454 loads
+a month.
+
+With one iron the smiths reach a load a month in 1781–87, then
+fall short for fifty years. With two they reach it in 1837 and
+fall short again. They keep it up through 1850 from 1838 with
+one iron and from 1840 with two.
+
+## Does a larger works need less limestone?
+
+Try the [fixed ingredients](../designs/matter-compile.md#keeping-the-ingredients-fixed)
+at the Solvay works, with coke, firebrick, crushed limestone and
+calcium carbonate all sold separately. Run the eight islands of
+each start to 1900 with six families. Read the carbonate used by
+that method in the works accounts, since the glasshouses buy the
+same good.
+
+On area 7 in 1900, making a 16.3 kg load of soda takes 8.52 kg
+of calcium carbonate settled and 8.26 kg on landfall. The fixed
+bill asks for 15.39342 kg. In all 350 island years making at
+least one load under that rule the amount used per load comes
+within 0.000002 kg of the bill.
+
+The table gives medians across the eight islands in 1900.
+Count a works as making soda at one load a year. Take the
+carbonate per load over the islands making it. The price
+and household purchases cover the whole chemicals trade.
+
+| Start | Bill | Islands making Solvay soda | kg carbonate per load | Solvay share of chemicals | Hours for a load of chemicals | kg bought by households per head |
+|---|---|---:|---:|---:|---:|---:|
+| Settled | Usual | 6 | 10.57 | 22% | 2.37 | 279 |
+| Settled | Fixed | 6 | 15.39 | 13% | 2.87 | 257 |
+| Landfall | Usual | 8 | 8.31 | 89% | 0.72 | 829 |
+| Landfall | Fixed | 5 | 15.39 | 53% | 0.97 | 551 |
+
+On landfalls 33, 5 and 17 the fixed works have all made soda
+by 1900 and all three have stopped that year. On settled 33
+and 4 neither version makes any and the printed annual figures
+agree throughout. Chemicals cost more on twelve of the sixteen
+islands. The median change in price across the pairs is a rise
+of 12%.
+
+Fixing the ingredient keeps a large works from saving half
+the stone. It still leaves households buying bulk chemicals
+as soap. It also leaves discovery in the island's hands.
+Landfall 7 makes its first Solvay soda in 1852. The date of
+1870 on the row in matter is no bar to finding it earlier.
+
+## A machine the island knows and never builds, 16 December 2026
+
+Add [mule spinning with hand weaving](../designs/matter-compile.md#learning-a-further-method)
+to the cloth trade. Keep the existing mill that drives the
+looms too. In a second run ask for `experience = 1e30` on
+the mule so that the island never learns it. The two sets
+of opening orders and the records of the warm-up agreed
+to the byte.
+
+All sixteen islands learnt the mule, between 1759 and 1815.
+None used it by 2050. All sixteen made cloth at the powered
+mill. Even an unused idea changes the comparison. The first
+annual differences appeared between the year the idea was
+found and two years later. Cloth was cheaper on nine islands
+and dearer on seven in 1881–1900. No cloth from a mule
+explains those changes.
+
+### Can anyone afford the mill?
+
+On settled 7, between learning the mule in 1775 and learning
+the powered mill in 1815, the founders had 550 occasions to
+consider a site in a town. Only 41 offered a surplus after
+rent. None of those was within the town's means. Even the
+best return was 4.90% against the 12% required. The families
+did no better. Machinery accounted for a median 96.7% of
+the cost of putting up the works. By 1818 the powered mill,
+with the same cost of plant per unit of capacity and less
+labour per load, offered 23.03%.
+
+Try the mule with the usual size `K0` set to 150 loads a
+month in place of 2,335. Now the first successful offer comes
+in 1855 and production begins in 1856. At its best, in 1858,
+it makes just under 1% of the island's cloth.
+
+That first offer was for 1,485 loads a month, already above
+the old minimum of 934. Hold its site, output capacity, rent,
+prices and skill fixed. Restoring the old scale in the costs
+alone raises labour from 1.04 to 1.66 and wool from 0.48
+to 0.52 a load. The expected return goes from 12.62% to
+−10.98%. Changing the usual size changes both the smallest
+works and what a works of any size must pay to make a load.
+
+## When a bar of soap reaches the shops
+
+Add the [soap works](../designs/matter-compile.md#a-trade-that-starts-with-an-invention)
+and try them four ways. Use the same plant and fixed recipe each
+time. Take a new survey of the opening sales for each basket. The
+older good, chemicals, stands for both the industrial alkali and soap
+for the home.
+
+| What counts towards wares | Islands making bars by 1900 | First year different from the first row |
+|---|---:|---|
+| Chemicals alone | 9 | — |
+| Chemicals, and bars once known | 16 | The year after discovery |
+| Chemicals and bars from the opening | 16 | 1750 |
+| Bars alone from the opening | 16 | 1750 |
+
+Each row covers the eight islands on both starts. In the first two
+rows the new method was found between 1802 and 1849. All 1,187
+annual records through the year of discovery agreed on the printed
+figures, counting a missing share as zero. In the second row, actual
+output took another one to four years. In the last two rows the
+households had set aside money for the bar even in the warm-up.
+That changes the whole course of the island before the method is
+known.
+
+The four shop trials tell us how much buyers took home.
+Count each year by the number of people buying in it.
+These are the medians across the sixteen runs, in kilograms
+a head a year in 1891–1900.
+
+| On offer as wares | Bars bought | Mixed chemicals bought |
+|---|---:|---:|
+| Chemicals alone | 0 | 1,253 |
+| Chemicals, and bars once known | 1.20 | 1,646 |
+| Chemicals and bars from the opening | 2.17 | 941 |
+| Bars alone from the opening | 13.80 | 0 |
+
+When both are on offer a household can meet its demand for
+wares by bringing home more than a tonne of the industrial
+ingredient a head a year. Selling bars alone still leaves a
+range from less than 4 grams to 57 kg.
+
+### When a buyer asks for soap alone
+
+In [the washing example](../designs/matter-compile.md#soap-for-washing-at-home)
+on settled 7, the island learnt to make the bar in 1840.
+The first sale came in 1843. With the larger share for
+washing, buyers first got nine tenths of their order in
+1846. On landfall 7 the corresponding years were 1826,
+1827 and 1830.
+
+| Purchases per resident per year, 1891–1900 | Settled | Landfall |
+|---|---:|---:|
+| Bars, kg, with one point for washing | 4.23 | 4.42 |
+| Bars, kg, with two points for washing | 5.19 | 5.23 |
+| Cloth those households could wash, kg, at two points | 223 | 225 |
+
+These are means of the ten annual figures. Purchases include
+landlords and families. The cloth row counts ordinary households
+alone. In the comparison without a budget for washing, nobody
+bought a bar, yet on landfall the works made 16,101 kg by 1900.
+A founder can try the smallest works even when no orders have
+come in.
+
+With a separate allowance for washing, fifteen of the sixteen
+runs learnt to boil soap by 1900. In those fifteen the first
+sale followed one to five years later. All fifteen filled
+nine tenths of a year's orders at least once with either
+allowance. Taking the mean of the ten annual figures in
+1891–1900 in each run, the median purchase was 3.90 kg a
+head at one point and 4.76 kg at two. With no allowance
+fourteen made some soap and nobody bought any.
+
+The sixteenth, settled 3, learnt the method in 2012. With two
+points for washing, the first sale came in 2016 and purchases
+reached 4.85 kg a head in 2050.
+
+## The first smith in a world with 36 goods
+
+Put the [coke ovens](#a-separate-coke-trade-16-december-2026), firebrick, bar iron,
+crushed limestone, calcium carbonate and hard soap in the same
+world. Add the spinning mule as another way of making cloth.
+Keep the recipe fixed at the soap works and the ammonia soda
+works. This gives 36 goods, 58 methods and seven land sectors.
+
+Compare the usual equipment with the [clay shaft, brick clamp and
+lighter spinning mill](../designs/matter-compile.md#trying-a-different-bill-for-the-same-works)
+together. Take a new survey of opening sales for each set of
+bills. Play each with the usual rule for building a works and
+again with `works.plant_parts`, where the works waits for
+each material. Count an industry as established here if output
+averages at least a load a month over 1891–1900.
+
+| Bills | Builder waits for each part | Ore | Bars | Bricks | Tools | Cast iron | Machinery |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Usual | No | 16 | 16 | 16 | 16 | 16 | 16 |
+| Lighter | No | 16 | 16 | 16 | 16 | 16 | 16 |
+| Usual | Yes | 0 | 0 | 2 | 0 | 0 | 0 |
+| Lighter | Yes | 16 | 16 | 16 | 16 | 0 | 0 |
+
+All sixteen runs with the lighter bills and a wait for each
+part made ore, bars, bricks and tools at that rate in at least
+one year after 1850. Thirteen did so in all fifty years.
+No firebrick, cast iron or machinery came out in the last
+decade. Breaking the circle for the smith still leaves another
+at the foundry.
+
+In the first row alone, one island used the spinning mule.
+Settled 4 made cloth that way from 1860 to 1875, at most
+1.36% of its cloth in 1868. The share over those sixteen
+years was 0.34%. Changing all three bills and opening stocks
+together leaves the cost of the spinning mill only one of
+several possible reasons for the change.

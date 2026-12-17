@@ -796,8 +796,8 @@ pub fn take_urban_rents(st: &mut State, urban_pay: &[f64]) -> Vec<f64> {
     rest
 }
 
-/// Family works under a branch need `1 - bonus` of the inputs, heat and labor
-/// per unit that other works need.
+/// A branch saves heat and hands, and materials unless the recipe fixes them.
+/// The machines' running goods are added afterwards, on the hands still needed.
 pub fn scale_firm_inputs(st: &State, C: &Content, P: &Params, fi: &[usize], a: &mut Mat, h: &mut [f64], l: &mut [f64]) {
     let tables = branch_tables(st, P);
     let T = st.T_max;
@@ -809,8 +809,10 @@ pub fn scale_firm_inputs(st: &State, C: &Content, P: &Params, fi: &[usize], a: &
             continue;
         }
         let e = 1.0 - b;
-        for v in a.row_mut(k) {
-            *v *= e;
+        if !C.m_fixed_inputs[st.f_method[f]] {
+            for v in a.row_mut(k) {
+                *v *= e;
+            }
         }
         h[k] *= e;
         l[k] *= e;
@@ -967,7 +969,17 @@ pub fn prospect_works(st: &State, C: &Content, P: &Params, t: usize) -> [Prospec
         if share > P.family_max_share || ratio > P.family_max_price_ratio {
             continue;
         }
-        let ev = firms::evaluate_sites(st, C, P, t, m, &cells, K, prices(st), wages(st));
+        let sites;
+        let cells = if C.m_water_kw.get(m).is_some_and(|&kw| kw > 0.0) {
+            sites = cells.iter().copied().filter(|&c| works::water_fits(st, C, c, m, K)).collect::<Vec<_>>();
+            if sites.is_empty() {
+                continue;
+            }
+            &sites
+        } else {
+            &cells
+        };
+        let ev = firms::evaluate_sites(st, C, P, t, m, cells, K, prices(st), wages(st));
         let r = ev.roi.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
         if r > best[g.index()].roi {
             // what found_works would charge: the capacity at capital-goods prices, plus 15 per cent
@@ -1020,12 +1032,12 @@ fn founding_K(st: &State, C: &Content, P: &Params, family: usize, m: usize, i: u
 /// The evaluation of method m on one cell with the family's bonus applied.
 fn evaluate(st: &State, C: &Content, P: &Params, family: usize, m: usize, cell: usize, i: usize) -> (SiteEval, f64) {
     let K = founding_K(st, C, P, family, m, i);
-    let mut ev = firms::evaluate_sites(st, C, P, i, m, &[cell], K, prices(st), wages(st));
     let b = match Group::of_method(C, m) {
         Some(g) => branch_bonus(&st.families[family], P, g, i),
         None => 0.0,
     };
-    if b > 0.0 {
+    let mut ev = firms::evaluate_branch_sites(st, C, P, i, m, &[cell], K, prices(st), wages(st), b);
+    if b > 0.0 && !C.m_fixed_inputs[m] {
         let e = 1.0 - b;
         for v in ev.a.row_mut(0) {
             *v *= e;
@@ -2080,12 +2092,16 @@ fn grow(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, k: usize, g: Gro
         if cells.is_empty() {
             continue;
         }
-        let ev = firms::evaluate_sites(st, C, P, t, m, &cells, K, prices(st), wages(st));
+        let ev = firms::evaluate_branch_sites(st, C, P, t, m, &cells, K, prices(st), wages(st), b);
         let e = 1.0 - b;
         let mut best: Option<(f64, usize)> = None;
         for j in 0..cells.len() {
-            let margin = ev.pout[j] - e * (ev.in_cost[j] + ev.heat_cost[j] + ev.labor_cost[j]);
-            let roi = firms::site_roi(K, margin, ev.rent_bid[j], ev.cap_cost);
+            let roi = if C.m_fixed_inputs[m] {
+                ev.roi[j]
+            } else {
+                let margin = ev.pout[j] - e * (ev.in_cost[j] + ev.heat_cost[j] + ev.labor_cost[j]);
+                firms::site_roi(K, margin, ev.rent_bid[j], ev.cap_cost)
+            };
             if best.is_none_or(|(r, _)| roi > r) {
                 best = Some((roi, cells[j]));
             }

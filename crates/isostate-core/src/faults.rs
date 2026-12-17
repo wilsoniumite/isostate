@@ -437,7 +437,7 @@ pub fn purses_below(purses: &[Purse], money: f64) -> Vec<&Purse> {
 }
 
 /// The purses a fault is read in (faults.md, 1): every town's households,
-/// merchants and hauliers' till, the fund, the treasury and each project. The
+/// merchants, hauliers' till and houses, the fund, the treasury and each project. The
 /// works, the landlords and the families may borrow under the rules.
 pub fn purses(sim: &Sim) -> Vec<Purse> {
     let st = &sim.st;
@@ -448,6 +448,9 @@ pub fn purses(sim: &Sim) -> Vec<Purse> {
         out.push(Purse { what: "merchants", town: name(t), value: st.merch_cash[t] });
         if let Some(&v) = st.tasks.cart_till.get(t) {
             out.push(Purse { what: "hauliers' till", town: name(t), value: v });
+        }
+        if let Some(&v) = st.wants.purse.get(t) {
+            out.push(Purse { what: "houses", town: name(t), value: v });
         }
     }
     out.push(Purse { what: "the fund", town: String::new(), value: st.fund_cash });
@@ -479,7 +482,8 @@ pub fn card_mass(C: &Content, cap: f64) -> Vec<Found> {
     let mut out = Vec::new();
     for m in 0..C.M {
         let Some((made, inputs)) = card_masses(C, m) else { continue };
-        let points = [("at the card", 1.0), ("new works", 1.1 / m::powf(C.m_A0[m], 0.35)), ("fully learnt", 1.1 / m::powf(cap, 0.35))];
+        let factor = |prod| if C.m_fixed_inputs[m] { 1.0 } else { 1.1 / m::powf(prod, 0.35) };
+        let points = [("at the card", 1.0), ("new works", factor(C.m_A0[m])), ("fully learnt", factor(cap))];
         for (word, f) in points {
             let ratio = made / (inputs * f);
             if ratio > MASS_BOUND {

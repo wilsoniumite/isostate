@@ -404,6 +404,12 @@ fn a_card_whose_output_outweighs_its_materials_is_found() {
     assert_eq!(named(&found), 3, "at the card, new and fully learnt: {found:?}");
     let f = found.iter().find(|f| f.what == "charcoal_burning, at the card").unwrap();
     assert!(f.value > faults::MASS_BOUND && f.year.is_none());
+    D.m_fixed_inputs[m] = true;
+    let fixed = faults::card_mass(&D, cap);
+    assert_eq!(named(&fixed), 3);
+    for reading in fixed.iter().filter(|r| r.what.starts_with("charcoal_burning,")) {
+        assert_eq!(reading.value, f.value);
+    }
     // the methods named as taking mass from air or water are not read
     for name in faults::AIR_OR_WATER {
         assert!(found.iter().all(|f| !f.what.starts_with(&format!("{name},"))));

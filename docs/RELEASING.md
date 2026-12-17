@@ -36,9 +36,9 @@ A game is played on a region of a planet, and a planet is made the first time it
 A release published on GitHub starts `.github/workflows/mac-linux.yml` ("Mac and Linux builds" under the repository's Actions). On GitHub's machines it checks out the version's tag and runs the same command for the two other platforms, `python tools/release.py --ci linux-x64` and `--ci macos`: the same `dist` build with the machine's folders taken out, the same search of the program and the archive (for the home folder only: those machines have no names of ours to find), and the same trial, the archive unpacked away from the checkout and one picture taken with nobody at the window. Neither notes nor commands: those are the Windows command's.
 
 - **Linux**: built on Ubuntu 22.04, the oldest GitHub offers, so that the program asks for glibc 2.35 and no later. `isolated-state-VERSION-linux-x64.tar.gz` holds `isolated-state` (a .tar.gz, because a zip unpacked on Linux often loses the mode that lets the program start), the README, the docs and the licences. Its trial draws in software (Mesa's lavapipe), since the machine has no graphics card.
-- **Mac**: the program is built twice side by side, for Apple silicon and for Intel, on two of GitHub's Apple silicon Macs, and joined into one (`lipo`). `isolated-state-VERSION-macos.zip` holds `Isolated State.app`, with the docs inside it in `Contents/Resources/docs`, and beside it the README and the licences. The app is signed "ad hoc", by nobody in particular: Apple silicon runs nothing that is not signed at all, and the signature seals what the app holds. Its trial takes the picture twice, with the Apple silicon program and with the Intel one under Rosetta, and checks that the unpacked app's signature holds.
+- **Mac**: GitHub builds one program on Apple silicon and one on Intel. The two are joined on Apple silicon (`lipo`). `isolated-state-VERSION-macos.zip` holds `Isolated State.app`, with the docs inside it in `Contents/Resources/docs`, and beside it the README and the licences. The app is signed "ad hoc", by nobody in particular: Apple silicon runs nothing that is not signed at all, and the signature seals what the app holds. Its trial takes the picture twice, with the Apple silicon program and with the Intel one under Rosetta, and checks that the unpacked app's signature holds.
 - **The carried planet** is made on each machine by the program just built there, as on Windows (`--ci` runs the same step). Linux's goes into `planets/` beside the program. The Mac's is made once, by the Apple silicon program, and laid in `Contents/Resources/planets` before the app is signed, so the signature covers it; the Intel program under Rosetta reads the same file. Each trial stops if its game made a planet of its own. On GitHub's machines the step adds two to three minutes to each job: for 0.5.0's commit (the quick run of 15 December 2026), "planet 7 made in 153 s" on Linux and "in 177 s" on the Mac, the two files of the same names and key as the Windows planet's (`planet-7-87ba0caeb034d0be`, the version's key then).
-- **The game's golden test** (`crates/isostate-core/tests/golden_game.rs`) is the last step of the Linux job and of each Mac program's: the golden runs of both starts, played on that machine from the files in git and held against the hashes taken on Windows (the Intel Mac program's under Rosetta). It is the only place the Mac is checked. A difference marks the step failed and the job carries on, so the archives are still added: the game plays, it is only not Windows' game to the bit, and the step's log says which of the fourteen hashes moved. Expect it to add five to fifteen minutes to each job (its build, planet 7 made on the way, and three runs of each start side by side).
+- **The game's golden test** (`crates/isostate-core/tests/golden_game.rs`) plays both starts on Linux, on Apple silicon and on Intel. Each program runs on its own processor and compares its histories with the Windows hashes. The job summary gives the result even when a failed check leaves the archives available. Read the log for both starts before marking a version. The logs distinguish two different histories on the same machine from a difference with Windows. Keep the separate [comparison under Rosetta](#when-the-two-intel-histories-disagree) for the case where an Apple silicon Mac is asked to translate the Intel program.
 - When both have passed, a last job adds the two archives to the release, refusing them if their names do not carry the tag's version. The pictures stay with the run: `gh run list --workflow mac-linux.yml` gives its number, `gh run download NUMBER --pattern '*' --dir dist/run-NUMBER` fetches them (with the archives), and they can then be looked at.
 - If a job fails, the release keeps what it had, and nothing half-made is added. `gh run view NUMBER --log-failed` says why. After a mend that needs no new commit (a machine of GitHub's that broke), `gh run rerun NUMBER --failed` runs the failed jobs again; otherwise the mend is a commit, and the Mac and Linux builds come with the next version.
 - `gh workflow run mac-linux.yml -f tag=vVERSION` builds a version's tag again and adds its archives, replacing any there. It builds the tag's own code with the tag's own `tools/release.py`, so it cannot build a version older than the workflow: 0.1.0 has no Mac or Linux build.
@@ -62,6 +62,67 @@ cargo test --locked --profile work -p isostate-core --test all -- same_maths:: t
 ```
 
 Investigate any change to the hashes before proceeding. After landing, try the workflow on main with `quick` and read the golden step for Linux and for each Mac target. A failed golden step still lets its job finish successfully.
+
+The run summary reports the [outcome before that allowance](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#steps-context) for each target. If two runs of the same start differ, look for the earliest month and column in the log. This compares the numbers before the CSV rounds them. To keep both runs locally, set `ISOSTATE_GOLDEN_DUMP` to an empty directory for the golden test. Compare `game6-2050` with `game6-2050-again` for settled, or `landfall6-2050` with `landfall6-2050-again` for landfall. Keep the existing hashes while investigating.
+
+### When the two Intel histories disagree
+
+The [Intel history check](../.github/workflows/history-mac.yml)
+runs on request. Start it on the branch that has the change under
+test. It builds just the game test, makes no package and marks no
+version.
+
+```
+gh workflow run history-mac.yml --ref main
+```
+
+The check runs one Intel executable on [two kinds of Mac](https://github.blog/changelog/2025-09-19-github-actions-macos-13-runner-image-is-closing-down/).
+One plays it on Intel and the other through Rosetta on Apple
+silicon. Both check the host architecture and the same SHA-256
+before starting. In the first pass, the run to 1900 and the two
+runs to 2050 can play together. In the second, each has its own
+turn on a fresh thread. The second pass still runs after a failed
+comparison in the first. Either failure fails the job. The other
+Mac finishes its checks independently.
+
+To repeat the check on another machine, set `ISOSTATE_GOLDEN_TRACE`
+to `1` for concurrent histories or `serial` for one at a time and run
+
+```
+cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace -- --nocapture
+```
+
+The diagnostic build records the inputs to each town's wage search,
+its result and the wage after any shortage. It checks land hiring
+by plot before and after the machines and after rationing. In August
+1751, August 1921 and May 1932, where earlier histories parted, it
+also settles the month again from the same opening with all forty
+bisections. The two searches must agree. This feature is left out
+of the game and the package checks.
+
+With tracing on, all three pairs report the first difference among
+the fields watched and separately the first difference among all
+eight random streams. Read December and the year's close separately.
+A year's accounts are copied back to January, so a January difference
+there can be the result of a change later in the year.
+A change in a price followed years later by a change in draws needs
+investigation back at the price. With tracing off, the usual test
+still compares all the monthly readings of the two long histories
+before rounding. `--test-threads=1` alone lets the three histories
+of each start play together.
+
+A disagreement under Rosetta concerns the Intel program translated
+on Apple silicon. Check on Intel hardware as well before drawing a
+conclusion about play there.
+
+On [16 December](https://github.com/wilsoniumite/isostate/actions/runs/49851999194)
+the very same Intel executable matched Windows twice on Intel.
+Under Rosetta the settled histories first differed in January
+1871 when played together. Playing one at a time, the landfall
+histories first differed in June 1754. In both cases the random
+streams still agreed at the time. The cause remains open.
+Check both native programs at release. Keep the extra picture
+under Rosetta when trying the assembled app.
 
 ## What a player needs
 

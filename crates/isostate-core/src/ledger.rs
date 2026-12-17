@@ -49,6 +49,7 @@
 //! | the works' orders for capacity | | plant | a works |
 //! | railways and canals | | materials | a project |
 //! | the university's rooms | | building | a town |
+//! | the houses' owners (wants) | | building | a town |
 
 use std::borrow::Cow;
 
@@ -69,6 +70,8 @@ pub enum Buyer {
     WorksOrders,
     Ways,
     University,
+    /// The houses' owners (docs/rules/wants.md): building work for room.
+    Houses,
 }
 
 /// The day's trade, served first under "plant waits", or an order for plant.
@@ -92,7 +95,7 @@ pub type Kind = (Buyer, Trade);
 /// The lines in the order their asks are added into what each market was
 /// asked, and what they got into what it sold. The day's trade comes first,
 /// since "plant waits" serves it first and reads what it alone asked.
-pub const ORDER: [Kind; 13] = [
+pub const ORDER: [Kind; 14] = [
     (Buyer::Households, Trade::Day),
     (Buyer::Landlords, Trade::Day),
     (Buyer::Works, Trade::Day),
@@ -106,6 +109,7 @@ pub const ORDER: [Kind; 13] = [
     (Buyer::Lorries, Trade::Plant),
     (Buyer::Ways, Trade::Plant),
     (Buyer::University, Trade::Plant),
+    (Buyer::Houses, Trade::Plant),
 ];
 
 fn place(kind: Kind) -> usize {
@@ -290,6 +294,25 @@ impl Ledger {
         }
         self.fill = fill;
         self.fill_plant = fill_plant;
+    }
+
+    /// Switch part of an unfilled heat order to another good. The first
+    /// division of stock stands. A negative change cancels only unmet
+    /// requests, a positive one is covered in full by spare stock. The
+    /// works write their own receipts at execution, as in the first round.
+    pub(crate) fn redirect(&mut self, buyer: Buyer, row: usize, g: usize, change: f64, day: Option<&mut Mat>) {
+        let l = self.lines[place((buyer, Trade::Day))].as_mut().expect("a day order");
+        debug_assert!(l.goods.is_none());
+        let t = l.town[row];
+        let change = change.max(-l.ask[(row, g)]);
+        l.ask[(row, g)] += change;
+        if !l.by_rule && change > 0.0 {
+            l.got[(row, g)] += change;
+        }
+        self.asked[(t, g)] = (self.asked[(t, g)] + change).max(0.0);
+        if let Some(first) = day {
+            first[(t, g)] = (first[(t, g)] + change).max(0.0);
+        }
     }
 
     /// What a line that its own rule fills got.

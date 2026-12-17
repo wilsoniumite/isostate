@@ -108,6 +108,54 @@ fn a_farm_buys_machinery_only_where_it_pays() {
 }
 
 #[test]
+fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
+    let (mut s, town) = at_start();
+    let (C, mut P) = (s.content.clone(), s.params.clone());
+    let next = (0..s.st.T_max).find(|&t| !s.st.town_active[t]).expect("a spare town");
+    let node = s.st.town_node[town];
+    let st = &mut s.st;
+    let farm = sector(&C, "farm");
+    let column = farm * machines::SLOTS;
+    let mine = sector(&C, "coalmine") * machines::SLOTS;
+    let gm = C.gi("machinery");
+    assert!(!P.machines.donor_stock);
+    st.method_Q.fill(0.0);
+    st.town_node[next] = node;
+    st.catch[node] = town as i64;
+    st.town_active[next] = true;
+    st.machine_stock[(town, column)] = 0.25;
+    st.machine_stock[(town, mine)] = 0.0;
+    st.machine_stock[(town, mine + 1)] = 0.4;
+    let original = st.machine_stock.clone();
+    machines::new_towns(st, &P, &[next]);
+    assert_eq!(st.machine_stock, original);
+    P.machines.donor_stock = true;
+    P.machines.enabled = false;
+    machines::new_towns(st, &P, &[next]);
+    assert_eq!(st.machine_stock, original);
+    P.machines.enabled = true;
+    st.catch[node] = -1;
+    machines::new_towns(st, &P, &[next]);
+    assert_eq!(st.machine_stock, original);
+    st.catch[node] = town as i64;
+    st.know[(next, st.t_fmach)] = 1.0;
+    let price = st.pexp.row(town).to_vec();
+    st.pexp.row_mut(next).copy_from_slice(&price);
+    st.pexp[(next, gm)] = 1e-6;
+    st.fill[(next, gm)] = 0.0;
+    machines::new_towns(st, &P, &[next]);
+    assert_eq!(st.machine_stock.row(town), original.row(town));
+    assert_eq!(st.machine_stock.row(next), original.row(town));
+    let (first, ..) = tfp(st, &C, &P, farm, next, &st.pexp, &st.fill);
+    st.machine_stock[(next, column)] = 0.0;
+    let (bare, ..) = tfp(st, &C, &P, farm, next, &st.pexp, &st.fill);
+    assert!((first / bare - (1.0 + P.farm_mach_boost * 0.25)).abs() < 1e-12);
+    st.machine_stock[(next, column)] = 0.25;
+    machines::end_month(st, &C, &P);
+    assert!((st.machine_stock[(next, column)] - 0.25 * (1.0 - 1.0 / P.machines.life_months)).abs() < 1e-12);
+}
+
+#[test]
 fn machines_stand_for_years() {
     let (mut s, town) = at_start();
     let (C, P) = (s.content.clone(), s.params.clone());

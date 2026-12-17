@@ -257,3 +257,99 @@ What is left of the fall is not the woods' and not the pits'
 - **`run.bin` moves with the rule off.** The record lists every invention in
   the content, and managed woodland is in stage 6's content whatever its
   switch says. Only the record moves; the economy does not.
+
+## The woodcutters' orders
+
+`woods.orders` is a separate experiment, off in the game. It runs with
+the merchants' stock rule (`prices.enabled` and positive `glut_months`).
+It needs neither managed woodland nor a change in trade. It applies only
+where forestry makes a single good that keeps. Joint products still go
+through [their own rule](joint.md).
+
+A road or rail can bring a town several full woods at once. In January
+1834 on landfall 17, in a trial of the horse reaper with
+[`trade.local_first`](trade.md#a-months-trade-at-home), Stratstead had 630
+hands for hire. At double December's wage employers still asked for
+317,154. Sharing the labour among employers gave the woodmen 628 hands
+and the farmers 0.67. The woodmen cut 315,087 units against the previous
+month's 1,054 timber requests. Grain fell to 242 units. By March the
+town's food was 0.015 of need.
+
+### What changes
+
+Before hiring, a town's merchants place one order for all its cutters.
+They use [the mines' reckoning](mines.md) of what the market can take.
+Count the greater of last month's local requests, even those the shelves
+could not fill, and the smoothed record of sales and shipments. Order
+that much, reduced by the merchants' usual brake on a glut, plus enough
+to fill the shelves to `glut_months` of that trade. No new number is set.
+With no trade history, no stock and no staff, the first month's unfilled
+orders can start cutting the next month.
+
+At a given wage all ordinary plots in one town and sector share a factor
+`z = cost_of_work^(-1/alpha)` in the amount of work they want. A plot's
+output is its own coefficient times `z^(1-alpha)`. The coefficient
+includes its area, cover, productivity and journey. Sum the coefficients
+once, then cap `z` at the value that would fill the order. The cap holds
+even if the wage falls. In the wage search, demand for hands is flat
+where the cap binds. The same calculation sets the final hires. A plot
+already at a physical yield ceiling has a fixed claim. Deduct those
+claims first, shortening their hours together if they alone would
+exceed the order.
+
+The cap is on desired work. Hands carried from the previous month can
+cut more than this. What they actually cut comes off the standing wood,
+is bought and goes onto the shelves as before. The year's land bids,
+the wage bracket and the rationing of hands are unchanged.
+
+### Checks and limits
+
+In the same January state, the smoothed 1,420 sales and shipments and
+6,110 stock gave an order of 1,313. The woodmen got 30.5 hands and cut
+1,464. The farmers got 343 and made 10,033. March food rose to 2.24
+times need. Through 1900, months below 0.82 of need in towns founded
+more than two years before fell from 10 to none. The proportion of
+timber requests filled rose from 93.41% to 95.13%.
+
+Starting afresh from landfall on the same island, with six families,
+500,000 places and the reaper, gives a more mixed result. Timber below
+half means a month in which sales met less than half the timber asked.
+All active town-months count for timber from 1750, and only the older
+towns from 1770 for food. Different towns were founded in these runs.
+
+| Rules through 1900 | Hungry months | Timber below half | Timber filled | Negative merchant balances at end |
+|---|---:|---:|---:|---:|
+| Ordinary trade | 46 / 22,164 | 282 / 23,148 | 96.08% | 127,538 |
+| With wood orders | 16 / 20,328 | 363 / 21,216 | 95.36% | 372,732 |
+| `trade.local_first` | 10 / 21,516 | 264 / 22,476 | 94.70% | 206,269 |
+| Both | 1 / 19,980 | 254 / 20,844 | 94.57% | 240,276 |
+
+On ordinary trade, wood orders alone also cut trade in money through
+1900 from 28.28m to 25.40m. A single island cannot settle those costs.
+Where districts change markets, the [shelves and measured sales](shelves.md)
+go with the people, but last month's requests remain at the old town
+until the first new ledger. That can misplace orders in January. Also,
+a first export customer with no local requests or past shipments has no
+order here until some trade starts. These are reasons to keep measuring
+the rule separately.
+
+### All eight areas
+
+Repeat the horse reaper trial with six families on both starts.
+Here the unit is [a year with hunger](trade.md#following-the-same-islands)
+in 1770–1900. Count each island at most once a year. Area 17
+is included in the eight.
+
+| Rules | Settled | Landfall | Landfall 17 | Landfall 39 | Landfall 4 |
+|---|---:|---:|---:|---:|---:|
+| Ordinary | 11 | 21 | 10 | 8 | 1 |
+| `woods.orders` | 11 | 46 | 3 | 25 | 7 |
+| `trade.local_first` | 16 | 10 | 3 | 6 | 1 |
+| Both | 7 | 17 | 1 | 1 | 9 |
+
+On landfall 17 alone either experiment looks worth adopting.
+Across the eight, ordering timber on its own more than doubles
+the number of years with hunger, even as mean population at
+1900 rises from 1.02 to 1.17 million. Putting the two rules
+together removes sixteen years on 17 and 39 but adds eight on
+4 alone. Neither rule has earned a place in the game.
