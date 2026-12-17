@@ -2,7 +2,7 @@
 
 Written on 11 December 2026, read from `main` at a42e8f53, the commit that landed M2. Every line number on this
 page is `main`'s at that commit, and they move. It is the page that the route's first step asks for, "a page that maps the compile: land
-sectors, heat by band, needs" ([matter-route.md](matter-route.md), "When", point 1), and it answers one question
+sectors, heat by band, needs" ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "When", point 1), and it answers one question
 of that step: what must the core gain to take matter's content? It builds nothing and changes no code, and no
 island moves.
 
@@ -15,8 +15,8 @@ where a hard name "goes with roles part 2", it is still in the code today.
 
 ## In short
 
-- **16 December 2026. A smith's hours survive the hand pass.** For tools and machinery the workshop sets the total. The hand pass divides those hours among tasks. Inferring the total from the tasks we could read had left almost nothing for forging. The smith and the powered shop now have separate rows. Where an engine powers the preparation of its own coal, the compile charges the gross work needed to give the net drive. For a fraction `f` spent on the fuel itself, each MJ delivered takes `1 / (1 - f)` MJ at the shaft. If the inputs use up the whole output, the compile records the unsatisfied demand. See [the workshops](../worlds/matter.md#the-workshops-16-december-2026).
-- **15 December 2026: the compile is built and its world played.** `data/worlds/matter/`, compiled from the hand file by `cargo run --profile work -p isostate-matter --example compile`, plays the gate's areas to 2050 on both starts with no failed run, and is not the game made richer: matter's goods cost 0.002 to 0.05 of the game's hours while carriage costs what it did, so carters take a quarter of the hands, and a kept saw pit that never hires starves the machinery and the railway ([../worlds/matter.md](../worlds/matter.md)).
+- **16 December 2026. A smith's hours survive the hand pass.** For tools and machinery the workshop sets the total. The hand pass divides those hours among tasks. Inferring the total from the tasks we could read had left almost nothing for forging. The smith and the powered shop now have separate rows. Where an engine powers the preparation of its own coal, the compile charges the gross work needed to give the net drive. For a fraction `f` spent on the fuel itself, each MJ delivered takes `1 / (1 - f)` MJ at the shaft. If the inputs use up the whole output, the compile records the unsatisfied demand. See [the workshops](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#the-workshops-16-december-2026).
+- **15 December 2026: the compile is built and its world played.** `data/worlds/matter/`, compiled from the hand file by `cargo run --profile work -p isostate-matter --example compile`, plays the gate's areas to 2050 on both starts with no failed run, and is not the game made richer: matter's goods cost 0.002 to 0.05 of the game's hours while carriage costs what it did, so carters take a quarter of the hands, and a kept saw pit that never hires starves the machinery and the railway ([../worlds/matter.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md)).
 - **The form the core reads cannot hold most of what the route says matter writes.** Of the route's five
   contents (goods with a mass, methods with several outputs, plants with a life, deposits, ideas with parents
   and sources), the goods' mass has had its key since M2 landed today, plant has half of one, and three have
@@ -140,7 +140,7 @@ already reads as mass relative to grain, a unit of grain being a month's bread g
   game's goods are not in the repository (matter's `data/prices.csv` holds five metals as ratios to iron about
   1750 and 1900, written as remembered and not yet read against a source), and the base price is also the floor
   and the ceiling, so a base price from matter's hours would carry matter's errors of level (the land's raw
-  goods 17 to 100 times cheaper than the game's, [matter-core.md](matter-core.md), "The bridge") into every
+  goods 17 to 100 times cheaper than the game's, [matter-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-core.md), "The bridge") into every
   opening price and every ceiling before matter is mended. After the move, the base price is matter's
   full-chain hours a unit at 1750's keys, in hand-months of 208 hours, at the wage the content's own comments
   reckon at (2.5 a month, `data/content.toml`:54-55), and the ceiling's work passes to the price abroad
@@ -201,7 +201,7 @@ tallow and hide a tenth each).
 - **Delivery** (16 December 2026). Where the hand file gives `delivered_h_t`, the good starts the price
   calculation at this local value in hours of wages per tonne, converted by the unit's mass. It includes
   the land. Keep the hours worked for the calculation of A and the table of labour. Only timber has
-  such an estimate so far. The [woodland comparison](../worlds/matter.md#standing-wood-16-december-2026)
+  such an estimate so far. The [woodland comparison](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#standing-wood-16-december-2026)
   separates its effect from the change in stock.
 
 **(d) Sidecar.** Each deposit type folded into a field, with its grade and depth (13 lines for today's four
@@ -255,7 +255,7 @@ reach, the highest band its flame serves: 5 lines. Each fuel folded into another
 **(e) Waits for.** None of M2 and interfaces 1 to 3 brings bands: a band on a method and a reach on a fuel are
 new keys, with a logit that leaves out the fuels that do not reach. The buffer of eight is a mend of a few lines
 in `econ.rs`, which a world of more fuels needs first. Step 5's "each plant keeps its fuel for life"
-([matter-route.md](matter-route.md), "When", point 4) meets the same rows.
+([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "When", point 4) meets the same rows.
 
 ### Needs
 
@@ -299,7 +299,7 @@ services; care: care).
 **(e) Waits for.** Interface 4, demand by need, is the core's form already
 ([core-interfaces.md](core-interfaces.md), interface 4). Which need is food and which implements, and Engel's
 set by name, want a role on the need's line, a new key that no agreed piece adds (the inventory's second
-"cheapest generalisation", [../worlds/inventory.md](../worlds/inventory.md)). Food's second way waits for the
+"cheapest generalisation", [../worlds/inventory.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/inventory.md)). Food's second way waits for the
 pasture's mutton, so for interfaces 1 and 2.
 
 ### Methods
@@ -413,7 +413,7 @@ the files in matter's data where those prices and years are to come from (`data/
 source check, and this page opens none. On another world, Earth's price times matter's ratio of that world's
 price to Earth's. A good Earth lacks has no ratio and plays at matter's own price, so matter's errors of level
 must be mended, not cancelled. **Never a price abroad for land**: a square, a deposit and a stand of forest are
-rationed by rent and never capped ([matter-route.md](matter-route.md), "Decided, with reasons"). For January,
+rationed by rent and never capped ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "Decided, with reasons"). For January,
 nothing is written into a run: the ceiling stays as it is.
 
 **(d) Sidecar.** One price path for each good that can be traded (26 of today's 30: building work, gas,
@@ -458,7 +458,7 @@ matter kind; each machine's bill and running at r = 0.06.
 
 **(e) Waits for.** None of the four interfaces. A method's own shares by class are a new key (today shares are
 by kind only); a world's tasks file laid over the game's by name, entry by entry, is asked for in
-[../worlds/for-the-core.md](../worlds/for-the-core.md), part 4, and not built.
+[../worlds/for-the-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/for-the-core.md), part 4, and not built.
 
 ### Words
 
@@ -484,7 +484,7 @@ run time, which nothing asks for yet.
 
 ### Papermaking and masonry, 16 December 2026
 
-The [paper and stone comparison](../worlds/matter.md#paper-and-stone-16-december-2026)
+The [paper and stone comparison](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#paper-and-stone-16-december-2026)
 follows three more rows through the hand pass. For papermaking and for the
 cutting and laying of dressed stone, a return for the whole job supplies
 the hours. What can be read of the haul and the books divides up that total.
@@ -497,7 +497,7 @@ costs one mixing operation. Only dressed limestone uses this measure.
 
 ### From material to ware, 16 December 2026
 
-The [pottery and glass comparison](../worlds/matter.md#pottery-and-glass-16-december-2026)
+The [pottery and glass comparison](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#pottery-and-glass-16-december-2026)
 follows a kilogram from the works to the buyer. A glasshouse melts the
 batch and blows the glass. The two jobs have separate rows in matter and
 one card in the thirty-good world. The method's `row` owns the furnace
@@ -537,7 +537,7 @@ sales per resident with equal weight for each area and each start.
 At the two-month target the core opens with twice that amount on the
 shelves and once that amount as the estimated monthly outflow.
 
-The [world page](../worlds/matter.md#the-files) gives the commands.
+The [world page](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#the-files) gives the commands.
 The table can be measured again from the finished world. The probe
 clears the inherited stocks before it does anything with them.
 
@@ -552,7 +552,7 @@ using a result from the later years.
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"
-([matter-route.md](matter-route.md), "How matter goes in: a compiler"). The file the compile reads is one:
+([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "How matter goes in: a compiler"). The file the compile reads is one:
 `crates/isostate-matter/data/hand.toml`, beside matter's other data, and it does not exist yet. It holds:
 
 - the needs' bare living a head and their shares (plain, rich, lean and the landlords'), and the logit's widths;
@@ -759,7 +759,7 @@ Where a content says something and the core passes over it without a word.
    good or an idea the content lacks is not laid (`tasks.rs`:438-443).
 8. A threshold "xN" on a good not made in the warm-up becomes 10^18, never reached (`sim.rs`:680-681).
 9. A content given by `--content` has no machines' changes and no table of tasks (`content.rs`:567-570), so
-   the tasks rule does nothing ([../worlds/inventory.md](../worlds/inventory.md), part 4).
+   the tasks rule does nothing ([../worlds/inventory.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/inventory.md), part 4).
 10. A stage-0 method a family owns by name, renamed, belongs to no trade (`families.rs`:88-100).
 
 ## Hand fits, counted as chosen
@@ -806,7 +806,7 @@ the sum.
 **A save that copies its world's folder is new work.** Content is not saved today: a save names its rules, and
 the rules' print of the content is hashed into that name (`save.rs`:266-274), so a save is played again on the
 content the rules make on the day. The route's rule, that a save copies its world's folder and plays from the
-copy ([matter-route.md](matter-route.md), "How matter goes in: a compiler"), needs the save to carry the folder
+copy ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "How matter goes in: a compiler"), needs the save to carry the folder
 and the loader to lay a content from it.
 
 **Mithril's name is open.** It may be a registered trade mark for game software, and that is to be settled
@@ -977,7 +977,7 @@ in deliveries, by one part in 96 each month. This common time to
 equip a farm is an approximation. The service bill already pays
 for wear on the two machines at their separate rates.
 
-See [the island runs](../worlds/matter.md#bringing-in-the-harvest-16-december-2026).
+See [the island runs](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#bringing-in-the-harvest-16-december-2026).
 
 ## Which rows reach a market, 16 December 2026
 
@@ -1465,7 +1465,7 @@ the mill. The machinery bill falls from 2.427 loads to 1.312
 per unit of monthly capacity. Sawn timber rises from 0.7204
 to 1.163. On settled 7 no annual reading changed to 2050.
 
-Repeat [the smaller mill comparison](../worlds/matter.md#can-anyone-afford-the-mill)
+Repeat [the smaller mill comparison](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#can-anyone-afford-the-mill)
 at a usual size of 150 loads a month. With the lighter plant
 the first output comes in 1788. Its share of cloth peaks at
 9.78% in 1852 but comes to just 0.283% over all the years
@@ -1624,13 +1624,13 @@ competing once a town has learnt both methods.
 
 ## Where things are
 
-- [matter-route.md](matter-route.md): the route this page serves.
+- [matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md): the route this page serves.
 - [core-interfaces.md](core-interfaces.md): the four interfaces, the first of which comes with roles part 2.
-- [matter-core.md](matter-core.md): "The bridge" and "A migration path", M1 to M6.
+- [matter-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-core.md): "The bridge" and "A migration path", M1 to M6.
 - [units.md](units.md): M2, the goods' units, `unit_t` and `no_mass`.
 - [matter-inventions.md](matter-inventions.md): what matter cannot express.
-- [../worlds/README.md](../worlds/README.md), [../worlds/inventory.md](../worlds/inventory.md),
-  [../worlds/for-the-core.md](../worlds/for-the-core.md): what a world is, what ties the core to our history,
+- [../worlds/README.md](../worlds/README.md), [../worlds/inventory.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/inventory.md),
+  [../worlds/for-the-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/for-the-core.md): what a world is, what ties the core to our history,
   and what the worlds ask of the core.
 - [../rules/tasks.md](../rules/tasks.md), [../rules/goods.md](../rules/goods.md),
   [../rules/tree.md](../rules/tree.md), [../rules/abroad.md](../rules/abroad.md),

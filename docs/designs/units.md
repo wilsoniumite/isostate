@@ -4,7 +4,7 @@ Until now no good in the game had a physical unit: a unit was whatever its price
 ([ladders.md](ladders.md), "The game's unit of steel"). This page gives each of the content's thirty goods a
 mass a unit, `unit_t` in tonnes, written on its line in `data/content.toml`, or, for the five goods that
 have no mass, `no_mass`, which says why and what the unit is instead. It is the second step of matter's
-migration path ([matter-core.md](matter-core.md), "A migration path", M2): goods with a mass a unit are the
+migration path ([matter-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-core.md), "A migration path", M2): goods with a mass a unit are the
 first thing matter will compile.
 
 **Nothing in play reads it.** No rule, no switch: the economy, the books and the news of every island are
@@ -125,7 +125,7 @@ At these units matter's full-chain hours a unit are a small part of the game's: 
 for wool (0.59) and hand-made cloth (0.52) in 1750; wool in 1900 is 0.34, and every other good lies between
 a ten-thousandth (stone) and a twelfth (grain 0.08 in 1750 and 0.03 in 1900; coal and ore about a
 thousandth). The column "a unit that would
-agree" does not depend on the unit chosen, and is as [matter-core.md](matter-core.md) gives it: 10 kg for
+agree" does not depend on the unit chosen, and is as [matter-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-core.md) gives it: 10 kg for
 cloth in 1750, 222 kg for grain, 33 t for coal. So the game's hours, which are its base prices over its
 base wage, say a unit of grain is a month's work's worth of a much heavier sack than the needs do: the
 needs and the prices of the content disagree by a factor of ten or so, and the units here side with the

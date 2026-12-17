@@ -187,7 +187,7 @@ plant on lost its prices in 2030 and 2050, once models judged in plant's own row
 reads every use's ladder, copied with each rung's year into `data/task_rule.toml`, each rung whole from its
 idea's year in the game's `data/abroad_history.toml`, in place of `pace` and `cap`; and the pit's haulage and
 minding, which the game lays only under its `tasks.rungs`, are offered. It is the world's frontier: history's
-rulers are averages that lagged it. Measured in [pit-machines.md](pit-machines.md), "Measured".
+rulers are averages that lagged it. Measured in [pit-machines.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/pit-machines.md), "Measured".
 
 ## What the island does now
 

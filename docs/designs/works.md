@@ -97,7 +97,7 @@ W1 comes first. W2 gives the speed that bigger regions wait for, so it comes nex
 
 ## What else it touches
 
-- **Honest goods** ([matter-route.md](matter-route.md)) supplies the steps. A good that cannot leave the yard has no market, so the count of goods follows from matter.
+- **Honest goods** ([goods.md](goods.md)) supplies the steps. A good that cannot leave the yard has no market, so the count of goods follows from matter.
 - **Incomes from work and property** needs to know who owns a works. Until that piece, owners are the households and landlords of its town, as now.
 - **The goods screen** shows what is made and used inside a works apart from what is sold, with the same bar hatched.
 - **Saves** must keep the steps of every works. Build W1 after saves keep the world, or change both together.

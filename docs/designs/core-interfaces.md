@@ -3,7 +3,7 @@
 Written on 11 December 2026, on her yes of that day (`docs/BACKLOG.md`, "Matter from the world", "Her yes,
 11 December"). It is a page and nothing else: no code is built from it yet, and no island moved.
 
-Later the same day she agreed the route by which matter becomes the core ([matter-route.md](matter-route.md)).
+Later the same day she agreed the route by which matter becomes the core ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md)).
 The route changed interface 3, which is now a price abroad for goods that can be traded and never for land, and
 it timed interface 2, whose rules for co-products go into the core behind a switch by early January. Both are
 carried below.
@@ -208,7 +208,7 @@ ever, and its glut would put the copper works on short time, which is the wrong 
   what lets such a market settle (7 of 7 decades at the game's width of 0.25, 0 of 7 at none), at 6 per cent
   more hours than the cheapest ways.
 
-**When, from the route** ([matter-route.md](matter-route.md), "When"). The rules for co-products do not wait
+**When, from the route** ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "When"). The rules for co-products do not wait
 for step 5:
 
 - **First, the probe of joint products, in matter's crate.** The core's own rule of stock and price is copied
@@ -219,7 +219,7 @@ for step 5:
   coal today, and a pasture's mutton. Each co-product must be steady within a tenth inside 36 months. While the
   switch is on, a content with two outputs on a method or a sector is no longer refused (interface 1).
 
-The probe and that trial are one of the two points that can stop matter's move ([matter-route.md](matter-route.md),
+The probe and that trial are one of the two points that can stop matter's move ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md),
 "When"). A chain that will not settle can be netted into one row, as the gasworks' coke is today.
 
 **Which step, which piece, what it must show.** Step 5: this is the market of plants. Its design study (three
@@ -286,7 +286,7 @@ ceiling and floor (two numbers on the gauge) at which goods neither arrive nor l
 the crust, every element worked from deposits takes goods down when its deposits are gone (silicon 261 goods of
 2,353), and the ceiling is the only thing standing between the island and a price without end.
 
-**The interface, as the route decided it** (11 December; [matter-route.md](matter-route.md), "Decided, with
+**The interface, as the route decided it** (11 December; [matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "Decided, with
 reasons"). Until then this page asked for a price abroad for every input nobody makes, land included, with the
 living abroad as land's price. That changed because a price abroad on land would cap the rents of land and
 sites, and those rents are what the cost recursion is for. Now:
@@ -430,7 +430,7 @@ from outside the island's markets (interface 3: it must read the price abroad fo
 make).
 
 The route adds one thing to step 4 that is not among the four: the task margin, each method's labour by class
-of task, keyed to kinds of process and not to method names ([matter-route.md](matter-route.md), "The task
+of task, keyed to kinds of process and not to method names ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "The task
 margin"). It meets the roles pieces where they stop. Roles takes sector names out of the rules' code, but the
 tasks' table (`data/tasks.toml`) still names its methods and sectors, as data naming data. The task margin is
 what takes those names away: the classes are read from a method's kind of process, so a method the table never
@@ -445,7 +445,7 @@ named still has its tasks.
 | 3. a price abroad for traded goods | | a way pays for its ground at its rent | the world's table takes prices | the door abroad for goods that can be traded; land and sites by rent; alone by default |
 | 4. demand by need | | the ways' bills on their cards | the land machines' bills on the uses' cards | a plant's plant as data; the state's needs |
 
-Step 5's planned move is also matter's content move ([matter-route.md](matter-route.md), "When"): the game's
+Step 5's planned move is also matter's content move ([matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md), "When"): the game's
 content becomes today's 30 goods compiled from matter, so every island moves once, with all four interfaces in
 the shape the core then has.
 
