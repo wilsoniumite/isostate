@@ -1,16 +1,15 @@
-//! The game's rules for people (`P.people`; docs/rules/people.md):
+//! The game's rules for people (`P.people`; docs/rules/people.md, docs/rules/towns-founded.md):
 //! a population that answers to how people live, towns founded all century, and
 //! households that go with their cells when a market's area changes.
 //!
-//! The model's first rules for people are in `people.rs` and stay as they
-//! are. With the switch off nothing here runs. With it on:
+//! `people.rs` calls them:
 //!
 //! - each town's people are kept by single years of age (`ages.rs`), and
 //!   `growth` sends those a dearth drives abroad and brings the settlers;
 //! - `limit_arrivals` keeps a town from taking in more migrants than it can house;
-//! - `found_towns` replaces the port's founding rule, and is called once the year's
-//!   roads are known, so that the new town's area can be counted exactly;
-//! - `move_with_cells` replaces `people::resettle_new_towns`, every year, and what
+//! - `found_towns` founds towns, and is called once the year's roads are known,
+//!   so that the new town's area can be counted exactly;
+//! - `move_with_cells` moves households with their cells every year, and what
 //!   the district was used to (its wage, the prices of its produce) goes with it.
 
 use isostate_globe::m;
@@ -31,14 +30,11 @@ use crate::world::site_context;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PeopleParams {
-    /// The game's population rule, founding rule and resettling are in force.
-    pub enabled: bool,
-
-    // ---- births and deaths (docs/rules/births.md, docs/rules/ages.md)
+    // ---- births and deaths (docs/rules/births.md, docs/rules/people.md)
     /// A bare living: the baskets a head at which food lowers no hazard, where
     /// the births that replace a people (`R0`) are read, and the living the
     /// first people grew up in. 1.3, tuned under the old yearly net rate on
-    /// islands 1 to 6 and kept, not refitted (docs/rules/people.md, "The
+    /// islands 1 to 6 and kept, not refitted (docs/rules/people.md, "Its
     /// numbers"). Births no longer compare income with it (docs/rules/births.md).
     pub y_still: f64,
     /// Extra deaths a year per head of those living on town ground in a great town.
@@ -79,47 +75,14 @@ pub struct PeopleParams {
     /// Years a town that gave people to a founding is left alone.
     pub donor_rest: i64,
 
-    // ---- the shelves (docs/rules/shelves.md)
-    /// When a district changes market, its merchants' stock, their cash above
-    /// nothing and their measure of sales go with it to whichever town takes it,
-    /// as its people do. Off, they go only to a town founded that year.
-    pub shelves_go: bool,
-
-    // ---- the year's turn (docs/rules/people.md, "The hands that come with a district")
-    /// In the first month after a town takes in a district, the hands its land
-    /// and its works carry into the month count as hands for hire: its supply is
-    /// at least those hands, so that it is not short of hands it has. Off, its
-    /// supply is counted from its people, as in every other month. Not written
-    /// out while off, so that the game's parameters read as they did.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub carry_hands: bool,
-
-    // ---- the far cost (docs/rules/far-cost.md)
-    /// Once a year, how much dearer the household's basket is on each land
-    /// square than in its town (`far::year`), every good the square does not
-    /// yield carted out to it, which the land's bid reads. Off asks the
-    /// island: does living far cost? May be thrown in a running island.
-    pub far_cost: bool,
-    /// Births fall as the women's own schooling rises (docs/rules/births.md).
-    /// Off asks: does schooling cut births? The women of every schooling then
-    /// have children as at a bare living, lifted by income and free land.
-    pub school_cut: bool,
-    /// Medicine is three ideas of the tree, and each town's deaths read what
-    /// it knows of them (docs/rules/medicine.md). Off asks: does medicine
-    /// lower deaths? The ideas are not sought and nothing is known. May be
-    /// thrown in a running island.
-    pub medicine: bool,
 }
 
-impl crate::params::Rule for PeopleParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for PeopleParams {}
 
 impl Default for PeopleParams {
-    /// Off: what the port runs with.
+    /// The game's.
     fn default() -> PeopleParams {
         PeopleParams {
-            enabled: false,
             y_still: 1.3,
             town_deaths: 0.012,
             town_size: 10_000.0,
@@ -136,11 +99,6 @@ impl Default for PeopleParams {
             found_spacing: 8.0,
             donor_max: 0.2,
             donor_rest: 8,
-            shelves_go: false,
-            carry_hands: false,
-            far_cost: false,
-            school_cut: true,
-            medicine: true,
         }
     }
 }
@@ -148,7 +106,7 @@ impl Default for PeopleParams {
 impl PeopleParams {
     /// The game's people.
     pub fn game() -> PeopleParams {
-        PeopleParams { enabled: true, shelves_go: true, far_cost: true, ..PeopleParams::default() }
+        PeopleParams::default()
     }
 }
 
@@ -188,12 +146,8 @@ pub fn dearth_depth(pp: &PeopleParams, food_min: f64) -> f64 {
 
 /// Deaths and sailings both answer to the same shortage. The newspaper
 /// separately reports whether the whole town ran short.
-pub(crate) fn town_dearth(st: &State, P: &Params, t: usize) -> f64 {
-    if P.engel.preview_meals {
-        st.engel.meals.peak_dearth(t)
-    } else {
-        dearth_depth(&P.people, st.food_min_acc[t])
-    }
+pub(crate) fn town_dearth(st: &State, _P: &Params, t: usize) -> f64 {
+    st.engel.meals.peak_dearth(t)
 }
 
 /// How far drains and clean water have come at `y` baskets a head, 0 to 1:
@@ -243,7 +197,7 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
     // immigration (docs/rules/immigration.md): settlers by ship to the ports, added to their rates
     crate::immigration::year(st, P, y, year, &mut g, events);
     st.pp_growth = g.clone();
-    // ages (docs/rules/ages.md): who took ship from each town, for the reckoning of ages
+    // ages (docs/rules/people.md): who took ship from each town, for the reckoning of ages
     crate::ages::sailed(st, P, &left);
     // news when a thousandth of the island takes ship in one year
     let gone = pairwise_sum(&left);
@@ -419,12 +373,10 @@ pub fn candidates(st: &State, C: &Content, P: &Params) -> Vec<Candidate> {
     // what each cell pays to cart its year's tonnage to market
     let bill: Vec<f64> = (0..N).map(|c| if st.catch[c] >= 0 && st.dcatch[c].is_finite() { st.cell_flow_year[c] * st.dcatch[c] } else { 0.0 }).collect();
     let near: Vec<f64> = ndimage::uniform_filter(&bill, H, W, 7, Mode::Constant).iter().map(|v| v * 49.0).collect();
-    // Both town rules always take the centre. Under mines.tenure its
-    // market can serve a pit but must stand beside it.
+    // Both town rules always take the centre.
     let mut ok: Vec<bool> = (0..N)
         .map(|c| {
             st.world.land[c] && st.world.terrain[c] < 3 && st.catch[c] >= 0 && st.dcatch[c].is_finite() && st.cell_K_share[c] < 0.5
-                && !(P.mines.tenure && crate::mines::blocks_town(st, P, c))
         })
         .collect();
     for &i in &act {
@@ -571,8 +523,6 @@ pub fn open_town(st: &mut State, C: &Content, P: &Params, cell: usize, donor: us
     }
     st.tools_mult[n] = st.tools_mult[donor];
     st.imp_pc[n] = st.imp_pc[donor];
-    // wants (docs/rules/wants.md): the donor's rent; its room is its first heads' shacks
-    crate::wants::found_town(st, n, donor);
     // and the living its young grew up in, which its cohorts' schooling is bought with and
     // their births are read against: else it climbs from nought a tenth a year, and its
     // young are schooled as if poor and have births at their most (docs/rules/births.md)
@@ -733,9 +683,7 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
             }
         }
         prices_go_with_trade(st, C, P, &share);
-        if P.engel.preview_meals {
-            st.engel.meals.move_with_cells(&share);
-        }
+        st.engel.meals.move_with_cells(&share);
         let (pop, hh, lord, wage) = (st.pop.clone(), st.hh_cash.clone(), st.lord_cash.clone(), st.wage.clone());
         let (merch, inv, outflow) = (st.merch_cash.clone(), st.inv.clone(), st.outflow.clone());
         let (hh_earned, lord_earned) = (st.hh_income_prev.clone(), st.lord_income_prev.clone());
@@ -770,26 +718,23 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                     st.carters[i] -= carters[i] * frac;
                     st.carters[j] += carters[i] * frac;
                 }
-                if st.town_new[j] || P.people.shelves_go {
-                    // a new market starts with its share of the old one's trade; under
-                    // `shelves_go` an old market that takes a district takes its share
-                    // too, so that it opens January with bread for its new people and
-                    // orders for them after (docs/rules/shelves.md)
-                    let cash = merch[i].max(0.0) * frac;
-                    st.merch_cash[i] -= cash;
-                    st.merch_cash[j] += cash;
-                    for g in 0..inv.cols {
-                        let stock = inv[(i, g)] * frac;
-                        st.inv[(i, g)] -= stock;
-                        st.inv[(j, g)] += stock;
-                        let sales = outflow[(i, g)] * frac;
-                        st.outflow[(i, g)] -= sales;
-                        st.outflow[(j, g)] += sales;
-                    }
+                // a new market starts with its share of the old one's trade; an old market
+                // that takes a district takes its share too, so that it opens January with
+                // bread for its new people and orders for them after (docs/rules/prices.md)
+                let cash = merch[i].max(0.0) * frac;
+                st.merch_cash[i] -= cash;
+                st.merch_cash[j] += cash;
+                for g in 0..inv.cols {
+                    let stock = inv[(i, g)] * frac;
+                    st.inv[(i, g)] -= stock;
+                    st.inv[(j, g)] += stock;
+                    let sales = outflow[(i, g)] * frac;
+                    st.outflow[(i, g)] -= sales;
+                    st.outflow[(j, g)] += sales;
                 }
             }
         }
-        // ages (docs/rules/ages.md): the newcomers bring their ages and schooling
+        // ages (docs/rules/people.md): the newcomers bring their ages and schooling
         crate::ages::move_with_cells(st, P, &pop, &share);
         crate::ages::write_pop(st, P);
         // the town's wage starts the year as the average of what its old hands and its
@@ -806,45 +751,8 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
             let left = pop[t] * pairwise_sum(share.row(t));
             st.pp_moved[t] = if pop[t] > 0.0 { came[t].max(left) / pop[t] } else { bool_f(came[t] > 0.0) };
         }
-        // the year's turn (docs/rules/people.md, "The hands that come with a district"):
-        // the towns that took people in count their carried hands in January
-        if P.people.carry_hands {
-            st.pp_took = came.iter().map(|&n| n > 0.0).collect();
-        }
     }
     st.town_new.iter_mut().for_each(|v| *v = false);
-}
-
-/// The hands that come with a district (`people.carry_hands`; docs/rules/people.md):
-/// in the first month after the year's turn, a town that took in a district
-/// counts as hands for hire at least the hands its land and its works carry
-/// into the month. The cells it took came with their hands at work and with
-/// their people; counted from its people, by its own share in work and less
-/// its own carters, the newcomers can come to fewer hands than they were, and
-/// the town is then short of hands it has. `supply` is the month's hands for
-/// hire, after the carters and the other takers. Called by `econ::step_month`;
-/// nothing happens while the rule is off or no town took a district, and the
-/// towns are forgotten once read.
-pub fn carry_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
-    if !P.people.carry_hands || st.pp_took.is_empty() {
-        return;
-    }
-    let T = supply.len();
-    let mut carried = vec![0.0; T];
-    for u in 0..st.ex_town.len().min(st.ex_Lprev.len()) {
-        carried[st.ex_town[u]] += st.ex_Lprev[u];
-    }
-    for f in 0..st.F_count {
-        if st.f_alive[f] && st.f_town[f] < T {
-            carried[st.f_town[f]] += st.f_labor[f];
-        }
-    }
-    for t in 0..T.min(st.pp_took.len()) {
-        if st.pp_took[t] && st.town_active[t] {
-            supply[t] = supply[t].max(carried[t]);
-        }
-    }
-    st.pp_took.clear();
 }
 
 /// The going price goes with the trade. A market's price for coal was made by

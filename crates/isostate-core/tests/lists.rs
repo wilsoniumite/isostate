@@ -12,11 +12,25 @@ fn repo() -> PathBuf {
 fn read(path: &str) -> String {
     std::fs::read_to_string(repo().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
-/// The commons' setting sends its reader to the commons' own page.
+
+/// The commons have a line in docs/rules/README.md's list of mechanisms, with
+/// a page that exists.
 #[test]
-fn the_commons_setting_points_to_its_page() {
-    let src = read("crates/isostate-core/src/params.rs");
-    let at = src.find("pub commons:").expect("the commons' field");
-    let comment = &src[src[..at].rfind("    pub ").unwrap()..at];
-    assert!(comment.contains("docs/rules/commons.md"), "{comment}");
+fn the_rules_page_lists_the_commons() {
+    let page = read("docs/rules/README.md");
+    let list = page.split("## Mechanisms under the game's rules").nth(1).expect("the list of mechanisms");
+    let list = list.split("\n## ").next().unwrap();
+    for (name, page) in [("commons", "commons.md")] {
+        let entry = list.split("\n- ").find(|e| e.starts_with(&format!("**{name}**"))).unwrap_or_else(|| panic!("no line for {name}"));
+        assert!(entry.contains(&format!("]({page})")), "{name}: {entry}");
+        assert!(repo().join("docs/rules").join(page).exists(), "{name}'s page {page} is missing");
+    }
+}
+
+/// The commons' rule sends its reader to the commons' own page.
+#[test]
+fn the_commons_rule_points_to_its_page() {
+    let src = read("crates/isostate-core/src/commons.rs");
+    let head: String = src.lines().take_while(|l| l.starts_with("//!")).collect();
+    assert!(head.contains("docs/rules/commons.md"), "{head}");
 }

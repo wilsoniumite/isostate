@@ -1,75 +1,27 @@
 //! An island that can last three centuries
 //! (docs/rules/longrun.md): the bounds on prices and the wage, and the freight,
-//! ride on a chained cost of living the simulation keeps for itself. With the
-//! switch off the golden test (tests/golden.rs) covers that nothing changed.
+//! ride on a chained cost of living the simulation keeps for itself.
 //!
 //! The runs here are short islands under the game's rules with the switches
-//! they lean on set by name: `longrun.enabled` (and `freight_from`), and
-//! `engel.enabled`, whose observer keeps the chain the anchor is checked
-//! against. Nothing here leans on how a later rule shapes an island's history.
+//! they lean on set by name: `longrun.freight_from`. The Engel curve's
+//! observer keeps the chain the anchor is checked against. Nothing here leans on how a later rule shapes an island's history.
 #![allow(non_snake_case)]
 
-use isostate_core::longrun::{self, LongrunParams, STANDIN_CAP, WAGE_HI, WAGE_LO};
+use isostate_core::longrun::{self, LongrunParams, WAGE_HI, WAGE_LO};
 use isostate_core::*;
 
 fn params(seed: u64) -> Params {
     let mut P = test_params();
     P.seed = seed;
     P.n_families = 0;
-    P.longrun = LongrunParams { enabled: true, ..LongrunParams::game() };
-    P.engel.enabled = true;
+    P.longrun = LongrunParams::game();
     P
-}
-
-/// `years` recorded years of island `seed` under `P`, a year at a time.
-fn play(P: &Params, years: i64) -> sim::Sim {
-    let mut sim = sim::start(P, test_content());
-    for _ in 0..years {
-        sim::run_year(&mut sim).expect("money is conserved every month");
-    }
-    sim
-}
-
-#[test]
-fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
-    // (until 3 December 2026 the port's rules had it off)
-    let game = test_params();
-    let mut port = test_params();
-    port.longrun = LongrunParams::default();
-    assert!(!port.longrun.enabled && game.longrun.enabled);
-    assert!(!port.longrun.standin_growth && !game.longrun.standin_growth);
-    assert_eq!((game.longrun.anchor_years, game.longrun.freight_from), (5, 1900));
-    // off, params.json does not mention it
-    assert!(!serde_json::to_string(&port).unwrap().contains("\"longrun\""));
-    // and a live game never runs the stand-in, whatever its rules say
-    assert!(!save::small_params(7, 6).longrun.standin_growth);
-}
-
-#[test]
-fn off_the_bounds_and_the_freight_are_the_older_constants() {
-    let mut P = test_params();
-    P.longrun = LongrunParams::default();
-    let C = test_content();
-    let mut st = State::default();
-    // whatever the state holds, an island with the switch off reads the constants
-    st.longrun.anchor = 3.0;
-    st.longrun.wage_scale = 7.0;
-    st.longrun.levels = vec![3.0];
-    st.longrun.freight_base = 1.0;
-    for g in 0..C.G {
-        assert_eq!(longrun::ceiling(&st, &P, &C, g).to_bits(), (P.price_ceiling * C.base_price[g]).to_bits());
-        assert_eq!(longrun::floor(&st, &P, &C, g).to_bits(), (P.price_floor * C.base_price[g]).to_bits());
-    }
-    assert_eq!(longrun::wage_bounds(&st, &P), (WAGE_LO, WAGE_HI));
-    assert_eq!(longrun::freight(&st, &P).to_bits(), P.freight.to_bits());
-    assert_eq!(longrun::learn_cap(&P), P.learn_cap);
-    assert_eq!(longrun::quality_cap(&P), P.machines.quality_cap);
 }
 
 #[test]
 fn on_the_bounds_ride_on_the_anchor_and_the_wage_scale() {
     let mut P = test_params();
-    P.longrun = LongrunParams { enabled: true, freight_from: 1750, ..LongrunParams::default() };
+    P.longrun = LongrunParams { freight_from: 1750, ..LongrunParams::default() };
     let C = test_content();
     let mut st = State::default();
     // before the warm-up ends nothing has moved
@@ -94,10 +46,6 @@ fn on_the_bounds_ride_on_the_anchor_and_the_wage_scale() {
     assert_eq!(longrun::freight(&st, &P), P.freight * 2.0);
     st.longrun.freight_base = 0.0;
     assert_eq!(longrun::freight(&st, &P), P.freight);
-    // the stand-in lifts both caps, with or without the anchors
-    P.longrun.standin_growth = true;
-    P.longrun.enabled = false;
-    assert_eq!((longrun::learn_cap(&P), longrun::quality_cap(&P)), (STANDIN_CAP, STANDIN_CAP));
 }
 
 /// The anchor's chain is the observer's chained cost of living, made again:
@@ -149,10 +97,3 @@ fn the_freight_waits_for_its_year() {
     assert_eq!(longrun::freight(&sim.st, &P), P.freight * (now / base));
 }
 
-#[test]
-fn a_short_run_is_conserved_with_the_stand_in() {
-    let mut P = params(4);
-    P.longrun.standin_growth = true;
-    let sim = play(&P, 3);
-    assert_eq!(sim.year, 1753);
-}

@@ -270,7 +270,7 @@ def plan_tests(sc, changed, full, env, log):
         say("  note: tests/whole_game.rs is not in the tree yet; the core's own tests stand for it")
     if seen:
         ps = [x for n in sorted(seen) for x in ("-p", n)]
-        cmds.append(("tests of " + ", ".join(sorted(seen)), ["cargo", "test", "--profile", "work", *ps]))
+        cmds.append(("tests of " + ", ".join(sorted(seen)), ["cargo", "test", "--profile", "work", "--no-fail-fast", *ps]))
     if gate_changed:
         cmds.append(("the gate's own trials", [sys.executable, os.path.join(sc, "tools", "gate_test.py")]))
     picture = "isostate-viewer" in crates and (full or "isostate-viewer" in (seen | touched) or bool(data))

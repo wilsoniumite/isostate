@@ -23,12 +23,11 @@
 # The stages are numbered in the order they are built, so a ceiling is enough: P.tree.stage = N keeps the
 # entries with stage <= N. A good of a later stage does not exist, and any input, capital line, threshold or row
 # of props that names it is dropped. This file holds stage 0, stage 1, and stage 6, the first content after 1900
-# (electricity and electrical goods: docs/rules/tree.md, "After 1900: electricity"). The content after 1900 is
+# (electricity and electrical goods: docs/rules/tree.md). The content after 1900 is
 # numbered on from the tree's own five stages so that the ceiling still works; stages 2 to 5 are designed in
 # docs/designs/production-tree.md and written out in docs/designs/production-tree-draft.toml; each waits for an
 # engine change (sites, foreign trade, improvements as data, fleets) and joins this file when that change is
-# built. Until then stage 6 lays stage 1 and its own entries, and nothing else. A run with every rule off plays
-# stage 0 (`params::every_rule_off`).
+# built. Until then stage 6 lays stage 1 and its own entries, and nothing else.
 #
 # Every good, stage 0's too, says decay (its monthly loss of stock) and stock0 (its opening stock a
 # head, also the opening guess of a month's trade); a good that leaves one out has none of it.
@@ -40,7 +39,7 @@
 #             at its end, and its price moves on the month's asking against its making), opens_dear (true:
 #             the good opens at its ceiling price in every town, for a good nobody has until it is found),
 #             begins (a year, or the name of the method or invention it comes with: a good added after
-#             26 November 2026 says it, so that it moves nothing before then; docs/rules/goods.md),
+#             26 November 2026 says it, so that it moves nothing before then; docs/rules/tree.md),
 #             unit_t (the tonnes a unit weighs; no_mass in its place says why a good has none and what
 #             its unit is instead: read by nothing in play; docs/designs/units.md)
 #   services: theta (the logit's width within each need; stage 0 has 0.25 for all)
@@ -58,10 +57,10 @@
 # The thresholds (`discover`) of the tree are the exception: they are plain numbers of units, right for one
 # island and one set of rules, and they are not set by hand. crates/isostate-core/tools/tree_fit.py
 # fits them to a sweep so that each invention is found, on average, in the year its `target` says
-# (docs/rules/tree.md, "The fitter"). These were fitted in three passes after the mines were merged,
+# (docs/rules/tree.md). These were fitted in three passes after the mines were merged,
 # which made ore a third cheaper and brought everything on iron and steel some ten years early, and
 # fitted again in two passes on 19 November 2026, on the island stages 2 to 5 of the pass over the
-# rules leave (docs/rules/tree.md, "On the island stage 5 leaves"). When the island or the rules
+# rules leave (docs/rules/tree.md). When the island or the rules
 # change again (the freight by the wage, another generator), fit them again.
 #
 # Steel stays at 3.0 as an implement: at 1.6 no steel is ever sold under the game's rules, the
@@ -123,16 +122,16 @@ goods = [
 # 10 December 2026 (`P.decay` in params.rs, `guess` in sim.rs), and carry those numbers here.
 # Building work and town gas are not carried between towns: a house is built where it stands, and
 # gas goes as far as its pipes.
-# Stage 6, after 1900 (docs/rules/tree.md, "After 1900: electricity"): electricity goes as far as its wires,
+# Stage 6, after 1900 (docs/rules/tree.md): electricity goes as far as its wires,
 # and there is no grid between towns yet, so every town that wants it builds its own station. It does not
 # keep (`stock_months = 0`): what is made and not sold in a month is lost at its end. Both new goods open
 # at their ceiling price (`opens_dear`): nobody has them for more than a century, and at their base prices
 # they are the cheapest fuel and the cheapest household good on the island.
-# Oil (stage 6, the land's twentieth century: docs/rules/tree.md, "Oil, nitrogen and the land"): the
+# Oil (stage 6, the land's twentieth century: docs/rules/tree.md): the
 # island has no oilfield, so its oil is made from coal. It keeps, and it opens at its ceiling price as
 # electricity does: at its base price of 1 it would be the cheapest warmth on the island in 1750, a good
 # nobody has until oil is made from coal.
-# Fertiliser (stage 6, the land's twentieth century: docs/rules/tree.md, "Oil, nitrogen and the land"):
+# Fertiliser (stage 6, the land's twentieth century: docs/rules/tree.md):
 # nitrogen fixed from the air, which only the nitrogen works make and only the farms that keep nitrogen
 # buy. It keeps, and it opens at its ceiling price, as oil does: nobody has it until a works makes it.
 # Care (stage 6, docs/rules/care.md): nursing, doctoring and minding the old and the sick, done where the
@@ -364,12 +363,9 @@ shares_lean = [0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.1]
 lord_shares = [0.03, 0.07, 0.28, 0.19, 0.07, 0.24, 0.04, 0.08]   # (stage 0: 0.04, 0.08, 0.30, 0.22, 0.08, 0.28)
 theta = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0]   # household goods are unlike each other: at 2.0 each keeps its share of the money
 stage = 1
-# Needs with an end (docs/rules/wants.md), read only under `wants.enabled`, which the game keeps off. Food's end
-# is 1.7 a head a month: the floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the
-# supply of a rich country today. Room lasts 60 years (matter's dwelling), and only building work puts it up: the
-# masons put 51 kg in place a unit, and a m2 of floor takes about a tonne of wall (0.6 to 1.4), so 0.05 m2 a unit.
+# Needs with an end, read by the five kitchens (engel.preview_meals). Food's end is 1.7 a head a month: the
+# floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the supply of a rich country today.
 ends = { food = 1.7 }
-room = { life = 60.0, builds = { building = 0.05 } }
 
 [services.change.props]
 building = { shelter = 3.0 }   # stone, brick and timber put up by men who know how
@@ -833,7 +829,7 @@ discover = { grain = "x25", tools = "x30" }
 headline = "New rotations at {town}"
 story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. Yields climb."
 
-# The land machines' quality (docs/rules/machines.md, point 2): a learning curve on all of `learns_on` ever
+# The land machines' quality (docs/rules/machines.md, "How it works"): a learning curve on all of `learns_on` ever
 # made, by any method, held under a ceiling. Under `machines.rungs` the ceiling is this ladder (step 4,
 # stage 4; docs/rules/machines.md, "The land's rungs"), each rung eased in by a town's know of its idea:
 # ceiling = 1 + sum over the rungs of (ceiling - the ceiling below) x know. A rung with no idea is known from
@@ -856,8 +852,7 @@ rungs = [
 #             whose lift multiplies what the farm makes with its machines (1 + lift).
 #   rides     how the lift rides on the machines' quality q: "q" (times q), "q - 1" (nothing from the
 #             engines of 1750), or left out (its own fixed ceiling).
-#   priced    bought where it pays (true, left out), the port's way whatever it costs (false), or as the
-#             switch named says.
+#   priced    bought where it pays (true, left out), or the port's way whatever it costs (false).
 #   buys      by good, what a farm or pit that keeps it up buys a unit of its output: a number, or a setting.
 # The four machines' numbers stay settings, since sweeps set them (`--set pump_boost=...`) and params.json
 # carries them.
@@ -868,7 +863,7 @@ lift = { ironmine = "pump_boost", coalmine = "pump_boost" }
 buys = { machinery = "pump_input" }
 adds = true
 rides = "q"
-priced = "machines.adopt_pumps"
+priced = false
 
 [[improvement]]
 name = "wagonway"
@@ -877,7 +872,7 @@ lift = { ironmine = "wagon_boost", coalmine = "wagon_boost" }
 buys = { rails = "wagon_input" }
 adds = true
 rides = "q"
-priced = "machines.adopt_wagonways"
+priced = false
 
 [[improvement]]
 name = "farm machinery"
@@ -910,26 +905,6 @@ name = "breeding"
 known_by = "breeding"
 lift = { farm = 0.5, pasture = 0.4 }
 buys = { chemicals = 0.02 }
-
-# Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it pays"): improved husbandry as an
-# improvement of the ground, bought on the share of farms where its yearly cost pays, read only under
-# `machines.husbandry_bought`. Every number is to be read from history first (docs/designs/husbandry.md),
-# and none is written here until it is; until then the switch is refused.
-#   known_by  the idea a town knows it by.
-#   lift      by sector, what it multiplies output by (1 + lift). The farm's is NOT READ YET: it wants the
-#             whole farm's output and its hands an acre, with and without the rotation. The pasture's is none:
-#             no source gives permanent grass a lift from the rotation (Allen, "The nitrogen hypothesis", 2004
-#             working paper, pp. 2 and 17).
-#   buys      by good, what a farm that keeps it up buys a unit of its output: grain for the seed of roots and
-#             clover and for the stock lost, clay for marl, lime for lime. NOT READ YET: of the seed only its
-#             amount is read (clover, 10 lb an acre: Young, Farmer's Tour through the East of England, 1771,
-#             vol. 2, p. 4), of the marl its amount and life (60 to 100 loads an acre, about 20 years: vol. 2,
-#             pp. 154-155), and of neither the price.
-#   Enclosure is no condition of the rotation and drainage is an improvement of its own (Allen, Enclosure
-#   and the Yeoman, 1992, ch. 1, pp. 15-16): neither is bought here.
-[[improvement]]
-name = "husbandry"
-known_by = "improved_husbandry"
 
 [[tech]]
 name = "farm_machinery"
@@ -1830,8 +1805,7 @@ headline = "Paper in an endless web at {town}"
 story = "{who} pours pulp onto a moving wire at {town} and reels off paper by the mile, bleached with chlorine. The vatmen who dipped each sheet by hand are out of work, and a newspaper becomes a thing a clerk can buy."
 
 # ====================================================================================================
-# Stage 6: the first content after 1900. Electricity and electrical goods (docs/rules/tree.md, "After
-# 1900: electricity"). No hydro station: it needs the tree's water sites (stage 2), which are not built.
+# Stage 6: the first content after 1900. Electricity and electrical goods (docs/rules/tree.md). No hydro station: it needs the tree's water sites (stage 2), which are not built.
 # No grid: electricity is not carried between towns, and every town that wants it builds its own station.
 # Plant follows the design's rule for the content after 1900: so many years of the works' own output at
 # base prices, of kind M (three tenths building work, a tenth steel, six tenths machinery, by value at
@@ -1959,7 +1933,7 @@ headline = "Nitrogen from the air at {town}"
 story = "{who} fixes the nitrogen of the air with coal and electric power at {town} and sells it to the farms by the sack. Spread on the fields, it makes the same ground bear half as much again."
 
 # ====================================================================================================
-# Stage 6, offices and steel frames (docs/rules/tree.md, "Offices and steel frames"): the office as a way
+# Stage 6, offices and steel frames (docs/rules/tree.md): the office as a way
 # of making services, and building on a steel frame. Neither may be found before 1901 (`found_after`),
 # so the played century is untouched. Each is found on clocks every island runs at much the same pace
 # (services and paper; building work and steel), so that the islands find them within a few years of each
@@ -2180,7 +2154,7 @@ headline = "A works with its lights out at {town}"
 story = "{who} opens a works at {town} that runs in the dark: the line is fed, watched and mended by machines, and the few who work there come by day to see to what the machines cannot."
 
 # ====================================================================================================
-# Stage 6, the lorry (docs/rules/lorry.md): the motor vehicle, the idea the motor lorry waits on (`idea` in
+# Stage 6, the lorry (docs/rules/tasks.md, "The lorry"): the motor vehicle, the idea the motor lorry waits on (`idea` in
 # data/tasks.toml). Not a works: an engine that burns oil on a steel chassis, known as an invention is,
 # found by the tree's hazard on what the island has made and spread between towns as every idea is. It
 # draws its numbers afresh from the seed, its name and the year (`rng::idea_stream`), as the tending ideas
@@ -2191,7 +2165,7 @@ story = "{who} opens a works at {town} that runs in the dark: the line is fed, w
 # thresholds are the moving line's machinery (islands 1 to 8 had made 2.3 to 10.4 million units by 1910)
 # and the tractor's oil (300 units: the first oil works' first months), so that the idea comes within a
 # few years of an island's first oil. No good and no motor works stand behind it yet: a new good moves the
-# played century (docs/rules/lorry.md, "Why no motor works"), so the lorry is made of machinery and steel,
+# played century (docs/rules/tasks.md, "The lorry"), so the lorry is made of machinery and steel,
 # as the tractor and the combine are.
 # ====================================================================================================
 
@@ -2248,7 +2222,7 @@ headline = "A hospital and a nurses' home at {town}"
 story = "{who} opens wards and a home for the old at {town}, staffed by trained nurses, with a doctor paid by the members' pennies. The sick who were nursed at home by their daughters are nursed here by strangers who know how."
 
 # ====================================================================================================
-# Stage 6, medicine (docs/rules/medicine.md): three ideas, not works. Laid only while the people are
+# Stage 6, medicine (docs/rules/people.md): three ideas, not works. Laid only while the people are
 # kept by age (`people.enabled`; `tree::content` lays an entry with a `medicine` line only then), so that
 # with the game's people off the content is the content without them. Sought only while `people.medicine` is on,
 # each with draws of its own (`rng::idea_stream`), so that every other idea is found when it was. Known in
@@ -2258,7 +2232,7 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 # the people played and the calendar's medicine (`--set people.played=true`, 6c16d7b), so that the median
 # island's expected year of finding under the tree's hazard is the idea's aim (`target`). The aims are
 # dates in another unit, of the tree's kind, for step 4 to make causes. The strengths are read as one
-# chain of life tables (docs/rules/medicine.md): each the log of the ratio of a broad group's hazard in one
+# chain of life tables (docs/rules/people.md): each the log of the ratio of a broad group's hazard in one
 # table to the next, read as `ages.food` is, from Farr's healthy districts (West at life 49, the fed table)
 # to England and Wales 1930-32, 1950-52 and 2017-19 (the ONS's 2022-based period tables, both sexes).
 # ====================================================================================================
@@ -2310,7 +2284,7 @@ headline = "A ward that watches the heart at {town}"
 story = "{who} opens a ward at {town} where the heart is watched on a screen day and night, and the old are given pills for the blood pressure. Men who would have died of a stroke at sixty live to see their grandchildren grown."
 
 # ====================================================================================================
-# Step 4, stage 1 (docs/rules/causes.md): ideas laid only under `tree.causes` (`causes = true`), so that
+# Step 4, stage 1 (docs/rules/tree.md): ideas laid only under `tree.causes` (`causes = true`), so that
 # with the switch off the content is the content without them. Each machine for tasks that had no idea
 # of its own (data/tasks.toml) is found under the switch at the year's turn after the idea of its own
 # name, and on nothing else; its thresholds move here as they stood on the use, with no year before which
@@ -2319,7 +2293,8 @@ story = "{who} opens a ward at {town} where the heart is watched on a screen day
 # tending machines' ideas, each draws its numbers from a stream of its own (`rng::idea_stream`) and is
 # sought only while the machine's switch is on (the canal: while canals may be dug). The thresholds are
 # today's numbers, set on the game's own islands, and stage 2 reads every threshold again; `target` is
-# history's year of first use anywhere, as data/abroad_history.toml gives it with its source.
+# history's year of first use anywhere (its source was in data/abroad_history.toml, gone with ideas by sea
+# on 17 December 2026 and kept in the repository's history).
 # ====================================================================================================
 
 # The canal: a cut of still water with locks, where one horse on the towpath draws what sixty draw on the
@@ -2426,7 +2401,7 @@ story = "{who} rents a model at {town} that reads a letter, a drawing or a ledge
 # `tasks.rungs` (`rungs = true`), so that with the switch off the content is the content without them and
 # `tree.causes` alone lays what stage 1 laid. Each is a generation of a machine for tasks as
 # docs/designs/ladders.md reads it, with the year history first used it (`target`, as
-# data/abroad_history.toml gives it with its source) and its parents (`needs`, the ideas or rungs the page
+# data/abroad_history.toml gave it with its source, a file now only in the repository's history) and its parents (`needs`, the ideas or rungs the page
 # says it was built from). Where the page names no parent (the thyristor, the face conveyor, the pneumatic
 # tyre, the diesel and the container ship have no idea in the content), the rung's parent is its own
 # machine's idea, the ladder's first rung: a generation of a machine the island has never had is not found
@@ -2756,7 +2731,7 @@ headline = "Lorries routed by computer at {town}"
 story = "{who} plans every lorry's round at {town} by computer and sends heavier loads on more axles. Fewer run empty."
 
 # ====================================================================================================
-# THE GROUND A WORKS TAKES (docs/rules/works.md, part I; `works.by_method`)
+# THE GROUND A WORKS TAKES (docs/rules/works.md, part I; `works::by_method`)
 #
 # Square metres of ground a hand of the method's plant takes: its buildings, yards, sidings, stock and
 # tips, not the quarry, pit or wood it draws on (those are the land's). `ground` is the number the books

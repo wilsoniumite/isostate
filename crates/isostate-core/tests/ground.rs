@@ -12,8 +12,8 @@
 //! coal in its district, the first city's pits; docs/rules/README.md, "Where
 //! a test is played") under the game's rules with six families, and
 //! compares a game with a copy of itself left untouched. It
-//! leans on the mines' rule (`mines.enabled`), which finds and works a deposit
-//! and gives up a working that stands idle; `at` asserts that it is on. The
+//! leans on the mines' rule, which finds and works a deposit and gives up a
+//! working that stands idle. The
 //! numbers it prints are the outcome of night/g-ground-brush.
 #![allow(non_snake_case)]
 
@@ -33,7 +33,6 @@ fn at(years: usize) -> Game {
         g.year().unwrap();
         g.turn();
     }
-    assert!(g.sim.params.mines.enabled, "played under the mines' rule");
     g
 }
 

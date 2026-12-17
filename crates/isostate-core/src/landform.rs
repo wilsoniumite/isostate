@@ -85,13 +85,6 @@ pub struct LandParams {
     pub neck: f64,
     /// Height in metres that counts as 1 in the world's `h`.
     pub h_ref: f64,
-    /// metres (docs/rules/land.md, "What a way reads of the height"): the
-    /// ways and the carts read each cell's mean height in metres as the land
-    /// made it, where `h` stops at `h_ref`. Off by `Default` (the test
-    /// island's land), and then not written to a run's parameters; on in the
-    /// game's land (`LandParams::game`) since 10 December 2026.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub metres: bool,
     // the island's settings (island.rs, docs/rules/land.md, "The island's
     // settings"): dials laid over the numbers above, each 1 as the land comes,
     // and written to a run's parameters only when they are not
@@ -107,7 +100,7 @@ pub struct LandParams {
     #[serde(skip_serializing_if = "Riches::plain")]
     pub riches: Riches,
     /// The land a piece of a globe in place of the island (globeland.rs,
-    /// docs/rules/land.md, "Stage 5b: a piece of a globe"). Off by `Default`
+    /// docs/rules/land.md). Off by `Default`
     /// and then not written to a run's parameters, so that parameters written
     /// before the globe was the game's land read back on their island; the
     /// game's land has it on since stage 5c2 (`LandParams::game`).
@@ -178,7 +171,6 @@ impl Default for LandParams {
             bend_radius: 3.0,
             neck: 2.5,
             h_ref: 1500.0,
-            metres: false,
             wander: 1.0,
             lakes: 1.0,
             riches: Riches::default(),
@@ -189,12 +181,10 @@ impl Default for LandParams {
 
 impl LandParams {
     /// The game's land: since stage 5c2 a piece of a globe
-    /// (`globeland::GlobeParams::game`; docs/rules/land.md, "Stage 5c2"), laid
+    /// (`globeland::GlobeParams::game`; docs/rules/land.md), laid
     /// on a map of 84 by 120 cells, which `default_params` sets beside it.
-    /// Its ways read the height in metres past `h_ref` (`metres`, on since 10
-    /// December 2026: docs/rules/land.md, "What a way reads of the height").
     pub fn game() -> LandParams {
-        LandParams { enabled: true, metres: true, globe: crate::globeland::GlobeParams::game(), ..LandParams::default() }
+        LandParams { enabled: true, globe: crate::globeland::GlobeParams::game(), ..LandParams::default() }
     }
 
     /// The island maker's land, the game's until stage 5c2 and the tests'

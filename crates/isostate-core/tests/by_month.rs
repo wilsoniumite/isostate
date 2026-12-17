@@ -1,18 +1,16 @@
-//! Each works reviewed in its own month (`firms.by_month`, src/by_month.rs,
-//! docs/rules/works.md, "Each works in its own month"): off under the game's
-//! rules. These are guards on the land as it comes: they read no count from
-//! one island's history, only what the rule promises of every works (its
-//! month, the months of books and prices its review reads, about a twelfth of
-//! the works reviewed in each month, none at the year's end), on both starts.
-//! That off is the game to the bit is held by the game's golden test
-//! (tests/golden_game.rs), on both starts' files.
+//! Each works reviewed in its own month (src/by_month.rs,
+//! docs/rules/works.md, part K). These are guards on
+//! the land as it comes: they read no count from one island's history, only
+//! what the rule promises of every works (its month, the months of books and
+//! prices its review reads, about a twelfth of the works reviewed in each
+//! month, none at the year's end), on both starts.
 #![allow(non_snake_case)]
 
 use isostate_core::mat::Mat;
 use isostate_core::sim;
 use isostate_core::*;
 
-/// One island under the game's rules with six families and the switch on, on
+/// One island under the game's rules with six families, on
 /// `start`, played month by month to 1752. Every works is reviewed in its own
 /// month and in no other: in 1750 the works of 1750 on the months they held
 /// since the warm-up (their month and one), and from 1751 every works on
@@ -24,7 +22,6 @@ fn reviewed_in_their_months(seed: u64, start: &str) -> Vec<f64> {
     let mut P = save::small_params(seed, 6);
     landfall::set_start(&mut P, start).unwrap();
     P.end_year = Some(1752);
-    P.firms.by_month = true;
     let mut s = sim::start(&P, test_content());
     let y0 = s.year;
     // the works of 1750 take their place in the table modulo 12
@@ -107,7 +104,6 @@ fn at_landfall_too_each_works_is_reviewed_in_its_month() {
 fn in_december_the_ring_is_the_years_mean() {
     let mut P = save::small_params(5, 0);
     P.end_year = Some(1751);
-    P.firms.by_month = true;
     let mut s = sim::start(&P, test_content());
     for month in 0..12 {
         sim::run_month(&mut s, month).expect("money is conserved every month");
@@ -120,7 +116,7 @@ fn in_december_the_ring_is_the_years_mean() {
     assert!(w == wa, "the ring's wages are not the year's");
 }
 
-/// Island 5 under the game's rules with six families and the switch on, played
+/// Island 5 under the game's rules with six families, played
 /// month by month to 1752. After every month's close, the prices and wages a
 /// review reads (the ring's mean) are each town's last twelve months, the
 /// month just played among them, added January first, to the last digit; in
@@ -130,7 +126,6 @@ fn in_december_the_ring_is_the_years_mean() {
 fn a_review_reads_the_last_twelve_months_prices_and_wages() {
     let mut P = save::small_params(5, 6);
     P.end_year = Some(1752);
-    P.firms.by_month = true;
     let mut s = sim::start(&P, test_content());
     let towns: Vec<usize> = (0..s.st.T_max).filter(|&i| s.st.town_active[i]).collect();
     let G = s.st.price.cols;
@@ -163,7 +158,7 @@ fn a_review_reads_the_last_twelve_months_prices_and_wages() {
     assert_eq!(checked, 36);
 }
 
-/// Island 3 under the game's rules with six families and the switch on, played
+/// Island 3 under the game's rules with six families, played
 /// month by month to 1753. A town's entrants come in its own month and in no
 /// other, none at the year's end (where only the families found works), and
 /// the room's store never holds more than one year's room.
@@ -171,7 +166,6 @@ fn a_review_reads_the_last_twelve_months_prices_and_wages() {
 fn entry_comes_town_by_town_in_its_month_and_the_room_is_a_store() {
     let mut P = save::small_params(3, 6);
     P.end_year = Some(1753);
-    P.firms.by_month = true;
     let mut s = sim::start(&P, test_content());
     assert!(s.st.bm.room.rows > 0, "the room is kept as a store");
     let mut entrants = 0;

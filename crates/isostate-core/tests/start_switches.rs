@@ -22,12 +22,9 @@ fn an_order_cannot_replace_the_rules_of_the_game() {
     for step in [0, 5] {
         months(&mut game, step);
         let before = game.sim.params.clone();
-        for (name, value) in [("immigration.enabled", false), ("abroad.ideas", true),
-            ("agents.trade", false), ("agents.works", false), ("market_news.enabled", false),
-            ("tasks.whole", false), ("ports.enabled", false), ("firms.by_month", false),
-            ("machines.donor_stock", false), ("commons.carry_debt", false),
-            ("mines.royalty_activity", false), ("fuel.ration", false), ("fuel.fallback", true),
-            ("engel.preview_meals", false), ("tree.causes", false), ("tasks.rungs", false)] {
+        for (name, value) in [("immigration.enabled", false),
+            ("market_news.enabled", false),
+            ("tree.causes", false), ("tasks.rungs", false)] {
             assert!(game.give(throw(name, value)).is_err(), "{name}");
         }
         assert_eq!(before, game.sim.params);

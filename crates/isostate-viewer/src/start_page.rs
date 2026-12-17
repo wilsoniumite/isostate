@@ -324,7 +324,7 @@ pub fn setting_words(i: usize, v: f64) -> String {
 pub const GROUPS: [(Part, &str); 3] = [(Part::Land, "Land"), (Part::Riches, "Riches"), (Part::People, "People")];
 
 /// One of the globe's knobs as the page offers it when the land is a piece of
-/// a globe (docs/rules/land.md, "Stage 5b: a piece of a globe"): its key, the
+/// a globe (docs/rules/land.md): its key, the
 /// group it is laid in, and the values its steps go through, each inside the
 /// knob's range (a test says so). They stand in the place of the island's
 /// hills, rain, meanders and lakes, which do nothing on the globe; the globe's

@@ -1,5 +1,4 @@
-//! The first content after 1900 (docs/rules/tree.md, "After 1900:
-//! electricity"): electricity and electrical goods, their two works, and a good
+//! The first content after 1900 (docs/rules/tree.md): electricity and electrical goods, their two works, and a good
 //! that does not keep. Stage 6 of the game's overlay; at stage 1 the island is
 //! the island as it was.
 #![allow(non_snake_case)]
@@ -18,11 +17,10 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     let six = tree::game_content_at(6);
     // five goods (electricity, electrical goods, oil, fertiliser and care: docs/rules/care.md), one
     // need (care's, laid by a change of stage 6 to the needs' lists), seven
-    // methods (the offices and the steel-frame builders among them: docs/rules/tree.md, "Offices and
-    // steel frames"; and the hospitals and homes of care) and two
-    // inventions (breeding: docs/rules/tree.md, "Oil, nitrogen and the land"; managed woodland:
+    // methods (the offices and the steel-frame builders among them: docs/rules/tree.md; and the hospitals and homes of care) and two
+    // inventions (breeding: docs/rules/tree.md; managed woodland:
     // docs/rules/woods.md), the four ideas the machines that tend wait on (docs/rules/tending.md)
-    // and the motor vehicle, which the lorry waits on (docs/rules/lorry.md), nothing else; the
+    // and the motor vehicle, which the lorry waits on (docs/rules/tasks.md, "The lorry"), nothing else; the
     // tree's stages 2 to 5 have no entries
     assert_eq!((six.G, six.S, six.NS, six.M), (one.G + 5, one.S + 1, one.NS, one.M + 7));
     assert_eq!(six.tech_name.len() - six.M, one.tech_name.len() - one.M + 7);

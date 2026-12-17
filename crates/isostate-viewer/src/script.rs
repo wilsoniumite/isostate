@@ -660,18 +660,18 @@ fn print_state(world: &mut World, note: &str) {
             for line in crate::work_charts::said(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }
-            // and the reckoning of pay by class, at the dials the rules last told
-            let dials = crate::work_charts::Dials::of(world.get_resource::<crate::rulebook::Known>());
+            // and the reckoning of pay by class, at the game's dials
+            let dials = crate::work_charts::Dials::default();
             for line in crate::work_charts::said_pay(&world.resource::<Data>().r, k, dials) {
                 println!("script:   {line}");
             }
         }
-        // the island half's people by age (docs/rules/played.md), as its chart draws them
+        // the island half's people by age (docs/rules/people.md), as its chart draws them
         if tab == ui::Tab::Markets && world.resource::<UiState>().markets == MarketsShow::Island {
             if let Some(line) = crate::ages_chart::said(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }
-            // and who works by age (docs/rules/who-works.md)
+            // and who works by age (docs/rules/hands.md)
             if let Some(line) = crate::ages_chart::said_work(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }

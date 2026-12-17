@@ -2,7 +2,7 @@
 //!
 //! Since roads stage 5c (11 December 2026) the simulation lays each railway's
 //! course itself, the year its line is promoted (the core's rail_course.rs,
-//! docs/rules/rail-course.md): a point in each cell the line passes, kept with
+//! docs/rules/railways.md): a point in each cell the line passes, kept with
 //! its level so that lines meet at one level and a branch added later moves
 //! nothing, and between two cells' points the formation sample by sample, at
 //! most 140 m apart, each with its level in metres. The record keeps them in
@@ -16,7 +16,7 @@
 //!    eased into curves (`ease`), with points put in every 40 m and their
 //!    levels read straight between the core's. (Where the core's course
 //!    coils, doubling back over its own squares to lose height, the eased
-//!    line is a knot: the core's fault, docs/rules/rail-course.md.)
+//!    line is a knot: the core's fault, docs/rules/railways.md.)
 //! 2. **What it stands on**, by the core's own rule (`rail_course::class`):
 //!    the formation's level against the core's ground priced as the cheapest
 //!    of its earth, a tunnel and a viaduct, so that each structure is the one
@@ -1563,7 +1563,7 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
             "rail check {}: {} lines, {:.0} km; step along a line {}; step where lines meet {}; steepest {}; steepest incline {}; highest over the ground {}; deepest under it outside a tunnel {}; trains off the track's level {}; a dead end off the ground {}; {} viaducts ({:.1} cells), {} tunnels ({:.1} cells, the longest {}; in a tunnel yet over the ground {}), {} inclines and banks ({:.1} cells); the tightest curve has a radius of {:.3} at {:.1},{:.1}, {} curves tighter than {TIGHT}; {} engine houses and sheds, {} of them on a line, the ground furthest from the rails {}",
             r.y0 + k as i32, c.lines, c.km, at(c.step), at(c.meet), at(c.steepest), at(c.steepest_incline), at(c.tallest), at(c.buried), at(c.train_off), at(c.end_off), c.viaducts, c.viaduct_cells, c.tunnels, c.tunnel_cells, at(c.longest_tunnel), at(c.tunnel_in_air), c.inclines, c.incline_cells, 1.0 / c.curve.0.max(1e-6), c.curve.1, c.curve.2, c.hooks, c.stands, c.stands_on_track, at(c.stand_off)
         );
-        // the same in metres and km, as the simulation's measure is read (docs/rules/rail-course.md)
+        // the same in metres and km, as the simulation's measure is read (docs/rules/railways.md)
         let one_in = |rise: f32| crate::newland::CELL_M / as_metres(rise).max(1e-3);
         eprintln!(
             "rail check {}, in metres: {:.0} km on viaducts, the tallest {:.0} m over the ground at {:.1},{:.1}; {:.0} km in tunnels; {:.0} km in cuttings drawn on the ground, up to {:.0} m over the simulation's level at {:.1},{:.1}; the steepest track drawn 1 in {:.1} at {:.1},{:.1} (where it can be seen), the steepest of the level it is laid at 1 in {:.1} at {:.1},{:.1}",

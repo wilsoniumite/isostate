@@ -36,30 +36,6 @@ fn arrays(blob: &[u8]) -> Vec<(String, Vec<u64>)> {
 }
 
 #[test]
-fn on_in_the_game_and_nothing_kept_when_off() {
-    // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(test_params().towns.enabled, "the game's towns keep their ground");
-    // the numbers are the same either way, so --set towns.enabled=true measures the game's
-    assert_eq!(TownsParams { enabled: false, ..TownsParams::game() }, TownsParams::default());
-    // a run with it off never fills the state's tables, and its files have no new layer
-    let mut P = test_params();
-    P.towns = TownsParams::default();
-    P.seed = 3;
-    P.end_year = Some(1752);
-    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
-    let st = &r.state;
-    assert!(!towns::kept(st));
-    assert!(st.town_built.is_empty() && st.town_room.is_empty() && st.town_ground.is_empty());
-    assert!(st.town_peak.is_empty() && st.town_low_years.is_empty() && st.town_ground_rent.is_empty() && st.town_hands_acc.is_empty());
-    assert!(r.rec.town_layers.is_empty() && r.rec.town_layer("built").is_none());
-    assert!(record::town_layers(st, record::TownBytes::FIRST).is_none());
-    let blob = record::pack(st, &r.content, &r.params, &r.events, &r.rec, "port", false);
-    let names: Vec<String> = arrays(&blob).into_iter().map(|(n, _)| n).collect();
-    assert!(TOWN_LAYERS.iter().all(|l| !names.iter().any(|n| n == l)), "{names:?}");
-    assert!(!serde_json::to_string(&r.params).unwrap().contains("\"towns\""), "params.json does not mention it");
-}
-
-#[test]
 fn the_sums_of_kept_ground() {
     let C = test_content();
     let on = params(7, 0, 1750);
@@ -145,12 +121,6 @@ fn a_town_cell_pays_at_least_the_ploughs_rent() {
     assert_eq!(empty.town_ground[i].len(), st.town_ground[i].len(), "the ground is kept");
     assert_eq!(empty.town_ground_rent[c], floor, "and costs a works what it did");
     assert!(empty.cell_urban_rent[c] < 0.15 * rich.cell_urban_rent[c], "{} against {}", empty.cell_urban_rent[c], rich.cell_urban_rent[c]);
-    // without the floor the cell pays what its houses do, as under the port's rule
-    let mut off = P.clone();
-    off.towns.rent_floor = false;
-    let mut bare = st.clone();
-    towns::update_urban(&mut bare, &C, &off, C.start_year, &wbar, &dear, false);
-    assert!(bare.town_ground_rent[c] < 0.01 * floor);
 }
 
 #[test]

@@ -143,7 +143,7 @@ pub struct LadderRung {
     /// island found it or it came by sea.
     pub target: Option<i64>,
     pub found: Option<i64>,
-    /// The towns standing that know it past `abroad::USE` (`ladder::known`).
+    /// The towns standing that know it past `ladder::USE` (`ladder::known`).
     pub towns: usize,
 }
 
@@ -278,8 +278,8 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 // the island makes more; so the mean wait at today's chance is the longest
                 // the mean wait can be, and the year it gives is the latest it is likely by
                 let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
-                let sought = crate::woods::sought(C, P, k) && (!crate::tasks::idea_of_use(C, k) || crate::tasks::idea_sought(C, P, k)) && (!crate::care::is_idea(C, k) || crate::care::sought(P));
-                let after = crate::tech::sought_from(C, P, k);
+                let sought = crate::woods::sought(C, P, k) && (!crate::tasks::idea_of_use(C, k) || crate::tasks::idea_sought(C, k)) && (!crate::care::is_idea(C, k) || crate::care::sought(P));
+                let after = crate::tech::sought_from(C, k);
                 if pin.is_none() && sought && now >= after && !req.is_empty() {
                     let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
                     let hz = crate::tech::chance(P, p);
@@ -416,16 +416,10 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 if next < us.found_after {
                     w.push(format!("the year {}, before which it is not found", us.found_after));
                 }
-                let allowed = P.tasks.enabled && us.allowed(P);
-                if !P.tasks.enabled {
-                    w.push("the tasks rule, which is off, so that it is never found".to_string());
-                } else if let Some(s) = us.switch.as_ref().filter(|_| !us.allowed(P)) {
-                    w.push(format!("the switch tasks.{s}, which is off, so that it is never found"));
-                }
                 waits = format!("It waits on {}; then it is found at the next year's turn, with no draw.", if w.is_empty() { "nothing more".to_string() } else { w.join("; ") });
                 // with no draw the rule gives its year where only the date is still to come
                 let goods_met = us.discover.iter().all(|&(g, x)| made(g) >= x);
-                if pin.is_none() && allowed && goods_met && idea_waits.is_none() && needs.is_empty() {
+                if pin.is_none() && goods_met && idea_waits.is_none() && needs.is_empty() {
                     let y = next.max(us.found_after);
                     likely = Some(y);
                     likely_words = format!("Every amount it waits on is met: the rule finds it at the turn into {y}.");
@@ -436,10 +430,8 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 } else if let Some(t) = us.idea.filter(|_| C.rungs) {
                     // under step 4's stage 3 a pin on a use pins its first rung's idea (`edits::idea_named`)
                     Err(format!("{label} is found at the year's turn after {}, its first rung's idea, which has a row of its own: drag that one.", C.tech_label[t]))
-                } else if allowed {
-                    Ok(Drag { first: next, hold_from: next + 1, now_town: None })
                 } else {
-                    Err(format!("{label} stands behind a rule or switch that is off, so a pin would do nothing."))
+                    Ok(Drag { first: next, hold_from: next + 1, now_town: None })
                 }
             }
         };
@@ -497,7 +489,7 @@ fn ladder_of(sim: &Sim, u: usize) -> Vec<LadderRung> {
     us.rungs
         .iter()
         .map(|r| {
-            let towns = active.iter().filter(|&&i| crate::ladder::rung_know(r, &|k: usize| st.know[(i, k)]) > crate::abroad::USE).count();
+            let towns = active.iter().filter(|&&i| crate::ladder::rung_know(r, &|k: usize| st.know[(i, k)]) > crate::ladder::USE).count();
             let (target, found) = match r.known {
                 crate::ladder::Known::Idea(i) => (C.tech_target.get(i).copied().filter(|&y| y > 0), st.tech_year.get(i).copied().filter(|&y| y >= 0)),
                 _ => (None, None),

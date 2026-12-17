@@ -10,7 +10,7 @@
 //! streams (1 to 5 cubic metres a second) and big rivers (5 and more, a cell's
 //! river); streams under 1 cubic metre a second, braided reaches, tidewater
 //! and the last 600 m of a river that joins another (the confluence's turn,
-//! not a bend) are left out. docs/rules/land.md, "The bends", has the numbers.
+//! not a bend) are left out. docs/rules/land.md has its numbers.
 //!
 //!     cargo run --release -p isostate-core --example river_shape -- [SEEDS, e.g. 1-8] [--set NAME=VALUE]... [--tight] [--against]
 //!

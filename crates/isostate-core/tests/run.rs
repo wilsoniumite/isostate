@@ -40,7 +40,7 @@ fn money_is_conserved_and_runs_are_deterministic() {
 fn money_below_nothing_stops_the_run_and_says_so() {
     // Island 3 under the commons once took its money below nothing (the month's
     // issue is a share of the money counted before the wages reach the
-    // households: docs/rules/mines.md, "What worries me"), and the check then
+    // households: docs/rules/mines.md, "What must stay true"), and the check then
     // stopped it with "money not conserved", reading the rounding of purses of
     // billions against an allowance of a millionth of one unit. Here the same
     // state is made by hand: twice the island's money is taken from the

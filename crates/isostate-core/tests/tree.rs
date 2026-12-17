@@ -222,7 +222,7 @@ fn year_mean(r: &RunResult, name: &str, year: i64) -> f64 {
 fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
     // stage 1 by name: the game's own ceiling, 6, adds the content after 1900;
     // and on the old island, which the shares below were measured on: since the
-    // game's rules took the new land (docs/rules/land.md, "The switch") island 3 is
+    // game's rules took the new land (docs/rules/land.md) island 3 is
     // another island, where builders make 0.76 of shelter in 1759
     let mut Pon = game(3, 0, 1760);
     Pon.tree.stage = 1;
@@ -291,14 +291,13 @@ fn the_tree_alone_runs_under_the_ports_rules() {
 #[test]
 fn without_a_stage_plant_waiting_does_nothing() {
     // the game without the tree is `tree.stage = 0` and nothing more: plant
-    // waiting and the canals' stone clock stay where the game's rules put
-    // them, and the run is the same run to the last bit with them put back
-    // (to 1780, by when the first canal has been surveyed and dug)
+    // waiting acts only with a stage laid, the canals' stone clock stays where
+    // the game's rules put it, and the run is the same run to the last bit with
+    // it put back (to 1780, by when the first canal has been surveyed and dug)
     let mut with = game(4, 6, 1780);
     with.tree.stage = 0;
-    assert!(with.tree.plant_waits && with.tree.canal_stone < 1.0);
+    assert!(with.tree.canal_stone < 1.0);
     let mut without = with.clone();
-    without.tree.plant_waits = false;
     without.tree.canal_stone = 1.0;
     let (a, b) = (run(&with), run(&without));
     assert_eq!(a.content.G, 16);

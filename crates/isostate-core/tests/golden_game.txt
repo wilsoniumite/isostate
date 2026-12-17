@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: 17 December 2026: one-game-main with the apparatus cleared and no
-# great families; the checksum now plays 1750 to 1775
+# Taken: 17 December 2026: the run file no longer lists four machines for
+# tasks that were never found (the tending machines, deleted); the economy,
+# the books and the news are as they were
 1750-1775 economy  0x247f3668ccb0830f
 1750-1775 books    0x6651499b0e62a097
 1750-1775 news     0xad22ec7bf66e1fad
-1750-1775 run.bin  0x3e89e1472ce99546
+1750-1775 run.bin  0x85ad923c54845f99

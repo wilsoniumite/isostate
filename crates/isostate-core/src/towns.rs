@@ -7,7 +7,7 @@
 //! 1750, and because the count steps up and down with every wobble in the works'
 //! hands, cells at the edge are town one year and farm the next.
 //!
-//! With `towns.enabled` a town keeps what it builds:
+//! In the game a town keeps what it builds:
 //!
 //! - each town has a list of its cells in the order they joined, the centre first;
 //! - a cell has room for `d_new` people the year it joins and fills in with age
@@ -23,15 +23,12 @@
 //! - the towns of the first year stand on old ground: their cells are dated
 //!   `back_years` and more before the start, the centre oldest;
 //! - the town's people are a smoothed count (`smooth`) of December's works'
-//!   hands, as the port takes them; the year's mean of the twelve months
-//!   (`mean_hands`) is kept in the code and off under the game's rules since
-//!   20 November 2026, when the core's table found it idle (`docs/core.md`).
+//!   hands, as the port takes them.
 //!
 //! Two repairs ride with it. A town founded at the end of a year is reckoned for
-//! that year at its donor's mean wage and prices (`donor_wage`): the port leaves
-//! its wage at nothing, and the land round it is then priced as if labour were
-//! free. And a town cell never pays less than its ground would earn under the
-//! plough (`rent_floor`).
+//! that year at its donor's mean wage and prices: the port leaves its wage at
+//! nothing, and the land round it is then priced as if labour were free. And a
+//! town cell never pays less than its ground would earn under the plough.
 //!
 //! Nothing here moves money. The households' rent bill is still the sum over the
 //! town's cells and is still paid as `econ::step_month` pays it; a works on town
@@ -52,8 +49,6 @@ use crate::util::bool_f;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TownsParams {
-    /// Towns keep their ground.
-    pub enabled: bool,
     /// People a cell has room for in the year it joins a town.
     pub d_new: f64,
     /// People an old cell has room for in the first year: the ceiling a cell fills in toward...
@@ -75,38 +70,21 @@ pub struct TownsParams {
     /// The newest ground of a first town was built this many years before the
     /// start, and its centre `BACK_SPAN` years before that.
     pub back_years: i64,
-    /// The year's mean of works' hands, not December's, says how many of a town's
-    /// people are town people. Off under the game's rules since 20 November
-    /// 2026: kept ground holds its cells through December's wobble, and the
-    /// core's table found nothing it moved (`docs/rules/towns.md`).
-    pub mean_hands: bool,
-    /// A town founded at the year's end is reckoned for that year at its donor's
-    /// mean wage and prices (the port leaves the wage at nothing).
-    pub donor_wage: bool,
-    /// Ground is never priced under what it would earn without them: a town cell
-    /// pays at least its rent under the plough, and on a cell the works have
-    /// taken a works bids against what the cell would earn as open land.
-    pub rent_floor: bool,
 }
 
-impl crate::params::Rule for TownsParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for TownsParams {}
 
 impl Default for TownsParams {
-    /// Off: what the port runs with. The numbers are the game's, so that
-    /// `--set towns.enabled=true` alone measures the mechanism as it is played.
+    /// The game's.
     fn default() -> TownsParams {
         TownsParams {
-            enabled: false,
             d_new: 300.0,
             // 530 puts the first towns on as many cells as the port gives them
             // in 1750; 6 a year is for the game as it is played, where the
             // town people grow ninefold by 1900 and not fivefold: it keeps the
             // island's town ground to five times what it was. (5 did that
             // before the people rules' numbers were set for the game; beside
-            // them as merged it gave five and a half times. towns.md, "After
-            // the merge")
+            // them as merged it gave five and a half times.)
             d_old: 530.0,
             d_old_growth: 6.0,
             tau: 30.0,
@@ -114,10 +92,6 @@ impl Default for TownsParams {
             smooth: 0.5,
             empty: 0.6,
             back_years: 60,
-            // off since 20 November 2026 (above); `--set towns.mean_hands=true` brings it back
-            mean_hands: false,
-            donor_wage: true,
-            rent_floor: true,
         }
     }
 }
@@ -125,7 +99,7 @@ impl Default for TownsParams {
 impl TownsParams {
     /// The game's towns.
     pub fn game() -> TownsParams {
-        TownsParams { enabled: true, ..TownsParams::default() }
+        TownsParams::default()
     }
 }
 
@@ -210,37 +184,7 @@ pub fn plough_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize, plough: &[us
     shared_rent(P, bids, wild_bid, c, plough)
 }
 
-// ---------------------------------------------------------------- the month
-
-/// `econ::step_month`: works' hands this month are added up by town, for the
-/// year's mean.
-pub fn month(st: &mut State, P: &Params) {
-    if !(P.towns.enabled && P.towns.mean_hands) {
-        return;
-    }
-    if st.town_hands_acc.len() != st.T_max {
-        st.town_hands_acc = vec![0.0; st.T_max];
-    }
-    for f in 0..st.F_count {
-        if st.f_alive[f] {
-            st.town_hands_acc[st.f_town[f]] += st.f_labor[f];
-        }
-    }
-}
-
 // ---------------------------------------------------------------- the year
-
-/// `sim::yearly`, after December's hands are counted: the count that says how
-/// many of a town's people are town people becomes the mean of the year's twelve
-/// months. December alone moves a town's count by 6 per cent a year up or down
-/// (`dx-towns.md`), which is most of what made town ground come and go.
-pub fn year_hands(st: &mut State, P: &Params) {
-    if !(P.towns.enabled && P.towns.mean_hands) || st.town_hands_acc.len() != st.T_max {
-        return;
-    }
-    st.ind_labor = st.town_hands_acc.iter().map(|v| v / 12.0).collect();
-    st.town_hands_acc.iter_mut().for_each(|v| *v = 0.0);
-}
 
 /// `sim::yearly`, once the year's towns are founded and before the market areas
 /// are worked out again: a town founded this year has no
@@ -249,10 +193,7 @@ pub fn year_hands(st: &mut State, P: &Params) {
 /// as if labour were free (rents of 1e9 and more) and entry reckons its works
 /// with unpaid hands. It is given its donor's year instead: the town it was
 /// carved out of, whose prices and wage it starts with.
-pub fn new_town_year(st: &mut State, P: &Params, founded: &[usize], pbar: &mut Mat, wbar: &mut [f64]) {
-    if !(P.towns.enabled && P.towns.donor_wage) {
-        return;
-    }
+pub fn new_town_year(st: &mut State, _P: &Params, founded: &[usize], pbar: &mut Mat, wbar: &mut [f64]) {
     for &n in founded {
         // the catchments are still last year's here, as they were when found_towns named the donor
         let donor = st.catch[st.town_node[n]];
@@ -289,7 +230,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
     let cy = crate::ground::ceiling_year(st, P, year);
     let dens: Option<Vec<f64>> = (cy != year).then(|| (0..N).map(|c| crate::ground::dens_of(st, P, year, c)).collect());
     let dens_at = |c: usize| dens.as_ref().map_or(1.0, |d| d[c]);
-    // ground (docs/rules/ground.md, "A town fills its ground"): the squares built
+    // ground (docs/rules/ground.md): the squares built
     // whole, and whether this step builds so the squares it takes
     let fills = crate::ground::fills(st, P, year);
     let mut filled: Vec<bool> = if fills || !st.ground.filled.is_empty() { (0..N).map(|c| crate::ground::is_filled(st, c)).collect() } else { Vec::new() };
@@ -306,7 +247,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
             let u = st.land_use[c];
             // mines (docs/rules/mines.md): nor a pit head at work (a quarry's and a clay
             // pit's too), which no longer shows as its cell's main use
-            !st.world.land[c] || u == USE_SEA || crate::land::mine_use(C, u) || crate::mines::blocks_town(st, P, c)
+            !st.world.land[c] || u == USE_SEA || crate::land::mine_use(C, u) || crate::mines::blocks_town(st, c)
         })
         .collect();
     // works (part J): the floor let in a cell's blocks takes room from its houses as a yard does
@@ -351,7 +292,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
             continue;
         }
         // the port's count of town people, smoothed
-        // (who works, docs/rules/who-works.md: the town's people in work, counted by age)
+        // (who works, docs/rules/hands.md: the town's people in work, counted by age)
         let share = 0.04 + 0.8 * st.ind_labor[i] / crate::who_works::hands(st, P, i).max(1.0);
         let raw = st.pop[i] * share.clamp(0.06, 0.95);
         // state (docs/rules/state.md, "The university"): its students are townsfolk
@@ -388,9 +329,8 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
         let square_bid = crate::ground::square_bid(C, st, P, year, i);
         let wild_bid = P.land_fixed_cost * wbar[i].max(1e-6);
         // ground: after 1900 a cell joins only within the town's reach of its
-        // centre, in a straight line, and a belt is the most it adds in a year
+        // centre, in a straight line
         let reach = crate::ground::reach_of(st, P, year, i);
-        let belt = crate::ground::belt(st, P, year);
         let (ny, nx) = ((node / W) as f64, (node % W) as f64);
         let from_centre = |c: usize| m::hypot((c / W) as f64 - ny, (c % W) as f64 - nx);
         let (mut added, mut farthest) = (0usize, 0.0f64);
@@ -422,7 +362,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
                     }
                 }
             }
-            if U <= total || frontier.is_empty() || belt.is_some_and(|b| added >= b) {
+            if U <= total || frontier.is_empty() {
                 break;
             }
             // the town's people have outgrown its room: it takes its best free neighbour
@@ -500,7 +440,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
             let per_head = P.urban_rent_rate * wbar[i] * (1.0 - st.dist[(i, c)] / fringe).max(0.0);
             // what the cell would pay if houses stood on all of it
             let houses = clear[j] * per_room * per_head;
-            let floor = if tp.rent_floor && wbar[i] > 0.0 { plough_rent(P, bids, wild_bid, c, &plough) } else { 0.0 };
+            let floor = if wbar[i] > 0.0 { plough_rent(P, bids, wild_bid, c, &plough) } else { 0.0 };
             st.town_room[c] = rooms[j];
             // a works' yard displaces the houses or the plough, whichever pays more
             st.town_ground_rent[c] = houses.max(floor);
@@ -559,15 +499,15 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
 /// Outside the towns, a cell the works have taken three fifths of is shared out
 /// to no other use (`land::update_land_use`), so nothing is left there to set a
 /// price and the rest of its ground comes at the port's floor of a hundredth.
-/// With `rent_floor` it costs what the cell would earn as open land.
+/// Here it costs what the cell would earn as open land.
 pub fn price_ground(st: &mut State, P: &Params, wbar: &[f64]) {
-    if !P.towns.enabled || !kept(st) {
+    if !kept(st) {
         return;
     }
     for c in 0..st.N {
         if st.urban[c] {
             st.land_rent_only[c] = st.town_ground_rent[c];
-        } else if P.towns.rent_floor && st.cell_K_share[c] >= 0.6 && st.world.land[c] && st.catch[c] >= 0 {
+        } else if st.cell_K_share[c] >= 0.6 && st.world.land[c] && st.catch[c] >= 0 {
             let w = wbar[st.catch[c] as usize];
             if w > 0.0 {
                 st.land_rent_only[c] = open_rent(P, &st.bids, P.land_fixed_cost * w, c);

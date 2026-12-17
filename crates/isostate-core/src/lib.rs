@@ -26,7 +26,6 @@
 //!   (`isostate-core report`).
 #![allow(non_snake_case)]
 
-pub mod abroad;
 pub mod accounts;
 pub mod agents;
 pub mod ages;
@@ -100,13 +99,11 @@ pub mod ports;
 pub mod prices;
 pub mod prospect;
 pub mod purse;
-pub mod rail;
 pub mod rail_course;
 pub mod railways;
 pub mod record;
 pub mod report;
 pub mod rng;
-pub mod roads;
 pub mod rulebook;
 pub mod save;
 pub mod sim;
@@ -115,7 +112,6 @@ pub mod state;
 pub mod tasks;
 pub mod tech;
 pub mod towns;
-pub mod trade;
 pub mod transport;
 pub mod traffic;
 pub mod tree;

@@ -151,7 +151,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
     }
     // like for like (docs/rules/immigration.md): with the hands counted by age, a port's
     // baskets a hand times an old country's hands a head
-    let old = if crate::ages::played(P) { Some(crate::who_works::old_country(P)) } else { None };
+    let old = Some(crate::who_works::old_country(P));
     let mut came = vec![0.0; T];
     let mut shunned_ports = 0;
     for &t in &ports {
@@ -178,7 +178,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
     if ip.shun_hungry {
         st.immigration.shunned.push((year, shunned_ports));
     }
-    // ages (docs/rules/ages.md): they enter the reckoning at their ages
+    // ages (docs/rules/people.md): they enter the reckoning at their ages
     crate::ages::came(st, P, &came, there);
     let island = pairwise_sum(&st.pop);
     // news when the settlers of a year are one in a hundred of the island, or the first ship comes

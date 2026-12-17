@@ -310,14 +310,10 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
         g.row(format!("the University of {}", st.town_name[t]), said);
     }
     // ports (docs/rules/ports.md): the town's best berth and its year, and one being built
-    if crate::ports::active(P) {
-        g.row("its berth", crate::ports::town_berth(st, t));
-    }
+    g.row("its berth", crate::ports::town_berth(st, t));
     groups.push(g);
 
-    if P.engel.preview_meals {
-        groups.extend(short_meal(&st.engel.meals.month, t, C.start_year, sim.t));
-    }
+    groups.extend(short_meal(&st.engel.meals.month, t, C.start_year, sim.t));
 
     let mut g = Group::new("Money and prices");
     g.row("the wage", format!("{} a month", amount(st.wage[t])));
@@ -341,20 +337,6 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
         }
     }
     groups.push(g);
-
-    if let Some(&m2) = st.wants.room.get(t) {
-        let w = &st.wants;
-        let mut g = Group::new("Houses");
-        g.row("floor standing", format!("{} m²", whole(m2)));
-        g.row("floor on order", format!("{} m²", whole(w.order[t])));
-        g.row("monthly rent per m²", amount(w.rent[t]));
-        if sim.t > 0 {
-            g.row("room per household member last month", format!("{:.1} m²", w.taken[t]));
-            g.row("rent paid by households last month", whole(w.paid[t]));
-        }
-        g.row("held for orders and repairs", whole(w.purse[t]));
-        groups.push(g);
-    }
 
     if P.harvest.enabled && st.harvest_town_now.len() > t {
         let mut g = Group::new("This year's weather");
@@ -593,7 +575,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     // woods (docs/rules/woods.md): how thick its woods stand against what the
     // ground could carry, and whether its market's foresters manage them
     let pot = st.world.forest_pot[c];
-    if P.woods.record && pot > 0.0 {
+    if pot > 0.0 {
         let managed = match crate::woods::known_at(st, C, P, c) {
             Some(k) if k >= 0.005 => format!(", managed by {} of its foresters", pct(k)),
             _ => String::new(),
@@ -802,14 +784,10 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
     g.row("people", whole(towns.iter().map(|&t| st.pop[t]).sum()));
     g.row("people in towns", whole(towns.iter().map(|&t| st.urban_pop[t]).sum()));
     g.row("market towns", whole(towns.len() as f64));
-    if P.people.enabled {
-        g.row("gone overseas", whole(st.pp_emigrants));
-    }
+    g.row("gone overseas", whole(st.pp_emigrants));
     groups.push(g);
 
-    if P.engel.preview_meals {
-        groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t, &st.town_name));
-    }
+    groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t, &st.town_name));
 
     let mut g = Group::new("Works");
     g.row("standing", whole((0..st.F_count).filter(|&f| st.f_alive[f]).count() as f64));
@@ -818,9 +796,6 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
 
     let mut g = Group::new("Money");
     g.row("the region's money", whole(econ::money_total(st)));
-    if !st.wants.purse.is_empty() {
-        g.row("of which, held for building and repairs", whole(crate::wants::cash(st)));
-    }
     g.row(format!("issued since {}", sim.content.start_year), whole(st.issued));
     g.row(format!("at the start, {}", sim.content.start_year), whole(st.money_start));
     groups.push(g);
@@ -1014,7 +989,7 @@ pub struct TownIdea {
 pub struct UseRungs {
     /// The use's quality in the town (`tasks::quality_in`).
     pub quality: f64,
-    /// The rungs the town knows (`ladder::known`: know past `abroad::USE`).
+    /// The rungs the town knows (`ladder::known`: know past `ladder::USE`).
     pub known: usize,
     /// Each rung, first to last.
     pub rungs: Vec<RungHere>,
@@ -1034,7 +1009,7 @@ pub struct RungHere {
 impl UseRungs {
     /// The first rung the town does not know yet, by its place on the ladder.
     pub fn next(&self) -> Option<(usize, &RungHere)> {
-        self.rungs.iter().enumerate().find(|(_, r)| r.know <= crate::abroad::USE)
+        self.rungs.iter().enumerate().find(|(_, r)| r.know <= crate::ladder::USE)
     }
 }
 
@@ -1053,13 +1028,9 @@ pub(crate) fn technique_words(name: &str) -> Option<&'static str> {
     })
 }
 
-/// [`technique_words`] for idea `k` of the content a run is played on: while
-/// husbandry is bought where it pays (`machines.husbandry_bought`, whose line
-/// is laid only then), its words say so.
+/// [`technique_words`] for idea `k` of the content a run is played on.
 pub(crate) fn technique_words_of(C: &crate::content::Content, k: usize) -> Option<String> {
-    let words = technique_words(&C.tech_name[k])?;
-    let bought = C.improvements.iter().any(|i| i.known_by == k && i.kind == "husbandry");
-    Some(if bought { format!("{words}; each farm takes it up only where its yearly cost pays") } else { words.to_string() })
+    technique_words(&C.tech_name[k]).map(str::to_string)
 }
 
 /// A sentence's first letter in capitals.
@@ -1245,11 +1216,6 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             if now < us.found_after {
                 waits.push(format!("the year {}, before which it is not found", us.found_after));
             }
-            if !P.tasks.enabled {
-                waits.push("the tasks rule, which is off, so that it is never found".to_string());
-            } else if let Some(s) = us.switch.as_ref().filter(|s| !P.tasks.switch_on(s)) {
-                waits.push(format!("the switch tasks.{s}, which is off, so that it is never found"));
-            }
             let said = format!(
                 "{label}: found nowhere yet. It waits on {}; then it is found at the next year's turn, with no draw. {what} A use of the tasks rule is found by the region as a whole, so it cannot be found by hand in one town.",
                 if waits.is_empty() { "nothing more".to_string() } else { waits.join("; ") }
@@ -1271,7 +1237,7 @@ pub(crate) fn rungs_here(sim: &Sim, t: usize, u: usize) -> String {
     let know = |i: usize| st.know[(t, i)];
     let have = crate::ladder::known(&us.rungs, know);
     let q = crate::tasks::quality_in(st, P, t, u);
-    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::abroad::USE) {
+    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::ladder::USE) {
         Some(r) => format!("Next rung: {}, ceiling {}, known here {}.", rung_label(C, r), fmt_g6(r.ceiling), fmt_pct(crate::ladder::rung_know(r, &know), 0)),
         None => "Every rung known.".to_string(),
     };
@@ -1318,7 +1284,7 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
             edits::PinWhen::NotBefore => format!("a pin by hand, which holds it back until {}", p.year),
         });
     }
-    let after = crate::tech::sought_from(C, P, k);
+    let after = crate::tech::sought_from(C, k);
     if now < after {
         // under `tree.causes` the only such year is the world's, while ideas come by sea
         waits.push(if C.causes { format!("the year {after}, when the world first had it: while ships come the region finds nothing first") } else { format!("the year {after}, before which it is not sought") });

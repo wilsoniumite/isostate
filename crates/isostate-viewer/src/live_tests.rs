@@ -498,8 +498,8 @@ fn a_works_by_hand_is_offered_with_the_square_waits_with_its_stake_and_is_taken_
     // first: it asks of the island's history only that the island's first town
     // stands and that some square near it takes a works, and it looks for that
     // square rather than naming one. (It was written to Melbourne on the old
-    // island; since the game's rules took the new land, docs/rules/land.md, "The
-    // switch", island 7's towns have other names, and the first town is taken.)
+    // island; since the game's rules took the new land, docs/rules/land.md,
+    // island 7's towns have other names, and the first town is taken.)
     use isostate_core::edits::Edit;
     let mut a = Table::open(&Opening { seed: 7, fresh: true, shots: true, advance: 40, ..default() });
     assert_eq!(a.year(), 1790);
@@ -627,7 +627,7 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     // (the reckoning of pay, counted among the books' own, has no figure before 1900: docs/rules/pay.md)
     let own: Vec<&String> = a.r.series_names.iter().filter(|n| isostate_core::accounts::own_series(n) && !n.starts_with("pay_")).collect();
     // the books' eight, and the gauges' read off them (docs/rules/gauges.md), which come the same way,
-    // and the reckoning of the people's ages (docs/rules/ages.md)
+    // and the reckoning of the people's ages (docs/rules/people.md)
     assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES);
     for name in own {
         let held = replay::monthly(&a.r, name, 0, 48);
@@ -1084,13 +1084,13 @@ fn the_work_charts_hold_what_the_core_kept() {
     // nothing in the last year. Played under the game's rules with the books, the gauges,
     // the owners and the machines for tasks (and their land) on, which it says by name; and
     // on the old island, which the case was written to: since the game's rules took the new
-    // land (docs/rules/land.md, "The switch") island 7 is another island, on which nothing is
+    // land (docs/rules/land.md) island 7 is another island, on which nothing is
     // hauled by machine in the year after the hoist's find (1909).
     use crate::work_charts::{charts, MACHINE_ROWS, OWNED_ROWS};
     let t0 = std::time::Instant::now();
     let mut game = Game::on_test_island(iso::params::Rules::Game, 7, 6, 0, 2050, true, false, Default::default(), &Default::default()).unwrap();
     let p = &game.sim.params;
-    assert!(p.accounts.enabled && p.gauges.enabled && p.owners.enabled && p.tasks.enabled && p.tasks.land, "the case is played with the books, gauges, owners and tasks on");
+    assert!(p.accounts.enabled && p.gauges.enabled, "the case is played with the books and gauges on");
     let hoist = game.sim.content.tasks.uses.iter().position(|u| u.name == "hoist").expect("the hoist is a machine for a task");
     let mut board = Board::new(&game.sim);
     let ratio = |a: f64, b: f64| if b.abs() > 1e-12 { a / b } else { f64::NAN };
@@ -1147,7 +1147,7 @@ fn the_work_charts_hold_what_the_core_kept() {
             }
         }
         // and the charts' figures for the year are the core's: what a wage buys is the linked
-        // wage since 20 November 2026 (docs/rules/measures.md)
+        // wage since 20 November 2026 (docs/rules/gauges.md)
         let plans = charts(r, k);
         let s = st.series.index["real_wage_linked"];
         let wage = iso::observer::annual(&st.series.data[s], y0, y) / iso::observer::annual(&st.series.data[s], y0, y0);
@@ -1183,7 +1183,7 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     use crate::overlay::{self, Overlay};
     let mut game = isostate_core::save::Game::small(7, 0, 0);
     let p = &game.sim.params;
-    assert!(p.accounts.enabled && p.mines.enabled, "the case is played with the books and the mines on");
+    assert!(p.accounts.enabled, "the case is played with the books on");
     let mut board = Board::new(&game.sim);
     for _ in 0..80 {
         game.year().unwrap();
@@ -1284,12 +1284,11 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // a road once drawn stays drawn while its squares are made roads, until twenty years
     // go by in which it never carries what wears it; the drawn roads close fewer squares
     // than every road between road squares does, and carry most of the year's carting;
-    // and with the rule off the picture is the one before. Played with the core's
-    // `courses.made_stays` off (a made road stays drawn, since 10 December 2026), so that
-    // the simulation's log is set beside the carts' rule alone.
+    // and with the rule off the picture is the one before. (The simulation's own log
+    // keeps a made road drawn while it stays made, since 10 December 2026, so it is not
+    // the carts' rule alone and is not set beside it.)
     let mut game = isostate_core::save::Game::small(7, 0, 0);
     assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
-    game.sim.params.courses.made_stays = false;
     for _ in 0..40 {
         game.year().unwrap();
         game.turn();
@@ -1326,29 +1325,7 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     let off = crate::network::drawn_links(&r, &worn, last);
     crate::network::ALL_IN_TEST.with(|a| a.set(false));
     assert_eq!(off, crate::network::road_segments(&r, last));
-    // the simulation keeps the same links by the same rule (the core's courses.rs): its
-    // ways' log, read year by year, draws every link this draws, and no other
-    assert!(s.params.courses.enabled, "the case is played with the courses kept");
-    let mut kept = std::collections::BTreeSet::new();
-    for k in 0..=last {
-        let bytes = &s.rec.way_log[s.rec.way_first[k] as usize..s.rec.way_first[k + 1] as usize];
-        for (l, drawn, _) in isostate_core::courses::decode_year(bytes).expect("the ways' log reads").links {
-            if drawn {
-                kept.insert(l as usize);
-            } else {
-                kept.remove(&(l as usize));
-            }
-        }
-        let drawn: std::collections::BTreeSet<usize> = crate::network::drawn_links(&r, &worn, k).into_iter().map(|(c, m, _)| {
-            let (o, slot) = isostate_core::traffic::link(r.w, c, m).unwrap();
-            o * 4 + slot
-        }).collect();
-        assert!(kept == drawn, "year {k}: the simulation keeps {} links drawn and the viewer draws {}; {} differ", kept.len(), drawn.len(), kept.symmetric_difference(&drawn).count());
-    }
     crate::network::WEAR_IN_TEST.with(|a| a.set(false));
-    // and what is drawn from the record is the simulation's log
-    let logged = crate::network::Worn::default();
-    assert_eq!(crate::network::drawn_links(&r, &logged, last), crate::network::drawn_links(&r, &worn, last));
 }
 
 #[test]

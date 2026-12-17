@@ -1512,7 +1512,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 }
             }
             let all: f64 = by.iter().sum();
-            // the lorry (the core's docs/rules/lorry.md): the record's two bits of mode say
+            // the lorry (the core's docs/rules/tasks.md, "The lorry"): the record's two bits of mode say
             // only "by road", so the year's share of the carting's hauling done by lorry,
             // which a run with the lorry keeps as a series, says how much of that was lorries
             let lorries = crate::replay::annual(r, "lorry_share", k).filter(|v| v.is_finite() && *v >= 0.005);
@@ -1925,7 +1925,7 @@ fn input(
             ov.deposit = (ov.deposit as i32 + turn).rem_euclid(KINDS.len() as i32) as usize;
         } else {
             let n = data.r.header.goods.len() as i32;
-            // a good that has not begun by the year on the clock is stepped over (docs/rules/goods.md)
+            // a good that has not begun by the year on the clock is stepped over (docs/rules/tree.md)
             let month = (tl.t.max(0.0).floor() as usize).min(data.r.ny.saturating_sub(1)) * 12 + 11;
             for _ in 0..n {
                 ov.good = (ov.good as i32 + turn).rem_euclid(n) as usize;

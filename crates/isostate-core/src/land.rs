@@ -12,7 +12,7 @@ use crate::mat::Mat;
 use crate::params::Params;
 use crate::state::State;
 use crate::transport as tr;
-use crate::util::{argsort, bool_f, pairwise_sum};
+use crate::util::bool_f;
 
 pub const USE_SEA: u8 = 0;
 pub const USE_WILD: u8 = 1;
@@ -102,16 +102,14 @@ pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
             }
         }
     }
-    // the lorry (docs/rules/lorry.md): a land square cheaper where lorries run
+    // the lorry (docs/rules/tasks.md, "The lorry"): a land square cheaper where lorries run
     let mult = crate::lorry::road_mult(st, _P);
     // haulage (docs/rules/haulage.md): from 1901 the railway a layer of its own, with a station's charge
     let mut graph = crate::haulage::build_graph(st, _P, &port, &mult);
     // ports (docs/rules/ports.md): each shore edge costs its berth's charge of the year
-    crate::ports::charges(st, _P, &mut graph);
+    crate::ports::charges(st, &mut graph);
     // canals (docs/rules/canals.md): the canals open so far, as a layer of water over the cells
     crate::canals::float(st, _P, &mut graph);
-    // roads (docs/probes/dx-roads.md): a trust's road costs its toll to pass
-    crate::roads::tolls(st, _P, &mut graph);
     // crossings (docs/rules/crossings.md): a way over water with no bridge costs a ford or a ferry
     crate::crossings::charges(st, _P, &mut graph);
     let first = (0..T).find(|&i| st.town_active[i]).expect("no active town");
@@ -180,7 +178,7 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
         }
         let k = crate::longrun::freight(st, P) * C.weight[g];
         for c in 0..N {
-            // carriage (docs/rules/carriage.md): the cell's own market's wage under `carriage.wage = "town"`
+            // carriage (docs/rules/carting.md): the cell's own market's wage under `carriage.wage = "town"`
             let kc = if st.catch[c] >= 0 { crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[g] } else { k };
             delta[(g, c)] = kc * base[c];
         }
@@ -206,13 +204,6 @@ fn feasible_bid(bid: f64, a: f64, B: f64, w: f64, work: f64) -> f64 {
         return bid;
     }
     (B * crate::util::pow_ln(work, 1.0 - a) - w * work).max(0.0)
-}
-
-/// With rented housing, a whole field bidding on imaginary hands can
-/// swamp the town's money in ground rents. Price only feasible work
-/// there. The separate switch lets the old households face the same bids.
-fn bound_bids(C: &Content, P: &Params) -> bool {
-    P.hands.feasible_bids || crate::wants::room_on(C, P)
 }
 
 /// Monthly land rent each land-based sector could pay on every cell.
@@ -241,7 +232,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     let far = crate::far::read(st, P);
     // A hypothetical whole cell may bid for every hand in its town.
     // Which employers actually get them is settled each month.
-    let limits = bound_bids(C, P).then(|| (crate::who_works::supply(st, P), crate::tasks::yield_limits(st, C, P)));
+    let limits = Some(crate::who_works::supply(st, P));
     for s in 0..NS {
         let outs = &C.sector_outputs[s];
         let a = C.sector_alpha[s];
@@ -251,7 +242,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
             let ok = catch[c] >= 0;
             let t = ct[c];
             let Terms { A, in_unit, hands, machine, cost, wage_term } = *per_town[t].get_or_insert_with(|| {
-                let (mult, bill) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
+                let (mult, bill) = sector_tfp(st, C, P, s, t, pbar);
                 let (hands, machine) = crate::tasks::land_work_parts(st, C, P, t, s, &|g| pbar[(t, g)]);
                 let cost = (hands * wbar[t] + machine).max(1e-6);
                 let wage_term = a * m::powf((1.0 - a) / cost, (1.0 - a) / a);
@@ -272,11 +263,8 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
                     (cost, wage_term)
                 };
                 let bid = wage_term * crate::util::pow_ln(base, 1.0 / a);
-                bids[(s, c)] = if let Some((supply, yields)) = &limits {
-                    let mut work = if hands > 0.0 { supply[t] / (hands * (1.0 + away)) } else { f64::INFINITY };
-                    if let Some(y) = yields.as_ref().and_then(|limit| limit(s, c)) {
-                        work = work.min(m::powf(y / (A * f[c]), 1.0 / (1.0 - a)));
-                    }
+                bids[(s, c)] = if let Some(supply) = &limits {
+                    let work = if hands > 0.0 { supply[t] / (hands * (1.0 + away)) } else { f64::INFINITY };
                     feasible_bid(bid, a, base, w, work)
                 } else {
                     bid
@@ -287,67 +275,6 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     bids
 }
 
-/// Towns grow outward from their centre along the cheapest ground.
-pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[f64]) {
-    let (N, T) = (st.N, st.T_max);
-    let mut urban = vec![false; N];
-    let mut res = vec![0.0; N];
-    st.urban_rent = vec![0.0; T];
-    st.cell_urban_rent = vec![0.0; N];
-    let density = P.urban_density0 + P.urban_density_growth * (year - C.start_year) as f64;
-    let blocked: Vec<bool> = st
-        .land_use
-        .iter()
-        .map(|&u| u == st.uses.industry || u == USE_SEA || mine_use(C, u))
-        .enumerate()
-        // mines: nor over a pit head at work, which no longer shows as the cell's main use
-        .map(|(c, b)| b || crate::mines::blocks_town(st, P, c))
-        .collect();
-    for i in 0..T {
-        if !st.town_active[i] {
-            continue;
-        }
-        // (who works, docs/rules/who-works.md: the town's people in work)
-        let share = 0.04 + 0.8 * st.ind_labor[i] / crate::who_works::hands(st, P, i).max(1.0);
-        let U = st.pop[i] * share.clamp(0.06, 0.95);
-        let n = 1usize.max((U / density).ceil() as usize);
-        let node = st.town_node[i];
-        let cells: Vec<usize> =
-            (0..N).filter(|&c| st.catch[c] == i as i64 && (!blocked[c] || c == node)).collect();
-        let score: Vec<f64> = cells
-            .iter()
-            .map(|&c| {
-                if c == node {
-                    1e9
-                } else {
-                    -st.dist[(i, c)] + 0.8 * st.world.jitter[c] + 0.4 * bool_f(st.world.coast[c] || st.world.river[c])
-                }
-            })
-            .collect();
-        let k = n.min(cells.len());
-        let neg: Vec<f64> = score.iter().map(|&s| -s).collect();
-        let top: Vec<usize> = argsort(&neg)[..k].iter().map(|&j| cells[j]).collect();
-        let dtop: Vec<f64> = top.iter().map(|&c| st.dist[(i, c)]).collect();
-        let dmax = dtop.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        let wgt: Vec<f64> = dtop.iter().map(|&d| m::exp(-d / (dmax + 1.0).max(1.0) * 2.0)).collect();
-        let wsum = pairwise_sum(&wgt);
-        let fringe = dmax + 1.0;
-        let mut cell_rent = vec![0.0; k];
-        for (j, &c) in top.iter().enumerate() {
-            let r = U * wgt[j] / wsum;
-            urban[c] = true;
-            res[c] = r;
-            cell_rent[j] = r * P.urban_rent_rate * wbar[i] * (1.0 - dtop[j] / fringe).max(0.0);
-            st.cell_urban_rent[c] = cell_rent[j];
-        }
-        st.urban_rent[i] = pairwise_sum(&cell_rent);
-        st.urban_pop[i] = U;
-    }
-    st.urban = urban;
-    st.urban_res = res;
-    st.urban_density = density;
-}
-
 /// Each cell's land is shared between sectors in proportion to bid^(1/theta).
 ///
 /// Shares move part of the way toward that target every year, so land use
@@ -356,7 +283,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
 pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar: &[f64], initial: bool) {
     let (N, NS) = (st.N, C.NS);
     // mines (docs/rules/mines.md): a working bids for no surface
-    let bids = crate::mines::surface_bids(C, P, sector_bids(st, C, P, pbar, wbar));
+    let bids = crate::mines::surface_bids(C, sector_bids(st, C, P, pbar, wbar));
     let ct: Vec<usize> = st.catch.iter().map(|&c| if c >= 0 { c as usize } else { 0 }).collect();
     let wild_bid: Vec<f64> = ct.iter().map(|&t| P.land_fixed_cost * wbar[t].max(1e-6)).collect();
     // the far cost (docs/rules/far-cost.md): the wild's bid is a cost in hands,
@@ -366,12 +293,8 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         None => wild_bid,
     };
 
-    if P.towns.enabled {
-        // towns: a town keeps its ground and grows from it, in place of the yearly re-pick
-        crate::towns::update_urban(st, C, P, year, wbar, &bids, initial);
-    } else {
-        update_urban(st, C, P, year, wbar);
-    }
+    // towns: a town keeps its ground and grows from it
+    crate::towns::update_urban(st, C, P, year, wbar, &bids, initial);
 
     for t in st.derelict_timer.iter_mut() {
         *t = (*t - 1).max(0);
@@ -433,7 +356,7 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         }
     }
     // mines: the workings' surface goes into the shares, which sum as before
-    crate::mines::write_surface(st, P, &mut lam_new);
+    crate::mines::write_surface(st, &mut lam_new);
 
     // forest: cover lives on the woodland and wild share; clearing yields timber
     let fi = st.forestry_sector;
@@ -509,13 +432,13 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
     for c in 0..N {
         for s in 0..NS {
             // mines: a working's fixed factor is its cell's deposit, less what it has gone through
-            let l = crate::mines::unit_share(st, P, s, c, st.lam[(s, c)]);
+            let l = crate::mines::unit_share(st, s, c, st.lam[(s, c)]);
             if l > 0.0 {
                 ex_cell.push(c);
                 ex_sector.push(s);
                 ex_lam.push(l);
                 ex_town.push(st.catch[c] as usize);
-                ex_field.push(crate::mines::unit_field(st, P, s, c, fields[s][c]));
+                ex_field.push(crate::mines::unit_field(st, s, c, fields[s][c]));
                 // a run's carriage to market: the same sum as its revenue, of each output's carriage
                 ex_tau.push(crate::content::revenue(&C.sector_outputs[s], |g| crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[g] * st.dcatch[c]));
                 let prev = old_lprev[s * N + c];
@@ -541,7 +464,7 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         rent[c] = if st.urban[c] { st.cell_urban_rent[c] } else { r };
     }
     st.land_rent_only = rent.clone();
-    crate::mines::add_royalties(st, P, &mut rent); // mines: the map's rent counts the royalties
+    crate::mines::add_royalties(st, &mut rent); // mines: the map's rent counts the royalties
     for f in 0..st.F_count {
         if st.f_alive[f] {
             rent[st.f_cell[f]] += st.f_rent[f];
@@ -567,42 +490,4 @@ mod tests {
         assert_eq!(rent(10.0), 12.0);
     }
 
-    #[test]
-    fn charging_for_room_always_uses_a_feasible_bid() {
-        let raw = crate::content::default_content();
-        let mut c = crate::tree::lay(&raw, crate::content::DEFAULT_CONTENT_TOML, crate::tree::GAME_STAGE).unwrap();
-        // the game bids what is feasible (hands.feasible_bids); the rest is read with it off
-        let mut p = crate::params::default_params();
-        assert!(p.hands.feasible_bids);
-        p.hands.feasible_bids = false;
-        assert!(!bound_bids(&c, &p));
-        p.wants.facts = true;
-        assert!(!bound_bids(&c, &p));
-        p.wants.enabled = true;
-        // The housing table is added when the game's tree is laid.
-        assert!(!bound_bids(&raw, &p));
-        assert!(bound_bids(&c, &p));
-        p.wants.room = false;
-        assert!(!bound_bids(&c, &p));
-        p.wants.room = true;
-        c.room_builds.clear();
-        assert!(!bound_bids(&c, &p));
-        p.hands.feasible_bids = true;
-        assert!(bound_bids(&c, &p));
-    }
-
-    #[test]
-    fn feasible_bids_are_on_in_the_game_and_unwritten_when_off() {
-        assert!(crate::params::default_params().hands.feasible_bids);
-        let mut off = crate::params::default_params();
-        off.hands.feasible_bids = false;
-        let text = serde_json::to_string(&off).unwrap();
-        assert!(!text.contains("feasible_bids"));
-        assert!(crate::rulebook::rulebook(&off).iter().any(|e| e.name == "hands.feasible_bids" && e.value.as_bool() == Some(false)));
-        let set = |p, value| crate::params::set_field::<Params>(p, "hands.feasible_bids", &serde_json::json!(value)).unwrap();
-        let on = set(&off, true);
-        assert!(on.hands.feasible_bids);
-        assert_eq!(Params::from_json_str(&serde_json::to_string(&on).unwrap()).unwrap(), on);
-        assert_eq!(serde_json::to_string(&set(&on, false)).unwrap(), text);
-    }
 }

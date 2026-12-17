@@ -2,7 +2,7 @@
 
     python crates/isostate-core/tools/tree_fit.py SWEEP_DIR [--overlay data/content.toml] [--damp 0.7] [--only A,B] [--write]
 
-docs/rules/tree.md, "The fitter". Every invention of the overlay carries
+docs/rules/tree.md. Every invention of the overlay carries
 `target`, the year it is aimed at, and `discover`, what the island must have
 made since 1750 before it can be found. The thresholds are plain numbers of
 units, so they are right for one island and one set of rules: when either
@@ -67,15 +67,15 @@ SPEC = {
     "sheet_glass": [("glass", 1.0), ("chemicals", 0.8), ("iron", 0.85)],
     "tank_furnace": [("glass", 1.0), ("steel", 0.85)],
     "machine_paper": [("paper", 1.0), ("machinery", 0.85)],
-    # stage 6, the content after 1900 (docs/rules/tree.md, "After 1900: electricity")
+    # stage 6, the content after 1900 (docs/rules/tree.md)
     "electrical_works": [("steel", 1.0), ("machinery", 0.85)],
     "coal_power_station": [("electricals", 1.0), ("coal", 0.85)],
-    # stage 6, the land's twentieth century (docs/rules/tree.md, "Oil, nitrogen and the land"): clocks
+    # stage 6, the land's twentieth century (docs/rules/tree.md): clocks
     # that every island runs at much the same pace (coal and chemicals), with electricity kept as a guard
     "nitrogen_works": [("chemicals", 1.0), ("electricity", "keep")],
     "oil_from_coal": [("coal", 1.0), ("electricity", "keep")],
     "breeding": [("chemicals", 1.0)],
-    # stage 6, offices and steel frames (docs/rules/tree.md, "Offices and steel frames"): found from 1901
+    # stage 6, offices and steel frames (docs/rules/tree.md): found from 1901
     # (`found_after`), on clocks every island runs at much the same pace, so that they come within a few
     # years of each other
     "offices": [("services", 1.0), ("paper", 0.85)],

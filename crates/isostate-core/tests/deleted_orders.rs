@@ -1,6 +1,6 @@
 //! A save made before 4 December 2026, when the people came to be kept by
 //! age in the game's rules and the old people's rules went with their
-//! settings (docs/rules/played.md), that carries orders by hand setting those
+//! settings (docs/rules/people.md), that carries orders by hand setting those
 //! settings: it loads, each such order refused and counted, the rest played
 //! as it was, and the island stands as it was saved.
 //!

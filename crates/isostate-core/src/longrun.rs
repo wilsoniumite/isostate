@@ -10,7 +10,7 @@
 //! a few per cent of theirs, and a rich island's shops would stand there from
 //! about 2000.
 //!
-//! With `longrun.enabled` those constants ride on two numbers the simulation
+//! Here those constants ride on two numbers the simulation
 //! keeps for itself, each 1 at the end of the warm-up and set once a year:
 //!
 //! - the **anchor**, a chained cost of living: one Fisher link a year on what
@@ -24,14 +24,7 @@
 //!
 //! A good's ceiling is `price_ceiling * base * max(anchor, wage scale)`, its
 //! floor `price_floor * base * anchor`; the wage's bounds are `0.02 * anchor`
-//! and `500 * max(anchor, wage scale)`; freight is `freight * anchor`. With the
-//! switch off each of the functions below returns the constant itself, by an
-//! early return and not by multiplying by one.
-//!
-//! `standin_growth` is a stand-in, to be deleted: it lifts the two learning
-//! caps (`learn_cap` and `machines.quality_cap`) to 64 so that the anchors can
-//! be tried on an island that goes on growing before anything that would make
-//! it grow is built. It is for sweeps only; a live game never runs it.
+//! and `500 * max(anchor, wage scale)`; freight is `freight * anchor`.
 
 use serde::{Deserialize, Serialize};
 
@@ -41,9 +34,6 @@ use crate::params::Params;
 use crate::state::State;
 use crate::util::pairwise_sum_by;
 
-/// What the stand-in lifts both learning caps to.
-pub const STANDIN_CAP: f64 = 64.0;
-
 /// The wage's bounds in 1750's money: what `econ::step_month` brackets each
 /// town's wage within.
 pub const WAGE_LO: f64 = 0.02;
@@ -52,34 +42,25 @@ pub const WAGE_HI: f64 = 500.0;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LongrunParams {
-    /// The bounds on prices and the wage, and the freight, ride on the anchor
-    /// and the wage scale.
-    pub enabled: bool,
     /// How many years the anchor and the wage scale are averaged over.
     pub anchor_years: usize,
-    /// A stand-in, to be deleted: both learning caps read as `STANDIN_CAP`.
-    /// For sweeps only; it does not need `enabled`, so that a run with it and
-    /// without the anchors can be set beside one with both.
-    pub standin_growth: bool,
     /// The first year whose freight rides on the anchor, as the anchor stands
     /// against its value when that year began. Before it the freight is the
     /// port's constant. The first year of the run (1750) is the whole rule.
     pub freight_from: i64,
 }
 
-impl crate::params::Rule for LongrunParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for LongrunParams {}
 
 impl Default for LongrunParams {
-    /// Off: what the port runs with.
+    /// The freight on the anchor from the first year.
     fn default() -> LongrunParams {
-        LongrunParams { enabled: false, anchor_years: 5, standin_growth: false, freight_from: 1750 }
+        LongrunParams { anchor_years: 5, freight_from: 1750 }
     }
 }
 
 impl LongrunParams {
-    /// The game's: the anchors on, the freight on them from 1900, the stand-in off.
+    /// The game's: the freight on the anchor from 1900.
     ///
     /// The freight starts in 1900 and not in 1750 because the island's chained
     /// cost of living falls to about 0.45 by 1900: carriage riding on it from
@@ -87,12 +68,12 @@ impl LongrunParams {
     /// railway in 1900, outside the spread of seeds, and the last town founded
     /// 35 years sooner (docs/rules/longrun.md, "Why the freight waits for 1900").
     pub fn game() -> LongrunParams {
-        LongrunParams { enabled: true, freight_from: 1900, ..LongrunParams::default() }
+        LongrunParams { freight_from: 1900, ..LongrunParams::default() }
     }
 }
 
-/// What the mechanism keeps between months (`st.longrun`). Empty while it is
-/// off, and until the warm-up ends (`start`).
+/// What the mechanism keeps between months (`st.longrun`). Empty until the
+/// warm-up ends (`start`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LongrunState {
     /// The two numbers the bounds ride on: 1 until the first year is closed.
@@ -129,9 +110,9 @@ impl LongrunState {
     }
 }
 
-/// The anchor: 1 while the mechanism is off or the warm-up is still running.
-pub fn anchor(st: &State, P: &Params) -> f64 {
-    if !P.longrun.enabled || !st.longrun.started() {
+/// The anchor: 1 while the warm-up is still running.
+pub fn anchor(st: &State, _P: &Params) -> f64 {
+    if !st.longrun.started() {
         return 1.0;
     }
     st.longrun.anchor
@@ -147,9 +128,6 @@ fn upper(st: &State) -> f64 {
 
 /// Good `g`'s price ceiling.
 pub fn ceiling(st: &State, P: &Params, C: &Content, g: usize) -> f64 {
-    if !P.longrun.enabled {
-        return P.price_ceiling * C.base_price[g];
-    }
     P.price_ceiling * C.base_price[g] * upper(st)
 }
 
@@ -159,51 +137,26 @@ pub fn floor(st: &State, P: &Params, C: &Content, g: usize) -> f64 {
     if crate::joint::made_together(st, g) {
         return crate::joint::FLOOR * C.base_price[g];
     }
-    if !P.longrun.enabled {
-        return P.price_floor * C.base_price[g];
-    }
     P.price_floor * C.base_price[g] * anchor(st, P)
 }
 
 /// The wage's bounds, lowest and highest.
 pub fn wage_bounds(st: &State, P: &Params) -> (f64, f64) {
-    if !P.longrun.enabled {
-        return (WAGE_LO, WAGE_HI);
-    }
     (WAGE_LO * anchor(st, P), WAGE_HI * upper(st))
 }
 
 /// What it costs to cart a unit of weight one unit of path. Under
 /// `carriage.in_hands` it is the hands a load takes at the island's wage
-/// (docs/rules/carriage.md), and `freight_from` is not read.
+/// (docs/rules/carting.md), and `freight_from` is not read.
 pub fn freight(st: &State, P: &Params) -> f64 {
     if P.carriage.in_hands {
         return crate::carriage::island(st, P);
-    }
-    if !P.longrun.enabled {
-        return P.freight;
     }
     let lr = &st.longrun;
     if !lr.started() || lr.freight_base <= 0.0 {
         return P.freight;
     }
     P.freight * (lr.anchor / lr.freight_base)
-}
-
-/// The methods' learning cap (`firms::learning`).
-pub fn learn_cap(P: &Params) -> f64 {
-    if !P.longrun.standin_growth {
-        return P.learn_cap;
-    }
-    STANDIN_CAP
-}
-
-/// The machines' quality cap (`machines::quality`).
-pub fn quality_cap(P: &Params) -> f64 {
-    if !P.longrun.standin_growth {
-        return P.machines.quality_cap;
-    }
-    STANDIN_CAP
 }
 
 /// What households and landlords bought this month, all towns together, and
@@ -227,9 +180,6 @@ fn month_sums(st: &State, C: &Content) -> (Vec<f64>, f64) {
 /// wage scale from the warm-up's last month (`sim::start_from`, after the 1750
 /// basket and the wage base are fixed).
 pub fn start(st: &mut State, P: &Params, y0: i64) {
-    if !P.longrun.enabled {
-        return;
-    }
     let G = st.cpi_basket.len();
     let wage0 = st.wage_base;
     let lr = &mut st.longrun;
@@ -255,7 +205,7 @@ pub fn start(st: &mut State, P: &Params, y0: i64) {
 /// in, the year closes a link of the chain and sets the anchor and the wage
 /// scale that the next year's bounds and freight ride on.
 pub fn note_month(st: &mut State, C: &Content, P: &Params) {
-    if !P.longrun.enabled || !st.longrun.started() {
+    if !st.longrun.started() {
         return;
     }
     let p_nat = national_prices(st);

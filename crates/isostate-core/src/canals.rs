@@ -57,12 +57,11 @@ pub struct CanalParams {
     /// Promoters may dig canals.
     pub enabled: bool,
     /// Path cost of a cell of canal (a railway is 0.07, a navigable river or a
-    /// turnpike on lowland 0.3, a made road 0.45). Not read under
-    /// `carting.sourced`, which takes history's (docs/rules/modes.md).
+    /// turnpike on lowland 0.3, a made road 0.45). The carting takes history's
+    /// (docs/rules/modes.md); this is read only for a journey's time on the water.
     pub cost: f64,
     /// The charge for getting a load on to a boat, and again for getting it
-    /// off, in the same units (a quay on the sea is 0.6). Not read under
-    /// `carting.sourced`, as `cost`.
+    /// off, in the same units (a quay on the sea is 0.6). Read as `cost` is.
     pub wharf: f64,
     /// Stone, bricks, timber and clay for a cell of canal (2 km).
     pub stone: f64,
@@ -75,8 +74,6 @@ pub struct CanalParams {
     pub lock_cells: f64,
     /// Wages paid on every shilling of materials: a canal is mostly digging.
     pub wages: f64,
-    /// The navvies are hands taken from the town that supplies the works.
-    pub navvies: bool,
     /// Months a canal takes if the market fills every order.
     pub build_months: f64,
     /// The yearly return on cost a canal must promise, on the carting it saves
@@ -97,38 +94,11 @@ pub struct CanalParams {
     /// spreads, against a town that has one (1 would be the content's rule
     /// for every other invention).
     pub hearsay: f64,
-    /// What a climb costs (docs/rules/canals.md): a metre of lockage is priced
-    /// at what an engineer reckoned it against a mile of canal (`LIFT_CELLS`),
-    /// in the route and in the locks' materials, in place of `lock_cells`, and
-    /// a river's cell is no cheaper than another. Off: the old price.
-    pub climb: bool,
-    /// The canal's water (docs/rules/canals.md, "What a climb costs"): the
-    /// route passes no cell whose pound no stream can feed (`SUMMIT_NEED`).
-    /// A switch of its own, apart from `climb`, because on the gate's areas it
-    /// all but ends the canals.
-    pub water: bool,
 }
 
 impl crate::params::Rule for CanalParams {
     const SWITCH: Option<&'static str> = Some("enabled");
 }
-
-/// climb: cells of level canal (2 km each) that a metre of lockage costs as
-/// much as. James Geddes, surveying for the Black River Canal of New York
-/// under the act of 1825, priced its line "at $5,000 per mile" of canal and its
-/// lockage "at $150 per foot" of lift, in locks of eight feet (Whitford,
-/// "History of the Canal System of the State of New York", 1906, chapter IX,
-/// read 10 December 2026). So a foot of lift is 0.03 of a mile of canal, and a
-/// metre 0.158 km: 0.0792 cells. A lock of 2.44 m (8 ft) is 0.39 km of canal.
-pub const LIFT_CELLS: f64 = 150.0 / 0.3048 / 5000.0 * 1.609344 / 2.0;
-
-/// climb: the mean flow, cubic metres a second, a stream must have to feed a
-/// canal's pound: 50 boats a day (the Rochdale's summit at its peak in 1880:
-/// pcurtis.com, "The Rochdale Canal", read 10 December 2026), each drawing two
-/// lockfuls from the summit (one to rise into it, one to fall out of it on the
-/// far side), a lockful 50,000 gallons, 227 m3 (canaljunction.com, "Canal
-/// Locks and Canal Lifts", read 10 December 2026): 0.26 m3 a second.
-pub const SUMMIT_NEED: f64 = 50.0 * 2.0 * 50_000.0 * 0.004_546_09 / 86_400.0;
 
 impl Default for CanalParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
@@ -144,15 +114,12 @@ impl Default for CanalParams {
             clay: 200.0,
             lock_cells: 80.0,
             wages: 2.0,
-            navvies: true,
             build_months: 36.0,
             hurdle: 0.1,
             discover_coal: 3.0e6,
             discover_stone: 3.0e6,
             know: 0.25,
             hearsay: 0.2,
-            climb: false,
-            water: false,
         }
     }
 }
@@ -273,7 +240,7 @@ fn canal_knows(st: &State, t: usize) -> f64 {
 }
 
 /// The name of the canal's idea in the content under step 4's first stage
-/// (`tree.causes`, docs/rules/causes.md), where the canal is found as every
+/// (`tree.causes`, docs/rules/tree.md), where the canal is found as every
 /// idea is and not by a survey of its own.
 pub const IDEA: &str = "canal";
 
@@ -300,9 +267,9 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
         st.cn.know = vec![0.0; T];
     }
     let act: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
-    // step 4's first stage (docs/rules/causes.md): the canal is an idea of the
-    // content, found by the one chance on its thresholds or brought by sea
-    // (`tech::discovery`, `abroad::landed`), and its year and town are read
+    // step 4's first stage (docs/rules/tree.md): the canal is an idea of the
+    // content, found by the one chance on its thresholds
+    // (`tech::discovery`), and its year and town are read
     // here; the survey below is not made, and its numbers are not read. What
     // a town knows of it still spreads by the canal's own rule, below.
     if st.cn.found.is_none() && C.causes {
@@ -317,7 +284,7 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
     } else if st.cn.found.is_none() {
         let req: Vec<(usize, f64)> = [("coal", P.canals.discover_coal), ("stone", P.canals.discover_stone)]
             .into_iter()
-            // tree (docs/rules/tree.md, "In company with the canals"): with builders
+            // tree (docs/rules/tree.md): with builders
             // the island digs a third of the stone, and the stone asked for is cut to match
             .filter_map(|(name, x)| C.good_index.get(name).map(|&g| (g, (x * crate::tree::canal_clock(C, P, name)).max(1e-9))))
             .collect();
@@ -397,7 +364,7 @@ fn canal_opened(st: &mut State, pr: &Project, when: f64) {
 /// The railways being laid, put on the canal promoters' copy of the cost graph:
 /// a canal is not dug for carting that a line already building will take.
 fn railways_building(st: &State, _P: &Params, g: &mut tr::Graph) {
-    // (roads, docs/probes/dx-roads.md: a road works is not a line being laid)
+    // (a road works, a bridge's or the state's, is not a line being laid)
     let new: Vec<usize> = st.projects.iter().filter(|pr| pr.way != ways::CANAL && pr.way != ways::ROAD).flat_map(|pr| pr.new.iter().copied()).collect();
     if new.is_empty() {
         return;
@@ -428,9 +395,9 @@ pub fn digging(st: &State, P: &Params, g: &mut tr::Graph) {
 }
 
 /// The canal as the promoters of `ways.rs` see it.
-pub fn way(st: &State, C: &Content, P: &Params) -> Way {
+pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
     let K = &P.canals;
-    let build = build_cost(K, &st.world);
+    let build = build_cost(K);
     let mut materials = vec![0.0; C.G];
     let mut rise = vec![0.0; C.G];
     for (name, per_cell, lock) in [("stone", K.stone, true), ("bricks", K.bricks, true), ("timber", K.timber, true), ("clay", K.clay, false)] {
@@ -477,27 +444,12 @@ pub fn way(st: &State, C: &Content, P: &Params) -> Way {
     }
 }
 
-/// What the ground charges a canal. Off: a river's valley is where a canal
+/// What the ground charges a canal: a river's valley is where a canal
 /// wants to be (a river's cell 0.3 cheaper), height is locks (`lock_cells`
 /// cells of cut for each unit of height, 1,500 m), and mountains are priced
 /// like the sea: no canal crosses them.
-///
-/// With `climb` a metre of lockage costs `LIFT_CELLS` cells of cut, read from
-/// an engineer's estimate. The river's 0.3 goes: what it stood for, level
-/// ground with water in it, is now the locks' price and (with `water`) the
-/// water's rule. With `water`, under either price, the route passes no cell a
-/// stream cannot feed (`SUMMIT_NEED`). Hills' 2 stays,
-/// for the cuttings and banks a level cut needs in ground sloping more than 1
-/// in 20 (the land names hills by the ground inside a cell, which the cells'
-/// mean heights do not see), and so does the mountains' refusal: the land
-/// names mountains by a relief over 260 m or a slope over 1 in 5 inside the
-/// cell, ground no canal was cut through, whatever its height.
-pub fn build_cost(K: &CanalParams, world: &crate::world::World) -> BuildCost {
-    let fed = if K.water { SUMMIT_NEED } else { 0.0 };
-    if !K.climb {
-        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, fed };
-    }
-    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, fed }
+pub fn build_cost(K: &CanalParams) -> BuildCost {
+    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15 }
 }
 
 /// The canals open so far, put on a cost graph that `transport::build_graph`
@@ -555,7 +507,7 @@ pub fn progress(st: &mut State, C: &Content, P: &Params, year_float: f64, events
 /// fall by half. The navvies move `NAVVY_ADJUST` of the way to what the bill
 /// pays for; over the life of a canal that comes to the same hands.
 pub fn take_navvies(st: &mut State, P: &Params, supply: &mut [f64]) {
-    if !P.canals.enabled || !P.canals.navvies {
+    if !P.canals.enabled {
         return;
     }
     if !st.projects.iter().any(|pr| pr.way == ways::CANAL) && st.cn.navvies.iter().all(|&n| n <= 0.0) {

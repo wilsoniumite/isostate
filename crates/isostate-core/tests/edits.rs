@@ -266,9 +266,8 @@ fn open_ground(g: &Game) -> usize {
 fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
     // as (a): an idea found at a turn, a rule set and a town ordered five
     // months into the year, played on, saved to text and loaded. Played under
-    // the game's rules, where the founding rule is people.enabled
+    // the game's rules
     let mut a = played(8);
-    assert!(a.sim.params.people.enabled, "a town is founded by hand under the game's rule of people");
     let town = biggest_towns(&a)[0];
     let tech = unfound(&a);
     a.give(by_hand(Edit::Discover { tech: tech.clone(), town })).unwrap();
@@ -347,10 +346,8 @@ fn an_idea_found_by_hand_spreads_to_a_second_town() {
 
 #[test]
 fn money_growth_set_to_nothing_by_hand_stops_the_issue() {
-    // played under the game's rules with its issue on the true total
-    // (money.true_total), which reckons the issue at money.growth
+    // played under the game's rules, which reckon the issue at money.growth
     let mut g = played(10);
-    assert!(g.sim.params.money.true_total);
     let issued = g.sim.st.issued;
     g.year().unwrap();
     g.turn();
@@ -371,9 +368,8 @@ fn money_growth_set_to_nothing_by_hand_stops_the_issue() {
 
 #[test]
 fn a_town_founded_by_hand_stands_at_the_years_end_with_people_in_it() {
-    // played under the game's rules, whose founding rule is people.enabled
+    // played under the game's rules
     let mut g = played(20);
-    assert!(g.sim.params.people.enabled);
     let site = open_ground(&g);
     let towns_before = g.sim.st.town_active.iter().filter(|&&a| a).count();
     for _ in 0..4 {
@@ -445,16 +441,6 @@ fn a_new_edit_refused_leaves_no_trace() {
             assert_eq!(g.sim.st.pp_found_next, next);
         }
     }
-    // a town by hand with the people's founding rule switched off (until 3
-    // December 2026, under the port's rules)
-    let mut still = Game::small(7, 6, 0);
-    still.sim.params.people.enabled = false;
-    let st = &still.sim.st;
-    let cell = (0..st.N).find(|&c| st.world.land[c] && st.catch[c] >= 0 && !st.town_node.contains(&c)).unwrap();
-    let why = still.give(by_hand(Edit::FoundTown { cell })).unwrap_err();
-    eprintln!("with the people's rule off: {why}");
-    assert!(why.contains("people.enabled"));
-    assert!(still.orders.is_empty());
 }
 
 #[test]
@@ -473,7 +459,7 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     let list: Vec<Dated> = serde_json::from_str(
         r#"[{"before": [1760, 1], "edit": {"what": "rule", "name": "money.growth", "value": 0}},
             {"before": [1755, 7], "edit": {"what": "money", "purse": "households", "factor": 2.0}},
-            {"before": [1762, 4], "edit": {"what": "rule", "name": "hands.ration", "value": false}}]"#,
+            {"before": [1762, 4], "edit": {"what": "rule", "name": "harvest.enabled", "value": false}}]"#,
     )
     .unwrap();
     let edited = edits::play(&P, test_content(), &list).unwrap();
@@ -482,8 +468,8 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     assert_eq!(hand.len(), 3);
     assert!((hand[0].0 - (1755.0 + 6.5 / 12.0)).abs() < 1e-9 && hand[0].1.contains("households'"));
     assert!((hand[1].0 - (1760.0 + 0.5 / 12.0)).abs() < 1e-9 && hand[1].1.contains("growth of the money supply"));
-    assert!(hand[2].1.contains("hands.ration, true to false"), "{}", hand[2].1);
-    assert!(!edited.params.hands.ration);
+    assert!(hand[2].1.contains("harvest.enabled, true to false"), "{}", hand[2].1);
+    assert!(!edited.params.harvest.enabled);
     assert_ne!(save::check(&edited), save::check(&plain));
     let run = edits::run_with(&P, test_content(), &list).unwrap();
     assert_eq!(run.params, P, "the run's parameters are those it began with");
@@ -531,14 +517,12 @@ fn farm_square(g: &Game, town: usize) -> (usize, String, f64, f64) {
 
 /// Island 7 at the turn into 1790, under the game's rules with six families.
 /// The cases of this stage lean on two of its rules beside the hand: the works
-/// rule (`works.enabled`), which sizes a works by hand and says whether a
-/// square has room, and the owners' rule (`owners.enabled`), which says who
-/// holds it and where a closed works' cash goes; `at_1790` asserts that both
-/// are on.
+/// rule, which sizes a works by hand and says whether a square has room, and
+/// the owners' rule, which says who holds it and where a closed works' cash
+/// goes.
 fn at_1790() -> Game {
     let g = played(40);
     assert_eq!(g.sim.year, 1790);
-    assert!(g.sim.params.works.enabled && g.sim.params.owners.enabled, "played under the works and owners rules");
     g
 }
 
@@ -616,7 +600,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
     assert_eq!(mid.game.waiting, g.waiting);
     // nothing changes to December: it is not word to the family
-    // (works are founded in their own months, firms.by_month, so the count of
+    // (works are founded in their own months, src/by_month.rs, so the count of
     // works moves; the hand's ledger does not)
     while !g.month().unwrap() {
         assert_eq!(g.sim.st.by_hand.count, ledger.count);
@@ -702,16 +686,11 @@ fn a_works_closed_by_hand_sends_its_cash_where_close_firm_does() {
 
 #[test]
 fn a_works_by_hand_refused_leaves_no_trace() {
-    // (d) every refusal of the two edits, at the turn into 1801 and in March; played
-    // with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, no square of island 7 is nine tenths built up by 1790.
+    // (d) every refusal of the two edits, at the turn into 1801 and in March.
     // (At the turn into 1790 until 14 December 2026: on the planet with the lowland no
     // square of island 7 is nine tenths built up at the end of 1785 or, here, of 1789;
     // one is at the end of 1790, three of 1795 and six of 1800)
     let mut g = Game::small(7, 6, 1_000);
-    let mut P = g.sim.params.clone();
-    P.carting.sourced = false;
-    g.sim = isostate_core::sim::start(&P, isostate_core::test_content());
     for _ in 0..51 {
         g.year().unwrap();
         g.turn();
@@ -764,8 +743,8 @@ fn a_works_by_hand_refused_leaves_no_trace() {
         }
     }
     // a full table, on a copy made to look full (only the count of works is read)
-    // (its farm square and works are its own: it is played with `carting.sourced` as the
-    // game has it, so its biggest town need not know the method chosen above, as on the
+    // (its farm square and works are its own: it is played with history's freight
+    // costs on the water as the game has them, so its biggest town need not know the method chosen above, as on the
     // planet made in libm's maths since 14 December 2026)
     let mut full = at_1790();
     let (cell, method, _, _) = farm_square(&full, the_town(&full));
@@ -901,3 +880,21 @@ fn ten_works_by_hand() {
 
 #[allow(unused_imports)]
 use isostate_core::{test_content, test_params};
+
+#[test]
+fn a_plural_name_takes_a_plural_verb_in_the_news() {
+    // "Offices comes by sea to Sandport" was told in an experimental game of
+    // 1888. The verb agrees with the content's `plural` mark, never with a
+    // final s: glass, gasworks and the air-blown converter are one thing each.
+    let C = isostate_core::tree::content(&isostate_core::test_params(), isostate_core::test_content()).unwrap();
+    let at = |name: &str| C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name}"));
+    for many in ["offices", "railway", "masons", "antibiotics"] {
+        assert_eq!(C.agree(at(many), "comes", "come"), "come", "{} takes a plural verb", C.tech_label[at(many)]);
+    }
+    for one in ["gasworks", "brickworks", "sheet_glass", "bessemer", "glasshouse", "farm_machinery"] {
+        assert_eq!(C.agree(at(one), "comes", "come"), "comes", "{} takes a singular verb", C.tech_label[at(one)]);
+    }
+    // a use of the tasks rule has its own mark, since its label is its name
+    let uses: Vec<(&str, bool)> = C.tasks.uses.iter().map(|u| (u.name.as_str(), u.plural)).collect();
+    assert!(uses.contains(&("office_machines", true)) && uses.contains(&("models", true)) && uses.contains(&("combine", false)), "{uses:?}");
+}

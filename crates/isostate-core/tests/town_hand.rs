@@ -9,9 +9,9 @@
 //!
 //! Every case is played on island 7 under the game's rules with six families
 //! (`Game::new`), and compares a game with a copy of itself. They lean on the
-//! works rule (`works.enabled`), which sizes a works by hand and says whether a
-//! square has room, and on the books (`accounts.enabled`), which the making is
-//! drawn from; `at` asserts that both are on.
+//! works rule, which sizes a works by hand and says whether a square has
+//! room, and on the books (`accounts.enabled`), which the making is drawn
+//! from; `at` asserts that the books are open.
 #![allow(non_snake_case)]
 
 use isostate_core::econ;
@@ -31,7 +31,7 @@ fn at(years: usize) -> Game {
         g.year().unwrap();
         g.turn();
     }
-    assert!(g.sim.params.works.enabled && g.sim.params.accounts.enabled, "played under the works rule, with the books open");
+    assert!(g.sim.params.accounts.enabled, "played with the books open");
     g
 }
 

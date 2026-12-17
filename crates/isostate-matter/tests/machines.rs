@@ -12,12 +12,14 @@ fn earth() -> worlds::Setup {
     worlds::setup(&worlds::load(&worlds::dir().join("others").join("earth.toml")), None)
 }
 
-/// The names of the game's uses, read from the root's data/tasks.toml at run time.
+/// The names of the game's uses, read from the root's data/tasks.toml at run time, and the four
+/// machines that tend, which are matter's own since the game dropped them.
 fn uses() -> Vec<String> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/tasks.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let v: toml::Value = toml::from_str(&text).expect("tasks.toml");
-    v.get("use").and_then(|u| u.as_array()).expect("no [[use]]").iter().map(|u| u["name"].as_str().expect("a use's name").to_string()).collect()
+    let game = v.get("use").and_then(|u| u.as_array()).expect("no [[use]]").iter().map(|u| u["name"].as_str().expect("a use's name").to_string());
+    game.chain(isostate_matter::labour::GAME_USES.iter().filter(|u| u.switch == Some("tending")).map(|u| u.name.to_string())).collect()
 }
 
 #[test]
@@ -25,7 +27,7 @@ fn every_use_has_a_price_from_its_year_found() {
     let e = earth();
     let table = machines::table();
     let names = uses();
-    assert_eq!(names.len(), isostate_matter::tasks_rule::rule().uses.len(), "the game has {} uses, matter's copy another number", names.len());
+    assert_eq!(names.len(), isostate_matter::tasks_rule::rule().uses.len(), "the game's uses and matter's own are {}, the copy's another number", names.len());
     for n in &names {
         assert!(table.iter().any(|m| &m.key == n && &m.use_ == n), "no machine for the use {n}");
     }

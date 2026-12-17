@@ -202,14 +202,13 @@ fn the_books_balance_under_the_game() {
 #[test]
 fn the_books_balance_under_the_commons() {
     // rents go to the common fund and out again as a dividend to every household
-    // the books with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-    let mut P = isostate_core::params::every_rule_off(&params(Rules::Game, 2, 0, 1760, true));
-    P.accounts = isostate_core::accounts::AccountsParams::game();
+    let mut P = params(Rules::Game, 2, 0, 1760, true);
     P.rent_regime = RentRegime::Commons;
     let r = run(Rules::Game, &P);
     for y in &r.state.acct.years {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}", y.year);
-        assert!(y.to_landlords == 0.0 && y.to_fund > 0.0 && y.fund_div > 0.0);
+        // (the landlords still have the works' dividends, under the owners' rule)
+        assert!(y.to_fund > 0.0 && y.fund_div > 0.0);
     }
 }
 
@@ -624,7 +623,7 @@ fn a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures() {
     // (the reckoning of pay, counted among the books' own, has no figure before 1900: docs/rules/pay.md)
     let own: Vec<usize> = (0..stat.series.len()).filter(|&i| accounts::own_series(&stat.series[i].name) && !stat.series[i].name.starts_with("pay_")).collect();
     // the books' eight, and the gauges' that are read off them (docs/rules/gauges.md), which come the same way,
-    // and the reckoning of the people's ages (docs/rules/ages.md), which comes the same way too
+    // and the reckoning of the people's ages (docs/rules/people.md), which comes the same way too
     assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES);
     let mut cursor = live::LiveCursor::new(&C);
     let mut held = vec![vec![f64::NAN; 36]; stat.series.len()];
@@ -722,7 +721,7 @@ fn a_town_and_a_works_can_be_asked_for() {
     assert!(accounts::town_books(st, C, st.T_max, None).is_none());
     let g = &last.goods[iron];
     // (an anchor where the merchants' prices keep one: none under the port's rules until 3 December 2026)
-    assert!(g.made > 0.0 && g.bought > 0.0 && g.unmet >= 0.0 && g.anchor.is_some() == r.params.prices.enabled);
+    assert!(g.made > 0.0 && g.bought > 0.0 && g.unmet >= 0.0 && g.anchor.is_some());
     assert!(g.unplaced.abs() < 1e-4 * (g.stock_open + g.made + g.received));
     // the last year's months add up to the year
     let months = last.months.as_ref().unwrap();

@@ -76,7 +76,7 @@ pub struct ChronicleParams {
     /// and a half times is the line beside the game's other rules: with the
     /// merchants' prices a district's coal no longer swings with the iron
     /// trade, and the 2 this was first set at, under the port, is passed less
-    /// than once a run (docs/rules/chronicle.md, "In company").
+    /// than once a run (docs/rules/chronicle.md, "Its numbers").
     pub boom_years: i64,
     pub boom_growth: f64,
     pub boom_share: f64,
@@ -95,7 +95,7 @@ pub struct ChronicleParams {
     /// year a district loses one or two in a hundred). Five, where it was ten
     /// before the life cycle for works: a district then has some forty works
     /// where it had four hundred, and ten of them hardly ever shut in a year
-    /// (docs/rules/works.md, "In company with the rest of the game").
+    /// (docs/rules/works.md).
     pub closures_min: usize,
     pub closures_share: f64,
     /// A decade of new towns is told when at least this many were founded in it.
@@ -704,7 +704,7 @@ fn note_year(st: &State, C: &Content, ch: &mut ChronicleState, year: i64) {
 /// every town that held some of its ground the year before. Those are the
 /// towns `people::resettle_new_towns` takes its people from.
 ///
-/// Under the game's rules for people (docs/rules/people.md) households go with
+/// Under the game's rules for people (docs/rules/towns-founded.md) households go with
 /// their cells every year, founding or no founding: a road or a railway can
 /// carry a district from one market to another, and a town's people jump when
 /// it does. A town that gained or lost `REDRAWN_SHARE` of its people that way
@@ -819,14 +819,10 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
         format!("{:.1} times the coal they raised in {was}", now / then)
     };
     // what carries it away, if that is new
-    let carried = if P.railways.enabled {
-        // the game's railways (docs/rules/railways.md): a line with no second town
-        // may be a branch to farms, woods or works as well as to pits, or the town's
-        // own first line, so the promoters' book is asked what the line was for
-        carried_by(name, was, crate::railways::line_for_coal(st, C, t, was as f64), "A branch line to the collieries", &st.town_name)
-    } else {
-        carried_by(name, was, port_line_for_coal(st, t, was as f64), "A mineral line", &st.town_name)
-    };
+    // the game's railways (docs/rules/railways.md): a line with no second town
+    // may be a branch to farms, woods or works as well as to pits, or the town's
+    // own first line, so the promoters' book is asked what the line was for
+    let carried = carried_by(name, was, crate::railways::line_for_coal(st, C, t, was as f64), "A branch line to the collieries", &st.town_name);
     // and what the price says about why
     let (p1, p0) = (ch.prices[k][(t, coal)], ch.prices[k - back][(t, coal)]);
     let dp = if p0 > 0.0 { p1 / p0 - 1.0 } else { 0.0 };
@@ -870,21 +866,6 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
     events.push(ev);
 }
 
-/// `railways::line_for_coal` for the port's railways (`State::rail_opened`):
-/// a mineral spur has no second town, and every other line runs between two.
-fn port_line_for_coal(st: &State, t: usize, since: f64) -> Option<crate::railways::CoalLine> {
-    let reaches = |r: &crate::state::RailOpened| r.b >= 0 && (r.a == t || r.b == t as i64);
-    let lines = &st.rail_opened;
-    let k = lines.iter().rposition(|r| r.year >= since && (r.a == t || r.b == t as i64))?;
-    let r = &lines[k];
-    if r.b < 0 {
-        return Some(crate::railways::CoalLine { opened: r.year, colliery: true, from: None, nth: 0, first: r.year });
-    }
-    let to_town: Vec<f64> = lines[..=k].iter().filter(|m| reaches(m)).map(|m| m.year).collect();
-    let other = if r.a == t { r.b as usize } else { r.a };
-    Some(crate::railways::CoalLine { opened: r.year, colliery: false, from: (other != t).then_some(other), nth: to_town.len(), first: to_town[0] })
-}
-
 /// What a coal boom says carries the coal away: a branch to the pits, or a
 /// line to the town. "The railway that reached" a town is said only of its
 /// first line; a later one is named by where it comes from, with the first
@@ -917,6 +898,12 @@ fn carried_by(name: &str, was: i64, line: Option<crate::railways::CoalLine>, bra
         }
     }
 }
+
+/// The line the chronicle tells a town's people dying out by: a yearly rate of
+/// `DYING.0` times the log of its baskets a head plus `DYING.1`, below
+/// nothing. It was the port's growth of people, whose numbers were settings
+/// until 17 December 2026 (`growth_slope`, `growth_base`); only the news reads it.
+const DYING: (f64, f64) = (0.03, -0.004);
 
 /// A town in decline: well below a peak it reached years ago. One story a
 /// year, led by the town that has lost most people. A town's peak is counted
@@ -965,7 +952,7 @@ fn declines(st: &State, P: &Params, ch: &mut ChronicleState, year: i64, events: 
         }
     }
     if reason.is_empty() {
-        let g = P.growth_slope * m::ln(st.y_ratio[t].max(1e-3)) + P.growth_base;
+        let g = DYING.0 * m::ln(st.y_ratio[t].max(1e-3)) + DYING.1;
         reason = if g < 0.0 {
             " Incomes there no longer keep a family: it buries more than it christens.".to_string()
         } else {
@@ -1160,7 +1147,7 @@ fn overtakings(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, yea
     let since = match from {
         // a district changed market at this year's end: say so, since that is why
         // no earlier year is set beside it (island 7 with the shelves going with
-        // the district, docs/rules/shelves.md, tells Glenbrook's second place so)
+        // the district, docs/rules/prices.md, tells Glenbrook's second place so)
         _ if back == 0 && redrawn >= year => " The districts were drawn again this year, so no earlier year is set beside it.".to_string(),
         _ if back == 0 => String::new(),
         Some(b) if overtook => format!(" In {} {a} has {} and {} has {}.", years(back), grown(now), st.town_name[b], grown(b)),

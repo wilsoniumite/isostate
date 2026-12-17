@@ -34,10 +34,8 @@ fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
         assert_eq!(names.len(), book.len(), "a name is walked twice");
         for e in &book {
             // a field the serialiser leaves out and the walk could not fill would be null:
-            // only a name that is truly "nothing" may be (end_year, the content's; the tasks
-            // stage's ceiling on yield and freeze year, unset unless a sweep sets them; the
-            // ground's belt, unset unless a sweep sets it)
-            let nothing = ["end_year", "tasks.yield_cap", "tasks.freeze_from", "ground.belt"];
+            // only a name that is truly "nothing" may be (end_year, the content's)
+            let nothing = ["end_year"];
             assert!(!e.value.is_null() || nothing.contains(&e.name.as_str()), "{} was not found: add its line to params::RULES (a rule) or rulebook::skipped", e.name);
             let again = set_field(&P, &e.name, &e.value).unwrap_or_else(|why| panic!("{}: {why}", e.name));
             assert!(again == P, "{} set to its own value {} changes the rules", e.name, e.value);
@@ -51,44 +49,13 @@ fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
         }
         assert_eq!(walked, RULES.iter().map(|r| r.name).collect::<Vec<_>>(), "params::RULES is not every rule of Params in its order");
         // the rules that are off under the port are walked with their numbers too
-        assert!(entry(&book, "canals.enabled").is_some() && entry(&book, "roads.enabled").is_some());
-        assert!(book.iter().filter(|e| e.rule == "money").count() >= 2);
+        assert!(entry(&book, "canals.enabled").is_some());
+        assert!(entry(&book, "money.growth").is_some());
         // the numbers a rule's own serialiser leaves out while unset are walked too
-        for name in ["tasks.land", "tasks.yield_cap", "tasks.freeze_from"] {
+        for name in ["works.plant_parts"] {
             assert!(entry(&book, name).is_some(), "{name} is not walked");
         }
     }
-}
-
-#[test]
-fn a_number_the_run_does_not_read_is_not_walked() {
-    // under the game's rules money is issued at money.growth, and the port's money_growth
-    // is read by nothing (money::rate), so the tab must not offer it
-    let book = rulebook(&test_params());
-    assert!(entry(&book, "money_growth").is_none(), "money_growth is offered though it does nothing");
-    assert!(entry(&book, "money.growth").is_some());
-    // with money's rule off it is the rate, and is walked (until 3 December 2026, the port's rules)
-    let port = rulebook(&{
-        let mut P = test_params();
-        P.money = Default::default();
-        P
-    });
-    assert!(entry(&port, "money_growth").is_some_and(|e| !e.offers.is_empty()));
-    // and money's switch thrown off in a running game brings it back
-    let mut P = test_params();
-    P.money.true_total = false;
-    assert!(entry(&rulebook(&P), "money_growth").is_some());
-    // the tasks stage's ceiling and freeze year are walked as nothing, and say so
-    for name in ["tasks.yield_cap", "tasks.freeze_from"] {
-        let e = entry(&book, name).unwrap();
-        assert!(e.value.is_null() && e.game.is_null() && e.offers.is_empty(), "{name}: {e:?}");
-    }
-    let mut P = test_params();
-    P.tasks.yield_cap = Some(3.0);
-    P.tasks.freeze_from = Some(1960);
-    let book = rulebook(&P);
-    assert_eq!(entry(&book, "tasks.yield_cap").map(|e| e.value.as_f64()), Some(Some(3.0)));
-    assert_eq!(entry(&book, "tasks.freeze_from").map(|e| e.value.as_i64()), Some(Some(1960)));
 }
 
 #[test]
@@ -110,10 +77,10 @@ fn the_player_choices_and_every_rules_switch_are_there() {
     let growth = entry(&book, "money.growth").unwrap();
     let offered: Vec<(&str, f64)> = growth.offers.iter().map(|o| (o.word.as_str(), o.value.as_f64().unwrap())).collect();
     assert_eq!(offered, [("None", 0.0), ("Half", 0.00875), ("As set", 0.0175), ("Half again", 0.0175 * 1.5), ("Double", 0.035)]);
-    // a whole number is offered whole, and once: rail_max_projects 6 is 0, 3, 6, 9, 12
-    let projects = entry(&book, "rail_max_projects").unwrap();
-    assert!(projects.offers.iter().all(|o| o.value.is_u64()), "{:?}", projects.offers);
-    assert_eq!(projects.offers.iter().map(|o| o.value.as_u64().unwrap()).collect::<Vec<_>>(), [0, 3, 6, 9, 12]);
+    // a whole number is offered whole, and once: candidates 32 is 0, 16, 32, 48, 64
+    let candidates = entry(&book, "candidates").unwrap();
+    assert!(candidates.offers.iter().all(|o| o.value.is_u64()), "{:?}", candidates.offers);
+    assert_eq!(candidates.offers.iter().map(|o| o.value.as_u64().unwrap()).collect::<Vec<_>>(), [0, 16, 32, 48, 64]);
 }
 
 #[test]

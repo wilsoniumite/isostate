@@ -21,7 +21,7 @@ pub struct Content {
     pub end_year: i64,
     pub G: usize,
     /// When each good begins: `Begins::Start` for a good every run has from the
-    /// start (no `begins` in the file), or an idea (docs/rules/goods.md).
+    /// start (no `begins` in the file), or an idea (docs/rules/tree.md).
     pub good_begins: Vec<Begins>,
     /// Household goods that wait on discovery, by good and idea.
     pub shop_when_known: Vec<(usize, usize)>,
@@ -158,15 +158,10 @@ pub struct Content {
     pub opens_dear: Vec<bool>,
     /// The logit's width within each need; empty is `P.logit_theta` for all.
     pub theta: Vec<f64>,
-    /// WANTS (docs/rules/wants.md): each need's end, the quantity a head a
-    /// month at which one more unit is worth nothing (`[services] ends`);
-    /// infinite where the content gives none. Read only under `wants.ends`.
+    /// Each need's end, the quantity a head a month at which one more unit
+    /// is worth nothing (`[services] ends`); infinite where the content gives
+    /// none. Read by the five kitchens (`preview_meals`).
     pub ends: Vec<f64>,
-    /// WANTS: the life of room in years (`[services.room] life`; nought where
-    /// the content says none), and the goods that put up room with the m² of
-    /// floor a unit puts up (`builds`). Read only under `wants.room`.
-    pub room_life: f64,
-    pub room_builds: Vec<(usize, f64)>,
     /// The family trade a method belongs to, by its name ("" where the content
     /// does not say, and the families' own list of the port's methods is used).
     pub method_group: Vec<String>,
@@ -178,17 +173,16 @@ pub struct Content {
     /// The first year an invention may be found (the overlay's `found_after`;
     /// 0: any year). No number is drawn for it before then (`tech::discovery`).
     /// Nothing in the port's content says it, and nothing is laid under
-    /// `tree.causes` (docs/rules/causes.md).
+    /// `tree.causes` (docs/rules/tree.md).
     pub tech_after: Vec<i64>,
     /// The idea's thresholds are read a head (the overlay's `per_head`): what
     /// the island has made of each good since the start over its people at the
     /// year's end. Said only by the ideas of step 4's first stage, the office
     /// machines' three, whose thresholds were a head as uses.
     pub tech_per_head: Vec<bool>,
-    /// Laid under step 4's first stage (`tree.causes`, docs/rules/causes.md):
+    /// Laid under step 4's first stage (`tree.causes`, docs/rules/tree.md):
     /// no idea has a floor year, each machine for tasks waits on an idea of its
-    /// own and on no thresholds of its own (`tasks::table_from`), and the table
-    /// of years abroad is history's.
+    /// own and on no thresholds of its own (`tasks::table_from`).
     pub causes: bool,
     /// Each idea's parents (the overlay's `needs`, by place in `tech_name`):
     /// ideas that must be known on the island before its own chance may find
@@ -203,11 +197,11 @@ pub struct Content {
     /// How far an idea of medicine lowers the yearly hazard of children, the
     /// working ages and the old where a town knows it whole and its food is
     /// full (the overlay's `medicine`; nought for every other idea). Laid only
-    /// while the people are played (`tree::content`, docs/rules/medicine.md).
+    /// while the people are played (`tree::content`, docs/rules/people.md).
     pub tech_medicine: Vec<[f64; 3]>,
     /// Square metres of ground a hand of the method's plant takes, as the books
-    /// reckon it (`works::land_take`, docs/rules/works.md, "The ground a works
-    /// takes"); 0 where the content does not say, and then `works.hands_per_cell`
+    /// reckon it (`works::land_take`, docs/rules/works.md,
+    /// part I); 0 where the content does not say, and then `works.hands_per_cell`
     /// fills a cell. Nothing in the port's content says it.
     pub m_ground: Vec<f64>,
     /// History's number for a method whose books still keep the old number
@@ -224,15 +218,10 @@ pub struct Content {
     /// them (`data/tasks.toml`), filled by `default_content`; empty in a
     /// content read from a file alone.
     pub tasks: crate::tasks::TaskTable,
-    /// The year abroad knows each idea and each use (docs/rules/abroad.md):
-    /// `data/abroad.toml` as built in, or the file `abroad.file` names, laid
-    /// as the run begins (`tree::content`). Read only while ideas come by sea.
-    pub abroad: crate::abroad::Table,
     /// MACHINES (docs/rules/machines.md, "The land's machines on the
     /// content's lines"): the land's machines and improvements of the ground,
     /// read from their lines (`[[improvement]]`) in the content's order, each
-    /// whose idea and goods the content has. Husbandry's line is among them
-    /// and is read only under `machines.husbandry_bought`.
+    /// whose idea and goods the content has.
     pub improvements: Vec<crate::machines::Improvement>,
     /// The same lines as the content writes them, every one, for the tree's
     /// later stages to resolve again (`tree::raw_of`).
@@ -339,7 +328,7 @@ pub fn one_output_each(C: &Content) -> Result<(), String> {
     Ok(())
 }
 
-/// When a good begins (the content's `begins`, docs/rules/goods.md).
+/// When a good begins (the content's `begins`, docs/rules/tree.md).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Begins {
     /// Every run has it from the start: the goods with no `begins`.
@@ -370,7 +359,7 @@ impl Content {
     /// The sum of `f(g)` over the goods, in the goods' order, one term at a time
     /// (`util::sum_in_order`): a good that is nothing in the sum moves it not at
     /// all, so a good added later moves nothing while nothing of it is made,
-    /// bought or held (docs/rules/goods.md).
+    /// bought or held (docs/rules/tree.md).
     pub fn sum_goods(&self, f: impl Fn(usize) -> f64) -> f64 {
         crate::util::sum_in_order(self.G, f)
     }
@@ -545,7 +534,7 @@ pub(crate) struct RawGood {
     pub(crate) stock_months: Option<f64>,
     pub(crate) opens_dear: Option<bool>,
     pub(crate) shop_when_known: Option<bool>,
-    /// goods (docs/rules/goods.md): the name of an idea
+    /// goods (docs/rules/tree.md): the name of an idea
     #[serde(default)]
     pub(crate) begins: Option<RawBegins>,
 }
@@ -572,20 +561,9 @@ pub(crate) struct RawServices {
     // tree
     pub(crate) theta: Option<Vec<f64>>,
     pub(crate) props: BTreeMap<String, BTreeMap<String, f64>>,
-    // wants (docs/rules/wants.md)
+    // each need's end, by its name
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) ends: Option<BTreeMap<String, f64>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) room: Option<RawRoom>,
-}
-
-/// WANTS: room's table (`[services.room]`): its life in years and the m² of
-/// floor a unit of each good that builds puts up.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct RawRoom {
-    pub(crate) life: f64,
-    pub(crate) builds: BTreeMap<String, f64>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -687,10 +665,10 @@ pub(crate) struct RawMethod {
     /// Its parents, by name (`Content::tech_needs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) needs: Vec<String>,
-    // medicine (docs/rules/medicine.md)
+    // medicine (docs/rules/people.md)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) medicine: Option<[f64; 3]>,
-    // works' ground (docs/rules/works.md, "The ground a works takes")
+    // works' ground (docs/rules/works.md, part I)
     pub(crate) ground: Option<f64>,
     pub(crate) ground_history: Option<f64>,
     pub(crate) site: Option<toml::Value>,
@@ -708,7 +686,7 @@ pub fn content_from_str(text: &str) -> Result<Content, String> {
 
 /// The flat tables from the file as written.
 pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
-    // goods and methods in the file's order (docs/rules/goods.md)
+    // goods and methods in the file's order (docs/rules/tree.md)
     let goods: Vec<&RawGood> = raw.meta.goods.iter().collect();
     let gname: Vec<String> = goods.iter().map(|g| g.name.clone()).collect();
     let gi: HashMap<String, usize> = gname.iter().enumerate().map(|(i, n)| (n.clone(), i)).collect();
@@ -757,7 +735,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
     };
 
-    // wants (docs/rules/wants.md): each need's end, above its floor; and where
+    // each need's end, above its floor; and where
     // any need has one, some need with no end keeps a share in every set
     let mut ends = vec![f64::INFINITY; S];
     if let Some(e) = &svc.ends {
@@ -774,32 +752,11 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     if ends.iter().any(|e| e.is_finite()) {
         let lord = svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone());
         for (what, set) in [("shares", &svc.shares), ("shares_rich", &shares_rich), ("shares_lean", &shares_lean), ("lord_shares", &lord)] {
-            // Room takes shelter out of the flow budget. It cannot be the
-            // sole open need carrying a share when there are ends.
-            if !(0..S).any(|s| (svc.room.is_none() || sname[s] != "shelter") && !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
+            if !(0..S).any(|s| !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
                 return Err(format!("content: every need with a share in {what} has an end, so its money would have nowhere to go"));
             }
         }
     }
-    let (room_life, room_builds) = match &svc.room {
-        None => (0.0, Vec::new()),
-        Some(r) => {
-            if !(r.life.is_finite() && r.life > 0.0) {
-                return Err(format!("content: [services.room] life must be above nought, not {}", r.life));
-            }
-            let mut b = Vec::new();
-            for (g, &m2) in &r.builds {
-                if !(m2.is_finite() && m2 > 0.0) {
-                    return Err(format!("content: [services.room] builds {g} at {m2} m2 a unit; it must be above nought"));
-                }
-                b.push((good(g)?, m2));
-            }
-            if b.is_empty() {
-                return Err("content: [services.room] names no good that builds room".to_string());
-            }
-            (r.life, b)
-        }
-    };
 
     let mut heat = vec![0.0; G];
     for (g, v) in &raw.heat {
@@ -960,8 +917,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         opens_dear: goods.iter().map(|g| g.opens_dear.unwrap_or(false)).collect(),
         theta: svc.theta.clone().unwrap_or_default(),
         ends,
-        room_life,
-        room_builds,
         method_group: methods.iter().map(|d| d.group.clone().unwrap_or_default()).collect(),
         method_seed: methods.iter().map(|d| d.seed).collect(),
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),
@@ -977,7 +932,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         m_fixed_inputs: Vec::with_capacity(M),
         m_min_capacity: Vec::with_capacity(M),
         tasks: Default::default(),
-        abroad: crate::abroad::table().clone(),
         improvements: Vec::new(),
         improvement_lines: raw.improvement.clone(),
         land_goods: Vec::new(),

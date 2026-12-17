@@ -1,25 +1,44 @@
-# Monthly market news
+# Market news: a monthly post between towns
 
-The monthly post is fixed when an island begins. It is on for new games from both starts. Set `market_news.enabled=false` for the previous rules. An old save that has no `rules.market_news` marker retains the previous rules on replay and on subsequent saves. The rule has no state or effect during warm-up or while off.
+Towns learn each other's prices, skills and mineral finds a month late, by post, and each town tests one square of its own ground a month for coal or ore.
 
-Games begun with the post use save layout 7 and record `rules.market_news=true`. A reader from before the post refuses these saves, since it would replay them on the wrong terms. Games without the post still write layout 6.
+## How it works
 
-## One edition per town
+Code: `crates/isostate-core/src/market_news.rs`, its tests in `market_news/tests.rs`. On while `market_news.enabled` (on in the game).
 
-Every active market sends the opening prices of its goods, the skills its people currently have and a tally of its own survey observations. Each active market one can reach over the existing travel costs receives that issue the following month if the connection still exists. Newly connected markets must wait one month. Local observations are available at once. Lost connections clear the contact count. Two sets of tables hold everything in transit and everything delivered. No new random draw, fee or physical road is involved.
+1. **Start.** `sim::start_from` calls `market_news::start` when the warm-up ends. It makes a route for every pair of towns. For each mining sector whose field is `coal` or `ore` it marks which squares are already known: a pit head there, or a seam that shows at the surface. It clears remembered bids (`mine_promise`) on heads not yet opened, and records each square's commonest dry rock.
+2. **Each month** `econ::step_month` begins with `exchange`. Last month's post becomes this month's reading (`received`); this month's post (`posted`) takes the prices as the month begins (`st.price`), the skills (`st.know`) and each town's own survey log. A route from j to i delivers if the two towns are active and reachable now (`st.town_cost` finite) and were last month. Its count of meetings goes up by one with each delivery, and starts again each January and whenever contact is lost.
+3. **Three readers.**
+   - Merchants (`econ::step_month`, the trade): the value of shipping to another town is that town's quoted price (`quote`). With no quote they send it nothing.
+   - Ideas (`tech.rs`): contact with town j is j's received skill times meetings / 12 (`skill`).
+   - Surveys (`survey`, when there are coal or ore sectors): each active town scores every untested, non-urban land square in its catchment that still hides an unproved mineral: `(1 + hits) / (2 + tests) / (1 + dcatch / 10)`, with the tests and hits on that square's rock summed over its own log and the logs it received. It tests the best; a tie goes to the first square in map order.
+4. **The probe.** Only now is the ground looked at. A mineral is proved on the square if its field there is above nothing and a node holds the deposit with its top within 150 m. The square is then public (`proved`, which `mines.rs` reads before a working may be leased), and counts one hit on its rock. A miss counts one test. A square is tested once.
+5. **By hand.** Coal or ore laid in the sandbox is public on those squares (`laid`, from `edits.rs`) and adds nothing to any log.
 
-* Merchants decide from the reported destination price, their own current price and current freight. Until they have a quote they send nothing to that destination. Stock limits, source payments, freight payments and actual deliveries are unchanged.
-* The annual spread of ideas uses the latest received proficiency multiplied by the number of delivery months this calendar year divided by twelve. This keeps the old annual weights. A discovery in December cannot teach a neighbouring town that same December. Learning from local use and the separate contribution by sea keep their usual rules.
-* Once a month, each town may investigate one untested non-urban land square in its own catchment where at least one of the minerals is unproved. Each source reports tests and hits by the predominant dry surface rock. The most recent totals replace the previous ones. Repeating the news of a find adds no evidence. The score for a square is `(1 + hits) / (2 + tests) / (1 + cartage / 10)`, using that rock's counts summed over local and delivered logs. The best score wins and an exact tie goes to the first in map order.
+## Its numbers
 
-Only after selection does the probe see the physical deposit. A square with a positive economic field and a workable node within 150 m proves that mineral. The original economic grade is then public for the whole square, and the next annual review may lease it. A square with either mineral found is one hit. A miss remains in the tally. Existing leases and surface shows are public at the opening. The rule clears remembered promises for unopened coal and ore heads. Other minerals are unaffected. Where the map or mines have no such sectors, price reports and teaching still work.
+All picked by hand.
 
-A sandbox player who lays coal or iron ore by hand makes just that mineral public on the squares changed. It can be worked at the next review even where the original ground held none. A stroke adds no survey to the log and tells prospectors nothing about similar rock elsewhere.
+| Name | Value | What it does |
+|---|---|---|
+| delay | 1 month | every connected pair, whatever the distance |
+| meetings / 12 | 0 to 1 | weight of a town's skill in the year's spread of ideas |
+| prior | 1 hit in 2 tests | a rock nobody has tested scores one half |
+| cartage divisor | 10 | far squares are tested later |
+| depth | 150 m | deepest top of a deposit a test proves |
+| tests | one a town a month | |
 
-## Evidence and limits
+## What must stay true
 
-In the five settled Matter worlds in the 1750–1779 comparison, the mean age of quotes weighted by the value shipped was one month by post and 1.99 months by quarterly carrier. The share shipped without a positive current price gap after carriage was 9.35% and 17.21% respectively. The old rule gives merchants the current price. The price-gap check measures the exposure of orders sent on old news. It does not measure resale losses.
+- Only observations made here go into a town's log, and the newest totals replace the old: a find reported twice is one find.
+- No foreknowledge. A new or reopened route waits a month for its first delivery; a December discovery cannot teach a neighbour that December. A town's own price is read at once, and its own log too.
+- The choice of square reads only what is public: the surface, the logs, the cartage. Only the probe sees the seam (`survey_choices_see_reports_but_only_the_probe_sees_the_seam`).
+- No random number is drawn, no fee is paid, nothing is built.
+- The rule is fixed for a game (`AtStart::Whole`, `edits::fixed_by_game`). Off, `st.market_news` is None, merchants read the other town's current price, ideas read its current skill, and every square counts as proved; `market_news` is left out of the parameters' JSON.
+- A save of the present layout (`save::FORMAT`) must say `rules.market_news`, or `Save::sound` refuses it (`saved_opening_rule_survives_replay_and_a_second_save`).
 
-The post gave 652 years of access to a new method in a town other than its inventor's against 616 under carriers. In 42 cases that produced under both services with the same origin, recipient and discovery year, the median first production came a year sooner by post. The post yielded 410 successful surveys and 60 subsequently worked mineral finds, against 415 and 73 under carriers. The rule changes prices and the demand for minerals as well as which ground is examined.
+## What is wrong with it
 
-Delivery and prospecting cost no work yet. All markets use the same delay. Their catchments stand in for charted ground. Proof is public even if field notes are late. The warm-up had full information and a disused working can be rediscovered. The rate at which teaching requires fresh contact is an assumption. These choices and the small comparison leave long-run growth, side effects on families and the balance of individual markets to check.
+A letter takes a month whether the towns are neighbours or at opposite ends of the land, and carrying news costs no work. A catchment stands in for charted ground, a find is public to all at once, and only coal and ore are surveyed. The meetings / 12 weight on skill is a guess.
+
+**News travels at the speed of the road** comes with **Prices that ration**, piece 4 ([designs/market.md](../designs/market.md)). Surveys go to **Ores from the planet, and every ore dug from its deposit** and the finding of what is hidden in **The slice** ([designs/prospecting.md](../designs/prospecting.md)). Skill goes to **Who knows how: one number for all ideas**.

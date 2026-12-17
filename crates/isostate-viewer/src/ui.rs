@@ -425,8 +425,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// On a piece of a globe, the card's name carries a tooltip saying where the
-/// area lies and that its edge is the frontier (docs/rules/land.md, "Stage
-/// 5c1"). Put on once the world is built, which a live game does off the
+/// area lies and that its edge is the frontier (docs/rules/land.md). Put on once the world is built, which a live game does off the
 /// main thread; nothing is asked of the simulation.
 fn globe_place_tip(mut commands: Commands, names: Query<Entity, (With<CardNameText>, Without<crate::tips::Tip>)>, mut done: Local<bool>) {
     if *done {
@@ -1796,7 +1795,7 @@ fn panel_rebuild(
         Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows),
         Tab::Markets => {
             let meals = region_meals(hand.told.as_deref(), live.is_some() && k >= data.latest());
-            goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, &rules, meals));
+            goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, meals));
         }
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
@@ -2146,7 +2145,7 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     let rows: [(&str, &str, Fig, Fig); 7] = [
         ("pop", "People", &people, &short_count),
         ("real_wage", "What a wage buys (1750 = 1)", &plain, &plain),
-        // what is made, linked, a head (docs/rules/measures.md): only in a run that keeps it
+        // what is made, linked, a head (docs/rules/gauges.md): only in a run that keeps it
         ("made_linked", "What is made a head (1750 = 1)", &plain, &plain),
         ("urban_share", "Living in towns", &pct, &pct),
         ("rail_km", "Railway", &km, &short_count),
@@ -2182,7 +2181,7 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
             crate::chart::spawn(col, f, images, &c, side, side);
         });
     }
-    // ages (docs/rules/played.md): the people by age in the year on the clock
+    // ages (docs/rules/people.md): the people by age in the year on the clock
     crate::ages_chart::spawn(p, f, images, r, k);
     // state (docs/rules/state.md): the rate on pay, schools and pensions, from 1900
     crate::purse_chart::spawn(p, f, images, r, k);
@@ -2267,7 +2266,7 @@ fn unsold_until_made(price: &mut [f32], made: &[f32]) {
 /// is open and the goods list's sections and groups opened. Whether the goods
 /// list is past its fold, as drawn (`goods_list::FOLD_AT`).
 #[allow(clippy::too_many_arguments)]
-fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, rules: &crate::rulebook::RulesParams, meals: Option<&isostate_core::inspect::Group>) -> bool {
+fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, meals: Option<&isostate_core::inspect::Group>) -> bool {
     // three halves, chosen by a chip: the goods, the island as a whole, or its work; and the
     // first two either by the year or by the month (the Work half's figures are whole years')
     p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, ..default() }).with_children(|row| {
@@ -2290,9 +2289,8 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
             return false;
         }
         MarketsShow::Work => {
-            // pay by class is drawn at the dials the rules last told (a sandbox's), whose chips stand over it
-            let dials = crate::work_charts::Dials::of(rules.known.as_deref());
-            crate::work_charts::panel(p, f, images, r, k, dials, &|p| crate::rulebook::dial_chips(p, f, rules));
+            // pay by class is drawn at the game's dials
+            crate::work_charts::panel(p, f, images, r, k, crate::work_charts::Dials::default());
             return false;
         }
         MarketsShow::Prices => {}

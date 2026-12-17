@@ -74,10 +74,10 @@ pub struct Landform {
     pub drowned: f64,
     /// Height in metres that is 1 in `World::h`.
     pub h_ref: f64,
-    /// metres (`LandParams::metres`): cell: its mean height in metres, not
-    /// stopped at `h_ref` as `World::h` is (a land cell's dry ground, a lake
-    /// cell's water, nought at sea). Empty while the rule is off; read through
-    /// `way_heights`.
+    /// Cell: its mean height in metres, not stopped at `h_ref` as `World::h`
+    /// is (a land cell's dry ground, a lake cell's water, nought at sea); read
+    /// through `way_heights` (docs/rules/land.md, "What a way reads of the
+    /// height"; a switch, `land.metres`, until 17 December 2026). Not saved.
     #[serde(skip)]
     pub metres: Vec<f64>,
 
@@ -138,7 +138,7 @@ pub struct Landform {
 pub const RIVER_END_LAND: i32 = i32::MIN;
 
 /// The height every way reads, in the units of `World::h` (`h_ref` is 1):
-/// `World::h` itself, except that with the rule `land.metres` a cell that
+/// `World::h` itself, except that a cell that
 /// `h` stops at 1 reads its mean height in metres over `h_ref`, so that a
 /// cell at 2,800 m reads 1.87 where `h` reads 1. Below `h_ref` it is `h` to
 /// the bit, so a price per unit of height means what it meant there
@@ -450,7 +450,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         wind: d.wind,
         drowned: wt.drowned,
         h_ref,
-        metres: if P.metres { vec![0.0; N] } else { Vec::new() },
+        metres: vec![0.0; N],
         lake: lake.clone(),
         shore: vec![false; N],
         lake_share: (0..N).map(|c| (n_lake[c] as f64 / k2) as f32).collect(),
@@ -478,9 +478,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
             let zc = zsum[c] / nd;
             let rel = if zmax[c] > zmin[c] { zmax[c] - zmin[c] } else { 0.0 };
             h[c] = (zc / h_ref).clamp(0.0, 1.0);
-            if P.metres {
-                lf.metres[c] = zc;
-            }
+            lf.metres[c] = zc;
             terrain[c] = if let Some(ss) = &seasons {
                 crate::globeland::terrain(rel, slope[c] / nd, &ss[c])
             } else if zc > 380.0 || rel > 260.0 {
@@ -512,9 +510,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
                 }
             }
             h[c] = (lev / h_ref).clamp(0.0, 1.0);
-            if P.metres {
-                lf.metres[c] = lev;
-            }
+            lf.metres[c] = lev;
         }
     }
 
@@ -748,7 +744,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         let silt = (0.5 * (sed[c] / nd / 3.0).min(1.0) + 0.5 * fp) * (1.0 - ma);
         if let Some(ss) = &seasons {
             // a piece of a globe: the cell's year in place of its height
-            // (docs/rules/land.md, "Stage 5c1"). Its rain is read as the rain
+            // (docs/rules/land.md). Its rain is read as the rain
             // that would be as wet at the island's evaporation, so the
             // island's limits in rain stand as they are
             let s = &ss[c];
