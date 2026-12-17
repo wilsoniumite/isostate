@@ -26,9 +26,8 @@ fn the_settled_island_is_the_game_as_it_was() {
     // none of the three rules is on under the game's rules or the port's
     for P in [test_params(), test_params()] {
         assert!(!P.start.landfall && !P.frontier.enabled && !P.frontier.hamlets && !P.immigration.enabled);
-        assert_eq!(P.hands.short_rise, 2.0);
         let json = serde_json::to_string(&P).unwrap();
-        for word in ["\"start\"", "\"frontier\"", "\"immigration\"", "short_rise"] {
+        for word in ["\"start\"", "\"frontier\"", "\"immigration\""] {
             assert!(!json.contains(word), "{word} is written out while it is off");
         }
     }

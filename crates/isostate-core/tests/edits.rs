@@ -266,9 +266,8 @@ fn open_ground(g: &Game) -> usize {
 fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
     // as (a): an idea found at a turn, a rule set and a town ordered five
     // months into the year, played on, saved to text and loaded. Played under
-    // the game's rules, where the founding rule is people.enabled
+    // the game's rules
     let mut a = played(8);
-    assert!(a.sim.params.people.enabled, "a town is founded by hand under the game's rule of people");
     let town = biggest_towns(&a)[0];
     let tech = unfound(&a);
     a.give(by_hand(Edit::Discover { tech: tech.clone(), town })).unwrap();
@@ -371,9 +370,8 @@ fn money_growth_set_to_nothing_by_hand_stops_the_issue() {
 
 #[test]
 fn a_town_founded_by_hand_stands_at_the_years_end_with_people_in_it() {
-    // played under the game's rules, whose founding rule is people.enabled
+    // played under the game's rules
     let mut g = played(20);
-    assert!(g.sim.params.people.enabled);
     let site = open_ground(&g);
     let towns_before = g.sim.st.town_active.iter().filter(|&&a| a).count();
     for _ in 0..4 {
@@ -445,16 +443,6 @@ fn a_new_edit_refused_leaves_no_trace() {
             assert_eq!(g.sim.st.pp_found_next, next);
         }
     }
-    // a town by hand with the people's founding rule switched off (until 3
-    // December 2026, under the port's rules)
-    let mut still = Game::small(7, 6, 0);
-    still.sim.params.people.enabled = false;
-    let st = &still.sim.st;
-    let cell = (0..st.N).find(|&c| st.world.land[c] && st.catch[c] >= 0 && !st.town_node.contains(&c)).unwrap();
-    let why = still.give(by_hand(Edit::FoundTown { cell })).unwrap_err();
-    eprintln!("with the people's rule off: {why}");
-    assert!(why.contains("people.enabled"));
-    assert!(still.orders.is_empty());
 }
 
 #[test]
@@ -702,16 +690,11 @@ fn a_works_closed_by_hand_sends_its_cash_where_close_firm_does() {
 
 #[test]
 fn a_works_by_hand_refused_leaves_no_trace() {
-    // (d) every refusal of the two edits, at the turn into 1801 and in March; played
-    // with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, no square of island 7 is nine tenths built up by 1790.
+    // (d) every refusal of the two edits, at the turn into 1801 and in March.
     // (At the turn into 1790 until 14 December 2026: on the planet with the lowland no
     // square of island 7 is nine tenths built up at the end of 1785 or, here, of 1789;
     // one is at the end of 1790, three of 1795 and six of 1800)
     let mut g = Game::small(7, 6, 1_000);
-    let mut P = g.sim.params.clone();
-    P.carting.sourced = false;
-    g.sim = isostate_core::sim::start(&P, isostate_core::test_content());
     for _ in 0..51 {
         g.year().unwrap();
         g.turn();
@@ -764,8 +747,8 @@ fn a_works_by_hand_refused_leaves_no_trace() {
         }
     }
     // a full table, on a copy made to look full (only the count of works is read)
-    // (its farm square and works are its own: it is played with `carting.sourced` as the
-    // game has it, so its biggest town need not know the method chosen above, as on the
+    // (its farm square and works are its own: it is played with history's freight
+    // costs on the water as the game has them, so its biggest town need not know the method chosen above, as on the
     // planet made in libm's maths since 14 December 2026)
     let mut full = at_1790();
     let (cell, method, _, _) = farm_square(&full, the_town(&full));

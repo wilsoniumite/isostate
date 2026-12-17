@@ -106,14 +106,9 @@ pub struct WhoState {
     pub years: Vec<WhoYear>,
 }
 
-/// Whether the hands are counted by age: the people kept by age.
-fn on(P: &Params) -> bool {
-    crate::ages::played(P)
-}
-
 /// Whether the count acts this year: each town's share is set.
-pub fn acting(st: &State, P: &Params) -> bool {
-    on(P) && !st.who_works.share.is_empty()
+pub fn acting(st: &State, _P: &Params) -> bool {
+    !st.who_works.share.is_empty()
 }
 
 /// Town `t`'s share of its people in work this year (the island's for a town
@@ -288,7 +283,7 @@ fn set_counted(st: &mut State, counted: Vec<f64>, row_y: WhoYear) {
 /// with the second, so that the first year the facts read is the run's own.
 /// Nothing while no ages are kept.
 pub fn start(st: &mut State, P: &Params, year: i64) {
-    if !on(P) || st.ages.len() != st.T_max {
+    if st.ages.len() != st.T_max {
         return;
     }
     let (counted, row_y) = count_towns(st, P, year);
@@ -300,7 +295,7 @@ pub fn start(st: &mut State, P: &Params, year: i64) {
 /// and the university its students): each town counted for the year to come.
 /// Nothing while no ages are kept.
 pub fn close_year(st: &mut State, P: &Params, year: i64) {
-    if !on(P) || st.ages.len() != st.T_max {
+    if st.ages.len() != st.T_max {
         return;
     }
     let (counted, row_y) = count_towns(st, P, year + 1);
@@ -310,10 +305,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
 /// The rule's series, after the others: the share of the people in work, and
 /// by age; the people in work, and those at work. Nothing (nought) until the
 /// count acts.
-pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
-    if !on(P) {
-        return;
-    }
+pub fn add_series(reg: &mut Series, _P: &Params, n_months: usize) {
     reg.add("work_share", "People in work, of all people", "people", "share", n_months);
     reg.add("work_under15", "In work, of those under 15", "people", "share", n_months);
     reg.add("work_15_24", "In work, of those 15 to 24", "people", "share", n_months);
@@ -327,7 +319,7 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
 /// and none in a run begun with the game's people off, which made no series
 /// for them (thrown on later, the hands are counted but not recorded).
 pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize) {
-    if !on(P) || !s.index.contains_key("work_share") {
+    if !s.index.contains_key("work_share") {
         return;
     }
     let names = ["work_share", "work_under15", "work_15_24", "work_25_64", "work_over64", "work_hands", "work_employed"];

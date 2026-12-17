@@ -19,8 +19,7 @@
 //! - `lift = 1 + frontier.births x` the town's share of free land, weighed by
 //!   how far it lives off its land (`frontier::year`);
 //! - `k_a = ramp(school_a, 3, 9)`, how far the women of that age, by their own
-//!   years of school, have gone from the old way of having children to the new
-//!   (`people.school_cut`; off, `k_a` is nought).
+//!   years of school, have gone from the old way of having children to the new.
 //!
 //! Every number is written with its source in docs/rules/births.md, which
 //! says how each was come by: read before any island was played under births,
@@ -99,8 +98,6 @@ pub struct Fertility {
     pub y: f64,
     /// `1 + frontier.births x` the town's lifted share of free land.
     pub lift: f64,
-    /// Whether births fall with the women's schooling (`people.school_cut`).
-    pub cut: bool,
 }
 
 impl Fertility {
@@ -110,7 +107,7 @@ impl Fertility {
     /// where she lives as she grew up, both raised or lowered by `RISE` times
     /// how far she lives better or worse than that; never below nothing.
     pub fn children(&self, c: Carried) -> f64 {
-        let k = if self.cut { ramp(c.school) } else { 0.0 };
+        let k = ramp(c.school);
         // a cohort with no living carried (none should be) reads as living as it grew up
         let raised = if c.raised > 0.0 { c.raised } else { self.y };
         (((1.0 - k) * self.r0 * self.lift + k * TFR_LOW) * (1.0 + RISE * (1.0 - raised / self.y.max(1e-3)))).max(0.0)
@@ -147,10 +144,8 @@ pub fn women_raised(c: &Cohorts, y: f64) -> (f64, f64) {
 
 /// The watcher of births, read by nothing, after every other series: the
 /// island's women's mean `y / raised`.
-pub fn add_series(reg: &mut crate::observer::Series, P: &crate::params::Params, n_months: usize) {
-    if super::played(P) {
-        reg.add("births_y_raised", "Living over upbringing", "ages", "ratio", n_months);
-    }
+pub fn add_series(reg: &mut crate::observer::Series, _P: &crate::params::Params, n_months: usize) {
+    reg.add("births_y_raised", "Living over upbringing", "ages", "ratio", n_months);
 }
 
 /// The watcher written into the year's twelve months.
@@ -209,7 +204,7 @@ mod tests {
         let n = crate::ages::stationary(&h);
         for y in [1.3, 4.0, 20.0] {
             let c = Cohorts::from_groups(1, n.clone(), vec![as_raised(2.0, y); n.len()]);
-            let (b, _) = births(&c, &Fertility { r0: r0(&h), y, lift: 1.0, cut: true });
+            let (b, _) = births(&c, &Fertility { r0: r0(&h), y, lift: 1.0 });
             let deaths: f64 = c.deaths(&h).iter().sum();
             assert!((b - deaths).abs() < 1e-14, "at {y}: {b} {deaths}");
         }
@@ -218,11 +213,11 @@ mod tests {
     #[test]
     fn a_worse_living_lowers_births_and_a_better_one_raises_them_schooled_or_not() {
         for school in [2.0, 6.0, 10.0] {
-            let at = |y: f64| Fertility { r0: 4.15, y, lift: 1.0, cut: true }.children(as_raised(school, 5.0));
+            let at = |y: f64| Fertility { r0: 4.15, y, lift: 1.0 }.children(as_raised(school, 5.0));
             assert!(at(4.0) < at(5.0) && at(5.0) < at(6.5), "{school} years: {} {} {}", at(4.0), at(5.0), at(6.5));
         }
         // the schooled answer too: TFR_LOW is no floor
-        let at = |y: f64| Fertility { r0: 4.15, y, lift: 1.0, cut: true }.children(as_raised(12.0, 10.0));
+        let at = |y: f64| Fertility { r0: 4.15, y, lift: 1.0 }.children(as_raised(12.0, 10.0));
         assert!((at(10.0) - TFR_LOW).abs() < 1e-12);
         assert!(at(8.0) < TFR_LOW && at(12.0) > TFR_LOW);
         // the most living better can do is 1 + RISE; and never below nothing, however poor
@@ -231,14 +226,9 @@ mod tests {
     }
 
     #[test]
-    fn children_a_woman_fall_with_schooling_only_with_the_cut() {
-        let on = Fertility { r0: 4.15, y: 6.0, lift: 1.0, cut: true };
-        let off = Fertility { cut: false, ..on };
-        assert_eq!(on.children(as_raised(2.0, 5.0)), off.children(as_raised(2.0, 5.0)));
+    fn children_a_woman_fall_with_schooling() {
+        let on = Fertility { r0: 4.15, y: 6.0, lift: 1.0 };
         assert!(on.children(as_raised(6.0, 5.0)) < on.children(as_raised(4.0, 5.0)));
-        for s in [0.0, 3.0, 6.0, 12.0] {
-            assert!(off.children(as_raised(s, 6.0)) >= 4.15 - 1e-12, "{s}");
-        }
         // a cohort carrying no living reads as living as it grew up
         assert_eq!(on.children(Carried { school: 2.0, raised: 0.0 }), on.children(as_raised(2.0, 6.0)));
     }

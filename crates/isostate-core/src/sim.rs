@@ -488,10 +488,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         people::growth(st, C, P, year, events);
         people::migration(st, C, P, year);
         tech::discovery(st, C, P, &mut rng.tech, year, events);
-        // people (docs/rules/people.md): its own founding rule runs below, once the year's roads are known
-        if !P.people.enabled {
-            founded = people::found_towns(st, C, P, &mut rng.people, year, events);
-        }
+        // people (docs/rules/people.md): the founding rule runs below, once the year's roads are known
     } else {
         st.y_ratio = st.y_acc.iter().map(|v| v / 12.0).collect();
         st.y_acc.iter_mut().for_each(|v| *v = 0.0);
@@ -512,13 +509,13 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // canals (docs/rules/canals.md): what the year's goods put on the water, on the
     // paths they took (before the paths are worked out again)
     crate::canals::year_traffic(st, C, P, year, warm);
-    if !warm && P.people.enabled {
+    if !warm {
         founded = crate::peopling::found_towns(st, C, P, year, events);
         // people: what each cell paid to reach its market, before the paths are worked out again
         st.pp_dcatch_was = st.dcatch.clone();
     }
-    // towns: a new town's year is its donor's. Here, after whichever rule founds
-    // towns has run and while the market areas are still last year's
+    // towns: a new town's year is its donor's. Here, after the founding rule has
+    // run and while the market areas are still last year's
     towns::new_town_year(st, P, &founded, &mut pbar, &mut wbar);
     crate::machines::new_towns(st, P, &founded);
     // by month: a new town's last twelve months are that year, as just set
@@ -527,13 +524,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // haulage (docs/rules/haulage.md): the year the cost graph is made at the close of
     crate::haulage::year(st, year);
     land::update_transport(st, C, P);
-    if P.people.enabled {
-        // people: households go with their cells every year, not only at a founding
-        if !warm {
-            crate::peopling::move_with_cells(st, C, P);
-        }
-    } else if !founded.is_empty() {
-        people::resettle_new_towns(st, C, P);
+    // people: households go with their cells every year, not only at a founding
+    if !warm {
+        crate::peopling::move_with_cells(st, C, P);
     }
     after_transport(st, C, P);
     // city (docs/rules/city.md): after 1900, works are more productive in larger towns

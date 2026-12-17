@@ -110,12 +110,8 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if care && !crate::care::sought(P) {
             continue;
         }
-        // and medicine's three ideas (docs/rules/medicine.md): in the content only
-        // while the people are played, sought only while they are read
+        // (medicine's three ideas, docs/rules/medicine.md, are sought as any other)
         let cure = crate::ages::is_cure(C, t);
-        if cure && !crate::ages::by_ideas(P) {
-            continue;
-        }
         // and the canal, an idea under step 4's first stage (docs/rules/causes.md):
         // sought only while canals may be dug, with draws of its own
         let canal = crate::canals::is_idea(C, t);

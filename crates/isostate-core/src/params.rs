@@ -130,9 +130,6 @@ pub struct Params {
     pub F_max: usize,
     pub warmup_years: i64,
     // people
-    pub growth_slope: f64,
-    pub growth_base: f64,
-    pub growth_cap: f64,
     pub migration_rate: f64,
     pub migration_dist: f64,
     // transport
@@ -210,11 +207,6 @@ pub struct Params {
     pub rail_max_projects: usize,
     pub rail_know: f64,
     pub spur_min_flow: f64,
-    // towns
-    pub found_activity: f64,
-    pub found_distance: f64,
-    pub urban_density0: f64,
-    pub urban_density_growth: f64,
     // detectors
     pub crossing_lo: f64,
     pub crossing_hi: f64,
@@ -826,9 +818,6 @@ pub fn default_params() -> Params {
         F_max: 0,
         warmup_years: 10,
         // people
-        growth_slope: 0.03,
-        growth_base: -0.004,
-        growth_cap: 0.011,
         migration_rate: 0.05,
         migration_dist: 60.0,
         // transport
@@ -909,11 +898,6 @@ pub fn default_params() -> Params {
         rail_max_projects: 6,
         rail_know: 0.25,
         spur_min_flow: 20000.0,
-        // towns
-        found_activity: 600.0,
-        found_distance: 10.0,
-        urban_density0: 500.0,
-        urban_density_growth: 14.0,
         // detectors
         crossing_lo: 0.45,
         crossing_hi: 0.55,
@@ -1139,11 +1123,25 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// switches of the works never on went too: `works.order_queue` (scarce parts
 /// for first plants given to the site nearest done) and
 /// `works.build_extension` (a funded, half-delivered plant given a second six
-/// years before it was given up). A name with a dot is a setting inside a
-/// rule's table.
+/// years before it was given up). Also on 17 December 2026 the switches of the
+/// people, the towns, the carting, the ground and the first city that were on
+/// in every game went, each now the way it was played, with the older ways
+/// they turned to: the port's growth of people and its founding and
+/// resettling of towns (`people.enabled`, with `growth_slope`, `growth_base`,
+/// `growth_cap`, `found_activity` and `found_distance`), the port's yearly
+/// re-pick of town ground (`towns.enabled`, with `urban_density0` and
+/// `urban_density_growth`), carters paid who did not exist (`carting.enabled`)
+/// and the port's costs on the water (`carting.sourced`); and the lesser
+/// switches `people.shelves_go`, `people.far_cost`, `people.school_cut`,
+/// `people.medicine`, `towns.donor_wage`, `towns.rent_floor`, `ground.room`,
+/// `ground.reach`, `ground.fill`, `ground.belt` (a sweep's limit, never set in
+/// a game), `city.follow_jobs`, `city.gather`, `city.dear_room` and
+/// `hands.short_rise` (a bound at which it read nothing). A name with a dot
+/// is a setting inside a rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
+    "people.enabled", "people.shelves_go", "people.far_cost", "people.school_cut", "people.medicine", "growth_slope", "growth_base", "growth_cap", "found_activity", "found_distance", "towns.enabled", "towns.donor_wage", "towns.rent_floor", "urban_density0", "urban_density_growth", "carting.enabled", "carting.sourced", "ground.room", "ground.reach", "ground.fill", "ground.belt", "city.follow_jobs", "city.gather", "city.dear_room", "hands.short_rise",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

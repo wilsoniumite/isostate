@@ -144,14 +144,14 @@ pub fn kept(keeping: bool, level: u8) -> bool {
 /// carting's work (nought before the find), which the viewer's Traffic view
 /// reads to tell road freight by lorry from road freight by cart.
 pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
-    if P.tasks.enabled && P.tasks.lorry && P.carting.enabled {
+    if P.tasks.enabled && P.tasks.lorry {
         reg.add("lorry_share", "Hauling done by lorry, of the carting's", "transport", "share", n_months);
     }
 }
 
 /// The month's figure (`observer::record_month`).
 pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: usize) {
-    if !(P.tasks.enabled && P.tasks.lorry && P.carting.enabled) {
+    if !(P.tasks.enabled && P.tasks.lorry) {
         return;
     }
     let tk = &st.tasks;

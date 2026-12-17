@@ -3,24 +3,11 @@
 //! district changes market, its merchants' stock, their cash above nothing and
 //! their measure of sales go with it to whichever town takes it, as its people
 //! do. These tests hold the rule, hold that nothing is made or lost by it, to the
-//! unit of goods and the penny, and hold the January it was made for. Each fails
-//! with the rule taken out. With the switch off, tests/golden.rs and the game's
-//! sweep against main hold that nothing changed.
+//! unit of goods and the penny. Each fails with the rule taken out.
 #![allow(non_snake_case)]
 
 use isostate_core::mat::Mat;
 use isostate_core::*;
-
-#[test]
-fn on_in_the_game_and_unwritten_when_off() {
-    // (until 3 December 2026 the port's rules had it off)
-    assert!(test_params().people.shelves_go);
-    // with the people's rule off, params.json does not mention it
-    let mut off = test_params();
-    off.people = Default::default();
-    let j = serde_json::to_string(&off).unwrap();
-    assert!(!j.contains("shelves_go"), "the parameters name the switch");
-}
 
 /// An island of the game's in 1760 on island 3, its market areas as they stand
 /// in both `prev_catch` and `catch`, so that a test can redraw them by hand.
@@ -140,11 +127,7 @@ fn sum_col(m: &Mat, g: usize) -> f64 {
 fn the_shelves_go_with_a_district_to_an_old_town_and_nothing_is_lost() {
     let (before, C, P, a, b) = a_redraw();
     let mut on = before.clone();
-    let mut off = before.clone();
-    let mut P_off = P.clone();
-    P_off.people.shelves_go = false;
     peopling::move_with_cells(&mut on, &C, &P);
-    peopling::move_with_cells(&mut off, &C, &P_off);
 
     // the share of a's people that went to b
     let went = 1.0 - on.pop[a] / before.pop[a];
@@ -176,7 +159,7 @@ fn the_shelves_go_with_a_district_to_an_old_town_and_nothing_is_lost() {
     }
 
     // money is the same to the penny, and the merchants' and the households' sums each
-    for st in [&on, &off] {
+    for st in [&on] {
         let (m0, m1) = (econ::money_total(&before), econ::money_total(st));
         assert!((m1 - m0).abs() < 0.01 && (m1 - m0).abs() <= 1e-12 * m0, "money {m0} before the redraw, {m1} after");
         let s = |v: &[f64]| v.iter().sum::<f64>();
@@ -184,22 +167,14 @@ fn the_shelves_go_with_a_district_to_an_old_town_and_nothing_is_lost() {
         assert!((s(&st.hh_cash) - s(&before.hh_cash)).abs() < 0.01);
     }
 
-    // without the rule the old town keeps its shelves: this is what the rule changes
-    for g in 0..C.G {
-        assert_eq!(off.inv[(a, g)], before.inv[(a, g)]);
-        assert_eq!(off.inv[(b, g)], before.inv[(b, g)]);
-        assert_eq!(off.outflow[(b, g)], before.outflow[(b, g)]);
-    }
-    assert_eq!(off.merch_cash[b], before.merch_cash[b]);
-    // and with it the taker's grain, in months of its new people's need, is near what the giver's was
+    // with it the taker's grain, in months of its new people's need, is near what the giver's was
     let grain = C.gi("grain");
     let need = |st: &State, t: usize| st.inv[(t, grain)] / st.pop[t];
     println!(
-        "grain a head: giver {:.3} before; taker {:.3} before, {:.3} after with the rule, {:.3} without",
+        "grain a head: giver {:.3} before; taker {:.3} before, {:.3} after",
         need(&before, a),
         need(&before, b),
-        need(&on, b),
-        need(&off, b)
+        need(&on, b)
     );
 }
 
@@ -301,84 +276,3 @@ fn a_district_that_goes_and_comes_back() {
     );
 }
 
-/// The January the rule was made for. On island 4 under the game's rules
-/// Penfell takes a district at the end of 1769 and has 1.9 times its people in
-/// January 1770, with the grain its old people needed: without the rule its
-/// households get 0.78 of their food in February (`examples/spring_hunger.rs`;
-/// the case was island 14's Wyrside in the same winter, docs/probes/tr-rent.md,
-/// section 4, until towns stopped hiring hands they do not have,
-/// docs/rules/hands.md). With it, no town that took a district goes short in the
-/// first three months after. The run is played twice, the second time without
-/// the rule, to show that the case is still there to mend. (Money issued on its
-/// true total, docs/rules/money.md, gives the island another history, in which
-/// Penfell's winter does not come, so both runs are played with that rule off,
-/// and for the same reason with the works' two mends off, docs/rules/works.md,
-/// parts G and H, with longrun off, docs/rules/longrun.md, and with the
-/// production tree off, docs/rules/tree.md, under which no town goes short
-/// after taking a district on this island even without the rule, and with
-/// owners off, docs/rules/owners.md, under which none does either. Penfell is
-/// the old island's, and since the game's rules took the new land,
-/// docs/rules/land.md, "The switch", island 4 is another island, so both runs
-/// are played with the land off.) Since 3 December 2026, when every sum came to
-/// be added in one plain order (docs/rules/README.md), island 4's winter of
-/// 1770 no longer comes under these switches; the case is island 16's
-/// Etherbank, which takes a district at the end of 1753 and gets 0.57 of its
-/// food in the first months of 1754 without the rule (found by playing islands
-/// 1 to 24 to 1790 both ways: 16 and 13, in 1789, are the two that go short).
-#[test]
-#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
-fn no_hungry_january_after_a_town_takes_a_district() {
-    let run = |shelves: bool| {
-        // the people's rule with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-        let mut P = isostate_core::params::every_rule_off(&test_params());
-        P.people = isostate_core::peopling::PeopleParams::game();
-        P.seed = 16;
-        P.n_families = 6;
-        P.end_year = Some(1755);
-        P.money.true_total = false;
-        P.works.spread_first = false;
-        P.works.keep_order = false;
-        P.longrun.enabled = false;
-        P.tree = Default::default();
-        P.owners.enabled = false;
-        isostate_core::params::test_old_island(&mut P);
-        P.people.shelves_go = shelves;
-        let mut s = sim::start(&P, test_content());
-        let T = s.st.T_max;
-        // (year, town, the worst of January to March) for every town that went short after taking a district
-        let mut short = Vec::new();
-        let mut took = vec![false; T];
-        while s.year <= s.end_year {
-            let year = s.year;
-            let mut worst = vec![9.0f64; T];
-            for month in 0..12 {
-                sim::run_month(&mut s, month).expect("money is conserved");
-                if month < 3 {
-                    for t in 0..T {
-                        if s.st.town_active[t] {
-                            worst[t] = worst[t].min(s.st.food_ratio[t]);
-                        }
-                    }
-                }
-            }
-            for t in 0..T {
-                if took[t] && worst[t] < 0.82 {
-                    short.push((year, s.st.town_name[t].clone(), worst[t]));
-                }
-            }
-            let dec = s.st.pop.clone();
-            let stood: Vec<bool> = (0..T).map(|t| s.st.town_active[t] && s.st.town_founded[t] < year).collect();
-            sim::end_year(&mut s);
-            // a town that stood before and has half as many people again took a district
-            took = (0..T).map(|t| stood[t] && dec[t] > 0.0 && s.st.pop[t] >= 1.5 * dec[t]).collect();
-        }
-        short
-    };
-    let (with, without) = std::thread::scope(|sc| {
-        let h = sc.spawn(|| run(false));
-        (run(true), h.join().unwrap())
-    });
-    assert!(!without.is_empty(), "the case is gone: no town went short after taking a district on island 16 without the rule");
-    println!("without the rule: {without:?}");
-    assert!(with.is_empty(), "short after taking a district, with the rule: {with:?}");
-}

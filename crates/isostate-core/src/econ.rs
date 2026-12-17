@@ -1266,9 +1266,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // every line's got, at its trade's fill
     ledger.fill(fill, fill_plant);
     // Keep the final requests for the families, district moves, mines and woods.
-    if families::active(st) || P.people.enabled || P.mines.glut {
-        st.requests = ledger.asked.clone();
-    }
+    st.requests = ledger.asked.clone();
     let fill = &ledger.fill;
     // tasks: where the land's machines' run goods were short, the machines stood
     // idle for that part of their work, and the crop is the smaller for it

@@ -159,7 +159,6 @@ fn extreme(true_total: bool) -> Params {
     P.machines.quality_b = 2.0;
     P.machines.quality_cap = 50.0;
     P.machines.quality_Q0 = 0.0;
-    P.people.shelves_go = false;
     P.prices.no_spoil_markup = false;
     P.harvest.rent_as_paid = false;
     P.works.spread_first = false;

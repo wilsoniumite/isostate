@@ -2,15 +2,14 @@
 //! a population that answers to how people live, towns founded all century, and
 //! households that go with their cells when a market's area changes.
 //!
-//! The model's first rules for people are in `people.rs` and stay as they
-//! are. With the switch off nothing here runs. With it on:
+//! `people.rs` calls them:
 //!
 //! - each town's people are kept by single years of age (`ages.rs`), and
 //!   `growth` sends those a dearth drives abroad and brings the settlers;
 //! - `limit_arrivals` keeps a town from taking in more migrants than it can house;
-//! - `found_towns` replaces the port's founding rule, and is called once the year's
-//!   roads are known, so that the new town's area can be counted exactly;
-//! - `move_with_cells` replaces `people::resettle_new_towns`, every year, and what
+//! - `found_towns` founds towns, and is called once the year's roads are known,
+//!   so that the new town's area can be counted exactly;
+//! - `move_with_cells` moves households with their cells every year, and what
 //!   the district was used to (its wage, the prices of its produce) goes with it.
 
 use isostate_globe::m;
@@ -31,9 +30,6 @@ use crate::world::site_context;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PeopleParams {
-    /// The game's population rule, founding rule and resettling are in force.
-    pub enabled: bool,
-
     // ---- births and deaths (docs/rules/births.md, docs/rules/ages.md)
     /// A bare living: the baskets a head at which food lowers no hazard, where
     /// the births that replace a people (`R0`) are read, and the living the
@@ -79,38 +75,14 @@ pub struct PeopleParams {
     /// Years a town that gave people to a founding is left alone.
     pub donor_rest: i64,
 
-    // ---- the shelves (docs/rules/shelves.md)
-    /// When a district changes market, its merchants' stock, their cash above
-    /// nothing and their measure of sales go with it to whichever town takes it,
-    /// as its people do. Off, they go only to a town founded that year.
-    pub shelves_go: bool,
-
-    // ---- the far cost (docs/rules/far-cost.md)
-    /// Once a year, how much dearer the household's basket is on each land
-    /// square than in its town (`far::year`), every good the square does not
-    /// yield carted out to it, which the land's bid reads. Off asks the
-    /// island: does living far cost? May be thrown in a running island.
-    pub far_cost: bool,
-    /// Births fall as the women's own schooling rises (docs/rules/births.md).
-    /// Off asks: does schooling cut births? The women of every schooling then
-    /// have children as at a bare living, lifted by income and free land.
-    pub school_cut: bool,
-    /// Medicine is three ideas of the tree, and each town's deaths read what
-    /// it knows of them (docs/rules/medicine.md). Off asks: does medicine
-    /// lower deaths? The ideas are not sought and nothing is known. May be
-    /// thrown in a running island.
-    pub medicine: bool,
 }
 
-impl crate::params::Rule for PeopleParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for PeopleParams {}
 
 impl Default for PeopleParams {
-    /// Off: what the port runs with.
+    /// The game's.
     fn default() -> PeopleParams {
         PeopleParams {
-            enabled: false,
             y_still: 1.3,
             town_deaths: 0.012,
             town_size: 10_000.0,
@@ -127,10 +99,6 @@ impl Default for PeopleParams {
             found_spacing: 8.0,
             donor_max: 0.2,
             donor_rest: 8,
-            shelves_go: false,
-            far_cost: false,
-            school_cut: true,
-            medicine: true,
         }
     }
 }
@@ -138,7 +106,7 @@ impl Default for PeopleParams {
 impl PeopleParams {
     /// The game's people.
     pub fn game() -> PeopleParams {
-        PeopleParams { enabled: true, shelves_go: true, far_cost: true, ..PeopleParams::default() }
+        PeopleParams::default()
     }
 }
 
@@ -756,22 +724,19 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                     st.carters[i] -= carters[i] * frac;
                     st.carters[j] += carters[i] * frac;
                 }
-                if st.town_new[j] || P.people.shelves_go {
-                    // a new market starts with its share of the old one's trade; under
-                    // `shelves_go` an old market that takes a district takes its share
-                    // too, so that it opens January with bread for its new people and
-                    // orders for them after (docs/rules/shelves.md)
-                    let cash = merch[i].max(0.0) * frac;
-                    st.merch_cash[i] -= cash;
-                    st.merch_cash[j] += cash;
-                    for g in 0..inv.cols {
-                        let stock = inv[(i, g)] * frac;
-                        st.inv[(i, g)] -= stock;
-                        st.inv[(j, g)] += stock;
-                        let sales = outflow[(i, g)] * frac;
-                        st.outflow[(i, g)] -= sales;
-                        st.outflow[(j, g)] += sales;
-                    }
+                // a new market starts with its share of the old one's trade; an old market
+                // that takes a district takes its share too, so that it opens January with
+                // bread for its new people and orders for them after (docs/rules/shelves.md)
+                let cash = merch[i].max(0.0) * frac;
+                st.merch_cash[i] -= cash;
+                st.merch_cash[j] += cash;
+                for g in 0..inv.cols {
+                    let stock = inv[(i, g)] * frac;
+                    st.inv[(i, g)] -= stock;
+                    st.inv[(j, g)] += stock;
+                    let sales = outflow[(i, g)] * frac;
+                    st.outflow[(i, g)] -= sales;
+                    st.outflow[(j, g)] += sales;
                 }
             }
         }

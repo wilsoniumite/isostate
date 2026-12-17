@@ -12,7 +12,7 @@ use crate::mat::Mat;
 use crate::params::Params;
 use crate::state::State;
 use crate::transport as tr;
-use crate::util::{argsort, bool_f, pairwise_sum};
+use crate::util::bool_f;
 
 pub const USE_SEA: u8 = 0;
 pub const USE_WILD: u8 = 1;
@@ -275,67 +275,6 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     bids
 }
 
-/// Towns grow outward from their centre along the cheapest ground.
-pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[f64]) {
-    let (N, T) = (st.N, st.T_max);
-    let mut urban = vec![false; N];
-    let mut res = vec![0.0; N];
-    st.urban_rent = vec![0.0; T];
-    st.cell_urban_rent = vec![0.0; N];
-    let density = P.urban_density0 + P.urban_density_growth * (year - C.start_year) as f64;
-    let blocked: Vec<bool> = st
-        .land_use
-        .iter()
-        .map(|&u| u == st.uses.industry || u == USE_SEA || mine_use(C, u))
-        .enumerate()
-        // mines: nor over a pit head at work, which no longer shows as the cell's main use
-        .map(|(c, b)| b || crate::mines::blocks_town(st, P, c))
-        .collect();
-    for i in 0..T {
-        if !st.town_active[i] {
-            continue;
-        }
-        // (who works, docs/rules/who-works.md: the town's people in work)
-        let share = 0.04 + 0.8 * st.ind_labor[i] / crate::who_works::hands(st, P, i).max(1.0);
-        let U = st.pop[i] * share.clamp(0.06, 0.95);
-        let n = 1usize.max((U / density).ceil() as usize);
-        let node = st.town_node[i];
-        let cells: Vec<usize> =
-            (0..N).filter(|&c| st.catch[c] == i as i64 && (!blocked[c] || c == node)).collect();
-        let score: Vec<f64> = cells
-            .iter()
-            .map(|&c| {
-                if c == node {
-                    1e9
-                } else {
-                    -st.dist[(i, c)] + 0.8 * st.world.jitter[c] + 0.4 * bool_f(st.world.coast[c] || st.world.river[c])
-                }
-            })
-            .collect();
-        let k = n.min(cells.len());
-        let neg: Vec<f64> = score.iter().map(|&s| -s).collect();
-        let top: Vec<usize> = argsort(&neg)[..k].iter().map(|&j| cells[j]).collect();
-        let dtop: Vec<f64> = top.iter().map(|&c| st.dist[(i, c)]).collect();
-        let dmax = dtop.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        let wgt: Vec<f64> = dtop.iter().map(|&d| m::exp(-d / (dmax + 1.0).max(1.0) * 2.0)).collect();
-        let wsum = pairwise_sum(&wgt);
-        let fringe = dmax + 1.0;
-        let mut cell_rent = vec![0.0; k];
-        for (j, &c) in top.iter().enumerate() {
-            let r = U * wgt[j] / wsum;
-            urban[c] = true;
-            res[c] = r;
-            cell_rent[j] = r * P.urban_rent_rate * wbar[i] * (1.0 - dtop[j] / fringe).max(0.0);
-            st.cell_urban_rent[c] = cell_rent[j];
-        }
-        st.urban_rent[i] = pairwise_sum(&cell_rent);
-        st.urban_pop[i] = U;
-    }
-    st.urban = urban;
-    st.urban_res = res;
-    st.urban_density = density;
-}
-
 /// Each cell's land is shared between sectors in proportion to bid^(1/theta).
 ///
 /// Shares move part of the way toward that target every year, so land use
@@ -354,12 +293,8 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         None => wild_bid,
     };
 
-    if P.towns.enabled {
-        // towns: a town keeps its ground and grows from it, in place of the yearly re-pick
-        crate::towns::update_urban(st, C, P, year, wbar, &bids, initial);
-    } else {
-        update_urban(st, C, P, year, wbar);
-    }
+    // towns: a town keeps its ground and grows from it
+    crate::towns::update_urban(st, C, P, year, wbar, &bids, initial);
 
     for t in st.derelict_timer.iter_mut() {
         *t = (*t - 1).max(0);

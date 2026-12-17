@@ -511,17 +511,12 @@ fn move_students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
     }
     crate::ages::students(st, P, moves);
     let cash_pc: Vec<f64> = (0..st.T_max).map(|t| st.hh_cash[t].max(0.0) / st.pop[t].max(1.0)).collect();
-    let played = crate::ages::played(P);
     for &(i, j, n) in moves {
         let money = n * cash_pc[i];
-        if !played {
-            st.pop[i] -= n;
-            st.pop[j] += n;
-        }
         st.hh_cash[i] -= money;
         st.hh_cash[j] += money;
     }
-    // the game's people: the students moved on the rows; the people written from them
+    // the students moved on the rows; the people written from them
     crate::ages::write_pop(st, P);
 }
 

@@ -406,7 +406,7 @@ pub struct State {
     /// What the observer keeps for the chained price index and the budget shares.
     pub engel: crate::engel::EngelState,
 
-    // ---------------- the far cost (empty while `people.far_cost` is off)
+    // ---------------- the far cost (empty until the first year's turn)
     /// The households' budget shares by need, and `c` on every land square: a
     /// reading nothing reads (docs/rules/far-cost.md).
     pub far: crate::far::FarState,
@@ -505,7 +505,7 @@ pub struct State {
     /// the name given by hand to the town ordered in `pp_found_next`, if any
     /// (`edits::Edit::NameOrderedTown`): it is founded under it
     pub pp_found_name: Option<String>,
-    // ---------------- towns: kept town ground (all empty while `towns.enabled` is off)
+    // ---------------- towns: kept town ground (empty until the first year's ground is laid)
     /// The year each cell joined its town (0: not town ground).
     pub town_built: Vec<i64>,
     /// The people each town cell has room for this year, works on it allowed for.
@@ -631,7 +631,7 @@ pub struct State {
     /// productivity factor for the year.
     pub city: crate::city::CityState,
 
-    // ---------------- ages (docs/rules/ages.md; empty while `people.enabled` is off)
+    // ---------------- ages (docs/rules/ages.md)
     /// Each town's people by single years of age and their schooling: a town's
     /// people are the sum of its row.
     pub ages: crate::ages::AgesState,
@@ -646,7 +646,7 @@ pub struct State {
     /// and each year's sums. The observer's alone.
     pub tf: crate::traffic::TrafficState,
 
-    // ---------------- who works (docs/rules/who-works.md; empty while `people.enabled` is off)
+    // ---------------- who works (docs/rules/who-works.md)
     /// Each town's share of its people in work this year, and each year's count by age.
     pub who_works: crate::who_works::WhoState,
 

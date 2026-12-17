@@ -17,8 +17,8 @@ use crate::world::World;
 
 pub const LAYERS: [&str; 9] = ["use", "inten", "rent", "trans", "catch", "dist", "mix_a", "mix_b", "mix_s"];
 
-/// towns: three more layers, kept only by a run with `towns.enabled` (a port
-/// run's file has none of them). One byte per cell and year, as the nine above:
+/// towns: three more layers, kept by every run since the towns keep their
+/// ground (an older file may have none of them). One byte per cell and year, as the nine above:
 ///
 /// - `built`: the year the cell joined its town less `BUILT_YEAR0`, in steps
 ///   of `TownBytes::built_step` years, held to 1 to 255; 0 where the cell is
@@ -32,7 +32,7 @@ pub const LAYERS: [&str; 9] = ["use", "inten", "rent", "trans", "catch", "dist",
 pub const TOWN_LAYERS: [&str; 3] = ["built", "res", "works"];
 /// ground (docs/rules/ground.md): four more layers, kept only by a record past
 /// 1900 (the second layout of `TownBytes`) whose run counts room by what is
-/// built (`ground.room`), so that the picture can build each lot of a town by
+/// built, so that the picture can build each lot of a town by
 /// what the simulation says of its square. One byte a cell and year:
 ///
 /// - `dens`: how densely the square is built (`GroundState::dens`), 1 plus
@@ -44,7 +44,7 @@ pub const TOWN_LAYERS: [&str; 3] = ["built", "res", "works"];
 ///   buildings stand on, counted by room against a square built whole at the
 ///   ceiling (`ground::built_share`), in 250ths, at least 1; 0 where the cell
 ///   is not town ground. A square a town filled whole when it took it
-///   (`ground.fill`) stands on all of it but its park; any other on as much
+///   stands on all of it but its park; any other on as much
 ///   as its age has filled in (a fifth the year it joins, most of it after
 ///   thirty years). The works' share is apart, in `works`;
 /// - `park`: the share of the square kept open as a park, in 250ths (0: none).
@@ -314,7 +314,7 @@ pub struct Record {
     /// and the country's, `[year]`. Empty unless the mechanism is on.
     pub town_harvest: Vec<f32>,
     pub harvest: Vec<f32>,
-    /// towns: the `TOWN_LAYERS`, laid out as `layers` is (empty unless `towns.enabled`).
+    /// towns: the `TOWN_LAYERS`, laid out as `layers` is (empty while no town ground is kept).
     pub town_layers: Vec<Vec<u8>>,
     /// mines: every working there is or has been, year by year. Empty unless the
     /// mechanism is on.
@@ -379,7 +379,7 @@ pub struct Record {
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
 /// towns keep their ground and count their room by what is built.
 pub fn ground_kept(P: &Params, tb: TownBytes) -> bool {
-    tb.second() && P.towns.enabled && P.ground.enabled && P.ground.room
+    tb.second() && P.ground.enabled
 }
 
 impl Record {
@@ -400,7 +400,7 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         n_years,
         N,
         T,
-        town_layers: if P.towns.enabled { (0..TOWN_LAYERS.len()).map(|_| vec![0u8; n_years * N]).collect() } else { Vec::new() },
+        town_layers: (0..TOWN_LAYERS.len()).map(|_| vec![0u8; n_years * N]).collect(),
         layers: (0..LAYERS.len()).map(|_| vec![0u8; n_years * N]).collect(),
         town_active: vec![0; n_years * T],
         town_pop: vec![0.0; n_years * T],
@@ -428,9 +428,9 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         rail_log: Vec::new(),
         rail_first: if P.ways.rail_course && crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         hands: vec![0u8; n_years * N],
-        town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
-        town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
-        town_y_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
+        town_births: vec![0.0; n_years * T],
+        town_rent: vec![f32::NAN; n_years * T],
+        town_y_raised: vec![f32::NAN; n_years * T],
         use_rungs: vec![0; n_years * T * kept_uses(C, P)],
         use_quality: vec![f32::NAN; n_years * T * kept_uses(C, P)],
     }
@@ -1137,7 +1137,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     // canals (docs/rules/canals.md): the network as links from cell to cell, each with
     // the year its canal was begun and the moment it opened (null if still digging)
     if P.canals.enabled {
-        // what the graph used: history's under carting.sourced (docs/rules/modes.md)
+        // what the graph used: history's (docs/rules/modes.md)
         let carry = crate::carting::carry(P);
         header["canals"] = json!({
             "cost": carry.canal,

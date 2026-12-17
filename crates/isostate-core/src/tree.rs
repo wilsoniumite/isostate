@@ -438,10 +438,9 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
 }
 
 /// As [`lay`], with the ideas of medicine (an entry with a `medicine` line,
-/// docs/rules/medicine.md) laid too where `cures` says so: while the people
-/// are kept by age (`people.enabled`). Without them the content is the content
-/// without the ideas of medicine, so that with the game's people off nothing a
-/// run makes reads them.
+/// docs/rules/medicine.md) laid too where `cures` says so (the game always
+/// lays them). Without them the content is the content without the ideas of
+/// medicine.
 pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<Content, String> {
     lay_world(base, over, stage, cures, &[], None)
 }
@@ -885,8 +884,8 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
         }
         return files(P, C);
     }
-    // the ideas of medicine only while the people are played (docs/rules/medicine.md)
-    let cures = crate::ages::played(P);
+    // the ideas of medicine (docs/rules/medicine.md)
+    let cures = true;
     let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
     // Ship the same tables in the viewer, command-line game and replay.
     // A named world supplies its own tables, as do earlier stages in the compiler.

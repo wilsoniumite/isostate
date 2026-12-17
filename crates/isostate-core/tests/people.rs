@@ -2,7 +2,6 @@
 //! shape its page says, money is conserved and runs are deterministic with the
 //! rules on, no town is founded on a district too small to keep a market, and a
 //! town whose market area is a handful of cells all the same does not run away.
-//! With the rules off, tests/golden.rs covers that nothing changed.
 #![allow(non_snake_case)]
 
 use isostate_core::peopling::{self, PeopleParams};
@@ -13,12 +12,12 @@ use isostate_core::*;
 /// port's island (`y_still` 1.5; the game's is 1.3, set where its own island
 /// stands in 1750, docs/rules/people.md, "The numbers"). The histories below
 /// (Kelrigg, the hemmed-in sites) are the port's island's under it, so they
-/// are kept on it, and on the shelves as they were when the histories were
-/// written (docs/rules/shelves.md has its own tests, in tests/shelves.rs).
-/// Since 4 December 2026 the people are kept by age under it (S6).
+/// are kept on it (until 17 December 2026 also on the shelves as they were
+/// when the histories were written, docs/rules/shelves.md). Since 4 December
+/// 2026 the people are kept by age under it (S6).
 fn params(end_year: i64) -> Params {
     let mut P = test_params();
-    P.people = PeopleParams { y_still: 1.5, shelves_go: false, ..PeopleParams::game() };
+    P.people = PeopleParams { y_still: 1.5, ..PeopleParams::game() };
     P.end_year = Some(end_year);
     P
 }
@@ -31,13 +30,6 @@ fn bits(v: &[f64]) -> Vec<u64> {
 fn apart(st: &State, a: usize, b: usize) -> f64 {
     let W = st.world.W;
     ((a / W) as f64 - (b / W) as f64).hypot((a % W) as f64 - (b % W) as f64)
-}
-
-#[test]
-fn on_in_the_game() {
-    // (until 3 December 2026 the port's rules had it off)
-    assert!(test_params().people.enabled && !PeopleParams::default().enabled);
-    assert_eq!(PeopleParams::game(), PeopleParams { enabled: true, shelves_go: true, far_cost: true, ..PeopleParams::default() });
 }
 
 #[test]

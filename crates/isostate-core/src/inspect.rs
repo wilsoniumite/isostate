@@ -788,9 +788,7 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
     g.row("people", whole(towns.iter().map(|&t| st.pop[t]).sum()));
     g.row("people in towns", whole(towns.iter().map(|&t| st.urban_pop[t]).sum()));
     g.row("market towns", whole(towns.len() as f64));
-    if P.people.enabled {
-        g.row("gone overseas", whole(st.pp_emigrants));
-    }
+    g.row("gone overseas", whole(st.pp_emigrants));
     groups.push(g);
 
     if P.engel.preview_meals {
