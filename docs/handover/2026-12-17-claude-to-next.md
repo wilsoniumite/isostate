@@ -31,7 +31,7 @@ All of 17 December 2026.
 
 ## 4. Doubts
 
-- **The settled start empties because its people are rich too early.** On planet 7 it goes from 286,000 people in 1860 to 73,000 in 2050. I traced it: one hand on the land feeds ten people in 1750 (four or five in England), so incomes open at ten times a bare living and stand at 60 times by 1860. Schooling follows income, births follow schooling, and children a woman pass under 2.2 by 1859. Mend the farm's labour with the goods ([goods](../designs/goods.md)). Leave births alone.
+- **The settled start empties because its people are rich too early.** On planet 7 it goes from 286,000 people in 1860 to 73,000 in 2050. Schooling follows income, births follow schooling, and children a woman are down to 2.2 by 1865. Incomes open at ten times a bare living because one hand on the land feeds ten people in 1750 (four or five in England). Then they climb to 143 times by 1900, as machines fall to a twenty-fourth of their price. The first part is traced, the second only seen ([goods](../designs/goods.md)). Mend them with the goods, and leave births alone.
 - **The colony tells the opposite story** on the same planet: 2.4 million people in 1950 and still growing, with a real wage in 1900 at a third of 1750's.
 - **33 of the 86 rules are made up,** by [RULES.md](../RULES.md)'s marks, and about 375 numbers were picked by hand. Expect the game to get stranger before it gets truer, each time a cap comes out. That is the plan, not a fault.
 - **The works design is the largest bet.** W1 moves nothing and is safe. If W2's counted shops do not agree with shops played one by one, stop and think before W3.
