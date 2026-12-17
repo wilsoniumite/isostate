@@ -116,7 +116,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 |---|---|---|---|
 | Roads worn by traffic, sim.rs:435-452 | traffic makes roads | made up | `road_thresholds` 1500/9000/40000; a road falls a level after 6 years under 0.2 of its threshold; nobody pays |
 | Roads kept: `lorry`, lorry.rs:85-124 | hard roads are maintained | made up | from 1901 a made road or turnpike is kept; the lorry's saving had in full on a made road, a quarter on a track (`SURFACE`) |
-| Station and road wear: `haulage`, haulage.rs:66 | goods are transshipped | true cause, made-up start | from 1901 |
+| Station and road wear: `haulage`, haulage.rs:66 | goods are transshipped | half | it starts in 1901 |
 | Trunk roads and bypasses: `highways`, highways.rs:92-115 | the state betters roads that pay | half | from 1909; towns of ≥ 4% of the townsfolk, at most 10; 1% of pay; `HURDLE` 0.05; `TRUNK_MULT` 0.2; `SURFACE` 360 a km; `FRONTAGE` 0.15; `LAND_TAKEN` 0.02 |
 | Courses: `courses`, courses.rs | where the carts wore | true | prices trunk roads for `highways` (highways.rs:318-343) |
 | Crossings: `crossings`, crossings.rs | crossing water costs; parishes bridge it | half | ford 0.03 a metre, `ford_width` 25, ferry 1.5, `bridge_stone` 8, `wages` 2, 12 months, rate 2% of landlords, `hurdle` 0.05; `WIDTH_PER_ROOT_FLOW` 4.4; menders ≤ 0.1 of hands; longest span by year (1792, 1877) |

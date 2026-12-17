@@ -1,10 +1,10 @@
 # Start here
 
-For whoever manages or builds Isolated State next: Claude, Codex or a person. Read this, then [the road](ROADMAP.md), then [the backlog](BACKLOG.md), then the newest page in [handover](handover/). That is all you need before the first piece. Designs and rules are read when a piece needs them.
+For whoever manages or builds Isolated State next: Claude, Codex or a person. Read this, then [the road](ROADMAP.md), then [the backlog](BACKLOG.md), then the newest page in [handover](handover/) and [the lessons](handover/lessons.md) beside it. That is all you need before the first piece. Designs and rules are read when a piece needs them.
 
 ## The game in four lines
 
-An economy on a region of a small planet, from 1750 to 2050, shown as a toy diorama. Nothing on the map is placed by hand. The player watches, asks why a thing is there, and may change things. It is Stella's game (she/her); Lexi contributes the look, the living things and more on branches of her own ([CONTRIBUTING.md](../CONTRIBUTING.md)).
+An economy on a region of a small planet, from 1750 to 2050, shown as a toy diorama. Nothing on the map is placed by hand. A game begins **settled**, with six towns and 135,000 people, or at **landfall**, with one harbour town of 5,000; the pages also call the second one the colony or the landing. The player watches, asks why a thing is there, and may change things. It is Stella's game (she/her); Lexi contributes the look, the living things and more on branches of her own ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ## The code
 
@@ -24,7 +24,7 @@ An economy on a region of a small planet, from 1750 to 2050, shown as a toy dior
 ```bash
 cargo run -p isostate-viewer                 # the game
 cargo test --workspace --profile work        # every test
-cargo run -p isostate-core --release -- report --seeds 7 --to 1900   # play histories and read them
+cargo run -p isostate-core --release -- report --seeds 7 --end-year 1900   # play histories and read them
 python tools/gate.py BRANCH -m "subject"     # take a branch to main
 ```
 

@@ -21,4 +21,4 @@ No home folders, names of accounts, e-mail addresses, machine paths, employers o
 
 ## Receiving one
 
-Read [START.md](../START.md), then the newest page here. Add two lines at its foot: the date, what you checked, and where you disagree.
+Read [START.md](../START.md) and follow it; it ends with the newest page here and [lessons.md](lessons.md). Add two lines at its foot: the date, what you checked, and where you disagree.

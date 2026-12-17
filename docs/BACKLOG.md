@@ -8,7 +8,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Saves that keep the world | Front door | none yet | ready to start, [design](designs/saves.md) |
+| Saves that keep the world | One game | none yet | ready to start, [design](designs/saves.md) |
 
 ## The order of work
 
@@ -18,21 +18,25 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 [Design](designs/saves.md). Nothing long can be played, or judged, without it.
 
-### 2. One window
+### 2. Nobody pays with money they lack
+
+[Design](designs/market.md), piece 1, with no price without a maker. For a second builder beside the others: it is all in the economy, clear of the saves and the viewer.
+
+### 3. One window
 
 [Design](designs/front-door.md), piece 1. It touches the viewer's start and end, so it goes before the new layout.
 
-### 3. The layout
+### 4. The layout
 
 [Design](designs/screens.md), 1. The rail, the panel, the time and the layers' column, and the tray gone. Then the kit and the goods screen.
 
-### 4. Honest goods
+### 5. Honest goods
 
 [Design](designs/goods.md), pieces 1 to 3. Begin with the farm, where one hand feeds ten people in 1750: it makes everybody rich at once, and the settled start dies out of it. Ores from the planet can start beside it.
 
-### 5. Works hold steps, shops are counted
+### 6. Works hold steps, shops are counted
 
-[Design](designs/works.md), W1 and W2, after "no price without a maker" ([market](designs/market.md), piece 1).
+[Design](designs/works.md), W1 and W2, after piece 2.
 
 ## Small pieces
 
