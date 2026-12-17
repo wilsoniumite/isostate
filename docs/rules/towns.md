@@ -4,7 +4,7 @@ A town keeps the ground it builds on and grows outward from it, one square at a 
 
 ## How it works
 
-`towns::update_urban` (towns.rs) runs once a year from `land::update_land_use`. After 1900 [ground.md](ground.md) steers its room, reach and filling. Founding is in [people.md](people.md).
+`towns::update_urban` (towns.rs) runs once a year from `land::update_land_use`. After 1900 [ground.md](ground.md) steers its room, reach and filling. Founding is in [towns-founded.md](towns-founded.md).
 
 1. **Blocked:** the sea, land of a mine's sector (`land::mine_use`), a pit head at work (`mines::blocks_town`).
 2. A cell whose market town (`State::catch`) changed goes to its new town and keeps its year; one with no market is given up.
