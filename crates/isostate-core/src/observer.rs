@@ -158,9 +158,6 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     crate::far::add_series(&mut reg, P, n_months);
     // births (docs/rules/births.md): the women's living over their upbringing, last
     crate::ages::births::add_series(&mut reg, P, n_months);
-    if crate::wants::room_on(C, P) {
-        reg.add("room_pc", "Room let to households per head", "living", "m²", n_months);
-    }
     st.series = reg;
     st.obs = ObserverState::default();
     st.obs.crossings = crate::tree::crossings(C, &groups);
@@ -197,9 +194,6 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     s.set("ag_share", t, ag / emp);
     s.set("ind_share", t, C.sum_methods_of(&ms.firm_labor_by_method) / emp);
     let gdp = ms.hh_spend + ms.lord_spend + ms.urban_rent + st.m_invest;
-    // Repair adds no room, so it is outside investment. The owners' net
-    // distributions are already in urban rent, as in the books.
-    let gdp = if st.wants.repair_paid.is_empty() { gdp } else { gdp + pairwise_sum(&st.wants.repair_paid) };
     // state (docs/rules/state.md): and what the treasury bought, its teachers
     let bought = crate::purse::month_buying(st);
     let gdp = if bought != 0.0 { gdp + bought } else { gdp };
@@ -246,14 +240,9 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     for g in 0..G {
         hh[g] += lord[g];
     }
-    if !st.wants.taken.is_empty() {
-        s.set("room_pc", t, crate::util::pairwise_sum_by(T, |i| st.wants.taken[i] * pop[i]) / pop_sum.max(1.0));
-    }
     for (gname, kind, members) in &st.obs.groups {
         let v: Vec<f64> = match kind.as_str() {
             "method" => members.iter().map(|x| ms.method_out[crate::content::method_index(C, x)]).collect(),
-            // Timber bought for wares no longer provides shelter.
-            "service" if !st.wants.taken.is_empty() && gname == "shelter" => vec![0.0; members.len()],
             "service" => {
                 let sidx = C.service_name.iter().position(|n| n == gname).unwrap();
                 members.iter().map(|x| hh[C.gi(x)] * C.props[(C.gi(x), sidx)]).collect()

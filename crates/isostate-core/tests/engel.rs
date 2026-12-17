@@ -49,18 +49,6 @@ fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
     }
 }
 
-#[test]
-fn preview_meals_do_not_redistribute_the_same_drink_order_twice() {
-    let mut p = test_params();
-    p.engel.preview_meals = true;
-    p.wants.enabled = true;
-    p.wants.ends = false;
-    p.check().unwrap();
-    p.wants.meals = true;
-    p.wants.meals_first = true;
-    assert!(p.check().unwrap_err().contains("preview_meals"));
-}
-
 /// One town's prices: the content's base prices, each good scaled by `scale`.
 fn prices(C: &Content, scale: impl Fn(usize) -> f64) -> Mat {
     Mat::from_vec(1, C.G, (0..C.G).map(|g| C.base_price[g] * scale(g)).collect())

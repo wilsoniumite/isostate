@@ -480,11 +480,6 @@ pub struct Params {
     /// docs/rules/joint.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub joint: crate::joint::JointParams,
-    /// Needs with an end: shelter as room, a stock in m² a town let at rent,
-    /// and food's end (off by default, and in the game; see
-    /// docs/rules/wants.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub wants: crate::wants::WantsParams,
     /// Merchants who keep a route that pays and grow it until the gap between
     /// two towns' prices is down to the carriage (off by default, and in the
     /// game; see docs/rules/trade.md).
@@ -642,7 +637,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
-    said::<crate::wants::WantsParams>("wants"),
     said::<crate::trade::TradeParams>("trade"),
     said::<crate::fuel::FuelParams>("fuel"),
     said::<crate::agents::AgentParams>("agents"),
@@ -998,8 +992,6 @@ pub fn default_params() -> Params {
         ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
-        // wants (docs/rules/wants.md): off; judged in the matter world first
-        wants: crate::wants::WantsParams::default(),
         // The merchants below make the shipping decisions.
         trade: crate::trade::TradeParams::game(),
         fuel: crate::fuel::FuelParams::game(),
@@ -1144,8 +1136,10 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// neighbour, which knew each idea from a table of years), and
 /// `state.book_file`, the file of history's book of acts, which went with
 /// that book (a file that asks for `state.book = "history"` is refused, see
-/// [`retired`]). A name with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file"];
+/// [`retired`]). Also that day `wants`, needs with an end: shelter as room
+/// let at rent, its builders' orders, and food's end for the households.
+/// A name with a dot is a setting inside a rule's table.
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "wants"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.
@@ -1231,7 +1225,6 @@ impl Params {
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
-        crate::wants::check(self).map_err(|e| format!("params: {e}"))?;
         crate::agents::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
