@@ -591,7 +591,7 @@ impl Listed {
 /// The planet in a session's own name, `island-7.json`; None for any other
 /// name, among them the earlier years and the games set aside beside it
 /// (`island-7.1.json`), and the names of the development builds before 0.7.0
-/// (`island-7-families-6.json`), whose games are not played.
+/// (`island-7.json`), whose games are not played.
 pub fn named_for(name: &str) -> Option<u64> {
     let seed = name.strip_prefix("island-")?.strip_suffix(".json")?;
     // (digits only: "7", never "7.previous")
@@ -756,9 +756,9 @@ mod tests {
 
     fn save(started: u64, year: i64) -> Save {
         Save {
-            format: 1,
+            format: isostate_core::save::FORMAT,
             version: "0.1.0".into(),
-            rules: RulesId { name: "game".into(), fingerprint: "0".into(), market_news: false },
+            rules: RulesId { name: "game".into(), fingerprint: "0".into(), market_news: true },
             seed: 7,
             families: 0,
             started,
@@ -827,12 +827,12 @@ mod tests {
         let dir = s.parent().unwrap().to_path_buf();
         assert_eq!(earlier(&s, 1), dir.join("island-7.1.json"));
         assert_eq!(previous(&s), dir.join("island-7.previous.json"));
-        assert_eq!(game_before(&s, 9), dir.join("island-7-families-6.previous.9.json"));
-        assert_eq!(unread(&s), dir.join("island-7-families-6.unread.json"));
-        assert_eq!(lock_file(&s), dir.join("island-7-families-6.json.lock"));
+        assert_eq!(game_before(&s, 9), dir.join("island-7.previous.9.json"));
+        assert_eq!(unread(&s), dir.join("island-7.unread.json"));
+        assert_eq!(lock_file(&s), dir.join("island-7.json.lock"));
         assert_eq!(unread_before(&p, 1), unread(&p));
-        assert_eq!(unread_before(&p, 2), Path::new("x").join("island-7-families-6.unread.2.json"));
-        assert_eq!(lock_file(&p), Path::new("x").join("island-7-families-6.json.lock"));
+        assert_eq!(unread_before(&p, 2), Path::new("x").join("island-7.unread.2.json"));
+        assert_eq!(lock_file(&p), Path::new("x").join("island-7.json.lock"));
     }
 
     #[test]
@@ -1427,7 +1427,7 @@ mod tests {
         let dir = scratch("later");
         let path = dir.join("game.json");
         std::fs::create_dir_all(&dir).unwrap();
-        let later = save(1, 1790).to_text().replace("\"format\": 1,", &format!("\"format\": {},", isostate_core::save::FORMAT + 1));
+        let later = save(1, 1790).to_text().replace(&format!("\"format\": {},", isostate_core::save::FORMAT), &format!("\"format\": {},", isostate_core::save::FORMAT + 1));
         std::fs::write(&path, &later).unwrap();
         assert!(read_latest(&path).is_none(), "this version cannot go on with it");
         // a new game is played on the island for longer than earlier years are kept

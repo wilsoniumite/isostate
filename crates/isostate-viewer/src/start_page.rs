@@ -170,7 +170,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, family, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -2868,10 +2868,10 @@ mod tests {
         for start in [
             "runs/rust7/run.bin",
             "runs/x/run.bin --year 1850 --shot out.png",
-            "--family",
+            "--keep",
             "--sandbox",
             "--new",
-            "--seed 11 --families 4",
+            "--seed 11",
             "--size 1600x1000",
             "--no-tilt",
             "--advance 5 --sandbox --shot trial.png",
@@ -2901,7 +2901,7 @@ mod tests {
         let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,island:rain=450,island:lakes=0,seed:11,time"), &[]) else { panic!("a picture") };
         assert!(p.island && p.time && p.seed == Some(11) && p.sets == Island::parse("rain=450,lakes=0").unwrap());
         assert!(wanted(&line("--page-shot p.png,island:rian=450"), &[]).unwrap_err().contains("rian"));
-        assert!(wanted(&line("--start-page --family"), &[]).unwrap_err().contains("--family is an option of a game"));
+        assert!(wanted(&line("--start-page --landfall"), &[]).unwrap_err().contains("--landfall is an option of a game"));
         assert!(wanted(&line("--page-shot"), &[]).is_err());
         assert!(wanted(&line("--page-shot p.png,blue"), &[]).unwrap_err().contains("blue"));
     }
@@ -3149,7 +3149,7 @@ mod tests {
         // Reset puts every planet setting back.
         page.choices = Choices { island: Island::parse("hills=600,coal=2").unwrap(), ..Choices::default() };
         act(&mut page, Press::Reset);
-        assert!(page.choices.island.plain() && page.choices.args() == ["--sandbox", "--new"]);
+        assert!(page.choices.island.plain() && page.choices.args() == ["--new"]);
     }
 
     #[test]
@@ -3238,7 +3238,7 @@ mod tests {
     fn a_piece_of_a_globe_and_its_knobs_are_a_command_line() {
         // The globe is the one world, implicit on the command line.
         let mut c = Choices::default();
-        assert_eq!(c.args().join(" "), "--sandbox --new");
+        assert_eq!(c.args().join(" "), "--new");
         // the island's land and coal stand aside, the knobs come in
         assert!(Field::Knob(0).shown(&c) && !Field::Isle(0).shown(&c) && !Field::Isle(4).shown(&c) && Field::Isle(5).shown(&c));
         c.step(Field::Knob(1), 1);
@@ -3246,7 +3246,7 @@ mod tests {
         // (a setting of the island's hidden is not said)
         c.island.hills = Some(1200.0);
         let args = c.args();
-        assert_eq!(args.join(" "), "--sandbox --new --island land=0.4,warmth=-3");
+        assert_eq!(args.join(" "), "--new --island land=0.4,warmth=-3");
         let a = crate::parse(&args).unwrap();
         assert!(a.island.on_globe() && a.island.knobs.get("land") == Some(&0.4));
         assert_eq!((c.value(Field::Knob(1)).as_str(), c.value(Field::Knob(2)).as_str()), ("40%", "-3 \u{00b0}C"));
@@ -3257,7 +3257,7 @@ mod tests {
         assert_eq!(Choices::from_text(&c.to_text()).island_said(), c.island_said());
         let mut page = Page { screen: Screen::Planet, ..page_of(c.clone(), vec![]) };
         act(&mut page, Press::Reset);
-        assert_eq!(page.choices.args().join(" "), "--sandbox --new");
+        assert_eq!(page.choices.args().join(" "), "--new");
         assert!(page.order().contains(&Focus::Field(Field::Knob(0))));
         page.show(Screen::Settings);
         assert!(page.order().contains(&Focus::Field(Field::Season)));
@@ -3299,7 +3299,7 @@ mod tests {
         act(&mut page, Press::View(1));
         assert_eq!(page.map_ask().view, island_map::PlanetView::Climate);
         act(&mut page, Press::Reset);
-        assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--sandbox", "--new", "--seed", "9998"]);
+        assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--new", "--seed", "9998"]);
     }
 
     #[test]
@@ -3418,7 +3418,7 @@ mod tests {
                 assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
             }
         }
-        assert!(backed_up.contains("island-7-families-6.previous.json"), "{backed_up}");
+        assert!(backed_up.contains("island-7.previous.json"), "{backed_up}");
     }
 
     #[test]

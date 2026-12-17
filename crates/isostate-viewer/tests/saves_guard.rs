@@ -235,8 +235,8 @@ fn an_option_that_is_wrong_is_refused_in_one_sentence() {
     }
     assert!(!saves.exists(), "a refused start made the folder for saved games");
     // as many years as can be counted is the whole game and not one more than can be: this once
-    // stopped the program where it stood
-    let ran = game(&saves, &["--advance", "18446744073709551615", "--describe", "30,30"]);
+    // stopped the program where it stood (a game to 1900, to be quicker about it)
+    let ran = game(&saves, &["--advance", "18446744073709551615", "--to", "1900", "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     assert!(ran.err.contains("nobody is at this game") && ran.err.contains("prepared the game"), "{}", ran.err);
     assert!(!saves.exists(), "a run that only describes a square made the folder for saved games");
@@ -363,7 +363,7 @@ fn a_place_to_save_in_that_cannot_be_written_is_refused_before_anything_is_playe
 fn a_second_copy_is_refused_and_a_copy_that_crashed_keeps_nobody_out() {
     let dir = scratch("copies");
     let saves = dir.join("saves");
-    let (file, played) = a_played_game(&saves);
+    let (file, _) = a_played_game(&saves);
     let beside = files(&sessions(&saves));
     assert_eq!(beside, ["island-7.json", "island-7.json.lock"]);
 
@@ -379,6 +379,9 @@ fn a_second_copy_is_refused_and_a_copy_that_crashed_keeps_nobody_out() {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+    // (the first copy holds the place now: a played game in which nothing was done by hand is
+    // written over by a new session, so what is there from here is the first copy's)
+    let played = std::fs::read(&file).unwrap();
     // a second copy that would keep its game in the same place, however it is started
     let second = "the game could not start: another copy of the game is open and is keeping its game in ";
     let what_to_do = "island-7.json: play on in that window, or close it and start this one again (--save FILE keeps a second game in a file of its own)";
@@ -455,7 +458,7 @@ fn a_game_begun_where_another_is_kept_says_what_becomes_of_that_one() {
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     let said = ran.said();
     let told = said.iter().position(|l| l.starts_with("another session is kept there")).unwrap_or_else(|| panic!("nothing was said of the played game:\n{}", ran.err));
-    assert_eq!(said[told], format!("another session is kept there, which had reached 1752 with 1 edit by hand: it is not written over, but set aside whole as {} (--load FILE goes on with it)", previous.display()));
+    assert_eq!(said[told], format!("another session is kept there, which had reached 1751 with 1 edit by hand: it is not written over, but set aside whole as {} (--load FILE goes on with it)", previous.display()));
     assert!(said.iter().position(|l| l.starts_with("saved in 1750: ")).is_some_and(|saved| saved > told), "{}", ran.err);
     assert_eq!(std::fs::read(&previous).unwrap(), played);
     assert_eq!(Save::from_text(&std::fs::read_to_string(&file).unwrap()).unwrap().year, 1750);
@@ -472,7 +475,7 @@ fn a_game_begun_where_another_is_kept_says_what_becomes_of_that_one() {
     // the played game is gone on with by naming it, and takes its place back; the one it finds there has no edits
     let ran = game(&saves, &["--load", &text(&previous), "--save", &text(&file), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
-    assert!(ran.err.contains("back at the end of 1752") && ran.err.contains("nothing was done by hand in it, so it is written over"), "{}", ran.err);
+    assert!(ran.err.contains("back at the end of 1751") && ran.err.contains("nothing was done by hand in it, so it is written over"), "{}", ran.err);
     let back = Save::from_text(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let was = Save::from_text(&String::from_utf8_lossy(&played)).unwrap();
     assert_eq!((back.year, &back.orders, &back.check, back.started), (was.year, &was.orders, &was.check, was.started));

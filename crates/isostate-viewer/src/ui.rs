@@ -612,8 +612,8 @@ const CLOCK_BUTTON_PAD: f32 = 7.0;
 /// to fit: `bar` is the room from edge to edge, `family` and `clock` the
 /// widths of those cards and `tabs` the tabs' card with its words, all in the
 /// same pixels.
-pub fn tabs_must_shrink(bar: f32, family: f32, clock: f32, tabs: f32) -> bool {
-    family + clock + tabs + 2.0 * TOP_GAP > bar + 0.5
+pub fn tabs_must_shrink(bar: f32, island: f32, clock: f32, tabs: f32) -> bool {
+    island + clock + tabs + 2.0 * TOP_GAP > bar + 0.5
 }
 
 /// In a window too narrow for the three cards across the top, the tabs keep
@@ -628,12 +628,12 @@ fn tabs_fit(parts: Query<(&ComputedNode, &TopPart)>, mut labels: Query<&mut Node
     if !*short {
         *with_words = width(TopPart::Tabs);
     }
-    let (bar, family, clock) = (width(TopPart::Bar), width(TopPart::Island), width(TopPart::Clock));
+    let (bar, island, clock) = (width(TopPart::Bar), width(TopPart::Island), width(TopPart::Clock));
     // (before the first layout nothing has a width)
     if bar <= 0.0 || clock <= 0.0 || *with_words <= 0.0 {
         return;
     }
-    let shrink = tabs_must_shrink(bar, family, clock, *with_words);
+    let shrink = tabs_must_shrink(bar, island, clock, *with_words);
     if shrink != *short {
         *short = shrink;
         for mut n in &mut labels {

@@ -272,17 +272,14 @@ Generate planet opens the map with a fresh number. Continue resumes the newest c
 save. Load game lets you choose a save. The game shows any replay warnings before play.
 
 A game is played on a region of a small planet, which the planet's number (--seed) makes.
-With no run named, the game is a sandbox: nobody plays a family, and the region is watched
-and changed by hand. With nothing else asked for, the planet's session is gone on with where
-it was left, behind a short card (Go on, or Begin again). --family plays the family game instead.
+With no run named, the region is watched and changed by hand. With nothing else asked for,
+the planet's session is gone on with where it was left, behind a short card (Go on, or Begin
+again).
 
   --start-page         open the main menu (with --size WxH, its window's size)
 
-  --family             the family game: one family among six, its orders, its cards, the
-                       ranking at the end. With nothing else asked for, the planet's saved
-                       family game is gone on with
   --new                a new game, whatever is saved (with nothing else asked for, the planet's
-                       session, or with --family its saved game, is gone on with)
+                       session is gone on with)
   --seed N             which planet (7); a new game
   --landfall           a new game begun at landfall: one town of 5,000 settlers in a corner of
                        the region, its people answering to the free land, and settlers coming
@@ -365,8 +362,8 @@ Pictures and checks with no window:
 
   --view PATH,YEAR,X,Z,YAW,PITCH,DIST[,SEASON][,WORDS]
                        a picture; give it once for each. Empty values fall back to
-                       the opening view. WORDS, in any order: a panel (family, holdings,
-                       markets, news, hand, rules, towns or none), a map view as for
+                       the opening view. WORDS, in any order: a panel (markets,
+                       news, hand, rules, towns or none), a map view as for
                        --overlay, and island
                        or open:GOOD or open:GROUP (a goods group, by its name or label)
                        for what the Markets panel shows (island:months and
@@ -389,7 +386,7 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,new|planet|load|settings|credits][,family][,start:WORD][,tip:NAME][,begin][,goon]
+  --page-shot PATH[,new|planet|load|settings|credits][,start:WORD][,tip:NAME][,begin][,goon]
                        a picture of the main menu or the requested page. With begin,
                        open the chosen game and take a picture (PATH-island.png).
                        With goon, show the menu after pressing Continue without starting play.

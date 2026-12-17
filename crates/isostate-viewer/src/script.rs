@@ -1519,12 +1519,12 @@ mod tests {
 
     #[test]
     fn the_steps_of_both_kinds_are_read() {
-        let steps = parse("key:Space; wait:2;click:Next year;decide:1;frames:3;settle;sample:5;run:10;print:a note;tab:markets;pick:31.5,27.5;look:60,46,130;scroll:36;shot:out/a.png").unwrap();
-        assert_eq!(steps.len(), 14);
+        let steps = parse("key:Space; wait:2;click:Next year;frames:3;settle;sample:5;run:10;print:a note;tab:markets;pick:31.5,27.5;look:60,46,130;scroll:36;shot:out/a.png").unwrap();
+        assert_eq!(steps.len(), 13);
         assert_eq!(steps[0], Step::Key(KeyCode::Space, false));
         assert_eq!(steps[2], Step::Click("Next year".into()));
-        assert_eq!((&steps[6], &steps[7]), (&Step::Sample(5.0, false), &Step::Sample(10.0, true)));
-        assert_eq!(steps[10], Step::Pick(PickAt::Spot(31.5, 27.5)));
+        assert_eq!((&steps[5], &steps[6]), (&Step::Sample(5.0, false), &Step::Sample(10.0, true)));
+        assert_eq!(steps[9], Step::Pick(PickAt::Spot(31.5, 27.5)));
         // a town or a works by its name, and the pointer resting on a spot
         let named = parse("pick:town:Oakbury;pick:works:Fairfax Mill;hover:43.5,37.2;hover:none").unwrap();
         assert_eq!(named, vec![Step::Pick(PickAt::Named("town:Oakbury".into())), Step::Pick(PickAt::Named("works:Fairfax Mill".into())), Step::Hover(Some((43.5, 37.2))), Step::Hover(None)]);
