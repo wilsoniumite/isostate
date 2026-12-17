@@ -50,4 +50,5 @@ What a managing session would otherwise find out again. Cut down on 17 December 
 - Read the first year before the last. The settled start's empty towns of 2050 looked like a fault in births. The first line of the report had the cause: food took 12% of the budget in 1750.
 - Weigh a thing before you build on it. The books held half their weight in rows no screen could read, and a design for saves was already written round them.
 - `env!("CARGO_MANIFEST_DIR")` outside a test writes the builder's folders into every copy of the game. `python tools/release.py --practice` finds that in a quarter of an hour. Run it every week, and not only before a version.
+- Take a timing twice, the two builds side by side, before writing it down. A saving reported as 92 to 52 seconds, and landed in a message as that, was 152 to 106 when repeated.
 - A count of everything that ever was (works opened, months played) inside a loop over what is here now costs little for a century and half of every year after that.

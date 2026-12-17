@@ -4,7 +4,7 @@ Written by the session that took stock of everything on 17 December and cleaned 
 
 ## 1. Now
 
-**`main` is clean and nothing is in flight.** On 17 December the 300-goods game, the new gate, the clear-out and the short pages landed. So did three mends made on the way: the one slow loop (the colony's years 1950 to 1955 take 52 seconds of processor time where they took 92), books half as heavy, and a report that reads how well people live. GitHub holds `main` and Lexi's three branches (`contrib/lexi`, `contrib/lexperimental` and `claude/realms-biome-sectioning-dtejyh`). Everything else is in the archive.
+**`main` is clean and nothing is in flight.** On 17 December the 300-goods game, the new gate, the clear-out and the short pages landed. So did three mends made on the way: the one slow loop (the colony's years 1950 to 1955 take 106 seconds of processor time where they took 152; its slowest year still takes 19, and the aim is 3 to 6), books half as heavy, and a report that reads how well people live. GitHub holds `main` and Lexi's three branches (`contrib/lexi`, `contrib/lexperimental` and `claude/realms-biome-sectioning-dtejyh`). Everything else is in the archive.
 
 **One branch waits for Stella's yes:** `lexi-land`, on her machine. It is Lexi's rounds 135 to 165 merged with the new main: birds in the air, new plants and flowers, and a log of each sitting. The tests around them pass, and a new game's picture moves by 0.3% at most. I tried to land it, and the app's safety check refused, because Stella had not asked for it. Show her `docs/shots/contrib/lexi/birds-in-flight-r164.jpg` from that branch and ask her. Then merge `main` into it and land.
 
