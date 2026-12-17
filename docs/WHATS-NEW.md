@@ -16,6 +16,24 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Saved games.** Continue opens your most recent game. Load game lets you choose an earlier one. Open games from the previous economy in version 0.6.0.
 
+## 0.7.0
+
+**Three hundred goods.** The region can make about 300 goods, from ore and timber to the telephone. Follow any of them in Markets, under Goods. Many prices are still wrong. In one test, somebody opened a stainless steel works in 1796.
+
+**A main menu.** Start game, Continue, Generate planet, Load game, Settings and Credits. Edit physics comes later.
+
+**The post.** Each town hears of prices and methods in other towns by the monthly post. Merchants act on the prices that reached them. A town that is short of grain has to write a letter about it.
+
+**Five budgets.** Each fifth of a town's people buys its own food and keeps a cupboard. In Markets, The region shows what each fifth ate last month. A large meal next door no longer counts as yours.
+
+**Ideas from work.** The region finds ideas by making things. Nothing comes by sea, and no year is fixed.
+
+**Twenty rules.** Rules has five groups with four choices each. It used to have 458.
+
+**No great families.** A new game has no families who own a share of everything. They may come back after 1.0.
+
+**Saves.** Games from 0.6.0 are played in 0.6.0. This version keeps its games in a folder of their own.
+
 ## 0.6.0
 
 **The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
