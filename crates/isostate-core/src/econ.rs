@@ -99,10 +99,18 @@ pub fn service_mix_widths(price: &Mat, props: &Mat, widths: &[f64]) -> (Mat, Mat
 }
 
 /// Logit mix of fuels for one buyer: writes the shares, returns the price of one unit of heat.
+/// Up to eight fuels are worked on the stack, more on the heap, by the same sums.
 pub fn heat_mix(fuel_price: &[f64], heatval: &[f64], theta: f64, share: &mut [f64]) -> f64 {
     let n = fuel_price.len();
-    let mut s = [0.0f64; 8];
-    let mut z = [0.0f64; 8];
+    let (mut s_few, mut z_few) = ([0.0f64; 8], [0.0f64; 8]);
+    let (mut s_many, mut z_many) = (Vec::new(), Vec::new());
+    let (s, z): (&mut [f64], &mut [f64]) = if n <= 8 {
+        (&mut s_few, &mut z_few)
+    } else {
+        s_many.resize(n, 0.0);
+        z_many.resize(n, 0.0);
+        (&mut s_many, &mut z_many)
+    };
     let mut smin = f64::INFINITY;
     for k in 0..n {
         s[k] = fuel_price[k] / heatval[k];

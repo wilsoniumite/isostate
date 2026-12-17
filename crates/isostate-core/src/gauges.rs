@@ -404,16 +404,19 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let mut inputs = vec![0.0; G * G]; // [made good][input good], money
     let mut wear_g = vec![0.0; G];
     let mut wear_total = 0.0;
-    let (gm, gr) = (C.gi("machinery"), C.gi("rails"));
+    // the land's machinery and rails, where the content has them: a content without
+    // one shares the land's inputs among the goods it has
+    let (gm, gr) = (C.good_index.get("machinery").copied(), C.good_index.get("rails").copied());
     let spread = P.merchant_spread;
     for &t in &towns {
         // the land: value = spread + wages + carting + machinery and rails + rent
-        let (mq, rq) = (good(t, gm, g_land) * price(t, gm), good(t, gr, g_land) * price(t, gr));
+        let bought = |o: Option<usize>| o.map_or(0.0, |g| good(t, g, g_land) * price(t, g));
+        let (mq, rq) = (bought(gm), bought(gr));
         let mshare = ratio(mq, mq + rq);
         // tasks (docs/rules/tasks.md, "On the land"): where the land's machines
         // for tasks bought other goods too (the hoist's coal), the inputs are
         // shared among all the goods the land bought, by what each cost
-        let others: Vec<(usize, f64)> = (0..G).filter(|&g| g != gm && g != gr).map(|g| (g, good(t, g, g_land) * price(t, g))).filter(|x| x.1 > 0.0).collect();
+        let others: Vec<(usize, f64)> = (0..G).filter(|&g| Some(g) != gm && Some(g) != gr).map(|g| (g, good(t, g, g_land) * price(t, g))).filter(|x| x.1 > 0.0).collect();
         let all_land = mq + rq + others.iter().map(|x| x.1).sum::<f64>();
         for s in 0..NS {
             let r = &rec.land[(t * NS + s) * KL..(t * NS + s + 1) * KL];
@@ -425,15 +428,26 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
             rest[g] += v * spread;
             let inp = f(r[lcol("inputs")]);
             if inp != 0.0 && !others.is_empty() {
-                inputs[g * G + gm] += inp * ratio(mq, all_land);
-                inputs[g * G + gr] += inp * ratio(rq, all_land);
+                if let Some(gm) = gm {
+                    inputs[g * G + gm] += inp * ratio(mq, all_land);
+                }
+                if let Some(gr) = gr {
+                    inputs[g * G + gr] += inp * ratio(rq, all_land);
+                }
                 for &(h, v) in &others {
                     inputs[g * G + h] += inp * ratio(v, all_land);
                 }
             } else if inp != 0.0 {
-                let ms = if mshare.is_finite() { mshare } else { 1.0 };
-                inputs[g * G + gm] += inp * ms;
-                inputs[g * G + gr] += inp * (1.0 - ms);
+                match (gm, gr) {
+                    (Some(gm), Some(gr)) => {
+                        let ms = if mshare.is_finite() { mshare } else { 1.0 };
+                        inputs[g * G + gm] += inp * ms;
+                        inputs[g * G + gr] += inp * (1.0 - ms);
+                    }
+                    (Some(one), None) | (None, Some(one)) => inputs[g * G + one] += inp,
+                    // nothing the land bought to put its inputs on
+                    (None, None) => {}
+                }
             }
         }
         // the works: value = spread + carting out + materials and fuel + carting in
@@ -700,8 +714,8 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         plant_years: ratio(works_value, isl.income),
         rent_machines: land_split.map(|(m, _)| m),
         rent_ground: land_split.map(|(_, g)| g),
-        labour_in_machinery: lam(gm),
-        land_in_machinery: rho(gm),
+        labour_in_machinery: gm.map_or(f64::NAN, &lam),
+        land_in_machinery: gm.map_or(f64::NAN, &rho),
         labour_in_plant: ratio(dot(&build_g, &lam), build_total),
         wage_index,
         price_made: ga.level[0],
