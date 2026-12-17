@@ -46,14 +46,6 @@ pub struct MachineParams {
     /// only earns its cost, on all of it where it earns its cost
     /// `1 + adopt_span` times over, and in proportion between.
     pub adopt_span: f64,
-    /// Pumps in the mines are bought by the same rule. False: as the port buys
-    /// them, per unit of output whatever they cost. Measured both ways; see
-    /// docs/rules/machines.md for why they are left as they were.
-    pub adopt_pumps: bool,
-    /// Wagonways in the mines likewise. On, the real wage of 1800 is a tenth
-    /// lower and the steel rail mill is never found: the rails that teach the
-    /// island to roll rails are the ones the collieries lay at a loss.
-    pub adopt_wagonways: bool,
     /// A district changing market keeps the old town's share of land
     /// equipped, including when that share is zero.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -83,14 +75,6 @@ pub struct MachineParams {
     pub ramp_top: f64,
     /// The first year the ramp acts in (1901: the played century stood as it was).
     pub ramp_from: i64,
-    /// Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it
-    /// pays"): improved husbandry is an improvement of the ground bought where
-    /// it pays, from its line in the content (`Content::improvements`), in
-    /// place of `husbandry_boost`'s free lift. Off by default, and left out of
-    /// params.json while off. Refused while the machines are off, and while
-    /// its line has no lift read from a source (docs/designs/husbandry.md).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub husbandry_bought: bool,
     /// Step 4, stage 4 (docs/rules/machines.md, "The land's rungs"): the
     /// land machines' ceiling is a ladder of rungs written in the content
     /// (`[land_machines]`), each eased in by a town's know of its idea, in
@@ -105,7 +89,7 @@ impl crate::params::Rule for MachineParams {
     const SWITCH: Option<&'static str> = Some("enabled");
     // what a farm's lift is made of, from the first month
     // and the ladder its machines climb (`rungs`)
-    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["husbandry_bought", "rungs"]);
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["rungs"]);
 }
 
 impl Default for MachineParams {
@@ -114,8 +98,6 @@ impl Default for MachineParams {
         MachineParams {
             enabled: false,
             adopt_span: 6.0,
-            adopt_pumps: false,
-            adopt_wagonways: false,
             donor_stock: false,
             life_months: 96.0,
             quality_Q0: 1_000_000.0,
@@ -127,7 +109,6 @@ impl Default for MachineParams {
             ramp: 0.0,
             ramp_top: 9.0,
             ramp_from: RAMP_FROM,
-            husbandry_bought: false,
             rungs: false,
         }
     }
@@ -362,13 +343,12 @@ pub enum Rides {
 }
 
 /// Whether a line is bought by the rule where it pays: always (the
-/// default), never (the port's way), or as a switch the line names says.
+/// default), or never (the port's way, whatever it costs: the mines' pumps
+/// and wagonways).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Priced {
     Always,
     Never,
-    /// A place in [`SWITCHES`].
-    Switch(usize),
 }
 
 /// The settings a line of the content may read a number from, by the names
@@ -386,9 +366,6 @@ pub const SETTINGS: [(&str, fn(&Params) -> f64); 8] = [
     ("machines.quarry_input", |P| P.machines.quarry_input),
 ];
 
-/// The switches a line's `priced` may name.
-pub const SWITCHES: [(&str, fn(&Params) -> bool); 2] = [("machines.adopt_pumps", |P| P.machines.adopt_pumps), ("machines.adopt_wagonways", |P| P.machines.adopt_wagonways)];
-
 impl Improvement {
     /// What it lifts sector `sec` by under these params, with machines of
     /// quality `q`; None where it does not reach the sector.
@@ -403,12 +380,8 @@ impl Improvement {
     }
 
     /// Whether it is bought by the rule where it pays, under these params.
-    pub fn priced(&self, P: &Params) -> bool {
-        match self.priced {
-            Priced::Always => true,
-            Priced::Never => false,
-            Priced::Switch(i) => (SWITCHES[i].1)(P),
-        }
+    pub fn priced(&self, _P: &Params) -> bool {
+        self.priced == Priced::Always
     }
 
     /// Whether it names sector `sec` among those it lifts, whatever its
@@ -424,14 +397,6 @@ impl Improvement {
 pub(crate) enum RawAmount {
     Is(f64),
     Setting(String),
-}
-
-/// `priced` as a line writes it: true or false, or a switch's name.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
-#[serde(untagged)]
-pub(crate) enum RawPriced {
-    Is(bool),
-    Switch(String),
 }
 
 /// An improvement's line as the content writes it. The fields after `buys`
@@ -452,7 +417,7 @@ pub(crate) struct RawImprovement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rides: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    priced: Option<RawPriced>,
+    priced: Option<bool>,
 }
 
 /// `[land_machines]` as the content writes it: the good the machines'
@@ -559,9 +524,8 @@ fn resolve(C: &Content, r: &RawImprovement) -> Result<Result<Improvement, String
         Some(o) => return Err(format!("content: the improvement {name:?} rides {o:?}; a line rides \"q\" or \"q - 1\"")),
     };
     let priced = match &r.priced {
-        None | Some(RawPriced::Is(true)) => Priced::Always,
-        Some(RawPriced::Is(false)) => Priced::Never,
-        Some(RawPriced::Switch(s)) => Priced::Switch(SWITCHES.iter().position(|(n, _)| n == s).ok_or_else(|| format!("content: the improvement {name:?} is priced by {s:?}, which is no switch a line may name"))?),
+        None | Some(true) => Priced::Always,
+        Some(false) => Priced::Never,
     };
     let mut buys = Vec::new();
     for (good, x) in &r.buys {
@@ -574,9 +538,7 @@ fn resolve(C: &Content, r: &RawImprovement) -> Result<Result<Improvement, String
     let Some(known_by) = C.tech_name.iter().position(|n| n == &r.known_by) else {
         return Ok(Err(format!("the improvement {name:?} is known by {:?}, which is no idea of the content", r.known_by)));
     };
-    let kind = if name == "husbandry" {
-        "husbandry"
-    } else if r.adds {
+    let kind = if r.adds {
         "machine"
     } else {
         "improvement"
@@ -631,38 +593,7 @@ pub fn check(P: &Params) -> Result<(), String> {
             return Err("machines.rungs is refused while longrun.standin_growth is on: the stand-in lifts the land machines' ceiling to 64 and would hide the rungs".to_string());
         }
     }
-    if !P.machines.husbandry_bought {
-        return Ok(());
-    }
-    if !P.machines.enabled {
-        return Err("machines.husbandry_bought does nothing while machines.enabled is off: husbandry is bought by the machines' rule, and the game does not run without its lift".to_string());
-    }
-    unlifted(&crate::content::default_content().improvements)
-}
-
-/// Refused while the content's husbandry has no lift on any sector: its
-/// numbers are to be read from history first, never stood in for.
-fn unlifted(lines: &[Improvement]) -> Result<(), String> {
-    match lines.iter().find(|i| i.kind == "husbandry") {
-        None => Err("machines.husbandry_bought: the content has no line for husbandry (an [[improvement]] named \"husbandry\")".to_string()),
-        Some(i) if !i.lift.iter().any(|&(_, x)| match x { Amount::Is(v) => v > 0.0, Amount::Setting(_) => true }) => Err("machines.husbandry_bought: husbandry's line in the content has no lift read from a source yet (docs/designs/husbandry.md, \"What is still to read\")".to_string()),
-        Some(_) => Ok(()),
-    }
-}
-
-/// Husbandry's line for a run (`tree::files`): read only under
-/// `husbandry_bought`, and refused as `check` refuses. Every other line of
-/// the content is laid with it (`content::content_from_raw`), and a test may
-/// put a line of its own in its place.
-pub fn lay(P: &Params, C: &mut Content) -> Result<(), String> {
-    if !P.machines.husbandry_bought {
-        return Ok(());
-    }
-    if !P.machines.enabled {
-        return check(P);
-    }
-    unlifted(&C.improvements)?;
-    check_columns(C)
+    Ok(())
 }
 
 fn check_columns(C: &Content) -> Result<(), String> {
@@ -700,9 +631,6 @@ pub fn uses<'c>(st: &State, C: &'c Content, P: &Params, sec: usize, town: usize,
     // each line on the sectors it reaches, in the content's order, which is
     // the order of the columns; husbandry's only under its switch
     for (i, line) in C.improvements.iter().enumerate() {
-        if line.kind == "husbandry" && !M.husbandry_bought {
-            continue;
-        }
         let (Some(slot), Some(boost)) = (improvement_column(C, sec, i), line.lift_on(sec, P, q)) else { continue };
         let know = k[(town, line.known_by)];
         let (good, input) = line.buys.first().map_or((C.sector_good[sec], 0.0), |&(g, x)| (g, x.of(P)));

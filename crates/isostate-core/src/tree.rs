@@ -978,8 +978,6 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
         let text = std::fs::read_to_string(&P.tasks.file).map_err(|e| format!("tasks: {}: {e}", P.tasks.file))?;
         C.tasks = crate::tasks::table_from(&C, &text).map_err(|e| format!("{e} (in {})", P.tasks.file))?;
     }
-    // husbandry's line, only under its switch (docs/rules/machines.md)
-    crate::machines::lay(P, &mut C)?;
     // a method or a sector that makes two goods waits for their market, and a
     // sector works a field the world makes; under joint (docs/rules/joint.md)
     // only a pit or a quarry that makes two goods waits
@@ -1067,7 +1065,7 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
 /// The stock the merchants mean to hold of good `g` against smoothed sales of
 /// `outflow`, as [`price_gap`] reads it: `stock_months` (or the island's
 /// `price_target_months`) of them. None for a good that is not stocked (one
-/// stock sold down is not a shortage").
+/// that does not keep, and under `prices.spoils_unkept` one that spoils).
 pub fn stock_target(C: &Content, P: &Params, g: usize, outflow: f64) -> Option<f64> {
     let months = C.stock_months.get(g).copied().flatten();
     let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };

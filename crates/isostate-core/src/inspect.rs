@@ -1053,13 +1053,9 @@ pub(crate) fn technique_words(name: &str) -> Option<&'static str> {
     })
 }
 
-/// [`technique_words`] for idea `k` of the content a run is played on: while
-/// husbandry is bought where it pays (`machines.husbandry_bought`, whose line
-/// is laid only then), its words say so.
+/// [`technique_words`] for idea `k` of the content a run is played on.
 pub(crate) fn technique_words_of(C: &crate::content::Content, k: usize) -> Option<String> {
-    let words = technique_words(&C.tech_name[k])?;
-    let bought = C.improvements.iter().any(|i| i.known_by == k && i.kind == "husbandry");
-    Some(if bought { format!("{words}; each farm takes it up only where its yearly cost pays") } else { words.to_string() })
+    technique_words(&C.tech_name[k]).map(str::to_string)
 }
 
 /// A sentence's first letter in capitals.

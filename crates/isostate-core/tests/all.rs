@@ -67,7 +67,6 @@ mod hands_layer;
 mod harvest;
 mod haulage;
 mod highways;
-mod husbandry;
 mod inspect;
 mod island;
 mod island_ideas;

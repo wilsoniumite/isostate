@@ -231,8 +231,7 @@ pub struct Content {
     /// MACHINES (docs/rules/machines.md, "The land's machines on the
     /// content's lines"): the land's machines and improvements of the ground,
     /// read from their lines (`[[improvement]]`) in the content's order, each
-    /// whose idea and goods the content has. Husbandry's line is among them
-    /// and is read only under `machines.husbandry_bought`.
+    /// whose idea and goods the content has.
     pub improvements: Vec<crate::machines::Improvement>,
     /// The same lines as the content writes them, every one, for the tree's
     /// later stages to resolve again (`tree::raw_of`).

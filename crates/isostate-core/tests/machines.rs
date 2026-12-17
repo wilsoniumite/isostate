@@ -210,18 +210,15 @@ fn machines_stand_for_years() {
 }
 
 #[test]
-fn mines_buy_as_the_port_does_unless_asked() {
+fn mines_buy_as_the_port_does() {
     let (mut s, town) = at_start();
-    let (C, mut P) = (s.content.clone(), s.params.clone());
+    let (C, P) = (s.content.clone(), s.params.clone());
     let coal = sector(&C, "coalmine");
     s.st.know[(town, s.st.t_pump)] = 1.0;
     s.st.know[(town, s.st.t_wagon)] = 1.0;
     let dear = prices_with_machinery(&s, town, 1e9);
     let (_, mach, rails, _) = tfp(&s.st, &C, &P, coal, town, &dear, &s.st.fill);
     assert_eq!((mach, rails), (P.pump_input, P.wagon_input));
-    P.machines.adopt_pumps = true;
-    let (_, mach, rails, _) = tfp(&s.st, &C, &P, coal, town, &dear, &s.st.fill);
-    assert_eq!((mach, rails), (0.0, P.wagon_input));
 }
 
 #[test]

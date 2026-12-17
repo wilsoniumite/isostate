@@ -952,11 +952,6 @@ pub struct TasksYear {
     pub farm_hands: f64,
     pub nitrogen_out: f64,
     pub breeding_out: f64,
-    /// The output of the farms whose husbandry stands, under
-    /// `machines.husbandry_bought` (docs/rules/machines.md, "Husbandry bought
-    /// where it pays"); nothing, and not written, while it is off.
-    #[serde(skip_serializing_if = "is_nothing")]
-    pub husbandry_out: f64,
     /// The land machines' ceiling over the year, the towns' mean weighted by
     /// what their land makes, under `machines.rungs` (docs/rules/machines.md,
     /// "The land's rungs"); nothing, and not written, while it is off.
@@ -1005,9 +1000,8 @@ struct Acc {
     /// Under `tasks.rungs`: `use_run`'s share, each town's taken back to a
     /// quality of one by its own quality.
     use_one: Vec<f64>,
-    /// The farms: output, hands, and output with nitrogen, with breeding and
-    /// (under `machines.husbandry_bought`) with husbandry.
-    farm: [f64; 5],
+    /// The farms: output, hands, and output with nitrogen and with breeding.
+    farm: [f64; 4],
     /// The land machines' ceiling, the towns' mean, under `machines.rungs`.
     land_ceiling: f64,
     /// The carting (the lorry): its work, the part of its hauling held by the
@@ -2099,19 +2093,14 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
             let ms = &st.machine_stock;
             if ms.cols == NS * crate::machines::SLOTS && t < ms.rows { ms[(t, farm * crate::machines::SLOTS + slot)].max(0.0) } else { 0.0 }
         };
-        // the farm's columns of nitrogen and breeding, found from their lines,
-        // and husbandry's, while its line is read (docs/rules/machines.md)
+        // the farm's columns of nitrogen and breeding, found from their lines
         let (nitrogen, breeding) = (crate::machines::column_named(C, farm, "nitrogen"), crate::machines::column_named(C, farm, "breeding"));
-        let husbandry = if P.machines.husbandry_bought { C.improvements.iter().position(|i| i.kind == "husbandry").and_then(|i| crate::machines::improvement_column(C, farm, i)) } else { None };
         for u in (0..st.ex_sector.len().min(st.ex_out.len())).filter(|&u| st.ex_sector[u] == farm) {
             let (t, y) = (st.ex_town[u], st.ex_out[u]);
             acc.farm[0] += y;
             acc.farm[1] += st.ex_labor.get(u).copied().unwrap_or(0.0);
             acc.farm[2] += nitrogen.map_or(0.0, |c| y * stock(t, c));
             acc.farm[3] += breeding.map_or(0.0, |c| y * stock(t, c));
-            if let Some(c) = husbandry {
-                acc.farm[4] += y * stock(t, c);
-            }
         }
     }
     for f in 0..st.F_count {
@@ -2723,7 +2712,6 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         farm_hands: acc.farm[1] / n,
         nitrogen_out: acc.farm[2] / n,
         breeding_out: acc.farm[3] / n,
-        husbandry_out: acc.farm[4] / n,
         land_ceiling: acc.land_ceiling / n,
         cart_work: acc.cart[0] / n,
         cart_held: if acc.cart[0] > 0.0 { acc.cart[1] / acc.cart[0] } else { 0.0 },

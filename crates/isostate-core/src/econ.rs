@@ -229,9 +229,7 @@ pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, 
     let k = &st.know;
     let mut mult = st.tools_mult[town];
     let ag = C.tilled(sec) || C.grazed(sec);
-    // under `machines.husbandry_bought` husbandry is bought where it pays, from
-    // its line in the content (`machines::uses`), and this free lift is not read
-    if ag && !P.machines.husbandry_bought {
+    if ag {
         mult *= 1.0 + P.husbandry_boost * k[(town, st.t_husb)];
     }
     // machines (docs/rules/machines.md): bought where they pay, and better with the steel poured
