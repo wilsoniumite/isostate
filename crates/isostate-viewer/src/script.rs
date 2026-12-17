@@ -1353,8 +1353,10 @@ fn step(world: &mut World, sc: &mut Script) {
             }
             Step::Follow(what) => {
                 let at = world.resource::<crate::Orbit>().target;
-                let mut q = world.query::<(Entity, &GlobalTransform, &crate::follow::Followable)>();
-                match crate::follow::nearest(q.iter(world), what, at) {
+                // (of those drawn, as a click takes them: not a real place's animals of the other
+                // part of the year, hidden)
+                let mut q = world.query::<(Entity, &GlobalTransform, &InheritedVisibility, &crate::follow::Followable)>();
+                match crate::follow::nearest(q.iter(world).filter(|(_, _, v, _)| v.get()).map(|(e, t, _, f)| (e, t, f)), what, at) {
                     Some((e, at, _)) => world.resource_mut::<crate::follow::Following>().take(e, what, at),
                     None => println!("script: follow: no {} drawn", what.word()),
                 }

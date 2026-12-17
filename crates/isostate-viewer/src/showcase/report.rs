@@ -219,8 +219,14 @@ fn short(name: &str) -> &str {
 /// for it (`Leafing::island_phase`): in leaf, turning, gold or bare. (Through the summer they hold
 /// at its end, the second of `Leafing::ISLAND`, until they turn.)
 fn leaves_at(y: &Leafing, phase: f32) -> &'static str {
+    leaves_in(y.island_phase(phase))
+}
+
+/// Where the broadleaves are at a phase of the island's own year of the leaves (`leaves_at`; and
+/// a clicked plant's, what.rs).
+pub fn leaves_in(q: f32) -> &'static str {
     let [out, turn, gold, bare] = Leafing::ISLAND;
-    match y.island_phase(phase) {
+    match q {
         q if q < out || q >= bare => "bare",
         q if q < turn + 1e-3 => "leaf",
         q if q < gold => "turn",

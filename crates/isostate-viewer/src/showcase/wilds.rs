@@ -303,6 +303,43 @@ pub struct Grown {
     /// deeper than the place's (`Plant::roots`, Tadoba's teak), and where the place's year has
     /// two lows about as low, those that go by the other (`Leaves::tree`)
     pub years: Vec<(Leafing, isostate_gen::Greenery)>,
+    /// each plant as it is drawn, for a click to say what it is (what.rs)
+    pub stood: Vec<Stood>,
+}
+
+/// One of a real place's plants as it is drawn (`Grown::stood`), for a click to say what it is
+/// (what.rs): where it stands on the ground, how tall it stands and how far round it it reaches in
+/// each band of its height, in cells (`Shape`, at its size); which of the catalogue's plants it
+/// is, and the one it stands under where it is of the woods' floor; how much colder its spot is
+/// than the place's months (sites.rs `cold_at`), for its flowers' weeks; and the year its leaves
+/// go by.
+#[derive(Clone, Copy, Debug)]
+pub struct Stood {
+    pub at: Vec3,
+    pub high: f32,
+    pub round: [f32; BANDS],
+    pub which: u16,
+    pub under: Option<u16>,
+    pub cold: f32,
+    pub year: Goes,
+}
+
+/// The year a plant's leaves go by (`Stood`): green the year round, as an evergreen's are, or a
+/// shedding one's kept (`Plant::evergreen`, `Leaves::Evergreen`); the place's own
+/// (`Place::leafing`, the island's where it has none); or the one of `Grown::years` by its place
+/// there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Goes {
+    Kept,
+    Place,
+    Own(u16),
+}
+
+impl Stood {
+    /// How far round it it reaches at the most.
+    pub fn wide(&self) -> f32 {
+        self.round.iter().copied().fold(0.0, f32::max)
+    }
 }
 
 /// The flowers of one of the catalogue's plants (by its place in it) on the land of one
@@ -338,7 +375,7 @@ pub const BLOSSOM_COLD: f32 = 0.5;
 #[allow(clippy::too_many_arguments)]
 pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, pan: &dyn Fn(f32, f32) -> f32, ground: &dyn Fn(f32, f32) -> f32, cold: &dyn Fn(f32, f32, Site) -> f32) -> Grown {
     let mut model = Model::default();
-    let reach: Vec<f32> = cat.plants.iter().map(|p| reach(p.form, pal)).collect();
+    let shapes: Vec<Shape> = cat.plants.iter().map(|p| shape(p.form, pal)).collect();
     let mut thicket = Thicket::over(w.lo, w.hi);
     let (mut counts, mut under) = (vec![0; cat.plants.len()], vec![0; cat.plants.len()]);
     let mut sites = [0; 6];
@@ -350,6 +387,7 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
     // (the place's years of the leaves, by how much water the ground holds where the roots reach)
     let mut by_roots: Vec<(f32, Leaves)> = Vec::new();
     let mut years: Vec<(Leafing, isostate_gen::Greenery)> = Vec::new();
+    let mut stood: Vec<Stood> = Vec::new();
     each_slot(w, cat, site, pan, cold, |slot| {
         let s = slot.site.index();
         sites[s] += 1;
@@ -363,8 +401,8 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
         };
         // a plant drawn at a spot, its size, tint and turn and whether it keeps its leaves the year
         // round by four of the slot's numbers (`DRAWN_BY`, `stand_of`, `draw_plant`), and the year
-        // it goes by by another (`year_by`)
-        let mut draw = |which: usize, at: Vec2, by: [i32; 4], year_by: i32| {
+        // it goes by by another (`year_by`); the tree it stands under, for the woods' floor's
+        let mut draw = |which: usize, at: Vec2, by: [i32; 4], year_by: i32, over: Option<usize>| {
             let p = &cat.plants[which];
             let (one, mut kept) = stand_of(p, |k| slot.coin(k), by);
             let (Vec2 { x, y: z }, Plant { size, turn, .. }) = (at, one);
@@ -378,6 +416,12 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
                     _ => {}
                 }
             }
+            let goes = match year {
+                Some(y) => Goes::Own(years.iter().position(|(o, _)| *o == y).unwrap_or(years.len()) as u16),
+                None if p.form.sheds() && !kept => Goes::Place,
+                None => Goes::Kept,
+            };
+            stood.push(Stood { at: Vec3::new(x, y, z), high: shapes[which].high * size, round: shapes[which].round.map(|r| r * size), which: which as u16, under: over.map(|o| o as u16), cold, year: goes });
             let gold = match year {
                 Some(y) => {
                     // (its limbs and its leaves with the rest of that year's; its evergreen parts
@@ -406,18 +450,18 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
                     thicket.add_roost(Roost { at, y: y + perch.high * size, out: perch.stem * size, facing: turn + gap });
                 }
             }
-            thicket.add(at, reach[which] * size);
+            thicket.add(at, shapes[which].reach * size);
         };
-        draw(which, slot.at, DRAWN_BY, YEAR_BY[0]);
+        draw(which, slot.at, DRAWN_BY, YEAR_BY[0], None);
         counts[which] += 1;
         // and the woods' floor's plant under its crown, if one stands there
         if let Some(u) = slot.under {
-            draw(u, under_at(slot.at, slot.coin(UNDER_AT_BY[0]), slot.coin(UNDER_AT_BY[1])), UNDER_DRAWN_BY, YEAR_BY[1]);
+            draw(u, under_at(slot.at, slot.coin(UNDER_AT_BY[0]), slot.coin(UNDER_AT_BY[1])), UNDER_DRAWN_BY, YEAR_BY[1], Some(which));
             under[u] += 1;
         }
     });
     blossom.sort_by(|a, b| (a.plant, a.cold).partial_cmp(&(b.plant, b.cold)).unwrap());
-    Grown { model, counts, under, sites, bare, thinned, thicket, blossom, years }
+    Grown { model, counts, under, sites, bare, thinned, thicket, blossom, years, stood }
 }
 
 /// One of a real place's plants' slots on its land (`each_slot`): where it is, its kind of
@@ -516,22 +560,53 @@ pub fn land_km2(sites: &[usize; 6]) -> [f32; 6] {
 /// and ears (fauna.rs).
 pub const BODY_HIGH: f32 = 0.035;
 
-/// How far round a plant (at size 1) its parts reach that are below an animal's back
-/// (`BODY_HIGH`): a spruce's skirt of boughs, a Scots pine's bare trunk, a birch's trunk and the
-/// lowest of its crown. None for what is lower than a fox's knees (the heather, the low shrubs),
-/// which they walk through.
-pub fn reach(form: isostate_gen::flora::Form, pal: &Palette) -> f32 {
+/// How a plant (at size 1) stands, read off its model (`shape`).
+pub struct Shape {
+    /// how far round it its parts reach that are below an animal's back (`BODY_HIGH`): a spruce's
+    /// skirt of boughs, a Scots pine's bare trunk, a birch's trunk and the lowest of its crown.
+    /// None for what is lower than a fox's knees (the heather, the low shrubs), which they walk
+    /// through
+    pub reach: f32,
+    /// how tall it is, and how far round it it reaches in each band of its height (`BANDS`), its
+    /// flowers and its fruit with the rest (for a click to say what it is: what.rs)
+    pub high: f32,
+    pub round: [f32; BANDS],
+}
+
+/// How many bands of its height a plant's reach round it is kept in (`Shape::round`), from its
+/// foot up: a spruce wide at its foot and narrow at its top, a birch's thin trunk under its crown.
+pub const BANDS: usize = 8;
+
+/// A plant's `Shape`, at size 1.
+pub fn shape(form: isostate_gen::flora::Form, pal: &Palette) -> Shape {
     let mut g = isostate_gen::Greenery::default();
     plant(&mut g, &Stand::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.5, turn: 0.0 }, pal);
     let all = || g.evergreen.pos.iter().chain(&g.leaves.pos).chain(&g.bare.pos);
-    if all().all(|p| p[1] < 0.02) {
-        return 0.0;
+    let reach = if all().all(|p| p[1] < 0.02) { 0.0 } else { all().filter(|p| p[1] < BODY_HIGH).map(|p| p[0].hypot(p[2])).fold(0.0, f32::max) };
+    let high = all().chain(&g.blossom.pos).map(|p| p[1]).fold(0.0, f32::max);
+    // each band as far round as the edges of the model's triangles reach in it: the most at one
+    // end of an edge's part in it, as how far round a straight line reaches is greatest at its ends
+    let mut round = [0f32; BANDS];
+    let band = |y: f32| ((y / high.max(1e-6) * BANDS as f32).max(0.0) as usize).min(BANDS - 1);
+    for m in [&g.evergreen, &g.leaves, &g.bare, &g.blossom] {
+        for tri in m.idx.chunks_exact(3) {
+            for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+                let (p, q) = (Vec3::from(m.pos[a as usize]), Vec3::from(m.pos[b as usize]));
+                let (lo, hi) = if p.y <= q.y { (p, q) } else { (q, p) };
+                let at = |y: f32| if hi.y - lo.y > 1e-9 { lo.lerp(hi, ((y - lo.y) / (hi.y - lo.y)).clamp(0.0, 1.0)) } else { lo };
+                for (k, r) in round.iter_mut().enumerate().take(band(hi.y) + 1).skip(band(lo.y)) {
+                    let (y0, y1) = (high * k as f32 / BANDS as f32, high * (k + 1) as f32 / BANDS as f32);
+                    let (a, b) = (at(y0.max(lo.y)), at(y1.min(hi.y)));
+                    *r = (*r).max(a.x.hypot(a.z)).max(b.x.hypot(b.z));
+                }
+            }
+        }
     }
-    all().filter(|p| p[1] < BODY_HIGH).map(|p| p[0].hypot(p[2])).fold(0.0, f32::max)
+    Shape { reach, high, round }
 }
 
 /// Where a real place's plants stand, for its animals to keep out of: each plant's middle and how
-/// far its lower parts reach (`reach`), in squares of a quarter of a cell; and the seats in the
+/// far its lower parts reach (`Shape::reach`), in squares of a quarter of a cell; and the seats in the
 /// forks of the trees a koala or a monkey sits in (`Roost`), by the same squares.
 #[derive(Clone, Debug, Default)]
 pub struct Thicket {
@@ -657,8 +732,8 @@ pub const SPOT: f32 = 0.5;
 /// One of a real place's animals as it is first set down (roam.rs walks it about from there).
 #[derive(Clone, Copy, Debug)]
 pub struct Beast {
-    /// which animal of the catalogue, by its place in it (the tests count them by it)
-    #[allow(dead_code)]
+    /// which animal of the catalogue, by its place in it (the tests count them by it, and its name
+    /// is said when it is followed: roam.rs)
     pub kind: usize,
     pub form: isostate_gen::fauna::Form,
     /// where it stands, in cells, and which way it faces (radians, fauna.rs `Animal::turn`)
@@ -1149,6 +1224,55 @@ mod tests {
     /// land's trees (the oak wants a longer summer, the larch a harder winter). The aspen and the
     /// rowan would be fewer than one in twenty of what grows on every kind of ground, and are left
     /// out (`living::RARE`); and the land is as thickly grown as with them.
+    /// Each plant drawn is kept where it stands, for a click to name it (what.rs), and a click on
+    /// one from above, or from the side through its crown, names it.
+    #[test]
+    fn each_plant_drawn_is_kept_where_it_stands_for_a_click_to_name_it() {
+        let look = crate::look::Look::standard();
+        let (_, fair, g) = standard();
+        let cat = Catalogue::standard();
+        let w = &fair.wilds[0];
+        let Grown { counts, under, stood, years, .. } = grow(w, cat, &look.palette, &g);
+        assert_eq!(stood.len(), counts.iter().sum::<usize>() + under.iter().sum::<usize>());
+        assert!(stood.iter().all(|s| (s.at.y - crate::world::height_at(&g, s.at.x, s.at.z).max(0.0)).abs() < 1e-5 && s.high > 0.0 && s.wide() > 0.0));
+        // a spruce narrower at its top than at its foot, and a birch's trunk narrower than its crown
+        let shape = |name: &str| {
+            let k = cat.plants.iter().position(|p| p.name == name).unwrap();
+            shape(cat.plants[k].form, &look.palette)
+        };
+        let (spruce, birch) = (shape("spruce"), shape("birch"));
+        assert!(spruce.round[BANDS - 1] < 0.5 * spruce.round[1], "{:?}", spruce.round);
+        assert!(birch.round[0] < 0.3 * birch.round[BANDS / 2 + 1], "{:?}", birch.round);
+        let tall = |name: &str| {
+            let k = cat.plants.iter().position(|p| p.name == name).unwrap() as u16;
+            stood.iter().filter(|s| s.which == k).map(|s| s.high).fold(0.0, f32::max)
+        };
+        // the spruces tall, and the lowest plant low
+        let low = stood.iter().map(|s| s.high).fold(f32::MAX, f32::min);
+        assert!(tall("spruce") > 0.08 && low < 0.01, "{} {low}", tall("spruce"));
+        let mut stands = crate::showcase::what::Stands::default();
+        stands.add(w.place, years.iter().map(|(y, _)| *y).collect(), stood.clone());
+        let px = crate::tree_fade::pixel_per_cell(30f32.to_radians(), 1000.0);
+        let ground = |o: Vec3, d: Vec3| (0..4000).map(|i| i as f32 * 0.002).find(|&t| {
+            let p = o + d * t;
+            p.y <= crate::world::height_at(&g, p.x, p.z).max(0.0)
+        });
+        // of the trees, the tallest twenty: each named from above its top (but where a crown as
+        // tall reaches over it), and from the side, through the middle of its height (where no
+        // tree nearer stands in the way)
+        let mut trees: Vec<&Stood> = stood.iter().collect();
+        trees.sort_by(|a, b| b.high.total_cmp(&a.high));
+        let named = |o: Vec3, d: Vec3, s: &Stood| stands.under(o, d, ground(o, d).unwrap_or(f32::INFINITY), px).and_then(|(k, i)| stands.get(k, i)).is_some_and(|(_, n)| n.at == s.at);
+        let (mut from_above, mut from_side) = (0, 0);
+        for s in &trees[..20] {
+            from_above += usize::from(named(s.at + Vec3::Y * (s.high + 1.0), Vec3::NEG_Y, s));
+            let mid = s.at + Vec3::Y * (0.5 * s.high);
+            let o = mid + Vec3::new(-1.0, 0.2, 0.0);
+            from_side += usize::from(named(o, (mid - o).normalize(), s));
+        }
+        assert!(from_above >= 17 && from_side >= 5, "{from_above} from above, {from_side} from the side, of 20");
+    }
+
     #[test]
     fn ornskoldsvik_grows_its_trees_by_its_ground() {
         let look = crate::look::Look::standard();

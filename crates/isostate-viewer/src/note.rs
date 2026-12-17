@@ -518,9 +518,13 @@ impl Where<'_, '_> {
         };
         let chosen = self.picked.what.map(say);
         let pointer = self.seen.hovered.as_ref().and_then(|h| h.0).map(say);
-        // what was clicked at the showcase's fair, by its label
+        // what was clicked at the showcase's fair, by its label, or the plant or the animal of a
+        // real place, by its name
         let chosen = chosen.or_else(|| {
             let show = self.showcase.as_ref()?;
+            if let Some((_, w)) = &show.named {
+                return Some(format!("the {} (at the showcase)", w.name.to_lowercase()));
+            }
             let (b, i) = show.selected?;
             Some(format!("{} (at the showcase)", show.fair.blocks.get(b)?.slots.get(i)?.label))
         });

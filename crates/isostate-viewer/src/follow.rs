@@ -73,6 +73,11 @@ pub struct Followable {
     pub size: f32,
 }
 
+/// What a thing that can be followed is called, where it has a name of its own beside its kind's
+/// (a real place's animal: "Following the khulan", not "the animal").
+#[derive(Component, Clone, Copy, Debug)]
+pub struct Called(pub &'static str);
+
 /// What the view follows, if anything, what it is, where it was last drawn, and where the view's
 /// middle was left on the level when it was last moved after it.
 #[derive(Resource, Default, Debug)]
@@ -192,6 +197,7 @@ pub fn click(
     mut following: ResMut<Following>,
     mut toasts: Option<ResMut<crate::Toasts>>,
     things: Query<(Entity, &GlobalTransform, &InheritedVisibility, &Followable)>,
+    called: Query<&Called>,
     mut right: Local<Option<f32>>,
 ) {
     if crate::right_click(&mut right, &buttons, motion.delta.length(), crate::may_right_click(&ui, brush.as_deref())) {
@@ -209,7 +215,8 @@ pub fn click(
     let Some((e, what, at)) = under(cam, cam_t, fov, cursor, things.iter()) else { return };
     if following.on != Some(e) {
         if let Some(t) = toasts.as_mut() {
-            t.say("follow", &format!("Following the {}", what.word()), "A right click lets go", time.elapsed_secs());
+            let name = called.get(e).map_or(what.word(), |c| c.0);
+            t.say("follow", &format!("Following the {name}"), "A right click lets go", time.elapsed_secs());
         }
     }
     following.take(e, what, at);
