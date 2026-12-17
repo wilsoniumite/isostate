@@ -894,7 +894,7 @@ pub fn end_year(sim: &mut Sim) {
     // courses (docs/rules/courses.md): the ways the carts wore, their places and courses; read by no rule
     time(Step::EndCourses, || crate::courses::close_year(st, C, P, year));
     // the railway's course (docs/rules/railways.md): the year's points and courses; read by no rule
-    time(Step::EndRailCourse, || crate::rail_course::close_year(st, P, year));
+    time(Step::EndRailCourse, || crate::rail_course::close_year(st, year));
     time(Step::EndSquares, || crate::squares::close_year(st, C, P, year));
     time(Step::EndObserver, || observer::yearly(st, C, P, year, events));
     // engel: the date the lean reads in next year's months, whatever the switches

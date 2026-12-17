@@ -435,11 +435,6 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carting.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
-    /// The ways' switches that are not one way's own: the railway's course
-    /// laid by the simulation and kept (on under the game's rules since roads
-    /// stage 5c, off on the tests' island; see docs/rules/railways.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub ways: crate::rail_course::WaysParams,
     /// Ports as built: every shore cell a berth, and quays, docks and
     /// terminals built where a town's trade pays for them (off by default,
     /// and in the experimental rules; see docs/rules/ports.md).
@@ -589,7 +584,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::squares::SquaresParams>("squares"),
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
-    said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
     said::<crate::market_news::MarketNewsParams>("market_news"),
@@ -888,7 +882,6 @@ pub fn default_params() -> Params {
         squares: crate::squares::SquaresParams::game(),
         courses: crate::courses::CourseParams::game(),
         carriage: crate::carriage::CarriageParams::default(),
-        ways: crate::rail_course::WaysParams::game(),
         // A landing can grow into a port on either start.
         ports: crate::ports::PortParams::game(),
         // joint (docs/rules/joint.md): off, and its game() is off
@@ -1080,7 +1073,9 @@ pub const FORGOTTEN: &[&str] = &[
     "mines.enabled", "mines.glut", "mines.royalty_activity",
     "tasks.enabled", "tasks.land", "tasks.computing", "tasks.models", "tasks.office_machines", "tasks.lorry", "tasks.own_run", "tasks.whole",
     "railways.enabled", "railways.order_book", "rail_max_projects", "spur_min_flow", "canals.navvies", "crossings.standing", "lorry.roads", "lorry.keep", "lorry.till", "haulage.handling", "haulage.wear", "highways.trunk", "highways.bypass", "courses.nodes_sea", "courses.made_stays", "ways.rail_radius", "ways.rail_round_water", "tree.seed_trades", "tree.plant_waits", "land.metres", "woods.record", "ports.enabled", "state.university",
-    // the island maker's, gone on 17 December 2026 with its switches: there is one land
+    // the island maker's, gone on 17 December 2026 with its switches: there is one land; and the
+    // railway's course, laid in every game since (its switch was off only on the island maker's land)
+    "ways",
     "land.enabled", "land.globe.enabled", "land.fine", "land.land_fraction", "land.relief", "land.coarse_steps", "land.fine_steps", "land.erodibility", "land.deposition", "land.creep", "land.max_slope", "land.upland_lakes", "land.lowland_lake", "land.rain", "land.lakes",
 ];
 

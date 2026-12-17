@@ -1,7 +1,8 @@
 //! The railway's course (`docs/rules/railways.md`), laid by the
-//! simulation and kept: roads stage 5b, behind `ways.rail_course`, on in the
-//! game since roads stage 5c (11 December 2026), when the viewer began to
-//! draw it. Nothing in the economy reads it.
+//! simulation and kept: roads stage 5b, on in the game since roads stage 5c
+//! (11 December 2026), when the viewer began to draw it, and in every run
+//! since its switch, `ways.rail_course`, went on 17 December 2026 (it was off
+//! only on the island maker's land). Nothing in the economy reads it.
 //!
 //! - **The railway's point in a cell.** The lines through a cell pass at one
 //!   point, chosen the year the first of them reaches it and never moved
@@ -39,8 +40,6 @@
 use isostate_globe::m;
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
-
 use crate::content::Content;
 use crate::courses::{self, Course, CourseBook, CART_LIMIT, CELL_M, DRY_M, FINE, INSET, LEAN, PAD, RES, SIDE, TRY, WATER_SQ, WET};
 use crate::crossings::{self, OnLand};
@@ -48,36 +47,6 @@ use crate::finder::{grade, seek, BuildStep, Field, LandBox, Leave};
 use crate::params::Params;
 use crate::squares::Tenant;
 use crate::state::State;
-
-/// The switch: the ways' switches that are not one way's own.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct WaysParams {
-    /// The railway's course is laid by the simulation and kept, link by link
-    /// between each cell's railway point, the year a line is promoted, with
-    /// its levels, its quantities and its structures, and the record keeps it
-    /// (`rail_course`, docs/rules/railways.md). Read by no rule.
-    pub rail_course: bool,
-}
-
-/// No switch of its own for the Rules tab and nothing fixed at the start, as
-/// the courses' (`params::RULES`, where it is listed by its field).
-impl crate::params::Rule for WaysParams {}
-
-impl Default for WaysParams {
-    /// Off: the tests' frozen island lays no course (`params::test_island_land`).
-    fn default() -> WaysParams {
-        WaysParams { rail_course: false }
-    }
-}
-
-impl WaysParams {
-    /// The game's: the railway's course laid and kept, which the viewer
-    /// draws (roads stage 5c, 11 December 2026).
-    pub fn game() -> WaysParams {
-        WaysParams { rail_course: true }
-    }
-}
 
 /// A double line's formation, metres: 30 feet, the width a Great Western
 /// line kept between the walls of its bridges and tunnels and on its banks,
@@ -274,7 +243,7 @@ impl RailBook {
 /// Whether the rule acts in this run: it is on and the roads' courses are
 /// kept (their ground is the railway's too).
 pub fn active(st: &State, P: &Params) -> bool {
-    P.ways.rail_course && courses::active(st, P) && st.wc.kept()
+    courses::active(st, P) && st.wc.kept()
 }
 
 /// What a cell of line costs to build, hand-months: its rails, timber and
@@ -721,8 +690,8 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
 }
 
 /// The year's end: the log of the points chosen and the courses laid since the last.
-pub fn close_year(st: &mut State, P: &Params, year: i64) {
-    if !P.ways.rail_course || !st.rc.kept() {
+pub fn close_year(st: &mut State, year: i64) {
+    if !st.rc.kept() {
         return;
     }
     let b = &mut st.rc;
