@@ -4,6 +4,20 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
+## 2026-12-17: one game
+
+**The 300-goods game is the main line.** Stella: "Yeah, make it the main line." Version 0.6.0 keeps the 30-goods game under its tag. In the game: the main menu, Start game.
+
+**No great families.** They leave new games, and their tabs, orders and cards leave the screen. The family game may come back after 1.0. In the game: New game has fewer rows.
+
+**The old game's measuring tools are gone.** Sweeps, bands, the gauge of elegance, probes and trials: about 80,000 lines. `isostate-core report` plays histories side by side and prints one table for each. Both starts of planet 7 play the same to the byte as before the cut.
+
+**Tests in minutes.** A test of one mechanism plays a small content of 30 goods. Only the tests of the whole game play all 300.
+
+**A short gate, kept in git.** `tools/gate.py` merges, looks for private words, tests what changed, takes a picture and pushes. The old one took 84 minutes to land its last page.
+
+**Short documents.** A start page, the road to 1.0, a backlog of two screens, and a design page for each large piece. The viewer's own page went from 295 KB to 11.
+
 ## 2026-12-16: what landed
 
 **Entry weighs only the methods that could pay (night/g-speed-entry-sparse).** Each town still draws sites for every method it knows, since skipping a draw would move the firms' random stream. A bound on the best return any of the town's sites could give then passes over a method that cannot reach the hurdle. The rest are weighed on their own goods only. Entry chooses exactly what the full weighing chose: every run is the same to the byte, so there is no switch. A check runs both side by side. At 300 goods and 1,200 methods, entry fell from 1.70 to 0.15 s a year on landfall area 17 and from 0.90 to 0.09 s settled. Its share of the mean year fell from 52% to 9%, and the slowest year from 6.3 to 3.8 s. Two other designs, indexing by output and a bound kept from last year, would have lost 80% and 3% of entry's proposals.
