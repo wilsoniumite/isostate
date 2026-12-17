@@ -13,19 +13,22 @@
 | [incomes.md](incomes.md) | Incomes from work and property, one rule for every need |
 | [regions.md](regions.md) | Bigger regions, more towns |
 
-**What they lean on.** Longer, older, still right in what they decide. Figures measured on the 30-goods game are out of date.
+**What they lean on.** Older, shorter now, still right in what they decide. Where one of them and a page above disagree, the page above is right.
 
 | Page | For |
 |---|---|
+| [matter.md](matter.md) | The matter crate: what it is for, its modules, how to run it. Start here for anything below |
+| [matter-compile.md](matter-compile.md), [units.md](units.md) | What the compile writes, where today's 300 goods came from, what a unit weighs |
+| [matter-crust.md](matter-crust.md) | Deposits from the planet's history, and what the core receives today |
 | [prospecting.md](prospecting.md) | How the region comes to know its ground |
-| [matter.md](matter.md), [matter-compile.md](matter-compile.md), [units.md](units.md) | The matter crate, and how it writes the game's goods |
-| [matter-crust.md](matter-crust.md), [matter-deposits.md](matter-deposits.md) | Deposits from the planet's history |
-| [matter-inventions.md](matter-inventions.md), [ladders.md](ladders.md) | Ideas with their years and parents, and machines by generation |
-| [matter-machines.md](matter-machines.md), [matter-plant-bills.md](matter-plant-bills.md), [matter-labour.md](matter-labour.md), [matter-tasks-rule.md](matter-tasks-rule.md) | Plant, and hours by class of work |
-| [matter-sources.md](matter-sources.md), [matter-open-data.md](matter-open-data.md) | Where matter's numbers come from, and what has been checked |
-| [core-interfaces.md](core-interfaces.md) | Several goods from one run, and the other joins between matter and the core |
-| [husbandry.md](husbandry.md) | Crops by climate |
-| [ways.md](ways.md), [matter-card.md](matter-card.md), [water-ground.md](water-ground.md) | Roads, bridges and banks; the water and the ground as one |
+| [matter-inventions.md](matter-inventions.md), [ladders.md](ladders.md) | Ideas with their years, parents, materials and heat; machines by generation, with their sources |
+| [matter-labour.md](matter-labour.md) | Hours by class of work, the tasks rule, clerks and overseers |
+| [matter-plant-bills.md](matter-plant-bills.md), [matter-machines.md](matter-machines.md) | Plant: bills, least size and life; machinery as a template |
+| [matter-card.md](matter-card.md) | Timber's wall, and the railway's ten works as a ruler |
+| [matter-sources.md](matter-sources.md) | Where matter's numbers come from, and the two checks against sources and open data |
+| [core-interfaces.md](core-interfaces.md) | Several goods from one run, co-products in the market, a price abroad, demand by need |
+| [husbandry.md](husbandry.md) | Husbandry bought where it pays (asleep), and what crops by climate will need |
+| [ways.md](ways.md), [water-ground.md](water-ground.md) | Roads, streets and highways; the water and the ground as one |
 | [words.md](words.md) | The words on the screen |
 
 A comment in the code may name a page that is no longer here. The tag `v0.6.0` has it: `git show v0.6.0:docs/designs/globe.md`.
