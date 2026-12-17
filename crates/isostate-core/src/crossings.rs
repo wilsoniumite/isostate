@@ -861,22 +861,6 @@ pub(crate) fn river_index<L: Fine + ?Sized>(l: &L) -> Vec<Vec<(u32, u32)>> {
     index
 }
 
-/// The metres of river the straight line from `a` to `b` crosses, at the
-/// width costs are reckoned in (`WIDTH_PER_ROOT_FLOW` times the root of
-/// the flow there), every point where it meets a drawn river (one that
-/// carries `MIN_FLOW` and up) counted, as `links_for` counts them without
-/// going round (a railway's straight piece: `rail_course::route_prices`).
-/// `index` is `river_index`'s.
-pub(crate) fn river_metres<L: Fine + ?Sized>(l: &L, index: &[Vec<(u32, u32)>], a: (f32, f32), b: (f32, f32)) -> f32 {
-    let mut span = 0.0f64;
-    for (_, r, i, u) in cross_line(l, index, a, b) {
-        let flow = l.flow(r as usize);
-        let q = (flow[i as usize] + (flow[i as usize + 1] - flow[i as usize]) * u).max(0.0) as f64;
-        span += WIDTH_PER_ROOT_FLOW * q.sqrt();
-    }
-    span as f32
-}
-
 /// The table of crossings for a land: every link between two neighbouring
 /// land cells whose way, drawn straight between their meeting places, crosses
 /// a drawn river, with each crossing and the river's width there.

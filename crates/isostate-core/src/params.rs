@@ -1143,9 +1143,12 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// `canals.climb` and `canals.water` (a canal's locks priced from an
 /// engineer's estimate, and no pound where no stream could feed it), and
 /// `roads`, the whole table of roads and bridges paid for by parishes and
-/// turnpike trusts with tolls (the roads the carts wear stay). A
+/// turnpike trusts with tolls (the roads the carts wear stay). Two railway
+/// switches never on went the same day: `ways.rail_bank_price` (working a
+/// grade, rise and fall and a deep tunnel's years priced in the course) and
+/// `ways.rail_route` (the promoters' route priced on the course's card). A
 /// name with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads"];
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.

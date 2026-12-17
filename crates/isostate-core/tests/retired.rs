@@ -136,7 +136,7 @@ fn the_constants_are_the_values_the_settings_had() {
 /// refused, as any name that is not a setting is.
 #[test]
 fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
-    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb"]);
+    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route"]);
     let P = test_params();
     let mut old = serde_json::to_value(&P).unwrap();
     for key in params::FORGOTTEN {
@@ -192,4 +192,27 @@ fn an_old_params_file_that_names_railways_climb_still_reads() {
     assert_eq!(test_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
     assert_eq!(test_params().with_toml_overrides("[railways]\nclimb = true\ncool_years = 7\n").unwrap(), P);
     assert!(params::set_field(&P, "railways.climb", &json!(true)).is_err());
+}
+
+/// The rules deleted on 17 December 2026, never switched on in a game: an old
+/// `params.json` names `canals.climb`, `canals.water`, the whole `roads` table
+/// and the two railway switches `ways.rail_bank_price` and `ways.rail_route`,
+/// and still reads as the same file without them; typed today they are refused.
+#[test]
+fn an_old_params_file_that_names_the_rules_deleted_on_17_december_still_reads() {
+    let P = test_params();
+    let mut old = serde_json::to_value(&P).unwrap();
+    old["canals"]["climb"] = json!(false);
+    old["canals"]["water"] = json!(false);
+    old["roads"] = json!({"enabled": false, "toll": 0.05, "turnpike_stone": 110.0});
+    old["ways"]["rail_bank_price"] = json!(false);
+    old["ways"]["rail_route"] = json!(false);
+    let json = serde_json::to_string_pretty(&old).unwrap();
+    assert_eq!(Params::from_json_str(&json).unwrap(), P, "params.json");
+    assert_eq!(test_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
+    let toml = format!("{}\n[roads]\nenabled = true\n", toml::to_string(&P).unwrap());
+    assert_eq!(Params::from_toml_str(&toml).unwrap(), P, "TOML");
+    for key in ["canals.climb", "canals.water", "roads.enabled", "ways.rail_bank_price", "ways.rail_route"] {
+        assert!(params::set_field(&P, key, &json!(true)).is_err(), "--set {key}");
+    }
 }

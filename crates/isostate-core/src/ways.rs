@@ -514,12 +514,7 @@ impl Net {
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
         let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
         let d = tr::distances(&g, &nodes);
-        // (the railway's route reads the course's card where `ways.rail_route` acts)
-        let route = if way.id == RAILWAY && crate::rail_course::route_on(st, P) && !st.rc.route_works.is_empty() {
-            crate::rail_course::route_graph(st)
-        } else {
-            build_graph(&st.world, &laid, &way.build)
-        };
+        let route = build_graph(&st.world, &laid, &way.build);
         let heads = way.heads.map_or_else(Vec::new, |heads| heads(st));
         let any = laid.iter().any(|&l| l) || !heads.is_empty();
         Net { laid, any, heads, g, act, d, from_town: BTreeMap::new(), route, reach: None }
@@ -879,10 +874,6 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
     book.pair_cooldown.retain(|_, until| *until > year);
     book.spot_cooldown.retain(|_, until| *until > year);
     let W = st.world.W;
-    // the railway's route on the course's card (docs/rules/rail-course.md, "The route"): off, nothing
-    if way.id == RAILWAY {
-        crate::rail_course::route_prices(st, C, P, year);
-    }
     let mut net = Net::new(st, P, way);
 
     // ---- trunks: pairs of towns, the busiest first

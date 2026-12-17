@@ -160,9 +160,7 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
 
 /// What the ground charges a railway's route: `transport::rail_build_graph`'s
 /// numbers. Slopes, mountains and bridges are dear, and a unit of height
-/// (1,500 m) costs 40 cells of level line. Where `ways.rail_route` acts the
-/// route reads none of them: each link is priced on the course's card
-/// (`rail_course::route_prices`, docs/rules/rail-course.md, "The route").
+/// (1,500 m) costs 40 cells of level line.
 pub fn build_cost() -> BuildCost {
     BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: 40.0, laid: 0.15 }
 }
