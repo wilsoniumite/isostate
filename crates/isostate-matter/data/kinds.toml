@@ -27,7 +27,7 @@
 # ------------------------------------------------------------------------------ the hand hours by class
 #
 # Each row's hours by hand, about 1750 or in its process's first years, in the five classes of the game's
-# table of tasks: haul, tend, clerk, judge and presence (docs/designs/matter-tasks.md). src/kinds.rs reads
+# table of tasks: haul, tend, clerk, judge and presence (docs/designs/matter-labour.md, "Each row's hours by class"). src/kinds.rs reads
 # the fields above; src/tending.rs reads the rest with a reader of its own:
 #   presence   the share of a row's hours that only a person may do, set by hand for each kind
 #   fallback   the kind's split of its hours other than presence over haul, tend, clerk and judge (summing

@@ -1,4 +1,4 @@
-//! Plant as goods with a life (docs/designs/matter-plant.md; the hooks' contract is docs/designs/matter-era.md):
+//! Plant as goods with a life (docs/designs/matter-plant-bills.md, "What matter does with a bill"; the hooks' contract is docs/designs/matter-era.md):
 //! wear made and taken as a product, interest at r charged as hours, and what is built carried from decade to
 //! decade. Asleep behind `p.era.plant`. Its build-time rows, which make `prod:plant:<key>` (the plant of a works
 //! able to make one unit of its good a year, worn for a year) from a bill's goods and building hours over its

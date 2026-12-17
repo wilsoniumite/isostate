@@ -1,4 +1,4 @@
-//! The game's tasks rule, copied (docs/designs/matter-tasks-rule.md).
+//! The game's tasks rule, copied (docs/designs/matter-labour.md, "The tasks rule, copied").
 //!
 //! The core lets machines take a works' hours class by class: every hour is of
 //! one of five classes (haul, tend, clerk, judge and presence, which no machine
