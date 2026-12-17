@@ -192,7 +192,8 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     let urban: Vec<f64> = (0..T).map(|i| if st.town_active[i] { st.urban_pop[i] } else { 0.0 }).collect();
     s.set("urban_share", t, pairwise_sum(&urban) / pop_sum.max(1.0));
     let emp = pairwise_sum(&ms.employment).max(1e-9);
-    let ag = pairwise_sum(&ms.ex_labor_by_sector[..3]);
+    // Meadows can come after the pits in the content table.
+    let ag: f64 = ms.ex_labor_by_sector.iter().zip(&C.sector_digs).filter_map(|(&hands, &digs)| (!digs).then_some(hands)).sum();
     s.set("ag_share", t, ag / emp);
     s.set("ind_share", t, C.sum_methods_of(&ms.firm_labor_by_method) / emp);
     let gdp = ms.hh_spend + ms.lord_spend + ms.urban_rent + st.m_invest;

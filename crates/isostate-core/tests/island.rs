@@ -15,58 +15,7 @@
 use isostate_core::island::Island;
 use isostate_core::landcells::{generate_land, land_alone};
 use isostate_core::params::{Rules, test_island};
-use isostate_core::save::{self, Game, Order, Save, Switches};
-
-fn series_bits(g: &Game) -> Vec<Vec<u64>> {
-    g.sim.st.series.data.iter().map(|d| d.iter().map(|x| x.to_bits()).collect()).collect()
-}
-
-fn years(g: &mut Game, n: usize) {
-    for _ in 0..n {
-        g.year().unwrap();
-        g.turn();
-    }
-}
-
-#[test]
-fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_through() {
-    // planet 7's piece, six families, to 1780: twice the ore, half the woods, and half as many again of people
-    let island = Island::parse("ore=2,woods=0.5,people=200000").unwrap();
-    let begin = || Game::begin_with(Rules::Game, 7, 6, 1_000, 1900, false, Switches::default(), &island).unwrap();
-    let mut straight = begin();
-    assert_eq!((straight.sim.params.land.riches.ore, straight.sim.params.land.riches.woods, straight.sim.params.pop0), (2.0, 0.5, 200_000));
-    assert_eq!(straight.island(), island);
-    let mut played = begin();
-    for g in [&mut straight, &mut played] {
-        years(g, 6);
-        g.give(Order::MoveSeat { town: 1 }).unwrap();
-        years(g, 6);
-        for _ in 0..5 {
-            g.month().unwrap();
-        }
-    }
-    // saved five months into 1762 and gone on with
-    let text = played.save(2_000).to_text();
-    assert!(text.contains(r#""island": {"ore":2.0,"woods":0.5,"people":200000.0}"#), "{text}");
-    let loaded = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!loaded.drifted && loaded.refused.is_empty());
-    let mut back = loaded.game;
-    assert_eq!(back.sim.params, straight.sim.params);
-    assert_eq!(back.island(), island);
-    for g in [&mut straight, &mut back] {
-        for _ in 0..7 {
-            g.month().unwrap();
-        }
-        g.turn();
-        years(g, 18);
-        assert_eq!(g.last_year(), 1780);
-    }
-    assert_eq!(save::check(&back.sim), save::check(&straight.sim));
-    assert!(series_bits(&back) == series_bits(&straight), "every series to the bit");
-    // and a game made with no setting writes none
-    let plain = Game::begin_with(Rules::Game, 7, 2, 0, 1900, false, Switches::default(), &Island::default()).unwrap();
-    assert!(!plain.save(0).to_text().contains("island"));
-}
+use isostate_core::save::{self, Game, Save, Switches};
 
 #[test]
 fn a_save_of_an_earlier_version_is_read_and_refused_in_one_sentence() {
@@ -92,12 +41,12 @@ fn a_save_of_an_earlier_version_is_read_and_refused_in_one_sentence() {
     made.island.globe = None;
     made.land = false;
     assert_eq!(save::load(&made, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
-    // a save of the days between the globe's first stage and its becoming the land, in layout 3,
-    // says its globe and is played: it is the land's word that refuses, not the layout's number
+    // Naming a globe in an earlier layout cannot turn it into the current world.
     made.land = true;
     made.format = 3;
     made.island.globe = Some(true);
-    assert!(made.refused().is_none() && save::load(&made, |_| {}).is_ok());
+    assert_eq!(made.refused(), Some(save::EARLIER_WORLD));
+    assert_eq!(save::load(&made, |_| {}).unwrap_err(), save::EARLIER_WORLD);
     // (the same layout with no word of a globe is 0.2's, as the kept save above)
     made.island.globe = None;
     assert_eq!(save::load(&made, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));

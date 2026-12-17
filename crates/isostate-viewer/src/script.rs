@@ -19,7 +19,6 @@
 //!                     out of sight and back, bare.rs)
 //!     click:LABEL     click the button that says LABEL (the smallest thing on
 //!                     screen holding that text; a card open over it stops the click)
-//!     decide:N        click option N of the open decision, counting from 0
 //!     wait:SECONDS    let the game run
 //!     frames:N        let N frames pass
 //!     settle          wait until nothing is being worked out (the renderer's
@@ -29,24 +28,23 @@
 //!     sample:SECONDS  let the game run and count, frame by frame, where the
 //!                     clock stood, how far the season moved and how long the
 //!                     frames' work took (those a month or a year came in apart)
-//!     run:SECONDS     the same, keeping the years going: a decision that opens
-//!                     is given its default and the clock is started again
+//!     run:SECONDS     the same, keeping the years going: a clock that a card
+//!                     stopped is started again
 //!     until:PART      let the game run until the clock is this far through a
 //!                     year (until:0.95 is just before the year turns)
 //!     goto:YEAR       the clock to January of YEAR: at or behind the present
 //!                     as dragging the knob there does; ahead of it, in a
-//!                     sandbox, a run on to that January (settle waits for
-//!                     it), and in the family game nothing, with a line saying why
+//!                     game, a run on to that January (settle waits for it)
 //!     print[:NOTE]    print the clock and its date, the cards (the opening card
-//!                     in its own words), the orders that wait for the year's
-//!                     end, the order panel, what scenery is on screen and
+//!                     in its own words), the edits that wait for the year's
+//!                     turn, what scenery is on screen and
 //!                     what putting it there cost, the side panel's title and
 //!                     text, every text of the note about what was clicked,
 //!                     and in a sandbox how wide the tray is laid out
 //!     scenery[:NOTE]  build the year on the clock afresh and say whether what
 //!                     is on screen is that; stops the run if it is not
-//!     tab:NAME        open a side panel (family, holdings, markets, news, none;
-//!                     a sandbox's hand and rules, and families for its family tab)
+//!     tab:NAME        open a side panel (markets, news, towns, none; a game's
+//!                     hand and rules)
 //!     pick:X,Z        click the map at this spot (pick.rs says what that picks);
 //!                     pick:town:NAME and pick:works:NAME pick a town or a
 //!                     standing works by the start of its name, pick:pit:KIND
@@ -146,23 +144,21 @@ use bevy::render::render_resource::{TextureFormat, TextureUsages};
 use bevy::render::view::screenshot::{save_to_disk, Screenshot};
 use bevy::ui::{FocusPolicy, ScrollPosition, UiSystems};
 
-use crate::family::FamilyView;
-use crate::game::{ActionButton, DecideButton, Game};
+use crate::game::Game;
 use crate::live::Live;
 use crate::overlay::{GoodStep, MapOverlay, Overlay, OverlayChip};
 use crate::ui::{self, GoodRow, MarketsChip, MarketsShow, UiState};
-use crate::{world, Data, InspectActions, MainCam, Orbit, Picked, Timeline};
+use crate::{world, Data, MainCam, Orbit, Picked, Timeline};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Step {
     /// the key, and whether Shift is held with it
     Key(KeyCode, bool),
     Click(String),
-    Decide(usize),
     Wait(f32),
     Frames(u32),
     Settle,
-    /// seconds, and whether to answer decisions and keep the clock going
+    /// seconds, and whether to keep the clock going
     Sample(f32, bool),
     /// how far through a year the clock must be
     Until(f32),
@@ -184,9 +180,6 @@ enum Step {
     Scroll(f32),
     /// scroll the card of what was clicked down this far
     Card(f32),
-    /// the card a new family game asks its family's name on (Lexi 107, 144), opened for a picture:
-    /// a game nobody is at never asks
-    Naming,
     /// the view follows the train, animal, boat or cart nearest its middle, as a click on it does
     /// (follow.rs; Lexi 153)
     Follow(crate::follow::Kind),
@@ -276,9 +269,7 @@ struct Tally {
     last_months: u64,
     /// the step of the season the last frame drew (the ground, the trees and the sun are touched when it changes)
     last_season: i32,
-    /// decisions answered for the player
-    answered: u32,
-    /// start the clock again once the decision's card has gone
+    /// start the clock again once a card that stopped it has gone
     resume: bool,
 }
 
@@ -373,7 +364,6 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             }
             "hold" | "release" => Step::Hold(key_code(arg).ok_or_else(|| format!("{part}: no key called {arg}"))?, word == "hold"),
             "click" if !arg.is_empty() => Step::Click(arg.to_string()),
-            "decide" => Step::Decide(num("the option")? as usize),
             "wait" => Step::Wait(num("the seconds")?),
             "frames" => Step::Frames(num("the frames")? as u32),
             "settle" => Step::Settle,
@@ -389,7 +379,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "scenery" => Step::Scenery(arg.to_string()),
             // a panel that is none of these is refused, and not taken for closing the panel
             "tab" if ui::Tab::parse(arg).is_some() || arg.eq_ignore_ascii_case("none") => Step::Tab(ui::Tab::parse(arg)),
-            "tab" => return Err(format!("{part}: the panels are family, holdings, markets, news, hand, rules, families and none")),
+            "tab" => return Err(format!("{part}: the panels are markets, news, towns, hand, rules and none")),
             "pick" if arg.starts_with("town:") || arg.starts_with("works:") || arg.starts_with("pit:") =>Step::Pick(PickAt::Named(arg.to_string())),
             "pick" => match nums()?.as_slice() {
                 [x, z] => Step::Pick(PickAt::Spot(*x, *z)),
@@ -417,7 +407,6 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "go" => return Err(format!("{part}: go takes the name of a thing at the showcase, as go:a flat beach")),
             "scroll" => Step::Scroll(num("the pixels")?),
             "card" if arg.parse::<f32>().is_ok() => Step::Card(num("the pixels")?),
-            "naming" => Step::Naming,
             "follow" => match crate::follow::Kind::called(arg.trim()) {
                 Some(what) => Step::Follow(what),
                 None => return Err(format!("{part}: follow takes train, animal, boat or cart")),
@@ -627,21 +616,18 @@ fn print_state(world: &mut World, note: &str) {
         }
     );
     let cards = world.resource::<Game>().summary();
-    let fam = world.get_resource::<FamilyView>().and_then(|f| f.player()).map(|p| format!("cash {}, {} works, {} squares", ui::money(p.cash), p.works, p.land)).unwrap_or_default();
     let ph = season(world);
     println!("script: {}{}; {}; date \"{}\"; season {:.3}", if note.is_empty() { String::new() } else { format!("[{note}] ") }, clock, sim, date, ph);
-    println!("script:   {cards}; {fam}");
+    println!("script:   {cards}");
     if let Some(line) = world.get_resource::<crate::note::NoteLine>() {
         println!("script:   the note's line: {}{}", line.said(), line.last.as_ref().map(|p| format!("; the last note kept: {}", p.display())).unwrap_or_default());
     }
-    // what waits for the year's end, as the Family panel lists it
+    // what waits for the year's turn, as the Hand tab lists it
     if let Some(l) = live {
-        let rep = world.get_resource::<FamilyView>().and_then(|f| f.player()).map(|p| &p.rep);
-        let lines: Vec<String> = l.standing.waiting.iter().map(|o| crate::live::order_words(o, &data.r, rep)).collect();
+        let lines: Vec<String> = l.standing.waiting.iter().map(|o| crate::live::order_words(o, &data.r)).collect();
         println!(
-            "script:   under the date: \"{under}\"; waiting for the year's end: {}; {} promised; pegs on {} squares",
+            "script:   under the date: \"{under}\"; waiting for the year's turn: {}; pegs on {} squares",
             if lines.is_empty() { "nothing".to_string() } else { lines.join(" | ") },
-            ui::money(l.standing.promised as f32),
             l.standing.pegs.len()
         );
     }
@@ -655,24 +641,6 @@ fn print_state(world: &mut World, note: &str) {
     }
     if !says.is_empty() {
         println!("script:   the welcome card says: {}", says.join(" | "));
-    }
-    // the order panel under the inspector: what it says and what can be pressed
-    let mut q = world.query_filtered::<Entity, With<InspectActions>>();
-    let panel: Vec<Entity> = q.iter(world).collect();
-    let mut said = Vec::new();
-    for e in panel {
-        texts(world, e, &mut said);
-    }
-    let mut q = world.query::<(Entity, &ActionButton)>();
-    let buttons: Vec<Entity> = q.iter(world).map(|(e, _)| e).collect();
-    let mut labels = Vec::new();
-    for e in buttons {
-        texts(world, e, &mut labels);
-    }
-    if !said.is_empty() || world.resource::<Picked>().what.is_some() {
-        let lines: Vec<String> = said.iter().take(8).map(|s| s.chars().take(70).collect()).collect();
-        println!("script:   order panel says: {}", if lines.is_empty() { "nothing".to_string() } else { lines.join(" | ") });
-        println!("script:   order buttons: {}", if labels.is_empty() { "none".to_string() } else { labels.join(", ") });
     }
     // the side panel: how many rows, how far scrolled, and its last few lines
     let mut q = world.query_filtered::<(Entity, &ScrollPosition, &ComputedNode), With<ui::PanelBody>>();
@@ -926,26 +894,10 @@ fn sample(world: &mut World, t: &mut Tally) {
     }
 }
 
-/// For a `run` step: give an open decision its default, and start the clock
-/// again once its card has gone. True if something was pressed this frame.
+/// For a `run` step: start the clock again once a card that stopped it has
+/// gone. True if something was pressed this frame.
 fn keep_playing(world: &mut World, sc: &mut Script) -> bool {
-    let game = world.resource::<Game>();
-    let (open, busy) = (game.open, game.busy);
-    if let Some(id) = open {
-        if busy {
-            return false;
-        }
-        let default = world.get_resource::<FamilyView>().and_then(|f| f.player()).and_then(|p| p.rep.pending.iter().find(|d| d.id == id)).map_or(0, |d| d.default);
-        let mut q = world.query::<(Entity, &DecideButton)>();
-        let hit = q.iter(world).find(|(_, d)| d.id == id && d.option == default).map(|(e, _)| e);
-        if let Some(e) = hit {
-            press(world, sc, e);
-            sc.tally.answered += 1;
-            sc.tally.resume = true;
-            return true;
-        }
-        return false;
-    }
+    let busy = world.resource::<Game>().busy;
     if sc.tally.resume && !busy {
         sc.tally.resume = false;
         if !world.resource::<Timeline>().playing {
@@ -961,11 +913,10 @@ fn print_tally(world: &World, t: &Tally, secs: f32) {
     let (k, _) = clock_year(world);
     let pc = |n: u32| 100.0 * n as f32 / t.playing.max(1) as f32;
     println!(
-        "script: sampled {secs} s, {} frames, {} years' turns, {:.1} months on the clock, {} decisions answered; the clock ran in {} frames: in {:.0}% of them the simulation stood at a year's turn (an order would be carried out at once), in {:.0}% a month or the year's end was being worked out, in {:.1}% the clock stood waiting for it",
+        "script: sampled {secs} s, {} frames, {} years' turns, {:.1} months on the clock; the clock ran in {} frames: in {:.0}% of them the simulation stood at a year's turn (an order would be carried out at once), in {:.0}% a month or the year's end was being worked out, in {:.1}% the clock stood waiting for it",
         t.frames,
         k.saturating_sub(t.k0),
         (world.resource::<Timeline>().t - t.t0) * 12.0,
-        t.answered,
         t.playing,
         pc(t.can_act),
         pc(t.stepping),
@@ -1014,9 +965,8 @@ fn print_work(t: &Tally) {
 }
 
 /// The `goto:YEAR` step: the clock to January of `year`. At or behind the
-/// present it goes there as the knob dragged there would; ahead of it a
-/// sandbox runs on to it, as a press on the timeline there does, and the
-/// family game, whose years ahead come only by playing them, does nothing.
+/// present it goes there as the knob dragged there would; ahead of it a game
+/// runs on to it, as a press on the timeline there does.
 fn goto(world: &mut World, year: i32) {
     let data = world.resource::<Data>();
     let (y0, latest) = (data.r.y0, data.latest());
@@ -1041,10 +991,7 @@ fn goto(world: &mut World, year: i32) {
                 println!("script: goto:{year}: nothing to run on to: the run's last year has been played");
             }
         }
-        Some(_) => println!(
-            "script: goto:{year}: nothing done: January {year} is ahead of the present ({}), and in the family game the years ahead come only by playing them (the clock, Next month, To January)",
-            to(latest)
-        ),
+        Some(_) => println!("script: goto:{year}: nothing done: January {year} is ahead of the present ({})", to(latest)),
         None => println!("script: goto:{year}: nothing done: January {year} is past the end of this recorded run"),
     }
 }
@@ -1125,17 +1072,6 @@ fn step(world: &mut World, sc: &mut Script) {
                 }
                 frame = true;
             }
-            Step::Decide(n) => {
-                let open = world.resource::<Game>().open;
-                let mut q = world.query::<(Entity, &DecideButton)>();
-                let hit = q.iter(world).find(|(_, d)| Some(d.id) == open && d.option == n).map(|(e, _)| e);
-                match hit {
-                    Some(e) => press(world, sc, e),
-                    // none open, or its options are unlit while the year turns
-                    None => println!("script: no click: no option {n} of an open decision can be clicked"),
-                }
-                frame = true;
-            }
             Step::Wait(s) => {
                 if !sc.begun {
                     sc.begun = true;
@@ -1175,7 +1111,7 @@ fn step(world: &mut World, sc: &mut Script) {
                 let undoing = world.get_resource::<crate::take_back::Undo>().is_some_and(|u| u.out());
                 // (and a note's picture written, and every shader the renderer has been asked for made)
                 let shaders = world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0);
-                let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && game.marks_built() && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
+                let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
                 if !quiet && now >= sc.until {
                     fail("the game did not settle in two minutes");
                 }
@@ -1201,7 +1137,7 @@ fn step(world: &mut World, sc: &mut Script) {
                     sc.begun = true;
                     sc.until = now + 60.0;
                 }
-                // a decision that opens is given its default, as `run` does, to keep the years going
+                // a clock that a card stopped is started again, as `run` does, to keep the years going
                 if keep_playing(world, sc) {
                     return;
                 }
@@ -1357,19 +1293,6 @@ fn step(world: &mut World, sc: &mut Script) {
                 match crate::follow::nearest(q.iter(world), what, at) {
                     Some((e, at, _)) => world.resource_mut::<crate::follow::Following>().take(e, what, at),
                     None => println!("script: follow: no {} drawn", what.word()),
-                }
-                frame = true;
-            }
-            Step::Naming => {
-                let me = world.get_resource::<crate::family::FamilyView>().and_then(|v| v.player()).map(|p| p.rep.index);
-                match (me, world.get_resource_mut::<crate::naming::Naming>()) {
-                    (Some(me), Some(mut naming)) => {
-                        naming.open_first(me);
-                        if let Some(mut game) = world.get_resource_mut::<Game>() {
-                            game.name_first();
-                        }
-                    }
-                    _ => println!("script: naming: no family of the player's to name (a family game's)"),
                 }
                 frame = true;
             }
@@ -1596,12 +1519,12 @@ mod tests {
 
     #[test]
     fn the_steps_of_both_kinds_are_read() {
-        let steps = parse("key:Space; wait:2;click:Next year;decide:1;frames:3;settle;sample:5;run:10;print:a note;tab:markets;pick:31.5,27.5;look:60,46,130;scroll:36;shot:out/a.png").unwrap();
-        assert_eq!(steps.len(), 14);
+        let steps = parse("key:Space; wait:2;click:Next year;frames:3;settle;sample:5;run:10;print:a note;tab:markets;pick:31.5,27.5;look:60,46,130;scroll:36;shot:out/a.png").unwrap();
+        assert_eq!(steps.len(), 13);
         assert_eq!(steps[0], Step::Key(KeyCode::Space, false));
         assert_eq!(steps[2], Step::Click("Next year".into()));
-        assert_eq!((&steps[6], &steps[7]), (&Step::Sample(5.0, false), &Step::Sample(10.0, true)));
-        assert_eq!(steps[10], Step::Pick(PickAt::Spot(31.5, 27.5)));
+        assert_eq!((&steps[5], &steps[6]), (&Step::Sample(5.0, false), &Step::Sample(10.0, true)));
+        assert_eq!(steps[9], Step::Pick(PickAt::Spot(31.5, 27.5)));
         // a town or a works by its name, and the pointer resting on a spot
         let named = parse("pick:town:Oakbury;pick:works:Fairfax Mill;hover:43.5,37.2;hover:none").unwrap();
         assert_eq!(named, vec![Step::Pick(PickAt::Named("town:Oakbury".into())), Step::Pick(PickAt::Named("works:Fairfax Mill".into())), Step::Hover(Some((43.5, 37.2))), Step::Hover(None)]);
@@ -1631,15 +1554,17 @@ mod tests {
         assert_eq!(parse("good:up").err().unwrap(), "good:up: good:next or good:back");
         assert_eq!(parse("half:all").err().unwrap(), "half:all: half:island, half:goods or half:work");
         // a panel that is no panel was once taken for closing the panel
-        assert_eq!(parse("tab:famly").err().unwrap(), "tab:famly: the panels are family, holdings, markets, news, hand, rules, families and none");
-        assert_eq!(parse("tab").err().unwrap(), "tab: the panels are family, holdings, markets, news, hand, rules, families and none");
-        assert_eq!(parse("tab:none;tab:None;tab:Holdings").unwrap(), [Step::Tab(None), Step::Tab(None), Step::Tab(Some(ui::Tab::Holdings))]);
+        assert_eq!(parse("tab:famly").err().unwrap(), "tab:famly: the panels are markets, news, towns, hand, rules and none");
+        assert_eq!(parse("tab").err().unwrap(), "tab: the panels are markets, news, towns, hand, rules and none");
+        assert_eq!(parse("tab:none;tab:None;tab:Towns").unwrap(), [Step::Tab(None), Step::Tab(None), Step::Tab(Some(ui::Tab::Towns))]);
+        // the family game's panels went with it
+        assert!(parse("tab:family").is_err() && parse("tab:holdings").is_err());
         // what print says of a panel: on one line, the empty texts left out, cut where asked
         let said: Vec<String> = ["March 1791", "", "By hand: the people\nof Garside halved", " "].map(String::from).to_vec();
         assert_eq!(said_in_one_line(&said, 600), "March 1791 | By hand: the people / of Garside halved");
         assert_eq!(said_in_one_line(&said, 5), "March\u{2026}");
-        // a sandbox's tabs, and its name for the family's (key 5 is its fifth tab)
-        assert_eq!(parse("tab:hand;tab:Rules;tab:families;key:5").unwrap(), [Step::Tab(Some(ui::Tab::Hand)), Step::Tab(Some(ui::Tab::Rules)), Step::Tab(Some(ui::Tab::Family)), Step::Key(KeyCode::Digit5, false)]);
+        // a game's tabs (key 5 is its fifth tab)
+        assert_eq!(parse("tab:hand;tab:Rules;tab:markets;key:5").unwrap(), [Step::Tab(Some(ui::Tab::Hand)), Step::Tab(Some(ui::Tab::Rules)), Step::Tab(Some(ui::Tab::Markets)), Step::Key(KeyCode::Digit5, false)]);
         // steps are parted by semicolons: commas belong to pick and look
         assert!(parse("key:M,key:M").is_err());
     }

@@ -142,6 +142,37 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
 }
 
 #[test]
+fn a_whole_stack_changes_only_the_first_size_on_its_own_bill() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    let extra = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{stack}");
+    let unchanged = with_trades(&extra).unwrap();
+    let whole = with_trades(&format!("{extra}\nmin_capacity = 3181.125")).unwrap();
+    let card = whole.cards.iter().find(|c| c.method == "charcoal_furnace").unwrap();
+    assert_eq!(card.min_capacity, Some(3181.125));
+    assert!(whole.cards.iter().all(|c| c.method == card.method || c.min_capacity.is_none()));
+    let mut files = whole.files.clone();
+    let text = &mut files.iter_mut().find(|(k, _)| k == "content.toml").unwrap().1;
+    let g = compile::read_game(text).unwrap();
+    let m = g.methods.iter().find(|m| m.name == "charcoal_furnace").unwrap();
+    assert_eq!(m.min_capacity, 3181.125);
+    assert_eq!(m.capital["bar_iron"], 0.09177);
+    assert_eq!(text.matches("min_capacity = ").count(), 1);
+    *text = text.replace("min_capacity = 3181.125\n", "");
+    // Same stocks, tasks, input quantities, prices and K0.
+    assert_eq!(unchanged.files, files);
+}
+
+#[test]
+fn the_minimum_must_be_buildable_from_a_real_delivery() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    for size in ["-1.0", "0.0", "1e-9", "nan", "inf", "1e308"] {
+        let extra = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{stack}\nmin_capacity = {size}");
+        let err = with_trades(&extra).err().unwrap();
+        assert!(err.contains("plant_bill") && err.contains("min_capacity"), "{err}");
+    }
+}
+
+#[test]
 fn a_plant_bill_leaves_a_new_trades_least_size_alone() {
     // A synthetic change of bill. The new trade must already have an
     // ordinary plant with a minimum size. That plant still fixes K0.
@@ -222,6 +253,87 @@ fn only_fixed_recipes_may_renew_a_real_part_of_the_plant() {
         let err = compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit).err().unwrap();
         assert!(err.contains("plant_bill") && err.contains("renewal"), "{err}");
     }
+}
+
+#[test]
+fn the_mill_replaces_hand_work_on_the_same_stone() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let manual = include_str!("../data/plant_trials/hand_breaking.toml");
+    let stamps = include_str!("../data/trades/limestone_stamps.toml");
+    let build = |b: &str, s: &str| {
+        let h = format!("fixed_inputs = [\"limestone_crusher\", \"limestone_stamps\"]\n{}\n{rock}\n{b}\n{s}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit)
+    };
+    let w = build(manual, stamps).unwrap();
+    let file: toml::Value = toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let method = |n: &str| file["method"].as_array().unwrap().iter().find(|m| m["name"].as_str() == Some(n)).unwrap();
+    let a = method("limestone_crusher");
+    let b = method("limestone_stamps");
+    assert_eq!(a["known"].as_bool(), Some(true));
+    assert_eq!(b["known"].as_bool(), Some(false));
+    assert_eq!(b["needs"][0].as_str(), Some("limestone_crusher"));
+    assert_eq!(b["discover"]["crushed_limestone"].as_float(), Some(136440.0));
+    assert_eq!(b["output"], a["output"]);
+    assert_eq!(b["K0"], a["K0"]);
+    assert_eq!(b["inputs"]["stone"], a["inputs"]["stone"]);
+    assert!(a["labor"].as_float().unwrap() > b["labor"].as_float().unwrap());
+    assert!(b["capital"]["iron"].as_float().unwrap() > 0.0);
+    assert_eq!(a["capital"].as_table().unwrap().len(), 1);
+    assert!(w.cards.iter().find(|c| c.method == "limestone_stamps").unwrap().acc.folds.contains_key("work"));
+    assert!(build("", stamps).is_err());
+    for bad in [
+        stamps.replace("needs = [\"limestone_crusher\"]", "needs = []"),
+        stamps.replace("loads = 136440.0", ""),
+        stamps.replace("136440.0", "nan"),
+        stamps.replace("136440.0", "-1.0"),
+        format!("{stamps}\nexperience = 1.0"),
+        format!("{stamps}\n{}", stamps.replace("limestone_stamps", "second_mill")),
+    ] {
+        assert!(build(manual, &bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn the_breaker_has_two_hammers_and_no_drive() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let manual = include_str!("../data/plant_trials/hand_breaking.toml");
+    let build = |b: &str| {
+        let h = format!("fixed_inputs = [\"limestone_crusher\"]\n{}\n{rock}\n{b}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit)
+    };
+    let before = build("").unwrap();
+    let after = build(manual).unwrap();
+    let c = before.cards.iter().find(|c| c.method == "limestone_crusher").unwrap();
+    let d = after.cards.iter().find(|c| c.method == "limestone_crusher").unwrap();
+    assert_eq!(d.inputs, c.inputs);
+    assert_eq!(d.inputs.len(), 1);
+    assert!((d.inputs["stone"] - 1.0).abs() < 1e-12);
+    assert!(c.acc.folds.contains_key("work"));
+    assert!(d.acc.folds.is_empty() && d.acc.dropped.is_empty());
+    assert_eq!(d.heat, 0.0);
+    assert_eq!(d.acc.hours, d.acc.est);
+    assert_eq!(d.acc.hours, d.own);
+    assert_eq!(&d.own[1..], &[0.0; 4]);
+    assert!((d.own[0] - 17.6155 * 39.9 / 1000.0).abs() < 1e-12);
+    let kg = compile::read_game(&t.content).unwrap().unit_kg("tools").unwrap();
+    let kit = d.capital.as_ref().unwrap();
+    assert_eq!(kit.len(), 1);
+    assert!((kit["tools"] * kg * 170305.0 / (12.0 * 39.9) - 2.722).abs() < 1e-10);
+    let written = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (written(&before), written(&after));
+    let size = |g: &compile::Game| g.methods.iter().find(|m| m.name == "limestone_crusher").unwrap().k0;
+    assert_eq!(size(&a), size(&b));
+    assert!(b.good("crushed_limestone").unwrap().price > a.good("crushed_limestone").unwrap().price);
+    let invalid = with_trades(&format!("{rock}\n{manual}")).err().unwrap();
+    assert!(invalid.contains("fixed_inputs"), "{invalid}");
+    for bad in ["0.0", "nan", "-5.0", "inf"] {
+        let err = build(&manual.replace("17.6155", bad)).err().unwrap();
+        assert!(err.contains("hand breaking"), "{err}");
+    }
+    let wrong = build(&format!("{SHAFT}\nhand_breaking_h_t = 3.0")).err().unwrap();
+    assert!(wrong.contains("hand breaking"), "{wrong}");
 }
 
 #[test]

@@ -12,13 +12,17 @@ use crate::state::{Event, State};
 use crate::util::{argmax, argmin, bool_f, fmt_pct, pairwise_sum};
 use crate::world::site_context;
 
+/// The famine line: a town that got under this share of the food it needs in a
+/// month went hungry that month (`growth`, the news, settlers and the preview).
+pub const FAMINE_LINE: f64 = 0.82;
+
 pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Event>) -> Vec<f64> {
     let T = st.T_max;
     let act = st.town_active.clone();
     let y: Vec<f64> = st.y_acc.iter().map(|&v| v / 12.0).collect();
     st.y_ratio = (0..T).map(|t| if act[t] { y[t] } else { 0.0 }).collect();
     let mut g: Vec<f64> = y.iter().map(|&v| (P.growth_slope * m::ln(v.max(1e-3)) + P.growth_base).clamp(-0.04, P.growth_cap)).collect();
-    let famine: Vec<bool> = (0..T).map(|t| act[t] && st.food_min_acc[t] < 0.82).collect();
+    let famine: Vec<bool> = (0..T).map(|t| act[t] && st.food_min_acc[t] < FAMINE_LINE).collect();
     for t in 0..T {
         if famine[t] {
             g[t] -= 0.02;
@@ -78,6 +82,7 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     crate::ages::year(st, C, P, &y, year);
     st.y_acc.iter_mut().for_each(|v| *v = 0.0);
     st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
+    st.engel.meals.new_year();
     g
 }
 

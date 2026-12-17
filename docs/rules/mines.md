@@ -1505,7 +1505,7 @@ square with an unexpired lease may warrant different treatment.
 ### The furnace that bought its firebrick
 
 Repeat the comparison in the [world with a coke oven and a
-firebrick kiln](../worlds/matter.md). On landfall 4 the first
+firebrick kiln](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md). On landfall 4 the first
 annual figures to change are those for 1776, over a century
 before Oakham lost its mine. The island has 31 years with hunger
 after 1900 instead of 70. There are 285,099 people in 2050

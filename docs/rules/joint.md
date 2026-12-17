@@ -4,7 +4,7 @@
 `crates/isostate-core/src/joint.rs`; the tests are `crates/isostate-core/tests/joint.rs`. Built on 15 December
 2026 as interface 2's rules for co-products ([../designs/core-interfaces.md](../designs/core-interfaces.md),
 interface 2), after the probe of joint products in matter's crate
-([../designs/matter-probe.md](../designs/matter-probe.md)), whose arm B these rules are.
+([../designs/matter-probe.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-probe.md)), whose arm B these rules are.
 
 ## Why
 
@@ -135,7 +135,7 @@ of `tests/outputs.rs` (test yields, not the game's):
 ## The bar, written before the trial
 
 Written and committed before the trial world's first run. The route's bar is that each co-product is steady within
-a tenth inside 36 months ([../designs/matter-route.md](../designs/matter-route.md)). It is read and reported, not
+a tenth inside 36 months ([../designs/matter-route.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/matter-route.md)). It is read and reported, not
 required: whether it is met decides whether co-products go on into the compiled world and step 5, or stay netted.
 
 - **Steady.** For each co-product, take the ratio of its price to its partner's: coke to gas, mutton to wool. Each

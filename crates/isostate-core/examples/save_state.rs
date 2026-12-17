@@ -30,13 +30,11 @@
 //! `xz` from the shell.
 //!
 //! The writer here is rough: every number as its eight (or four, or one) bytes,
-//! little-endian, every list with its length before it. It reaches every field
-//! an example can reach. Three things it cannot: the families' private
-//! fields, most of the books of account, and the inside of a random stream.
-//! The families and the books are carried across by a copy in memory and only
-//! weighed; a random stream is written as how many numbers it has given, found
-//! by drawing from a fresh stream of the same seed until the two agree, and read
-//! back by drawing that many again.
+//! little-endian, every list with its length before it. The trial format omits
+//! the families, books of account and other private state including the pantry.
+//! These are carried across by a copy in memory. For each random stream the
+//! writer counts draws from the same seed until it reaches the same state.
+//! The reader repeats that many draws.
 #![allow(non_snake_case)]
 
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -50,7 +48,7 @@ use isostate_core::chronicle::{ChronicleState, Why};
 use isostate_core::engel::EngelState;
 use isostate_core::landcells::Landform;
 use isostate_core::firms::SameCounts;
-use isostate_core::mat::Mat;
+use isostate_core::mat::{FirmOrders, Mat};
 use isostate_core::mines::Working;
 use isostate_core::observer::{ObserverState, Series, SeriesMeta};
 use isostate_core::peopling::Founding;
@@ -291,18 +289,71 @@ macro_rules! bin_struct {
 }
 
 bin_struct!(Mat { rows, cols, data });
+
+// Keep this probe's original dense Mat bytes, including zeroes for closed
+// works. Only a value with nonzero bits needs storage on the way back in.
+impl Bin for FirmOrders {
+    fn put(&self, w: &mut Vec<u8>) {
+        self.rows().put(w);
+        self.cols().put(w);
+        (self.rows() * self.cols()).put(w);
+        for f in 0..self.rows() {
+            for x in self.row(f) {
+                x.put(w);
+            }
+        }
+    }
+    fn get(r: &mut &[u8]) -> Self {
+        let (rows, cols) = (usize::get(r), usize::get(r));
+        assert_eq!(usize::get(r), rows * cols);
+        let mut orders = Self::zeros(rows, cols);
+        for f in 0..rows {
+            for g in 0..cols {
+                let x = f64::get(r);
+                if x.to_bits() != 0 {
+                    orders[(f, g)] = x;
+                }
+            }
+        }
+        orders
+    }
+}
+
+#[test]
+fn capital_orders_keep_the_dense_probe_format() {
+    let mut old = Mat::zeros(5, 3);
+    old[(1, 2)] = 2.5;
+    old[(3, 0)] = -0.0;
+    let mut bytes = Vec::new();
+    old.put(&mut bytes);
+    let mut rest = bytes.as_slice();
+    let orders = FirmOrders::get(&mut rest);
+    assert!(rest.is_empty());
+    assert_eq!(orders.allocated_rows(), 2);
+    let mut again = Vec::new();
+    orders.put(&mut again);
+    assert_eq!(again, bytes);
+}
+
 bin_struct!(SameCounts { w, rows });
 bin_struct!(Reason { kind, year, town, cell, K, roi, margin, pout, inputs, heat, labor, rent, displaced, agglo, dist, n_cand });
 bin_struct!(Project { a, b, spur, target, town, cells, new, need, order, cash, start, roi, cost, length_km, way, months, serves, paid_in, subs, wages, navvy_pay });
 bin_struct!(RailOpened { year, a, b, km });
 bin_struct!(Why { test, series, value, threshold, baseline, note });
 bin_struct!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
-bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
+bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_town, firm_labor_by_town, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
 bin_struct!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ore, coal, jitter, town_sites, forest0, landform });
 bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling, river });
 bin_struct!(SeriesMeta { label, group, unit });
 bin_struct!(ObserverState { cross_state, milestones, last_alarm, peak, in_slump, slump_start, trough, first_output, base, groups, crossings });
-bin_struct!(EngelState { year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
+// The pantry and its per-food breakdown travel together in memory.
+impl Bin for isostate_core::preview_meals::Meals {
+    fn put(&self, _: &mut Vec<u8>) {}
+    fn get(_: &mut &[u8]) -> Self {
+        Self::default()
+    }
+}
+bin_struct!(EngelState { meals, year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
 bin_struct!(ChronicleState {
     kinds, reached, branch_opened, branch_extended, city_passed, pop, urban, coal, wage, moved, prices, peak, decline_told, leaders, challenger, lead_years, held,
     held_since, ousted, fell, told, redrawn
@@ -514,6 +565,7 @@ macro_rules! state_parts {
                 wants: Default::default(),
                 // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the roads are
                 trade_routes: Default::default(),
+                market_news: Default::default(),
                 // city (docs/rules/city.md): carried across as the roads are
                 city: Default::default(),
                 // ages (docs/rules/ages.md): carried across as the roads are
@@ -659,6 +711,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     let mut r = bytes;
     let mut st = get_state(&mut r);
     st.families = carry.families.clone();
+    st.engel.meals = carry.engel.meals.clone();
     st.acct = carry.acct.clone();
     st.gauges = carry.gauges.clone();
     st.rd = carry.rd.clone();
@@ -674,6 +727,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.linked = carry.linked.clone();
     st.joint = carry.joint.clone();
     st.wants = carry.wants.clone();
+    st.market_news = carry.market_news.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();
     st.tf = carry.tf.clone();

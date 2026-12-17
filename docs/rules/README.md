@@ -1231,7 +1231,7 @@ away.
   `commons.carry_debt`.
 - **roads** (off under both sets of rules: a probe's prototype): roads,
   turnpikes and bridges that somebody pays for, a parish out of its rate and
-  a turnpike trust out of its tolls. [dx-roads.md](../probes/dx-roads.md),
+  a turnpike trust out of its tolls. [dx-roads.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/probes/dx-roads.md),
   `roads.enabled`.
 - **hands**: a town cannot hire hands it does not have. When even the
   highest wage the month allows leaves more hands wanted than the town has
@@ -1386,7 +1386,7 @@ away.
 - **pace** (acts only from 1901; on since its check of 26 November 2026): a works asks each
   month for a twelfth of the plant still to come and not a quarter, so that it comes in over a
   year on the mean, which takes three tenths off timber's swing and nearly half off bricks'
-  after 1900, and half off building's ([tr-timber.md](../probes/tr-timber.md)). With
+  after 1900, and half off building's ([tr-timber.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/probes/tr-timber.md)). With
   `firms.by_month` on it acts from 1750. [pace.md](pace.md), `pace.enabled`.
 - **each works in its own month** (off under the game's rules): each works is reviewed at the close
   of its own month on its own last twelve months' books, and none at the year's end; each town's
@@ -1537,3 +1537,6 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
 - **Fuel at the works** (off in the game). A works burns the mix of fuels
   the town can deliver to it. Any other input in short supply leaves some
   of each fuel in the shop. [fuel.md](fuel.md), `fuel.ration`.
+- **Monthly market news** (on for new games). The same post carries
+  prices, skills and survey results. [market-news.md](market-news.md),
+  `market_news.enabled`, fixed at the start.

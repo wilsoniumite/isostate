@@ -224,7 +224,7 @@ the machines' own ideas above. By machine, each with its parents:
   vehicle), the heavy articulated lorry (the diesel lorry), the container (the
   motor vehicle), lorries routed by computer (the articulated lorry and the
   computer on the desk);
-- the pit's own machines ([docs/designs/pit-machines.md](../designs/pit-machines.md),
+- the pit's own machines ([docs/designs/pit-machines.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/pit-machines.md),
   "The new uses"), each the first idea and the one rung of a use laid only under
   the switch: locomotives and belts below ground, `pit_haulage`, 1912 (the face
   conveyor and the motor vehicle), and the pit run from one room, `pit_minding`,

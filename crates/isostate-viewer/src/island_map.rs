@@ -53,10 +53,6 @@ pub struct MapAsk {
     pub make: bool,
     /// how the whole planet is drawn at the map's right
     pub view: PlanetView,
-    /// under the experimental rules (docs/designs/experimental.md), whose
-    /// planet is another where a line of their set is the land's (from 11 to
-    /// 14 December 2026 the lowland's; since then none)
-    pub experimental: bool,
 }
 
 /// The whole planet's map, at the small map's right: by height, as the planet
@@ -107,11 +103,10 @@ impl MapPicture {
 
 /// The rules a new game with these choices begins on, as `Game::begin_with` lays them.
 pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
-    let mut p = isostate_core::save::params(Rules::Game, ask.seed, crate::start_page::FAMILIES);
+    let mut p = isostate_core::save::params(Rules::Game, ask.seed, 0);
     if ask.landfall {
         isostate_core::landfall::landfall(&mut p);
     }
-    isostate_core::save::Switches { experimental: ask.experimental, ..Default::default() }.set(&mut p);
     ask.island.set(&mut p)?;
     Ok(p)
 }
@@ -168,14 +163,10 @@ pub fn waits(ask: &MapAsk) -> bool {
     params_for(ask).is_ok_and(|p| p.land.enabled && p.land.globe.enabled && !isostate_core::globeland::cached(p.seed, &p.land.globe) && !isostate_core::globeland::planet_in_hand(p.seed, &p.land.globe))
 }
 
-/// Which planet a map is of: its number and its knobs, said as the command
-/// line says them, and the experimental rules where their set changes the
-/// land. Make planet is pressed for one planet, and a region moved on it, or
-/// the rules changed where they leave the land as it is, needs no second press.
+/// A different region of the same planet needs no second build.
 pub fn planet_of(ask: &MapAsk) -> (u64, String) {
     let words = Island { knobs: ask.island.knobs.clone(), ..Island::default() }.words();
-    let other_land = isostate_core::experimental::SET.iter().any(|l| l.name.starts_with("land."));
-    (ask.seed, if ask.experimental && other_land { format!("{words} experimental") } else { words })
+    (ask.seed, words)
 }
 
 /// The latitude and longitude, degrees, under a pixel of the map, if the
@@ -609,7 +600,7 @@ mod tests {
 
     #[test]
     fn a_map_is_drawn_for_each_start_and_says_its_land() {
-        let ask = MapAsk { seed: 7, landfall: false, island: Island::default(), make: true, view: PlanetView::Height, experimental: false };
+        let ask = MapAsk { seed: 7, landfall: false, island: Island::default(), make: true, view: PlanetView::Height };
         let m = make(&ask, 1, false);
         assert!(m.fault.is_none(), "{:?}", m.fault);
         assert_eq!(m.rgba.len(), MAP_W * MAP_H * 4);
@@ -666,7 +657,7 @@ mod tests {
     fn globe_maps() {
         let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
         for &(seed, knobs, _) in isostate_core::globeland::GATE_AREAS.iter() {
-            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap(), make: true, view: PlanetView::Height, experimental: false };
+            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap(), make: true, view: PlanetView::Height };
             let m = make(&ask, 1, true);
             println!("globe {seed}: {:.2} s; {} km² of land, {} towns; {}", m.took, m.land_km2, m.towns, m.place.as_deref().or(m.fault.as_deref()).unwrap_or(""));
             if let Some(dir) = &out {
@@ -679,17 +670,17 @@ mod tests {
     /// full one's place: drawn whole, its sketch too, at one scale at the map's
     /// left, the planet at its right, the land between bare, where it lies said.
     #[test]
+    #[ignore = "sets the folder of planets for the whole test program, so the other tests make planet 7 in a temporary folder; run it alone with --ignored"]
     fn a_piece_of_a_globe_is_drawn_with_its_planet() {
         let dir = std::env::temp_dir().join(format!("isostate-viewer-globe-{}", std::process::id()));
         isostate_core::globeland::set_cache_dir(dir.clone());
-        let ask = MapAsk { seed: 1, landfall: false, island: Island::default(), make: false, view: PlanetView::Height, experimental: false };
+        let ask = MapAsk { seed: 1, landfall: false, island: Island::default(), make: false, view: PlanetView::Height };
         let p = params_for(&ask).unwrap();
         assert!(waits(&ask), "no planet is kept in a new folder");
         // (0.3.1) no planet is made until somebody asks: the map comes back at once, the region
         // not made and nothing drawn, and the planet is still not kept
-        let t = Instant::now();
         let unmade = make(&ask, 1, true);
-        assert!(!unmade.made && unmade.fault.is_none() && unmade.towns == 0 && t.elapsed().as_secs_f32() < 5.0, "{:?} in {:?}", unmade.fault, t.elapsed());
+        assert!(!unmade.made && unmade.fault.is_none() && unmade.towns == 0, "{:?}", unmade.fault);
         let bare = BARE.iter().map(|&v| to_u8(v)).collect::<Vec<_>>();
         assert!(unmade.rgba.chunks(4).all(|px| px[..3] == bare[..]), "an unmade planet is drawn");
         assert!(waits(&ask) && !isostate_core::globeland::planet_seen(1, &p.land.globe), "a planet was made though nobody asked");

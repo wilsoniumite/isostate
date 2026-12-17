@@ -56,7 +56,7 @@ been preventing.
 builds the share of the remaining capacity that it pays for at that
 month's prices. A forge can start on the value of its lumber alone,
 with all its iron still on order. On landfall 4 in
-[the trial of two irons](../worlds/matter.md#where-the-first-bar-comes-from)
+[the trial of two irons](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#where-the-first-bar-comes-from)
 the first bloomery gained capacity in January 1743 on lime and a trace
 of brick. The second started a year later on lumber and a trace of
 lime, the third in January 1745 on lumber alone. By the time they made
@@ -1529,7 +1529,7 @@ a works frees its share of the stream.
 This assumes steady water and a constant requirement per unit of
 capacity. The trial leaves out seasonal low flow, changes to the
 river downstream and the cost of a race or a dam. See the
-[edge-tool comparison](../worlds/matter.md#a-stream-for-the-edge-tool-works)
+[edge-tool comparison](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#a-stream-for-the-edge-tool-works)
 for the difference it makes on one island.
 
 ## Fixed ingredients

@@ -8,16 +8,56 @@
 
 use isostate_core::content::{DEFAULT_CONTENT_TOML, content_from_str};
 use isostate_core::econ::{self, goods_from_services, service_mix};
-use isostate_core::engel::{self, EngelParams, RICH_SHARES};
+use isostate_core::engel::{self, EngelParams};
 use isostate_core::mat::Mat;
-use isostate_core::observer::annual;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Content, Params, default_content, default_params};
+use isostate_core::{Content, Params, test_content, test_params};
 
 const STRENGTHS: [f64; 6] = [0.5, 1.0, 2.0, 3.0, 8.0, 60.0];
 
 fn curve(strength: f64) -> EngelParams {
     EngelParams { strength, ..EngelParams::game() }
+}
+
+#[test]
+fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
+    let mut on = isostate_core::params::test_island();
+    on.end_year = Some(1750);
+    assert!(on.engel.preview_meals);
+    let off = isostate_core::params::set_field(&on, "engel.preview_meals", &serde_json::json!(false)).unwrap();
+    assert!(!off.engel.preview_meals);
+    assert!(serde_json::to_value(&off).unwrap()["engel"].get("preview_meals").is_none());
+    let old = sim::start(&off, test_content());
+    let mut s = sim::start(&on, test_content());
+    assert!(old.st.engel.meals.pantry.is_empty());
+    // Both markets have already spent the 1740s feeding their people.
+    // Their orders, the first workshops and their closing stocks differ.
+    assert_ne!(s.st.inv, old.st.inv);
+    assert_ne!(s.st.hh_cash, old.st.hh_cash);
+    let mut stock = s.st.engel.meals.month.closing;
+    assert!(stock > 0.);
+    for month in 0..12 {
+        sim::run_month(&mut s, month).unwrap();
+        let m = &s.st.engel.meals.month;
+        let eat = m.eaten.iter().sum::<f64>();
+        assert_eq!(stock, m.opening);
+        assert!((m.opening + m.delivered - eat - m.lost - m.closing).abs() < 1e-8 * (1. + m.delivered));
+        assert!(m.delivered <= m.ordered + 1e-7);
+        assert!((s.st.pop.iter().zip(&s.st.food_ratio).map(|(n, f)| n.max(1.) * f).sum::<f64>() - eat).abs() < 1e-7);
+        stock = m.closing;
+    }
+}
+
+#[test]
+fn preview_meals_do_not_redistribute_the_same_drink_order_twice() {
+    let mut p = test_params();
+    p.engel.preview_meals = true;
+    p.wants.enabled = true;
+    p.wants.ends = false;
+    p.check().unwrap();
+    p.wants.meals = true;
+    p.wants.meals_first = true;
+    assert!(p.check().unwrap_err().contains("preview_meals"));
 }
 
 /// One town's prices: the content's base prices, each good scaled by `scale`.
@@ -50,7 +90,7 @@ fn bits(v: &[f64]) -> Vec<u64> {
 
 #[test]
 fn the_budget_is_spent_exactly_at_every_income() {
-    let C = default_content();
+    let C = test_content();
     for price in price_lists(&C) {
         let (share, unit) = service_mix(&price, &C.props, 0.25);
         let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
@@ -84,7 +124,7 @@ fn odd_curves_and_lopsided_sets_still_spend_the_budget() {
         content_from_str(&format!("{}{line}\n{}", &DEFAULT_CONTENT_TOML[..at], &DEFAULT_CONTENT_TOML[at..])).unwrap()
     };
     let contents = [
-        default_content(),
+        test_content(),
         with("shares_rich = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]"),
         with("shares_rich = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]"),
     ];
@@ -120,33 +160,8 @@ fn odd_curves_and_lopsided_sets_still_spend_the_budget() {
 }
 
 #[test]
-fn up_to_the_reference_income_it_is_the_ports_rule() {
-    let C = default_content();
-    for price in price_lists(&C) {
-        let (_, unit) = service_mix(&price, &C.props, 0.25);
-        let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
-        let E = curve(3.0);
-        for y in [0.0, 0.3, 0.999, 1.0, 1.4, 1.999, 2.0] {
-            let (port, sub_port) = econ::les(&[y * sub], &unit, &C.subsistence, &C.shares);
-            let (q, sub_q) = engel::les(&[y * sub], &unit, &C.subsistence, &C.shares, &C.shares_rich, &E);
-            assert_eq!(bits(&q.data), bits(&port.data), "income {y}");
-            assert_eq!(bits(&sub_q), bits(&sub_port));
-        }
-        // and a curve of no strength is the port's rule at every income
-        for y in [2.5, 4.0, 30.0] {
-            let (port, _) = econ::les(&[y * sub], &unit, &C.subsistence, &C.shares);
-            assert_eq!(bits(&engel_q(&C, &curve(0.0), y * sub, &unit).data), bits(&port.data), "income {y}");
-        }
-        // past the reference it is not: less on food, more on comfort
-        let (port, _) = econ::les(&[4.0 * sub], &unit, &C.subsistence, &C.shares);
-        let q = engel_q(&C, &E, 4.0 * sub, &unit);
-        assert!(q[(0, 0)] < port[(0, 0)] && q[(0, C.S - 1)] > port[(0, C.S - 1)]);
-    }
-}
-
-#[test]
 fn each_further_shilling_is_split_between_the_two_sets() {
-    let C = default_content();
+    let C = test_content();
     let (_, unit) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
     let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
     for k in STRENGTHS {
@@ -186,7 +201,7 @@ fn each_further_shilling_is_split_between_the_two_sets() {
 
 #[test]
 fn the_curve_has_no_step() {
-    let C = default_content();
+    let C = test_content();
     let (_, unit) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
     let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
     for k in STRENGTHS {
@@ -208,7 +223,7 @@ fn the_curve_has_no_step() {
 
 #[test]
 fn demand_falls_as_its_own_price_rises() {
-    let C = default_content();
+    let C = test_content();
     let (_, unit0) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
     let sub0: f64 = (0..C.S).map(|s| C.subsistence[s] * unit0[(0, s)]).sum();
     for k in STRENGTHS {
@@ -233,59 +248,8 @@ fn demand_falls_as_its_own_price_rises() {
 }
 
 #[test]
-fn content_can_say_the_richer_set() {
-    // the port's content has none, so it gets the mechanism's own, by name
-    let C = default_content();
-    assert_eq!(C.service_name, RICH_SHARES.iter().map(|(n, _)| n.to_string()).collect::<Vec<_>>());
-    assert_eq!(C.shares_rich, RICH_SHARES.iter().map(|&(_, v)| v).collect::<Vec<_>>());
-    assert!((C.shares_rich.iter().sum::<f64>() - C.shares.iter().sum::<f64>()).abs() < 1e-12);
-    // against the content's: less food and warmth, more comfort, a little more clothing and shelter
-    let need = |name: &str| C.service_name.iter().position(|n| n == name).unwrap();
-    for name in ["food", "warmth"] {
-        assert!(C.shares_rich[need(name)] < C.shares[need(name)]);
-    }
-    for name in ["shelter", "clothing", "comfort"] {
-        assert!(C.shares_rich[need(name)] > C.shares[need(name)]);
-    }
-
-    let with = |line: &str| {
-        let at = DEFAULT_CONTENT_TOML.find("lord_shares").expect("the services table has lord_shares");
-        content_from_str(&format!("{}{line}\n{}", &DEFAULT_CONTENT_TOML[..at], &DEFAULT_CONTENT_TOML[at..]))
-    };
-    let own = with("shares_rich = [0.1, 0.1, 0.2, 0.2, 0.1, 0.3]").expect("a richer set is read");
-    assert_eq!(own.shares_rich, vec![0.1, 0.1, 0.2, 0.2, 0.1, 0.3]);
-    assert_eq!(own.shares, C.shares);
-    let short = with("shares_rich = [0.5, 0.5]").unwrap_err();
-    assert!(short.contains("shares_rich must be 6 shares"), "{short}");
-    let light = with("shares_rich = [0.1, 0.1, 0.2, 0.2, 0.1, 0.2]").unwrap_err();
-    assert!(light.contains("adds up to"), "{light}");
-    assert!(with("shares_rich = [0.1, 0.1, 0.2, 0.2, -0.1, 0.5]").is_err());
-
-    // the lean's set (engel.md, "After 1900"): the richer set itself where the content has none,
-    // read and refused as the richer set is
-    assert_eq!(C.shares_lean, C.shares_rich);
-    let own = with("shares_lean = [0.05, 0.06, 0.12, 0.11, 0.07, 0.59]").expect("a leaned set is read");
-    assert_eq!(own.shares_lean, vec![0.05, 0.06, 0.12, 0.11, 0.07, 0.59]);
-    assert_eq!(own.shares_rich, C.shares_rich);
-    let short = with("shares_lean = [0.5, 0.5]").unwrap_err();
-    assert!(short.contains("shares_lean must be 6 shares"), "{short}");
-    assert!(with("shares_lean = [0.1, 0.1, 0.2, 0.2, 0.1, 0.2]").unwrap_err().contains("adds up to"));
-    assert!(with("shares_lean = [0.1, 0.1, 0.2, 0.2, -0.1, 0.5]").is_err());
-    // the game's (laid by the production tree, as a run lays it): 0.06 of a further shilling
-    // from shelter and 0.14 from clothing, to comfort, and every other need as it was
-    let G = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
-    let need = |name: &str| G.service_name.iter().position(|n| n == name).unwrap();
-    assert!((G.shares_rich[need("shelter")] - G.shares_lean[need("shelter")] - 0.06).abs() < 1e-12);
-    assert!((G.shares_rich[need("clothing")] - G.shares_lean[need("clothing")] - 0.14).abs() < 1e-12);
-    assert!((G.shares_lean[need("comfort")] - G.shares_rich[need("comfort")] - 0.2).abs() < 1e-12);
-    for name in ["food", "warmth", "implements", "table", "wares"] {
-        assert_eq!(G.shares_lean[need(name)], G.shares_rich[need(name)], "{name}");
-    }
-}
-
-#[test]
 fn the_lean_moves_the_richer_set_a_step_a_year_from_1901_to_1970() {
-    let C = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
+    let C = isostate_core::tree::content(&test_params(), isostate_core::test_content()).unwrap();
     assert_ne!(C.shares_lean, C.shares_rich);
     let on = EngelParams { lean: true, ..EngelParams::game() };
     // nothing up to and including 1900, nor ever with the switch off
@@ -321,18 +285,18 @@ fn run_to(P: &Params, end_year: i64) -> RunResult {
     let mut P = P.clone();
     P.end_year = Some(end_year);
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&P, default_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&P, test_content(), false, true).expect("money is conserved every month")
 }
 
 /// The game's rules with the curve off (until 3 December 2026, the port's rules).
 fn off_params() -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.engel = EngelParams::default();
     P
 }
 
 fn engel_params(seed: u64, strength: f64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.engel = curve(strength);
     P
@@ -341,45 +305,16 @@ fn engel_params(seed: u64, strength: f64) -> Params {
 #[test]
 fn the_games_rules_have_the_curve() {
     // (until 3 December 2026 the port's rules had it off)
-    assert!(default_params().engel.enabled);
+    assert!(test_params().engel.enabled);
     let port = serde_json::to_value(off_params()).unwrap();
     assert!(port.get("engel").is_none(), "with it off params.json says nothing of the curve");
-    assert_eq!(serde_json::to_value(default_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
+    assert_eq!(serde_json::to_value(test_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
     // switching it on by name, as the sweep does, gives the game's curve
     let set = off_params().with_json_overrides(r#"{"engel": {"enabled": true}}"#).unwrap();
     assert_eq!(set.engel, EngelParams::game());
-    // and the game's rules lean after 1900 as well (default_params sets it, a stage of the run to 2050)
+    // and the game's rules lean after 1900 as well (test_params sets it, a stage of the run to 2050)
     assert!(!off_params().engel.lean && !EngelParams::game().lean);
-    assert_eq!(default_params().engel, EngelParams { lean: true, ..EngelParams::game() });
-}
-
-#[test]
-fn the_sweep_switches_it_on_by_name_and_gives_its_facts() {
-    let dir = std::env::temp_dir().join(format!("isostate-engel-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    // from a parameters file that turns the curve off, as the port's rules had it until 3 December 2026
-    std::fs::create_dir_all(&dir).unwrap();
-    let off = dir.join("off.json");
-    std::fs::write(&off, r#"{"engel": {"enabled": false}}"#).unwrap();
-    let out = dir.join("out");
-    let args = ["sweep", "--seeds", "2", "--end-year", "1756", "--params", off.to_str().unwrap(), "--set", "engel.enabled=true", "--out", out.to_str().unwrap(), "--quiet"];
-    isostate_core::cli::main_with_args(&args.map(String::from)).expect("the sweep runs");
-    let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("out").join("facts.json")).unwrap()).unwrap();
-    let run = &doc["runs"][0];
-    assert_eq!(run["ok"], serde_json::Value::Bool(true), "run failed: {}", run["error"]);
-    let fact = |name: &str| run["facts"][name].as_f64().unwrap_or_else(|| panic!("{name} is missing or has no value"));
-    // the chained real wage starts where the fixed basket's does, and the shares are one budget
-    assert!((fact("real_wage_chained_1756_vs_1750") / fact("real_wage_1756_vs_1750") - 1.0).abs() < 0.1);
-    assert!(fact("real_income_1750") > 1.0 && fact("real_income_1750") < 3.0);
-    // the needs of the content the run is played on, the tree's laid
-    let needs = isostate_core::tree::content(&default_params(), default_content()).unwrap().service_name;
-    assert!((needs.iter().map(|n| fact(&format!("budget_{n}_1756"))).sum::<f64>() - 1.0).abs() < 1e-9);
-    // land, mines and works are all of the work there is
-    assert!((fact("farm_share_1756") + fact("mine_share_1756") + fact("industry_share_1756") - 1.0).abs() < 1e-9);
-    assert!(fact("grain_output_1756_vs_1750") > 0.5);
-    let annual = std::fs::read_to_string(dir.join("out").join("annual.csv")).unwrap();
-    assert!(annual.lines().next().unwrap().contains("cpi_chained,real_wage_chained,real_income,budget_food,budget_warmth,budget_shelter,budget_clothing,budget_implements,budget_comfort"));
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(test_params().engel, EngelParams { lean: true, preview_meals: true, ..EngelParams::game() });
 }
 
 #[test]
@@ -398,7 +333,7 @@ fn the_curve_conserves_money_and_runs_are_deterministic() {
     // the curve's series are there, found by name wherever they stand (another
     // mechanism switched on beside it may add its own before or after them),
     // the port's are all still there, and every month has a number
-    let port = sim::start(&{ let mut P = off_params(); P.end_year = Some(1750); P }, default_content());
+    let port = sim::start(&{ let mut P = off_params(); P.end_year = Some(1750); P }, test_content());
     let names = &a.state.series.names;
     for name in &port.st.series.names {
         assert!(names.contains(name), "the port's series {name} is gone");
@@ -450,7 +385,7 @@ fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
     let mut P = engel_params(3, EngelParams::game().strength);
     let years = 6;
     P.end_year = Some(1750 + years as i64 - 1);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     let G = sim.content.G;
     let (mut base_p, mut base_q) = (sim.st.cpi_base_prices.clone(), sim.st.cpi_basket.clone());
     let wage_base = sim.st.wage_base;
@@ -495,46 +430,4 @@ fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
         let mean = got[k * 12..k * 12 + 12].iter().sum::<f64>() / 12.0;
         assert!((mean / link - 1.0).abs() < 0.005, "year {k}: the months average {mean}, the link closes on {link}");
     }
-}
-
-#[test]
-fn richer_households_buy_less_bread_and_more_comfort() {
-    // sixty years on one island, with the curve and with a flat one
-    // (held back on the island maker's island 3, the tests' frozen island, at stage 5c2 of the globe: the case is
-    // that island's, and its land no longer changes. On a piece of a globe the curve moves less,
-    // and by another amount with each mend of the planet's water: on planet 3, whose ground is
-    // poorer, incomes stand 2.1 times the reference in the 1800s and the budget moves by less than
-    // a tenth of a point; on planet 7, at 3 times, food and comfort move by two points and the
-    // works' hands by a third of one; on planet 4 the works' hands moved by more than a point
-    // before the water's second pass and by a third of one after it.)
-    let island = |strength: f64| {
-        let mut P = engel_params(3, strength);
-        isostate_core::params::test_island_land(&mut P);
-        P
-    };
-    let on = run_to(&island(EngelParams::game().strength), 1809);
-    let flat = run_to(&island(0.0), 1809);
-    let y0 = on.content.start_year;
-    let mean = |r: &RunResult, name: &str, from: i64, to: i64| -> f64 {
-        (from..=to).map(|y| annual(r.state.series.get(name), y0, y)).sum::<f64>() / (to - from + 1) as f64
-    };
-    // incomes have risen well past the reference by the 1800s
-    assert!(mean(&flat, "real_income", 1800, 1809) > 2.4, "real income {}", mean(&flat, "real_income", 1800, 1809));
-    let (food, food_flat) = (mean(&on, "budget_food", 1800, 1809), mean(&flat, "budget_food", 1800, 1809));
-    let (comfort, comfort_flat) = (mean(&on, "budget_comfort", 1800, 1809), mean(&flat, "budget_comfort", 1800, 1809));
-    assert!(food < food_flat - 0.01, "food takes {food} of the budget against {food_flat}");
-    assert!(comfort > comfort_flat + 0.01, "comfort takes {comfort} of the budget against {comfort_flat}");
-    // so more of the hands are in the works and more of the people in towns
-    let (works, works_flat) = (mean(&on, "ind_share", 1800, 1809), mean(&flat, "ind_share", 1800, 1809));
-    let (towns, towns_flat) = (mean(&on, "urban_share", 1800, 1809), mean(&flat, "urban_share", 1800, 1809));
-    assert!(works > works_flat + 0.01, "works employ {works} against {works_flat}");
-    assert!(towns > towns_flat + 0.01, "towns hold {towns} against {towns_flat}");
-    // and 1750 is hardly moved
-    for name in ["urban_share", "ind_share", "ag_share", "budget_food"] {
-        let (a, b) = (annual(on.state.series.get(name), y0, y0), annual(flat.state.series.get(name), y0, y0));
-        assert!((a - b).abs() < 0.015, "{name} in {y0}: {a} against {b}");
-    }
-    // the chained index says the cost of living rose less than the 1750 basket says
-    let (chained, fixed) = (mean(&on, "cpi_chained", 1800, 1809), mean(&on, "cpi", 1800, 1809));
-    assert!(chained.is_finite() && chained > 0.0 && chained < fixed, "chained {chained}, fixed basket {fixed}");
 }

@@ -59,6 +59,32 @@ pub const OTHER: &str = "other";
 pub const OTHER_LABEL: &str = "Other goods";
 pub const OTHER_HUE: &str = "#8a8a8a";
 
+/// Markets, Making and the recorded accounts all use the same group names.
+pub(crate) fn lay_matter(c: &mut Content) -> Result<(), String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Groups {
+        goods_group: Vec<GroupLine>,
+    }
+    let rows: Groups = toml::from_str(include_str!("../../../data/matter/groups.toml"))
+        .map_err(|e| format!("Matter goods groups: {e}"))?;
+    for group in rows.goods_group {
+        if !c.goods_sections.iter().any(|s| s.name == group.section) {
+            return Err(format!("Missing section {} for {}", group.section, group.name));
+        }
+        if c.goods_groups.iter().any(|g| g.name == group.name) {
+            return Err(format!("Repeated group {}", group.name));
+        }
+        for member in &group.members {
+            if !c.good_index.contains_key(member) {
+                return Err(format!("Unknown good {member} in {}", group.name));
+            }
+        }
+        c.goods_groups.push(group);
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------- the key
 
 #[derive(Clone, Debug, Default, PartialEq)]

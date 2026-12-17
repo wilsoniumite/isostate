@@ -259,7 +259,11 @@ pub fn diffusion_with(st: &mut State, C: &Content, P: &Params, sea: Option<&crat
         for t in 0..C.NT {
             let mut contact = 0.0;
             for j in 0..T {
-                contact += Wn[i * T + j] * k[(j, t)];
+                let skill = match &st.market_news {
+                    Some(news) => news.skill(i, j, t),
+                    None => k[(j, t)],
+                };
+                contact += Wn[i * T + j] * skill;
             }
             if let Some(s) = sea {
                 contact += Wa[i] * s.know[t];

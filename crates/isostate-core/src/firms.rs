@@ -356,25 +356,45 @@ pub fn table_full_message(year: i64, places: usize) -> String {
     )
 }
 
-/// The order table costs a row of every good per works. Keep the founding
-/// limit in f_alive as before, but pay for these rows as their ids are issued.
-/// Reserve a quarter more rows at a time, capped at the limit. Only the rows
-/// already issued enter the matrix, so a clone copies no unused reserve.
-fn fit_orders(st: &mut State) {
-    let orders = &mut st.f_order;
-    let n = st.F_count;
-    if n > orders.rows {
-        let len = n * orders.cols;
-        if len > orders.data.capacity() {
-            let rows = (n + n / 4).min(st.f_alive.len());
-            orders.data.reserve_exact(rows * orders.cols - orders.data.len());
-        }
-        orders.data.resize(len, 0.0);
-        orders.rows = n;
+/// Extend the columns indexed by permanent firm number together. A closed
+/// firm's records remain available for the history of the town and its owners.
+/// Optional tables open separately, some only after the warm-up.
+pub(crate) fn size_register(st: &mut State, n: usize) {
+    st.f_alive.resize(n, false);
+    for v in [&mut st.f_method, &mut st.f_cell, &mut st.f_town] {
+        v.resize(n, 0);
+    }
+    for v in [&mut st.f_born, &mut st.f_died, &mut st.f_loss_years, &mut st.f_parent] {
+        v.resize(n, 0);
+    }
+    for v in [
+        &mut st.f_K, &mut st.f_order_K, &mut st.f_cash, &mut st.f_rent,
+        &mut st.f_u, &mut st.f_fill, &mut st.f_prod, &mut st.f_profit_acc,
+        &mut st.f_out_acc, &mut st.f_cost_m, &mut st.f_labor,
+    ] {
+        v.resize(n, 0.);
+    }
+    if !st.f_owner.is_empty() {
+        st.f_owner.resize(n, -1);
+        st.f_paid.resize(n, 0.);
+    }
+    if !st.works_lease.is_empty() {
+        st.works_lease.resize(n, 0.);
+    }
+    if !st.works_hands.is_empty() {
+        st.works_hands.resize(n, 1.);
+    }
+    if !st.works_floor.is_empty() {
+        st.works_floor.resize(n, false);
+    }
+    if !st.bm.f_month.is_empty() {
+        st.bm.f_month.resize(n, 0);
+        st.bm.f_held.resize(n, 0);
     }
 }
 
-/// Open firm slot `F_count` and order its capacity. Returns the firm id, or None when the table is full.
+/// Open firm slot `F_count` and order its capacity. Return None if the
+/// table is full or the order is smaller than the method's first plant.
 #[allow(clippy::too_many_arguments)]
 pub fn create_firm(
     st: &mut State,
@@ -393,18 +413,23 @@ pub fn create_firm(
     parent: Option<usize>,
 ) -> Option<usize> {
     let fid = st.F_count;
-    if fid >= st.f_alive.len() {
+    if fid >= st.f_alive.len() || K < works::minimum(C, P, m) {
         return None;
     }
     st.F_count += 1;
-    fit_orders(st);
+    // The family, sandbox and private investors check for room before
+    // drawing funds. Make space before any of them sees a full register.
+    if P.F_max == 0 && st.F_count == st.f_alive.len() {
+        size_register(st, st.F_count * 2);
+    }
     st.f_alive[fid] = true;
     st.f_method[fid] = m;
     st.f_cell[fid] = cell;
     st.f_town[fid] = i;
     st.f_K[fid] = 0.0;
+    let order = st.f_order.open(fid);
     for g in 0..C.G {
-        st.f_order[(fid, g)] = K * C.m_cap[(m, g)];
+        order[g] = K * C.m_cap[(m, g)];
     }
     st.f_order_K[fid] = K;
     st.f_cash[fid] = funding;
@@ -700,7 +725,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         }
         let insolvent = st.f_cash[fid] < -(6.0 * st.f_cost_m[fid]).max(0.4 * capval) - 1.0;
         let tiny = st.f_K[fid] < 0.03 * C.m_K0[m] && !building;
-        let stale = building && year - st.f_born[fid] > 6 && K <= 0.0;
+        let stale = building && K <= 0.0 && works::unbuilt_too_long(st, C, P, fid, year - st.f_born[fid], pbar);
         if insolvent || tiny || stale || st.f_loss_years[fid] >= 3 {
             closed.push(fid);
             continue;
@@ -803,6 +828,9 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     }
     // works: a sister works the size of the growth step, on a cell with room for it
     let K = works::sister_K(C, P, m, dK);
+    if works::minimum(C, P, m) > 0.0 && works::room_left(st, C, P, i, m) < 0.999 * K {
+        return None;
+    }
     cand.retain(|&c| works::cell_fits(st, C, P, c, m, K));
     if cand.is_empty() {
         return None;
@@ -885,7 +913,7 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
     let held = works::land_held(st, C, P, fid); // works: the land it gives up
     // unfinished orders: nothing more is bought
     st.f_cash[fid] = 0.0;
-    st.f_order.row_mut(fid).iter_mut().for_each(|v| *v = 0.0);
+    st.f_order.clear_row(fid);
     st.f_order_K[fid] = 0.0;
     st.f_alive[fid] = false;
     st.f_died[fid] = year;

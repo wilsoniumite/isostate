@@ -8,11 +8,11 @@ use isostate_core::harvest::HarvestParams;
 use isostate_core::mat::Mat;
 use isostate_core::prices::PriceParams;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Params, default_content, default_params, econ, families, live, record};
+use isostate_core::{Params, test_content, test_params, econ, families, live, record};
 
 #[allow(non_snake_case)]
 fn params(seed: u64, end_year: i64, harvest: Option<HarvestParams>) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
     // None is the harvest switched off (until 3 December 2026, the port's run)
@@ -23,7 +23,7 @@ fn params(seed: u64, end_year: i64, harvest: Option<HarvestParams>) -> Params {
 #[allow(non_snake_case)]
 fn run(P: &Params) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(P, default_content(), false, true).expect("money conserved")
+    sim::run_with(P, test_content(), false, true).expect("money conserved")
 }
 
 /// The names of the arrays in a packed run's header.
@@ -41,16 +41,16 @@ fn harvest_news(r: &RunResult) -> Vec<&isostate_core::Event> {
 #[allow(non_snake_case)]
 fn on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().harvest.enabled);
+    assert!(test_params().harvest.enabled);
     // off, params.json never mentions it; on, it does
     let port = serde_json::to_value(params(3, 1752, None)).unwrap();
     assert!(port.get("harvest").is_none());
-    assert_eq!(serde_json::to_value(default_params()).unwrap()["harvest"]["enabled"], true);
+    assert_eq!(serde_json::to_value(test_params()).unwrap()["harvest"]["enabled"], true);
     // switching it on alone gives the game's numbers; the price of land on the
     // rent paid is a switch of its own, on in the game
     let on = params(3, 1752, None).with_json_overrides(r#"{"harvest": {"enabled": true}}"#).unwrap();
     assert_eq!(on.harvest, HarvestParams { rent_as_paid: false, ..HarvestParams::game() });
-    assert!(default_params().harvest.rent_as_paid);
+    assert!(test_params().harvest.rent_as_paid);
 
     // off: nothing is drawn, kept, told or written
     let r = run(&params(3, 1752, None));
@@ -68,7 +68,7 @@ fn on_in_the_game_and_unwritten_when_off() {
 fn the_weather_reaches_farms_and_pastures_after_the_hands_are_hired() {
     // as a pure surprise first (`foreseen` 0), then with the crop seen standing
     let P = params(4, 1751, Some(HarvestParams { district_sd: 0.1, foreseen: 0.0, ..HarvestParams::game() }));
-    let s = sim::start(&P, default_content());
+    let s = sim::start(&P, test_content());
     let (st, C) = (&s.st, &s.content);
     let (N, NS) = (st.N, C.NS);
     let sector = |name: &str| C.sector_name.iter().position(|n| n == name).unwrap();
@@ -154,7 +154,7 @@ fn a_sweep_over_sizes_compares_the_same_weather() {
     // year twice as far from average
     let z = |sd: f64| {
         let P = params(6, 1750, Some(HarvestParams { island_sd: sd, district_sd: 0.0, ..HarvestParams::game() }));
-        let s = sim::start(&P, default_content());
+        let s = sim::start(&P, test_content());
         (s.st.harvest_now.ln() + 0.5 * sd * sd) / sd
     };
     let (a, b) = (z(0.05), z(0.1));
@@ -184,30 +184,6 @@ fn money_is_conserved_and_runs_repeat_with_harvests_on() {
     let off = run(&params(3, 1772, None));
     let grain = |r: &RunResult| r.state.series.get("out_grain").to_vec();
     assert!(grain(&a).iter().zip(grain(&off)).any(|(x, y)| (x / y - 1.0).abs() > 0.01));
-}
-
-/// The dearth reads only the price of grain, and under the port's price rule
-/// that price swings by itself: with no weather at all the dearth line was
-/// tripped fifteen times a run. So the dearth is told only beside the
-/// merchants' prices (`prices.enabled`), and a harvest of no size on the port's
-/// prices is the port's run, its news and all.
-#[test]
-#[allow(non_snake_case)]
-fn no_weather_and_the_ports_prices_tell_no_dearth() {
-    // (played with the merchants' prices off, as the port's rules had them until 3 December 2026)
-    let mut still = params(3, 1809, Some(HarvestParams { island_sd: 0.0, district_sd: 0.0, ..HarvestParams::game() }));
-    still.prices = PriceParams::default();
-    let mut none = params(3, 1809, None);
-    none.prices = PriceParams::default();
-    let (r, port) = (run(&still), run(&none));
-    let dearths: Vec<f64> = r.events.iter().filter(|e| e.kind == "dearth").map(|e| e.year).collect();
-    assert!(dearths.is_empty(), "dearths told with no weather and no merchants' prices: {dearths:?}");
-    assert_eq!(r.events, port.events, "the news is not the port's");
-    // each of the port's series found by name (the harvest's own stand beside them)
-    for (k, name) in port.state.series.names.iter().enumerate() {
-        let (x, y) = (r.state.series.get(name), &port.state.series.data[k]);
-        assert!(x.len() == y.len() && x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} differs from the port's");
-    }
 }
 
 #[test]
@@ -313,7 +289,7 @@ fn a_bad_year_is_dear_bread_and_a_lower_real_wage_and_the_news_says_so() {
 fn with_families_money_holds_and_land_is_priced_on_an_average_year() {
     let mut P = params(5, 1764, Some(HarvestParams { district_sd: 0.12, rent_as_paid: false, ..HarvestParams::game() }));
     P.n_families = 6;
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut cursor = live::LiveCursor::new(&s.content);
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved");

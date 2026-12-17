@@ -24,13 +24,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::families;
 use crate::ledger::{Buyer, Ledger, Trade};
 use crate::mat::Mat;
-use crate::observer::{Series, annual};
+use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -538,6 +536,20 @@ pub struct Hist {
     pub works: Vec<f32>,
 }
 
+/// Only goods that moved. Good order is also the order of the year's
+/// published rows. Each entry holds three sums, rounded only at year end.
+type GoodsRow<T> = Vec<(usize, [T; 3])>;
+
+fn record(row: &mut GoodsRow<f64>, g: usize, amounts: [f64; 3]) {
+    let j = row.binary_search_by_key(&g, |e| e.0).unwrap_or_else(|j| {
+        row.insert(j, (g, [0.0; 3]));
+        j
+    });
+    for (total, x) in row[j].1.iter_mut().zip(amounts) {
+        *total += x;
+    }
+}
+
 /// The year now running, in double precision.
 #[derive(Clone, Debug, Default)]
 struct Acc {
@@ -546,17 +558,19 @@ struct Acc {
     methods: Vec<f64>,
     towns: Vec<f64>,
     needs: Vec<f64>,
-    /// `[(from * T + to) * G + good][3]`: quantity, value, carting.
-    trade: Vec<f64>,
-    /// `[(town * M + method) * G + good][3]`: used as material, burnt, cost at the works.
-    uses: Vec<f64>,
+    /// `[from * T + to]` by good: quantity, value, carting.
+    trade: Vec<GoodsRow<f64>>,
+    /// `[town * M + method]` by good: used as material, burnt, cost at the works.
+    uses: Vec<GoodsRow<f64>>,
     /// Whether every works' books are kept (`accounts.works`).
     keep_works: bool,
     /// `[firm][KW]`, a row for every works there is (`State::F_count`), not for
     /// every one there is room for: `fit_works`.
     works: Vec<f64>,
-    /// `[firm][G][3]`: materials used, fuel burnt, and what both cost at the works.
-    works_in: Vec<f64>,
+    /// Per firm, only the goods actually used this year, in good order.
+    /// Each has its materials, fuel and cost at the works. Firm numbers
+    /// outlive the firms, so a full table would mostly hold zeroes.
+    works_in: Vec<GoodsRow<f64>>,
     /// `[month][T][G][KMO]`
     months: Vec<f64>,
     /// `[month][T]`: each town's wage as the month ended (0 for a slot with no town)
@@ -618,9 +632,9 @@ pub struct Books {
     /// its own then (without the room reserved for the rest of the run).
     pub hist: std::sync::Arc<Hist>,
     /// The last complete year only: its months `[12][T][G][KMO]`, and each
-    /// works' materials, fuel and their cost by good `[firm][G][3]`.
+    /// works' materials, fuel and cost by good in that year's works_id order.
     pub last_months: Vec<f32>,
-    pub last_works_in: Vec<f32>,
+    pub last_works_in: Vec<GoodsRow<f32>>,
     /// The last complete year only: each town's wage as each month ended
     /// `[12][T]`, and each family's cash `[12][family]` (`month_end`).
     pub last_wages: Vec<f32>,
@@ -680,6 +694,8 @@ pub struct Month<'a> {
     pub q_l: &'a Mat,
     pub meals: Option<&'a crate::wants::Meals>,
     pub share: &'a Mat,
+    /// Town by food, in service order. Empty when both use the same mix.
+    pub lord_food: &'a [f64],
     pub lord_pop: &'a [f64],
     /// The month's ledger of buyers: what each line got, and what each market
     /// was asked and sold, and at what fill.
@@ -699,9 +715,13 @@ impl Books {
     /// (`hist`, which copies share). For measuring (`examples/books_by_month.rs`).
     pub fn copied_bytes(&self) -> usize {
         let a = &self.cur;
-        let f64s = [&a.goods, &a.land, &a.methods, &a.towns, &a.needs, &a.trade, &a.uses, &a.works, &a.works_in, &a.months, &a.wages, &a.cash, &a.rent_sector, &self.mk, &self.ml, &self.div, &self.last_cash];
+        let f64s = [&a.goods, &a.land, &a.methods, &a.towns, &a.needs, &a.works, &a.months, &a.wages, &a.cash, &a.rent_sector, &self.mk, &self.ml, &self.div, &self.last_cash];
         let years: usize = self.years.iter().map(|y| std::mem::size_of::<IslandYear>() + 8 * (y.rent_by_sector.len() + y.need_households.len() + y.need_landlords.len()) + 16 * y.to_families.len()).sum();
-        8 * (f64s.iter().map(|v| v.len()).sum::<usize>() + self.stock.data.len()) + 4 * (self.last_months.len() + self.last_works_in.len() + self.last_wages.len()) + years
+        fn table_bytes<T>(rows: &[Vec<T>]) -> usize {
+            std::mem::size_of_val(rows) + rows.iter().map(|r| std::mem::size_of_val(r.as_slice())).sum::<usize>()
+        }
+        let rows = table_bytes(&a.works_in) + table_bytes(&self.last_works_in) + table_bytes(&a.uses) + table_bytes(&a.trade) + table_bytes(&self.mgoods);
+        8 * (f64s.iter().map(|v| v.len()).sum::<usize>() + self.stock.data.len()) + 4 * (self.last_months.len() + self.last_wages.len()) + years + rows
     }
 
     /// The year in progress so far, in double precision: its goods `[T][G][KG]`
@@ -709,21 +729,6 @@ impl Books {
     /// that the month's ledger agrees with the books (`tests/ledger.rs`).
     pub fn year_so_far(&self) -> (&[f64], &[f64]) {
         (&self.cur.goods, &self.cur.towns)
-    }
-
-    /// The carting paid in the k-th year of the run, by what was carted: the
-    /// works' materials and output, the land's produce to market, and the trade
-    /// between towns (`IslandYear::carting` in its three parts; for the lorry's
-    /// probe, `examples/lorry.rs`). None until the year is complete.
-    pub fn carting_parts(&self, k: usize) -> Option<[f64; 3]> {
-        let y = self.year(k)?;
-        let mut out = [0.0; 3];
-        for r in y.towns.chunks(KT) {
-            out[0] += r[T_CART_WORKS] as f64;
-            out[1] += r[T_CART_LAND] as f64;
-            out[2] += r[T_CART_TRADE] as f64;
-        }
-        Some(out)
     }
 
     /// The books of the k-th year of the run (None until it is complete).
@@ -763,11 +768,11 @@ fn new_acc(dims: (usize, usize, usize, usize, usize), F: usize, n_fam: usize, wo
         methods: vec![0.0; T * M * KM],
         towns: vec![0.0; T * KT],
         needs: vec![0.0; T * S * 2],
-        trade: vec![0.0; T * T * G * 3],
-        uses: vec![0.0; T * M * G * 3],
+        trade: vec![Vec::new(); T * T],
+        uses: vec![Vec::new(); T * M],
         keep_works: works,
         works: if works { vec![0.0; F * KW] } else { Vec::new() },
-        works_in: if works { vec![0.0; F * G * 3] } else { Vec::new() },
+        works_in: if works { vec![Vec::new(); F] } else { Vec::new() },
         months: vec![0.0; 12 * T * G * KMO],
         wages: vec![0.0; 12 * T],
         cash: vec![0.0; 12 * n_fam],
@@ -830,7 +835,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
 /// first `F` rows of the works' tables are all that can have been written.
 fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize, n_fam: usize) {
     let (T, G, ..) = dims;
-    for v in [&mut a.goods, &mut a.land, &mut a.methods, &mut a.towns, &mut a.needs, &mut a.trade, &mut a.uses, &mut a.months, &mut a.wages, &mut a.cash, &mut a.rent_sector] {
+    for v in [&mut a.goods, &mut a.land, &mut a.methods, &mut a.towns, &mut a.needs, &mut a.months, &mut a.wages, &mut a.cash, &mut a.rent_sector] {
         v.fill(0.0);
     }
     for k in 0..T * G {
@@ -839,7 +844,10 @@ fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize, n_fam
     }
     let rows = F.min(a.works.len() / KW);
     a.works[..rows * KW].fill(0.0);
-    a.works_in[..rows * G * 3].fill(0.0);
+    a.works_in[..rows].fill_with(Vec::new);
+    for row in a.trade.iter_mut().chain(&mut a.uses) {
+        row.clear();
+    }
     a.fam.clear();
     a.fam.resize(n_fam, FamilyIncome::default());
     a.cash.resize(12 * n_fam, 0.0);
@@ -850,17 +858,12 @@ fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize, n_fam
     (a.state_pay, a.state_pensions, a.state_tax) = (0.0, 0.0, 0.0);
 }
 
-/// The works' tables of the year in progress hold a row for each of the `F`
-/// works there are (`State::F_count`), and grow when works are founded. They
-/// were once sized for every works there is room for (`F_max`, twenty thousand),
-/// which was eleven megabytes of rows of nothing that went with every copy of
-/// the island an order makes. Works are founded at a year's end and at its
-/// turn, so this asks the allocator for something a few times a game, never
-/// month by month, and less often still as `Vec` doubles its room.
-fn fit_works(a: &mut Acc, F: usize, G: usize) {
+/// Make room for newly founded works, leaving each input list empty
+/// until the works first buys something.
+fn fit_works(a: &mut Acc, F: usize) {
     if a.keep_works && a.works.len() < F * KW {
         a.works.resize(F * KW, 0.0);
-        a.works_in.resize(F * G * 3, 0.0);
+        a.works_in.resize_with(F, Vec::new);
     }
 }
 
@@ -929,11 +932,8 @@ pub fn note_trade(b: &mut Books, A_idx: &[usize], qt: &[f64], tau: &[f64], p: &M
             for g in 0..G {
                 let v = qt[base + g];
                 if v > 0.0 {
-                    let k = ((ti * T + tj) * G + g) * 3;
                     let cart = v * tau[base + g];
-                    b.cur.trade[k] += v;
-                    b.cur.trade[k + 1] += v * p[(ti, g)];
-                    b.cur.trade[k + 2] += cart;
+                    record(&mut b.cur.trade[ti * T + tj], g, [v, v * p[(ti, g)], cart]);
                     b.mk[ti * kinds + (T_CART_TRADE - T_PAY_WORKS)] += cart;
                 }
             }
@@ -951,7 +951,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     let t0 = Instant::now();
     let mut b = std::mem::take(&mut st.acct);
     let (T, G, NS, M, S) = b.dims;
-    fit_works(&mut b.cur, st.F_count, G);
+    fit_works(&mut b.cur, st.F_count);
     let kinds = HH_KINDS.clone().count();
     let hk = |k: usize| k - T_PAY_WORKS;
     let p = &st.price;
@@ -1076,15 +1076,10 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                 let k = (t * G + g) * KG;
                 a.goods[k + G_INPUTS] += mat;
                 a.goods[k + G_FUEL] += used - mat;
-                let ku = ((t * M + me) * G + g) * 3;
-                a.uses[ku] += mat;
-                a.uses[ku + 1] += used - mat;
-                a.uses[ku + 2] += used * m.pin[(i, g)];
+                let amounts = [mat, used - mat, used * m.pin[(i, g)]];
+                record(&mut a.uses[t * M + me], g, amounts);
                 if keep_works {
-                    let kw = (f * G + g) * 3;
-                    a.works_in[kw] += mat;
-                    a.works_in[kw + 1] += used - mat;
-                    a.works_in[kw + 2] += used * m.pin[(i, g)];
+                    record(&mut a.works_in[f], g, amounts);
                 }
             }
         }
@@ -1141,9 +1136,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     for l in [(Buyer::WorksOrders, Trade::Plant), (Buyer::WorksTasks, Trade::Plant)].into_iter().filter_map(|k| lg.line(k)) {
         for (r, (&f, &t)) in l.who.iter().zip(&l.town).enumerate() {
             let mut pay = 0.0;
-            for g in 0..G {
-                let got = l.got[(r, g)];
+            for (j, &got) in l.got.row(r).iter().enumerate() {
                 if got != 0.0 {
+                    let g = l.good(j);
                     a.goods[(t * G + g) * KG + G_BUILD] += got;
                     pay += got * p[(t, g)];
                 }
@@ -1274,6 +1269,12 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                 }
             }
             a.needs[(t * S + s) * 2] += m.q_hh[(t, s)] * st.pop[t] * paid;
+            if s == 0 && !m.lord_food.is_empty() {
+                let foods = &C.servers[0];
+                paid = foods.iter().enumerate().map(|(j, &(g, prop))| {
+                    m.lord_food[t * foods.len() + j] / prop * lg.fill[(t, g)] * p[(t, g)]
+                }).sum();
+            }
             a.needs[(t * S + s) * 2 + 1] += m.q_l[(t, s)] * m.lord_pop[t] * paid;
         }
         if let Some(meals) = m.meals {
@@ -1363,7 +1364,7 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
     let kinds = HH_KINDS.clone().count();
     let hk = |k: usize| k - T_PAY_WORKS;
     let a = &mut b.cur;
-    fit_works(a, st.F_count, G);
+    fit_works(a, st.F_count);
 
     // dividends: a family's works pay the family, the rest their town's households
     let mut fam_div = 0.0;
@@ -1645,27 +1646,24 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
     for from in 0..T {
         for to in 0..T {
-            for g in 0..G {
-                let k = ((from * T + to) * G + g) * 3;
-                if a.trade[k] > 0.0 {
-                    h.trade.push(Flow { from: from as u16, to: to as u16, good: g as u16, qty: a.trade[k] as f32, value: a.trade[k + 1] as f32, carting: a.trade[k + 2] as f32 });
-                }
+            for &(g, [qty, value, carting]) in &a.trade[from * T + to] {
+                h.trade.push(Flow { from: from as u16, to: to as u16, good: g as u16, qty: qty as f32, value: value as f32, carting: carting as f32 });
             }
         }
     }
     for t in 0..T {
         for me in 0..M {
-            for g in 0..G {
-                let k = ((t * M + me) * G + g) * 3;
-                if a.uses[k] > 0.0 || a.uses[k + 1] > 0.0 {
-                    h.uses.push(Use { town: t as u16, method: me as u16, good: g as u16, used: a.uses[k] as f32, burnt: a.uses[k + 1] as f32, cost: a.uses[k + 2] as f32 });
+            for &(g, [used, burnt, cost]) in &a.uses[t * M + me] {
+                if used > 0.0 || burnt > 0.0 {
+                    h.uses.push(Use { town: t as u16, method: me as u16, good: g as u16, used: used as f32, burnt: burnt as f32, cost: cost as f32 });
                 }
             }
         }
     }
     // (works founded at the year's end have a row too, with the year's end's capacity and cash in it)
-    fit_works(&mut a, st.F_count, G);
+    fit_works(&mut a, st.F_count);
     if a.keep_works {
+        b.last_works_in.clear();
         for f in 0..st.F_count.min(a.works.len() / KW) {
             let w = &mut a.works[f * KW..(f + 1) * KW];
             if !(st.f_alive[f] || w[W_MONTHS] > 0.0 || w[W_INVEST] != 0.0) {
@@ -1680,9 +1678,10 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             w[W_CASH] = st.f_cash[f];
             h.works_id.push(f as u32);
             h.works.extend(w.iter().map(|&v| v as f32));
+            // The works' card shows goods whose quantities survive rounding.
+            let inputs = a.works_in[f].iter().map(|&(g, r)| (g, r.map(|v| v as f32)));
+            b.last_works_in.push(inputs.filter(|(_, r)| r[0] > 0.0 || r[1] > 0.0).collect());
         }
-        b.last_works_in.clear();
-        b.last_works_in.extend(a.works_in[..st.F_count.min(a.works.len() / KW) * G * 3].iter().map(|&v| v as f32));
     }
     h.trade_off.push(h.trade.len() as u32);
     h.use_off.push(h.uses.len() as u32);
@@ -1760,36 +1759,6 @@ pub fn add_series(reg: &mut Series, n_months: usize) {
     reg.add("acct_works_years", "All works, in years of the wage bill", "distribution", "years", n_months);
     reg.add("acct_land_years", "All land, in years of the wage bill", "distribution", "years", n_months);
     reg.add("acct_ownership_years", "Works and land, in years of the wage bill", "distribution", "years", n_months);
-}
-
-/// Facts for the sweep's table, under "Work and wages": the four income shares,
-/// the pay share and ownership in years of wages at the marks, and the books'
-/// worst balance. None unless the run kept books.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !st.acct.on {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |name: &str, y: i64| st.series.index.get(name).map_or(f64::NAN, |&k| annual(&st.series.data[k], y0, y));
-    for (name, kind) in [
-        ("share_work", Kind::Share),
-        ("share_works", Kind::Share),
-        ("share_merchants", Kind::Share),
-        ("share_land", Kind::Share),
-        ("pay_share", Kind::Share),
-        ("ownership_years", Kind::Real),
-    ] {
-        for &y in &crate::facts::marks(y0, y1) {
-            out.push((format!("income_{name}_{y}"), kind, at(&format!("acct_{name}"), y)));
-        }
-    }
-    let worst = |f: fn(&IslandYear) -> f64| st.acct.years.iter().map(f).fold(0.0, worse);
-    out.push(("books_goods_worst".into(), Kind::Real, worst(|y| y.balance_goods)));
-    out.push(("books_income_worst".into(), Kind::Real, worst(|y| worse(y.balance_income, y.balance_spending))));
-    out
 }
 
 // ---------------------------------------------------------------- what the viewer asks for
@@ -2097,9 +2066,9 @@ pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {
     if !b.on || firm >= st.F_count {
         return None;
     }
-    let G = b.dims.1;
     let f = |v: f32| v as f64;
     let mut years = Vec::new();
+    let mut inputs = Vec::new();
     for k in 0..b.hist.n {
         let rec = b.year(k).expect("a complete year");
         let Ok(j) = rec.works_id.binary_search(&(firm as u32)) else { continue };
@@ -2127,17 +2096,12 @@ pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {
             cash: f(r[W_CASH]),
             months: f(r[W_MONTHS]),
         });
+        if k + 1 == b.hist.n {
+            for &(g, r) in &b.last_works_in[j] {
+                inputs.push(WorksInput { good: g, name: C.good_name[g].clone(), used: f(r[0]), burnt: f(r[1]), cost: f(r[2]) });
+            }
+        }
     }
-    let inputs = if (firm + 1) * G * 3 <= b.last_works_in.len() {
-        (0..G)
-            .filter_map(|g| {
-                let r = &b.last_works_in[(firm * G + g) * 3..(firm * G + g) * 3 + 3];
-                (r[0] > 0.0 || r[1] > 0.0).then(|| WorksInput { good: g, name: C.good_name[g].clone(), used: f(r[0]), burnt: f(r[1]), cost: f(r[2]) })
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
     Some(WorksBooks { firm, name: st.f_name[firm].clone(), method: st.f_method[firm], years, inputs })
 }
 

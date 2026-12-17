@@ -31,11 +31,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
 use crate::engel::EngelParams;
-use crate::facts::Kind;
 use crate::ledger::{Fold, Line};
 use crate::mat::Mat;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 use crate::util::pairwise_sum_by;
 
@@ -73,6 +71,9 @@ pub struct WantsParams {
     /// With meals, use paid home-brewing grain to cover missing food up
     /// to the household's floor before setting the rest aside to brew.
     pub meals_first: bool,
+    /// With ends, bend drink orders towards this many units of grain for
+    /// home brewing and bought beer combined a head a month. Zero is off.
+    pub brew_limit: f64,
 }
 
 impl Default for WantsParams {
@@ -92,6 +93,7 @@ impl Default for WantsParams {
             paced_orders: false,
             meals: false,
             meals_first: false,
+            brew_limit: 0.0,
         }
     }
 }
@@ -114,6 +116,12 @@ impl WantsParams {
 /// divide by nought in a town's first month.
 pub fn check(p: &Params) -> Result<(), String> {
     let w = &p.wants;
+    if p.engel.preview_meals && w.enabled && w.meals && w.meals_first {
+        return Err("engel.preview_meals already assigns each meal and cannot use wants.meals_first".into());
+    }
+    if w.enabled && w.ends && !(w.brew_limit.is_finite() && w.brew_limit >= 0.0) {
+        return Err("wants.brew_limit must be finite and at least nought".into());
+    }
     if w.enabled && w.room {
         for (name, value) in [
             ("wants.h_ref", w.h_ref), ("wants.s_ref", w.s_ref), ("wants.sigma", w.sigma),
@@ -204,6 +212,12 @@ pub struct WantsYear {
     pub food: f64,
     pub food_asked: f64,
     pub food_all: f64,
+    /// Household fuel and light in units of the warmth need, its original
+    /// order, the money actually paid, and person-months below its floor.
+    pub warmth: f64,
+    pub warmth_asked: f64,
+    pub warmth_paid: f64,
+    pub warmth_below: f64,
     /// Money the owners paid the builders.
     pub houses_paid: f64,
     /// The houses' value (m² standing at the price of a m² put up) and the
@@ -318,6 +332,65 @@ pub fn mask_rows(rows: &Mat, s: usize) -> Mat {
 
 // ---------------------------------------------------------------- ends
 
+/// A head's drink end in units of service. The same service can take
+/// much more grain at home than at the brewhouse. At each town's current
+/// mix a unit takes sum(share / credit) units of grain and bought beer.
+/// One unit of either counts once in the limit. Only the two-good drink
+/// need with no floor has this meaning, and a tighter authored end wins.
+pub(crate) struct DrinkEnd {
+    pub(crate) need: usize,
+    pub(crate) by_town: Vec<f64>,
+}
+
+fn brewing(P: &Params) -> bool {
+    P.wants.enabled && P.wants.ends && P.wants.brew_limit > 0.0
+}
+
+fn grain_and_beer(C: &Content, s: usize) -> bool {
+    C.subsistence[s] == 0.0 && C.servers[s].len() == 2
+        && C.servers[s].iter().all(|&(g, _)| matches!(C.good_name[g].as_str(), "grain" | "beer"))
+}
+
+/// Check the extra end against the world as laid, including the same
+/// requirement as authored ends that the spare money has somewhere to go.
+pub(crate) fn check_drink(C: &Content, P: &Params) -> Result<(), String> {
+    if !brewing(P) {
+        return Ok(());
+    }
+    let s = C.service_name.iter().position(|v| v == "table").ok_or("wants.brew_limit needs the table service")?;
+    if !grain_and_beer(C, s) {
+        return Err("wants.brew_limit needs a table with no floor served by grain and beer alone".into());
+    }
+    let room = room_on(C, P).then(|| shelter(C)).flatten();
+    for set in [&C.shares, &C.shares_rich, &C.shares_lean, &C.lord_shares] {
+        if !(0..C.S).any(|k| k != s && Some(k) != room && !C.ends[k].is_finite() && set[k] > 0.0) {
+            return Err("wants.brew_limit would leave no need with a share and no end".into());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn drink_end(C: &Content, P: &Params, share: &Mat) -> Option<DrinkEnd> {
+    if !brewing(P) {
+        return None;
+    }
+    drink_end_at(C, share, P.wants.brew_limit)
+}
+
+/// The ordinary meal budgets and the comparison world value drink in
+/// the same physical units. Other worlds can have different groceries.
+pub(crate) fn drink_end_at(C: &Content, share: &Mat, limit: f64) -> Option<DrinkEnd> {
+    let s = C.service_name.iter().position(|v| v == "table")?;
+    if !grain_and_beer(C, s) {
+        return None;
+    }
+    let by_town = (0..share.rows).map(|t| {
+        let goods: f64 = C.servers[s].iter().map(|&(g, v)| share[(t, g * C.S + s)] / v).sum();
+        (limit / goods).min(C.ends[s])
+    }).collect();
+    Some(DrinkEnd { need: s, by_town })
+}
+
 /// The richer set the households' choice leans toward, if any (`engel`).
 #[derive(Clone, Copy)]
 pub enum Rich<'a> {
@@ -344,7 +417,12 @@ pub enum Rich<'a> {
 /// the shares the system would spend the money by (the lean's included), and
 /// a need with no end has `c_s = 0`. Below the floors it is the system's.
 pub fn choose(pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64], rich: Rich, E: &EngelParams, ends: Option<&[f64]>) -> (Mat, Vec<f64>) {
-    let Some(ends) = ends.filter(|e| e.iter().any(|x| x.is_finite())) else {
+    choose_with_drink(pc, unit, gamma, beta, rich, E, ends, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn choose_with_drink(pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64], rich: Rich, E: &EngelParams, ends: Option<&[f64]>, drink: Option<&DrinkEnd>) -> (Mat, Vec<f64>) {
+    if drink.is_none() && !ends.is_some_and(|e| e.iter().any(|x| x.is_finite())) {
         return match rich {
             Rich::Off => crate::econ::les(pc, unit, gamma, beta),
             Rich::One(r) => crate::engel::les(pc, unit, gamma, beta, r, E),
@@ -374,7 +452,11 @@ pub fn choose(pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64], rich: Rich, E
             };
             b[s] = if extra > 0.0 { (beta[s] * extra + (r - beta[s]) * moved) / extra } else { beta[s] };
             let u = unit[(t, s)].max(1e-12);
-            let h = ends[s] - gamma[s];
+            let end = match drink {
+                Some(d) if d.need == s => d.by_town[t],
+                _ => ends.map_or(f64::INFINITY, |v| v[s]),
+            };
+            let h = end - gamma[s];
             c[s] = if h.is_finite() && h > 0.0 { b[s] / (u * h) } else { 0.0 };
         }
         spend(&b, &c, extra, &mut e);
@@ -765,10 +847,11 @@ pub fn cash(st: &State) -> f64 {
 /// with room, the floors and shares without shelter at 2.1 baskets less the
 /// rent of the room wanted at the rent that pays for new room; with ends,
 /// bent toward them. None while the rule does not act there.
-pub fn seed_choice(C: &Content, P: &Params, unit: &Mat, pbar: &Mat) -> Option<Mat> {
+pub fn seed_choice(C: &Content, P: &Params, unit: &Mat, pbar: &Mat, share: &Mat) -> Option<Mat> {
     let room = room_on(C, P);
     let ends = ends(C, P);
-    if !room && ends.is_none() {
+    let drink = drink_end(C, P, share);
+    if !room && ends.is_none() && drink.is_none() {
         return None;
     }
     let T = unit.rows;
@@ -786,7 +869,7 @@ pub fn seed_choice(C: &Content, P: &Params, unit: &Mat, pbar: &Mat) -> Option<Ma
             pc[t] -= (u * want(P, 2.1, u, sub[t])).min(0.5 * pc[t]);
         }
     }
-    Some(choose(&pc, unit, &gamma, &beta, Rich::Off, &P.engel, ends).0)
+    Some(choose_with_drink(&pc, unit, &gamma, &beta, Rich::Off, &P.engel, ends, drink.as_ref()).0)
 }
 
 /// The builders' work the first towns order at rest, added to what the first
@@ -832,6 +915,39 @@ pub struct Seen<'a> {
     pub fm: &'a [usize],
     pub goods_of: &'a [Vec<usize>],
     pub w: &'a [f64],
+}
+
+/// Households alone, at the sale prices. Timber taken for shelter or
+/// wares does not warm the house. Use the credit for household fuel and
+/// light, which can differ from a works' heat value. Under fallback the
+/// settled share includes extra fuel only where the first fill is one.
+pub(crate) fn note_warmth(st: &mut State, C: &Content, q: &Mat, share: &Mat, fill: &Mat) {
+    let Some(s) = C.service_name.iter().position(|v| v == "warmth") else { return };
+    let (mut asked, mut got, mut paid, mut below) = (0.0, 0.0, 0.0, 0.0);
+    for t in 0..st.T_max {
+        let n = st.pop[t];
+        if !st.town_active[t] || !(n > 0.0) {
+            continue;
+        }
+        let order = q[(t, s)] * n;
+        let mut delivered = 0.0;
+        for &(g, credit) in &C.servers[s] {
+            let amount = order * share[(t, g * C.S + s)] * fill[(t, g)];
+            delivered += amount;
+            paid += amount / credit * st.price[(t, g)];
+        }
+        asked += order;
+        got += delivered;
+        // A complete order at the floor can round a few ulps short.
+        if delivered < C.subsistence[s] * n * (1.0 - 1e-12) {
+            below += n;
+        }
+    }
+    let y = year_mut(st, st.T_max);
+    y.warmth_asked += asked;
+    y.warmth += got;
+    y.warmth_paid += paid;
+    y.warmth_below += below;
 }
 
 /// What a line of the ledger got of good `g`, summed over its rows (its
@@ -1013,132 +1129,3 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     }
 }
 
-/// The opening, 1751, every fifty years, and the run's last year.
-fn fact_years(y0: i64, y1: i64) -> Vec<i64> {
-    let mut v: Vec<i64> = [1750, 1751, 1800, 1850, 1900, 1950, 2000].into_iter().filter(|&y| y >= y0 && y <= y1).collect();
-    if y1 > *v.last().unwrap_or(&0) {
-        v.push(y1);
-    }
-    v
-}
-
-/// The facts (docs/rules/wants.md, "Facts"): nothing unless the rule is on
-/// or `wants.facts` asks for them.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, P) = (&r.state, &r.params);
-    let mut out = Vec::new();
-    if !watched(P) || st.wants.years.is_empty() {
-        return out;
-    }
-    let ys = &st.wants.years;
-    let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    let y0 = ys.first().unwrap().year;
-    let y1 = ys.iter().rev().find(|y| y.months >= 12.0).map_or(y0, |y| y.year);
-    let room = !st.wants.rent.is_empty();
-    for yr in fact_years(y0, y1) {
-        let Some(y) = ys.iter().find(|y| y.year == yr) else { continue };
-        // a head a year: summed over the months, over the heads summed over the months, times 12
-        let a_head_year = |v: f64| ratio(v * 12.0, y.pop);
-        out.push((format!("wants_stone_made_{yr}"), Kind::Real, a_head_year(y.stone_made)));
-        out.push((format!("wants_stone_hh_{yr}"), Kind::Real, a_head_year(y.stone_hh)));
-        out.push((format!("wants_stone_builders_{yr}"), Kind::Real, a_head_year(y.stone_builders)));
-        out.push((format!("wants_stone_works_{yr}"), Kind::Real, a_head_year(y.stone_works)));
-        out.push((format!("wants_stone_others_{yr}"), Kind::Real, a_head_year(y.stone_others)));
-        out.push((format!("wants_material_{yr}"), Kind::Real, a_head_year(y.material_t)));
-        out.push((format!("wants_food_{yr}"), Kind::Real, ratio(y.food, y.pop)));
-        out.push((format!("wants_food_asked_{yr}"), Kind::Real, ratio(y.food_asked, y.pop)));
-        out.push((format!("wants_food_all_{yr}"), Kind::Real, ratio(y.food_all, y.pop)));
-        out.push((format!("wants_baskets_{yr}"), Kind::Real, ratio(y.baskets, y.pop)));
-        out.push((format!("wants_building_made_{yr}"), Kind::Real, a_head_year(y.building_made)));
-        // Match the trace's land-to-market component of the whole carting
-        // bill. Materials on their way out to works are a separate journey.
-        if let Some(b) = st.acct.year((yr - y0) as usize) {
-            use crate::accounts::{KL, KM, LAND_FIELDS, METHOD_FIELDS};
-            let c = &r.content;
-            let cart = LAND_FIELDS.iter().position(|&n| n == "carting").unwrap();
-            let bill = st.acct.years[(yr - y0) as usize].carting;
-            for name in ["stone", "clay", "grain"] {
-                if let Some(&g) = c.good_index.get(name) {
-                    let paid = b.land.chunks_exact(KL).enumerate().filter(|(i, _)| c.sector_good[i % c.NS] == g).map(|(_, row)| row[cart] as f64).sum();
-                    out.push((format!("wants_cart_{name}_{yr}"), Kind::Share, ratio(paid, bill)));
-                }
-            }
-            if let Some(&g) = c.good_index.get("building") {
-                let i = METHOD_FIELDS.iter().position(|&n| n == "hands").unwrap();
-                let builders = b.methods.chunks_exact(KM).enumerate().filter(|(m, _)| c.method_makes(m % c.M, g)).map(|(_, row)| row[i] as f64).sum();
-                if let Some(&j) = st.series.index.get("work_hands") {
-                    out.push((format!("wants_builder_share_{yr}"), Kind::Share, ratio(builders, crate::observer::annual(&st.series.data[j], y0, yr))));
-                }
-            }
-        }
-        if !room {
-            continue;
-        }
-        out.push((format!("wants_room_hh_{yr}"), Kind::Real, ratio(y.room_hh, y.pop)));
-        out.push((format!("wants_room_lords_{yr}"), Kind::Real, ratio(y.room_l, y.lord_pop)));
-        out.push((format!("wants_rent_share_{yr}"), Kind::Share, ratio(y.rent_hh, y.budget_hh)));
-        out.push((format!("wants_rent_towns_{yr}"), Kind::Share, ratio(y.town_rent, y.town_budget)));
-        out.push((format!("wants_rent_country_{yr}"), Kind::Share, ratio(y.country_rent, y.country_budget)));
-        out.push((format!("wants_empty_{yr}"), Kind::Share, ratio(y.standing - y.let_room, y.standing)));
-        out.push((format!("wants_built_{yr}"), Kind::Real, a_head_year(y.built)));
-        out.push((format!("wants_renew_aim_{yr}"), Kind::Real, a_head_year(y.renew_aim)));
-        out.push((format!("wants_repair_{yr}"), Kind::Real, a_head_year(y.repair)));
-        out.push((format!("wants_years_purchase_{yr}"), Kind::Real, ratio(y.value, 12.0 * y.rent_let)));
-        out.push((format!("wants_cost_wage_{yr}"), Kind::Real, ratio(y.cost_wage, y.pop)));
-        if let Some(b) = st.acct.years.iter().find(|b| b.year == yr) {
-            out.push((format!("wants_invest_gdp_{yr}"), Kind::Share, ratio(b.dwellings, b.income)));
-            out.push((format!("wants_repairs_gdp_{yr}"), Kind::Share, ratio(b.house_repairs, b.income)));
-        }
-        // Schwabe: across towns at a date, rent's share against baskets a head
-        // (the correlation of their logarithms; below nought where it falls)
-        let rows: Vec<(f64, f64)> = (0..y.town_rent_t.len())
-            .filter(|&t| y.town_budget_t[t] > 0.0 && y.town_rent_t[t] > 0.0 && y.town_y_t[t] > 0.0)
-            .map(|t| (m::ln(y.town_y_t[t] / y.town_months[t]), m::ln(y.town_rent_t[t] / y.town_budget_t[t])))
-            .collect();
-        if rows.len() >= 3 {
-            let n = rows.len() as f64;
-            let (mx, my) = (rows.iter().map(|r| r.0).sum::<f64>() / n, rows.iter().map(|r| r.1).sum::<f64>() / n);
-            let sxy: f64 = rows.iter().map(|r| (r.0 - mx) * (r.1 - my)).sum();
-            let sxx: f64 = rows.iter().map(|r| (r.0 - mx) * (r.0 - mx)).sum();
-            let syy: f64 = rows.iter().map(|r| (r.1 - my) * (r.1 - my)).sum();
-            out.push((format!("wants_schwabe_{yr}"), Kind::Real, ratio(sxy, (sxx * syy).sqrt())));
-        }
-    }
-    // every tenth year, for the charts: stone made, house material, food, building
-    // work, and under room the room a head and rent's shares (`wants_d_...`)
-    for y in ys.iter().filter(|y| y.months >= 12.0 && y.year % 10 == 0) {
-        let yr = y.year;
-        let a_head_year = |v: f64| ratio(v * 12.0, y.pop);
-        out.push((format!("wants_d_stone_{yr}"), Kind::Real, a_head_year(y.stone_made)));
-        out.push((format!("wants_d_material_{yr}"), Kind::Real, a_head_year(y.material_t)));
-        out.push((format!("wants_d_food_{yr}"), Kind::Real, ratio(y.food, y.pop)));
-        out.push((format!("wants_d_building_{yr}"), Kind::Real, a_head_year(y.building_made)));
-        if room {
-            out.push((format!("wants_d_room_{yr}"), Kind::Real, ratio(y.room_hh, y.pop)));
-            out.push((format!("wants_d_rent_{yr}"), Kind::Share, ratio(y.rent_hh, y.budget_hh)));
-            out.push((format!("wants_d_rent_towns_{yr}"), Kind::Share, ratio(y.town_rent, y.town_budget)));
-            out.push((format!("wants_d_rent_country_{yr}"), Kind::Share, ratio(y.country_rent, y.country_budget)));
-        }
-    }
-    if room {
-        let shacks: f64 = ys.iter().map(|y| y.shacks).sum();
-        out.push(("wants_shacks".into(), Kind::Real, ratio(shacks, st.wants.room.iter().sum())));
-    }
-    // the building's saw: how far the year's building work strays from its
-    // five-year mean, over that mean (a swing of the clock's one to three years)
-    let b: Vec<f64> = ys.iter().filter(|y| y.months >= 12.0).map(|y| y.building_made).collect();
-    if b.len() >= 15 {
-        let mut dev = 0.0;
-        let mut k = 0.0;
-        for i in 2..b.len() - 2 {
-            let mean = b[i - 2..=i + 2].iter().sum::<f64>() / 5.0;
-            if mean > 0.0 {
-                let d = (b[i] - mean) / mean;
-                dev += d * d;
-                k += 1.0;
-            }
-        }
-        out.push(("wants_building_saw".into(), Kind::Real, ratio(dev, k).sqrt()));
-    }
-    out
-}

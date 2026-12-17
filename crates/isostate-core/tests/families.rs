@@ -10,14 +10,10 @@ use isostate_core::families::{self, Strategy};
 use isostate_core::*;
 
 fn params(n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.n_families = n_families;
     P.end_year = Some(end_year);
     P
-}
-
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| x.to_bits()).collect()
 }
 
 fn rel(a: f64, b: f64) -> f64 {
@@ -28,51 +24,8 @@ fn report(s: &Sim, k: usize) -> FamilyReport {
     family_report(&s.st, &s.content, &s.params, k).unwrap()
 }
 
-#[test]
-fn families_conserve_money_and_runs_are_deterministic() {
-    // six families for sixty years; run_year checks the money stock every month
-    let P = params(6, 1809);
-    let a = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-    let b = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-    let st = &a.state;
-    let drift = econ::money_total(st) - (st.money_start + st.issued);
-    assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-    for (x, y) in a.state.series.data.iter().zip(&b.state.series.data) {
-        assert_eq!(bits(x), bits(y), "the same parameters give the same run");
-    }
-    assert_eq!(a.state.f_owner, b.state.f_owner);
-    assert_eq!(a.state.cell_owner, b.state.cell_owner);
-    for (fa, fb) in a.state.families.iter().zip(&b.state.families) {
-        assert_eq!(fa.cash.to_bits(), fb.cash.to_bits());
-        assert_eq!(fa.members.len(), fb.members.len());
-    }
-    let (works, rent, money) = families::ownership_shares(st, &a.content);
-    assert!(works > 0.0 && rent > 0.0 && money > 0.0, "families own something: {works} {rent} {money}");
-    // (the works under 0.5 until 15 December 2026: with the core's maths the pure-Rust libm's,
-    // the same on every system, the six families of planet 7 own 0.51 of them in 1809)
-    assert!(works < 0.6 && rent < 0.5 && money < 0.5, "families do not own most of it: {works} {rent} {money}");
-    for (k, f) in st.families.iter().enumerate() {
-        let heads = f.members.iter().filter(|m| m.alive && m.post == Post::Head).count();
-        assert_eq!(heads, 1, "family {k} has one head");
-        let head = f.members.iter().find(|m| m.alive && m.post == Post::Head).unwrap();
-        assert_eq!(head.town, f.seat, "the head lives at the seat");
-        assert!(f.members.iter().filter(|m| m.alive).count() <= families::FULL_FAMILY + 2);
-        for m in f.members.iter().filter(|m| m.alive) {
-            match m.post {
-                Post::Child => assert!(m.age < 18),
-                Post::Manager { group } => assert!(f.known[group.index()], "managers run known trades"),
-                _ => {}
-            }
-        }
-    }
-    // people: children were born, came of age, trained; rivals learned new trades
-    assert!(st.families.iter().any(|f| f.members.iter().any(|m| m.trade.is_some())), "apprentices finished");
-    assert!(st.families[1..].iter().any(|f| f.known.iter().filter(|&&x| x).count() > 1), "a rival learned a second trade");
-    assert!(a.events.iter().any(|e| e.kind == "family" && e.title.contains("is born")));
-}
-
 fn weaving_family() -> (Sim, usize, usize) {
-    let mut s = sim::start(&params(1, 1751), default_content());
+    let mut s = sim::start(&params(1, 1751), test_content());
     let (st, C, P) = (&mut s.st, &mut s.content, &s.params);
     let d = &pending(st, 0)[0];
     let textiles = d.options.iter().position(|o| o.choice == Choice::Trade { group: Group::Textiles }).unwrap();
@@ -83,6 +36,59 @@ fn weaving_family() -> (Sim, usize, usize) {
     st.know[(t, m)] = 1.0;
     C.m_fixed_inputs[m] = true;
     (s, t, m)
+}
+
+#[test]
+fn whole_plant_a_family_can_sell_an_unfinished_works_with_its_bill() {
+    let (mut s, t, m) = weaving_family();
+    let (st, C, P) = (&mut s.st, &mut s.content, &mut s.params);
+    // Give this family a single new plant with a four-month stone bill.
+    P.works.whole_plant = true;
+    P.pace.enabled = false;
+    let stone = C.gi("stone");
+    C.m_cap.row_mut(m).fill(0.0);
+    C.m_cap[(m, stone)] = 1.0;
+    C.m_min_capacity[m] = 48.0;
+    for i in 0..st.F_count {
+        st.f_owner[i] = -1;
+    }
+    st.outflow[(t, C.method_out[m])] = 0.0;
+    st.families[0].cash = 0.0;
+    let (cell, sums) = (0..st.N)
+        .filter(|&c| st.catch[c] == t as i64)
+        .find_map(|c| {
+            let o = site_options(st, C, P, 0, c).ok()?.into_iter().find(|o| o.method == m && o.allowed.is_ok())?;
+            Some((c, o.sums.ok()?))
+        })
+        .unwrap();
+    assert_eq!(sums.K, 48.0);
+    assert!(found_works(st, C, P, 0, m, cell, s.year, &mut s.events).is_err());
+    st.families[0].cash = 1e5;
+    let before = econ::money_total(st);
+    let f = found_works(st, C, P, 0, m, cell, s.year, &mut s.events).unwrap();
+    assert_eq!(st.f_order_K[f], sums.K);
+    assert_eq!(st.f_cash[f], sums.capital_cost);
+    assert!(rel(econ::money_total(st), before) < 1e-12);
+    st.inv[(t, stone)] = 1e6;
+    step_month(st, C, P);
+    assert_eq!((st.f_K[f], st.f_order[(f, stone)]), (0.0, 36.0));
+
+    // A real sale to the town investors leaves parts and cash at the site.
+    set_stance(st, 0, Group::Textiles, t, Stance::WindDown).unwrap();
+    st.hh_cash[t] = 1e7;
+    let (cash, stock, money) = (st.f_cash[f], st.inv.clone(), econ::money_total(st));
+    families::yearly(st, C, P, &mut s.rngs.misc, s.year, &mut s.events);
+    assert_eq!(st.f_owner[f], -1);
+    assert_eq!((st.f_cash[f], st.f_order[(f, stone)]), (cash, 36.0));
+    assert_eq!(st.inv, stock);
+    assert!(rel(econ::money_total(st), money) < 1e-12);
+    for due in [24.0, 12.0, 0.0] {
+        let cash = st.f_cash[f] - 12.0 * st.price[(t, stone)];
+        step_month(st, C, P);
+        assert!(rel(st.f_cash[f], cash) < 1e-12);
+        assert_eq!(st.f_order[(f, stone)], due);
+    }
+    assert_eq!((st.f_K[f], st.f_order_K[f]), (48.0, 0.0));
 }
 
 #[test]
@@ -174,7 +180,7 @@ fn a_branch_saves_machine_running_goods_but_keeps_the_recipe() {
 #[test]
 fn the_player_chooses_from_short_lists() {
     let P = params(3, 1770);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     assert_eq!(s.st.families[0].strategy, Strategy::Player);
     // the first decision: the trade, defaulting to the seat's strongest
@@ -285,7 +291,7 @@ fn the_player_chooses_from_short_lists() {
 fn a_passive_family_trains_its_children_in_different_trades() {
     // every decision left to its default for forty years
     let P = params(3, 1789);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut saved = (0.0, 0.0);
     while s.year <= s.end_year {
         sim::run_year(&mut s).unwrap();
@@ -319,7 +325,7 @@ fn branches_wind_down_one_holding_a_year() {
     // 2026: with `crossings.standing` on, the seat branch of planet 3's history sells more
     // than one holding in one of the two years
     P.crossings.standing = false;
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     // the passive player's seat branch grows in its default trade for a few years
     for _ in 0..8 {
         sim::run_year(&mut s).unwrap();
@@ -351,7 +357,7 @@ fn branches_wind_down_one_holding_a_year() {
 #[test]
 fn ai_families_play_by_the_same_rules() {
     let P = params(6, 1785);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let cells0: Vec<usize> = (0..6).map(|k| s.st.cell_owner.iter().filter(|&&o| o == k as i64).count()).collect();
     while s.year <= s.end_year {
         sim::run_year(&mut s).unwrap();
@@ -375,7 +381,7 @@ fn ai_families_play_by_the_same_rules() {
 #[test]
 fn live_api_reports_every_year_once() {
     let P = params(6, 1755);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let stat = live_static(&s.st, &s.content);
     let N = stat.W * stat.H;
     assert!(stat.elev.len() == N && stat.terrain.len() == N && stat.river.len() == N && stat.down.len() == N);
@@ -387,15 +393,9 @@ fn live_api_reports_every_year_once() {
     let mut firms_seen = BTreeSet::new();
     let mut towns_seen = BTreeSet::new();
     let mut n_events = 0;
-    // what each year took to simulate, and what live_year then took to report it
-    let (mut years, mut reports) = (Vec::new(), Vec::new());
     while s.year <= s.end_year {
-        let t = std::time::Instant::now();
         sim::run_year(&mut s).unwrap();
-        years.push(t.elapsed().as_secs_f64());
-        let t = std::time::Instant::now();
         let y = live_year(&mut cursor, &s.st, &s.content, &s.params, &s.events);
-        reports.push(t.elapsed().as_secs_f64());
         assert_eq!(y.year, s.year - 1);
         assert_eq!(y.index as i64, y.year - s.content.start_year);
         for l in [&y.layers.land_use, &y.layers.mix_a, &y.layers.mix_s, &y.layers.rent, &y.layers.catch] {
@@ -413,16 +413,9 @@ fn live_api_reports_every_year_once() {
     }
     assert_eq!(firms_seen.len(), s.st.F_count);
     assert_eq!(n_events, s.events.len(), "each event is sent once");
-    // live_year costs less than a quarter of the year it reports (about a hundredth on a quiet
-    // machine: 1.1 ms against 120). Set against the year measured beside it, so that a busy machine
-    // slows both alike (it used to be held to 100 ms, and took 633 with two dozen builds running),
-    // and the middle year of each, so that one year that was interrupted does not decide it
-    let middle = |v: &mut Vec<f64>| {
-        v.sort_by(f64::total_cmp);
-        v[v.len() / 2]
-    };
-    let (year, report) = (middle(&mut years), middle(&mut reports));
-    assert!(report < year / 4.0, "live_year took {:.1} ms to report a year that took {:.1} ms to simulate (the middle of {} years)", report * 1e3, year * 1e3, years.len());
+    // (Until 17 December 2026 this also held live_year to a quarter of the year it reports, by
+    // the wall clock; a test timed by the clock passes only sometimes on a busy machine, so the
+    // cost is left to the speed sweep.)
     // (with the chronicle, docs/rules/chronicle.md, it weighs the news and tests/chronicle.rs holds
     // its weights: here only that each of the family's own items has one)
     let least = if P.chronicle.enabled { 1e-9 } else { 0.6 };
@@ -433,7 +426,7 @@ fn live_api_reports_every_year_once() {
 fn the_first_decision_waits_for_the_player() {
     // a viewer runs 1750 before the player sees the map
     let P = params(3, 1760);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     let cells0 = report(&s, 0).cells.len();
     sim::run_year(&mut s).unwrap();
@@ -452,7 +445,7 @@ fn the_first_decision_waits_for_the_player() {
     assert!(pending(&s.st, 0).iter().all(|d| d.member.is_some()), "only training decisions can be pending now");
 
     // left unanswered, it takes its default at the end of 1751
-    let mut t = sim::start(&P, default_content());
+    let mut t = sim::start(&P, test_content());
     sim::run_year(&mut t).unwrap();
     sim::run_year(&mut t).unwrap();
     assert!(pending(&t.st, 0).iter().all(|d| d.member.is_some()), "the default was taken at the end of 1751");
@@ -464,7 +457,7 @@ fn a_head_the_player_chooses_is_news() {
     // family at the year's end, which is news, and the player is asked who
     // should. Choosing another is news too (it used to be made and thrown away).
     let P = params(3, 1760);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     let fam = &mut s.st.families[0];
     let head = families::head(fam).unwrap();

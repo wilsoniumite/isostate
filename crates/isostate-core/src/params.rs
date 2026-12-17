@@ -333,8 +333,7 @@ pub struct Params {
     pub roads: crate::roads::RoadParams,
     /// A common fund in debt that charges nobody and pays no dividend until its
     /// rents repay it (see docs/rules/commons.md). Under the
-    /// landlords the fund never holds a penny. Off under both sets of rules
-    /// since 20 November 2026.
+    /// landlords the fund never holds a penny.
     #[serde(default, skip_serializing_if = "is_default")]
     pub commons: crate::commons::CommonsParams,
     /// A town cannot hire hands it does not have (see
@@ -503,6 +502,12 @@ pub struct Params {
     /// Limit each fuel a works burns to its share of that fuel in store.
     #[serde(default, skip_serializing_if = "is_default")]
     pub fuel: crate::fuel::FuelParams,
+    /// Optional decisions for works and merchants from the agent study.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub agents: crate::agents::AgentParams,
+    /// Monthly post for prices, skills and survey reports (docs/rules/market-news.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub market_news: crate::market_news::MarketNewsParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -531,10 +536,10 @@ impl Rule for Params {
 /// an `impl Rule` next to its own (`impl Rule for HandsParams { const SWITCH:
 /// Option<&str> = Some("ration"); }`, or `{}` for a rule that says neither),
 /// and [`RULES`] lists each rule once by its field. The Rules tab
-/// (`rulebook`), an edit by hand (`edits::rule_refused`) and the core's table
-/// (`ablate`) read the rules' own word and keep no list of their own, so a new
+/// (`rulebook`), and an edit by hand (`edits::rule_refused`)
+/// read the rules' own word and keep no list of their own, so a new
 /// switch is written only in its own struct. Neither word moves the simulation:
-/// it is read only by the sandbox, the tab and the table.
+/// it is read only by the sandbox and the tab.
 pub trait Rule {
     /// The rule's own switch, by its field's name: `enabled` for most, and the
     /// one switch of a rule with no `enabled` (`hands.ration`). It is the
@@ -651,6 +656,8 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::wants::WantsParams>("wants"),
     said::<crate::trade::TradeParams>("trade"),
     said::<crate::fuel::FuelParams>("fuel"),
+    said::<crate::agents::AgentParams>("agents"),
+    said::<crate::market_news::MarketNewsParams>("market_news"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -769,9 +776,30 @@ pub const ISLAND_H: usize = 84;
 /// from a new history. When it comes, this function, `test_island_land`,
 /// the island's plan and eroder in landform.rs and their tests go together.
 pub fn test_island() -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     test_island_land(&mut P);
     P
+}
+
+/// FOR THE TESTS: the game's rules on the small content, the thirty goods of
+/// `data/content.toml` with its own stages laid and without the Matter world
+/// (`tree::test_content`, which a test plays with these). A test of one
+/// mechanism plays this: a year of it costs a small part of a year of the 300
+/// goods. Ideas come by the calendar, as they do on that content
+/// (`tree.causes` off, which only the Matter world lays, and with it the
+/// rungs of `tasks.rungs`, which are ideas found by their causes). Nothing a
+/// player runs calls it.
+pub fn test_params() -> Params {
+    let mut P = default_params();
+    small(&mut P);
+    P
+}
+
+/// FOR THE TESTS: the two switches that lay the Matter world's ideas set as
+/// the small content has them (`test_params`), whatever else `P` holds.
+pub fn small(P: &mut Params) {
+    P.tree.causes = false;
+    P.tasks.rungs = false;
 }
 
 /// The tests' frozen island laid on `P`, whatever else `P` holds: the island
@@ -791,10 +819,9 @@ pub fn test_island_land(P: &mut Params) {
 /// would make another island).
 ///
 /// No game is played here either: `--old-land` is gone, and a saved game on
-/// it is refused. It stays for two readers. The cases that play a rule with
-/// every other rule off (`every_rule_off`, in a dozen of the core's tests)
-/// need some ground to stand on that is no rule's; and the core's table of
-/// switches (`ablate`) reads each rule against that same bare island. What
+/// it is refused. It stays for the cases that play a rule with every other
+/// rule off (`every_rule_off`, in a dozen of the core's tests), which need
+/// some ground to stand on that is no rule's. What
 /// replaces it is the same frozen piece of a globe as `test_island`'s, with
 /// the land's fields read from the file whatever the rules are.
 pub fn test_old_island(P: &mut Params) {
@@ -817,10 +844,9 @@ pub fn default_params() -> Params {
         n_towns: 6,
         pop0: 135_000,
         T_max: 48,
-        // longrun (docs/rules/longrun.md, "The works' table"): room for three
-        // centuries of works. A place is never given to a second works, so the
-        // table only fills; the months run over the places taken, not the room.
-        F_max: 60_000,
+        // Grow the register with the economy. A positive F_max can still
+        // reproduce a run with a fixed limit on the number of firms founded.
+        F_max: 0,
         warmup_years: 10,
         // people
         growth_slope: 0.03,
@@ -886,7 +912,10 @@ pub fn default_params() -> Params {
         land_fixed_cost: 0.15,
         expect_rate: 0.3,
         // forests
-        forest_capacity: 16000.0,
+        // Forest stock in loads of 18.1 kg, as in the Matter timber card, to
+        // twelve figures: a run's params.json keeps twelve, and the game's
+        // rules must read back from it as they were written.
+        forest_capacity: 1_635_448.275_86,
         forest_regrow: 0.12,
         clearing_timber: 3000.0,
         // tech
@@ -931,7 +960,7 @@ pub fn default_params() -> Params {
         prices: crate::prices::PriceParams::game(),
         // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
         // further shilling leans from shelter and clothing to comfort, complete in 1970
-        engel: crate::engel::EngelParams { lean: true, ..crate::engel::EngelParams::game() },
+        engel: crate::engel::EngelParams { lean: true, preview_meals: true, ..crate::engel::EngelParams::game() },
         machines: crate::machines::MachineParams::game(),
         harvest: crate::harvest::HarvestParams::game(),
         chronicle: crate::chronicle::ChronicleParams::game(),
@@ -943,16 +972,16 @@ pub fn default_params() -> Params {
         mines: crate::mines::MineParams::game(),
         canals: crate::canals::CanalParams::game(),
         land: crate::landform::LandParams::game(),
-        tree: crate::tree::TreeParams::game(),
+        tree: crate::tree::TreeParams { causes: true, ..crate::tree::TreeParams::game() },
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
         roads: crate::roads::RoadParams::default(),
-        commons: crate::commons::CommonsParams::default(),
-        hands: crate::hands::HandsParams::game(),
+        commons: crate::commons::CommonsParams::carrying(),
+        hands: crate::hands::HandsParams { feasible_bids: true, ..crate::hands::HandsParams::game() },
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
         owners: crate::owners::OwnersParams::game(),
-        tasks: crate::tasks::TasksParams::game(),
+        tasks: crate::tasks::TasksParams { rungs: true, whole: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),
         ground: crate::ground::GroundParams::game(),
@@ -976,17 +1005,19 @@ pub fn default_params() -> Params {
         courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
-        firms: crate::firms::FirmsParams::default(),
+        firms: crate::firms::FirmsParams { by_month: true },
         ways: crate::rail_course::WaysParams::game(),
-        // ports (docs/rules/ports.md): off, and in the experimental rules
-        ports: crate::ports::PortParams::default(),
+        // A landing can grow into a port on either start.
+        ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
         // wants (docs/rules/wants.md): off; judged in the matter world first
         wants: crate::wants::WantsParams::default(),
-        // trade (docs/rules/trade.md): off, and its game() is off
+        // The merchants below make the shipping decisions.
         trade: crate::trade::TradeParams::game(),
         fuel: crate::fuel::FuelParams::game(),
+        agents: crate::agents::AgentParams { trade: true, works: true },
+        market_news: crate::market_news::MarketNewsParams::game(),
     }
 }
 
@@ -999,8 +1030,7 @@ impl Default for Params {
 /// `P` with every rule switched off: each rule's struct at its `Default`, and
 /// the numbers no rule owns (the seed, the markets, the people's growth and the
 /// rest of the plain fields) as `P` has them. It is the island with none of the
-/// game's rules, the reference the core's table reads each switch against
-/// (`ablate::asked`). It is what the port's rules were until 3 December 2026,
+/// game's rules, the reference a test reads one rule against. It is what the port's rules were until 3 December 2026,
 /// but for the room of the works' table (`F_max`). With the land's rule off
 /// the island is the tests' old island, on its own map (`test_old_island`): the map's size is a
 /// plain field, and the game's is the globe's since stage 5c2.
@@ -1198,6 +1228,7 @@ impl Params {
         crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
         crate::wants::check(self).map_err(|e| format!("params: {e}"))?;
+        crate::agents::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
 
@@ -1317,4 +1348,101 @@ mod tests {
         let over = default_params().with_json_overrides(r#"{"canals": {"cost": 0.2}}"#).unwrap();
         assert!(over.canals.enabled && over.canals.cost == 0.2 && over.tree == default_params().tree);
     }
+}
+
+// ---------------------------------------------------------------- setting a parameter by name
+
+/// A value as typed: JSON where it parses as JSON (`2.5`, `true`, `[1,2]`), else
+/// a plain word (`commons`).
+pub fn parse_value(s: &str) -> serde_json::Value {
+    serde_json::from_str(s).unwrap_or_else(|_| serde_json::Value::String(s.to_string()))
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut diag = row[0];
+        row[0] = i;
+        for j in 1..=b.len() {
+            let next = (row[j] + 1).min(row[j - 1] + 1).min(diag + (a[i - 1] != b[j - 1]) as usize);
+            diag = row[j];
+            row[j] = next;
+        }
+    }
+    row[b.len()]
+}
+
+/// The known names closest to a misspelt one: a few letters off, or one inside the other.
+fn near_matches<'a>(bad: &str, known: &[&'a str]) -> Vec<&'a str> {
+    let len = bad.chars().count();
+    let limit = (len / 3).clamp(2, 3).min(len.saturating_sub(1));
+    let mut scored: Vec<(usize, &str)> = known
+        .iter()
+        .filter_map(|&k| {
+            let d = edit_distance(bad, k);
+            // the one-letter parameters W and H are inside most words: a name counts from three letters
+            let inside = bad.len() >= 3 && (k.contains(bad) || (k.len() >= 3 && bad.contains(k)));
+            (d <= limit || inside).then_some((d, k))
+        })
+        .collect();
+    scored.sort();
+    // land: with a name a letter or two off, a shorter name that merely sits inside
+    // the misspelt one (`land` in `land_thetta`) is noise, and is not offered
+    if scored.iter().any(|&(d, _)| d <= limit) {
+        scored.retain(|&(d, k)| d <= limit || k.contains(bad));
+    }
+    scored.into_iter().take(6).map(|(_, k)| k).collect()
+}
+
+/// serde's refusal in the words of the command line. Its message for a field a
+/// struct does not have lists the fields it does have, between backticks, which
+/// is where the near matches come from.
+fn explain(key: &str, value: &serde_json::Value, msg: &str) -> String {
+    let Some(rest) = msg.strip_prefix("unknown field `") else {
+        return format!("--set {key}={value}: {msg}");
+    };
+    let bad = rest.split('`').next().unwrap_or("");
+    let listed = rest.split_once("expected").map_or("", |(_, tail)| tail);
+    let known: Vec<&str> = listed.split('`').skip(1).step_by(2).collect();
+    let parts: Vec<&str> = key.split('.').collect();
+    let owner = parts.iter().position(|p| *p == bad).map(|d| parts[..d].join(".")).unwrap_or_default();
+    let place = if owner.is_empty() { String::new() } else { format!(" in {owner}") };
+    let near = near_matches(bad, &known);
+    if known.is_empty() {
+        format!("--set {key}: there is no parameter {bad:?}{place}")
+    } else if near.is_empty() {
+        format!("--set {key}: there is no parameter {bad:?}{place}. The parameters{place} are: {}", known.join(", "))
+    } else {
+        format!("--set {key}: there is no parameter {bad:?}{place}. Did you mean {}?", near.join(" or "))
+    }
+}
+
+/// `base` with the field at the dotted path `key` set to `value`. The change is
+/// made to the JSON form and read back, so every field serde knows can be set and
+/// a wrong name or a wrong type is refused in serde's own words.
+pub fn set_field<T: Serialize + serde::de::DeserializeOwned>(base: &T, key: &str, value: &serde_json::Value) -> Result<T, String> {
+    let mut doc = serde_json::to_value(base).map_err(|e| format!("--set {key}: {e}"))?;
+    let parts: Vec<&str> = key.split('.').collect();
+    if parts.iter().any(|p| p.is_empty()) {
+        return Err(format!("--set {key}: not a parameter name"));
+    }
+    let mut cur = &mut doc;
+    for (d, part) in parts.iter().enumerate() {
+        let Some(obj) = cur.as_object_mut() else {
+            return Err(format!("--set {key}: {} is a single value, not a group of parameters", parts[..d].join(".")));
+        };
+        if d + 1 == parts.len() {
+            obj.insert(part.to_string(), value.clone());
+            break;
+        }
+        // a mechanism left at its default is not written out: start it from there
+        cur = obj.entry(part.to_string()).or_insert_with(|| serde_json::json!({}));
+    }
+    // a setting retired in stage 5 of the pass over the rules is refused by
+    // what it became, not as a name nobody has heard of
+    if let Some(why) = retired(&doc) {
+        return Err(format!("--set {key}: {why}"));
+    }
+    serde_json::from_value(doc).map_err(|e| explain(key, value, &e.to_string()))
 }

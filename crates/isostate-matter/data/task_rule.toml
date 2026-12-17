@@ -1,4 +1,4 @@
-# The game's tasks rule, as matter reads it (src/tasks_rule.rs; docs/designs/matter-tasks-rule.md).
+# The game's tasks rule, as matter reads it (src/tasks_rule.rs; docs/designs/matter-labour.md, "The tasks rule, copied").
 #
 # COPIED from the game's data/tasks.toml, number for number: the five classes in the core's order, the
 # class closed to machines, the knots of each open class's schedule, and for each use its name, class,

@@ -155,7 +155,7 @@ impl MachineParams {
     /// The game's machines, with the ceiling's ramp (a stand-in): a tenth a
     /// year from 1901, to 9 in 1950.
     pub fn game() -> MachineParams {
-        MachineParams { enabled: true, ramp: 0.1, ..MachineParams::default() }
+        MachineParams { enabled: true, ramp: 0.1, donor_stock: true, ..MachineParams::default() }
     }
 }
 

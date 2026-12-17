@@ -41,7 +41,7 @@ two years throughout.
 ## What was run
 
 Regions 7, 22, 6 and 11, 1750 to 2750, under the game's rules with six
-families ([long-runs.md](long-runs.md), "The still world").
+families ([long-runs.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/long-runs.md), "The still world").
 
 The people hold: they grow a little and ever more slowly, from 135 thousand to
 between 158 and 230 thousand in a thousand years, with four children a woman,

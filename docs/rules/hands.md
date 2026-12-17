@@ -354,3 +354,28 @@ The limit prevents one impossible rent. It does not keep a
 town prosperous. On Matter landfall 39 the population fell
 from 2,706,655 in 2000 to 433,157 in 2050. In 25 of the
 150 years after 1900 there was hunger.
+
+### Landfall 39 with seven extra trades
+
+With the usual building rule and the [36 goods](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md#the-first-smith-in-a-world-with-36-goods),
+fifteen starts reached 2050. The remaining one lost the
+money check in December 1980. There is no rent for rooms
+in this trial. The lease of land for a works is enough.
+
+At the start of 1971 a pasture bid in Faldale implied work
+for 1.78 × 10¹⁹ hands on one square. The town had about
+23,236. A care home on that square faced a monthly rent of
+331 billion on an island with 6.17 million in money. By the
+start of 1976 the largest landlord and merchant balances
+were each about 2.97 × 10¹⁵ in absolute value. The money
+check lost 8.31 in December 1980 against a tolerance of 7.34.
+
+Keep the same history through December 1963. Set
+`hands.feasible_bids` on one copy before the annual review.
+That copy finished 2050 with the money check still holding.
+The other failed as before. Wait until the review of 1978
+instead and the check fails in January 1981. Limiting new
+bids leaves the old leases in place.
+
+Reports from the old money check count January as month
+zero. New failures give the calendar month, from 01 to 12.

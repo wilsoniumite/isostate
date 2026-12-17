@@ -252,6 +252,7 @@ struct OverMethod {
     capital: Option<BTreeMap<String, f64>>,
     #[serde(rename = "K0")]
     k0: Option<f64>,
+    min_capacity: Option<f64>,
     known: Option<bool>,
     #[serde(rename = "A0")]
     a0: Option<f64>,
@@ -326,6 +327,7 @@ fn raw_of(C: &Content) -> RawContent {
             labor: m.map(|m| C.m_labor[m]),
             capital: m.map(|m| line(C.m_cap.row(m))).unwrap_or_default(),
             k0: m.map(|m| C.m_K0[m]),
+            min_capacity: m.and_then(|m| C.m_min_capacity.get(m)).copied().filter(|&v| v > 0.0),
             known: C.tech_known[t],
             a0: m.map(|m| C.m_A0[m]),
             q0: m.map(|m| C.m_Q0[m]),
@@ -764,6 +766,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.heat = o.heat.or(r.heat);
             r.labor = o.labor.or(r.labor);
             r.k0 = o.k0.or(r.k0);
+            r.min_capacity = o.min_capacity.or(r.min_capacity);
             r.a0 = o.a0.or(r.a0);
             r.q0 = o.q0.or(r.q0);
             r.b = o.b.or(r.b);
@@ -909,13 +912,40 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     // the ideas of medicine only while the people are played (docs/rules/medicine.md)
     let cures = crate::ages::played(P);
     let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
-    let world = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
-    let laid = if P.tree.file.is_empty() {
-        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
+    // Ship the same tables in the viewer, command-line game and replay.
+    // A named world supplies its own tables, as do earlier stages in the compiler.
+    // The Matter world's ideas are found by their causes (its machines' crafts
+    // need ideas that only `tree.causes` lays), so it is laid only with them:
+    // without, the content is the tree's own thirty goods, which the tests play
+    // (`params::test_params`).
+    let matter = P.tree.stage == GAME_STAGE && P.tree.causes && P.tree.file.is_empty() && P.tree.world.is_empty() && P.tree.leave_out.is_empty();
+    let external = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
+    let world = if matter { Some(include_str!("../../../data/matter/content.toml")) } else { external.as_deref() };
+    let mut laid = if P.tree.file.is_empty() {
+        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world)?
     } else {
-        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
+        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world)?
     };
+    if matter {
+        if P.tasks.file.is_empty() {
+            let tasks = concat!(
+                include_str!("../../../data/matter/tasks.toml"), "\n",
+                include_str!("../../../data/matter/market_tasks.toml"),
+            );
+            laid.tasks = crate::tasks::table_from(&laid, tasks)?;
+        }
+        crate::goods_groups::lay_matter(&mut laid)?;
+    }
     files(P, laid)
+}
+
+/// FOR THE TESTS: the content `params::test_params` is played on: the tree's
+/// own stages of `data/content.toml` laid to the game's stage, without the
+/// Matter world, made once and cloned. Given to `sim::start` with those
+/// parameters it is used as it is, since it already carries the tree.
+pub fn test_content() -> Content {
+    static MADE: std::sync::OnceLock<Content> = std::sync::OnceLock::new();
+    MADE.get_or_init(|| content(&crate::params::test_params(), crate::content::default_content()).expect("the tree lays on data/content.toml")).clone()
 }
 
 /// The first of a world's changes to the tree that is set, by its parameter's
@@ -959,6 +989,7 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
         crate::content::one_output_each(&C)?;
     }
     crate::world::fields_made(&C)?;
+    crate::wants::check_drink(&C, P)?;
     Ok(C)
 }
 
@@ -1202,92 +1233,6 @@ pub fn share_groups(C: &Content) -> Vec<ShareGroup> {
     let fuels: Vec<String> = C.fuel_goods.iter().map(|&g| C.good_name[g].clone()).collect();
     merge_group(&mut groups, "heat", "heat", fuels);
     groups
-}
-
-/// Facts of the content after 1900 (docs/rules/tree.md, "After 1900:
-/// electricity"), for the sweep's table under "Work and wages": nothing for a
-/// content without electricity. In 1890 and at the marks from 1900:
-///
-/// - `electricity_warmth_share_Y`: of the fuel and light households and
-///   landlords bought, in units of warmth, the share electricity gave (the
-///   observer's `share_warmth_electricity`);
-/// - `electricity_heat_share_Y`: of the works' heat, the share electricity gave;
-/// - `stations_towns_Y`: towns with a coal power station standing at the year's end;
-/// - `electricity_lost_Y`: of the electricity made in the year, the share lost
-///   at the months' ends (the books' `spoiled` over `made`);
-/// - `electricity_over_coal_heat_Y`: electricity's price over coal's for a unit
-///   of heat, each the year's mean price in the towns that bought electricity,
-///   weighted by what they bought of it;
-/// - `electricals_to_households_Y` and `electricals_to_plant_Y`: of the
-///   electrical goods bought in the year, the shares households (with landlords
-///   and families) and plant (works being built, the land's machines, railways
-///   and canals) took.
-///
-/// And `found_year_coal_power_station`, `found_year_electrical_works`.
-pub fn facts(r: &crate::sim::RunResult) -> Vec<(String, crate::facts::Kind, f64)> {
-    use crate::facts::Kind;
-    use crate::accounts::{GOODS_FIELDS, KG};
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    let (Some(&ge), Some(&gx), Some(&gc)) = (C.good_index.get("electricity"), C.good_index.get("electricals"), C.good_index.get("coal")) else {
-        return out;
-    };
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let mut years: Vec<i64> = crate::facts::marks(y0, y1).into_iter().filter(|&y| y >= 1900).collect();
-    if (y0..=y1).contains(&1890) {
-        years.insert(0, 1890);
-    }
-    let at = |name: &str, y: i64| st.series.index.get(name).map_or(f64::NAN, |&k| crate::observer::annual(&st.series.data[k], y0, y));
-    let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    let station = C.method_name.iter().position(|n| n == "coal_power_station");
-    let col = |name: &str| GOODS_FIELDS.iter().position(|&n| n == name).expect("a goods column");
-    let (c_made, c_spoiled, c_price) = (col("made"), col("spoiled"), col("price"));
-    let c_hh = [col("households"), col("landlords"), col("families")];
-    let c_plant = [col("building"), col("land"), col("projects")];
-    let c_use = [col("works_inputs"), col("works_fuel")];
-    let (T, G) = (st.T_max, C.G);
-    let heat = |g: usize| C.heat[g];
-    for &y in &years {
-        out.push((format!("electricity_warmth_share_{y}"), Kind::Share, at("share_warmth_electricity", y)));
-        out.push((format!("electricity_heat_share_{y}"), Kind::Share, at("share_heat_electricity", y)));
-        let towns: std::collections::BTreeSet<usize> = (0..st.F_count)
-            .filter(|&f| Some(st.f_method[f]) == station && st.f_born[f] <= y && (st.f_alive[f] || st.f_died[f] > y))
-            .map(|f| st.f_town[f])
-            .collect();
-        out.push((format!("stations_towns_{y}"), Kind::Count, if station.is_some() { towns.len() as f64 } else { f64::NAN }));
-        // the books of the year, where they were kept
-        let book = st.acct.years.iter().position(|b| b.year == y).and_then(|k| st.acct.year(k));
-        let (mut made, mut lost, mut bought_e, mut pe, mut pc) = (0.0, 0.0, 0.0, 0.0, 0.0);
-        let (mut x_hh, mut x_plant, mut x_all) = (0.0, 0.0, 0.0);
-        if let Some(b) = &book {
-            let v = |t: usize, g: usize, c: usize| b.goods[(t * G + g) * KG + c] as f64;
-            for t in 0..T {
-                made += v(t, ge, c_made);
-                lost += v(t, ge, c_spoiled);
-                let e: f64 = c_hh.iter().chain(&c_plant).chain(&c_use).map(|&c| v(t, ge, c)).sum();
-                bought_e += e;
-                pe += e * v(t, ge, c_price);
-                pc += e * v(t, gc, c_price);
-                let hh: f64 = c_hh.iter().map(|&c| v(t, gx, c)).sum();
-                let plant: f64 = c_plant.iter().map(|&c| v(t, gx, c)).sum();
-                x_hh += hh;
-                x_plant += plant;
-                x_all += hh + plant + c_use.iter().map(|&c| v(t, gx, c)).sum::<f64>();
-            }
-        }
-        let (n, kn) = (book.is_some(), f64::NAN);
-        out.push((format!("electricity_lost_{y}"), Kind::Share, if n { ratio(lost, made) } else { kn }));
-        let per_heat = ratio(ratio(pe, bought_e) / heat(ge), ratio(pc, bought_e) / heat(gc));
-        out.push((format!("electricity_over_coal_heat_{y}"), Kind::Ratio, if n { per_heat } else { kn }));
-        out.push((format!("electricals_to_households_{y}"), Kind::Share, if n { ratio(x_hh, x_all) } else { kn }));
-        out.push((format!("electricals_to_plant_{y}"), Kind::Share, if n { ratio(x_plant, x_all) } else { kn }));
-    }
-    for name in ["coal_power_station", "electrical_works"] {
-        let found = C.tech_name.iter().position(|n| n == name).map(|t| st.tech_year[t]).filter(|&y| y >= y0);
-        out.push((format!("found_year_{name}"), Kind::Year, found.map_or(f64::NAN, |y| y as f64)));
-    }
-    out
 }
 
 fn merge_group(groups: &mut Vec<ShareGroup>, name: &str, kind: &str, members: Vec<String>) {

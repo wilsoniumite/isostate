@@ -1,4 +1,4 @@
-//! The source check against open data as a test (docs/designs/matter-open-data.md): it runs
+//! The source check against open data as a test (docs/designs/matter-sources.md, "The second check: open data, run by anyone"): it runs
 //! `examples/open_check.rs` on the snapshots committed in `data/open/` and prints the report (run
 //! with `-- --nocapture` to read it).
 //!

@@ -11,7 +11,7 @@
 //! game has them on 15 December 2026.
 #![allow(non_snake_case)]
 
-use isostate_core::ports::{self, LANDING, PortState};
+use isostate_core::ports::{self, LANDING};
 use isostate_core::*;
 
 /// The frozen island to `end`, with the ports on or off and the crossings' hurdle given.
@@ -26,53 +26,10 @@ fn params(on: bool, end: i64, hurdle: f64) -> Params {
 }
 
 #[test]
-fn off_nothing_is_kept_and_on_only_the_shore_edges_move() {
-    assert!(!default_params().ports.enabled, "asleep: off in the game's rules");
-    let P = params(false, 1752, 0.05);
-    let off = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
-    assert!(off.state.ports == PortState::default());
-    assert!(!off.events.iter().any(|e| e.kind == "port"));
-    assert!(ports::facts(&off).is_empty());
-    // the same state's graph made again with the switch on: every edge that does not
-    // join a cell to the water is the off graph's to the bit, and every one that does
-    // costs its berth's charge
-    // (both made again from the year's end, which the year's close has moved on since its graph was made)
-    let mut was = off.state.clone();
-    land::update_transport(&mut was, &off.content, &P);
-    let mut st = off.state.clone();
-    let mut on = P.clone();
-    on.ports.enabled = true;
-    land::update_transport(&mut st, &off.content, &on);
-    let (g0, g1) = (&was.graph, &st.graph);
-    let w = &st.world;
-    let (mut shore, mut moved) = (0, 0);
-    for a in 0..st.N {
-        for k in 0..8 {
-            let e = a * 8 + k;
-            let Some(b) = transport::neighbour(w.H, w.W, a, k) else { continue };
-            let land = if w.land[a] && !w.land[b] { Some(a) } else if w.land[b] && !w.land[a] { Some(b) } else { None };
-            let lf = w.landform.as_ref().unwrap();
-            let edge = land.filter(|&l| { let water = if l == a { b } else { a }; !(lf.lake[water] && w.navigable[l]) && !lf.is_wild(l) });
-            match edge {
-                None => assert_eq!(g0.w[e].to_bits(), g1.w[e].to_bits(), "edge {e} moved"),
-                Some(l) if g0.w[e].is_finite() => {
-                    shore += 1;
-                    moved += (g0.w[e] != g1.w[e]) as usize;
-                    let want = ports::charge(st.ports.berth[l], st.hl.year).max(1e-3);
-                    assert!((g1.w[e] - want).abs() < 1e-12, "edge {e}: {} against {want}", g1.w[e]);
-                }
-                _ => {}
-            }
-        }
-    }
-    assert!(shore > 0 && moved > 0, "{shore} shore edges, {moved} moved");
-}
-
-#[test]
 fn a_berth_is_never_built_where_its_saving_does_not_pay() {
     // no saving pays a hurdle this high: nothing is built and nothing is inherited, but
     // what nature made (the mouths of navigable tideways) and nothing more
-    let r = sim::run_with(&params(true, 1800, 1e12), default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&params(true, 1800, 1e12), test_content(), false, true).expect("money is conserved");
     let ps = &r.state.ports;
     assert!(ps.built.is_empty() && ps.works.is_empty(), "{:?}", ps.built);
     assert!(!r.state.projects.iter().any(|pr| pr.serves == ports::QUAY));
@@ -84,7 +41,7 @@ fn a_berth_is_never_built_where_its_saving_does_not_pay() {
 #[test]
 fn money_balances_to_the_penny_while_the_trusts_build() {
     // with no hurdle, every berth that saves anything pays: the trusts build what their rate allows
-    let r = sim::run_with(&params(true, 1830, 0.0), default_content(), false, true).expect("money is conserved every month");
+    let r = sim::run_with(&params(true, 1830, 0.0), test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");

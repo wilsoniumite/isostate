@@ -1042,7 +1042,7 @@ level of 4 is the game's and is not mapped.
 | rung | idea | ceiling | read from | how sure |
 |---|---|---|---|---|
 | 1 | none (known from the first month) | 4 | *Historical Statistics* (1975), K 445, p. 500: 56 hours an acre of wheat in 1800, 15 in 1900, 3.7 times | fair: 1800 an estimate; the game's 4 kept, within a tenth |
-| 2 | `electrical_works` | 4 | the same series, 15.0 hours in 1900 and 15.2 in 1910–14; Grigg's British series (Piesse and Thirtle 2010, p. 153), flat land a worker 1900–1930; ladders.md's cutter, rung 1, 1.0 | fair on the farm; *unchecked* in the pits, and left so: the pits' sources show no rise for the electric pump that this rung would miss, and their haulage after 1900 is the pit's own haulage machine's under `tasks.rungs` ([pit-machines.md](../designs/pit-machines.md), "What it leaves") |
+| 2 | `electrical_works` | 4 | the same series, 15.0 hours in 1900 and 15.2 in 1910–14; Grigg's British series (Piesse and Thirtle 2010, p. 153), flat land a worker 1900–1930; ladders.md's cutter, rung 1, 1.0 | fair on the farm; *unchecked* in the pits, and left so: the pits' sources show no rise for the electric pump that this rung would miss, and their haulage after 1900 is the pit's own haulage machine's under `tasks.rungs` ([pit-machines.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/pit-machines.md), "What it leaves") |
 | 3 | `motor_vehicle` | 4 | K 446–447, p. 500: before the harvest 7.0 to 1.8 (the tractor's), the harvest 8.2 to 1.1 (the combine's take-up and ladder, 1.8 × 4.1) | fair: the split between the two uses is reasoned from the series' two columns |
 
 **How it is built** (asleep: `machines.rungs`, off in `default_params()`, left

@@ -4,50 +4,34 @@
 //!
 //! The thread does nothing on its own. The viewer asks for the next month as
 //! the clock comes to its end, and gets back the little that a month changes
-//! (the series, the towns' prices and wages, the families' cash, a railway
-//! opened); after December comes the year's end, and with it the year as
-//! before: the map, the works, the families and the news. The player's orders
-//! (buy this land, build that works) go in between. One given at a year's
-//! turn, before January is asked for, is carried out at once; one given later
-//! in the year waits for the year's end (`isostate_core::save` says which end
-//! of it), and the thread says so in its answer.
+//! (the series, the towns' prices and wages, a railway opened); after
+//! December comes the year's end, and with it the year as before: the map,
+//! the works and the news. The player's edits by hand go in between: most are
+//! carried out at once, and a works built or closed by hand given in the
+//! middle of a year waits for the year's turn (`isostate_core::save`), and the
+//! thread says so in its answer.
 //!
-//! The thread also keeps the game saved. Every order it carries out goes in a
-//! log, and the log is written to the island's autosave after every year and
-//! every order, and when the clock stops in the middle of a year (`saves`).
+//! The thread also keeps the game saved. Every edit it carries out goes in a
+//! log, and the log is written to the planet's session after every year and
+//! every edit, and when the clock stops in the middle of a year (`saves`).
 //! Going on with a saved game plays its months again here, before the window
-//! opens, carrying each order out where it was first carried out.
+//! opens, carrying each edit out where it was first carried out.
 
 use std::sync::{mpsc, Mutex};
 
 use bevy::prelude::*;
-use isostate_core::families::{self, Group, Posting, Stance, N_GROUPS};
 use isostate_core::save::{Done, Game, Order, Outcome};
-use isostate_core::{self as iso, FamilyReport, LiveCursor, LiveMonth, LiveStatic, LiveYear, Prospect, SiteOption};
+use isostate_core::{self as iso, LiveCursor, LiveMonth, LiveStatic, LiveYear, SiteOption};
 
-use crate::family::FamilyView;
 use crate::replay::{self, Firm, Good, Header, Meta, Method, Replay, Town};
 use crate::saves::{self, Saver};
-
-/// The player's family is always the first.
-pub const PLAYER: usize = 0;
 
 pub enum Cmd {
     /// work out the next month, and after December the year's end with it
     Step,
-    /// what could be done with this cell
+    /// what could be built on this cell
     Site(usize),
-    Found { method: usize, cell: usize },
-    BuyLand(usize),
-    /// answer a decision with one of its options
-    Decide { id: u64, option: usize },
-    /// post an adult to run a trade in a town, or take them off it
-    Post { member: usize, posting: Posting },
-    /// what a branch does each year
-    Stance { group: Group, town: usize, stance: Stance },
-    /// move the seat (and the head) at the year end; the present seat cancels a move
-    MoveSeat(usize),
-    /// take back one of the orders that wait for the year's end, by its place among them
+    /// take back one of the edits that wait for the year's turn, by its place among them
     Cancel(usize),
     /// the clock has stopped: write the save now if months have gone by since the last
     Keep,
@@ -137,10 +121,6 @@ pub struct TakenBack {
     /// they were sent (each with its place in the run): the year's end, now
     /// forgotten, wrote the books' figure for the whole year over them
     pub series: Vec<(usize, Vec<f64>)>,
-    /// every family as it stood, and the player's as `done` gives it
-    pub families: Vec<FamilyReport>,
-    pub family: Option<FamilyReport>,
-    pub prospects: Vec<[Prospect; N_GROUPS]>,
     pub standing: Standing,
     /// the universities as they stood (`universities`), stood again at the end of the works cut back
     pub unis: Vec<replay::UniRecord>,
@@ -168,9 +148,6 @@ impl TakenBack {
             // (a berth finished in the months of the year in progress is told with that year's end)
             ports: if iso::ports::active(&s.params) { iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect() } else { Vec::new() },
             series: (s.t.saturating_sub(back.game.month)..s.t).map(|t| (t, iso::live::month_series(&s.st, t))).collect(),
-            families: (0..s.st.families.len()).filter_map(|k| iso::family_report(&s.st, &s.content, &s.params, k).ok()).collect(),
-            family: family_now(&back.game),
-            prospects: all_prospects(s),
             // (nothing is left to take back once it has been)
             standing: standing(&back.game, &back.begun, None),
             unis: universities(s),
@@ -220,13 +197,11 @@ pub struct RulesNow {
     pub unfound: Vec<(String, String)>,
 }
 
-/// What waits for the year's end, as the interface shows it.
+/// What waits for the year's turn, as the interface shows it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Standing {
-    /// the orders given since the year's turn, in the order they were given
+    /// the edits given since the year's turn, in the order they were given
     pub waiting: Vec<Order>,
-    /// how much of the family's cash they would take if carried out today
-    pub promised: f64,
     /// squares where a works is to stand and does not yet: ordered and
     /// waiting, or begun at the last turn
     pub pegs: Vec<usize>,
@@ -236,22 +211,17 @@ pub struct Standing {
     pub back: Option<(i64, usize)>,
     /// the edit that would be taken back, while there is one
     pub last: Option<Last>,
-    /// every town's name and every family's surname as the simulation has them
-    /// now, which an edit by hand may have changed (naming.rs)
+    /// every town's name as the simulation has it now, which an edit by
+    /// hand may have changed (naming.rs)
     pub town_names: Vec<String>,
-    pub surnames: Vec<String>,
 }
 
 /// A year's end as the thread sends it.
 pub struct YearEnd {
     pub year: LiveYear,
-    /// what each trade would earn in each town (`families::prospect_works`)
-    pub prospects: Vec<[Prospect; N_GROUPS]>,
-    /// what became of each order that waited for this year's end: whether it
+    /// what became of each edit that waited for the year's turn: whether it
     /// was carried out, and a line to tell the player
     pub carried: Vec<(bool, String)>,
-    /// the player's family once the turn's orders were carried out, if any were
-    pub family: Option<FamilyReport>,
     pub standing: Standing,
     /// what the ground holds and what each town made in the year (`holds_year`)
     pub holds: replay::HoldsYear,
@@ -279,12 +249,6 @@ pub struct SiteInfo {
     pub cell: usize,
     /// the town whose reach the cell is in
     pub town: Option<usize>,
-    pub land_price: f64,
-    pub owner: Option<usize>,
-    pub owner_name: Option<String>,
-    /// whether the player may buy it (cash aside), or why not
-    pub land_allowed: Result<(), String>,
-    pub options: Result<Vec<SiteOption>, String>,
     /// what the hand could build on it (the sandbox's Works tool,
     /// `edits::works_offered`): every method at the size and cost a works by
     /// hand would have, each with the refusal a `BuildWorks` of it would meet
@@ -296,9 +260,8 @@ pub enum Msg {
     Month(Box<LiveMonth>),
     Year(Box<YearEnd>),
     Site(SiteInfo),
-    /// an order was carried out, or waits, or was refused; with the player's
-    /// family as it stands (and as it has been told to stand), and what waits
-    Done { ok: bool, text: String, family: Option<FamilyReport>, standing: Standing },
+    /// an edit was carried out, or waits, or was refused; with what waits
+    Done { ok: bool, text: String, standing: Standing },
     /// what the simulation knows of the thing asked about, as it stands
     /// before the month about to be played; or why it cannot say
     Told { thing: iso::inspect::Thing, told: Result<iso::inspect::Told, String> },
@@ -360,9 +323,6 @@ pub struct Live {
     /// when the game began (`Save::started`): the saved game's own mark, which a new game on the
     /// same island does not share, and by which the player's name for it is kept (`saves::names`)
     pub started: u64,
-    /// the game was begun under the experimental rules (docs/designs/experimental.md), for
-    /// the opening card to say
-    pub experimental: bool,
 }
 
 /// How going on with a saved game went.
@@ -373,15 +333,15 @@ pub struct Resumed {
     pub year: i32,
     /// months of the year after it that had been played
     pub month: usize,
-    /// orders given again
+    /// edits made again
     pub orders: usize,
-    /// orders the simulation refused this time: its rules have changed since the save
+    /// edits the simulation refused this time: its rules have changed since the save
     pub refused: usize,
     /// the island does not stand as the save says it stood
     pub drifted: bool,
     /// newer saves that could not be read, so that this is an earlier one
     pub passed_over: usize,
-    /// of the orders given again, the edits by hand: what a sandbox's card counts
+    /// the edits made again: what the session's card counts
     pub by_hand: usize,
     /// begun at landfall, and with the start's two switches otherwise than
     /// its start has them, as the save says: what the card says of the game
@@ -390,7 +350,7 @@ pub struct Resumed {
     /// the island's settings the save says, where any is not the usual island's
     pub island: isostate_core::island::Island,
     /// the planet was made anew by this version (`Save::planet_anew`: a save of 0.4): the
-    /// version that saved the game, and the seat its family had then, for the card to say
+    /// version that saved the game, for the card to say
     pub anew: Option<Anew>,
     /// a new game on the same planet number stands on this game's land (`Save::same_land_anew`):
     /// what the card says of a new game that takes this one's place rests on it
@@ -402,8 +362,6 @@ pub struct Resumed {
 pub struct Anew {
     /// the version that saved it ("0.4.2")
     pub version: String,
-    /// the seat of the player's family as the save names it ("Melgate"); empty in a sandbox
-    pub seat: String,
 }
 
 impl Resumed {
@@ -526,16 +484,11 @@ impl Drop for Live {
 #[derive(Clone, Debug, Default)]
 pub struct Opening {
     pub seed: u64,
-    pub families: usize,
     /// years to play before the window opens, after the first (or after the saved ones)
     pub advance: usize,
-    /// the player's family builds a works and buys a little land after the
-    /// first year, to have something to show in screenshots; such a game is
-    /// only saved where `save` says
-    pub demo: bool,
     /// a saved game to go on with (`--load`)
     pub load: Option<String>,
-    /// where to save, instead of the island's autosave (`--save`)
+    /// where to save, instead of the planet's session (`--save`)
     pub save: Option<String>,
     /// a new game was asked for (`--new` or `--seed`), whatever is saved
     pub fresh: bool,
@@ -547,9 +500,8 @@ pub struct Opening {
     /// this copy was started by one that is closing (New game), which may
     /// still hold the place the game is kept in: wait a little for it
     pub restarted: bool,
-    /// keep the game in its island's autosave whatever the start (`--keep`):
-    /// for a game begun some years in that is to be the island's own, and for
-    /// checks of the saving itself, which name their own folder
+    /// keep the game in its planet's session whatever the start (`--keep`):
+    /// for checks of the saving itself, which name their own folder
     pub keep: bool,
     /// a new game begun at landfall, one town in a corner (`--landfall`,
     /// docs/rules/landfall.md). Kept where any new game would be: its save says
@@ -562,11 +514,6 @@ pub struct Opening {
     /// the island's settings for a new game (`--island`; isostate_core::island,
     /// docs/rules/land.md, "The island's settings"). Its save says them
     pub island: isostate_core::island::Island,
-    /// a sandbox (`--sandbox`, docs/designs/sandbox.md): a game nobody plays a
-    /// family in, changed by hand. It never goes on with the island's autosave
-    /// nor writes it: it has a session of its own (`saves::session`), which a
-    /// plain start goes on with and which keeps it while somebody is at it
-    pub sandbox: bool,
     /// the last year a new game is played to (`--to`; docs/rules/longrun.md,
     /// "A game past 1900"); None: the content's, 1900. The command line asks
     /// for 2050 unless it says otherwise, and the standard pictures for 1900.
@@ -579,61 +526,44 @@ pub struct Opening {
 pub enum Keeping {
     /// in a file that was named (`--save`)
     Named(std::path::PathBuf),
-    /// in its island's autosave: a game somebody is playing
-    Autosave,
-    /// in its island's trial file, apart from the game played there: a family
-    /// game somebody is at, whose start was not plain play. With the option
-    /// that says so.
-    Trial(&'static str),
-    /// in its island's sandbox session (`saves::session`): a sandbox somebody
-    /// is at, whatever its start, or one nobody is at that `--keep` asked for
+    /// in its planet's session (`saves::session`): a game somebody is at,
+    /// whatever its start, or one nobody is at that `--keep` asked for
     Session,
     /// nowhere: nobody is at it
     Nowhere,
 }
 
 impl Opening {
-    /// Nothing was asked for but the game: the island's autosave, or in a
-    /// sandbox its session, is gone on with if there is one. Screenshots, and
-    /// the switches that ask for a game of a certain shape or kept in a certain
-    /// place, get a new one.
+    /// Nothing was asked for but the game: the planet's session is gone on
+    /// with if there is one. Screenshots, and the switches that ask for a
+    /// game of a certain shape or kept in a certain place, get a new one.
     pub fn plain(&self) -> bool {
-        !self.fresh && !self.landfall && self.switches.plain() && self.island.plain() && !self.shots && !self.demo && self.advance == 0 && self.load.is_none() && self.save.is_none()
+        !self.fresh && !self.landfall && self.switches.plain() && self.island.plain() && !self.shots && self.advance == 0 && self.load.is_none() && self.save.is_none()
     }
 
     /// Where the game is kept. Only play writes where a played game is kept:
-    /// a start that nobody is at (pictures, a script) keeps nothing, and a
-    /// family game's start that is not plain play (years played before it
-    /// opens, the demo's orders) keeps its game among the trials, so that
-    /// neither can set a played game aside. A sandbox somebody is at is kept in
-    /// its session whatever its start: any start but a plain one makes the
-    /// island anew, and the session there is set aside by the new one's first
-    /// save, as a new family game sets the autosave aside. A place that was
-    /// named is the place, whatever the start, and so is the autosave or the
-    /// session when it was asked for by name (`keep`).
+    /// a start that nobody is at (pictures, a script) keeps nothing. A game
+    /// somebody is at is kept in its session whatever its start: any start
+    /// but a plain one makes the region anew, and the session there is set
+    /// aside by the new one's first save. A place that was named is the
+    /// place, whatever the start, and so is the session when it was asked
+    /// for by name (`keep`).
     pub fn keeping(&self) -> Keeping {
         match &self.save {
             Some(file) => Keeping::Named(file.into()),
-            // a sandbox never touches the family's saved game, whatever else was asked
-            None if self.sandbox && (self.shots || self.unattended) && !self.keep => Keeping::Nowhere,
-            None if self.sandbox => Keeping::Session,
-            None if self.keep => Keeping::Autosave,
-            None if self.shots || self.unattended => Keeping::Nowhere,
-            None if self.advance > 0 => Keeping::Trial("--advance"),
-            None if self.demo => Keeping::Trial("--demo"),
-            None => Keeping::Autosave,
+            None if (self.shots || self.unattended) && !self.keep => Keeping::Nowhere,
+            None => Keeping::Session,
         }
     }
 }
 
 impl Opening {
     /// Why `--keep` is refused, if it is: with nobody at the game it writes
-    /// an autosave (or a sandbox's session) only in a folder that was named
-    /// for it (`ISOSTATE_SAVES`), never in the player's own, where the games
+    /// a session only in a folder that was named for it (`ISOSTATE_SAVES`), never in the player's own, where the games
     /// somebody played are kept.
     pub fn keep_refused(&self, folder_named: bool) -> Option<String> {
         (self.keep && self.save.is_none() && (self.shots || self.unattended) && !folder_named).then(|| {
-            "--keep with nobody at the game (a script, pictures) writes an autosave only in a folder named for it, so set ISOSTATE_SAVES to that folder or name a file with --save".to_string()
+            "--keep with nobody at the game (a script, pictures) writes a session only in a folder named for it, so set ISOSTATE_SAVES to that folder or name a file with --save".to_string()
         })
     }
 }
@@ -649,7 +579,7 @@ const RESTART_PATIENCE: std::time::Duration = std::time::Duration::from_secs(15)
 /// writing there would put its own in that game's place. A trial that finds
 /// another copy keeping one is played without being kept, and says so.
 /// (Which land the game is on does not matter here: a save says its land.)
-fn take_place(o: &Opening, seed: u64, families: usize) -> Result<(Option<Saver>, Option<String>), String> {
+fn take_place(o: &Opening, seed: u64) -> Result<(Option<Saver>, Option<String>), String> {
     let claim = |path: std::path::PathBuf| if o.restarted { Saver::claim_within(path, RESTART_PATIENCE) } else { Saver::claim(path) };
     let second = |path: &std::path::Path| {
         format!(
@@ -663,9 +593,8 @@ fn take_place(o: &Opening, seed: u64, families: usize) -> Result<(Option<Saver>,
             Err(saves::Held::ByAnother) => Err(second(&path)),
             Err(saves::Held::Unwritable(why)) => Err(format!("a game cannot be kept in {} ({why}): name a file in a folder that can be written", path.display())),
         },
-        // (a sandbox's session is kept as the autosave is, in its own place)
-        kept @ (Keeping::Autosave | Keeping::Session) => {
-            let path = if kept == Keeping::Session { saves::session(seed, families) } else { saves::autosave(seed, families) };
+        Keeping::Session => {
+            let path = saves::session(seed);
             match claim(path.clone()) {
                 Ok(saver) => Ok((Some(saver), None)),
                 Err(saves::Held::ByAnother) => Err(second(&path)),
@@ -676,26 +605,6 @@ fn take_place(o: &Opening, seed: u64, families: usize) -> Result<(Option<Saver>,
                 }
             }
         }
-        Keeping::Trial(by) => {
-            let path = saves::trial(seed, families);
-            match claim(path.clone()) {
-                Ok(saver) => {
-                    eprintln!(
-                        "started with {by}, so this is a trial and not the planet's own game: it is kept apart, in {} (--load FILE goes on with it, --save FILE keeps it elsewhere)",
-                        path.display()
-                    );
-                    Ok((Some(saver), None))
-                }
-                Err(saves::Held::ByAnother) => {
-                    eprintln!("started with {by}, so this is a trial and not the planet's own game: another copy of the game is keeping a trial in {}, so this one is not kept (--save FILE keeps it)", path.display());
-                    Ok((None, None))
-                }
-                Err(saves::Held::Unwritable(why)) => {
-                    eprintln!("started with {by}, so this is a trial and not the planet's own game: it is not kept, because its place cannot be written ({why})");
-                    Ok((None, None))
-                }
-            }
-        }
         Keeping::Nowhere => {
             eprintln!("nobody is at this game (it takes pictures or is played by a script), so it is not kept and no saved game is written over (--save FILE keeps it)");
             Ok((None, None))
@@ -703,31 +612,12 @@ fn take_place(o: &Opening, seed: u64, families: usize) -> Result<(Option<Saver>,
     }
 }
 
-/// The goods each family trade yields, by `Group::index`: what the works of
-/// its methods make and what the land sectors it runs give, in the content's
-/// order. A trade's name alone no longer says it: brewing is with the
-/// estates, and soap and gas with coal.
-pub fn trade_goods(c: &iso::content::Content) -> Vec<Vec<usize>> {
-    Group::ALL
-        .iter()
-        .map(|&group| {
-            let of_method = (0..c.M).filter(|&m| Group::of_method(c, m) == Some(group)).map(|m| c.method_out[m]);
-            let of_sector = (0..c.NS).filter(|&s| Group::of_sector(c, s) == Some(group)).map(|s| c.sector_good[s]);
-            let mut goods: Vec<usize> = of_sector.chain(of_method).collect();
-            goods.sort_unstable();
-            goods.dedup();
-            goods
-        })
-        .collect()
-}
-
-/// Island `seed` under the game's rules with `families` families, played from its first year to
-/// 2050 (`LATEST_YEAR`, where a new game ends) with every decision left to its default, as a game
-/// nobody is at plays: the viewer's record of it, as a new game fills it, handed to `each` after
-/// every year (the census, census.rs).
-pub fn play_through(seed: u64, families: usize, mut each: impl FnMut(&Replay)) -> Result<(), String> {
+/// Island `seed` under the game's rules, played from its first year to 2050 (`LATEST_YEAR`, where
+/// a new game ends) as a game nobody is at plays: the viewer's record of it, as a new game fills
+/// it, handed to `each` after every year (the census, census.rs).
+pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), String> {
     let rules = iso::params::Rules::Game;
-    let mut game = Game::under_to(rules, seed, families, 0, iso::save::LATEST_YEAR)?;
+    let mut game = Game::under_to(rules, seed, 0, 0, iso::save::LATEST_YEAR)?;
     let mut board = Board::new(&game.sim);
     while !game.over() {
         game.year()?;
@@ -738,8 +628,7 @@ pub fn play_through(seed: u64, families: usize, mut each: impl FnMut(&Replay)) -
     Ok(())
 }
 
-/// For a test that holds one island's history: a new game of island `seed` with
-/// `families`, played under the game's rules with `tree.stage` set as given,
+/// For a test that holds one island's history: a new game of island `seed`, played under the game's rules with `tree.stage` set as given,
 /// its first year and `advance` more, as `start` fills the board of a new game
 /// (as `ISOSTATE_NO_BOOKS` does, the game's own simulation is started again on
 /// the changed rules). Docs/rules/tree.md, "After 1900: electricity". With
@@ -753,9 +642,9 @@ pub fn play_through(seed: u64, families: usize, mut each: impl FnMut(&Replay)) -
 /// bridge in 1900 with a wheel 0.013 in the air at 99.4, 48.4, a fault of the
 /// carts' drawing that history shows, listed and not mended here.
 #[cfg(test)]
-pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
+pub(crate) fn played_at_stage(seed: u64, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
     let rules = iso::params::Rules::Game;
-    let mut game = Game::under_to(rules, seed, families, 0, iso::save::content_last_year(rules))?;
+    let mut game = Game::under_to(rules, seed, 0, 0, iso::save::content_last_year(rules))?;
     let mut params = game.sim.params.clone();
     params.tree.stage = stage;
     params.towns.mean_hands = true;
@@ -786,7 +675,7 @@ pub(crate) struct Played {
 
 #[cfg(test)]
 impl Played {
-    /// Island `seed` under the game's rules with six families, to 2050,
+    /// Island `seed` under the game's rules,
     /// played to the turn into `year` and `months` months of it.
     pub fn to(seed: u64, year: i64, months: usize) -> Played {
         Played::to_within(seed, year, months, iso::save::content_last_year(iso::params::Rules::Game))
@@ -796,7 +685,7 @@ impl Played {
     /// says 1900 for the game's rules, a game begun with nothing asked).
     pub fn to_within(seed: u64, year: i64, months: usize, last: i64) -> Played {
         let rules = iso::params::Rules::Game;
-        let mut game = Game::under_to(rules, seed, 6, 0, last).expect("a game to its last year");
+        let mut game = Game::under_to(rules, seed, 0, 0, last).expect("a game to its last year");
         let mut board = Board::new(&game.sim);
         while game.last_year() + 1 < year {
             game.year().expect("a year");
@@ -837,7 +726,6 @@ impl Played {
 struct Board {
     cursor: LiveCursor,
     r: Replay,
-    view: FamilyView,
     /// the year each town came to know each idea, for a town's card (`inspect::Learnt`)
     learnt: iso::inspect::Learnt,
 }
@@ -845,10 +733,9 @@ struct Board {
 impl Board {
     fn new(sim: &iso::Sim) -> Board {
         let stat = iso::live_static(&sim.st, &sim.content);
-        let method_group: Vec<Option<Group>> = stat.methods.iter().map(|m| m.group).collect();
-        // what the content says of its goods and its trades, for the Markets panel and the decisions
+        // what the content says of its goods, for the Markets panel
         let r = shell(&stat, &sim.content, sim.params.seed);
-        Board { cursor: LiveCursor::new(&sim.content), r, view: FamilyView { method_group, trade_goods: trade_goods(&sim.content), ..default() }, learnt: Default::default() }
+        Board { cursor: LiveCursor::new(&sim.content), r, learnt: Default::default() }
     }
 
     /// Take in the year the simulation has just played, with its twelve months.
@@ -864,7 +751,6 @@ impl Board {
         self.r.goods.take_year(y.index, ny, goods_year(sim).as_ref());
         let filled = self.r.filled;
         replay::stand_universities(&mut self.r, &universities(sim), filled);
-        crate::game::year_families(&mut self.view, &y.families, y.year as i32);
     }
 
     /// Take in the last `n` months the simulation has played: their series.
@@ -877,56 +763,27 @@ impl Board {
     }
 }
 
-/// What waits for the year's end in a game, for the interface.
+/// What waits for the year's turn in a game, for the interface.
 fn standing(game: &Game, begun: &[usize], back: Option<&Back>) -> Standing {
     let s = &game.sim;
-    let promised = match (game.foreseen(), iso::family_report(&s.st, &s.content, &s.params, PLAYER)) {
-        (Some(seen), Ok(now)) => (now.cash - seen.cash).max(0.0),
-        _ => 0.0,
-    };
     let waiting_works = game.waiting.iter().filter_map(works_square);
     // and the square of a town ordered by hand, founded at the year's end: its stake says a town will
     // be settled there (Lexi 25)
     let town_ordered = s.st.pp_found_next;
     let town_names = s.st.town_name.clone();
-    let surnames = s.st.families.iter().map(|f| f.surname.clone()).collect();
-    Standing { waiting: game.waiting.clone(), promised, pegs: begun.iter().copied().chain(waiting_works).chain(town_ordered).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()), town_names, surnames }
+    Standing { waiting: game.waiting.clone(), pegs: begun.iter().copied().chain(waiting_works).chain(town_ordered).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()), town_names }
 }
 
-/// The square a works is to stand on by this order: a family's works, or one
-/// built by hand (the sandbox's Works tool), whose stakes stand alike.
+/// The square a works built by hand (the sandbox's Works tool) is to stand on.
 fn works_square(order: &Order) -> Option<usize> {
-    match order {
-        Order::Found { cell, .. } | Order::ByHand { edit: isostate_core::edits::Edit::BuildWorks { cell, .. } } => Some(*cell),
+    match order.edit() {
+        isostate_core::edits::Edit::BuildWorks { cell, .. } => Some(*cell),
         _ => None,
     }
 }
 
-/// The player's family for the panels: as it stands, and in what the family
-/// has been told (who is posted where, what a branch does, where the seat
-/// goes, what is decided) as it will stand once the orders that wait are
-/// carried out. What it owns and has in hand is only ever what it has now.
-fn family_now(game: &Game) -> Option<FamilyReport> {
-    let s = &game.sim;
-    let now = iso::family_report(&s.st, &s.content, &s.params, PLAYER).ok()?;
-    Some(match game.foreseen() {
-        Some(seen) => FamilyReport {
-            cash: now.cash,
-            works_value: now.works_value,
-            land_value: now.land_value,
-            net_worth: now.net_worth,
-            firms: now.firms,
-            absentee: now.absentee,
-            cells: now.cells,
-            ..seen
-        },
-        None => now,
-    })
-}
-
-/// The squares where works were begun at the last year's turn: by an order
-/// carried out there (a family's, or a works built by hand), which the year's
-/// own picture does not show yet.
+/// The squares where works built by hand were begun at the last year's turn,
+/// which the year's own picture does not show yet.
 fn begun_at_turn(game: &Game) -> Vec<usize> {
     let mut begun: Vec<usize> = game.orders.iter().filter(|g| g.year == game.last_year() && g.month == 0).filter_map(|g| works_square(&g.order)).collect();
     // (and a university founded by hand there, whose stake stands until it does)
@@ -934,52 +791,13 @@ fn begun_at_turn(game: &Game) -> Vec<usize> {
     begun
 }
 
-/// What an order is, in a few words, for the list of those that wait.
-pub fn order_words(order: &Order, r: &Replay, rep: Option<&FamilyReport>) -> String {
+/// What an edit is, in a few words, for the list of those that wait.
+pub fn order_words(order: &Order, r: &Replay) -> String {
     let town = |t: usize| r.header.towns.get(t).map_or_else(|| format!("town {t}"), |x| x.name.clone());
-    let near = |c: usize| {
-        let t = r.filled.checked_sub(1).and_then(|k| r.catch.get(k * r.n + c)).and_then(|&t| (t as usize).checked_sub(1));
-        t.map_or_else(|| "the region".to_string(), town)
-    };
-    match order {
-        Order::Found { method, cell } => {
-            let label = r.header.methods.iter().find(|m| &m.name == method).map_or(method.as_str(), |m| m.label.as_str());
-            format!("Build by {}: {}", near(*cell), label.to_lowercase())
-        }
-        Order::BuyLand { cell } => format!("Buy a square of land by {}", near(*cell)),
-        Order::Decide { choice, .. } => match choice {
-            iso::Choice::Trade { group } => format!("Take up {}", crate::family::trade(*group)),
-            iso::Choice::Apprentice { group, town: t } => format!("An apprenticeship in {} at {}", crate::family::trade(*group), town(*t)),
-            iso::Choice::University => "University".to_string(),
-            iso::Choice::Head { member } => match rep.and_then(|f| f.members.get(*member)) {
-                Some(m) => format!("{} to head the family", m.first),
-                None => "A new head of the family".to_string(),
-            },
-        },
-        Order::Post { member, posting } => {
-            let who = rep.and_then(|f| f.members.get(*member)).map_or_else(|| "Someone".to_string(), |m| m.first.clone());
-            match posting {
-                Posting::Manager { group, town: t } => format!("{who} to run {} at {}", crate::family::trade(*group), town(*t)),
-                Posting::Unposted => format!("{who} off the post"),
-            }
-        }
-        Order::Stance { group, town: t, stance } => {
-            let does = match stance {
-                Stance::Grow => "to grow",
-                Stance::Hold => "to hold",
-                Stance::WindDown => "to wind down",
-            };
-            format!("{} at {} {does}", crate::family::short_group(*group), town(*t))
-        }
-        Order::MoveSeat { town: t } => format!("Move the seat to {}", town(*t)),
-        // (a works built or closed by hand waits; the other edits are carried out at once)
-        Order::ByHand { edit } => {
-            let method = |m: &str| r.header.methods.iter().find(|x| x.name == m).map_or(m.to_string(), |x| x.label.to_lowercase());
-            let works = |f: usize| r.header.firms.get(f).map_or_else(|| format!("works {f}"), |x| x.name.clone());
-            let near = |c: usize| r.filled.checked_sub(1).and_then(|k| r.catch.get(k * r.n + c)).and_then(|&t| (t as usize).checked_sub(1)).map(town);
-            edit_words(edit, &Names { town: &town, method: &method, works: &works, near: &near, width: r.w })
-        }
-    }
+    let method = |m: &str| r.header.methods.iter().find(|x| x.name == m).map_or(m.to_string(), |x| x.label.to_lowercase());
+    let works = |f: usize| r.header.firms.get(f).map_or_else(|| format!("works {f}"), |x| x.name.clone());
+    let near = |c: usize| r.filled.checked_sub(1).and_then(|k| r.catch.get(k * r.n + c)).and_then(|&t| (t as usize).checked_sub(1)).map(town);
+    edit_words(order.edit(), &Names { town: &town, method: &method, works: &works, near: &near, width: r.w })
 }
 
 /// The names an edit's words need, as the thread's simulation or the
@@ -1050,11 +868,10 @@ fn edit_words(edit: &isostate_core::edits::Edit, n: &Names) -> String {
         Edit::People { town: t, factor } => format!("By hand: {}'s people, times {factor}", town(*t)),
         Edit::Harvest { town: t, factor } => format!("By hand: the harvest round {}, times {factor}", place(*t, "the whole region")),
         Edit::Discover { tech, town: t } => format!("By hand: {tech} found in {}", town(*t)),
-        Edit::Rule { name, value } => format!("By hand: the rule {name} set to {value}"),
+        Edit::Rule { name, value } => format!("By hand: {} set to {}", iso::rulebook::label(name), iso::rulebook::display_value(name, value)),
         Edit::FoundTown { cell } => format!("By hand: a town ordered on square {cell}"),
         // NAMES (Lexi 22 and 25)
         Edit::RenameTown { town: t, name } => format!("By hand: {} renamed {name}", town(*t)),
-        Edit::RenameFamily { name, .. } => format!("By hand: a family renamed {name}"),
         Edit::NameOrderedTown { name } => format!("By hand: the town ordered to be called {name}"),
         Edit::Pin { idea, year, when } => format!("By hand: {idea} {} {year}", if *when == isostate_core::edits::PinWhen::In { "pinned to" } else { "held back until" }),
         // TOWN-FLOW-HAND (town_flow.rs)
@@ -1070,34 +887,25 @@ fn edit_words(edit: &isostate_core::edits::Edit, n: &Names) -> String {
     }
 }
 
-/// When an order given now, in the middle of a year, will happen: said to
+/// When an edit given now, in the middle of a year, will happen: said to
 /// the player in the thread's answer.
 fn waits_words(game: &Game, order: &Order) -> String {
-    // the year in progress, whose end the order waits for
+    // the year in progress, whose turn the edit waits for
     let year = game.sim.year;
-    match order {
-        Order::Found { .. } => format!("Ordered. Building begins at the year's turn, in January {}, if the money is there then.", year + 1),
-        Order::BuyLand { .. } => format!("Ordered. The land is bought at the year's turn, in January {}, at its price then.", year + 1),
-        Order::Decide { .. } => format!("Decided. It takes effect at the end of {year}, where the default would have."),
-        Order::Post { .. } => format!("Told. It takes effect at the end of {year}."),
-        Order::Stance { .. } => format!("Told. The branch goes by it from the end of {year}."),
-        Order::MoveSeat { .. } => format!("Told. The seat moves at the end of {year}."),
-        // an edit that waits (a works built or closed); one carried out at once never waits.
+    let edit = order.edit();
+    if edit.at_turn() {
+        // "Ordered by hand: a works (brickworks) at 31, 40, in Melbourne's district, ..."
         // (not "By hand", which the Hand tab takes for an edit carried out)
-        Order::ByHand { edit } if edit.at_turn() => {
-            // "Ordered by hand: a works (brickworks) at 31, 40, in Melbourne's district, ..."
-            let what = sim_words(&game.sim, edit);
-            format!("Ordered by hand: {}, at the year's turn, in January {}.", what.trim_start_matches("By hand: "), year + 1)
-        }
-        Order::ByHand { .. } => "Done by hand.".to_string(),
+        let what = sim_words(&game.sim, edit);
+        format!("Ordered by hand: {}, at the year's turn, in January {}.", what.trim_start_matches("By hand: "), year + 1)
+    } else {
+        "Done by hand.".to_string()
     }
 }
 
-/// What became of an order that waited, in a line for the player.
-fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
+/// What became of an edit that waited, in a line for the player.
+fn carried_words(o: &Outcome, what: &str) -> (bool, String) {
     match &o.result {
-        Ok(Done::Founded(f)) => (true, format!("{} is begun, and will open in {}", s.st.f_name[*f], s.year)),
-        Ok(Done::Bought(price)) => (true, format!("{what}: bought for {}", crate::ui::money(*price as f32))),
         Ok(_) => (true, format!("{what}: done")),
         Err(why) => (false, format!("{what}: not done, because {why}")),
     }
@@ -1105,22 +913,20 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 
 /// Start a game: the island is made and its first year simulated here (and
 /// `advance` more, to start later), then the simulation moves to its own
-/// thread. With a save to go on from (one named, or the island's autosave or a
-/// sandbox's session when nothing else was asked for) its years are played again first, with the
-/// orders in it. A new game is played under the game's rules (`default_params`,
+/// thread. With a save to go on from (one named, or the planet's session when
+/// nothing else was asked for) its years are played again first, with the
+/// edits in it. A new game is played under the game's rules (`default_params`,
 /// `default_content`), not the port's; a saved one under the rules it names.
 /// What the terminal says when a new game's planet has still to be made
 /// (`globeland::wait_line`): nothing when the planet is kept.
 fn planet_wait(o: &Opening) -> Option<String> {
     let mut p = iso::params::default_params();
     p.seed = o.seed;
-    // (the experimental rules' planet is another: docs/designs/experimental.md)
-    o.switches.set(&mut p);
     o.island.set(&mut p).ok()?;
     iso::globeland::wait_line(&[(o.seed, &p)])
 }
 
-pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
+pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     let t0 = std::time::Instant::now();
     // said before any year is played, not after
     if o.load.as_ref().is_some_and(|file| file.is_empty()) {
@@ -1136,21 +942,17 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             let save = saves::read(&path).map_err(|e| format!("{e}; name another saved game after --load, or leave --load out to play the planet's own"))?;
             Some((save, path))
         }
-        None => {
-            iso::save::families_allowed(o.families).map_err(|why| format!("{why}: give --families a number in that range"))?;
-            None
-        }
+        None => None,
     };
     // the place the game is kept in is taken before a year is played, and before
     // the island's own save is read: a second copy does not get as far as either
-    let (seed, families) = named.as_ref().map_or((o.seed, o.families), |(save, _)| (save.seed, save.families));
-    let (mut saver, cannot_save) = take_place(o, seed, families)?;
+    let seed = named.as_ref().map_or(o.seed, |(save, _)| save.seed);
+    let (mut saver, cannot_save) = take_place(o, seed)?;
     let mut passed_over = 0;
     let from = match named {
         Some(found) => Some(found),
         None if o.plain() => {
-            // (its autosave, or a sandbox's session, is named for the families it has)
-            let place = if o.sandbox { saves::session(o.seed, o.families) } else { saves::autosave(o.seed, o.families) };
+            let place = saves::session(o.seed);
             saves::read_latest(&place).map(|(save, file, passed)| {
                 for e in &passed {
                     eprintln!("the latest save could not be read ({e}); going back to the one before it");
@@ -1172,9 +974,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
                 return Err(format!("{} was {why}; --new starts a new game and sets it aside", file.display()));
             }
             let years = (save.year - save.played_under().content().start_year + 1).max(0);
-            // (a sandbox's session has a family 0 that nobody plays: it is not named)
-            let whose = if o.sandbox { "the session".to_string() } else { format!("the {} family's game", save.family) };
-            eprintln!("going on with {whose} on planet {} ({}), saved {} in {}: {}", save.seed, crate::families_words(save.families), save.saved, save.year, file.display());
+            eprintln!("going on with the session on planet {}, saved {} in {}: {}", save.seed, save.saved, save.year, file.display());
             // (its last year is its own, whatever --to says: it was chosen when the game was begun)
             eprintln!("  it is played to {}", save.last_year_of_game());
             if save.planet_anew() {
@@ -1188,7 +988,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
                 eprintln!("  {line}");
             }
             let s = |n: usize| if n == 1 { "" } else { "s" };
-            eprintln!("  playing {} year{} again, with {} order{}\u{2026}", years, s(years as usize), save.orders.len(), s(save.orders.len()));
+            eprintln!("  playing {} year{} again, with {} edit{}\u{2026}", years, s(years as usize), save.orders.len(), s(save.orders.len()));
             let loaded = iso::save::load(save, |sim| {
                 board.get_or_insert_with(|| Board::new(sim)).year(sim);
                 if (sim.year - 1) % 10 == 0 {
@@ -1198,11 +998,11 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             // a plain start would meet the same save every time: say the way round it
             .map_err(|e| format!("{} cannot be played again ({e}); --new starts a new game and sets it aside", file.display()))?;
             for (given, why) in &loaded.refused {
-                eprintln!("  an order of {} could not be given again ({why}): {}", given.year, serde_json::to_string(&given.order).unwrap_or_default());
+                eprintln!("  an edit of {} could not be made again ({why}): {}", given.year, serde_json::to_string(&given.order).unwrap_or_default());
             }
             if !loaded.refused.is_empty() {
                 // (`Saver::write`: a save that holds orders the game no longer does is set aside like another game's)
-                eprintln!("  the save as it was, with every order in it, is not written over: where this game is kept in its place, the file is first set aside whole (.previous.json)");
+                eprintln!("  the save as it was, with every edit in it, is not written over: where this game is kept in its place, the file is first set aside whole (.previous.json)");
             }
             if loaded.drifted {
                 eprintln!("  the region does not stand quite as it was saved: the simulation has changed since");
@@ -1216,11 +1016,11 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
                 refused: loaded.refused.len(),
                 drifted: loaded.drifted,
                 passed_over,
-                by_hand: loaded.game.orders.iter().filter(|g| matches!(g.order, Order::ByHand { .. })).count(),
+                by_hand: loaded.game.orders.len(),
                 landfall: loaded.game.at_landfall(),
                 switches: loaded.game.begun,
                 island: loaded.game.island(),
-                anew: save.planet_anew().then(|| Anew { version: save.version.clone(), seat: if o.sandbox { String::new() } else { save.seat.clone() } }),
+                anew: save.planet_anew().then(|| Anew { version: save.version.clone() }),
                 same_land: save.same_land_anew(),
             });
             loaded.game
@@ -1230,7 +1030,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             let to = o.to.unwrap_or_else(|| iso::save::content_last_year(rules));
             let switches: String = saves::switch_words(o.switches).iter().map(|w| format!(", {w}")).collect();
             let island = if o.island.plain() { String::new() } else { format!(", {}", o.island.words()) };
-            eprintln!("a new game on planet {} with {}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, crate::families_words(o.families), if o.landfall { ", from landfall" } else { "" });
+            eprintln!("a new game on planet {}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, if o.landfall { ", from landfall" } else { "" });
             // (a piece of a globe whose planet is not kept yet: about a minute before the window opens)
             if let Some(line) = planet_wait(o) {
                 eprintln!("  {line}");
@@ -1238,7 +1038,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             // the land is a piece of a globe (docs/rules/land.md); landfall (docs/rules/landfall.md)
             // is one town in a corner of it; the start's two switches are as asked (`Game::begin`);
             // and the island's settings are as asked (`--island`)
-            let mut game = Game::begin_with(rules, o.seed, o.families, saves::now(), to, o.landfall, o.switches, &o.island)?;
+            // (with no great families: land and works belong to landlords and households)
+            let mut game = Game::begin_with(rules, o.seed, 0, saves::now(), to, o.landfall, o.switches, &o.island)?;
             // For measuring what the books of account cost a game (docs/rules/accounts.md):
             // the same game without them. They only watch, so it is the same island
             // month for month, and a save of it is one the game with books goes on with.
@@ -1255,21 +1056,18 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     // a new game opens with its first year played
     let new = game.sim.year == game.sim.content.start_year;
     // (as many years as can be counted is the whole game, not one more than can be: `--advance 18446744073709551615`)
-    for i in 0..o.advance.saturating_add(new as usize) {
+    for _ in 0..o.advance.saturating_add(new as usize) {
         if game.over() {
             break;
         }
         // (from a save made in the middle of a year, the first of these is the rest of that year)
         game.year()?;
         board.year(&game.sim);
-        // what waited for the year's end, in a save made in the middle of a year
+        // what waited for the year's turn, in a save made in the middle of a year
         for done in game.turn() {
             if let Err(why) = &done.result {
-                eprintln!("  an order that waited for the end of {} could not be carried out ({why}): {}", game.last_year(), serde_json::to_string(&done.order).unwrap_or_default());
+                eprintln!("  an edit that waited for the turn after {} could not be carried out ({why}): {}", game.last_year(), serde_json::to_string(&done.order).unwrap_or_default());
             }
-        }
-        if new && i == 0 && o.demo {
-            demo_orders(&mut game);
         }
     }
     // a game saved in the middle of a year is gone on with there: the months played of it
@@ -1296,39 +1094,24 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     if let Some(back) = &mut resumed {
         (back.year, back.month) = (game.last_year() as i32, game.month);
     }
-    let Board { cursor, r, mut view, learnt } = board;
-    // orders given since the last year: the family as it stands now, and the works to come
-    if let Some(rep) = family_now(&game) {
-        crate::game::player_family(&mut view, &rep);
-    }
+    let Board { cursor, r, learnt } = board;
+    // edits given since the last year: the works to come
     let begun = begun_at_turn(&game);
     // (no edit has been made since the window opened: there is nothing to take back)
     let stands = standing(&game, &begun, None);
     let ordered = stands.pegs.clone();
-    view.prospects = all_prospects(&game.sim);
 
     // what is in the place this game is kept in, if it is not this game: said now, before anything is
     // written, and done when the game is first saved (`Saver::write`)
     let mut unread = None;
     if let Some(s) = saver.as_ref().filter(|s| s.path.exists()) {
         match saves::read(&s.path) {
-            Ok(there) if there.started != game.started || there.seed != game.sim.params.seed || there.families != game.sim.params.n_families => {
+            Ok(there) if there.started != game.started || there.seed != game.sim.params.seed => {
                 let n = there.orders.len() + there.waiting.len();
-                let whose = format!("the {} family's, which had reached {} with {n} order{}", there.family, there.year, if n == 1 { "" } else { "s" });
-                if o.keeping() == Keeping::Session {
-                    // (a session's orders are its edits, and its family 0 is nobody's)
-                    if saves::holds_orders(&there) {
-                        eprintln!("another session is kept there, which had reached {} with {n} edit{} by hand: it is not written over, but set aside whole as {} (--load FILE goes on with it)", there.year, if n == 1 { "" } else { "s" }, saves::previous(&s.path).display());
-                    } else {
-                        eprintln!("another session is kept there, which had reached {}: nothing was done by hand in it, so it is written over, and the same planet makes it again", there.year);
-                    }
-                } else if saves::holds_orders(&there) {
-                    eprintln!(
-                        "another game is kept there ({whose}): it is not written over, but set aside whole as {} when this game is first saved (--load FILE goes on with it)",
-                        saves::previous(&s.path).display()
-                    );
+                if saves::holds_orders(&there) {
+                    eprintln!("another session is kept there, which had reached {} with {n} edit{} by hand: it is not written over, but set aside whole as {} (--load FILE goes on with it)", there.year, if n == 1 { "" } else { "s" }, saves::previous(&s.path).display());
                 } else {
-                    eprintln!("another game is kept there ({whose}): nobody gave an order in it, so it is written over when this game is first saved, and the same planet makes it again");
+                    eprintln!("another session is kept there, which had reached {}: nothing was done by hand in it, so it is written over, and the same planet makes it again", there.year);
                 }
             }
             Ok(_) => {}
@@ -1346,9 +1129,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             s.write(&game.save(saves::now()), true)?;
             eprintln!("saved in {}: {}", game.last_year(), s.path.display());
         }
-        // the autosave is first written when something happens in the game
-        (Some(s), Keeping::Autosave) => eprintln!("the game is kept in {}", s.path.display()),
-        // a sandbox's session gone on with is too; a new one is written at once, so that the island made
+        // a session gone on with is first written when something happens in it; a new one is written
+        // at once, so that the island made
         // anew (Begin again, --new, --advance) is the session a plain start goes on with from now, even if
         // nothing is done in it, and the one that was there is set aside now (`Saver::write`)
         (Some(s), Keeping::Session) => {
@@ -1360,14 +1142,13 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             }
             eprintln!("the session is kept in {}", s.path.display());
         }
-        // (a trial has said where it is kept, and a game that is not kept that it is not)
+        // (a game that is not kept has said so)
         _ => {}
     }
 
     let kept = saver.is_some();
     // a place that could not be written from the start: the thread says so once it can be
     let saved = cannot_save.is_none();
-    let experimental = game.begun.experimental;
     let months = game.month;
 
     let (tx_cmd, rx_cmd) = mpsc::channel::<Cmd>();
@@ -1399,128 +1180,15 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
         unread,
         months_kept: Some(months_kept),
         started,
-        experimental,
     };
-    Ok((r, live, view))
-}
-
-/// For screenshots: the best-paying works near home that costs at most half
-/// the family's cash (taking up its trade first, if the first trade is still
-/// to choose), and the nearest few squares round it that it can afford. They
-/// are given as a player's orders are, after the first year, so a save holds
-/// them.
-fn demo_orders(game: &mut Game) {
-    let s = &game.sim;
-    let Ok(rep) = iso::family_report(&s.st, &s.content, &s.params, PLAYER) else { return };
-    let home = s.st.town_node[rep.seat];
-    let (w, h) = (s.st.world.W as i64, s.st.world.H as i64);
-    let (hx, hy) = ((home % s.st.world.W) as i64, (home / s.st.world.W) as i64);
-    let near: Vec<usize> = (-2..=2)
-        .flat_map(|dy| (-2..=2).map(move |dx| (hx + dx, hy + dy)))
-        .filter(|&(x, y)| x >= 0 && y >= 0 && x < w && y < h && (x, y) != (hx, hy))
-        .map(|(x, y)| (y * w + x) as usize)
-        .collect();
-    // while the family's first trade is still to choose, a works in any trade
-    // on offer counts: the demo takes up the trade and then builds
-    let offered: Vec<(u64, Group)> = families::pending(&s.st, PLAYER)
-        .iter()
-        .flat_map(|d| d.options.iter().filter_map(move |o| if let iso::Choice::Trade { group } = o.choice { Some((d.id, group)) } else { None }))
-        .collect();
-    let mut best: Option<(f64, usize, usize, Option<Group>)> = None;
-    for &c in &near {
-        let Ok(opts) = iso::site_options(&s.st, &s.content, &s.params, PLAYER, c) else { continue };
-        let at_seat = s.st.catch[c] == rep.seat as i64;
-        for o in opts {
-            let may = o.allowed.is_ok() || (at_seat && o.group.is_some_and(|g| offered.iter().any(|&(_, x)| x == g)));
-            if let (Ok(sums), true) = (o.sums, may) {
-                if sums.capital_cost <= rep.cash * 0.5 && best.is_none_or(|b| sums.expected_return > b.0) {
-                    best = Some((sums.expected_return, o.method, c, o.group));
-                }
-            }
-        }
-    }
-    if best.is_none() {
-        let mut cheapest = f64::MAX;
-        let mut errs = std::collections::BTreeMap::<String, usize>::new();
-        for &c in &near {
-            match iso::site_options(&s.st, &s.content, &s.params, PLAYER, c) {
-                Ok(opts) => {
-                    for o in opts {
-                        match o.sums {
-                            Ok(sums) => cheapest = cheapest.min(sums.capital_cost),
-                            Err(e) => *errs.entry(e.split(" is not").next().unwrap_or("").to_string()).or_default() += 1,
-                        }
-                    }
-                }
-                Err(e) => *errs.entry(e).or_default() += 1,
-            }
-        }
-        eprintln!("demo: nothing affordable near home; cash {:.0}, cheapest works {:.0}, {} cells; {:?}", rep.cash, cheapest, near.len(), errs);
-    }
-    if let Some((_, m, c, group)) = best {
-        if let Some(&(id, g)) = offered.iter().find(|&&(_, g)| Some(g) == group && !rep.known.contains(&g)) {
-            if let Err(e) = game.give(Order::Decide { id, choice: iso::Choice::Trade { group: g } }) {
-                eprintln!("demo: could not take up the trade: {e}");
-            }
-        }
-        if let Err(e) = Order::found(&game.sim, m, c).and_then(|o| game.give(o)) {
-            eprintln!("demo: could not build: {e}");
-        }
-        // Land: up to four squares, the nearest to the works first and the
-        // cheaper of two as near, that are not the family's already and that
-        // half its cash will buy between them (the works has to be paid for).
-        // Ground beside a town costs ten times what open country does, so the
-        // squares next to the works are often out of reach; the search goes
-        // out as far as four squares.
-        let s = &game.sim;
-        let (cx, cy) = ((c % s.st.world.W) as i64, (c / s.st.world.W) as i64);
-        let mut around: Vec<(i64, f64, usize)> = (-4..=4)
-            .flat_map(|dy| (-4..=4).map(move |dx| (dx, dy)))
-            .filter(|&(dx, dy)| cx + dx >= 0 && cy + dy >= 0 && cx + dx < w && cy + dy < h)
-            .map(|(dx, dy)| (dx.abs().max(dy.abs()), ((cy + dy) * w + cx + dx) as usize))
-            .filter(|&(_, c)| s.st.world.land[c] && s.st.cell_owner[c] != PLAYER as i64)
-            .map(|(d, c)| (d, families::land_price(&s.st, &s.params, c), c))
-            .collect();
-        around.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)));
-        let mut purse = s.st.families[PLAYER].cash * 0.5;
-        let mut bought = 0;
-        for (_, price, c) in around {
-            if bought == 4 {
-                break;
-            }
-            if price <= purse && game.give(Order::BuyLand { cell: c }).is_ok() {
-                purse -= price;
-                bought += 1;
-            }
-        }
-    }
-}
-
-/// What each trade would earn on new works in every town, as the posting
-/// suggestions and the choice of a first trade show it.
-fn all_prospects(s: &iso::Sim) -> Vec<[Prospect; N_GROUPS]> {
-    let t0 = std::time::Instant::now();
-    let none = [Prospect { roi: f64::NEG_INFINITY, cost: 0.0 }; N_GROUPS];
-    let out: Vec<[Prospect; N_GROUPS]> = (0..s.st.T_max)
-        .map(|t| if s.st.town_active[t] { families::prospect_works(&s.st, &s.content, &s.params, t) } else { none })
-        .collect();
-    if std::env::var_os("ISOSTATE_TIMING").is_some() {
-        eprintln!("prospects for {} towns in {:.0} ms", out.len(), t0.elapsed().as_secs_f32() * 1e3);
-    }
-    out
+    Ok((r, live))
 }
 
 /// A command as the order the log keeps. Asking for a month or about a square is not one.
-fn order_of(sim: &iso::Sim, cmd: Cmd) -> Result<Order, String> {
+fn order_of(cmd: Cmd) -> Result<Order, String> {
     match cmd {
-        Cmd::Step | Cmd::Site(_) | Cmd::Ask(_) | Cmd::Rules | Cmd::Cancel(_) | Cmd::Keep | Cmd::TakeBack => Err("that is not an order".to_string()),
-        Cmd::Found { method, cell } => Order::found(sim, method, cell),
-        Cmd::BuyLand(cell) => Ok(Order::BuyLand { cell }),
-        Cmd::Decide { id, option } => Order::decide(sim, id, option),
-        Cmd::Post { member, posting } => Ok(Order::Post { member, posting }),
-        Cmd::Stance { group, town, stance } => Ok(Order::Stance { group, town, stance }),
-        Cmd::MoveSeat(town) => Ok(Order::MoveSeat { town }),
         Cmd::ByHand(edit) => Ok(Order::ByHand { edit }),
+        _ => Err("that is not an order".to_string()),
     }
 }
 
@@ -1586,13 +1254,12 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                                 let mut by_hand = s.events.get(news..).unwrap_or_default().iter().filter(|e| e.kind == "hand").map(|e| e.title.clone());
                                 let carried = done
                                     .iter()
-                                    .map(|o| match (&o.order, &o.result) {
-                                        (Order::ByHand { .. }, Ok(_)) => (true, by_hand.next().unwrap_or_else(|| format!("{}: done", order_line(&game, &o.order)))),
-                                        _ => carried_words(s, o, &order_line(&game, &o.order)),
+                                    .map(|o| match &o.result {
+                                        Ok(_) => (true, by_hand.next().unwrap_or_else(|| format!("{}: done", sim_words(s, o.order.edit())))),
+                                        Err(_) => carried_words(o, &sim_words(s, o.order.edit())),
                                     })
                                     .collect();
-                                let family = if done.is_empty() { None } else { family_now(&game) };
-                                Msg::Year(Box::new(YearEnd { year, prospects: all_prospects(s), carried, family, standing: standing(&game, &begun, back.as_ref()), holds, goods, unis }))
+                                Msg::Year(Box::new(YearEnd { year, carried, standing: standing(&game, &begun, back.as_ref()), holds, goods, unis }))
                             }
                         }
                         Err(e) => Msg::Failed(e),
@@ -1601,15 +1268,9 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             }
             Cmd::Site(cell) => {
                 let s = &game.sim;
-                let owner = families::owner_of_cell(&s.st, cell);
                 Msg::Site(SiteInfo {
                     cell,
                     town: s.st.catch.get(cell).and_then(|&t| (t >= 0).then_some(t as usize)),
-                    land_price: families::land_price(&s.st, &s.params, cell),
-                    owner,
-                    owner_name: owner.and_then(|o| s.st.families.get(o)).map(|f| f.surname.clone()),
-                    land_allowed: families::may_buy_land(&s.st, PLAYER, cell),
-                    options: iso::site_options(&s.st, &s.content, &s.params, PLAYER, cell),
                     // (it only reads; 7a timed it at a tenth of a millisecond at the slowest)
                     hand: iso::edits::works_offered(s, cell),
                 })
@@ -1618,7 +1279,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             // (a town's card dates its ideas by what the thread has watched: `inspect::Learnt`)
             Cmd::Ask(thing) => Msg::Told { thing, told: iso::inspect::tell_with(&game.sim, thing, Some(&learnt)) },
             // (it only reads, as Ask does; the walk takes a few milliseconds)
-            Cmd::Rules => Msg::Rules(Box::new(RulesNow { entries: iso::rulebook::rulebook(&game.sim.params), unfound: iso::rulebook::unfound(&game.sim) })),
+            Cmd::Rules => Msg::Rules(Box::new(RulesNow { entries: iso::rulebook::player_rules(&game.sim.params), unfound: iso::rulebook::unfound(&game.sim) })),
             Cmd::Keep => {
                 // the clock has stopped in the middle of a year: the months since the last save are kept
                 if std::mem::take(&mut unkept) && !write_save(&game, &mut saver, &mut saved, false, &tx) {
@@ -1666,7 +1327,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                 let copied = t0.elapsed().as_secs_f32() * 1e3;
                 let after = timing.then(crate::back::private_bytes).flatten();
                 // carried out, and kept in the log if it was; or kept to wait for the year's end
-                let r = order_of(&game.sim, order).and_then(|o| game.give(o.clone()).map(|d| (o, d)));
+                let r = order_of(order).and_then(|o| game.give(o.clone()).map(|d| (o, d)));
                 let fresh = copy.is_some() && r.is_ok();
                 if let (Some(copy), true) = (copy, r.is_ok()) {
                     let (year, months) = copy.at();
@@ -1684,20 +1345,17 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                     }
                 }
                 // (a works ordered at a turn is begun at once; one ordered later waits, and is pegged there)
-                if let Ok((o, Done::Founded(_) | Done::Done)) = &r {
+                if let Ok((o, Done::Done)) = &r {
                     begun.extend(works_square(o));
                     // (a university founded at a turn stands from the year's end: its stake until then)
-                    if matches!(o, Order::ByHand { edit: isostate_core::edits::Edit::FoundUniversity { .. } }) {
+                    if matches!(o.edit(), isostate_core::edits::Edit::FoundUniversity { .. }) {
                         begun.extend(universities_begun(&game));
                     }
                 }
                 let s = &game.sim;
                 let text = r.map(|(o, d)| match d {
-                    Done::Founded(f) => format!("{} will open in {}.", s.st.f_name[f], s.year),
-                    Done::Bought(price) => format!("The land is yours, for {}.", crate::ui::money(price as f32)),
                     // an edit by hand is answered with the line it wrote in the island's news
-                    Done::Done if matches!(o, Order::ByHand { .. }) => s.events.last().map(|e| e.title.clone()).unwrap_or_default(),
-                    Done::Done => String::new(),
+                    Done::Done => s.events.last().map(|e| e.title.clone()).unwrap_or_default(),
                     Done::Waits => waits_words(&game, &o),
                 });
                 // the copy now stands before this edit: what it did, for the take back's chips and toast
@@ -1726,41 +1384,11 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
     }
 }
 
-/// An order in a few words, with nothing but the simulation to go by (the
-/// thread has no map): for the lines that say what became of it.
-fn order_line(game: &Game, order: &Order) -> String {
-    let s = &game.sim;
-    let town = |t: usize| s.st.town_name.get(t).cloned().unwrap_or_else(|| format!("town {t}"));
-    let near = |c: usize| s.st.catch.get(c).and_then(|&t| (t >= 0).then(|| town(t as usize))).unwrap_or_else(|| "the region".to_string());
-    let member = |j: usize| s.st.families.get(PLAYER).and_then(|f| f.members.get(j)).map_or_else(|| "Someone".to_string(), |m| m.first.clone());
-    match order {
-        Order::Found { method, cell } => {
-            let label = s.content.method_name.iter().position(|n| n == method).map_or(method.clone(), |m| s.content.method_label[m].to_lowercase());
-            format!("The works by {} ({label})", near(*cell))
-        }
-        Order::BuyLand { cell } => format!("The land by {}", near(*cell)),
-        Order::Decide { choice, .. } => match choice {
-            iso::Choice::Trade { group } => format!("Taking up {}", crate::family::trade(*group)),
-            iso::Choice::Apprentice { group, town: t } => format!("The apprenticeship in {} at {}", crate::family::trade(*group), town(*t)),
-            iso::Choice::University => "University".to_string(),
-            iso::Choice::Head { member: j } => format!("{} as head of the family", member(*j)),
-        },
-        Order::Post { member: j, posting } => match posting {
-            Posting::Manager { group, town: t } => format!("{} to run {} at {}", member(*j), crate::family::trade(*group), town(*t)),
-            Posting::Unposted => format!("{} off the post", member(*j)),
-        },
-        Order::Stance { group, town: t, .. } => format!("The word to {} at {}", crate::family::short_group(*group).to_lowercase(), town(*t)),
-        Order::MoveSeat { town: t } => format!("The seat's move to {}", town(*t)),
-        Order::ByHand { edit } => sim_words(s, edit),
-    }
-}
-
 fn done(game: &Game, begun: &[usize], back: Option<&Back>, r: Result<String, String>) -> Msg {
-    let family = family_now(game);
     let standing = standing(game, begun, back);
     match r {
-        Ok(text) => Msg::Done { ok: true, text, family, standing },
-        Err(text) => Msg::Done { ok: false, text, family, standing },
+        Ok(text) => Msg::Done { ok: true, text, standing },
+        Err(text) => Msg::Done { ok: false, text, standing },
     }
 }
 
@@ -2167,10 +1795,9 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.header.towns.push(Town { name: t.name.clone(), node: t.node, founded: t.founded as i32 });
     }
 
-    // firms: every firm gets a whole row of capacities, filled in as the years come
+    // Keep every works' ID, even one that closed before its first year's end.
     for f in &y.new_firms {
         debug_assert_eq!(f.id, r.header.firms.len());
-        let id = r.header.firms.len();
         r.header.firms.push(Firm {
             name: f.name.clone(),
             method: f.method,
@@ -2182,16 +1809,8 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             reason: serde_json::to_value(&f.reason).ok(),
             owner: f.owner,
         });
-        r.firm_first.push(0);
-        r.firm_len.push(ny as i32);
-        r.firm_off.push((id * ny) as i32);
-        r.firm_k.extend(std::iter::repeat_n(0.0, ny));
     }
-    for &(f, kk) in &y.firm_K {
-        if f < r.header.firms.len() {
-            r.firm_k[f * ny + k] = kk;
-        }
-    }
+    replay::add_capacities(r, k, &y.firm_K);
     for &f in &y.closed_firms {
         if let Some(firm) = r.header.firms.get_mut(f) {
             firm.died = y.year as i32;

@@ -82,8 +82,8 @@ pub struct PriceParams {
     /// services, town gas) is not stocked: its price moves on the month's
     /// asking against its making, and what is not sold in the month is lost at
     /// its end, as electricity's is ([`unkept`]; docs/rules/carriage.md,
-    /// "Services are not kept"). Off: merchants aim at two months of sales of
-    /// it, which rot. Off under the game's rules too; not written out while off.
+    /// "Services are not kept"). Both starts use this to prevent merchants
+    /// trying to hold two months of services in stock.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub spoils_unkept: bool,
     /// What the shelves gave in place of the works' make the merchants turned
@@ -172,7 +172,7 @@ pub const GLUT_FLOOR: f64 = 0.0;
 impl PriceParams {
     /// The game's merchants.
     pub fn game() -> PriceParams {
-        PriceParams { enabled: true, no_spoil_markup: true, crumb: CRUMB, ..PriceParams::default() }
+        PriceParams { enabled: true, no_spoil_markup: true, spoils_unkept: true, crumb: CRUMB, ..PriceParams::default() }
     }
 }
 
@@ -540,7 +540,7 @@ mod tests {
         let err = crate::Params::from_toml_str("[prices]\nglut_stop_months = inf\n").expect_err("a brake that never stops");
         assert!(err.contains("prices.glut_stop_months is inf, and it has to be an ordinary number"), "{err}");
         // the sweep's own reader meets the same refusal
-        let err = crate::sweep::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
+        let err = crate::params::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
         assert!(err.contains("prices.markup is -1"), "{err}");
         // the edges are sense: no markup, a brake that is off, a cliff at the start
         for text in ["prices = { markup = 0.0 }", "prices = { glut_months = 0.0, glut_stop_months = 0.0 }", "prices = { glut_stop_months = 4.0 }"] {

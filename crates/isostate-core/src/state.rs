@@ -2,7 +2,7 @@
 //!
 //! The port's fields keep their first short names (`use` became `land_use`, a Rust keyword).
 //! Per-town arrays have length `T_max`, per-cell arrays length `N`, per-firm arrays
-//! usually length `F_max`. The table of orders grows with `F_count`.
+//! grow together as permanent IDs are issued. The order table has `F_count` rows.
 //! 2D arrays are `Mat` (row-major). The struct is built by
 //! `sim::init_state`; every module reads and writes it through free functions.
 
@@ -148,6 +148,10 @@ pub struct MonthStats {
     pub lord_spend: f64,
     pub urban_rent: f64,
     pub employment: Vec<f64>,
+    /// Where the hands were employed that month, before a district
+    /// can change market or a works can close at the turn of the year.
+    pub ex_labor_by_town: Vec<f64>,
+    pub firm_labor_by_town: Vec<f64>,
     pub ex_labor_by_sector: Vec<f64>,
     pub firm_labor_by_method: Vec<f64>,
     pub heat_use: Vec<f64>,
@@ -156,6 +160,8 @@ pub struct MonthStats {
 
 #[derive(Clone, Debug, Default)]
 pub struct State {
+    /// Monthly market reports and public mineral proofs, empty until play begins.
+    pub market_news: Option<Box<crate::market_news::MarketNews>>,
     pub world: World,
     pub N: usize,
     pub T_max: usize,
@@ -214,7 +220,7 @@ pub struct State {
     pub f_labor: Vec<f64>,
     /// Capital goods still on order. One row per works ever founded, including
     /// closed works, indexed by permanent id. A preallocated table also works.
-    pub f_order: Mat,
+    pub f_order: crate::mat::FirmOrders,
     pub f_name: Vec<String>,
     pub f_reason: Vec<Reason>,
     pub new_firms_year: Vec<usize>,

@@ -119,30 +119,9 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
 
     // firms
     st.F_count = 0;
-    st.f_alive = vec![false; Fm];
-    st.f_method = vec![0; Fm];
-    st.f_cell = vec![0; Fm];
-    st.f_town = vec![0; Fm];
-    st.f_born = vec![0; Fm];
-    st.f_died = vec![0; Fm];
-    st.f_loss_years = vec![0; Fm];
-    st.f_parent = vec![0; Fm];
-    for v in [
-        &mut st.f_K,
-        &mut st.f_order_K,
-        &mut st.f_cash,
-        &mut st.f_rent,
-        &mut st.f_u,
-        &mut st.f_fill,
-        &mut st.f_prod,
-        &mut st.f_profit_acc,
-        &mut st.f_out_acc,
-        &mut st.f_cost_m,
-        &mut st.f_labor,
-    ] {
-        *v = vec![0.0; Fm];
-    }
-    st.f_order = Mat::zeros(0, G); // create_firm adds the rows as the works open
+    // Always leave a place for the next firm in an open-ended game.
+    firms::size_register(&mut st, Fm.max(1));
+    st.f_order = crate::mat::FirmOrders::zeros(0, G); // create_firm adds the rows as the works open
     works::init(&mut st, C, P); // works: its two tables (empty while it is off)
 
     // money and markets
@@ -251,6 +230,11 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     firms::update_productivity(&mut st, C, P);
     land::update_land_use(&mut st, C, P, C.start_year, &pbar, &wbar, true);
     land::delta_fields(&mut st, C, P);
+    // The first firms and the markets of the 1740s already serve the five
+    // budgets. Food bought in December stays in those same cupboards in January.
+    if P.engel.preview_meals {
+        st.engel.meals.pantry = vec![Default::default(); st.T_max];
+    }
     (st, pbar, wbar)
 }
 
@@ -300,10 +284,19 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
     let props = C.household_props(&st.tech_year);
-    let (share, unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
+    let (mut share, mut unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
     // wants (docs/rules/wants.md): without shelter, less the room's rent, and bent toward the ends
-    let q = match crate::wants::seed_choice(C, P, &unit, pbar) {
+    let q = match crate::wants::seed_choice(C, P, &unit, pbar, &share) {
         Some(q) => q,
+        None if P.engel.preview_meals => {
+            let rich = crate::engel::rich_now(C, &P.engel, C.start_year);
+            let drink = crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD);
+            let (q, _, meals) = st.engel.meals.orders(C, &st.pop, &vec![2.1; T], &unit, pbar, &props, drink.as_ref(), |cash| {
+                crate::engel::les(cash, &unit, &C.subsistence, &C.shares, &rich, &P.engel)
+            });
+            meals.mix(C, &mut share, &mut unit, pbar);
+            q
+        }
         None => econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0,
     };
     let d = econ::goods_from_services(&q, &share, &props);
@@ -324,6 +317,9 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
     let mut plan: Vec<usize> = ["tools", "cloth", "iron", "charcoal", "bricks", "services"].iter().map(|n| C.gi(n)).collect();
     // tree: the 1750 trades of the goods the port does not have (none under the port)
     plan.extend(crate::tree::seed_plan(C, P, &mut need));
+    let fits = |st: &State, cell, m, K| {
+        if works::minimum(C, P, m) > 0.0 { works::cell_fits(st, C, P, cell, m, K) } else { works::water_fits(st, C, cell, m, K) }
+    };
     for i in 0..T {
         if !st.town_active[i] {
             continue;
@@ -331,23 +327,32 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
         for &g in &plan {
             let target = need[(i, g)] * 1.25;
             let meths: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g) && C.tech_known[m]).collect();
-            let mut best: Option<(f64, usize)> = None;
+            let mut best: Option<(f64, usize, usize, f64)> = None;
             for &m in &meths {
-                let K = target.min(2.0 * C.m_K0[m]);
+                // Split the opening trade between fewer sites where needed.
+                // Never give the town extra plant to meet a method's floor.
+                let min = works::minimum(C, P, m);
+                if target < min {
+                    continue;
+                }
+                let mut n = (target / (2.0 * C.m_K0[m])).ceil().clamp(1.0, 6.0) as usize;
+                while n > 1 && target / (n as f64) < min {
+                    n -= 1;
+                }
+                let each = target / n as f64;
+                let K = if min > 0.0 { each } else { target.min(2.0 * C.m_K0[m]) };
                 let mut cells = firms::candidate_cells(st, C, P, i, m, &mut rng.firms);
-                cells.retain(|&c| works::water_fits(st, C, c, m, K));
+                cells.retain(|&c| fits(st, c, m, K));
                 if cells.is_empty() {
                     continue;
                 }
                 let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
                 let j = crate::util::argmax(&ev.roi);
                 if best.is_none() || ev.roi[j] > best.unwrap().0 {
-                    best = Some((ev.roi[j], m));
+                    best = Some((ev.roi[j], m, n, each));
                 }
             }
-            let Some((_, m)) = best else { continue };
-            let n_firms = ((target / (2.0 * C.m_K0[m])).ceil().clamp(1.0, 6.0)) as usize;
-            let K_each = target / n_firms as f64;
+            let Some((_, m, n_firms, K_each)) = best else { continue };
             // works (docs/rules/works.md, part G): the cells this trade has taken in this town
             let mut taken: Vec<usize> = Vec::new();
             for _ in 0..n_firms {
@@ -358,7 +363,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                 if P.works.spread_first {
                     cells = crate::works::first_sites(st, i, cells, &taken);
                 }
-                cells.retain(|&c| works::water_fits(st, C, c, m, K_each));
+                cells.retain(|&c| fits(st, c, m, K_each));
                 if cells.is_empty() {
                     break;
                 }
@@ -386,7 +391,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                     break;
                 };
                 st.f_K[fid] = K_each;
-                st.f_order.row_mut(fid).iter_mut().for_each(|v| *v = 0.0);
+                st.f_order.clear_row(fid);
                 st.f_order_K[fid] = 0.0;
                 st.f_u[fid] = 0.8;
                 taken.push(cells[j]);
@@ -500,6 +505,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         st.y_ratio = st.y_acc.iter().map(|v| v / 12.0).collect();
         st.y_acc.iter_mut().for_each(|v| *v = 0.0);
         st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
+        st.engel.meals.new_year();
     }
     // abroad (docs/rules/abroad.md): with ideas by sea each port has abroad for a neighbour
     match crate::abroad::sea(st, C, P, year).filter(|_| !warm) {
@@ -768,6 +774,9 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::turn_times::start_run();
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)
     st.engel.year_now = y0;
+    if P.market_news.enabled {
+        crate::market_news::start(&mut st, &C);
+    }
     Sim { st, content: C, params: P.clone(), rngs, events: Vec::new(), rec, year: y0, end_year: y1, t: 0, check_money: true }
 }
 
@@ -815,10 +824,12 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
 /// the island's money is what it started with, and what was issued, and what the
 /// hand made or unmade, and nothing else.
 pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
+    // run_month counts from zero. Show the calendar month in the report.
+    let month = month + 1;
     // A town's house owners cannot borrow from another town's purse. A
     // shortfall in one is an error even if the island's total still agrees.
     if let Some(t) = st.wants.purse.iter().position(|&p| !(p >= 0.0 && p.is_finite())) {
-        return Err(format!("invalid houses' purse of town {t} in {year}-{month}: {}", st.wants.purse[t]));
+        return Err(format!("invalid houses' purse of town {t} in {year}-{month:02}: {}", st.wants.purse[t]));
     }
     // A value that is not a number (NaN) compares false with everything, so the
     // two tests below would let it through, and an island whose money had become
@@ -826,11 +837,11 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // is not a finite number is named.
     if !st.money_now.is_finite() {
         let place = money_not_finite(st).unwrap_or_else(|| "the island's money".into());
-        return Err(format!("{place} is {} in {year}-{month}, and a run cannot go on from there", not_finite(st.money_now)));
+        return Err(format!("{place} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(st.money_now)));
     }
     for (what, v) in [("the island's money at the start", st.money_start), ("the money issued", st.issued), ("the hand's account of money", st.by_hand.money)] {
         if !v.is_finite() {
-            return Err(format!("{what} is {} in {year}-{month}, and a run cannot go on from there", not_finite(v)));
+            return Err(format!("{what} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(v)));
         }
     }
     // A money stock below nothing is no leak: the month's issue of new money
@@ -842,7 +853,7 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // the purses' rounding as money lost.
     if st.money_now < 0.0 {
         return Err(format!(
-            "the island's money went below nothing in {year}-{month} ({:.6e}), and a run cannot go on from there",
+            "the island's money went below nothing in {year}-{month:02} ({:.6e}), and a run cannot go on from there",
             st.money_now
         ));
     }
@@ -850,7 +861,7 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // booked in its own account, which is 0.0 in a run with no edits
     let drift = st.money_now - (st.money_start + st.issued + st.by_hand.money);
     if drift.abs() >= 1e-6 * st.money_now.max(1.0) {
-        return Err(format!("money not conserved: drift {drift:.6e} in {year}-{month}"));
+        return Err(format!("money not conserved: drift {drift:.6e} in {year}-{month:02}"));
     }
     Ok(())
 }

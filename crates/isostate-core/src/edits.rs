@@ -141,8 +141,6 @@ pub enum Edit {
     // NAMES (Lexi's notes 22 and 25, on her branch `contrib/lexi`):
     /// A town standing given another name. Carried out at once.
     RenameTown { town: usize, name: String },
-    /// A family given another surname. Carried out at once.
-    RenameFamily { family: usize, name: String },
     /// The town ordered by hand this year (`FoundTown`) given its name before
     /// it is founded; it is founded under it at the year's end. At once.
     NameOrderedTown { name: String },
@@ -380,7 +378,6 @@ pub fn carry_out(sim: &mut Sim, edit: &Edit) -> Result<String, String> {
             cell = sim.st.town_node.get(*town).copied();
             said
         }
-        Edit::RenameFamily { family, name } => rename_family(sim, *family, name)?,
         Edit::NameOrderedTown { name } => {
             cell = sim.st.pp_found_next;
             name_ordered_town(sim, name)?
@@ -621,11 +618,27 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
     Ok((title, text, None))
 }
 
+/// The player cannot replace the island's economy partway through a
+/// saved game. Use one list for the sandbox, scripts and replay.
+pub fn fixed_by_game(name: &str) -> bool {
+    matches!(name.split('.').next(), Some("abroad" | "immigration"))
+        || matches!(name,
+            "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
+            | "firms.by_month" | "ports.enabled" | "agents.trade" | "agents.works"
+            | "trade.routes" | "trade.local_first" | "engel.enabled" | "engel.preview_meals"
+            | "mines.glut" | "prices.spoils_unkept" | "mines.royalty_activity"
+            | "machines.donor_stock" | "commons.carry_debt" | "fuel.ration" | "fuel.fallback"
+            | "market_news.enabled" | "hands.feasible_bids")
+}
+
 /// Whether a name is fixed when the island is made (section 2.7), as the rules
 /// say beside their structs (`params::Rule::AT_START`): a plain number of
 /// `Params` that says so (and anything under it), a rule fixed whole, or a
 /// field its rule names.
 pub fn fixed_at_start(name: &str) -> bool {
+    if fixed_by_game(name) {
+        return true;
+    }
     let (first, field) = match name.split_once('.') {
         Some((first, field)) => (first, Some(field)),
         None => (name, None),
@@ -638,7 +651,7 @@ pub fn fixed_at_start(name: &str) -> bool {
 }
 
 /// The rules as they would stand with `name` set to `value` by hand, or the
-/// sentence that refuses it: `sweep::set_field` on the run's own parameters,
+/// sentence that refuses it: `params::set_field` on the run's own parameters,
 /// then `Params::check`, and the refusals of section 2.7 of the design.
 fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Params, String> {
     if fixed_at_start(name) {
@@ -647,7 +660,7 @@ fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Pa
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));
     }
-    let P = crate::sweep::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
+    let P = crate::params::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
     P.check()?;
     if P == *params {
         return Err(format!("the rule {name} is {value} already"));
@@ -669,13 +682,14 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
     // the value before, as the rules write it (a rule that stands at its
     // default is not written out, so its numbers are not there to read), and
     // the value as it was given
-    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(|v| v.to_string());
+    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(|v| crate::rulebook::display_value(name, v));
     let old = serde_json::to_value(&sim.params).ok().as_ref().and_then(at).unwrap_or_else(|| "its default".to_string());
-    let new = value.to_string();
+    let new = crate::rulebook::display_value(name, value);
+    let label = crate::rulebook::label(name);
     sim.params = P;
-    let title = format!("By hand: the rule {name}, {old} to {new}");
+    let title = format!("By hand: {label}, {old} to {new}");
     let text = format!(
-        "The rule {name} was set by hand from {old} to {new}, and the region is run under it from this month on. A saved session keeps the change in its log, and plays it again in the same month."
+        "{label} changed from {old} to {new}. The change takes effect this month and stays in the saved game."
     );
     Ok((title, text, None))
 }
@@ -760,23 +774,6 @@ fn rename_town(sim: &mut Sim, town: usize, name: &str) -> Result<(String, String
     st.town_name[town] = name.clone();
     st.used_names.insert(name.clone());
     Ok((format!("By hand: {old} is now called {name}"), format!("The town of {old} was given the name {name} by hand. Its people, works and history are as they were."), Some(town)))
-}
-
-fn rename_family(sim: &mut Sim, family: usize, name: &str) -> Result<(String, String, Option<usize>), String> {
-    let name = name_ok(name)?;
-    let st = &mut sim.st;
-    let Some(f) = st.families.get(family) else {
-        return Err(format!("there is no family {family} in the region"));
-    };
-    let old = f.surname.clone();
-    if old == name {
-        return Err(format!("the {old}s are called that already"));
-    }
-    if st.families.iter().enumerate().any(|(i, f)| i != family && f.surname.eq_ignore_ascii_case(&name)) {
-        return Err(format!("the {name}s are a family of the region already"));
-    }
-    st.families[family].surname = name.clone();
-    Ok((format!("By hand: the {old} family is now the {name} family"), format!("The {old}s took the name {name} by hand. What they own and do is as it was."), None))
 }
 
 fn name_ordered_town(sim: &mut Sim, name: &str) -> Result<(String, String, Option<usize>), String> {
@@ -1588,6 +1585,9 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         // what is laid down is fresh: nothing has been raised from it
         if let (true, Some(r)) = (lay, row) {
             st.mine_dug[(r, c)] = 0.0;
+            if let Some(news) = &mut st.market_news {
+                news.laid(r, c);
+            }
         }
         st.by_hand.ground.insert((kind.index(), c));
     }

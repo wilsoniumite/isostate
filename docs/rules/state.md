@@ -384,7 +384,7 @@ history of it puts it. The three shares stand, the first two at 0.180 and 0.181,
 
 `data/book.toml`, built into the program (`purse::history::BOOK_TOML`, read with `include_str!` as
 `abroad::HISTORY_TOML` is) and read only under `state.book = "history"`. A world lays its own file in its place
-with `state.book_file` ([../worlds/for-the-core.md](../worlds/for-the-core.md), part 3). Each line is a
+with `state.book_file` ([../worlds/for-the-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/for-the-core.md), part 3). Each line is a
 `[[settled]]` or `[[landfall]]` table: `kind`, `year` (in force), the values (`leaving_age`; `age` and `share`,
 a line that moves the age alone keeping the share in force), `act`, `country`, `source`, and `coming = true` for
 an act already law that comes in force after 2025. A line without a source, a schools line without its leaving

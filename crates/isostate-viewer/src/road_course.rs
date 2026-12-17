@@ -806,7 +806,7 @@ mod tests {
 
     /// Island 7 played forty years and read back from its record.
     fn island_7() -> (isostate_core::save::Game, Replay) {
-        let mut game = isostate_core::save::Game::new(7, 6, 0);
+        let mut game = isostate_core::save::Game::small(7, 0, 0);
         for _ in 0..40 {
             game.year().unwrap();
             game.turn();

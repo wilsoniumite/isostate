@@ -1,5 +1,5 @@
 //! Each row's hours by the five classes of task, and the hand pass of the year's menu
-//! (docs/designs/matter-tasks.md). The classes are the core's, in its order (`data/tasks.toml`): haul,
+//! (docs/designs/matter-labour.md, "Each row's hours by class"). The classes are the core's, in its order (`data/tasks.toml`): haul,
 //! tend, clerk, judge and presence. Haul comes from `hauling::haul_hours`, tend, clerk and judge from
 //! `tending`, presence from the row's kind (`kinds.rs`), and a class a kind does not read from its rows from
 //! the kind's fallback split (`data/kinds.toml`). A `schedule` row gets its hand hours; a `keyed` row has its

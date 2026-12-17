@@ -19,11 +19,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::accounts::{self, KG, KL, KM, KT};
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::families;
-use crate::observer::{Series, annual};
+use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -57,9 +55,6 @@ pub const NEW_WORK_YEARS: i64 = 40;
 /// A good worth less than this share of everything made in the year is taken
 /// as not made, and its price is not followed back (`reckon`).
 pub const MADE_AT_LEAST: f64 = 1e-5;
-
-/// The years over which labour's part in machinery is averaged for its fact.
-pub const MACHINERY_SPAN: (i64, i64) = (1775, 1900);
 
 /// The gauges' series: the year's figure in all twelve of its months, written
 /// when the year's books close (NaN until then), as the books' own are.
@@ -374,12 +369,6 @@ fn headline(y: &GaugeYear) -> [(&'static str, f64); 17] {
 pub fn year_series(st: &State, year: i64) -> Vec<(usize, f64)> {
     let Some(y) = st.gauges.years.iter().rev().find(|g| g.year == year) else { return Vec::new() };
     headline(y).iter().filter_map(|&(name, v)| st.series.index.get(name).map(|&s| (s, v))).collect()
-}
-
-/// The wage over the rent of a unit of town room in `year`, first year = 1
-/// (ground, docs/rules/ground.md); NaN where the gauges did not read that year.
-pub fn fork_room_of(st: &State, year: i64) -> f64 {
-    st.gauges.room_forks.iter().rev().find(|y| y.0 == year).map_or(f64::NAN, |y| y.1)
 }
 
 /// The gauges of the last complete year (None while they are off or empty).
@@ -732,35 +721,6 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         towns: town_gauges,
         chain_error,
     }
-}
-
-/// Facts for the sweep's table, under "Work and wages": each gauge at the
-/// marks, labour's part in machinery over `MACHINERY_SPAN`, and the solve's
-/// worst check. None unless the run kept the gauges.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !st.gauges.on {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |name: &str, y: i64| st.series.index.get(name).map_or(f64::NAN, |&k| annual(&st.series.data[k], y0, y));
-    for (name, _, unit) in SERIES {
-        let kind = match unit {
-            "share" => Kind::Share,
-            "ratio" => Kind::Ratio,
-            _ => Kind::Real,
-        };
-        for &y in &crate::facts::marks(y0, y1) {
-            out.push((format!("{name}_{y}"), kind, at(name, y)));
-        }
-    }
-    let (a, z) = MACHINERY_SPAN;
-    let span: Vec<f64> = st.gauges.years.iter().filter(|g| g.year >= a && g.year <= z && g.labour_in_machinery.is_finite()).map(|g| g.labour_in_machinery).collect();
-    out.push((format!("gauge_labour_in_machinery_{a}_{z}"), Kind::Share, if span.is_empty() { f64::NAN } else { span.iter().sum::<f64>() / span.len() as f64 }));
-    out.push(("gauges_chain_worst".into(), Kind::Real, st.gauges.years.iter().map(|g| g.chain_error).fold(0.0, f64::max)));
-    out
 }
 
 /// The part common to all years. The record writer appends the years one at a time.

@@ -178,6 +178,67 @@ fn known(r: &Replay, k: usize) -> Option<Vec<bool>> {
     gg::methods_known(k, b.know_towns, b.techs, r.header.methods.len(), &r.town_active, &b.know)
 }
 
+/// Read the same year and threshold as Markets, restricted to one town.
+/// The half-share threshold in Builds::knows is for drawing buildings.
+fn known_here(b: &crate::replay::Builds, active: &[u8], methods: usize, k: usize, t: usize) -> Option<Vec<bool>> {
+    if t >= b.know_towns || methods == 0 {
+        return None;
+    }
+    let i = k.checked_mul(b.know_towns)?.checked_add(t)?;
+    if *active.get(i)? == 0 {
+        return None;
+    }
+    let from = i.checked_mul(b.techs)?;
+    gg::methods_known(0, 1, b.techs, methods, &[1], b.know.get(from..)?)
+}
+
+/// A town may know how to make a good even when no works can afford to.
+pub(crate) fn town_methods(r: &Replay, k: usize, t: usize) -> Option<String> {
+    if r.n_towns != r.builds.know_towns {
+        return None;
+    }
+    let methods = &r.header.methods;
+    let at = |year| known_here(&r.builds, &r.town_active, methods.len(), year, t);
+    let here = at(k)?;
+    let island = known(r, k)?;
+    let count = here.iter().filter(|&&v| v).count();
+    let total = island.iter().filter(|&&v| v).count();
+    let mut s = format!("Methods known here\n{count} of the {total} known on the island.");
+    let mut list = |title: &str, a: &[bool], b: &[bool]| {
+        let diff: Vec<_> = (0..methods.len()).filter(|&m| a[m] && !b[m]).collect();
+        if diff.is_empty() {
+            return;
+        }
+        let names = diff.iter().take(3).map(|&m| methods[m].label.as_str()).collect::<Vec<_>>().join(", ");
+        s.push_str(&format!("\n{title}\n{names}"));
+        if diff.len() > 3 {
+            s.push_str(&format!(" and {} more", diff.len() - 3));
+        }
+    };
+    if let Some(last) = k.checked_sub(1).and_then(at) {
+        list("New here this year", &here, &last);
+    }
+    list("Known elsewhere", &island, &here);
+    Some(s)
+}
+
+#[test]
+fn town_methods_follow_the_selected_year_and_the_markets_threshold() {
+    let b = crate::replay::Builds {
+        know_towns: 2, techs: 3,
+        // Two methods and one idea which is not a method.
+        know: vec![5, 6, 255, 255, 0, 0, 127, 6, 255, 255, 255, 255],
+        ..Default::default()
+    };
+    let active = [1, 0, 1, 1];
+    let read = |k, t| known_here(&b, &active, 2, k, t);
+    assert_eq!(read(0, 0), Some(vec![false, true]));
+    assert_eq!(read(0, 1), None);
+    assert_eq!(read(1, 0), Some(vec![true, true]));
+    assert_eq!(read(0, 2), None);
+    assert_eq!(read(2, 0), None);
+}
+
 #[cfg(test)]
 pub fn from_bytes(bytes: &[u8], r: &Replay, k: usize, set: Set) -> Card {
     let rec = r.goods.record.as_ref().unwrap();

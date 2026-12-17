@@ -2392,7 +2392,7 @@ mod tests {
     /// road squares as before, `scatter::ways`.)
     #[test]
     fn the_houses_of_island_7_stand_where_they_stood_with_the_roads_the_carts_wore() {
-        let mut game = isostate_core::save::Game::new(7, 6, 0);
+        let mut game = isostate_core::save::Game::small(7, 0, 0);
         assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
         for _ in 0..151 {
             game.year().unwrap();

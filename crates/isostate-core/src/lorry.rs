@@ -45,9 +45,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 use crate::transport::ROAD_MULT;
 
@@ -173,40 +171,3 @@ pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: 
     s.set("lorry_share", t, if b > 0.0 { a / b } else { 0.0 });
 }
 
-/// The rule's facts, every tenth year from 1900 to the end: the share of the
-/// carting's hauling the lorries in place did (`lorry_share_Y`), the hands an
-/// hour of the carting's work took, 1 by hand (`cart_hands_a_load_Y`), and its
-/// cost over the wage (`cart_kappa_Y`); and the first year the hands a load
-/// takes are half what they were by hand (`cart_hands_half_year`). Nothing
-/// while the lorry is off.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    if !(P.tasks.enabled && P.tasks.lorry) || !C.tasks.uses.iter().any(|u| u.on_carting) {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |y: i64| st.tasks.years.iter().find(|t| t.year == y);
-    let years: Vec<i64> = (1900..=y1).step_by(10).filter(|&y| y >= y0).collect();
-    let none = |v: f64| if v > 0.0 { v } else { f64::NAN };
-    for &y in &years {
-        out.push((format!("lorry_share_{y}"), Kind::Share, at(y).map_or(f64::NAN, |t| if t.cart_work > 0.0 { t.cart_held } else { 0.0 })));
-    }
-    for &y in &years {
-        out.push((format!("cart_hands_a_load_{y}"), Kind::Share, at(y).map_or(f64::NAN, |t| if t.cart_work > 0.0 { t.cart_hands } else { 1.0 })));
-    }
-    for &y in &years {
-        out.push((format!("cart_kappa_{y}"), Kind::Share, at(y).map_or(f64::NAN, |t| none(t.cart_kappa))));
-    }
-    let half = st.tasks.years.iter().find(|t| t.cart_work > 0.0 && t.cart_hands <= 0.5).map_or(f64::NAN, |t| t.year as f64);
-    out.push(("cart_hands_half_year".to_string(), Kind::Year, half));
-    // the facts of freight (docs/rules/traffic.md) gain the lorry: of the freight by
-    // road, millions of weight-km, the part the lorries' share of the hauling carried
-    for y in crate::facts::marks(y0, y1).into_iter().filter(|&y| y >= 1900) {
-        let road = st.tf.years.iter().find(|t| t.year == y).map_or(f64::NAN, |t| t.weight_squares[0] * 2.0 / 1e6);
-        let share = at(y).map_or(f64::NAN, |t| if t.cart_work > 0.0 { t.cart_held } else { 0.0 });
-        out.push((format!("freight_lorry_{y}"), Kind::Real, road * share));
-    }
-    out
-}

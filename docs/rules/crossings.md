@@ -8,7 +8,7 @@ viewer and `bridge.rs` (`road_ford`) in the generators. It acts on the new
 land only ([land.md](land.md), `land.enabled`), whose fine rivers say where
 the water is. On the old island it does nothing at all. It is the first stage
 of "Ways" in the backlog, and step 3 of the four in
-[the roads probe](../probes/dx-roads.md), section 7.
+[the roads probe](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/probes/dx-roads.md), section 7.
 
 Stella's note of 19 November: "A while ago, we talked about how roads
 crossing meandering rivers 4 times in a row doesn't make much sense, nobody
@@ -103,7 +103,7 @@ the parishes' own test, its bridge was built by earlier centuries and
 stands; the rest ford. (Giving every made road's crossing a bridge baked the
 warm-up's zigzags into stone.)
 
-Nothing else of the prototype in [the roads probe](../probes/dx-roads.md)
+Nothing else of the prototype in [the roads probe](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/probes/dx-roads.md)
 is switched on: no turnpike trusts, no tolls, no parish roads; traffic wears
 the roads as before.
 

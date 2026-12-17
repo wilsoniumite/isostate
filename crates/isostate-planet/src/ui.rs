@@ -309,7 +309,7 @@ pub(crate) fn texts(
         }
     };
     for mut t in &mut q.p0() {
-        set(&mut t, format!("Planet {}{}", ask.seed, if ask.experimental { ", experimental rules" } else { "" }));
+        set(&mut t, format!("Planet {}", ask.seed));
     }
     for mut t in &mut q.p1() {
         set(&mut t, view.said.clone());

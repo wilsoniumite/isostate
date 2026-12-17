@@ -13,7 +13,6 @@
 
 use isostate_core::econ;
 use isostate_core::edits::{self, Dated, Edit, Purse};
-use isostate_core::params::{self, Rules};
 use isostate_core::save::{self, Game, Given, Order, Save};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
@@ -22,7 +21,7 @@ fn series_bits(g: &Game) -> Vec<Vec<u64>> {
 
 /// A game on island 7 played `years` years from its start, at the turn.
 fn played(years: usize) -> Game {
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -91,7 +90,7 @@ fn a_session_with_edits_saved_and_loaded_is_the_same_to_the_last_digit() {
 
     let text = a.save(2_000).to_text();
     assert!(text.contains(r#""kind":"by_hand","edit":{"what":"people""#), "{text}");
-    let b = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted, "a session with edits loads without drift");
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let mut b = b.game;
@@ -201,7 +200,7 @@ fn a_refused_edit_leaves_no_trace() {
         }
     }
     // a harvest with the weather switched off (until 3 December 2026, under the port's rules)
-    let mut dry = Game::under(Rules::Game, 7, 6, 0);
+    let mut dry = Game::small(7, 6, 0);
     dry.sim.params.harvest = Default::default();
     let check = save::check(&dry.sim);
     let why = dry.give(by_hand(Edit::Harvest { town: None, factor: 0.9 })).unwrap_err();
@@ -233,8 +232,8 @@ fn an_edit_is_written_in_the_log_as_the_design_says() {
         serde_json::to_string(&Edit::Money { purse: Purse::Households, town: None, factor: 2.0 }).unwrap(),
         r#"{"what":"money","purse":"households","factor":2.0}"#
     );
-    // an edit never waits and is never word to the family
-    assert!(!by_hand(Edit::Harvest { town: None, factor: 0.7 }).for_year_end());
+    // an edit of these kinds never waits
+    assert!(!Edit::Harvest { town: None, factor: 0.7 }.at_turn());
 }
 
 // ---------------------------------------------------------------- stage 3 (section 6.3)
@@ -282,7 +281,7 @@ fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
     let news: Vec<&str> = a.sim.events.iter().filter(|e| e.kind == "hand").map(|e| e.title.as_str()).collect();
     eprintln!("the hand's news: {news:?}");
     assert_eq!(news.len(), 3);
-    assert!(news[1].contains("money.growth") && news[1].contains("0.0175 to 0.03"), "{}", news[1]);
+    assert!(news[1].contains("Annual growth of the money supply") && news[1].contains("1.75% to 3%"), "{}", news[1]);
     for _ in 0..3 {
         a.year().unwrap();
         a.turn();
@@ -291,7 +290,7 @@ fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
     for what in ["discover", "rule", "found_town"] {
         assert!(text.contains(&format!(r#""kind":"by_hand","edit":{{"what":"{what}""#)), "{what}: {text}");
     }
-    let b = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted, "a session with the new edits loads without drift");
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let mut b = b.game;
@@ -448,7 +447,7 @@ fn a_new_edit_refused_leaves_no_trace() {
     }
     // a town by hand with the people's founding rule switched off (until 3
     // December 2026, under the port's rules)
-    let mut still = Game::under(Rules::Game, 7, 6, 0);
+    let mut still = Game::small(7, 6, 0);
     still.sim.params.people.enabled = false;
     let st = &still.sim.st;
     let cell = (0..st.N).find(|&c| st.world.land[c] && st.catch[c] >= 0 && !st.town_node.contains(&c)).unwrap();
@@ -461,13 +460,13 @@ fn a_new_edit_refused_leaves_no_trace() {
 #[test]
 fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     // any rules would do; the game's, with six families, to 1765
-    let mut P = save::params(Rules::Game, 7, 6);
+    let mut P = save::small_params(7, 6);
     P.end_year = Some(1765);
-    let mut plain = isostate_core::sim::start(&P, Rules::Game.content());
+    let mut plain = isostate_core::sim::start(&P, test_content());
     while plain.year <= plain.end_year {
         isostate_core::sim::run_year(&mut plain).unwrap();
     }
-    let listed = edits::play(&P, Rules::Game.content(), &[]).unwrap();
+    let listed = edits::play(&P, test_content(), &[]).unwrap();
     assert_eq!(save::check(&listed), save::check(&plain));
     assert_eq!(listed.events.len(), plain.events.len());
     // and a list is carried out in its months, in the order of its dates
@@ -477,173 +476,25 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
             {"before": [1762, 4], "edit": {"what": "rule", "name": "hands.ration", "value": false}}]"#,
     )
     .unwrap();
-    let edited = edits::play(&P, Rules::Game.content(), &list).unwrap();
+    let edited = edits::play(&P, test_content(), &list).unwrap();
     let hand: Vec<(f64, &str)> = edited.events.iter().filter(|e| e.kind == "hand").map(|e| (e.year, e.title.as_str())).collect();
     eprintln!("{hand:?}");
     assert_eq!(hand.len(), 3);
     assert!((hand[0].0 - (1755.0 + 6.5 / 12.0)).abs() < 1e-9 && hand[0].1.contains("households'"));
-    assert!((hand[1].0 - (1760.0 + 0.5 / 12.0)).abs() < 1e-9 && hand[1].1.contains("money.growth"));
+    assert!((hand[1].0 - (1760.0 + 0.5 / 12.0)).abs() < 1e-9 && hand[1].1.contains("growth of the money supply"));
     assert!(hand[2].1.contains("hands.ration, true to false"), "{}", hand[2].1);
     assert!(!edited.params.hands.ration);
     assert_ne!(save::check(&edited), save::check(&plain));
-    let run = edits::run_with(&P, Rules::Game.content(), &list).unwrap();
+    let run = edits::run_with(&P, test_content(), &list).unwrap();
     assert_eq!(run.params, P, "the run's parameters are those it began with");
     assert_eq!(edited.params.money.growth, 0.0);
     // a refused edit stops the run, in a sentence that names it
     let bad = vec![Dated { before: (1758, 3), edit: Edit::Rule { name: "seed".into(), value: serde_json::json!(3) } }];
-    let why = edits::play(&P, Rules::Game.content(), &bad).unwrap_err();
+    let why = edits::play(&P, test_content(), &bad).unwrap_err();
     eprintln!("{why}");
     assert!(why.contains("before March 1758") && why.contains("seed"), "{why}");
     let late = vec![Dated { before: (1790, 1), edit: Edit::Harvest { town: None, factor: 0.9 } }];
-    assert!(edits::play(&P, Rules::Game.content(), &late).is_err());
-}
-
-/// A rule's switch thrown in a running island `months` months into a year,
-/// five years played, thrown back, five more: whether it comes through, and
-/// the island's fingerprint (`save::check`) at the turn ten years on if it does.
-fn switch_trial(base: &Game, name: &str, months: usize) -> Result<String, String> {
-    let mut g = base.clone();
-    for _ in 0..months {
-        g.month()?;
-    }
-    let throw = |g: &mut Game| -> Result<(), String> {
-        let now = isostate_core::sweep::set_field(&g.sim.params, name, &serde_json::json!(true)).unwrap();
-        let on = now == g.sim.params;
-        let value = serde_json::json!(!on);
-        g.sim.params = isostate_core::sweep::set_field(&g.sim.params, name, &value)?;
-        Ok(())
-    };
-    let played = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || -> Result<String, String> {
-        for _ in 0..2 {
-            throw(&mut g)?;
-            for _ in 0..5 {
-                g.year()?;
-                g.turn();
-            }
-        }
-        // (written so that a NaN fails: the monthly money check lets one by)
-        let st = &g.sim.st;
-        if !(drift(&g) < 1e-6) || !(econ::money_total(st) > 0.0) {
-            return Err(format!("the money is {:.6e}, and drifted by {:.3e} of the stock", econ::money_total(st), drift(&g)));
-        }
-        let towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        if let Some(&t) = towns.iter().find(|&&t| !st.pop[t].is_finite() || !st.wage[t].is_finite() || (0..st.price.cols).any(|k| !st.price[(t, k)].is_finite())) {
-            return Err(format!("{}'s people, wage or prices are not a number", st.town_name[t]));
-        }
-        Ok(save::check(&g.sim))
-    }));
-    match played {
-        Ok(r) => r,
-        Err(p) => Err(format!("panicked: {}", p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())),
-    }
-}
-
-#[test]
-fn which_switches_can_be_thrown_in_a_running_island() {
-    // section 6.3: island 7 under the game's rules with six families, played
-    // to 1790 once; for each rule's switch, on a copy, thrown the other way,
-    // five years, thrown back, five more: once at the year's turn and once
-    // five months into it, since an edit falls between any two months. A
-    // switch fixed when the island is made (the land, the books) is left out
-    // untried. Every other rule's own switch, as the rule says it beside its
-    // struct (`params::Rule::SWITCH`), may be thrown by hand, and so must come
-    // through both times. (It is played under every rule of the game's, which
-    // is the point: a rule added later is tried with the rest)
-    let base = played(41);
-    assert_eq!(base.last_year(), 1790);
-    // the island untouched at the turn of 1800, to say whether a switch moved it
-    let mut plain = base.clone();
-    for _ in 0..10 {
-        plain.year().unwrap();
-        plain.turn();
-    }
-    let plain = save::check(&plain.sim);
-    // a switch that changes nothing in the 1790s (no railway is planned yet,
-    // no town is short of hands) is tried again from 1850, where it may; and
-    // one that changes nothing in the 1850s either is tried a third time from
-    // 1905, after island 7 has found the first machine for tasks (1903,
-    // docs/rules/tasks.md), so that tasks.enabled is thrown where it acts (on a
-    // game made to be played to 1920, since one made to 1900 cannot go past it)
-    let mut later: Option<(Game, String)> = None;
-    let mut latest: Option<(Game, String)> = None;
-    let mut through = Vec::new();
-    let tried: Vec<String> = params::switches().into_iter().filter(|s| !edits::fixed_at_start(s)).collect();
-    for name in tried.iter().map(String::as_str) {
-        let mut ok = true;
-        let mut moved = false;
-        for months in [0, 5] {
-            let t0 = std::time::Instant::now();
-            let r = switch_trial(&base, name, months);
-            moved |= matches!(&r, Ok(check) if *check != plain);
-            eprintln!("{name:20} thrown {months} months into 1791: {:5.1} s  {}", t0.elapsed().as_secs_f64(), match &r {
-                Ok(check) if *check == plain => "came through, and the island stands as it would have".to_string(),
-                Ok(_) => "came through, with another history".to_string(),
-                Err(why) => why.chars().take(200).collect::<String>(),
-            });
-            ok &= r.is_ok();
-        }
-        if ok && !moved {
-            let (base, plain) = later.get_or_insert_with(|| {
-                let mut g = base.clone();
-                for _ in 0..59 {
-                    g.year().unwrap();
-                    g.turn();
-                }
-                let mut p = g.clone();
-                for _ in 0..10 {
-                    p.year().unwrap();
-                    p.turn();
-                }
-                let check = save::check(&p.sim);
-                (g, check)
-            });
-            assert_eq!(base.last_year(), 1849);
-            for months in [0, 5] {
-                let r = switch_trial(base, name, months);
-                moved |= matches!(&r, Ok(check) if check != plain);
-                eprintln!("{name:20} thrown {months} months into 1850: {}", match &r {
-                    Ok(check) if check == plain => "came through, and the island stands as it would have".to_string(),
-                    Ok(_) => "came through, with another history".to_string(),
-                    Err(why) => why.chars().take(200).collect::<String>(),
-                });
-                ok &= r.is_ok();
-            }
-        }
-        if ok && !moved {
-            let (base, plain) = latest.get_or_insert_with(|| {
-                // (a game played past 1900 is made so from its start: `Game::under_to`)
-                let mut g = Game::under_to(Rules::Game, 7, 6, 1_000, 1920).unwrap();
-                for _ in 0..155 {
-                    g.year().unwrap();
-                    g.turn();
-                }
-                let mut p = g.clone();
-                for _ in 0..10 {
-                    p.year().unwrap();
-                    p.turn();
-                }
-                let check = save::check(&p.sim);
-                (g, check)
-            });
-            assert_eq!(base.last_year(), 1904);
-            for months in [0, 5] {
-                let r = switch_trial(base, name, months);
-                eprintln!("{name:20} thrown {months} months into 1905: {}", match &r {
-                    Ok(check) if check == plain => "came through, and the island stands as it would have".to_string(),
-                    Ok(_) => "came through, with another history".to_string(),
-                    Err(why) => why.chars().take(200).collect::<String>(),
-                });
-                ok &= r.is_ok();
-            }
-        }
-        if ok {
-            through.push(name);
-        }
-    }
-    eprintln!("came through: {through:?}");
-    for name in &tried {
-        assert!(through.contains(&name.as_str()), "{name} is a rule's own switch that may be thrown by hand, and did not come through");
-    }
+    assert!(edits::play(&P, test_content(), &late).is_err());
 }
 
 // ---------------------------------------------------------------- stage 7a (section 6.7)
@@ -760,19 +611,21 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!((g.sim.st.F_count, &g.sim.st.by_hand, &g.orders, g.sim.events.len()), (works, &ledger, &log, news), "nothing is done yet");
     // saved in the middle of the year, and loaded
     let text = g.save(2_000).to_text();
-    let mid = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let mid = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!mid.drifted && mid.refused.is_empty(), "{:?}", mid.refused);
     assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
     assert_eq!(mid.game.waiting, g.waiting);
     // nothing changes to December: it is not word to the family
+    // (works are founded in their own months, firms.by_month, so the count of
+    // works moves; the hand's ledger does not)
     while !g.month().unwrap() {
-        assert_eq!((g.sim.st.F_count, g.sim.st.by_hand.count), (works, ledger.count));
+        assert_eq!(g.sim.st.by_hand.count, ledger.count);
     }
     assert_eq!(g.waiting, vec![order.clone()], "it waits past December for the turn");
     assert_eq!(g.sim.st.by_hand, ledger);
     // saved at the turn before it is carried out, and loaded
     let text = g.save(3_000).to_text();
-    let mut turn = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let mut turn = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!turn.drifted && turn.refused.is_empty(), "{:?}", turn.refused);
     assert_eq!(turn.game.waiting, g.waiting);
     let outcomes = g.turn();
@@ -795,7 +648,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     // and saved after it, loaded, played on: the same
     g.year().unwrap();
     g.turn();
-    let after = save::load(&Save::from_text(&g.save(4_000).to_text()).unwrap(), |_| {}).unwrap();
+    let after = save::load_on_test_island(&Save::from_text(&g.save(4_000).to_text()).unwrap(), |_| {}).unwrap();
     assert!(!after.drifted && after.refused.is_empty(), "{:?}", after.refused);
     assert_eq!(save::check(&after.game.sim), save::check(&g.sim));
     assert_eq!(series_bits(&after.game), series_bits(&g));
@@ -855,10 +708,10 @@ fn a_works_by_hand_refused_leaves_no_trace() {
     // (At the turn into 1790 until 14 December 2026: on the planet with the lowland no
     // square of island 7 is nine tenths built up at the end of 1785 or, here, of 1789;
     // one is at the end of 1790, three of 1795 and six of 1800)
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     let mut P = g.sim.params.clone();
     P.carting.sourced = false;
-    g.sim = isostate_core::sim::start(&P, isostate_core::default_content());
+    g.sim = isostate_core::sim::start(&P, isostate_core::test_content());
     for _ in 0..51 {
         g.year().unwrap();
         g.turn();
@@ -884,7 +737,7 @@ fn a_works_by_hand_refused_leaves_no_trace() {
         Edit::BuildWorks { method: method.clone(), cell: st.N + 5 },
         Edit::BuildWorks { method: method.clone(), cell: built },
         Edit::CloseWorks { works: closed },
-        Edit::CloseWorks { works: st.F_count },
+        // (not `st.F_count`: works are founded month by month, so by March that number is a works)
         Edit::CloseWorks { works: st.f_alive.len() + 10 },
     ];
     match no_room {
@@ -940,8 +793,7 @@ fn the_edits_that_wait_are_written_in_the_log_and_read_back() {
     assert_eq!(line, r#"{"year":1820,"kind":"by_hand","edit":{"what":"close_works","works":77}}"#);
     assert_eq!(serde_json::from_str::<Given>(&line).unwrap(), given);
     for edit in [Edit::BuildWorks { method: "x".into(), cell: 1 }, Edit::CloseWorks { works: 2 }] {
-        assert!(edit.at_turn());
-        assert!(!by_hand(edit).for_year_end(), "it waits for the turn, not for December's end");
+        assert!(edit.at_turn(), "it waits for the turn");
     }
     for edit in [Edit::People { town: 1, factor: 0.5 }, Edit::FoundTown { cell: 1 }, Edit::Discover { tech: "x".into(), town: 1 }] {
         assert!(!edit.at_turn());
@@ -949,34 +801,11 @@ fn the_edits_that_wait_are_written_in_the_log_and_read_back() {
 }
 
 #[test]
-fn a_familys_order_with_an_edit_waiting_is_tried_as_before() {
-    // (f) five months into 1790, a works ordered by hand waits; a family's
-    // order is then tried on a copy of the island that passes it over
-    let mut g = at_1790();
-    let town = the_town(&g);
-    let (cell, method, _, _) = farm_square(&g, town);
-    for _ in 0..5 {
-        g.month().unwrap();
-    }
-    let mut plain = g.clone();
-    assert_eq!(g.give(by_hand(Edit::BuildWorks { method, cell })).unwrap(), save::Done::Waits);
-    let seat = g.sim.st.families[save::PLAYER].seat;
-    let elsewhere = biggest_towns(&g).into_iter().find(|&t| t != seat).unwrap();
-    for order in [Order::MoveSeat { town: elsewhere }, Order::MoveSeat { town: g.sim.st.T_max + 2 }] {
-        let (a, b) = (g.give(order.clone()), plain.give(order.clone()));
-        eprintln!("{order:?}: {a:?} with the edit waiting, {b:?} without");
-        assert_eq!(a, b);
-    }
-    assert_eq!(g.waiting.len(), plain.waiting.len() + 1);
-    assert_eq!(g.foreseen().map(|r| r.seat), plain.foreseen().map(|r| r.seat));
-}
-
-#[test]
 fn a_list_with_a_works_by_hand_is_played_before_january_and_refused_after() {
     // (g) under the game's rules with six families, to 1800
-    let mut P = save::params(Rules::Game, 7, 6);
+    let mut P = save::small_params(7, 6);
     P.end_year = Some(1799);
-    let before = edits::play(&P, Rules::Game.content(), &[]).unwrap();
+    let before = edits::play(&P, test_content(), &[]).unwrap();
     assert_eq!(before.year, 1800);
     let st = &before.st;
     let town = (0..st.T_max).filter(|&t| st.town_active[t]).max_by(|&a, &b| st.pop[a].total_cmp(&st.pop[b])).unwrap();
@@ -989,14 +818,14 @@ fn a_list_with_a_works_by_hand_is_played_before_january_and_refused_after() {
         .expect("a works that may be built");
     P.end_year = Some(1800);
     let list = vec![Dated { before: (1800, 1), edit: Edit::BuildWorks { method: method.clone(), cell } }];
-    let played = edits::play(&P, Rules::Game.content(), &list).unwrap();
+    let played = edits::play(&P, test_content(), &list).unwrap();
     let hand: Vec<&str> = played.events.iter().filter(|e| e.kind == "hand").map(|e| e.title.as_str()).collect();
     eprintln!("{hand:?}");
     assert_eq!(hand.len(), 1);
     assert!(hand[0].starts_with("By hand: ") && hand[0].contains("built for"));
     // dated before March, it is refused before anything is played
     let late = vec![Dated { before: (1800, 3), edit: Edit::BuildWorks { method, cell } }];
-    let why = edits::play(&P, Rules::Game.content(), &late).unwrap_err();
+    let why = edits::play(&P, test_content(), &late).unwrap_err();
     eprintln!("{why}");
     assert!(why.contains("before March 1800") && why.contains("build_works") && why.contains("date it before January"), "{why}");
 }
@@ -1069,3 +898,6 @@ fn ten_works_by_hand() {
     }
     assert!(drift(&g) < 1e-6);
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

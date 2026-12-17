@@ -14,16 +14,16 @@ use isostate_core::*;
 
 #[test]
 fn off_on_both_starts_and_not_written_out() {
-    assert!(!default_params().people.carry_hands);
-    assert!(!default_params().people.carry_hands);
-    let mut P = default_params();
+    assert!(!test_params().people.carry_hands);
+    assert!(!test_params().people.carry_hands);
+    let mut P = test_params();
     landfall::set_start(&mut P, "landfall").unwrap();
     assert!(!P.people.carry_hands, "landfall leaves the year's turn as it was");
-    for P in [default_params(), default_params()] {
+    for P in [test_params(), test_params()] {
         let j = serde_json::to_string(&P).unwrap();
         assert!(!j.contains("carry_hands"), "the parameters name the switch while it is off");
     }
-    let mut P = default_params();
+    let mut P = test_params();
     P.people.carry_hands = true;
     assert!(serde_json::to_string(&P).unwrap().contains("\"carry_hands\":true"));
 }
@@ -45,12 +45,12 @@ fn carried(st: &State) -> Vec<f64> {
 /// The island of seed 3 played to the end of 1760 under the game's rules with
 /// six families (`people.carry_hands` as given), ready for 1761's January.
 fn island(carry: bool) -> sim::Sim {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1801);
     P.people.carry_hands = carry;
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     while sim.year <= 1760 {
         for m in 0..12 {
             sim::run_month(&mut sim, m).expect("the month runs");

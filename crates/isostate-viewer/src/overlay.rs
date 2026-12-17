@@ -38,7 +38,7 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::tasks::Task;
 use bevy::ui::FocusPolicy;
 
-use crate::family::{chip_button, FamilyView};
+use crate::ui::chip_button;
 use crate::live::Months;
 use crate::ranges::{self, Ends, Range};
 use crate::replay::{self, Replay};
@@ -1381,6 +1381,8 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
             let under = if m.from_workings || m.by_land { Vec::new() } else { lie_built(r, &cells, |c| if m.cells[c] > 0.0 { Lie::Built } else { Lie::Land }, Under::Blank) };
             let note = if m.from_workings {
                 format!("What each working raised in the year, at its pit head, in the good's own units. {} made in the region, by {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
+            } else if m.by_land && r.holds.sectors.iter().any(|a| a.good == good && r.holds.sectors.iter().any(|b| b.class == a.class && b.good != good)) {
+                format!("The map groups hay meadows and grazing land together. Each town's output is spread across its pasture by area and fertility. {} made in the region.{most}", amount(m.total))
             } else if m.by_land {
                 format!("What each square grew or felled in the year, in the good's own units: each town's figure shared among the squares of its market by how much of each is given to it and how rich its ground is. {} made in the region.{most}", amount(m.total))
             } else {
@@ -2147,7 +2149,6 @@ fn legend_card(
     data: Res<Data>,
     font: Res<UiFont>,
     icons: Res<crate::icons::Icons>,
-    fam: Option<Res<FamilyView>>,
     sheet: Option<Res<crate::shots::Sheet>>,
     mut card: Query<(Entity, Option<&Children>, &mut Visibility), With<LegendCard>>,
 ) {
@@ -2165,7 +2166,7 @@ fn legend_card(
         }
     }
     let f = font.0.clone();
-    let accent = fam.as_ref().and_then(|v| v.player()).map(|p| p.colour).unwrap_or(Color::srgb(0.55, 0.42, 0.30));
+    let accent = Color::srgb(0.55, 0.42, 0.30);
     let (kind, legend, trend_on) = (ov.kind, ov.legend.clone(), ov.trend);
     let chosen = match kind {
         Some(Overlay::Deposits) => KINDS.get(ov.deposit).map(|k| k.label.to_string()).unwrap_or_default(),

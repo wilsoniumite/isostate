@@ -24,9 +24,9 @@ impl crate::params::Rule for FuelParams {
 }
 
 impl FuelParams {
-    /// Off in the game pending the comparison on both starts.
+    /// Works burn the fuels they actually obtained. They place one order.
     pub fn game() -> Self {
-        Self::default()
+        Self { ration: true, fallback: false }
     }
 }
 

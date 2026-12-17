@@ -109,9 +109,8 @@ pub struct MineParams {
     pub hands_per_cell: f64,
     /// G. The merchants take a working's make only as far as its market asks
     /// (`merchants_take`), and a town sinks no working into a glut of its
-    /// good. Needs `prices.enabled`. On at landfall, off on the settled start
-    /// for now (docs/rules/mines.md, "G. At the size of the market"). Not
-    /// written out while off, so that the game's parameters read as they did.
+    /// good. Both starts use this rule (docs/rules/mines.md, "G. At the
+    /// size of the market"). Needs `prices.enabled`.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub glut: bool,
     /// D. When towns grow or find a new centre, a working with deposit
@@ -157,7 +156,7 @@ impl Default for MineParams {
 impl MineParams {
     /// The game's mines.
     pub fn game() -> MineParams {
-        MineParams { enabled: true, ..MineParams::default() }
+        MineParams { enabled: true, glut: true, royalty_activity: true, ..MineParams::default() }
     }
 
     fn idle_too_long(&self, idle: u8) -> bool {
@@ -437,7 +436,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         // (a field the world does not make is refused when the game is made)
         let Some(field) = st.world.field(&C.sector_field[s]) else { continue };
         let fx: Vec<f64> = (0..N)
-            .map(|c| if st.world.land[c] && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
+            .map(|c| if st.world.land[c] && st.market_news.as_ref().is_none_or(|n| n.proved(r, c)) && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
             .collect();
         let hx: Vec<f64> = offs.iter().map(|o| m::powf(1.0 / (1.0 + m.haul * o.2), 1.0 / a)).collect();
         // what a pit head would pay: the port's bid for land (`land::sector_bids`),
@@ -1001,99 +1000,3 @@ pub fn snapshot(rec: &mut Record, st: &State, P: &Params, k: usize) {
 
 // ---------------------------------------------------------------- for the census and the sweep
 
-/// What sector s's workings paid in royalty a month over the last complete
-/// year. With the mechanism off nobody keeps it, and this is what the units
-/// would pay at December's hands and this month's prices: the sale, less the
-/// merchant, the carting, the machines and the wages.
-pub fn royalty_month(st: &State, C: &Content, P: &Params, s: usize) -> f64 {
-    if let Some(r) = row(st, s) {
-        return st.mine_royalty.row(r).iter().sum::<f64>() / 12.0;
-    }
-    let a = C.sector_alpha[s];
-    let mut total = 0.0;
-    for u in (0..st.ex_cell.len()).filter(|&u| st.ex_sector[u] == s) {
-        let (t, L, lam) = (st.ex_town[u], st.ex_Lprev[u], st.ex_lam[u]);
-        if L > 0.0 && lam > 0.0 {
-            let (mult, bill) = sector_tfp(st, C, P, s, t, &st.price, &st.fill);
-            let in_unit = bill.cost;
-            let Y = C.sector_A[s] * mult * st.ex_field[u] * lam * m::powf(L / lam, 1.0 - a);
-            total += Y * (crate::econ::sector_revenue(C, s, t, &st.price) * (1.0 - P.merchant_spread) - st.ex_tau[u] - in_unit) - st.wage[t] * L;
-        }
-    }
-    total
-}
-
-/// What the sweep notes of the workings after each year, with the mechanism
-/// on or off: for every extractive sector, the cells where it has a hand or
-/// more at work, the surface it takes (in cells), the largest share any one
-/// working takes of its cell, its share of all hands at work, and what it
-/// pays in royalty a month.
-#[derive(Clone, Debug, Default)]
-pub struct YearNote {
-    pub workings: Vec<f64>,
-    pub surface: Vec<f64>,
-    pub most: Vec<f64>,
-    pub hands: Vec<f64>,
-    pub royalty: Vec<f64>,
-}
-
-pub fn gather(st: &State, C: &Content, P: &Params) -> YearNote {
-    let N = st.N;
-    let mut note = YearNote::default();
-    for s in (0..C.NS).filter(|&s| is_extractive(C, s)) {
-        let mut hands = vec![0.0; N];
-        for u in (0..st.ex_cell.len()).filter(|&u| st.ex_sector[u] == s) {
-            hands[st.ex_cell[u]] = st.ex_Lprev[u];
-        }
-        let cells: Vec<usize> = (0..N).filter(|&c| hands[c] >= 1.0).collect();
-        note.workings.push(cells.len() as f64);
-        note.surface.push((0..N).map(|c| st.lam[(s, c)]).sum());
-        note.most.push(cells.iter().map(|&c| st.lam[(s, c)]).fold(0.0, f64::max));
-        let employed: f64 = st.month_stats.employment.iter().sum();
-        note.hands.push(st.month_stats.ex_labor_by_sector.get(s).copied().unwrap_or(0.0) / employed.max(1e-9));
-        note.royalty.push(royalty_month(st, C, P, s));
-    }
-    note
-}
-
-/// Facts for the sweep's table, under "Land", in the years the other facts are
-/// taken in. For each extractive sector: `workings_SECTOR_Y`, the cells where it
-/// has a hand or more at work; `hands_SECTOR_Y`, its share of all hands (in
-/// December); `out_GOOD_per_head_Y`, what is raised a month per head; and
-/// `price_GOOD_in_wages_Y`, the good's price over the wage, which can be set
-/// beside another run's whatever its money is worth. For the four together:
-/// `workings_Y`; `workings_share_of_cell_Y`, the land they take over their
-/// number (a cell is 2 km square), and `workings_most_of_cell_Y`, the most any
-/// one takes; and `royalties_share_of_output_Y`, what they pay their landowners
-/// over everything made (with the mechanism off, what the units would pay at
-/// December's hands: `royalty_month`).
-pub fn facts(r: &crate::sim::RunResult, g: &crate::facts::Gathered) -> Vec<(String, crate::facts::Kind, f64)> {
-    use crate::facts::Kind;
-    let (st, C, rec) = (&r.state, &r.content, &r.rec);
-    let y0 = C.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    let series = |name: &str| st.series.index.get(name).map_or(&[][..], |&k| &st.series.data[k][..]);
-    let at = |name: &str, y: i64| crate::observer::annual(series(name), y0, y);
-    let sectors: Vec<usize> = (0..C.NS).filter(|&s| is_extractive(C, s)).collect();
-    let mut out: Vec<(String, Kind, f64)> = Vec::new();
-    for y in crate::facts::marks(y0, y1) {
-        let Some(note) = g.mines.get((y - y0) as usize) else { continue };
-        let all: f64 = note.workings.iter().sum();
-        out.push((format!("workings_{y}"), Kind::Count, all));
-        for (j, &s) in sectors.iter().enumerate() {
-            out.push((format!("workings_{}_{y}", C.sector_name[s]), Kind::Count, note.workings[j]));
-        }
-        out.push((format!("workings_share_of_cell_{y}"), Kind::Share, if all > 0.0 { note.surface.iter().sum::<f64>() / all } else { f64::NAN }));
-        out.push((format!("workings_most_of_cell_{y}"), Kind::Share, note.most.iter().cloned().fold(0.0, f64::max)));
-        for (j, &s) in sectors.iter().enumerate() {
-            out.push((format!("hands_{}_{y}", C.sector_name[s]), Kind::Share, note.hands[j]));
-        }
-        for &s in &sectors {
-            let good = &C.good_name[C.sector_good[s]];
-            out.push((format!("out_{good}_per_head_{y}"), Kind::Real, at(&format!("out_{good}"), y) / at("pop", y)));
-            out.push((format!("price_{good}_in_wages_{y}"), Kind::Real, at(&format!("price_{good}"), y) / at("wage", y)));
-        }
-        out.push((format!("royalties_share_of_output_{y}"), Kind::Share, note.royalty.iter().sum::<f64>() / at("gdp_nom", y)));
-    }
-    out
-}
