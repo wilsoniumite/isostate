@@ -623,7 +623,7 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
 pub fn fixed_by_game(name: &str) -> bool {
     matches!(name.split('.').next(), Some("immigration"))
         || matches!(name,
-            "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
+            "tree.causes" | "tasks.rungs"
             | "ports.enabled" | "agents.trade" | "agents.works"
             | "engel.enabled" | "engel.preview_meals"
             | "prices.spoils_unkept"

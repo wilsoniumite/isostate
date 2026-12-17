@@ -101,7 +101,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         // the seed, its name and the year, so that the tree's own stream, and
         // every other idea's find, stand as they were
         let own = crate::tasks::idea_of_use(C, t);
-        if own && !crate::tasks::idea_sought(C, P, t) {
+        if own && !crate::tasks::idea_sought(C, t) {
             continue;
         }
         // care's method (docs/rules/care.md) likewise: sought

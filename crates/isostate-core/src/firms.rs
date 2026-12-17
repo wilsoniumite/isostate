@@ -442,7 +442,7 @@ pub fn create_firm(
     works::opened_on_floor(st, C, P, fid);
     *works::ground_mut(st, fid) += works::land_take(C, P, m, K);
     works::opened(st, C, P, fid, K); // works: the year's room and the lease
-    crate::tasks::opened(st, C, P, fid); // tasks: built at its town's target
+    crate::tasks::opened(st, C, fid); // tasks: built at its town's target
     Some(fid)
 }
 

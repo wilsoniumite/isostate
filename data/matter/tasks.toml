@@ -395,8 +395,8 @@ names = ["carting"]
 tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 
 # ----------------------------------------------------------------------------------------------------
-# Whole tasks (`tasks.whole`, docs/rules/tasks.md, "Whole tasks"; docs/designs/pit-machines.md, "Letting a
-# whole task go to machines", form A). Read only while that switch is on. Where a machine takes the hauling,
+# Whole tasks (docs/rules/tasks.md, "Whole tasks"; docs/designs/pit-machines.md, "Letting a
+# whole task go to machines", form A). Where a machine takes the hauling,
 # some of the tending, clerking and judging that served the hauling goes with it: the putters' minding, the
 # deputies' watch over a face of hand-getters. Each `[[whole]]` line names places (land sectors, "carting", or
 # methods by name) and gives each class a `theta` (haul, tend, clerk, judge, presence): where hauling machines
@@ -446,11 +446,6 @@ theta = [0.0, 0.81, 0.0, 0.51, 0.0]
 #                   refitted once in its first sweep so that it takes its first share when found
 #   replaces        (may be left out) the name of another use: where this one is laid, that one no
 #                   longer reaches the places this one is `on`
-#   switch          (may be left out) a switch of the rule the use stands behind, by name: while it is
-#                   off the use is never found, and has no cost, no part, no order and no plant, so the
-#                   run is the run without it. Today the names are "computing" (`tasks.computing`),
-#                   "models" (`tasks.models`), "office_machines" (`tasks.office_machines`) and
-#                   "lorry" (`tasks.lorry`); the file refuses any other
 #   idea            (may be left out) an idea of the tree, a [[tech]] of the content by name, that the use
 #                   waits on: it is found only at a year's turn after the island has found that idea, by
 #                   the tree's own rules; a use whose idea the content lacks is not laid
@@ -687,7 +682,7 @@ rungs = [
 
 # Office machines: the typewriter, the adding machine and the telephone exchange, taking the easiest
 # quarter of clerking in the works and no more (`reach = 0.25`). Made of electrical goods, and they burn
-# nothing; behind their own switch, `tasks.office_machines`, on under the game's rules.
+# nothing.
 #
 # Sized from island 7's prices and wage of 1901 under the game's rules with six families, on the new land,
 # the year it finds them (the year's island means: a wage of 8.82 a month, electrical goods 12.30). When
@@ -721,7 +716,6 @@ cap = 2.0
 found_after = 1901
 discover = { electricals = 0.02 }
 discover_per_head = true
-switch = "office_machines"
 # Refitted once (20 November 2026): at 1.0 the towns' target in the year found was 0.032 on the mean of
 # islands 1 to 8 (0.000 to 0.094; found 1901 on islands 2, 4, 5, 6 and 7, 1903 on 8, 1910 on 1 and 3).
 # Island 7, which it was sized on, gave 0.094; elsewhere electrical goods were two to ten times dearer in
@@ -737,7 +731,7 @@ rungs = [
 ]
 
 # ----------------------------------------------------------------------------------------------------
-# Machines that reckon (docs/rules/computing.md), behind their own switch, `tasks.computing`.
+# Machines that reckon (docs/rules/computing.md).
 # ----------------------------------------------------------------------------------------------------
 
 # Office computing: machines that reckon, taking clerks' tasks in the works (records, reckoning, routine
@@ -784,7 +778,6 @@ found_after = 1960
 target = 1960
 discover = { electricals = 5.4 }
 discover_per_head = true
-switch = "computing"
 # Refitted once (19 November 2026): at 1.0 the towns' target in the year found was 0.262 on the mean of
 # islands 1 to 8 (0.259 to 0.266; found 1960 on islands 5 and 7, 1965 on 2, 1975 on 4 and 6, 1982 on 8,
 # 1983 on 1, 1986 on 3), so the unit was made exp(ln(3000) * (0.262 - 0.25)) = 1.10 times as dear, to
@@ -844,7 +837,6 @@ found_after = 2022
 target = 2022
 discover = { electricals = 11.6 }
 discover_per_head = true
-switch = "models"
 # Refitted once (20 November 2026): at 1.0 the towns' target for judging in the year found was 0.195 on
 # the mean of islands 1 to 8 (0.181 to 0.203; found 2022 on all eight), so the unit was made
 # exp(ln(3000) * (0.195 - 0.20)) = 0.96 times as dear, to bring the mean to 0.20.
@@ -879,7 +871,6 @@ cap = 50.0
 found_after = 1905
 discover = {}
 idea = "motor_vehicle"
-switch = "lorry"
 scale = 1.11111111111
 # Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
 # each rung's idea, its ceiling and where the ceiling was read.
@@ -896,7 +887,7 @@ rungs = [
 # The pit's own machines (docs/designs/pit-machines.md, "The new uses" and "For the build"), laid ONLY under
 # `tasks.rungs`: each waits on an idea of its own name that data/content.toml lays only under the switch
 # (`rungs = true`), so with the switch off neither use is laid, and nothing here is read. They carry no
-# `pace`, `cap`, `found_after` or `discover`, and stand behind no `switch`: `tasks.rungs`, through their
+# `pace`, `cap`, `found_after` or `discover`: `tasks.rungs`, through their
 # ideas, is their one switch. The minding is the pits' own.
 #
 # Sized against the game's cutter, the one machine of the pits the game had sized (plant 87.7 machinery and

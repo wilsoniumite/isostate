@@ -130,7 +130,7 @@ fn a_branch_saves_machine_running_goods_but_keeps_the_recipe() {
 
     // Let a machine do half the hauling. Give the recipe a fixed need
     // for the very good the machine runs on, as well as the loom's wool.
-    let u = C.tasks.uses.iter().position(|u| u.on_works && u.class == tasks::HAUL && u.allowed(P) && !u.run.is_empty()).unwrap();
+    let u = C.tasks.uses.iter().position(|u| u.on_works && u.class == tasks::HAUL && !u.run.is_empty()).unwrap();
     let g = C.tasks.uses[u].run[0].0;
     C.m_in[(m, g)] = 0.25;
     st.tasks.found = vec![-1; C.tasks.uses.len()];

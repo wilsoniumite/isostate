@@ -431,22 +431,21 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
         town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
         town_y_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
-        use_rungs: vec![0; n_years * T * kept_uses(C, P)],
-        use_quality: vec![f32::NAN; n_years * T * kept_uses(C, P)],
+        use_rungs: vec![0; n_years * T * kept_uses(C)],
+        use_quality: vec![f32::NAN; n_years * T * kept_uses(C)],
     }
 }
 
 /// The uses of the machines for tasks the record keeps, by town and year
-/// (`use_rungs`, `use_quality`): every use of the content's table while the
-/// rule is on, none while it is off.
-pub fn kept_uses(C: &Content, P: &Params) -> usize {
-    if P.tasks.enabled { C.tasks.uses.len() } else { 0 }
+/// (`use_rungs`, `use_quality`): every use of the content's table.
+pub fn kept_uses(C: &Content) -> usize {
+    C.tasks.uses.len()
 }
 
 /// Use `u` in town `t` as the year's end leaves it: the rungs of its ladder
 /// the town knows, and its quality there (not a number where it knows none).
 /// A use is known in a town that stands once the island has found the use
-/// while its switch is on (as `tasks` prices it there). Off, a use is one
+/// (as `tasks` prices it there). Off, a use is one
 /// rung, itself, at the island's one quality (`TasksState::quality`, before
 /// `tasks.dial` and the use's `scale`). Under `tasks.rungs` (docs/rules/tasks.md,
 /// "Rungs") it is the rungs whose idea the town knows past `ladder::USE`
@@ -454,7 +453,7 @@ pub fn kept_uses(C: &Content, P: &Params) -> usize {
 pub fn use_known(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> (u8, f32) {
     let known = st.town_active.get(t).copied().unwrap_or(false)
         && st.tasks.found.get(u).is_some_and(|&y| y >= 0)
-        && C.tasks.uses.get(u).is_some_and(|us| us.allowed(P));
+        && u < C.tasks.uses.len();
     if P.tasks.rungs {
         return match C.tasks.uses.get(u) {
             Some(us) if known => (crate::ladder::known(&us.rungs, |i| st.know[(t, i)]) as u8, crate::tasks::quality_in(st, P, t, u) as f32),
@@ -667,7 +666,7 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
             rec.town_y_raised[k * T + t] = a.town_y_raised.get(t).copied().unwrap_or(f64::NAN) as f32;
         }
         // the machines for tasks: each use's rungs known and quality in the town
-        let nu = kept_uses(C, P);
+        let nu = kept_uses(C);
         if rec.use_rungs.len() >= (k * T + t + 1) * nu {
             for u in 0..nu {
                 let (r, q) = use_known(st, C, P, t, u);
@@ -950,7 +949,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         arrays.push(f32_array("town_y_raised", vec![n_years, T], &rec.town_y_raised));
     }
     // the machines for tasks, by year, town and use (`Record::use_rungs`), where the rule is on
-    let nu = kept_uses(C, P);
+    let nu = kept_uses(C);
     if nu > 0 && rec.use_rungs.len() == n_years * T * nu {
         arrays.push(u8_array("use_rungs", vec![n_years, T, nu], rec.use_rungs.clone()));
         arrays.push(f32_array("use_quality", vec![n_years, T, nu], &rec.use_quality));
@@ -1184,7 +1183,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         header["meta"]["tech_ways"] = json!(crate::tech::WAYS);
     }
     // the machines for tasks: the uses by name, in the order of `use_rungs` and `use_quality`
-    if kept_uses(C, P) > 0 {
+    if kept_uses(C) > 0 {
         header["task_uses"] = json!(C.tasks.uses.iter().map(|u| u.name.as_str()).collect::<Vec<_>>());
     }
     if let Some(books) = crate::accounts::header(st) {

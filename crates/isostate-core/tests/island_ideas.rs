@@ -18,9 +18,8 @@
 //! Played under the game's rules with six families, as `atlas ideas` plays
 //! them. The second case leans on nothing of the island's history; the third
 //! leans on when island 7 finds the railway untouched under today's rules
-//! (it asserts it), and plays with `tasks.enabled` and `woods.enabled` as the
-//! game's rules have them, since neither the railway nor its thresholds are
-//! theirs.
+//! (it asserts it), and plays with `woods.enabled` as the game's rules have
+//! it, since neither the railway nor its thresholds are the woods'.
 #![allow(non_snake_case)]
 
 use isostate_core::edits::{Edit, PinWhen};

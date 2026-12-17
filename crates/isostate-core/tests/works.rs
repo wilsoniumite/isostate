@@ -886,5 +886,5 @@ fn a_works_pays_for_its_order_before_its_owners() {
     }
     on.st.f_order_K[f] += K;
     on.st.f_cash[f] += cost;
-    assert!((works::kept_for_order(&on.st, &C, &on.params, f) - cost).abs() <= 1e-9 * cost, "it keeps back the whole order at its town's prices");
+    assert!((works::kept_for_order(&on.st, &C, f) - cost).abs() <= 1e-9 * cost, "it keeps back the whole order at its town's prices");
 }

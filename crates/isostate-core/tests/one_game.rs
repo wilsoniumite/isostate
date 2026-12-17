@@ -84,7 +84,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         for (food, energy) in [("m1698", 18.1 * 2.5), ("m1699", 18.1 * 0.65), ("m1705", 48.)] {
             assert!((c.props[(c.gi(food), 0)] * 18.1 * 2.72 - energy).abs() < 1e-6);
         }
-        assert!(p.tree.causes && p.tasks.rungs && p.tasks.whole && p.hands.feasible_bids);
+        assert!(p.tree.causes && p.tasks.rungs && p.hands.feasible_bids);
         assert!(p.agents.trade && p.agents.works && p.engel.preview_meals && p.market_news.enabled);
         assert!(p.ports.enabled);
         assert!(p.prices.spoils_unkept);

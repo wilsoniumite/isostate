@@ -701,7 +701,6 @@ cap = 2.0
 found_after = 1901
 discover = { electricals = 0.02 }
 discover_per_head = true
-switch = "office_machines"
 # Refitted once (20 November 2026): at 1.0 the towns' target in the year found was 0.032 on the mean of
 # islands 1 to 8 (0.000 to 0.094; found 1901 on islands 2, 4, 5, 6 and 7, 1903 on 8, 1910 on 1 and 3).
 # Island 7, which it was sized on, gave 0.094; elsewhere electrical goods were two to ten times dearer in
@@ -764,7 +763,6 @@ found_after = 1960
 target = 1960
 discover = { electricals = 5.4 }
 discover_per_head = true
-switch = "computing"
 # Refitted once (19 November 2026): at 1.0 the towns' target in the year found was 0.262 on the mean of
 # islands 1 to 8 (0.259 to 0.266; found 1960 on islands 5 and 7, 1965 on 2, 1975 on 4 and 6, 1982 on 8,
 # 1983 on 1, 1986 on 3), so the unit was made exp(ln(3000) * (0.262 - 0.25)) = 1.10 times as dear, to
@@ -824,7 +822,6 @@ found_after = 2022
 target = 2022
 discover = { electricals = 11.6 }
 discover_per_head = true
-switch = "models"
 # Refitted once (20 November 2026): at 1.0 the towns' target for judging in the year found was 0.195 on
 # the mean of islands 1 to 8 (0.181 to 0.203; found 2022 on all eight), so the unit was made
 # exp(ln(3000) * (0.195 - 0.20)) = 0.96 times as dear, to bring the mean to 0.20.
@@ -1056,7 +1053,6 @@ cap = 50.0
 found_after = 1905
 discover = {}
 idea = "motor_vehicle"
-switch = "lorry"
 scale = 1.0
 # Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
 # each rung's idea, its ceiling and where the ceiling was read.

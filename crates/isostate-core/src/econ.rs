@@ -1298,7 +1298,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // bought before adding heat, so the books need no second copy.
     let mut materials = a;
     let mut labor_f = vec![0.0; NFI];
-    let own_run = P.tasks.own_run;
     for i in 0..NFI {
         let t = ft[i];
         let mut fill_in = f64::INFINITY;
@@ -1334,10 +1333,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 if taken < G {
                     fill_in = fill_in.min(1.0);
                 }
-                // tasks.own_run (docs/rules/tending.md, "The slumps"): a works whose
+                // tasks (docs/rules/tending.md, "The slumps"): a works whose
                 // machines run on the good it makes runs them on its own making, so
                 // the market's shortage of that good does not stand them idle
-                fr = r.run.iter().filter(|&&(g, _)| !(own_run && C.method_makes(fm[i], g))).map(|&(g, _)| fill[(t, g)]).fold(1.0, f64::min);
+                fr = r.run.iter().filter(|&&(g, _)| !C.method_makes(fm[i], g)).map(|&(g, _)| fill[(t, g)]).fold(1.0, f64::min);
             }
         }
         let fill_heat = if h[i] > 0.0 { pairwise_sum_by(NF, |k| hshare[(i, k)] * fill[(t, fuels[k])]) } else { 1.0 };
@@ -1356,9 +1355,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // the run goods are charged for what the machines used
         if let Some(r) = run {
             for &(g, v) in &r.run {
-                // tasks.own_run: of its own good it buys no more than the market's
+                // tasks: of its own good it buys no more than the market's
                 // fill; the rest its machines take from what it makes
-                let f = if own_run && C.method_makes(fm[i], g) { fill[(t, g)].min(fr) } else { fr };
+                let f = if C.method_makes(fm[i], g) { fill[(t, g)].min(fr) } else { fr };
                 use_f[(i, g)] -= q[i] * v * (1.0 - f);
                 // A drive can get less current than the recipe allowed.
                 // Count only what it bought as input, or the difference
@@ -1916,7 +1915,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let mut div = vec![0.0; NFI];
         for (k, &i) in fi.iter().enumerate() {
             // works: the plant still on order is paid for before the owners are (part H)
-            let excess = st.f_cash[i] - P.firm_buffer_months * st.f_cost_m[i] - crate::works::kept_for_order(st, C, P, i);
+            let excess = st.f_cash[i] - P.firm_buffer_months * st.f_cost_m[i] - crate::works::kept_for_order(st, C, i);
             div[k] = P.firm_div_rate * excess.max(0.0);
             st.f_cash[i] -= div[k];
         }

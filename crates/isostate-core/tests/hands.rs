@@ -135,8 +135,8 @@ fn brambank_hires_no_more_than_it_has() {
     // (docs/rules/mines.md, "When a working hires more hands than its town has").
     // That is island 3's history under the game's rules as they stood before the
     // works' two mends of the pass (works.md, parts G and H), which change it from
-    // the warm-up on: the case is played with works.spread_first and
-    // works.keep_order off, and every other rule as the game has it. The production
+    // the warm-up on: the case was played with those mends off, which since
+    // 17 December 2026 cannot be. The production
     // tree (docs/rules/tree.md) gives the island another history again, in which
     // Greybourne and not Brambank is the town that asks for the most hands, and no
     // more than it has, so the tree is off here too. And Brambank is the old

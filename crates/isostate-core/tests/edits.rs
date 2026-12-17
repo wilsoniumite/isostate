@@ -614,7 +614,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
     assert_eq!(mid.game.waiting, g.waiting);
     // nothing changes to December: it is not word to the family
-    // (works are founded in their own months, firms.by_month, so the count of
+    // (works are founded in their own months, src/by_month.rs, so the count of
     // works moves; the hand's ledger does not)
     while !g.month().unwrap() {
         assert_eq!(g.sim.st.by_hand.count, ledger.count);

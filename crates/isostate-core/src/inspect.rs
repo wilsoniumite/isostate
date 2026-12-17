@@ -1224,11 +1224,6 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             if now < us.found_after {
                 waits.push(format!("the year {}, before which it is not found", us.found_after));
             }
-            if !P.tasks.enabled {
-                waits.push("the tasks rule, which is off, so that it is never found".to_string());
-            } else if let Some(s) = us.switch.as_ref().filter(|s| !P.tasks.switch_on(s)) {
-                waits.push(format!("the switch tasks.{s}, which is off, so that it is never found"));
-            }
             let said = format!(
                 "{label}: found nowhere yet. It waits on {}; then it is found at the next year's turn, with no draw. {what} A use of the tasks rule is found by the region as a whole, so it cannot be found by hand in one town.",
                 if waits.is_empty() { "nothing more".to_string() } else { waits.join("; ") }

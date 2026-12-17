@@ -862,8 +862,8 @@ pub fn first_sites(st: &State, i: usize, candidates: Vec<usize>, taken: &[usize]
 /// paid for, and the works ends below nothing (`docs/rules/works.md`, part H).
 /// Under `tasks` the works also keeps back what the plant of its machines on
 /// order still costs (`docs/rules/tasks.md`).
-pub fn kept_for_order(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
-    let machines = if P.tasks.enabled { crate::tasks::order_value(st, C, f) } else { 0.0 };
+pub fn kept_for_order(st: &State, C: &Content, f: usize) -> f64 {
+    let machines = crate::tasks::order_value(st, C, f);
     if st.f_order_K[f] <= 0.0 {
         return machines;
     }

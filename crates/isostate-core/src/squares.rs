@@ -11,7 +11,7 @@
 //!   piece, grown from the square it first stood on;
 //! - a pit's surface (which working);
 //! - on a town's ground, house blocks (with their shops), a park, and the
-//!   town's open ground, which is the rest; with `works.in_blocks` a house
+//!   town's open ground, which is the rest; with `works::in_blocks` a house
 //!   block says how much of its floor is let to shops, offices, care and the
 //!   builders (`Table::floor`), and those works hold no square of their own
 //!   on a town's cells;
@@ -62,7 +62,7 @@ pub const METRES: f64 = 125.0;
 pub struct SquaresParams {
     /// The simulation keeps squares of 125 m where something is built.
     pub enabled: bool,
-    /// With the ground by method (`works.by_method`): a works keeps the squares
+    /// With the ground by method (`works::by_method`): a works keeps the squares
     /// it holds while its ground in the books is at this share of them or more
     /// (`keep_squares`): its buildings stand while some of its hands leave.
     pub keep: f64,
@@ -197,7 +197,7 @@ pub struct Table {
     /// 256ths of a turn, 0 toward the east (the map's x) and 64 toward the south (its y).
     pub face: [u8; PER_CELL],
     /// On a square of house blocks, the floor in it let to shops, offices,
-    /// care and the builders (works.in_blocks, docs/rules/works.md part J):
+    /// care and the builders (works::in_blocks, docs/rules/works.md part J):
     /// the use in the high four bits (`FLOOR_USES`), the eighths of the
     /// square's floor in that use in the low four (0 to 8). 0 on every other square.
     pub floor: [u8; PER_CELL],
@@ -834,7 +834,7 @@ fn share_out(x: &[f64], held: &[usize], total: usize) -> Vec<usize> {
     n
 }
 
-/// Whether works f stands in the blocks of its town (works.in_blocks,
+/// Whether works f stands in the blocks of its town (works::in_blocks,
 /// docs/rules/works.md part J): a works of the blocks on a town's cell, which
 /// holds no square of its own but floor in the house blocks (`Table::floor`).
 pub fn floored(st: &State, C: &Content, P: &Params, f: usize) -> bool {
@@ -868,7 +868,7 @@ pub fn works_targets(st: &State, C: &Content, P: &Params) -> Vec<usize> {
     want
 }
 
-/// Works ground by method (`works.by_method`, docs/rules/works.md, part I): a
+/// Works ground by method (`works::by_method`, docs/rules/works.md, part I): a
 /// works keeps the squares it holds while its ground in the books stays at
 /// `keep` of them or more, as a building stands while some of its hands are
 /// laid off; below that it gives back down to its ground. Where the cell has
@@ -931,7 +931,7 @@ pub fn pit_targets(st: &State, works_on: &[usize]) -> BTreeMap<(usize, usize), u
 /// whatever the sea takes of it; the houses and the park are reckoned on the
 /// dry ground, so that a town on the shore does not build in the sea. There
 /// are never fewer house blocks than `least`, the blocks the floor let to
-/// works fills (works.in_blocks), while the ground holds them.
+/// works fills (works::in_blocks), while the ground holds them.
 pub fn town_split(fill: f64, park: f64, dry: usize, ground: usize, least: usize) -> (usize, usize) {
     let n_park = ((park * dry as f64).round() as usize).min(ground);
     let n_houses = ((fill * dry as f64).round() as usize).max(least).min(ground - n_park);
@@ -1319,7 +1319,7 @@ fn allot(st: &mut State, C: &Content, P: &Params, year: i64, opening: bool) {
     }
 
     // 3. town ground: every town cell is the town's, less its works and pits.
-    // The works in its blocks (works.in_blocks) let floor in its house blocks:
+    // The works in its blocks (works::in_blocks) let floor in its house blocks:
     // what each use wants of it, in eighths of a square
     let mut floor_want: BTreeMap<usize, [f64; 5]> = BTreeMap::new();
     for f in 0..F {
@@ -1463,7 +1463,7 @@ fn allot(st: &mut State, C: &Content, P: &Params, year: i64, opening: bool) {
 
 /// What the record's header says of its squares (`record::pack`), so that a
 /// reader knows how to read `sq_log`; a later layout gets a higher number.
-/// Layout 2 (works.in_blocks) carries each square's floor let to works.
+/// Layout 2 (works::in_blocks) carries each square's floor let to works.
 /// Layout 3 (courses.rs) has the same `sq_log` and beside it the holdings'
 /// log, `sq_hold` (`encode_holds`), so a reader of layout 2 reads its `sq_log`.
 pub const LOG_LAYOUT: u32 = 3;
@@ -1619,7 +1619,7 @@ pub struct Census {
     pub works_split: usize,
     pub split: u64,
     pub short: u64,
-    /// House blocks with floor let to works (works.in_blocks), and the eighths
+    /// House blocks with floor let to works (works::in_blocks), and the eighths
     /// of a square's floor let, by use (`FLOOR_USES`).
     pub floored: usize,
     pub floor: [usize; 5],
@@ -1720,7 +1720,7 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
     let mut works_on = vec![0usize; N];
     // each cell's works share as the books have it
     let mut ks = vec![0.0f64; N];
-    // and the floor its house blocks let to works in them (works.in_blocks), by use
+    // and the floor its house blocks let to works in them (works::in_blocks), by use
     let mut floor_want: BTreeMap<usize, [f64; 5]> = BTreeMap::new();
     for f in 0..st.F_count {
         if st.f_alive[f] && floored(st, C, P, f) {
@@ -1760,7 +1760,7 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
         let x = crate::works::land_held(st, C, P, f) * PER_CELL as f64;
         let n = h.squares.len() as f64;
         // (a cell over-full is scaled down), or keeps more while its ground in the
-        // books is at `squares.keep` of what it holds (works.by_method)
+        // books is at `squares.keep` of what it holds (works::by_method)
         let kept = n > x && x >= P.squares.keep * n - 1e-9;
         if (n - x).abs() >= 1.0 + 1e-9 && !kept && ks[h.cell] <= 1.0 && b.short == 0 {
             return Err(format!("{year}: works {f} holds {n} squares for {x:.2} of ground"));
@@ -1811,7 +1811,7 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
         }
         // the works' squares come to the cell's works share within a square, or
         // as far over it as works keep squares while their ground ebbs
-        // (works.by_method, squares.keep)
+        // (works::by_method, squares.keep)
         let share = ks[c].min(1.0);
         let over = (share * PER_CELL as f64 / P.squares.keep).min(PER_CELL as f64);
         let n = works_on[c] as f64;

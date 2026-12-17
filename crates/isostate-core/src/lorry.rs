@@ -1,6 +1,6 @@
 //! The lorry's roads (`docs/rules/lorry.md`).
 //!
-//! The lorry itself is a machine for the carters' tasks (`tasks.lorry`, a
+//! The lorry itself is a machine for the carters' tasks (a
 //! `[[use]]` of `data/tasks.toml` on the carting, made of motor vehicles and run
 //! on oil): each town's carting holds a share of its hauling with lorries, an
 //! hour of its work then takes fewer hands and costs less, and the cost graph's
@@ -105,7 +105,7 @@ pub const MOTOR: &str = "motor_vehicle";
 /// before the lorry carts anything kappa is unset and this is `ROAD_MULT`.
 pub fn road_mult(st: &State, P: &Params) -> [f64; 4] {
     let k = st.tasks.cart_kappa;
-    if !(P.tasks.lorry && k > 0.0 && k < 1.0) {
+    if !(k > 0.0 && k < 1.0) {
         return ROAD_MULT;
     }
     let g = if P.lorry.roads { SURFACE } else { [1.0; 4] };
@@ -144,14 +144,14 @@ pub fn kept(keeping: bool, level: u8) -> bool {
 /// carting's work (nought before the find), which the viewer's Traffic view
 /// reads to tell road freight by lorry from road freight by cart.
 pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
-    if P.tasks.enabled && P.tasks.lorry && P.carting.enabled {
+    if P.carting.enabled {
         reg.add("lorry_share", "Hauling done by lorry, of the carting's", "transport", "share", n_months);
     }
 }
 
 /// The month's figure (`observer::record_month`).
 pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: usize) {
-    if !(P.tasks.enabled && P.tasks.lorry && P.carting.enabled) {
+    if !P.carting.enabled {
         return;
     }
     let tk = &st.tasks;

@@ -404,7 +404,7 @@ pub struct Params {
     pub who_works: crate::who_works::WhoWorksParams,
     /// The lorry's roads: its saving had by the road under it, and from 1901 no
     /// made road unmade for want of traffic (see
-    /// docs/rules/lorry.md, which has the lorry itself, `tasks.lorry`).
+    /// docs/rules/lorry.md, which has the lorry itself, a machine for tasks).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lorry: crate::lorry::LorryParams,
     /// Works that ask each month for a twelfth of the plant still to come, not
@@ -945,7 +945,7 @@ pub fn default_params() -> Params {
         hands: crate::hands::HandsParams { feasible_bids: true, ..crate::hands::HandsParams::game() },
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
-        tasks: crate::tasks::TasksParams { rungs: true, whole: true, ..crate::tasks::TasksParams::game() },
+        tasks: crate::tasks::TasksParams { rungs: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),
         ground: crate::ground::GroundParams::game(),
@@ -1133,6 +1133,7 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// Also that day `firms`, whose one switch `firms.by_month` was always on (each works reviewed in its own month), and `pace.enabled` (off, the port's quarter a month) with `pace.from`, which the review by month did not read.
 /// And `owners`, whose one switch `owners.enabled` was on (off, the port's works no family held paid all to the households).
 /// And the mines' own switch `mines.enabled` (off, the port's pits bidding for surface like farms) with `mines.glut` and `mines.royalty_activity`, always on.
+/// And the tasks' own switch `tasks.enabled` (off, the port's hands without machines for tasks) with seven lesser switches always on: `tasks.land`, `tasks.computing`, `tasks.models`, `tasks.office_machines`, `tasks.lorry`, `tasks.own_run` and `tasks.whole` (a use of the tasks' file stands behind no switch since).
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
@@ -1141,6 +1142,7 @@ pub const FORGOTTEN: &[&str] = &[
     "firms", "pace.enabled", "pace.from",
     "owners",
     "mines.enabled", "mines.glut", "mines.royalty_activity",
+    "tasks.enabled", "tasks.land", "tasks.computing", "tasks.models", "tasks.office_machines", "tasks.lorry", "tasks.own_run", "tasks.whole",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

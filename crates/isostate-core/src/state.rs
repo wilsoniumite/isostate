@@ -452,11 +452,11 @@ pub struct State {
     /// The share of its cell each works pays rent on: the most land it has taken so far.
     pub works_lease: Vec<f64>,
     /// The share of its plant's hands each works keeps ground for, with the
-    /// ground by method (`works.by_method`, `works::settle_ground`): 1 until
+    /// ground by method (`works::by_method`, `works::settle_ground`): 1 until
     /// machines take some of their tasks. Empty while the rule is off.
     pub works_hands: Vec<f64>,
     /// Whether each works' ground is floor let in the blocks of its town
-    /// (`works.in_blocks`, docs/rules/works.md part J; `works::floor_in_books`),
+    /// (`works::in_blocks`, docs/rules/works.md part J; `works::floor_in_books`),
     /// and so counts in `cell_floor`, not in `cell_K_share`. Empty while the rule is off.
     pub works_floor: Vec<bool>,
     /// By cell: the floor of its house blocks let to works (part J), as a share
@@ -562,7 +562,7 @@ pub struct State {
     pub mine_acc: Mat,
     pub mine_months: usize,
     /// One hand's wages at each pit head's market, summed over the same
-    /// months as its royalty. Empty unless mines.royalty_activity is on.
+    /// months as its royalty.
     pub mine_wages: Vec<f64>,
     /// The sinkers each new working in each town has this month, and the year
     /// of the last review (a working it opened is being sunk).
@@ -606,7 +606,7 @@ pub struct State {
     /// savers' fund and the public; and each year's holdings, for the facts.
     pub owners: crate::owners::OwnersState,
 
-    // ---------------- tasks (docs/rules/tasks.md; empty while `tasks.enabled` is off)
+    // ---------------- tasks (docs/rules/tasks.md)
     /// The machines for tasks found, each town's target, and each works'
     /// share of each class its machines hold, their book and their orders.
     pub tasks: crate::tasks::TasksState,
