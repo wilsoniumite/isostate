@@ -3,24 +3,11 @@
 //! district changes market, its merchants' stock, their cash above nothing and
 //! their measure of sales go with it to whichever town takes it, as its people
 //! do. These tests hold the rule, hold that nothing is made or lost by it, to the
-//! unit of goods and the penny, and hold the January it was made for. Each fails
-//! with the rule taken out. With the switch off, tests/golden.rs and the game's
-//! sweep against main hold that nothing changed.
+//! unit of goods and the penny. Each fails with the rule taken out.
 #![allow(non_snake_case)]
 
 use isostate_core::mat::Mat;
 use isostate_core::*;
-
-#[test]
-fn on_in_the_game_and_unwritten_when_off() {
-    // (until 3 December 2026 the port's rules had it off)
-    assert!(test_params().people.shelves_go);
-    // with the people's rule off, params.json does not mention it
-    let mut off = test_params();
-    off.people = Default::default();
-    let j = serde_json::to_string(&off).unwrap();
-    assert!(!j.contains("shelves_go"), "the parameters name the switch");
-}
 
 /// An island of the game's in 1760 on island 3, its market areas as they stand
 /// in both `prev_catch` and `catch`, so that a test can redraw them by hand.
@@ -140,11 +127,7 @@ fn sum_col(m: &Mat, g: usize) -> f64 {
 fn the_shelves_go_with_a_district_to_an_old_town_and_nothing_is_lost() {
     let (before, C, P, a, b) = a_redraw();
     let mut on = before.clone();
-    let mut off = before.clone();
-    let mut P_off = P.clone();
-    P_off.people.shelves_go = false;
     peopling::move_with_cells(&mut on, &C, &P);
-    peopling::move_with_cells(&mut off, &C, &P_off);
 
     // the share of a's people that went to b
     let went = 1.0 - on.pop[a] / before.pop[a];
@@ -176,7 +159,7 @@ fn the_shelves_go_with_a_district_to_an_old_town_and_nothing_is_lost() {
     }
 
     // money is the same to the penny, and the merchants' and the households' sums each
-    for st in [&on, &off] {
+    for st in [&on] {
         let (m0, m1) = (econ::money_total(&before), econ::money_total(st));
         assert!((m1 - m0).abs() < 0.01 && (m1 - m0).abs() <= 1e-12 * m0, "money {m0} before the redraw, {m1} after");
         let s = |v: &[f64]| v.iter().sum::<f64>();
@@ -184,22 +167,14 @@ fn the_shelves_go_with_a_district_to_an_old_town_and_nothing_is_lost() {
         assert!((s(&st.hh_cash) - s(&before.hh_cash)).abs() < 0.01);
     }
 
-    // without the rule the old town keeps its shelves: this is what the rule changes
-    for g in 0..C.G {
-        assert_eq!(off.inv[(a, g)], before.inv[(a, g)]);
-        assert_eq!(off.inv[(b, g)], before.inv[(b, g)]);
-        assert_eq!(off.outflow[(b, g)], before.outflow[(b, g)]);
-    }
-    assert_eq!(off.merch_cash[b], before.merch_cash[b]);
-    // and with it the taker's grain, in months of its new people's need, is near what the giver's was
+    // with it the taker's grain, in months of its new people's need, is near what the giver's was
     let grain = C.gi("grain");
     let need = |st: &State, t: usize| st.inv[(t, grain)] / st.pop[t];
     println!(
-        "grain a head: giver {:.3} before; taker {:.3} before, {:.3} after with the rule, {:.3} without",
+        "grain a head: giver {:.3} before; taker {:.3} before, {:.3} after",
         need(&before, a),
         need(&before, b),
-        need(&on, b),
-        need(&off, b)
+        need(&on, b)
     );
 }
 

@@ -91,7 +91,7 @@ fn game_of(text: &str) -> Content {
     // Lay the scratch world's own goods, with the same discoveries and
     // machine improvements that the game uses when the run begins.
     let p = test_params();
-    tree::lay_all(&base, text, p.tree.stage, (p.people.enabled, p.tree.causes, p.tasks.rungs), &[], None)
+    tree::lay_all(&base, text, p.tree.stage, (true, p.tree.causes, p.tasks.rungs), &[], None)
         .expect("the scratch content's tree is valid")
 }
 

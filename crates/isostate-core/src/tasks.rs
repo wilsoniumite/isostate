@@ -1839,7 +1839,7 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
             s.land_parts = vec![vec![Default::default(); NS]; T];
         }
         // the carters (the lorry, docs/rules/lorry.md): from the month a use on the carting is found
-        let carting = P.carting.enabled && tb.uses.iter().enumerate().any(|(u, us)| us.on_carts(P) && s.found.get(u).is_some_and(|&y| y >= 0) && us.allowed(P));
+        let carting = tb.uses.iter().enumerate().any(|(u, us)| us.on_carts(P) && s.found.get(u).is_some_and(|&y| y >= 0) && us.allowed(P));
         if carting {
             fit_cart(st, C);
         } else {
@@ -2206,7 +2206,7 @@ fn life_of(C: &Content, f: usize, st: &State) -> f64 {
 /// A use on the carting has been found and may act: the lorry
 /// (docs/rules/lorry.md). Until then the carters are the port's to the byte.
 fn cart_on(st: &State, P: &Params) -> bool {
-    active(st, P) && P.carting.enabled && !st.tasks.cart_auto.is_empty()
+    active(st, P) && !st.tasks.cart_auto.is_empty()
 }
 
 /// The carting's tables as long as the towns'.
@@ -2686,7 +2686,6 @@ mod tests {
         P.tasks.land = true;
         P.tasks.rungs = false;
         P.tasks.whole = false;
-        P.people.far_cost = true;
         // the Matter world, whose tractor this is, with its ideas found by their causes
         P.tree.causes = true;
         let mut C = crate::tree::content(&P, crate::content::default_content()).unwrap();

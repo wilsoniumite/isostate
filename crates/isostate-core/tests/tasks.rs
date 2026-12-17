@@ -235,9 +235,8 @@ fn computing_off_is_off_and_on_stays_in_reach() {
         P.end_year = Some(TO);
         P.tasks.computing = on;
         P.tasks.office_machines = false;
-        P.city.follow_jobs = false;
-        P.city.gather = false;
-        P.city.dear_room = false;
+        // (the city's three rules, which no longer have switches, act after TO)
+        P.city.from = TO;
         P.state = Default::default();
         P.care = Default::default();
         P.works.by_method = false;

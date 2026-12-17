@@ -464,7 +464,7 @@ mod tests {
                     assert!(e.offers.iter().any(|o| same(&o.value, &e.game)), "{name}");
                 }
             }
-            for name in ["people.enabled", "growth_cap"] {
+            for name in ["people.enabled", "growth_cap", "hands.ration", "money.true_total"] {
                 assert!(known.entry(name).is_none());
             }
         }

@@ -57,12 +57,11 @@ pub struct CanalParams {
     /// Promoters may dig canals.
     pub enabled: bool,
     /// Path cost of a cell of canal (a railway is 0.07, a navigable river or a
-    /// turnpike on lowland 0.3, a made road 0.45). Not read under
-    /// `carting.sourced`, which takes history's (docs/rules/modes.md).
+    /// turnpike on lowland 0.3, a made road 0.45). The carting takes history's
+    /// (docs/rules/modes.md); this is read only for a journey's time on the water.
     pub cost: f64,
     /// The charge for getting a load on to a boat, and again for getting it
-    /// off, in the same units (a quay on the sea is 0.6). Not read under
-    /// `carting.sourced`, as `cost`.
+    /// off, in the same units (a quay on the sea is 0.6). Read as `cost` is.
     pub wharf: f64,
     /// Stone, bricks, timber and clay for a cell of canal (2 km).
     pub stone: f64,

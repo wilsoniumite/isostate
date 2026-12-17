@@ -493,12 +493,8 @@ fn people(sim: &mut Sim, town: usize, factor: f64) -> Result<(String, String, Op
     town_ok(sim, town)?;
     let (st, P) = (&mut sim.st, &sim.params);
     let before = st.pop[town];
-    if crate::ages::played(P) {
-        // played (docs/rules/played.md): every age scaled, and the people written from the rows
-        crate::ages::by_hand(st, P, town, factor);
-    } else {
-        st.pop[town] = before * factor;
-    }
+    // played (docs/rules/played.md): every age scaled, and the people written from the rows
+    crate::ages::by_hand(st, P, town, factor);
     st.by_hand.people += st.pop[town] - before;
     let title = format!("By hand: {name}'s people, {} to {}", fmt_thousands_f0(before), fmt_thousands_f0(st.pop[town]));
     let text = if factor >= 1.0 {
@@ -697,9 +693,6 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
 /// rule founds its own (`peopling::found_towns`), whatever its district.
 fn found_town(sim: &mut Sim, cell: usize) -> Result<(String, String, Option<usize>), String> {
     let st = &sim.st;
-    if !sim.params.people.enabled {
-        return Err("a town can be founded by hand only under the game's rule of people and towns (people.enabled), and it is off".to_string());
-    }
     if cell >= st.N {
         return Err(format!("there is no square {cell} in the region, which has {}", st.N));
     }

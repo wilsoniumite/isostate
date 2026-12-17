@@ -918,6 +918,12 @@ fn carried_by(name: &str, was: i64, line: Option<crate::railways::CoalLine>, bra
     }
 }
 
+/// The line the chronicle tells a town's people dying out by: a yearly rate of
+/// `DYING.0` times the log of its baskets a head plus `DYING.1`, below
+/// nothing. It was the port's growth of people, whose numbers were settings
+/// until 17 December 2026 (`growth_slope`, `growth_base`); only the news reads it.
+const DYING: (f64, f64) = (0.03, -0.004);
+
 /// A town in decline: well below a peak it reached years ago. One story a
 /// year, led by the town that has lost most people. A town's peak is counted
 /// from the last year a founding redrew its district, and a new town that
@@ -965,7 +971,7 @@ fn declines(st: &State, P: &Params, ch: &mut ChronicleState, year: i64, events: 
         }
     }
     if reason.is_empty() {
-        let g = P.growth_slope * m::ln(st.y_ratio[t].max(1e-3)) + P.growth_base;
+        let g = DYING.0 * m::ln(st.y_ratio[t].max(1e-3)) + DYING.1;
         reason = if g < 0.0 {
             " Incomes there no longer keep a family: it buries more than it christens.".to_string()
         } else {

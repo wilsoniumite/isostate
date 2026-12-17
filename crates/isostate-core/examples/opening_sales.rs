@@ -20,7 +20,7 @@ mod warmup;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::Path;
-use isostate_core::{Content, Params, State, ages, content, default_content, default_params, econ, globeland, init_state, island, landfall, mat::Mat, tasks, tree};
+use isostate_core::{Content, Params, State, content, default_content, default_params, econ, globeland, init_state, island, landfall, mat::Mat, tasks, tree};
 
 struct World {
     overlay: String,
@@ -74,7 +74,7 @@ impl World {
         }
         let text = toml::to_string(&overlay).map_err(|e| e.to_string())?;
         let mut c = tree::lay_all(&default_content(), content::DEFAULT_CONTENT_TOML, p.tree.stage,
-            (ages::played(&p), p.tree.causes, p.tasks.rungs), &p.tree.leave_out, Some(&text))?;
+            (true, p.tree.causes, p.tasks.rungs), &p.tree.leave_out, Some(&text))?;
         c.tasks = tasks::table_from(&c, &self.tasks)?;
         let c = tree::files(&p, c)?;
         if names.len() != c.G || c.good_name.iter().enumerate().any(|(g, name)| {

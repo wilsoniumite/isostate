@@ -26,9 +26,8 @@ fn the_settled_island_is_the_game_as_it_was() {
     // none of the three rules is on under the game's rules or the port's
     for P in [test_params(), test_params()] {
         assert!(!P.start.landfall && !P.frontier.enabled && !P.frontier.hamlets && !P.immigration.enabled);
-        assert_eq!(P.hands.short_rise, 2.0);
         let json = serde_json::to_string(&P).unwrap();
-        for word in ["\"start\"", "\"frontier\"", "\"immigration\"", "short_rise"] {
+        for word in ["\"start\"", "\"frontier\"", "\"immigration\""] {
             assert!(!json.contains(word), "{word} is written out while it is off");
         }
     }
@@ -41,7 +40,6 @@ fn the_settled_island_is_the_game_as_it_was() {
     // and pits were mended (docs/rules/landfall.md, "The trap")
     let mut L = test_params();
     landfall::set_start(&mut L, "landfall").unwrap();
-    assert_eq!(L.hands, test_params().hands);
     // with hamlets off the founding asks what the people's rule asks
     assert_eq!(frontier::founding_needs(&P, 1.0), (P.people.found_people, P.people.donor_max));
 }

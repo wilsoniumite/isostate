@@ -171,8 +171,7 @@ fn counts(st: &State, c: usize) -> bool {
 }
 
 /// Each town's share of free land in its own market area, weighed by
-/// fertility and, where the far cost is read (`people.far_cost`,
-/// docs/rules/far-cost.md), by the farm's hiring factor there
+/// fertility and, where the far cost is read (docs/rules/far-cost.md), by the farm's hiring factor there
 /// (`far::free_weight`); 0 for a town with no such land.
 pub fn free_shares(st: &State, P: &Params) -> Vec<f64> {
     let T = st.T_max;

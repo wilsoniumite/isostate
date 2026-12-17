@@ -1,4 +1,4 @@
-//! The far cost (`people.far_cost`; docs/rules/far-cost.md): how much dearer
+//! The far cost (docs/rules/far-cost.md): how much dearer
 //! the household's basket is on a land square than in the town the square is
 //! worked from, and, read, a hand there doing `1/(1 + c)` of a hand's work.
 //!
@@ -19,7 +19,7 @@
 //!   wooded square warms and shelters itself from its own timber;
 //! - the needs are weighed by the town's own budget shares by need, last year's.
 //!
-//! It is reckoned once a year, only while the switch is on (S4a), and read
+//! It is reckoned once a year (S4a), and read
 //! (S4b) as a hand on the square doing `1/(1 + c)` of a hand's work: in the
 //! month's hiring (`hiring`), the land's bid and the pits' (`work_cost`), the
 //! wild's bid (times `1 + c`) and the frontier's free land (`free_weight`, in
@@ -31,7 +31,7 @@ use crate::mat::Mat;
 use crate::params::Params;
 use crate::state::State;
 
-/// The far cost's state, empty while the switch is off.
+/// The far cost's state, empty until the first year's turn.
 #[derive(Clone, Debug, Default)]
 pub struct FarState {
     /// (T, S): what each town's households spent on each need in the months of
@@ -90,15 +90,11 @@ pub const JOURNEYS: [&str; 3] = ["services", "building", "care"];
 /// has here: a horse and cart go at a walk.
 pub const MOTOR: f64 = 0.127;
 
-/// The month's spending by need, each town's, added to the year's (nothing
-/// while the switch is off). Called from the households' month in
+/// The month's spending by need, each town's, added to the year's. Called from the households' month in
 /// `econ::month_ledger`, once their quantities of each need are known: `q` is
 /// (T, S), a head's quantity of each need, and `unit` (T, S) the month's price
 /// of a unit of it by the logit.
-pub fn note_month(st: &mut State, P: &Params, q: &Mat, unit: &Mat) {
-    if !P.people.far_cost {
-        return;
-    }
+pub fn note_month(st: &mut State, _P: &Params, q: &Mat, unit: &Mat) {
     let (T, S) = (q.rows, q.cols);
     let fs = &mut st.far;
     if fs.need_acc.rows != T || fs.need_acc.cols != S {
@@ -117,15 +113,12 @@ pub fn note_month(st: &mut State, P: &Params, q: &Mat, unit: &Mat) {
     }
 }
 
-/// The year's turn (nothing while the switch is off): last year's spending by
+/// The year's turn: last year's spending by
 /// need becomes each town's budget shares, and `c` is reckoned on every land
 /// square at `pbar`, the town prices of last year (with a new town's those
 /// `towns::new_town_year` gave it). Called in `sim::yearly` once the land has
 /// been shared out for the year.
 pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar: &[f64]) {
-    if !P.people.far_cost {
-        return;
-    }
     let (T, S) = (st.T_max, C.S);
     let acc = std::mem::take(&mut st.far.need_acc);
     st.far.shares = shares_of(&acc, C, T, S);
@@ -212,10 +205,9 @@ pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
         TERRAIN_COST[wd.terrain[c] as usize] * (1.0 + woods)
     };
     // a journey on the water takes the time it took before history's freight
-    // rates (`carting.sourced`, docs/rules/modes.md): those are money a ton,
-    // and a boat or a ship was not the faster for carrying more tons a man.
-    // Each step on the water is weighed by the port's cost over the graph's,
-    // one to one while the switch is off.
+    // rates (docs/rules/modes.md): those are money a ton, and a boat or a
+    // ship was not the faster for carrying more tons a man. Each step on the
+    // water is weighed by the port's cost over the graph's.
     let (now, was) = (crate::carting::carry(P), crate::carting::port_carry(P));
     let (mut a_go, mut a_walk) = (vec![0.0; N], vec![0.0; N]);
     for t in 0..T {
@@ -271,11 +263,11 @@ pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
     (go, walk)
 }
 
-/// `c` on every square, where the rule is read: the switch on and a year's
-/// turn reckoned (`c` is empty until the first). None otherwise, and every
+/// `c` on every square, where the rule is read: a year's turn reckoned (`c`
+/// is empty until the first). None otherwise, and every
 /// reader then does what it did before.
-pub fn read<'a>(st: &'a State, P: &Params) -> Option<&'a [f64]> {
-    if P.people.far_cost && st.far.c.len() == st.N { Some(&st.far.c) } else { None }
+pub fn read<'a>(st: &'a State, _P: &Params) -> Option<&'a [f64]> {
+    if st.far.c.len() == st.N { Some(&st.far.c) } else { None }
 }
 
 /// `1 + c` on square `cell` where the rule is read, 1 elsewhere.
@@ -460,7 +452,7 @@ fn reckoned(st: &State, cell: usize) -> bool {
 }
 
 /// `c` on every square, from `st.far`'s prices, units and shares (0 where it
-/// is not reckoned). The yearly field the switch keeps, without keeping it.
+/// is not reckoned). The yearly field the year's turn keeps, without keeping it.
 pub fn reckon(st: &State, C: &Content, P: &Params) -> Vec<f64> {
     let widths = crate::tree::widths(C, P);
     let serve = C.household_servers(&st.tech_year);
@@ -635,20 +627,18 @@ pub fn parts_away(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], 
 /// which the far cost is read by good in the facts: 20.
 pub const FAR: f64 = 20.0;
 
-/// The rule's series while the switch is on: the share of the land's hands
+/// The rule's series: the share of the land's hands
 /// (each square's land hands as the year's turn set them, `cell_labor`, so one
 /// figure for all twelve months; town ground left out) working beyond `FAR`
 /// path units of their market.
-pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
-    if P.people.far_cost {
-        reg.add("far_hands_share", "Land hands beyond 20 path units of their market", "people", "share", n_months);
-    }
+pub fn add_series(reg: &mut crate::observer::Series, _P: &Params, n_months: usize) {
+    reg.add("far_hands_share", "Land hands beyond 20 path units of their market", "people", "share", n_months);
 }
 
-/// The month's figure (`observer::record_month`): nothing in a run begun with
-/// the switch off, which made no series for it.
-pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: usize) {
-    if !P.people.far_cost || !s.index.contains_key("far_hands_share") {
+/// The month's figure (`observer::record_month`): nothing in a run that made
+/// no series for it.
+pub fn record_month(st: &State, _P: &Params, s: &mut crate::observer::Series, t: usize) {
+    if !s.index.contains_key("far_hands_share") {
         return;
     }
     let (mut all, mut far) = (0.0, 0.0);

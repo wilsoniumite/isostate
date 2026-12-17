@@ -48,7 +48,6 @@ fn a_name_is_letters_and_no_longer_than_thirty_two() {
 #[test]
 fn a_town_renamed_and_a_town_named_as_ordered_keep_their_names_through_a_save() {
     let mut a = played(3);
-    assert!(a.sim.params.people.enabled, "a town is founded by hand under the game's rule of people");
     let town = (0..a.sim.st.T_max).find(|&t| a.sim.st.town_active[t]).unwrap();
     let old = a.sim.st.town_name[town].clone();
 
