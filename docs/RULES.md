@@ -167,7 +167,7 @@ All still in the code; each is off in `default_params` unless a start turns it o
 | data/ports.toml:49, 62, 83, 106 and rows | from 1600, 1778, 1966; rows 1750-2000 | which berths can be built; what a berth charges |
 | immigration.rs:94 | 1820 (landing) | home's living starts to rise |
 
-Not counted: pace.rs:63 (1750, the first year of every game, so it changes nothing in one begun then); pay.rs:45 (1900, watches only); the `found_after` years in data/content.toml and data/matter/tasks.toml (1901 to 2022), not read under `tree.causes` (tasks.rs:476).
+Not counted: pace.rs:63 (1750, the first year of every game, so it changes nothing in one begun then); the `found_after` years in data/content.toml and data/matter/tasks.toml (1901 to 2022), not read under `tree.causes` (tasks.rs:476).
 
 ## Goods, methods, sectors and ideas named in rule code
 
