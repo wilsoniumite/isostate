@@ -905,8 +905,10 @@ pub fn default_params() -> Params {
         land_fixed_cost: 0.15,
         expect_rate: 0.3,
         // forests
-        // Forest stock in loads of 18.1 kg, as in the Matter timber card.
-        forest_capacity: 1_635_448.275862,
+        // Forest stock in loads of 18.1 kg, as in the Matter timber card, to
+        // twelve figures: a run's params.json keeps twelve, and the game's
+        // rules must read back from it as they were written.
+        forest_capacity: 1_635_448.275_86,
         forest_regrow: 0.12,
         clearing_timber: 3000.0,
         // tech

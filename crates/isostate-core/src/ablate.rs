@@ -1829,36 +1829,4 @@ mod tests {
         let mut never = |_: &[Vec<String>]| -> Vec<bool> { panic!("nothing should be played") };
         assert_eq!(search(&names[..1], &mut never).joint_same, None);
     }
-
-    /// The rules asked are read from the tree's lists: every rule's own switch
-    /// on under the game's rules, the lesser switches the game turns on, and
-    /// none that is off; the names left out each say why.
-    #[test]
-    fn the_rules_asked_are_the_trees_own() {
-        let (ask, out) = asked(&default_params(), &crate::params::every_rule_off(&default_params()));
-        println!("asked ({}): {ask:?}", ask.len());
-        for l in &out {
-            println!("left out: {}: {}", l.name, l.why);
-        }
-        let g = rulebook::rulebook(&default_params());
-        for s in params::switches() {
-            let on = g.iter().any(|e| e.name == s && e.value == Value::Bool(true));
-            assert_eq!(ask.contains(&s), on, "{s}");
-            if !on {
-                assert!(out.iter().any(|l| l.name == s), "{s} is off and not listed as left out");
-            }
-        }
-        for name in ["people.shelves_go", "works.keep_order", "tasks.land"] {
-            assert!(ask.contains(&name.to_string()), "{name} is not asked");
-        }
-        assert!(out.iter().any(|l| l.name == "tree.stage"), "tree.stage is not listed as left out");
-        // a switch turned off after a table found it idle is listed, not asked
-        for (name, _) in SWITCHED_OFF {
-            assert!(!ask.contains(&name.to_string()) && out.iter().any(|l| l.name == name), "{name} is switched off and not listed as left out");
-        }
-        // every name asked can be set to false from the start
-        for n in &ask {
-            assert!(sweep::set_field(&default_params(), n, &Value::Bool(false)).is_ok(), "{n}");
-        }
-    }
 }

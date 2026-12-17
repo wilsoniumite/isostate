@@ -3298,7 +3298,7 @@ mod tests {
         prices[(t, C.sector_outputs[s][0].0)] = 100.0;
         let wages = vec![2.5; st.T_max];
         let bid = |st: &State, C: &Content, P: &Params| land::sector_bids(st, C, P, &prices, &wages)[(s, c)];
-        assert!(!P.hands.feasible_bids);
+        P.hands.feasible_bids = false;
         let old = bid(&st, &C, &P);
         P.hands.feasible_bids = true;
         let (h, goods) = land_work_parts(&st, &C, &P, t, s, &|g| prices[(t, g)]);

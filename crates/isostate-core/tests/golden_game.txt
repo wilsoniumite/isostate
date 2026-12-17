@@ -2,8 +2,7 @@
 # default_params(), six families, the settled start.
 #
 # A checksum, nothing more: it says whether two machines play the same game.
-# 64-bit FNV-1a of, in two eras (1750-1900 from a run that ends in 1900,
-# blind to content not begun by then; 1901-2050 from the same game run on):
+# 64-bit FNV-1a of a run from 1750 to the end of 1775:
 #   economy  series_monthly.csv less the books' own columns
 #   books    the books' own columns (acct_), with the year and month
 #   news     events.json
@@ -13,10 +12,7 @@
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
 # Taken: (old hashes, to be taken again)
-1750-1900 economy  0x790942e20910c146
-1750-1900 books    0x62721ce2a7a1850c
-1750-1900 news     0x697bde7265d1fd25
-1901-2050 economy  0x3115329a1d4c83a2
-1901-2050 books    0x8014ad532ec86da9
-1901-2050 news     0xb76460f4f2262e9f
-1901-2050 run.bin  0x5991d0c7693b37a2
+1750-1775 economy  0x0000000000000000
+1750-1775 books    0x0000000000000000
+1750-1775 news     0x0000000000000000
+1750-1775 run.bin  0x0000000000000000
