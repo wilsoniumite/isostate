@@ -1,29 +1,21 @@
-//! Births by cohort (docs/rules/births.md), with the people kept by age
-//! (`people.enabled`, the game's): a year's births in every town are the
-//! formula's, read from its women of 15 to 44, their schooling and the living
-//! each grew up in, to rounding; and with `people.school_cut` off, children a
-//! woman stay in the old way's reach, `R0` times one less or more than `RISE`,
-//! and the cut is what brings them down.
+//! Births by cohort (docs/rules/births.md), with the people kept by age: a
+//! year's births in every town are the formula's, read from its women of 15
+//! to 44, their schooling and the living each grew up in, to rounding.
 //!
-//! The runs are played on island 7 under the game's rules with six families,
-//! with the people kept by age as the game has them and `people.school_cut`
-//! set by name. The first tests lean on no island's history: whatever the
-//! island has become, its births must be the formula's. The last leans on one:
-//! that island 7's young, from 1750 to 1950 without the cut, never live under
-//! half of what they grew up in nor so far above it that births leave the old
-//! way's reach (they cannot: the most is `1 + RISE`).
+//! The runs are played on island 7 under the game's rules with six families.
+//! They lean on no island's history: whatever the island has become, its
+//! births must be the formula's.
 #![allow(non_snake_case)]
 
 use isostate_core::ages::{self, births, Cohorts};
 use isostate_core::*;
 
-fn params(start: &str, cut: bool, end_year: i64) -> Params {
+fn params(start: &str, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, start).unwrap();
-    P.people.school_cut = cut;
     P
 }
 
@@ -56,7 +48,7 @@ fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
         if !(15..45).contains(&age) {
             continue;
         }
-        let k = if P.people.school_cut { ((carried.school - births::RAMP.0) / (births::RAMP.1 - births::RAMP.0)).clamp(0.0, 1.0) } else { 0.0 };
+        let k = ((carried.school - births::RAMP.0) / (births::RAMP.1 - births::RAMP.0)).clamp(0.0, 1.0);
         assert!(carried.raised > 0.0 || age < 15, "age {age} carries no living raised in");
         let tfr = (((1.0 - k) * R0 * lift + k * births::TFR_LOW) * (1.0 + births::RISE * (1.0 - carried.raised / y))).max(0.0);
         b += 0.5 * n * tfr / 30.0;
@@ -70,7 +62,7 @@ fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
 /// Gives how many towns had women part way down the ramp and how many had free
 /// land, so that a caller can say the test saw what it means to.
 fn births_are_the_formula(start: &str, upto: i64, scale: f64) -> (usize, usize) {
-    let P = params(start, true, upto);
+    let P = params(start, upto);
     let mut sim = sim::start(&P, test_content());
     while sim.year < upto {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{start}, {}: {e}", sim.year));

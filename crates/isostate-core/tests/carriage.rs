@@ -1,12 +1,9 @@
 //! Carriage in hands (docs/rules/carriage.md). Under
 //! `carriage.in_hands` a load takes `carriage.hands` hands over a unit of the
 //! path's cost and they are paid a wage, the carting town's or the island's
-//! (`carriage.wage`); the railway's station charge needs no year. Beside it,
-//! `prices.spoils_unkept`: a good that spoils is not stocked. Both are off
-//! under both sets of rules; with them off, tests/golden.rs and
-//! tests/golden_game.rs hold that nothing moved. These tests hold that they are
-//! off and unwritten, what each reckons, and that an island with both on and
-//! `prices.exports_ask` beside them runs. The runs are island 7 under the
+//! (`carriage.wage`); the railway's station charge needs no year. It is off
+//! in the game. These tests hold what it reckons, and that an island with it
+//! on runs. The runs are island 7 under the
 //! game's rules with six families, each switch set by name.
 #![allow(non_snake_case)]
 
@@ -26,8 +23,6 @@ fn the_station_charge_needs_no_year_in_hands() {
     assert!(!haulage::on(&st, &P), "off, the charge waits for 1901");
     P.carriage.in_hands = true;
     assert!(haulage::on(&st, &P), "in hands, the charge is laid from the first year");
-    P.haulage.handling = false;
-    assert!(!haulage::on(&st, &P), "the station's own switch still rules");
 }
 
 /// Island 7 run to 1754 from a start with the three switches on: it runs, the
@@ -41,12 +36,6 @@ fn run_on(start: &str, wage: carriage::Wage) -> sim::RunResult {
     P.end_year = Some(1754);
     P.carriage.in_hands = true;
     P.carriage.wage = wage;
-    P.prices.exports_ask = true;
-    P.prices.spoils_unkept = true;
-    // played with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, the colony's wage of 1750 carts at 0.024, under the band of
-    // twice the port's coin that `in_hands_the_freight_...` reads
-    P.carting.sourced = false;
     sim::run_with(&P, test_content(), false, true).expect("the run finishes")
 }
 

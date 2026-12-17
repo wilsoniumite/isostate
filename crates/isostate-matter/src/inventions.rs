@@ -77,7 +77,7 @@ pub fn file() -> File {
     toml::from_str(include_str!("../data/inventions.toml")).expect("inventions.toml")
 }
 
-/// The year abroad knows each idea of the game's tree and each use (`data/abroad.toml`, the game's own
+/// The year abroad knows each idea of the game's tree and each use (this crate's `data/abroad.toml`, the game's own until 17 December 2026,
 /// file, read as it is in the repository).
 pub fn abroad_years() -> HashMap<String, i32> {
     #[derive(Deserialize)]
@@ -87,7 +87,7 @@ pub fn abroad_years() -> HashMap<String, i32> {
         #[serde(rename = "use", default)]
         uses: HashMap<String, i32>,
     }
-    let a: Abroad = toml::from_str(include_str!("../../../data/abroad.toml")).expect("abroad.toml");
+    let a: Abroad = toml::from_str(include_str!("../data/abroad.toml")).expect("abroad.toml");
     let mut out = a.idea;
     for (k, v) in a.uses {
         out.insert(format!("use:{k}"), v);

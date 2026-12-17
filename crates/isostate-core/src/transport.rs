@@ -13,14 +13,14 @@ use crate::world::{HILLS, LOWLAND, MOUNTAINS, NEIGH8, World};
 
 pub const TERRAIN_COST: [f64; 4] = [0.0, 1.0, 1.7, 3.2]; // sea, lowland, hills, mountains
 pub const ROAD_MULT: [f64; 4] = [1.0, 0.7, 0.45, 0.3]; // none, track, road, turnpike
-// (the port's river, sea and harbour, for which no source is written: under
-// `carting.sourced` history's take their place, `Carry::sourced`)
+// (the port's river, sea and harbour, for which no source is written: in the
+// game history's take their place, `Carry::sourced`)
 pub const RIVER_COST: f64 = 0.3;
 pub const SEA_COST: f64 = 0.22;
 pub const RAIL_COST: f64 = 0.07;
 pub const PORT_COST: f64 = 0.6;
 // (a load landed at a shore with no harbour, and the bar between a lake and
-// the sea: unused under `carting.sourced`, whose landing has a source)
+// the sea: unused by the carting, whose landing has a source)
 pub const BEACH_COST: f64 = 4.0;
 pub const SLOPE_K: f64 = 8.0;
 
@@ -38,7 +38,7 @@ pub struct Carry {
     /// A step of canal.
     pub canal: f64,
     /// Putting a load on a canal's boat, and again taking it off (and on a
-    /// train under `haulage.handling`, by the same rule).
+    /// train from `haulage.handling_from`, by the same rule).
     pub wharf: f64,
     /// Putting a load on a ship, or taking it off, at a shore with no
     /// harbour: a landing, where boats carry it to a ship lying off.
@@ -57,7 +57,7 @@ impl Default for Carry {
     }
 }
 
-// carting.sourced (docs/rules/modes.md): history's rates for England and
+// The carting's (docs/rules/modes.md): history's rates for England and
 // Wales in 1830, in pence (Alvarez-Palau, Bogart, Satchell and Shaw-Taylor,
 // "Transport and urban growth in the First Industrial Revolution", 2024,
 // table 1). A ton-mile by the best turnpike road, by inland water (a river or
@@ -79,7 +79,7 @@ const LANDING_PENCE: f64 = 24.1;
 const STEP_MILES: f64 = 2.0 / 1.609_344;
 
 impl Carry {
-    /// History's ratios (`carting.sourced`): the turnpike on lowland is the
+    /// History's ratios, the carting's: the turnpike on lowland is the
     /// road wagon, and each way on water costs beside it what it cost beside
     /// the wagon in 1830. A step by river or canal is 0.08, at sea 0.0067; the
     /// harbour 0.74, the wharf 0.45 and a landing with no harbour 0.78
@@ -101,8 +101,7 @@ impl Carry {
     }
 }
 
-/// What a penny of 1830 a ton is in the cost graph's units under
-/// `carting.sourced`: the wagon's step on a turnpike over its pence
+/// What a penny of 1830 a ton is in the cost graph's units: the wagon's step on a turnpike over its pence
 /// (`Carry::sourced`; ports.rs reads its berths' charges with it).
 pub fn penny_a_ton() -> f64 {
     TERRAIN_COST[LOWLAND as usize] * ROAD_MULT[3] / (ROAD_PENCE * STEP_MILES)

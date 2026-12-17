@@ -1,10 +1,7 @@
-//! Medicine as three ideas (docs/rules/medicine.md), with `people.medicine`
-//! set by name: the ideas are laid only while the people are kept by age
-//! (`people.enabled`), and sought only while it is on; a town's hazards read
+//! Medicine as three ideas (docs/rules/medicine.md): a town's hazards read
 //! what it knows of them and its food, and nothing of the year, so the same
-//! knowledge and food give the same hazards in any year and any town; with it
-//! off nothing is known; `R0` and so the births are read with nothing known;
-//! and the switch can be thrown in a running island.
+//! knowledge and food give the same hazards in any year and any town; and
+//! `R0` and so the births are read with nothing known.
 //!
 //! The island is island 7 under the game's rules with six families, played to
 //! 1760 with the people played and medicine as ideas. No test leans on its
@@ -14,18 +11,17 @@
 use isostate_core::ages;
 use isostate_core::*;
 
-fn params(medicine: bool) -> Params {
+fn params() -> Params {
     let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1770);
-    P.people.medicine = medicine;
     P
 }
 
 /// Island 7 played to the start of 1760.
 fn island() -> sim::Sim {
-    let mut sim = sim::start(&params(true), test_content());
+    let mut sim = sim::start(&params(), test_content());
     while sim.year < 1760 {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{}: {e}", sim.year));
     }
@@ -53,7 +49,7 @@ fn at_full_food_the_ideas_step_life_near_the_chain_of_tables() {
     // (68.5) and 2017-19 (81.3). A fed, uncrowded town that knows the first k
     // ideas whole lives near the k-th table's life; PROFILE's one shape within
     // each broad group keeps each a year or two under (the gaps are printed).
-    let P = params(true);
+    let P = params();
     let C = tree::content(&P, test_content()).unwrap();
     let ap = P.ages.clone();
     let full = P.people.y_still * P.ages.food_full;
@@ -86,9 +82,6 @@ fn the_same_knowledge_and_food_give_the_same_hazards() {
     let h = |st: &state::State, P: &Params, t: usize| ages::hazards(&ap, P.people.y_still, 4.0, 0.001, &ages::medicine(st, C, P, t));
     // two towns, the same knowledge and food: the same hazards, to the bit
     assert_eq!(h(&st, P, a), h(&st, P, b));
-    // with medicine off nothing is known anywhere, whatever the towns know
-    let off = params(false);
-    assert_eq!(h(&st, &off, a), ages::hazards(&ap, P.people.y_still, 4.0, 0.001, ages::NOTHING));
     // other knowledge, other hazards: more known, fewer deaths in every group
     let more = h(&st, P, a);
     for &t in &cures {
@@ -123,13 +116,3 @@ fn the_played_year_reads_what_each_town_knows_and_births_read_nothing_of_it() {
     assert_eq!(k.births, n.births);
 }
 
-#[test]
-fn medicine_can_be_thrown_in_a_running_island() {
-    assert!(!edits::fixed_at_start("people.medicine"));
-    let mut sim = island();
-    sim.params.people.medicine = false;
-    sim::run_year(&mut sim).unwrap_or_else(|e| panic!("thrown off, {}: {e}", sim.year));
-    sim.params.people.medicine = true;
-    sim::run_year(&mut sim).unwrap_or_else(|e| panic!("thrown on, {}: {e}", sim.year));
-    assert!(sim.st.pop.iter().all(|p| p.is_finite()));
-}

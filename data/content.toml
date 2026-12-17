@@ -27,8 +27,7 @@
 # numbered on from the tree's own five stages so that the ceiling still works; stages 2 to 5 are designed in
 # docs/designs/production-tree.md and written out in docs/designs/production-tree-draft.toml; each waits for an
 # engine change (sites, foreign trade, improvements as data, fleets) and joins this file when that change is
-# built. Until then stage 6 lays stage 1 and its own entries, and nothing else. A run with every rule off plays
-# stage 0 (`params::every_rule_off`).
+# built. Until then stage 6 lays stage 1 and its own entries, and nothing else.
 #
 # Every good, stage 0's too, says decay (its monthly loss of stock) and stock0 (its opening stock a
 # head, also the opening guess of a month's trade); a good that leaves one out has none of it.
@@ -364,12 +363,9 @@ shares_lean = [0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.1]
 lord_shares = [0.03, 0.07, 0.28, 0.19, 0.07, 0.24, 0.04, 0.08]   # (stage 0: 0.04, 0.08, 0.30, 0.22, 0.08, 0.28)
 theta = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0]   # household goods are unlike each other: at 2.0 each keeps its share of the money
 stage = 1
-# Needs with an end (docs/rules/wants.md), read only under `wants.enabled`, which the game keeps off. Food's end
-# is 1.7 a head a month: the floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the
-# supply of a rich country today. Room lasts 60 years (matter's dwelling), and only building work puts it up: the
-# masons put 51 kg in place a unit, and a m2 of floor takes about a tonne of wall (0.6 to 1.4), so 0.05 m2 a unit.
+# Needs with an end, read by the five kitchens (engel.preview_meals). Food's end is 1.7 a head a month: the
+# floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the supply of a rich country today.
 ends = { food = 1.7 }
-room = { life = 60.0, builds = { building = 0.05 } }
 
 [services.change.props]
 building = { shelter = 3.0 }   # stone, brick and timber put up by men who know how
@@ -856,8 +852,7 @@ rungs = [
 #             whose lift multiplies what the farm makes with its machines (1 + lift).
 #   rides     how the lift rides on the machines' quality q: "q" (times q), "q - 1" (nothing from the
 #             engines of 1750), or left out (its own fixed ceiling).
-#   priced    bought where it pays (true, left out), the port's way whatever it costs (false), or as the
-#             switch named says.
+#   priced    bought where it pays (true, left out), or the port's way whatever it costs (false).
 #   buys      by good, what a farm or pit that keeps it up buys a unit of its output: a number, or a setting.
 # The four machines' numbers stay settings, since sweeps set them (`--set pump_boost=...`) and params.json
 # carries them.
@@ -868,7 +863,7 @@ lift = { ironmine = "pump_boost", coalmine = "pump_boost" }
 buys = { machinery = "pump_input" }
 adds = true
 rides = "q"
-priced = "machines.adopt_pumps"
+priced = false
 
 [[improvement]]
 name = "wagonway"
@@ -877,7 +872,7 @@ lift = { ironmine = "wagon_boost", coalmine = "wagon_boost" }
 buys = { rails = "wagon_input" }
 adds = true
 rides = "q"
-priced = "machines.adopt_wagonways"
+priced = false
 
 [[improvement]]
 name = "farm machinery"
@@ -910,26 +905,6 @@ name = "breeding"
 known_by = "breeding"
 lift = { farm = 0.5, pasture = 0.4 }
 buys = { chemicals = 0.02 }
-
-# Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it pays"): improved husbandry as an
-# improvement of the ground, bought on the share of farms where its yearly cost pays, read only under
-# `machines.husbandry_bought`. Every number is to be read from history first (docs/designs/husbandry.md),
-# and none is written here until it is; until then the switch is refused.
-#   known_by  the idea a town knows it by.
-#   lift      by sector, what it multiplies output by (1 + lift). The farm's is NOT READ YET: it wants the
-#             whole farm's output and its hands an acre, with and without the rotation. The pasture's is none:
-#             no source gives permanent grass a lift from the rotation (Allen, "The nitrogen hypothesis", 2004
-#             working paper, pp. 2 and 17).
-#   buys      by good, what a farm that keeps it up buys a unit of its output: grain for the seed of roots and
-#             clover and for the stock lost, clay for marl, lime for lime. NOT READ YET: of the seed only its
-#             amount is read (clover, 10 lb an acre: Young, Farmer's Tour through the East of England, 1771,
-#             vol. 2, p. 4), of the marl its amount and life (60 to 100 loads an acre, about 20 years: vol. 2,
-#             pp. 154-155), and of neither the price.
-#   Enclosure is no condition of the rotation and drainage is an improvement of its own (Allen, Enclosure
-#   and the Yeoman, 1992, ch. 1, pp. 15-16): neither is bought here.
-[[improvement]]
-name = "husbandry"
-known_by = "improved_husbandry"
 
 [[tech]]
 name = "farm_machinery"
@@ -2319,7 +2294,8 @@ story = "{who} opens a ward at {town} where the heart is watched on a screen day
 # tending machines' ideas, each draws its numbers from a stream of its own (`rng::idea_stream`) and is
 # sought only while the machine's switch is on (the canal: while canals may be dug). The thresholds are
 # today's numbers, set on the game's own islands, and stage 2 reads every threshold again; `target` is
-# history's year of first use anywhere, as data/abroad_history.toml gives it with its source.
+# history's year of first use anywhere (its source was in data/abroad_history.toml, gone with ideas by sea
+# on 17 December 2026 and kept in the repository's history).
 # ====================================================================================================
 
 # The canal: a cut of still water with locks, where one horse on the towpath draws what sixty draw on the
@@ -2426,7 +2402,7 @@ story = "{who} rents a model at {town} that reads a letter, a drawing or a ledge
 # `tasks.rungs` (`rungs = true`), so that with the switch off the content is the content without them and
 # `tree.causes` alone lays what stage 1 laid. Each is a generation of a machine for tasks as
 # docs/designs/ladders.md reads it, with the year history first used it (`target`, as
-# data/abroad_history.toml gives it with its source) and its parents (`needs`, the ideas or rungs the page
+# data/abroad_history.toml gave it with its source, a file now only in the repository's history) and its parents (`needs`, the ideas or rungs the page
 # says it was built from). Where the page names no parent (the thyristor, the face conveyor, the pneumatic
 # tyre, the diesel and the container ship have no idea in the content), the rung's parent is its own
 # machine's idea, the ladder's first rung: a generation of a machine the island has never had is not found

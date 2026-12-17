@@ -525,9 +525,9 @@ fn a_drawn_road_crosses_a_drawn_river_only_where_the_simulation_has_a_crossing()
         let l = isl.land();
         let land: Vec<bool> = isl.r.terrain.iter().map(|&t| t > 0).collect();
         // (the rivers' crossings alone: the drawn way counts the rivers it crosses, and draws
-        // standing water by its own rule, `network::water_span`, so the table is read here
-        // without `crossings.standing`, which the game's rules carry since 10 December 2026)
-        let table = crossings::table(l, &land, &isl.r.terrain, &CrossingParams { standing: false, ..CrossingParams::game() });
+        // standing water by its own rule, `network::water_span`, so the table's crossings of
+        // standing water, which the game's rules carry since 10 December 2026, are not counted)
+        let table = crossings::table(l, &land, &isl.r.terrain, &CrossingParams::game());
         assert!(table.middles == isl.cen, "island {}: the core's meeting places are the viewer's", isl.seed);
         let (mut links, mut round, mut crossed) = (0usize, 0usize, 0usize);
         for a in (0..isl.r.n).filter(|&c| land[c]) {
@@ -539,7 +539,7 @@ fn a_drawn_road_crosses_a_drawn_river_only_where_the_simulation_has_a_crossing()
                 }
                 let b = ny as usize * l.w + nx as usize;
                 let way = crate::network::route(&isl.g, Vec2::new(isl.cen[a].0, isl.cen[a].1), Vec2::new(isl.cen[b].0, isl.cen[b].1), true);
-                let n = table.between(l.w, a, b).map_or(0, |li| table.links[li].n as usize);
+                let n = table.between(l.w, a, b).map_or(0, |li| table.of(li).iter().filter(|c| c.river != crossings::STILL).count());
                 assert_eq!(way.crossings.len(), n, "island {}: the way from cell {a} to cell {b} is drawn crossing water {} times, and the simulation has {n}", isl.seed, way.crossings.len());
                 links += 1;
                 round += !way.straight() as usize;

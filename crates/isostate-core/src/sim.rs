@@ -17,7 +17,6 @@ use crate::ndimage::{self, Mode};
 use crate::observer;
 use crate::params::Params;
 use crate::people;
-use crate::rail;
 use crate::record::{self, Record};
 use crate::rng::{Rngs, make_rngs};
 use crate::state::{Event, State};
@@ -232,9 +231,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     land::delta_fields(&mut st, C, P);
     // The first firms and the markets of the 1740s already serve the five
     // budgets. Food bought in December stays in those same cupboards in January.
-    if P.engel.preview_meals {
-        st.engel.meals.pantry = vec![Default::default(); st.T_max];
-    }
+    st.engel.meals.pantry = vec![Default::default(); st.T_max];
     (st, pbar, wbar)
 }
 
@@ -278,26 +275,20 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 
 /// The artisans of 1750: enough smiths, weavers, colliers and furnaces for local demand.
 /// A town's need for a trade is split into up to six works, each sited in turn at the
-/// best of its candidate cells. Under the port nothing in that choice sees the works
-/// already put down, so they often land on one cell as twins; under the game's rules
-/// each takes a cell no works of its trade in its town has (`works::first_sites`).
+/// best of its candidate cells, each a cell no works of its trade in its town has
+/// (`works::first_sites`).
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
     let props = C.household_props(&st.tech_year);
     let (mut share, mut unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
-    // wants (docs/rules/wants.md): without shelter, less the room's rent, and bent toward the ends
-    let q = match crate::wants::seed_choice(C, P, &unit, pbar, &share) {
-        Some(q) => q,
-        None if P.engel.preview_meals => {
-            let rich = crate::engel::rich_now(C, &P.engel, C.start_year);
-            let drink = crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD);
-            let (q, _, meals) = st.engel.meals.orders(C, &st.pop, &vec![2.1; T], &unit, pbar, &props, drink.as_ref(), |cash| {
-                crate::engel::les(cash, &unit, &C.subsistence, &C.shares, &rich, &P.engel)
-            });
-            meals.mix(C, &mut share, &mut unit, pbar);
-            q
-        }
-        None => econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0,
+    let q = {
+        let rich = crate::engel::rich_now(C, &P.engel, C.start_year);
+        let drink = crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD);
+        let (q, _, meals) = st.engel.meals.orders(C, &st.pop, &vec![2.1; T], &unit, pbar, &props, drink.as_ref(), |cash| {
+            crate::engel::les(cash, &unit, &C.subsistence, &C.shares, &rich, &P.engel)
+        });
+        meals.mix(C, &mut share, &mut unit, pbar);
+        q
     };
     let d = econ::goods_from_services(&q, &share, &props);
     let mut need = Mat::zeros(T, C.G);
@@ -306,8 +297,6 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
             need[(t, g)] = d[(t, g)] * st.pop[t];
         }
     }
-    // wants: and the building work the room at rest is renewed and repaired with
-    crate::wants::seed_building(st, C, P, &unit, pbar, &mut need);
     let (iron, tools, charcoal, bricks) = (C.gi("iron"), C.gi("tools"), C.gi("charcoal"), C.gi("bricks"));
     for t in 0..T {
         need[(t, iron)] += 0.55 * need[(t, tools)];
@@ -316,7 +305,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
     }
     let mut plan: Vec<usize> = ["tools", "cloth", "iron", "charcoal", "bricks", "services"].iter().map(|n| C.gi(n)).collect();
     // tree: the 1750 trades of the goods the port does not have (none under the port)
-    plan.extend(crate::tree::seed_plan(C, P, &mut need));
+    plan.extend(crate::tree::seed_plan(C, &mut need));
     let fits = |st: &State, cell, m, K| {
         if works::minimum(C, P, m) > 0.0 { works::cell_fits(st, C, P, cell, m, K) } else { works::water_fits(st, C, cell, m, K) }
     };
@@ -360,9 +349,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                 if cells.is_empty() {
                     break;
                 }
-                if P.works.spread_first {
-                    cells = crate::works::first_sites(st, i, cells, &taken);
-                }
+                cells = crate::works::first_sites(st, i, cells, &taken);
                 cells.retain(|&c| fits(st, c, m, K_each));
                 if cells.is_empty() {
                     break;
@@ -444,15 +431,12 @@ pub fn update_roads(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
     let worn = &wear;
     // highways (docs/rules/highways.md): the weight by road, which the state's sums read
-    crate::highways::note_wear(st, P, worn);
+    crate::highways::note_wear(st, worn);
     let [t1, t2, t3] = P.road_thresholds;
     let thr = [0.0, t1, t2, t3];
-    // roads (docs/probes/dx-roads.md): from 1750 only a track is worn for nothing;
-    // a made road is the parish's and a turnpike a trust's (`roads::yearly`)
-    let free = if P.roads.enabled && !st.rd.cell_trust.is_empty() { 1 } else { 3 };
     let keeping = crate::lorry::keeping(st, C, P, year);
     for c in 0..N {
-        let lvl = ((worn[c] >= t1) as u8 + (worn[c] >= t2) as u8 + (worn[c] >= t3) as u8).min(free);
+        let lvl = (worn[c] >= t1) as u8 + (worn[c] >= t2) as u8 + (worn[c] >= t3) as u8;
         if lvl > st.road[c] {
             st.road[c] = lvl;
         }
@@ -489,7 +473,6 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     st.ag_labor = bincount(&st.ex_town, &ag_w, T);
     let ind_w: Vec<f64> = (0..st.f_alive.len()).map(|f| if st.f_alive[f] { st.f_labor[f] } else { 0.0 }).collect();
     st.ind_labor = bincount(&st.f_town, &ind_w, T);
-    towns::year_hands(st, P); // towns: the year's mean of works' hands, not December's
     st.cell_labor = bincount(&st.ex_cell, &st.ex_labor, N);
 
     let mut founded = Vec::new();
@@ -497,40 +480,18 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         people::growth(st, C, P, year, events);
         people::migration(st, C, P, year);
         tech::discovery(st, C, P, &mut rng.tech, year, events);
-        // people (docs/rules/people.md): its own founding rule runs below, once the year's roads are known
-        if !P.people.enabled {
-            founded = people::found_towns(st, C, P, &mut rng.people, year, events);
-        }
+        // people (docs/rules/people.md): the founding rule runs below, once the year's roads are known
     } else {
         st.y_ratio = st.y_acc.iter().map(|v| v / 12.0).collect();
         st.y_acc.iter_mut().for_each(|v| *v = 0.0);
         st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
         st.engel.meals.new_year();
     }
-    // abroad (docs/rules/abroad.md): with ideas by sea each port has abroad for a neighbour
-    match crate::abroad::sea(st, C, P, year).filter(|_| !warm) {
-        None => tech::diffusion(st, C, P),
-        Some(sea) => {
-            tech::diffusion_with(st, C, P, Some(&sea));
-            // what `landed` finds came by sea (its way, for the record)
-            let before: Vec<bool> = st.tech_year.iter().map(|&y| y >= 0).collect();
-            crate::abroad::landed(st, C, &sea, year, events);
-            for t in 0..C.NT {
-                if !before[t] && st.tech_year[t] >= 0 {
-                    tech::came(st, t, tech::WAY_SEA);
-                }
-            }
-        }
-    }
+    tech::diffusion(st, C, P);
     st.cell_flow_year = st.cell_flow.clone();
-    // roads (docs/probes/dx-roads.md): the roads of 1750 are inherited, then paid for
-    if !warm {
-        crate::roads::begin(st, C, P, year);
-    }
     update_roads(st, C, P, year);
     // traffic (docs/rules/traffic.md): the same carting once more, link by link; it only watches
     crate::traffic::year(st, P, year, warm);
-    crate::roads::yearly(st, C, P, year, warm);
     // crossings (docs/rules/crossings.md): the year's traffic over water, and the bridges it pays for
     crate::crossings::yearly(st, C, P, year, warm);
     // ports (docs/rules/ports.md): the year's weight through the shore, and the berths it pays for
@@ -540,28 +501,24 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // canals (docs/rules/canals.md): what the year's goods put on the water, on the
     // paths they took (before the paths are worked out again)
     crate::canals::year_traffic(st, C, P, year, warm);
-    if !warm && P.people.enabled {
+    if !warm {
         founded = crate::peopling::found_towns(st, C, P, year, events);
         // people: what each cell paid to reach its market, before the paths are worked out again
         st.pp_dcatch_was = st.dcatch.clone();
     }
-    // towns: a new town's year is its donor's. Here, after whichever rule founds
-    // towns has run and while the market areas are still last year's
+    // towns: a new town's year is its donor's. Here, after the founding rule has
+    // run and while the market areas are still last year's
     towns::new_town_year(st, P, &founded, &mut pbar, &mut wbar);
-    crate::machines::new_towns(st, P, &founded);
+    crate::machines::new_towns(st, &founded);
     // by month: a new town's last twelve months are that year, as just set
-    crate::by_month::new_towns(st, P, &founded);
+    crate::by_month::new_towns(st, &founded);
     st.prev_catch = st.catch.clone();
     // haulage (docs/rules/haulage.md): the year the cost graph is made at the close of
     crate::haulage::year(st, year);
     land::update_transport(st, C, P);
-    if P.people.enabled {
-        // people: households go with their cells every year, not only at a founding
-        if !warm {
-            crate::peopling::move_with_cells(st, C, P);
-        }
-    } else if !founded.is_empty() {
-        people::resettle_new_towns(st, C, P);
+    // people: households go with their cells every year, not only at a founding
+    if !warm {
+        crate::peopling::move_with_cells(st, C, P);
     }
     after_transport(st, C, P);
     // city (docs/rules/city.md): after 1900, works are more productive in larger towns
@@ -583,7 +540,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // did; only the ground turns here (and the year's tally of what was added,
     // which the room's store no longer reads). The warm-up reviews and enters
     // at the year's end, as ever.
-    let by_month = crate::by_month::on(P) && !warm;
+    let by_month = !warm;
     let closed = if by_month {
         crate::works::year_room(st, C, P);
         st.bm.closed.clone()
@@ -601,8 +558,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // act (they price land on the year's rents)
     harvest::yearly(st, C, P, &mut rng.harvest, year, events, warm);
     if !warm {
-        crate::turn_times::time(crate::turn_times::Step::RailPlan, || rail::plan(st, C, P, &mut rng.rail, year, &pbar, events));
-        rail::plan_spurs(st, C, P, &mut rng.rail, year, &pbar, events);
+        crate::turn_times::time(crate::turn_times::Step::RailPlan, || crate::railways::plan(st, C, P, year, &pbar, events));
         // canals (docs/rules/canals.md): their promoters look round too
         crate::canals::plan(st, C, P, year, &pbar, events);
         notable_closures(st, C, P, &closed, year, events);
@@ -683,8 +639,6 @@ pub fn try_start(P: &Params, content: Content) -> Result<Sim, String> {
     // tree: the content a run is played on is the one given with the game's
     // overlay laid over it as far as P.tree.stage says (not at all under the port)
     let content = crate::tree::content(P, content)?;
-    // history's book (docs/rules/state.md): its file read now, or refused by name
-    crate::purse::history::check(P)?;
     let (st, rngs) = init_state(P, &content);
     Ok(start_from(P, content, st, rngs))
 }
@@ -706,8 +660,6 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     st.cumprod_1750 = st.cumprod.clone();
     // joint: the warm-up threw nothing away that any year counts
     crate::joint::after_warmup(&mut st);
-    // wants (docs/rules/wants.md): the towns open at rest again, at the warm-up's prices
-    crate::wants::after_warmup(&mut st, &C, P);
     let rate: Vec<f64> = st.cumprod.iter().map(|v| v / P.warmup_years.max(1) as f64).collect();
     let mut disc = C.tech_disc.clone();
     for t in 0..C.NT {
@@ -795,15 +747,13 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     // longrun (docs/rules/longrun.md): the month goes into the year's link of the
     // chain, and December's closes it and sets next year's anchor
     crate::longrun::note_month(st, C, P);
-    rail::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    crate::railways::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // canals (docs/rules/canals.md): canals that are dug open
     crate::canals::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
-    // roads (docs/probes/dx-roads.md): tolls taken, road works opened
-    crate::roads::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // crossings (docs/rules/crossings.md): bridges that are built open
     crate::crossings::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // ports (docs/rules/ports.md): berths that are built open
-    crate::ports::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    crate::ports::month(st, C, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // highways (docs/rules/highways.md): the treasury pays its works, and finished ones open
     crate::highways::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     crate::turn_times::lap(&mut laps, crate::turn_times::Step::MonthAfter);
@@ -826,11 +776,6 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
 pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // run_month counts from zero. Show the calendar month in the report.
     let month = month + 1;
-    // A town's house owners cannot borrow from another town's purse. A
-    // shortfall in one is an error even if the island's total still agrees.
-    if let Some(t) = st.wants.purse.iter().position(|&p| !(p >= 0.0 && p.is_finite())) {
-        return Err(format!("invalid houses' purse of town {t} in {year}-{month:02}: {}", st.wants.purse[t]));
-    }
     // A value that is not a number (NaN) compares false with everything, so the
     // two tests below would let it through, and an island whose money had become
     // one would run on with it. Every term is looked at first, and a purse that
@@ -963,7 +908,7 @@ pub fn end_year(sim: &mut Sim) {
     time(Step::EndRecord, || {
         record::snapshot(rec, st, C, P, (year - C.start_year) as usize);
         harvest::snapshot(rec, st, P, (year - C.start_year) as usize);
-        crate::mines::snapshot(rec, st, P, (year - C.start_year) as usize); // mines: the year's workings
+        crate::mines::snapshot(rec, st, (year - C.start_year) as usize); // mines: the year's workings
     });
     sim.year += 1;
     drop(timed);

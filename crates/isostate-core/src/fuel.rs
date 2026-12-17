@@ -1,34 +1,5 @@
-//! Heat at the works when some fuels are short (docs/rules/fuel.md).
-
-use serde::{Deserialize, Serialize};
-
-mod fallback;
-pub(crate) use fallback::{Market, substitute};
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct FuelParams {
-    /// Burn the mix of fuels delivered to each works.
-    pub ration: bool,
-    /// Seek another fuel for unfilled heat orders in the same market.
-    #[serde(skip_serializing_if = "is_false")]
-    pub fallback: bool,
-}
-
-fn is_false(x: &bool) -> bool {
-    !*x
-}
-
-impl crate::params::Rule for FuelParams {
-    const SWITCH: Option<&'static str> = Some("ration");
-}
-
-impl FuelParams {
-    /// Works burn the fuels they actually obtained. They place one order.
-    pub fn game() -> Self {
-        Self { ration: true, fallback: false }
-    }
-}
+//! Heat at the works when some fuels are short (docs/rules/fuel.md). Works
+//! burn the fuels they actually obtained. They place one order.
 
 /// Change shares of heat ordered to shares of heat delivered. A works asked
 /// for a share s of its heat from this fuel and can get fraction f of it.

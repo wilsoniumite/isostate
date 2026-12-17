@@ -1,11 +1,8 @@
-//! Machines that take a whole task (`tasks.whole`, docs/rules/tasks.md,
-//! "Whole tasks"; docs/designs/pit-machines.md, form A): born asleep.
-//!
-//! Off, nothing is read, so that the game's golden hashes (tests/golden_game.rs)
-//! hold. The table carries the collieries' `theta` alone, read from the page;
-//! every other place's is nothing. The form's arithmetic is held here on its
-//! own numbers, and one short run says that the switch moves nothing before a
-//! hauling machine is held. Every case is played under the game's rules.
+//! Machines that take a whole task (docs/rules/tasks.md, "Whole tasks";
+//! docs/designs/pit-machines.md, form A). The table carries the collieries'
+//! `theta` alone, read from the page; every other place's is nothing. The
+//! form's arithmetic is held here on its own numbers. Every case is played
+//! under the game's rules.
 #![allow(non_snake_case)]
 
 use isostate_core::tasks::{whole_freed, whole_share, HAUL, JUDGE, K, TEND};

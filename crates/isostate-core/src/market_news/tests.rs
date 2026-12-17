@@ -2,7 +2,6 @@ use super::*;
 use crate::{
     default_content, default_params,
     landcells::Landform,
-    params,
     prospect::Deposits,
     save::{self, Game, Save},
     world::World,
@@ -173,7 +172,6 @@ fn off_is_absent_and_round_trips() {
             .unwrap()
             .contains("\"market_news\"")
     );
-    assert!(!params::every_rule_off(&p).market_news.enabled);
     let mut st = State::default();
     exchange(&mut st);
     assert!(st.market_news.is_none());

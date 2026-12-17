@@ -537,63 +537,58 @@ macro_rules! state_parts {
                 acct: Default::default(),
                 // gauges (docs/rules/gauges.md): carried across as the books are
                 gauges: Default::default(),
-                // roads (a probe, docs/probes/dx-roads.md; empty while it is off):
-                // carried across as the books are
-                rd: Default::default(),
-                // longrun (docs/rules/longrun.md): carried across as the roads are
+                // the menders (docs/rules/crossings.md): carried across as the books are
+                menders: Default::default(),
+                // longrun (docs/rules/longrun.md): carried across as the menders are
                 longrun: Default::default(),
 
-                // the hand's ledger (docs/designs/sandbox.md): carried across as the roads are
+                // the hand's ledger (docs/designs/sandbox.md): carried across as the menders are
                 by_hand: Default::default(),
-                // owners (docs/rules/owners.md): carried across as the roads are
+                // owners (docs/rules/owners.md): carried across as the menders are
                 owners: Default::default(),
-                // tasks (docs/rules/tasks.md): carried across as the roads are
+                // tasks (docs/rules/tasks.md): carried across as the menders are
                 tasks: Default::default(),
-                // crossings (docs/rules/crossings.md): carried across as the roads are
+                // crossings (docs/rules/crossings.md): carried across as the menders are
                 xs: Default::default(),
-                // ports (docs/rules/ports.md): carried across as the roads are
+                // ports (docs/rules/ports.md): carried across as the menders are
                 ports: Default::default(),
-                // the land uses' numbers (land::Uses): made from the content, carried across as the roads are
+                // the land uses' numbers (land::Uses): made from the content, carried across as the menders are
                 uses: Default::default(),
-                // ground (docs/rules/ground.md): carried across as the roads are
+                // ground (docs/rules/ground.md): carried across as the menders are
                 ground: Default::default(),
-                // linked (docs/rules/measures.md): carried across as the roads are
+                // linked (docs/rules/measures.md): carried across as the menders are
                 linked: Default::default(),
-                // joint (docs/rules/joint.md): carried across as the roads are
+                // joint (docs/rules/joint.md): carried across as the menders are
                 joint: Default::default(),
-                // wants (docs/rules/wants.md): carried across as the joint rule's table is
-                wants: Default::default(),
-                // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the roads are
-                trade_routes: Default::default(),
                 market_news: Default::default(),
-                // city (docs/rules/city.md): carried across as the roads are
+                // city (docs/rules/city.md): carried across as the menders are
                 city: Default::default(),
-                // ages (docs/rules/ages.md): carried across as the roads are
+                // ages (docs/rules/ages.md): carried across as the menders are
                 ages: Default::default(),
-                // state (docs/rules/state.md): carried across as the roads are
+                // state (docs/rules/state.md): carried across as the menders are
                 purse: Default::default(),
-                // traffic (docs/rules/traffic.md): carried across as the roads are
+                // traffic (docs/rules/traffic.md): carried across as the menders are
                 tf: Default::default(),
-                // who works (docs/rules/who-works.md): carried across as the roads are
+                // who works (docs/rules/who-works.md): carried across as the menders are
                 who_works: Default::default(),
-                // haulage (docs/rules/haulage.md): carried across as the roads are
+                // haulage (docs/rules/haulage.md): carried across as the menders are
                 hl: Default::default(),
-                // highways (docs/rules/highways.md): carried across as the roads are
+                // highways (docs/rules/highways.md): carried across as the menders are
                 hw: Default::default(),
-                // frontier and immigration (docs/rules/frontier.md, immigration.md): carried across as the roads are
+                // frontier and immigration (docs/rules/frontier.md, immigration.md): carried across as the menders are
                 frontier: Default::default(),
                 immigration: Default::default(),
-                // care (docs/rules/care.md): carried across as the roads are
+                // care (docs/rules/care.md): carried across as the menders are
                 care: Default::default(),
-                // squares (docs/rules/squares.md): carried across as the roads are
+                // squares (docs/rules/squares.md): carried across as the menders are
                 sq: Default::default(),
-                // courses (docs/rules/courses.md): carried across as the roads are
+                // courses (docs/rules/courses.md): carried across as the menders are
                 wc: Default::default(),
-                // the far cost (docs/rules/far-cost.md): carried across as the roads are
+                // the far cost (docs/rules/far-cost.md): carried across as the menders are
                 far: Default::default(),
-                // by month (src/by_month.rs): carried across as the roads are
+                // by month (src/by_month.rs): carried across as the menders are
                 bm: Default::default(),
-                // the railway's course (docs/rules/rail-course.md): carried across as the roads are
+                // the railway's course (docs/rules/rail-course.md): carried across as the menders are
                 rc: Default::default(),
             }
         }
@@ -644,7 +639,7 @@ state_parts! {
     t_fmach: "knowledge", forestry_sector: "knowledge", method_Q: "knowledge", method_A: "knowledge",
     y_acc: "accumulators", price_acc: "accumulators", wage_acc: "accumulators", town_prod: "accumulators", town_prod_year: "accumulators",
     cumprod: "accumulators", trade_F: "accumulators", trade_F_year: "accumulators", food_min_acc: "accumulators", projects: "accumulators",
-    rail_links: "accumulators", rail_cooldown: "accumulators", spur_done: "accumulators", cell_flow_year: "accumulators", rail_opened: "accumulators",
+    cell_flow_year: "accumulators", rail_opened: "accumulators",
     m_rent: "accumulators", m_invest: "accumulators", m_merch_margin: "accumulators", m_trade_value: "accumulators",
     ex_cell: "extractive", ex_sector: "extractive", ex_town: "extractive", ex_lam: "extractive", ex_field: "extractive", ex_tau: "extractive",
     ex_Lprev: "extractive", ex_labor: "extractive", ex_out: "extractive",
@@ -661,13 +656,13 @@ state_parts! {
     price_anchor: "prices", watch_markets: "prices", month_requests: "prices", month_sold: "prices", watch_merchants: "prices", month_merchants: "prices", month_merchants_goods: "prices", plain_bisection: "prices",
     engel: "engel", machine_stock: "machines", machine_cap_lift: "machines",
     harvest_mult: "harvest", harvest_now: "harvest", harvest_town_now: "harvest", harvest_year: "harvest", harvest_town: "harvest",
-    harvest_past: "harvest", harvest_dearth_year: "harvest", harvest_rent_gap: "harvest", harvest_rent_gap_year: "harvest",
+    harvest_past: "harvest", harvest_dearth_year: "harvest",
     chron: "chronicle", works_added: "works", works_lease: "works", works_hands: "works", works_floor: "works", cell_floor: "cells", rw: "railways",
     cart_bill: "carting", carters: "carting", cart_months: "carting", cart_years: "carting",
     pp_growth: "people", pp_emigrants: "people", pp_foundings: "people", pp_gave: "people", pp_dcatch_was: "people",
-    pp_moved: "people", pp_took: "people", pp_found_next: "people", pp_found_name: "people",
+    pp_moved: "people", pp_found_next: "people", pp_found_name: "people",
     town_built: "towns_kept", town_room: "towns_kept", town_ground: "towns_kept", town_peak: "towns_kept", town_low_years: "towns_kept",
-    town_ground_rent: "towns_kept", town_hands_acc: "towns_kept",
+    town_ground_rent: "towns_kept",
     mine_sectors: "mines", mine_opened: "mines", mine_left: "mines", mine_idle: "mines", mine_head: "mines", mine_heap: "mines",
     mine_districts: "mines", mine_dug: "mines", mine_share: "mines", mine_promise: "mines", mine_rich: "mines", mine_surface: "mines",
     mine_hands: "mines", mine_out: "mines", mine_royalty: "mines", mine_acc: "mines", mine_months: "mines", mine_wages: "mines", mine_crew_each: "mines", mine_year: "mines",
@@ -714,7 +709,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.engel.meals = carry.engel.meals.clone();
     st.acct = carry.acct.clone();
     st.gauges = carry.gauges.clone();
-    st.rd = carry.rd.clone();
+    st.menders = carry.menders.clone();
     st.longrun = carry.longrun.clone();
 
     st.by_hand = carry.by_hand.clone();
@@ -726,7 +721,6 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();
     st.joint = carry.joint.clone();
-    st.wants = carry.wants.clone();
     st.market_news = carry.market_news.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();

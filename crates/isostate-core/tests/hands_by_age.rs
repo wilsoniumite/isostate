@@ -61,15 +61,3 @@ fn the_old_country_is_the_first_people_of_both_starts_counted() {
     }
 }
 
-#[test]
-fn with_the_games_people_off_a_town_works_as_an_old_country() {
-    // no ages are kept, and a town's hands are an old country's share of its people
-    let mut P = params("settled", 1751);
-    P.people.enabled = false;
-    let (st, _) = sim::init_state(&P, &test_content());
-    assert!(st.ages.is_empty() && st.who_works.share.is_empty());
-    let old = who_works::old_country(&P);
-    for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
-        assert_eq!(who_works::hands(&st, &P, t).to_bits(), (old * st.pop[t]).to_bits());
-    }
-}

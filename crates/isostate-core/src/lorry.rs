@@ -1,19 +1,18 @@
 //! The lorry's roads (`docs/rules/lorry.md`).
 //!
-//! The lorry itself is a machine for the carters' tasks (`tasks.lorry`, a
+//! The lorry itself is a machine for the carters' tasks (a
 //! `[[use]]` of `data/tasks.toml` on the carting, made of motor vehicles and run
 //! on oil): each town's carting holds a share of its hauling with lorries, an
 //! hour of its work then takes fewer hands and costs less, and the cost graph's
 //! land squares are cheaper by what an hour of the carting's work has come to
 //! cost over the wage (`tasks::TasksState::cart_kappa`), so a load costs less
 //! where lorries run. This module holds the two rules of the ways that go with
-//! it, each behind a switch of its own:
+//! it:
 //!
-//! - **A lorry wants a made road** (`lorry.roads`): the lorry's saving is had
+//! - **A lorry wants a made road**: the lorry's saving is had
 //!   in full on a made road or a turnpike, a quarter of it on a track, and none
-//!   on open ground, so that a made road matters again. With it off the saving
-//!   is had on every land square alike.
-//! - **Nothing unmade by quiet** (`lorry.keep`): from 1901 (`lorry.keep_from`)
+//!   on open ground, so that a made road matters again.
+//! - **Nothing unmade by quiet**: from 1901 (`lorry.keep_from`)
 //!   a made road or a turnpike no longer falls back for want of traffic. Only a
 //!   track fades.
 //!
@@ -28,19 +27,17 @@
 //! And one rule of the lorries' accounts, kept in `tasks.rs` beside the
 //! carting's orders:
 //!
-//! - **The hauliers' till** (`lorry.till`): each town's carting keeps a till of
+//! - **The hauliers' till**: each town's carting keeps a till of
 //!   its own, paid the lorries' part of what the town is paid for carting, in
 //!   the month and the town it is paid; the lorries' oil and plant are paid out
 //!   of it, and their order is cut to what it holds (with what the town's
 //!   households can put in from their savings), so that no town's households
 //!   pay for lorries with money they do not have. What the till holds beyond
-//!   what its lorries still lack is paid to the households. Off, the households
-//!   pay the lorries' bill out of their purse after the month's spending, with
-//!   no bound, as the lorry first landed (docs/rules/lorry.md, "The lorry's
-//!   bill").
+//!   what its lorries still lack is paid to the households (docs/rules/lorry.md,
+//!   "The lorry's bill").
 //!
-//! Off, nothing here acts: the cost graph is built with the port's multipliers
-//! and every road falls back as it always has.
+//! The three were switches until 17 December 2026 (`lorry.roads`, `lorry.keep`,
+//! `lorry.till`), on in every game.
 
 use serde::{Deserialize, Serialize};
 
@@ -52,14 +49,6 @@ use crate::transport::ROAD_MULT;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LorryParams {
-    /// The lorry's saving is had by the road under it: in full on a made road
-    /// or turnpike, `SURFACE` of it elsewhere.
-    pub roads: bool,
-    /// From `keep_from` a made road or a turnpike no longer falls back for want
-    /// of traffic.
-    pub keep: bool,
-    /// The lorries are paid for out of the hauliers' till, never beyond it.
-    pub till: bool,
     /// The first year in which a made road is kept whatever its traffic.
     pub keep_from: i64,
     /// Made roads kept, and the trunk roads, begin with the motor vehicle's
@@ -71,21 +60,21 @@ pub struct LorryParams {
 impl crate::params::Rule for LorryParams {}
 
 impl Default for LorryParams {
-    /// Off: what the port runs with.
+    /// The game's.
     fn default() -> LorryParams {
-        LorryParams { roads: false, keep: false, till: false, keep_from: KEEP_FROM, from_motor: false }
+        LorryParams { keep_from: KEEP_FROM, from_motor: false }
     }
 }
 
 impl LorryParams {
     /// The game's.
     pub fn game() -> LorryParams {
-        LorryParams { roads: true, keep: true, till: true, ..LorryParams::default() }
+        LorryParams::default()
     }
 }
 
 /// The share of the lorry's saving had on each level of road (none, track,
-/// made road, turnpike) under `lorry.roads`: a lorry on open ground is no
+/// made road, turnpike): a lorry on open ground is no
 /// better than a cart, on a track it sinks to its axles in a wet month, and on
 /// a made surface it runs as it was built to.
 pub const SURFACE: [f64; 4] = [0.0, 0.25, 1.0, 1.0];
@@ -103,13 +92,12 @@ pub const MOTOR: &str = "motor_vehicle";
 /// share of the lorry's saving had there. The saving is `1 - kappa`, kappa the
 /// cost of an hour of the carting's work over the wage in the year just closed;
 /// before the lorry carts anything kappa is unset and this is `ROAD_MULT`.
-pub fn road_mult(st: &State, P: &Params) -> [f64; 4] {
+pub fn road_mult(st: &State, _P: &Params) -> [f64; 4] {
     let k = st.tasks.cart_kappa;
-    if !(P.tasks.lorry && k > 0.0 && k < 1.0) {
+    if !(k > 0.0 && k < 1.0) {
         return ROAD_MULT;
     }
-    let g = if P.lorry.roads { SURFACE } else { [1.0; 4] };
-    std::array::from_fn(|l| ROAD_MULT[l] * (1.0 - g[l] * (1.0 - k)))
+    std::array::from_fn(|l| ROAD_MULT[l] * (1.0 - SURFACE[l] * (1.0 - k)))
 }
 
 /// Whether the island has found the motor vehicle by `year` (or has it from
@@ -121,21 +109,14 @@ pub fn motor_found(st: &State, C: &Content, year: i64) -> bool {
 }
 
 /// Whether made roads and turnpikes are kept this year whatever their traffic
-/// (`sim::update_roads`), under `lorry.keep`: from `keep_from`, or under
-/// `from_motor` from the motor vehicle's find; or under history's book
-/// (`state.book = "history"`) from the year of the start's roads line, the
-/// act that put main roads on the rates, whether or not the purse is on, and
-/// never where the book has no such line (`keep_from` and `from_motor` are
-/// then not read).
+/// (`sim::update_roads`): from `keep_from`, or under `from_motor` from the
+/// motor vehicle's find.
 pub fn keeping(st: &State, C: &Content, P: &Params, year: i64) -> bool {
-    P.lorry.keep
-        && if P.state.book == crate::purse::Book::History {
-            crate::purse::history::roads_from(P).is_some_and(|y| year >= y)
-        } else if P.lorry.from_motor {
-            motor_found(st, C, year)
-        } else {
-            year >= P.lorry.keep_from
-        }
+    if P.lorry.from_motor {
+        motor_found(st, C, year)
+    } else {
+        year >= P.lorry.keep_from
+    }
 }
 
 /// Whether a road of level `level` is kept, in a year `keeping` says roads are:
@@ -144,22 +125,16 @@ pub fn kept(keeping: bool, level: u8) -> bool {
     keeping && level >= 2
 }
 
-/// The lorry's series, after the reckoning of pay's and before the ages', only while the lorry may be found (a
-/// run with it off keeps the list it kept): `lorry_share`, the share of the
+/// The lorry's series, after the reckoning of pay's and before the ages': `lorry_share`, the share of the
 /// carting's hauling the lorries in place did in the month, each town by its
 /// carting's work (nought before the find), which the viewer's Traffic view
 /// reads to tell road freight by lorry from road freight by cart.
-pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
-    if P.tasks.enabled && P.tasks.lorry && P.carting.enabled {
-        reg.add("lorry_share", "Hauling done by lorry, of the carting's", "transport", "share", n_months);
-    }
+pub fn add_series(reg: &mut crate::observer::Series, _P: &Params, n_months: usize) {
+    reg.add("lorry_share", "Hauling done by lorry, of the carting's", "transport", "share", n_months);
 }
 
 /// The month's figure (`observer::record_month`).
-pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: usize) {
-    if !(P.tasks.enabled && P.tasks.lorry && P.carting.enabled) {
-        return;
-    }
+pub fn record_month(st: &State, _P: &Params, s: &mut crate::observer::Series, t: usize) {
     let tk = &st.tasks;
     let (mut a, mut b) = (0.0, 0.0);
     for i in 0..tk.cart_work.len().min(tk.cart_held.len()).min(st.town_active.len()) {

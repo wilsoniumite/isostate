@@ -630,7 +630,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         workings: crate::mines::workings(st),
         canals: if P.canals.enabled { crate::canals::links_out(st) } else { Vec::new() },
         crossings: if crate::crossings::active(st, P) { crate::crossings::links_out(st) } else { Vec::new() },
-        ports: if crate::ports::active(P) { crate::ports::ports_out(st) } else { Vec::new() },
+        ports: crate::ports::ports_out(st),
         accounts: crate::accounts::island_year(st).filter(|y| y.year == year),
         year_series: crate::accounts::year_series(st, year).into_iter().chain(crate::gauges::year_series(st, year)).chain(crate::pay::year_series(st, C, year)).chain(crate::ages::year_series(st, C, year)).collect(),
         gauges: crate::gauges::gauge_year(st).filter(|y| y.year == year),

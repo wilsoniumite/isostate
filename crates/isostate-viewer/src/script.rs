@@ -660,8 +660,8 @@ fn print_state(world: &mut World, note: &str) {
             for line in crate::work_charts::said(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }
-            // and the reckoning of pay by class, at the dials the rules last told
-            let dials = crate::work_charts::Dials::of(world.get_resource::<crate::rulebook::Known>());
+            // and the reckoning of pay by class, at the game's dials
+            let dials = crate::work_charts::Dials::default();
             for line in crate::work_charts::said_pay(&world.resource::<Data>().r, k, dials) {
                 println!("script:   {line}");
             }

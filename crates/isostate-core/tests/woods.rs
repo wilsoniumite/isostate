@@ -11,48 +11,12 @@ use isostate_core::woods::{self, WoodsParams, MANAGED};
 use isostate_core::*;
 
 #[test]
-fn wood_orders_let_an_empty_market_with_new_buyers_start_cutting() {
-    let mut p = params::test_island();
-    p.woods.orders = true;
-    let mut s = sim::start(&p, test_content());
-    let k = s.st.forestry_sector;
-    let g = s.content.sector_good[k];
-    // No sales, orders, stock, exports, or woodcutters already on the books.
-    for t in 0..s.st.T_max {
-        s.st.outflow[(t, g)] = 0.0;
-        s.st.inv[(t, g)] = 0.0;
-        s.st.requests[(t, g)] = 0.0;
-    }
-    for (u, &sector) in s.st.ex_sector.iter().enumerate() {
-        if sector == k {
-            s.st.ex_Lprev[u] = 0.0;
-        }
-    }
-    let cut = |st: &state::State| st.ex_sector.iter().zip(&st.ex_out).filter(|(sector, _)| **sector == k).map(|(_, &output)| output).sum::<f64>();
-    sim::run_month(&mut s, 0).unwrap();
-    assert_eq!(cut(&s.st), 0.0);
-    assert!((0..s.st.T_max).any(|t| s.st.requests[(t, g)] > 0.0));
-    sim::run_month(&mut s, 1).unwrap();
-    assert!(cut(&s.st) > 0.0);
-}
-
-#[test]
-fn wood_orders_are_opt_in_and_round_trip() {
-    let mut p = test_params();
-    assert!(!p.woods.orders);
-    assert!(serde_json::to_value(&p).unwrap()["woods"].get("orders").is_none());
-    p.woods.orders = true;
-    let back: Params = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
-    assert!(back.woods.orders);
-}
-
-#[test]
 fn the_rule_is_on_in_the_game_and_unwritten_when_off() {
     // (until 3 December 2026 the port's rules had it off)
     let off = WoodsParams::default();
-    assert!(!off.enabled && !off.record && off.regrow == 3.0);
+    assert!(!off.enabled && off.regrow == 3.0);
     let on = test_params().woods;
-    assert!(on.enabled && on.record && on.regrow == 3.0);
+    assert!(on.enabled && on.regrow == 3.0);
     // off, params.json does not name it
     let mut plain = test_params();
     plain.woods = off.clone();

@@ -25,8 +25,7 @@
 //! - **Pensions.** A share of the town's wage to each person over the pension's
 //!   age, paid into the household purse of the town they live in.
 //! - **The book** (`StateParams::book`): the acts the island meets by itself,
-//!   none before 1900; or under `history`, history's acts as lines of data,
-//!   each in the year it came in force (`history`, `data/book.toml`). Three chips (`school_years`, `pension_age`,
+//!   none before 1900. Three chips (`school_years`, `pension_age`,
 //!   `pension_share`) override it from the year they are set.
 //!
 //! Not built, and where each will hang: the tax on spending (as households,
@@ -59,12 +58,6 @@ pub enum Book {
     None,
     /// The design's default book for schools and pensions: nothing before 1900.
     Default,
-    /// History's book (docs/rules/state.md, "History's book"): each act a line
-    /// of data with the year it came in force and its source, England's for
-    /// the settled island and New Zealand's for the colony (`history`). No
-    /// fact of the island is read to meet an act; made roads are kept from
-    /// the roads line's year, and trunk roads have no year of their own.
-    History,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -90,9 +83,6 @@ pub struct StateParams {
     pub pension_age: f64,
     /// The pension as a share of the wage, by hand; below nothing, the book's.
     pub pension_share: f64,
-    /// The university (docs/rules/state.md, "The university"): a programme of
-    /// the treasury with a place, founded in the island's seat.
-    pub university: bool,
     /// The share of each cohort the university takes, by hand; below nothing,
     /// the book's (history's, `university::book::SHARE`).
     pub university_share: f64,
@@ -103,21 +93,14 @@ pub struct StateParams {
     /// Rooms a student: units of building work standing.
     pub university_rooms: f64,
     /// The default book meets no act before this year (`book::FROM`, 1900).
-    /// Not read under history's book.
     pub book_from: i64,
-    /// A book in the form of `data/book.toml`, read in place of the one built
-    /// in under history's book, so that a world may lay its own acts
-    /// (docs/worlds/for-the-core.md). Empty is the one built in; it is not
-    /// written into a run's params.json while it is empty.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub book_file: String,
 }
 
 /// The state's purse: its treasury and its book are kept from the start, so
-/// its switch is fixed when the island is made, and so are the book and the
-/// file it may be read from, chosen as the run begins; its chips may be set.
+/// its switch is fixed when the island is made, and so is the book, chosen as
+/// the run begins; its chips may be set.
 impl crate::params::Rule for StateParams {
-    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["enabled", "book", "book_file"]);
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["enabled", "book"]);
 }
 
 impl Default for StateParams {
@@ -133,13 +116,11 @@ impl Default for StateParams {
             school_years: -1.0,
             pension_age: -1.0,
             pension_share: -1.0,
-            university: false,
             university_share: -1.0,
             university_years: 3.0,
             university_hands: 0.15,
             university_rooms: 60.0,
             book_from: book::FROM,
-            book_file: String::new(),
         }
     }
 }
@@ -147,7 +128,7 @@ impl Default for StateParams {
 impl StateParams {
     /// The game's purse, on the default book.
     pub fn game() -> StateParams {
-        StateParams { enabled: true, university: true, ..StateParams::default() }
+        StateParams { enabled: true, ..StateParams::default() }
     }
 }
 
@@ -169,167 +150,6 @@ pub mod book {
     pub const PENSION_RICH: f64 = 12.0;
     /// The later pension's age and share of the wage.
     pub const PENSION_LATER: (f64, f64) = (65.0, 0.25);
-}
-
-/// History's book (docs/rules/state.md, "History's book"): the acts of a
-/// country as lines of data, one table for each start, read only under
-/// `state.book = "history"`. Built into the program from `data/book.toml`;
-/// a world may lay its own file in its place (`state.book_file`).
-pub mod history {
-    use std::collections::HashMap;
-    use std::sync::{Mutex, OnceLock};
-
-    use serde::Deserialize;
-
-    use crate::params::Params;
-
-    /// The book built in.
-    pub const BOOK_TOML: &str = include_str!("../../../data/book.toml");
-
-    /// What a line sets.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-    #[serde(rename_all = "lowercase")]
-    pub enum Kind {
-        /// The treasury pays for every child's schooling from five to a leaving age.
-        Schools,
-        /// Everyone of an age or more is paid a share of their town's wage.
-        Pension,
-        /// Made roads are kept out of the rates whatever their traffic.
-        Roads,
-        /// A university is founded: the first in the seat, the next in the largest other town.
-        University,
-    }
-
-    /// One act, as the table gives it.
-    #[derive(Clone, Debug, PartialEq, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Line {
-        pub kind: Kind,
-        /// The year it came in force: met at the close of the year before.
-        pub year: i64,
-        /// Schools: the age a child may leave.
-        #[serde(default)]
-        pub leaving_age: Option<f64>,
-        /// Pension: the age it is paid from.
-        #[serde(default)]
-        pub age: Option<f64>,
-        /// Pension: its share of the town's wage; left out, the share in force stays.
-        #[serde(default)]
-        pub share: Option<f64>,
-        /// Law already, in force after 2025.
-        #[serde(default)]
-        pub coming: bool,
-        /// The act as it was called, and its country, for the news.
-        pub act: String,
-        pub country: String,
-        /// Where its year and values were read.
-        pub source: String,
-    }
-
-    impl Line {
-        /// The years of school a schools line gives: its leaving age less five.
-        pub fn years(&self) -> f64 {
-            (self.leaving_age.unwrap_or(super::SCHOOL_FROM) - super::SCHOOL_FROM).max(0.0)
-        }
-    }
-
-    /// The two starts' tables.
-    #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Table {
-        #[serde(default)]
-        pub settled: Vec<Line>,
-        #[serde(default)]
-        pub landfall: Vec<Line>,
-    }
-
-    impl Table {
-        /// The lines of a start, in the order of their years.
-        pub fn lines(&self, landfall: bool) -> &[Line] {
-            if landfall { &self.landfall } else { &self.settled }
-        }
-    }
-
-    /// A table from its text, each line checked: a schools line has its
-    /// leaving age, a pension line its age (and a share between nothing and
-    /// one), and every line a source. Each start's lines are put in the order
-    /// of their years, those of one year in the file's order.
-    pub fn table_from(text: &str) -> Result<Table, String> {
-        let mut t: Table = toml::from_str(text).map_err(|e| format!("book: {e}"))?;
-        for (start, lines) in [("settled", &mut t.settled), ("landfall", &mut t.landfall)] {
-            for l in lines.iter() {
-                let what = format!("book, [{start}] {} of {}", l.act, l.year);
-                if l.source.trim().is_empty() {
-                    return Err(format!("{what}: a line that is played names its source"));
-                }
-                match l.kind {
-                    Kind::Schools if !l.leaving_age.is_some_and(|a| a >= super::SCHOOL_FROM) => return Err(format!("{what}: a schools line gives its leaving age, five or more")),
-                    Kind::Pension if !l.age.is_some_and(|a| a > 0.0) => return Err(format!("{what}: a pension line gives its age")),
-                    Kind::Pension if l.share.is_some_and(|s| !(0.0..=1.0).contains(&s)) => return Err(format!("{what}: a pension's share is between nothing and one")),
-                    _ => {}
-                }
-            }
-            lines.sort_by_key(|l| l.year);
-        }
-        Ok(t)
-    }
-
-    /// The table built in.
-    pub fn built_in() -> &'static Table {
-        static T: OnceLock<Table> = OnceLock::new();
-        T.get_or_init(|| table_from(BOOK_TOML).expect("embedded data/book.toml is valid"))
-    }
-
-    /// The table a run under `P` reads: the file `state.book_file` names, read
-    /// once a program and kept, or the one built in.
-    pub fn table_for(P: &Params) -> Result<Table, String> {
-        let path = &P.state.book_file;
-        if path.is_empty() {
-            return Ok(built_in().clone());
-        }
-        static FILES: OnceLock<Mutex<HashMap<String, Table>>> = OnceLock::new();
-        let files = FILES.get_or_init(|| Mutex::new(HashMap::new()));
-        if let Some(t) = files.lock().unwrap().get(path) {
-            return Ok(t.clone());
-        }
-        let text = std::fs::read_to_string(path).map_err(|e| format!("book: {path}: {e}"))?;
-        let t = table_from(&text).map_err(|e| format!("{e} (in {path})"))?;
-        files.lock().unwrap().insert(path.clone(), t.clone());
-        Ok(t)
-    }
-
-    /// The lines of the run's start under `P`, or none where the book is not
-    /// history's. A file that cannot be read is refused as the run begins
-    /// (`check`), so here it gives no lines.
-    pub fn lines(P: &Params) -> Vec<Line> {
-        if P.state.book != super::Book::History {
-            return Vec::new();
-        }
-        table_for(P).map(|t| t.lines(P.start.landfall).to_vec()).unwrap_or_default()
-    }
-
-    /// The book's file, read as the run begins (`sim`), so that one that is not
-    /// there or does not read is refused before the first month, by its name.
-    pub fn check(P: &Params) -> Result<(), String> {
-        if P.state.book == super::Book::History {
-            table_for(P)?;
-        }
-        Ok(())
-    }
-
-    /// The year made roads are kept from under history's book: the start's
-    /// first roads line. Read whether or not the purse is on. None where it
-    /// has none, and then made roads are never kept by the book.
-    pub fn roads_from(P: &Params) -> Option<i64> {
-        lines(P).iter().find(|l| l.kind == Kind::Roads).map(|l| l.year)
-    }
-
-    /// Whether a line comes in force at the close of `year`, in a run whose
-    /// first year is `first`: the year before its own, or the first close for
-    /// a line dated at or before the year after the first.
-    pub fn due(l: &Line, year: i64, first: i64) -> bool {
-        if l.year <= first + 1 { year == first } else { year == l.year - 1 }
-    }
 }
 
 /// Children start school at five.
@@ -680,10 +500,8 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     reg.add("state_months_held", "The treasury, in months of its spending", "state", "months", n_months);
     reg.add("state_teachers", "Teachers", "state", "hands", n_months);
     reg.add("state_pensioners", "Pensioners", "state", "people", n_months);
-    if P.state.university {
-        reg.add("state_university_share", "The university over income", "state", "share", n_months);
-        reg.add("state_students", "Students at the university", "state", "people", n_months);
-    }
+    reg.add("state_university_share", "The university over income", "state", "share", n_months);
+    reg.add("state_students", "Students at the university", "state", "people", n_months);
 }
 
 /// The month's figures (`observer::record_month`), with `gdp` the month's output.
@@ -702,10 +520,8 @@ pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize, gdp: f64) 
     s.set("state_months_held", t, if spend > 0.0 { p.treasury / spend } else { 0.0 });
     s.set("state_teachers", t, m.teachers);
     s.set("state_pensioners", t, m.pensioners);
-    if P.state.university {
-        s.set("state_university_share", t, share(m.university + p.uni.month_rooms));
-        s.set("state_students", t, p.uni.students.iter().sum());
-    }
+    s.set("state_university_share", t, share(m.university + p.uni.month_rooms));
+    s.set("state_students", t, p.uni.students.iter().sum());
 }
 
 /// The island's people's share in towns, its share over 64 and its baskets a
@@ -833,40 +649,6 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     };
 
     // ---- the book: the acts met this year
-    if sp.book == Book::History {
-        // history's: each line in force in its year, met at the close of the
-        // year before; nothing of the island's is read
-        let lines = history::lines(P);
-        let p = &mut st.purse;
-        for l in lines.iter().filter(|l| history::due(l, year, C.start_year)) {
-            let said = match l.kind {
-                history::Kind::Schools => {
-                    let y = l.years();
-                    p.acts.push(Act { year: l.year, what: "schools".into(), at: y, share: 0.0 });
-                    Some(format!("The treasury pays for {y} years of school for every child, from five to {}.", y + SCHOOL_FROM))
-                }
-                history::Kind::Pension => {
-                    let was = p.acts.iter().rev().find(|a| a.what == "pension").map_or(0.0, |a| a.share);
-                    let (age, share) = (l.age.unwrap_or(0.0), l.share.unwrap_or(was));
-                    p.acts.push(Act { year: l.year, what: "pension".into(), at: age, share });
-                    Some(format!("Everyone of {age} or more is paid {:.0} in a hundred of their town's wage.", 100.0 * share))
-                }
-                history::Kind::Roads => {
-                    p.acts.push(Act { year: l.year, what: "roads".into(), at: 0.0, share: 0.0 });
-                    Some("Made roads are kept out of the rates, whatever their traffic.".to_string())
-                }
-                // (its news is the founding's, `university::close_year`)
-                history::Kind::University => {
-                    p.acts.push(Act { year: l.year, what: "university".into(), at: 0.0, share: 0.0 });
-                    None
-                }
-            };
-            if let Some(text) = said {
-                let coming = if l.coming { ", in force after 2025" } else { "" };
-                p.news.push((0.7, format!("{} ({}, {}{coming})", l.act, l.country, l.year), text));
-            }
-        }
-    }
     // the default's: on the island's facts, from `book_from`
     let now = (sp.book == Book::Default && year >= sp.book_from).then(|| island_now(st));
     let p = &mut st.purse;
@@ -911,34 +693,18 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         }
     }
     // the laws: the book's, or a chip's from the year it is set
-    let (book_years, (book_age, book_share)) = if sp.book == Book::History {
-        // history's: the last act of each kind in force
-        let last = |what: &str| p.acts.iter().rev().find(|a| a.what == what);
-        (last("schools").map_or(0.0, |a| a.at), last("pension").map_or((0.0, 0.0), |a| (a.at, a.share)))
-    } else {
-        let book_years = if p.schools_step > 0 { book::SCHOOL_STEPS[p.schools_step - 1] } else { 0.0 };
-        let pension = match p.pension_step {
-            0 => (0.0, 0.0),
-            1 => book::PENSION_FIRST,
-            _ => book::PENSION_LATER,
-        };
-        (book_years, pension)
+    let book_years = if p.schools_step > 0 { book::SCHOOL_STEPS[p.schools_step - 1] } else { 0.0 };
+    let (book_age, book_share) = match p.pension_step {
+        0 => (0.0, 0.0),
+        1 => book::PENSION_FIRST,
+        _ => book::PENSION_LATER,
     };
     p.school_law = if sp.school_years >= 0.0 { sp.school_years } else { book_years };
     p.pension_age = if sp.pension_age >= 0.0 { sp.pension_age } else { book_age };
     p.pension_share = if sp.pension_share >= 0.0 { sp.pension_share } else { book_share };
     if p.pension_age <= 0.0 && p.pension_share > 0.0 {
-        // a share by hand with no age from the book: the book's first age (under
-        // history's, the table's first pension, and with none no one is paid)
-        p.pension_age = if sp.book == Book::History {
-            let first = history::lines(P).iter().find(|l| l.kind == history::Kind::Pension).and_then(|l| l.age);
-            if first.is_none() {
-                p.pension_share = 0.0;
-            }
-            first.unwrap_or(0.0)
-        } else {
-            book::PENSION_FIRST.0
-        };
+        // a share by hand with no age from the book: the book's first age
+        p.pension_age = book::PENSION_FIRST.0;
     }
     // the programme grows toward its law by what a trade may add in a year
     let step = sp.year_room * p.school_law;
@@ -962,7 +728,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // the year put away, its foundings, the year's students moved, next year's staff
     crate::university::choose_seat(st, year);
     // highways (docs/rules/highways.md): what the works in hand will want next year
-    let works_next = crate::highways::spend_next(st, P);
+    let works_next = crate::highways::spend_next(st);
     let mut uni_news = Vec::new();
     let uc = crate::university::close_year(st, C, P, year, &mut uni_news);
     let p = &mut st.purse;

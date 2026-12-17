@@ -15,8 +15,6 @@
 //! name each is, a rule's own switch or a name fixed when the island is made,
 //! is what the rule says of itself beside its struct (`params::Rule`). A number inside a
 //! rule left out the same way is filled from its field ([`skipped_inside`]).
-//! One name is left out of the walk on purpose: the port's `money_growth` while
-//! the run issues money at `money.growth` instead ([`unread`]).
 //!
 //! What an offer would do is asked of one function, `edits::rule_refused`,
 //! which is what an edit by hand (`Edit::Rule`) is refused by too: the tab and
@@ -60,8 +58,6 @@ pub const GROUPS: &[(&str, Rows)] = &[
         ("state.university_share", "Share of students going to university"),
     ]),
     ("Work and pensions", &[
-        ("pay.bend", "Effect of wages on hiring"),
-        ("pay.follow_years", "Time to retrain for new work"),
         ("state.pension_age", "Retirement age"),
         ("state.pension_share", "Pension as a share of the local wage"),
     ]),
@@ -89,22 +85,16 @@ pub fn display_value(name: &str, value: &Value) -> String {
     match name {
         "money.growth" | "hurdle" | "canals.hurdle" | "rail_hurdle" | "state.pension_share"
         | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" => format!("{}%", rounded(100.0 * x)),
-        "pay.follow_years" | "state.school_years" => format!("{} years", rounded(x)),
+        "state.school_years" => format!("{} years", rounded(x)),
         _ => rounded(x).to_string(),
     }
 }
 
 /// Numbers offered at figures of their own rather than as shares of the game's:
-/// the reckoning of pay's two dials (docs/rules/pay.md), at the figures the
-/// argument over them is had at. How far demand bends: 0.3 is the island's
-/// machines at their margin, 2 what demand does where hands also take other
-/// tasks inside a job. Years for hands to follow the work: from a few to a
-/// working life's half. And the state's four chips (docs/rules/state.md):
-/// "The book" (below nothing) leaves the law to the book of acts; any other
-/// figure overrides it from the year it is set.
-pub const FIGURES: [(&str, &[(&str, f64)]); 6] = [
-    ("pay.bend", &[("0.1", 0.1), ("0.3", 0.3), ("1", 1.0), ("2", 2.0)]),
-    ("pay.follow_years", &[("5 years", 5.0), ("10 years", 10.0), ("20 years", 20.0), ("30 years", 30.0)]),
+/// the state's four chips (docs/rules/state.md). "The book" (below nothing)
+/// leaves the law to the book of acts; any other figure overrides it from the
+/// year it is set.
+pub const FIGURES: [(&str, &[(&str, f64)]); 4] = [
     ("state.school_years", &[("The book", -1.0), ("None", 0.0), ("6 years", 6.0), ("9 years", 9.0), ("11 years", 11.0), ("13 years", 13.0)]),
     ("state.pension_age", &[("The book", -1.0), ("60", 60.0), ("65", 65.0), ("70", 70.0)]),
     ("state.pension_share", &[("The book", -1.0), ("None", 0.0), ("A fifth", 0.2), ("A quarter", 0.25), ("Two fifths", 0.4)]),
@@ -151,7 +141,7 @@ pub enum Kind {
     /// a rule's own switch (`params::Rule::SWITCH`), throwable in a running
     /// island unless it is fixed when the island is made
     Switch { throwable: bool },
-    /// another switch: a rule's lesser one (`works.keep_order`)
+    /// another switch: a rule's lesser one (`tasks.rungs`)
     Flag,
     /// a number
     Number,
@@ -217,30 +207,12 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
 }
 
 /// The numbers inside a rule that its own serialiser leaves out while they
-/// stand at their default, read from the fields themselves: the tasks stage's
-/// lesser switch for the land, and its ceiling on yield and its freeze year,
-/// which are nothing (`null`, "none" on the tab) unless a sweep sets them; and
-/// the machines that tend (`tasks.tending`, docs/rules/tending.md), which stand
-/// off under the game's rules and are turned on here by hand, and the lorry
-/// (`tasks.lorry`, docs/rules/lorry.md), which is left out of the params' file
-/// while it is off; and last the later machines that tend reaching the land
-/// and the carts (`tasks.tending_wide`, docs/rules/tending.md, "Where the hands
-/// go"), off with them; and a works' machines running on its own making
-/// (`tasks.own_run`, docs/rules/tending.md, "The slumps"), on under the game's
-/// rules and left out of the port's file.
+/// stand at their default, read from the fields themselves.
 fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
     match rule {
-        "engel" => vec![("preview_meals", json!(P.engel.preview_meals))],
-        "mines" => vec![("tenure", json!(P.mines.tenure)), ("royalty_activity", json!(P.mines.royalty_activity))],
-        "trade" => vec![("local_first", json!(P.trade.local_first))],
-        "woods" => vec![("orders", json!(P.woods.orders))],
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
-            ("order_queue", json!(P.works.order_queue)), ("build_extension", json!(P.works.build_extension)),
         ],
-        "hands" => vec![("feasible_bids", json!(P.hands.feasible_bids))],
-        "machines" => vec![("donor_stock", json!(P.machines.donor_stock))],
-        "tasks" => vec![("land", json!(P.tasks.land)), ("yield_cap", json!(P.tasks.yield_cap)), ("freeze_from", json!(P.tasks.freeze_from)), ("tending", json!(P.tasks.tending)), ("lorry", json!(P.tasks.lorry)), ("tending_wide", json!(P.tasks.tending_wide)), ("own_run", json!(P.tasks.own_run))],
         _ => Vec::new(),
     }
 }
@@ -260,15 +232,6 @@ fn whole(P: &Params) -> Map<String, Value> {
         out.insert(name, v);
     }
     out
-}
-
-/// A name the run does not read, and that the walk leaves out so that the tab
-/// offers nothing that does nothing: the port's rate of new money,
-/// `money_growth`, while `money.true_total` is on and `money.growth` is the rate
-/// the money is issued at (`money::rate`). With the rule off it is listed again,
-/// and `money.growth` stays listed as an off rule's number, as every rule's are.
-fn unread(run: &Params, name: &str) -> bool {
-    name == "money_growth" && run.money.true_total
 }
 
 /// Each dotted name and its value, in order: a rule's struct is opened to its
@@ -312,7 +275,7 @@ fn offers_of(run: &Params, name: &str, kind: Kind, game: &Value) -> Vec<Offer> {
         Kind::Switch { .. } | Kind::Flag => vec![offer("On", json!(true)), offer("Off", json!(false))],
         Kind::Choice => vec![offer("Landlords", json!("landlords")), offer("Commons", json!("commons"))],
         Kind::Number if FIGURES.iter().any(|f| f.0 == name) => {
-            // figures of their own (the reckoning of pay's dials)
+            // figures of their own (the state's chips)
             let table = FIGURES.iter().find(|f| f.0 == name).map_or(&[][..], |f| f.1);
             table.iter().map(|&(word, x)| offer(word, json!(x))).collect()
         }
@@ -357,7 +320,6 @@ pub fn rulebook(run: &Params) -> Vec<Entry> {
     let game: HashMap<String, Value> = flat(&default_params()).into_iter().collect();
     flat(run)
         .into_iter()
-        .filter(|(name, _)| !unread(run, name))
         .map(|(name, value)| {
             let game = game.get(&name).cloned().unwrap_or(Value::Null);
             let rule = match name.split_once('.') {
@@ -384,7 +346,7 @@ pub fn player_rules(run: &Params) -> Vec<Entry> {
     let mut out = Vec::new();
     for &(group, rows) in GROUPS {
         for &(name, _) in rows {
-            if edits::fixed_by_game(name) || unread(run, name) {
+            if edits::fixed_by_game(name) {
                 continue;
             }
             let (Some(value), Some(default)) = (current.remove(name), game.remove(name)) else { continue };

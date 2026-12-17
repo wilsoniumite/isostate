@@ -44,7 +44,7 @@ fn whole_plant_a_family_can_sell_an_unfinished_works_with_its_bill() {
     let (st, C, P) = (&mut s.st, &mut s.content, &mut s.params);
     // Give this family a single new plant with a four-month stone bill.
     P.works.whole_plant = true;
-    P.pace.enabled = false;
+    P.pace.months = 4.0; // a quarter each month
     let stone = C.gi("stone");
     C.m_cap.row_mut(m).fill(0.0);
     C.m_cap[(m, stone)] = 1.0;
@@ -99,7 +99,6 @@ fn a_growing_branch_cannot_profit_by_discounting_the_wool() {
     // the site cannot turn a loss on the wool alone into a profit.
     P.family_max_share = f64::INFINITY;
     P.family_max_price_ratio = f64::INFINITY;
-    P.works.enabled = false;
     st.know[(t, content::method_index(C, "textile_mill"))] = 0.0;
     st.pbar = st.price.clone();
     let (wool, cloth) = (C.gi("wool"), C.gi("cloth"));
@@ -107,14 +106,20 @@ fn a_growing_branch_cannot_profit_by_discounting_the_wool() {
     let cost = C.m_in[(m, wool)] * st.pbar[(t, wool)];
     let b = families::branch_bonus(&st.families[0], P, Group::Textiles, t);
     assert!(b > 0.0);
-    let before = st.F_count;
-    st.pbar[(t, cloth)] = cost * (1.0 - b / 2.0);
+    // what the family has of the loom's trade, built and on order: a branch
+    // extends a works it has before it founds another (docs/rules/works.md, part E)
+    let held = |st: &isostate_core::State| -> f64 {
+        (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_owner[f] == 0 && st.f_method[f] == m).map(|f| st.f_K[f] + st.f_order_K[f]).sum()
+    };
+    let before = held(st);
+    // (the price the works gets is the town's less the merchant's spread, works.md part C)
+    let spread = 1.0 - P.merchant_spread;
+    st.pbar[(t, cloth)] = cost * (1.0 - b / 2.0) / spread;
     families::yearly(st, C, P, &mut s.rngs.misc, s.year, &mut s.events);
-    assert_eq!(st.F_count, before);
-    st.pbar[(t, cloth)] = cost * (1.0 + b / 2.0);
+    assert_eq!(held(st), before);
+    st.pbar[(t, cloth)] = cost * (1.0 + b / 2.0) / spread;
     families::yearly(st, C, P, &mut s.rngs.misc, s.year + 1, &mut s.events);
-    assert!(st.F_count > before);
-    assert_eq!(st.f_method[before], m);
+    assert!(held(st) > before);
 }
 
 #[test]
@@ -125,7 +130,7 @@ fn a_branch_saves_machine_running_goods_but_keeps_the_recipe() {
 
     // Let a machine do half the hauling. Give the recipe a fixed need
     // for the very good the machine runs on, as well as the loom's wool.
-    let u = C.tasks.uses.iter().position(|u| u.on_works && u.class == tasks::HAUL && u.allowed(P) && !u.run.is_empty()).unwrap();
+    let u = C.tasks.uses.iter().position(|u| u.on_works && u.class == tasks::HAUL && !u.run.is_empty()).unwrap();
     let g = C.tasks.uses[u].run[0].0;
     C.m_in[(m, g)] = 0.25;
     st.tasks.found = vec![-1; C.tasks.uses.len()];
@@ -320,11 +325,7 @@ fn a_passive_family_trains_its_children_in_different_trades() {
 
 #[test]
 fn branches_wind_down_one_holding_a_year() {
-    let mut P = params(3, 1765);
-    // played with standing water carted over at dry land's price, as before 10 December
-    // 2026: with `crossings.standing` on, the seat branch of planet 3's history sells more
-    // than one holding in one of the two years
-    P.crossings.standing = false;
+    let P = params(3, 1765);
     let mut s = sim::start(&P, test_content());
     // the passive player's seat branch grows in its default trade for a few years
     for _ in 0..8 {

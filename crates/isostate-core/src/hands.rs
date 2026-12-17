@@ -10,7 +10,7 @@
 //! the town has more people at work than it has people, its wage doubles, and
 //! next month it can double again.
 //!
-//! With `hands.ration` the hands a town has to spare (its people of working
+//! Here the hands a town has to spare (its people of working
 //! age, less its carters, its sinkers and its navvies, as before) are shared
 //! out. If at the highest wage the month allows the hands asked for are still
 //! more than that, the wage is set at the highest wage and every employer in
@@ -25,78 +25,20 @@
 //! asked for in the port.
 
 use isostate_globe::m;
-use serde::{Deserialize, Serialize};
 
 use crate::params::Params;
 use crate::state::State;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct HandsParams {
-    /// No employer holds a hand its town does not have: a town short of hands
-    /// at the month's highest wage shares out the hands there are. Off (the
-    /// port): everyone asked for is hired.
-    pub ration: bool,
-    /// Limit a whole cell's annual bid to work its town could supply
-    /// even without rented housing. With room let, this limit always holds.
-    /// Separate from rationing the hands actually hired each month.
-    #[serde(skip_serializing_if = "crate::params::is_default")]
-    pub feasible_bids: bool,
-    /// The most a short town's wage may rise in a month, as a multiple of last
-    /// month's (docs/rules/landfall.md, "The trap"). 2, the month's own bound,
-    /// leaves the rule as it was: a town short several months running then
-    /// doubles its wage each month. Both starts keep 2; the landfall start
-    /// set 1.06 until carriage and pits were mended, and a run's params.json
-    /// written then still names it. Below 2 a short town's wage rises at most this
-    /// much a month, and the rationing alone shares out the hands: a knob for
-    /// a study (`--set hands.short_rise=1.5`). Read only below 2, and not
-    /// written out at 2, so that the game's parameters read as they did.
-    #[serde(skip_serializing_if = "at_bound")]
-    pub short_rise: f64,
-}
-
-impl crate::params::Rule for HandsParams {
-    const SWITCH: Option<&'static str> = Some("ration");
-}
-
-/// `short_rise` at the month's own bound: the rule as it was.
-fn at_bound(v: &f64) -> bool {
-    *v == 2.0
-}
-
-impl Default for HandsParams {
-    /// Off: what the port runs with.
-    fn default() -> HandsParams {
-        HandsParams { ration: false, feasible_bids: false, short_rise: 2.0 }
-    }
-}
-
-impl HandsParams {
-    /// The game's labour market, which rations.
-    pub fn game() -> HandsParams {
-        HandsParams { ration: true, ..HandsParams::default() }
-    }
-}
-
 /// After the month's wages are found: the towns that are short of hands even
 /// at the highest wage the month allows (`hi`, a log wage), where `demand(t,
 /// x)` is town `t`'s hands asked for at log wage `x`, as the search sums them.
-/// Each such town's wage is set at that highest wage. Empty, and nothing asked,
-/// while the rule is off.
-pub fn short_towns(st: &State, P: &Params, hi: &[f64], supply: &[f64], demand: &dyn Fn(usize, f64) -> f64, w: &mut [f64]) -> Vec<bool> {
-    if !P.hands.ration {
-        return Vec::new();
-    }
+/// Each such town's wage is set at that highest wage.
+pub fn short_towns(st: &State, _P: &Params, hi: &[f64], supply: &[f64], demand: &dyn Fn(usize, f64) -> f64, w: &mut [f64]) -> Vec<bool> {
     let mut short = vec![false; w.len()];
     for t in 0..w.len() {
         if st.town_active[t] && demand(t, hi[t]) > supply[t] {
             short[t] = true;
             w[t] = m::exp(hi[t]);
-            // the guard (docs/rules/landfall.md, "The trap"): a short town's wage rises
-            // at most `short_rise` a month; at 2 nothing is read, and the month is as it was
-            if P.hands.short_rise < 2.0 && st.wage[t] > 0.0 {
-                w[t] = w[t].min(st.wage[t] * P.hands.short_rise);
-            }
         }
     }
     short
@@ -105,7 +47,7 @@ pub fn short_towns(st: &State, P: &Params, hi: &[f64], supply: &[f64], demand: &
 /// Cut every employer in a short town by the same share, to the hands the town
 /// has to spare: the land's units (`ex_town`, `lex`) and the works (`f_town`,
 /// `lf`), at the wage `short_towns` set. A town with nothing to spare hires
-/// nobody. Does nothing when no town is short or the rule is off.
+/// nobody. Does nothing when no town is short.
 pub fn ration(short: &[bool], supply: &[f64], ex_town: &[usize], f_town: &[usize], lex: &mut [f64], lf: &mut [f64]) {
     if !short.iter().any(|&s| s) {
         return;

@@ -97,11 +97,15 @@ pub fn ceiling(rungs: &[Rung], know: impl Fn(usize) -> f64) -> f64 {
     c
 }
 
+/// The know past which a town counts an idea as known: 0.02, the know at
+/// which a works may first take a method (`firms::review`, `families`).
+pub const USE: f64 = 0.02;
+
 /// The rungs a town knows on a ladder: those with no idea, and those whose
-/// idea it knows past `abroad::USE` (0.02), the know at which an idea counts
+/// idea it knows past [`USE`] (0.02), the know at which an idea counts
 /// as found and a works may first take a method.
 pub fn known(rungs: &[Rung], know: impl Fn(usize) -> f64) -> usize {
-    rungs.iter().filter(|r| rung_know(r, &know) > crate::abroad::USE).count()
+    rungs.iter().filter(|r| rung_know(r, &know) > USE).count()
 }
 
 /// A town's know of one rung: 1 for a rung with no idea, nothing for one whose

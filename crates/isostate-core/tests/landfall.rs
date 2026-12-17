@@ -26,9 +26,8 @@ fn the_settled_island_is_the_game_as_it_was() {
     // none of the three rules is on under the game's rules or the port's
     for P in [test_params(), test_params()] {
         assert!(!P.start.landfall && !P.frontier.enabled && !P.frontier.hamlets && !P.immigration.enabled);
-        assert_eq!(P.hands.short_rise, 2.0);
         let json = serde_json::to_string(&P).unwrap();
-        for word in ["\"start\"", "\"frontier\"", "\"immigration\"", "short_rise"] {
+        for word in ["\"start\"", "\"frontier\"", "\"immigration\""] {
             assert!(!json.contains(word), "{word} is written out while it is off");
         }
     }
@@ -41,7 +40,6 @@ fn the_settled_island_is_the_game_as_it_was() {
     // and pits were mended (docs/rules/landfall.md, "The trap")
     let mut L = test_params();
     landfall::set_start(&mut L, "landfall").unwrap();
-    assert_eq!(L.hands, test_params().hands);
     // with hamlets off the founding asks what the people's rule asks
     assert_eq!(frontier::founding_needs(&P, 1.0), (P.people.found_people, P.people.donor_max));
 }
@@ -118,12 +116,12 @@ fn landfall_carts_at_prices_from_1750() {
     let mut P = landfall_params(7, 1770);
     assert_eq!((P.longrun.freight_from, test_params().longrun.freight_from), (1750, 1900));
     assert_eq!(params::set_field(&P, "longrun.freight_from", &params::parse_value("1900")).unwrap().longrun.freight_from, 1900);
-    // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,
-    // longrun.enabled), once with the freight on prices from 1750 and
+    // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled),
+    // once with the freight on prices from 1750 and
     // once from 1900: the colony's prices fall as its people outgrow its money, and so does
     // its carriage, with fewer of its hands on the road (to 1770: the merchants' debt of the
     // first years lifts the colony's prices to about 1760 before they fall)
-    assert!(P.longrun.enabled && P.frontier.enabled && P.immigration.enabled);
+    assert!(P.frontier.enabled && P.immigration.enabled);
     let mut seen = Vec::new();
     for from in [1750, 1900] {
         P.longrun.freight_from = from;

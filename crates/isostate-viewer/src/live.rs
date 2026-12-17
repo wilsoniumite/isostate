@@ -146,7 +146,7 @@ impl TakenBack {
             // is told with that year's end)
             crossings: crossings.iter().map(|l| replay::CrossLink { a: l.a, b: l.b, bridged: l.bridged.filter(|&y| y <= back.game.last_year()), ferry: l.ferry }).collect(),
             // (a berth finished in the months of the year in progress is told with that year's end)
-            ports: if iso::ports::active(&s.params) { iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect() } else { Vec::new() },
+            ports: iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect(),
             series: (s.t.saturating_sub(back.game.month)..s.t).map(|t| (t, iso::live::month_series(&s.st, t))).collect(),
             // (nothing is left to take back once it has been)
             standing: standing(&back.game, &back.begun, None),
@@ -633,22 +633,17 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
 /// (as `ISOSTATE_NO_BOOKS` does, the game's own simulation is started again on
 /// the changed rules). Docs/rules/tree.md, "After 1900: electricity". With
 /// `old_land` it is played on the old island, which the game's rules left on 19
-/// November 2026 (docs/rules/land.md, "The switch"). It is played with the
-/// year's mean of works' hands on (`towns.mean_hands`), as the game's rules
-/// had it until 20 November 2026 (docs/rules/towns.md), since the history it
-/// holds was found with it; and with the port's freight costs on the water, as
-/// the game's rules had them until 11 December 2026 (`carting.sourced`,
-/// docs/rules/modes.md): with them on, island 7's old island has a cart on a
-/// bridge in 1900 with a wheel 0.013 in the air at 99.4, 48.4, a fault of the
-/// carts' drawing that history shows, listed and not mended here.
+/// November 2026 (docs/rules/land.md, "The switch"). Until 17 December 2026
+/// it was played with the port's freight costs on the water, which the game's
+/// rules had until 11 December 2026 (docs/rules/modes.md); with history's,
+/// island 7's old island has a cart on a bridge in 1900 with a wheel 0.013 in
+/// the air at 99.4, 48.4, a fault of the carts' drawing, listed and not mended.
 #[cfg(test)]
 pub(crate) fn played_at_stage(seed: u64, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
     let rules = iso::params::Rules::Game;
     let mut game = Game::under_to(rules, seed, 0, 0, iso::save::content_last_year(rules))?;
     let mut params = game.sim.params.clone();
     params.tree.stage = stage;
-    params.towns.mean_hands = true;
-    params.carting.sourced = false;
     if old_land {
         iso::params::test_old_island(&mut params);
     }

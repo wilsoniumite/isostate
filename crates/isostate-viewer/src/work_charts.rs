@@ -364,16 +364,6 @@ impl Default for Dials {
     }
 }
 
-impl Dials {
-    /// The dials of the rules as the game's thread last told them (a sandbox's
-    /// Rules tab, `rulebook::Known`), or the game's where it has not told them.
-    pub fn of(known: Option<&crate::rulebook::Known>) -> Dials {
-        let at = |name: &str| known.and_then(|k| k.entry(name)).and_then(|e| e.value.as_f64());
-        let game = Dials::default();
-        Dials { bend: at("pay.bend").unwrap_or(game.bend), follow_years: at("pay.follow_years").unwrap_or(game.follow_years) }
-    }
-}
-
 /// The reckoning on the hands the replay holds, from 1900 to the year `k` on
 /// the clock, at `dials`: the place of 1900 in the run, then each year's
 /// reckoning and the wage that year (the linked wage, or the chained one; NaN
@@ -516,9 +506,8 @@ fn draw_plan(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
 
 /// The Work half of the Markets panel, at the year `k` on the clock. It goes by
 /// the year only: its figures are whole years'. Under its six charts, the
-/// reckoning of pay by class at `dials`, with the dials' chips where the hand
-/// may turn them (`dial_chips`, a sandbox's).
-pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, dials: Dials, dial_chips: &dyn Fn(&mut ChildSpawnerCommands)) {
+/// reckoning of pay by class at `dials`.
+pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, dials: Dials) {
     let year = r.y0 + k as i32;
     p.spawn(text(f, &format!("The region's work and its owners, year by year. The marker and the figures are {year}."), 13.0, MUTED));
     // pay by class first, when there is any: it is the question the half is opened for after 1900
@@ -531,7 +520,6 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
             h.spawn(text(f, "Pay by class of task, reckoned and not played", 15.0, INK));
         });
         p.spawn(text(f, &pay_about(dials), 12.5, MUTED));
-        dial_chips(p);
         match pay_charts(r, k, dials) {
             Some((first, plans)) => {
                 for plan in plans.iter().filter(|p| p.shown()) {
@@ -723,8 +711,8 @@ mod tests {
         assert_eq!(said.len(), 2);
         assert!(said[0].starts_with("pay: 1900 | bend 2 over 30 years | over the mean: hauling 1.0000,"), "{}", said[0]);
         assert!(said[1].starts_with("pay: 1920 |"), "{}", said[1]);
-        // no Rules told: the game's dials
-        assert_eq!(Dials::of(None), Dials { bend: 0.3, follow_years: 10.0 });
+        // the game's dials
+        assert_eq!(Dials::default(), Dials { bend: 0.3, follow_years: 10.0 });
     }
 
     #[test]

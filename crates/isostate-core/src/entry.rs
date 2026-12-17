@@ -118,10 +118,10 @@ struct Row {
 }
 
 impl Row {
-    fn new(C: &Content, P: &Params, m: usize) -> Row {
+    fn new(C: &Content, m: usize) -> Row {
         let inputs: Vec<(usize, f64)> = (0..C.G).filter(|&g| C.m_in[(m, g)] != 0.0).map(|g| (g, C.m_in[(m, g)])).collect();
         let caps = (0..C.G).filter(|&g| C.m_cap[(m, g)] != 0.0).map(|g| (g, C.m_cap[(m, g)])).collect();
-        let tasks = P.tasks.enabled && C.tasks.method.get(m).is_some_and(|sh| sh.iter().any(|&s| s != 0.0));
+        let tasks = C.tasks.method.get(m).is_some_and(|sh| sh.iter().any(|&s| s != 0.0));
         let plain = inputs.iter().all(|&(_, v)| v > 0.0)
             && C.m_heat[m] >= 0.0
             && C.m_labor[m] >= 0.0
@@ -252,7 +252,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             } else {
                 town.drawn(st).choose(rng, k)
             };
-            let row = rows[m].get_or_insert_with(|| Row::new(C, P, m));
+            let row = rows[m].get_or_insert_with(|| Row::new(C, m));
             let K = works::entry_K(st, C, P, i, m);
             let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
             let bounded = !could_pay(st, C, P, town, row, care, m, K, need, most, pbar, wbar);
@@ -337,7 +337,7 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
         || !town.near_ok
         || !(K > 0.0)
         || !(P.agglo_same >= 0.0)
-        || (P.works.enabled && !(P.works.walk >= 0.0))
+        || !(P.works.walk >= 0.0)
         || !(st.method_A[m] > 0.0)
         || scale.is_some_and(|s| !(s > 0.0))
         || !(wbar[i] >= 0.0)

@@ -134,24 +134,10 @@ fn one_each(C: &Content, what: &str) {
 }
 
 #[test]
-fn nothing_in_the_game_or_the_other_worlds_has_two() {
+fn nothing_in_the_game_has_two() {
     for stage in 0..=tree::GAME_STAGE {
         one_each(&tree::game_content_at(stage), &format!("stage {stage}"));
     }
-    // the steam world: its tree laid over the game's, with what it leaves out, the
-    // ideas of medicine laid as the game's people are played
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/worlds/");
-    let world = std::fs::read_to_string(format!("{root}steampunk/tree.toml")).unwrap();
-    let leave: Vec<String> = ["electricity", "electricals", "oil", "fertiliser"].iter().map(|s| s.to_string()).collect();
-    let steam = tree::lay_world(&test_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE, true, &leave, Some(&world)).unwrap();
-    one_each(&steam, "the steam world");
-    // the matter world (docs/worlds/matter.md): its overlay laid over the game's tree, as its params lay it
-    let matter = std::fs::read_to_string(format!("{root}matter/content.toml")).unwrap();
-    let laid = tree::lay_world(&test_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE, true, &[], Some(&matter)).unwrap();
-    one_each(&laid, "the matter world");
-    // the still world changes rules and no content: it plays the game's
-    let still = std::fs::read_to_string(format!("{root}still/params.toml")).unwrap();
-    assert!(!still.contains("[tree]"), "the still world lays no tree of its own");
 }
 
 #[test]

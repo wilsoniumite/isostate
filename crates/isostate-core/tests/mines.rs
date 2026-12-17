@@ -1,6 +1,5 @@
 //! Mines and pits that take little of the surface (`docs/rules/mines.md`):
-//! switched off it is the port (tests/golden.rs holds that to the
-//! byte); switched on, money is conserved, a run is deterministic, the
+//! money is conserved, a run is deterministic, the
 //! quarries, pits and mines give the surface back, every working stands on
 //! ground a pit head may have and works deposit nobody else has, the royalty
 //! is paid out whole to the cells the deposit lies under, a common fund in
@@ -8,23 +7,16 @@
 //! from, and the viewer is given the workings.
 #![allow(non_snake_case)]
 
-use isostate_core::commons::{self, CommonsParams};
+use isostate_core::commons;
 use isostate_core::mines::{self, MineParams};
 use isostate_core::*;
 
-/// The port with the mines switched on, as `--set mines.enabled=true` runs it.
+/// The game's rules on island `seed`.
 fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
     P.n_families = n_families;
     P.end_year = Some(end_year);
-    P.mines = MineParams::game();
-    P
-}
-
-fn port(seed: u64, n_families: usize, end_year: i64) -> Params {
-    let mut P = params(seed, n_families, end_year);
-    P.mines = MineParams::default();
     P
 }
 
@@ -34,20 +26,6 @@ fn bits(v: &[f64]) -> Vec<u64> {
 
 fn run(P: &Params) -> RunResult {
     sim::run_with(P, test_content(), false, true).expect("money is conserved")
-}
-
-#[test]
-fn on_in_the_game_and_nothing_kept_when_off() {
-    // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(test_params().mines.enabled, "the game's mines are workings");
-    // Both starts dig to order and count a mechanised pit paying royalties as active.
-    assert_eq!(MineParams::game(), MineParams { enabled: true, glut: true, royalty_activity: true, ..MineParams::default() });
-    // and a run with them off never fills the state's tables or the record
-    let r = run(&port(3, 0, 1752));
-    assert!(r.state.mine_sectors.is_empty() && r.state.mine_opened.is_empty() && r.state.mine_districts.is_empty());
-    assert_eq!(r.state.mine_dug.rows, 0);
-    assert!(r.rec.workings.is_empty());
-    assert!(mines::workings(&r.state).is_empty());
 }
 
 /// The game's rules under the commons, as `--rules game --regime commons` runs them.
@@ -91,9 +69,6 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // (docs/rules/land.md, "The switch") island 3 is another island, so the
         // case is played with the land off.
         let mut P = commons(3, families, end_year);
-        P.hands.ration = false;
-        P.works.spread_first = false;
-        P.works.keep_order = false;
         P.tree = Default::default();
         isostate_core::params::test_old_island(&mut P);
         let mut s = sim::start(&P, test_content());
@@ -128,23 +103,12 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // the debt is paid off out of the rents, and the dividend comes back
         assert!(s.st.fund_cash > 0.0, "{families} families: the fund holds {} at the end", s.st.fund_cash);
         // the rule itself: in debt the fund has nothing to share out, in credit
-        // what it holds; with its switch off it is the port's, debt and all;
-        // and it is the fund's own switch, not the mines'
+        // what it holds; and it is the fund's own rule, not the mines'
         let mut st = s.st.clone();
         assert_eq!(commons::fund_to_share(&st, &P), st.fund_cash);
         st.fund_cash = -5.0;
         assert_eq!(commons::fund_to_share(&st, &P), 0.0);
-        assert_eq!(commons::fund_to_share(&st, &Params { commons: CommonsParams::default(), ..P.clone() }), -5.0);
-        assert_eq!(commons::fund_to_share(&st, &Params { mines: MineParams::default(), ..P.clone() }), 0.0);
     }
-}
-
-#[test]
-fn the_fund_carries_its_own_debt_even_without_mines() {
-    let mut P = test_params();
-    assert_eq!(P.commons, CommonsParams::carrying());
-    P.mines = MineParams::default();
-    assert!(P.commons.carry_debt);
 }
 
 #[test]
@@ -153,13 +117,8 @@ fn a_fund_in_debt_is_repaid_by_its_rents_alone() {
     // whatever becomes of island 3: a year in, the fund is put half a million
     // in debt by hand, the money going to the households by head, as the wages
     // of a working that sold nothing would. The total is as it was, so the
-    // monthly check goes on holding. The rule is the fund's own (`commons`), so
-    // it holds with the mines switched off too.
-    for mines_on in [true, false] {
-        let mut P = commons(7, 0, 1752);
-        P.mines.enabled = mines_on;
-        repaid_by_rents_alone(&P);
-    }
+    // monthly check goes on holding.
+    repaid_by_rents_alone(&commons(7, 0, 1752));
 }
 
 fn repaid_by_rents_alone(P: &Params) {
@@ -295,7 +254,7 @@ fn the_royalty_is_paid_out_whole() {
     let NE = st.ex_cell.len();
     // any rents will do: the split must give each unit's back, and to its own cells
     let rent: Vec<f64> = (0..NE).map(|u| 10.0 + (u % 7) as f64 - 3.5).collect();
-    let (towns, cells, parts) = mines::royalty_cells(st, &P, &st.ex_town, &st.ex_cell, &rent).expect("the mechanism is on");
+    let (towns, cells, parts) = mines::royalty_cells(st, &st.ex_town, &st.ex_cell, &rent).expect("the mechanism is on");
     assert!(parts.len() > NE, "some working's royalty is split among several cells");
     let total: f64 = parts.iter().sum();
     assert!((total - rent.iter().sum::<f64>()).abs() < 1e-6);
@@ -386,31 +345,7 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
 }
 
 #[test]
-fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
-    let off = test_params();
-    assert!(!off.mines.tenure);
-    assert!(serde_json::to_value(&off).unwrap()["mines"].get("tenure").is_none());
-    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.tenure" && e.value == false));
-    let on = params::set_field(&off, "mines.tenure", &serde_json::json!(true)).unwrap();
-    assert!(on.mines.tenure);
-    let back: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
-    assert_eq!(back.mines, on.mines);
-    assert_eq!(params::set_field(&on, "mines.tenure", &serde_json::json!(false)).unwrap(), off);
-}
-
-#[test]
 fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
-    let mut P = test_params();
-    let off = params::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap();
-    assert!(!off.mines.royalty_activity);
-    assert!(serde_json::to_value(&off).unwrap()["mines"].get("royalty_activity").is_none());
-    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.royalty_activity" && e.value == false));
-    assert_eq!(params::set_field(&off, "mines.royalty_activity", &serde_json::json!(true)).unwrap(), P);
-    assert!(P.mines.royalty_activity);
-    let back: Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
-    assert_eq!(back.mines, P.mines);
-    assert_eq!(params::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap(), off);
-
     // Two seams under one cell pay separate royalties at one market's wage.
     // Only the second working is open. December's wage alone would be too low.
     let mut st = State {
@@ -422,14 +357,12 @@ fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
     };
     st.mine_acc[(4, 0)] = 100.0;
     st.mine_acc[(5, 0)] = 24.0;
-    mines::note_month(&mut st, &P, &[500.0], &[0.5], &[-1.0], &[0.5, 1.0]);
+    mines::note_month(&mut st, &[500.0], &[0.5], &[-1.0], &[0.5, 1.0]);
     assert_eq!(st.mine_wages[0], 23.0);
     assert_eq!(st.mine_acc[(5, 0)], 23.0);
-    assert!(!mines::blocks_town(&st, &off, 0));
     // The new catchment at review must not reprice last year's work.
     st.catch[0] = 0;
-    for tenure in [false, true] {
-        P.mines.tenure = tenure;
+    {
         for (bill, paid, working) in [
             (23.0, 23.0, true), (23.0, 22.99, false), (23.0, 1e-70, false), (23.0, -1.0, false),
             (0.0, 0.0, false), (0.0, 1.0, false), (-1.0, 1.0, false), (f64::NAN, 1.0, false),
@@ -437,92 +370,13 @@ fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
         ] {
             st.mine_wages[0] = bill;
             st.mine_acc[(5, 0)] = paid;
-            assert_eq!(mines::blocks_town(&st, &P, 0), working, "tenure={tenure}, bill={bill}, paid={paid}");
+            assert_eq!(mines::blocks_town(&st, 0), working, "bill={bill}, paid={paid}");
             assert_eq!(st.mine_idle[2], 9);
         }
         st.mine_acc[(1, 0)] = 12.0;
         st.mine_acc[(5, 0)] = -100.0;
-        assert!(mines::blocks_town(&st, &P, 0));
+        assert!(mines::blocks_town(&st, 0));
         st.mine_acc[(1, 0)] = 0.0;
-    }
-}
-
-#[test]
-fn mine_tenure_reads_the_workings_own_idle_count_once() {
-    let mut P = test_params();
-    let mut st = State {
-        N: 2, catch: vec![0, 0], mine_year: 1928, mine_months: 12,
-        mine_sectors: vec![1, 2], mine_opened: vec![0, 0, 1834, 0], mine_idle: vec![0; 4],
-        mine_rich: mat::Mat::zeros(2, 2), mine_acc: mat::Mat::zeros(6, 2), mine_hands: mat::Mat::zeros(2, 2),
-        ..State::default()
-    };
-    st.mine_rich[(1, 0)] = 0.8;
-    st.mine_hands[(1, 0)] = 15.0;
-    st.mine_acc[(1, 0)] = 0.63 * 12.0;
-    assert!(!mines::blocks_town(&st, &P, 0));
-    P.mines.tenure = true;
-    assert!(mines::blocks_town(&st, &P, 0));
-    assert!(!mines::blocks_town(&st, &P, 1));
-    st.mine_idle[2] = 9;
-    assert!(!mines::blocks_town(&st, &P, 0));
-    assert_eq!(st.mine_idle[2], 9);
-    st.mine_acc[(1, 0)] = 12.0;
-    assert!(mines::blocks_town(&st, &P, 0), "a full hand breaks the run of idle years");
-    st.mine_acc[(1, 0)] = 0.0;
-    st.mine_months = 0;
-    st.mine_hands[(1, 0)] = 0.0;
-    assert!(mines::blocks_town(&st, &P, 0), "nine idle years already on the books");
-    st.mine_months = 12;
-    st.mine_idle[2] = 0;
-    for (years, kept) in [(0, false), (1, false), (2, true)] {
-        P.mines.idle_years = years;
-        assert_eq!(mines::blocks_town(&st, &P, 0), kept);
-    }
-    st.mine_rich[(1, 0)] = 0.0;
-    assert!(!mines::blocks_town(&st, &P, 0));
-    st.mine_rich[(1, 0)] = 0.8;
-    st.catch[0] = -1;
-    assert!(!mines::blocks_town(&st, &P, 0));
-    st.catch[0] = 0;
-    P.mines.enabled = false;
-    assert!(!mines::blocks_town(&st, &P, 0));
-}
-
-/// Both ways of founding a town always build on its centre, even when
-/// its other ground avoids the pit. Put a working on the preferred site.
-#[test]
-fn mine_tenure_keeps_a_new_market_beside_the_pit() {
-    let mut P = params(3, 0, 1752);
-    params::test_island_land(&mut P);
-    P.found_activity = 0.0;
-    P.found_distance = 0.0;
-    let mut s = sim::start(&P, test_content());
-    for month in 0..12 {
-        sim::run_month(&mut s, month).unwrap();
-    }
-    s.st.cell_flow_year = s.st.cell_flow.clone();
-    let centre = |st: &State, p: &Params| {
-        if p.people.enabled {
-            peopling::candidates(st, &s.content, p)[0].cell
-        } else {
-            let mut a = st.clone();
-            let made = people::found_towns(&mut a, &s.content, p, &mut s.rngs.people.clone(), s.year, &mut Vec::new());
-            a.town_node[made[0]]
-        }
-    };
-    for people in [true, false] {
-        P.people.enabled = people;
-        P.mines.tenure = false;
-        let mut st = s.st.clone();
-        let c = centre(&st, &P);
-        st.mine_opened[c] = 1700;
-        st.mine_rich[(0, c)] = 1.0;
-        st.mine_idle[c] = 0;
-        st.mine_acc[(0, c)] = 0.0;
-        assert_eq!(centre(&st, &P), c);
-        P.mines.tenure = true;
-        assert!(mines::blocks_town(&st, &P, c));
-        assert_ne!(centre(&st, &P), c);
     }
 }
 
@@ -557,9 +411,9 @@ fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
     let (h2, r2, c2) = *large.iter().find(|w| w.2 != c1).unwrap();
     assert!(h1 > 50.0 && h2 > 50.0, "two workings of some size: {h1} and {h2} hands");
     // a town keeps off both while they are at work, and off no empty cell for their sake
-    assert!(mines::blocks_town(&s.st, &P, c1) && mines::blocks_town(&s.st, &P, c2));
+    assert!(mines::blocks_town(&s.st, c1) && mines::blocks_town(&s.st, c2));
     let empty = (0..N).find(|&c| s.st.world.land[c] && (0..R).all(|r| s.st.mine_opened[r * N + c] == 0)).unwrap();
-    assert!(!mines::blocks_town(&s.st, &P, empty));
+    assert!(!mines::blocks_town(&s.st, empty));
     s.st.cell_K_share[c1] = 0.8;
     s.st.derelict_timer[c2] = 3;
     let (pbar, wbar) = (s.st.pbar.clone(), s.st.wbar.clone());
@@ -571,7 +425,7 @@ fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
         // it stands, it is at work, and the monthly loop still has its unit
         assert!(st.mine_opened[r * N + c] != 0 && st.mine_left[r * N + c] == 0 && st.mine_hands[(r, c)] > 50.0);
         assert!((0..st.ex_cell.len()).any(|u| st.ex_cell[u] == c && st.ex_sector[u] == st.mine_sectors[r]));
-        assert!(surface(c) > 0.0 && mines::blocks_town(st, &P, c));
+        assert!(surface(c) > 0.0 && mines::blocks_town(st, c));
     }
     // beside the works its surface is what they leave, and nothing else is on the cell
     assert!(surface(c1) <= 0.2 + 1e-12 && (shares(c1) - surface(c1)).abs() < 1e-12, "{} of {}", surface(c1), shares(c1));
@@ -604,20 +458,17 @@ fn the_viewer_is_given_the_workings() {
     // the largest working takes a small part of its cell, where the port's mines took half of theirs
     let most = at_work.iter().map(|w| w.surface).fold(0.0, f32::max);
     assert!(most < 0.3, "the largest working takes {most} of its cell");
-    // the container has the table, and a port run's does not
+    // the container has the table
     let blob = record::pack(st, C, &r.params, &r.events, rec, "mines", false);
     let has = |blob: &[u8], name: &str| blob.windows(name.len()).any(|w| w == name.as_bytes());
     assert!(has(&blob, "mine_first") && has(&blob, "mine_hands") && has(&blob, "mine_cells"));
-    let p = run(&port(3, 0, 1752));
-    let blob = record::pack(&p.state, &p.content, &p.params, &p.events, &p.rec, "port", false);
-    assert!(!has(&blob, "mine_first"));
     // the map's mix shows the surface as it is: hardly a cell is mostly diggings
     let (a, _, _) = record::display_mix(st, C);
     let dug = a.iter().filter(|&&d| (5..=8).contains(&d)).count();
     assert!(dug < 5, "{dug} cells drawn as mostly diggings");
 }
 
-/// G. At the size of the market (`mines.glut`): the merchants take a working's
+/// G. At the size of the market: the merchants take a working's
 /// make only as far as the town asks for the good and their shelves have room,
 /// a town with empty shelves still takes a small first working's make, and none
 /// sinks a working into a glut. Read on a state made by hand: one town, one
@@ -626,8 +477,6 @@ fn the_viewer_is_given_the_workings() {
 fn a_working_is_taken_at_the_size_of_its_market() {
     let C = test_content();
     let mut P = test_params();
-    assert!(P.mines.glut);
-    P.mines.glut = false;
     let s_coal = C.sector_name.iter().position(|n| n == "coalmine").unwrap();
     let s_farm = C.sector_name.iter().position(|n| n == "farm").unwrap();
     let coal = C.gi("coal");
@@ -636,9 +485,6 @@ fn a_working_is_taken_at_the_size_of_its_market() {
     (st.inv, st.outflow, st.requests) = (mat::Mat::zeros(1, C.G), mat::Mat::zeros(1, C.G), mat::Mat::zeros(1, C.G));
     let (et, sec, make) = ([0, 0], [s_coal, s_farm], [1000.0, 500.0]);
     let take = |st: &State, P: &Params| mines::merchants_take(st, &C, P, &et, &sec, &make);
-    assert!(take(&st, &P).is_none(), "nothing is read while the rule is off");
-    assert!(!mines::glutted(&st, &P, 0, coal));
-    P.mines.glut = true;
     // nobody asks for coal: nothing is raised, and the farm is not the rule's
     assert_eq!(take(&st, &P).unwrap(), vec![0.0, 1.0]);
     // the town asks 100 a month and its shelves are empty: a month's asking and
@@ -659,7 +505,4 @@ fn a_working_is_taken_at_the_size_of_its_market() {
     assert!(mines::glutted(&st, &P, 0, coal), "no working is sunk into a glut");
     st.inv[(0, coal)] = 900.0;
     assert_eq!(take(&st, &P).unwrap()[0], 0.0);
-    // and with the merchants' prices off there is no brake to read
-    P.prices.enabled = false;
-    assert!(take(&st, &P).is_none() && !mines::glutted(&st, &P, 0, coal));
 }

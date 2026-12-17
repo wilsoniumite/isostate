@@ -35,10 +35,8 @@
 #[global_allocator]
 static HEAPS: isostate_core::heaps::ThreadHeaps = isostate_core::heaps::ThreadHeaps;
 
-mod abroad;
 mod accounts;
 mod births;
-mod book;
 mod by_month;
 mod canals;
 mod care;
@@ -52,12 +50,9 @@ mod deleted_orders;
 mod edits;
 mod eighth_sector;
 mod engel;
-mod entry_sparse;
 mod experimental;
-mod exports_ask;
 mod families;
 mod far_cost;
-mod flow_stock;
 mod fuel;
 mod gauges;
 mod goods_groups;
@@ -67,7 +62,6 @@ mod hands_by_age;
 mod hands_layer;
 mod harvest;
 mod haulage;
-mod husbandry;
 mod inspect;
 mod island;
 mod island_ideas;
@@ -97,7 +91,6 @@ mod ports;
 mod power;
 mod prices;
 mod retired;
-mod roads;
 mod rulebook;
 mod run;
 mod rungs;
@@ -108,11 +101,9 @@ mod squares;
 mod start_switches;
 mod state;
 mod tasks;
-mod tending;
 mod test_island;
 mod town_hand;
 mod towns;
-mod trade_routes;
 mod tree;
 mod units;
 mod wants;
@@ -122,7 +113,6 @@ mod woods;
 mod works;
 mod worlds;
 mod years;
-mod years_turn;
 
 /// Every file of this folder is run: named above as a module of this program,
 /// or as a program of its own in the crate's Cargo.toml, and not both. With

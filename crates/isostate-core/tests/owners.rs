@@ -1,36 +1,24 @@
 //! Who is paid for what they put up into a works
-//! (docs/rules/owners.md). With the switch off the golden test (tests/golden.rs)
-//! covers that the port did not move.
+//! (docs/rules/owners.md).
 //!
 //! The island runs here are played under the game's rules with the switches
-//! they lean on set by name: `owners.enabled`, `accounts.enabled` (the books
+//! they lean on set by name: `accounts.enabled` (the books
 //! the dividends are set against) and six families (whose works are not held
 //! by shares). What they check holds on any island's history (shares that sum
 //! to one, money that adds up, one run against another), so no later rule can
 //! break them by changing island 7's.
 #![allow(non_snake_case)]
 
-use isostate_core::owners::{self, OwnersParams};
+use isostate_core::owners;
 use isostate_core::*;
 
-fn params(seed: u64, on: bool, end: i64) -> Params {
+fn params(seed: u64, end: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end);
     P.accounts.enabled = true;
-    P.owners = OwnersParams { enabled: on };
     P
-}
-
-#[test]
-fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
-    // (until 3 December 2026 the port's rules had it off)
-    let game = test_params();
-    let mut off = test_params();
-    off.owners = OwnersParams::default();
-    assert!(!off.owners.enabled && game.owners.enabled);
-    assert!(!serde_json::to_string(&off).unwrap().contains("\"owners\""));
 }
 
 /// Island 7 to 1850: at every year's end each works no family holds has
@@ -38,7 +26,7 @@ fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
 /// the rule paid are the books' own.
 #[test]
 fn island_7_to_1850_holds_its_works_by_shares_that_add_up() {
-    let P = params(7, true, 1850);
+    let P = params(7, 1850);
     let mut s = sim::start(&P, test_content());
     let mut held = 0;
     while s.year <= s.end_year {
@@ -78,24 +66,3 @@ fn island_7_to_1850_holds_its_works_by_shares_that_add_up() {
     assert!(o.book[1] > 0.0 && o.div[1] > 0.0, "{o:?}");
 }
 
-/// Switched off, the rule keeps nothing and the books pay the landlords no
-/// dividend; switched on, the island is another (`save::check`).
-#[test]
-fn off_is_the_game_without_it() {
-    let play = |P: &Params| {
-        let mut sim = sim::start(P, test_content());
-        while sim.year <= sim.end_year {
-            sim::run_year(&mut sim).expect("money is conserved every month");
-        }
-        sim
-    };
-    let x = play(&params(3, false, 1765));
-    assert!(x.st.owners.stake.is_empty() && x.st.owners.years.is_empty() && x.st.owners.worst == 0.0);
-    assert!(x.st.acct.years.iter().all(|y| y.div_landlords == 0.0));
-    // and the run file's books do not mention it
-    let header = serde_json::to_string(&x.st.acct.years).unwrap();
-    assert!(!header.contains("div_landlords"));
-    let y = play(&params(3, true, 1765));
-    assert!(y.st.acct.years.iter().any(|y| y.div_landlords > 0.0));
-    assert_ne!(save::check(&x), save::check(&y));
-}

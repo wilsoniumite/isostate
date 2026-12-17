@@ -59,7 +59,7 @@ pub struct Use {
     pub pace: Option<f64>,
     pub cap: Option<f64>,
     /// Its ladder of generations, copied from the game's `rungs` (idea and ceiling) with each idea's year
-    /// from the game's `data/abroad_history.toml`: read by `labour::quality` under `p.era.rungs` only.
+    /// from this crate's `data/abroad_history.toml`: read by `labour::quality` under `p.era.rungs` only.
     pub rungs: Vec<Rung>,
 }
 
