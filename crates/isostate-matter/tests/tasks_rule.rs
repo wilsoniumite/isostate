@@ -174,7 +174,10 @@ fn the_copy_holds() {
         let knots = |v: &toml::Value| -> Vec<(f64, f64)> { v.as_array().unwrap().iter().map(|p| (num(&p[0]), num(&p[1]))).collect() };
         assert_eq!(knots(v), knots(&cs[k]), "the knots of {k}");
     }
-    let (gu, cu) = (game_uses(&f), game_uses(&copy));
+    // the machines that tend are matter's own: the game dropped them
+    let own = |u: &toml::Table| isostate_matter::labour::game_use(u["name"].as_str().unwrap()).is_some_and(|c| c.switch == Some("tending"));
+    let (gu, all) = (game_uses(&f), game_uses(&copy));
+    let cu: Vec<toml::Table> = all.iter().filter(|u| !own(u)).cloned().collect();
     let names = |us: &[toml::Table]| -> Vec<String> { us.iter().map(|u| u["name"].as_str().unwrap().to_string()).collect() };
     assert_eq!(names(&gu), names(&cu), "the uses, in order");
     for (g, c) in gu.iter().zip(&cu) {
@@ -204,7 +207,7 @@ fn the_copy_holds() {
     }
     // and the copy reads as the rule
     let rule = tasks_rule::rule();
-    assert_eq!(rule.uses.len(), gu.len());
+    assert_eq!(rule.uses.len(), all.len());
     assert!(rule.closed[tasks_rule::PRESENCE] && rule.spread[tasks_rule::PRESENCE].is_empty());
 }
 
