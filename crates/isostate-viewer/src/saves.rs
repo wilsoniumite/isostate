@@ -841,16 +841,16 @@ mod tests {
         // nothing to go by: beside the working directory
         assert_eq!(folder_from(env(&[])), PathBuf::from("matter-saves"));
         // the usual place for this system
-        let usual = folder_from(env(&[("APPDATA", "C:/Users/x/AppData/Roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")]));
+        let usual = folder_from(env(&[("APPDATA", "D:/roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")]));
         if cfg!(windows) {
-            assert_eq!(usual, Path::new("C:/Users/x/AppData/Roaming").join("Isolated State").join("matter-saves"));
+            assert_eq!(usual, Path::new("D:/roaming").join("Isolated State").join("matter-saves"));
         } else if cfg!(target_os = "macos") {
             assert_eq!(usual, Path::new("/home/x/Library/Application Support/Isolated State/matter-saves"));
         } else {
             assert_eq!(usual, Path::new("/data/x/isolated-state/matter-saves"));
         }
         // a folder that was named wins
-        assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "C:/Users/x/AppData/Roaming")])), PathBuf::from("D:/games"));
+        assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "D:/roaming")])), PathBuf::from("D:/games"));
     }
 
     #[test]
