@@ -8,7 +8,7 @@ use isostate_core::edits::{name_ok, Edit};
 use isostate_core::save::{self, Game, Order, Save};
 
 fn played(years: usize) -> Game {
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -81,7 +81,7 @@ fn a_town_and_a_family_renamed_and_a_town_named_as_ordered_keep_their_names_thro
     for what in ["rename_town", "rename_family", "name_ordered_town"] {
         assert!(text.contains(&format!(r#""what":"{what}""#)), "{what} in the save");
     }
-    let b = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let b = b.game;
     assert_eq!(b.sim.st.town_name, a.sim.st.town_name);

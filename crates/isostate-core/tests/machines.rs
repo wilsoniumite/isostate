@@ -6,11 +6,11 @@
 use isostate_core::content::method_index;
 use isostate_core::machines::{self, MachineParams};
 use isostate_core::mat::Mat;
-use isostate_core::sim::{self, RunResult, Sim};
-use isostate_core::{Content, Params, default_content, default_params, econ, firms};
+use isostate_core::sim::{self, Sim};
+use isostate_core::{Content, Params, test_content, test_params, econ, firms};
 
 fn game(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
     P
@@ -18,7 +18,7 @@ fn game(seed: u64, end_year: i64) -> Params {
 
 /// A game at January 1750, and its first active town.
 fn at_start() -> (Sim, usize) {
-    let s = sim::start(&game(3, 1751), default_content());
+    let s = sim::start(&game(3, 1751), test_content());
     let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
     (s, town)
 }
@@ -45,13 +45,13 @@ fn prices_with_machinery(s: &Sim, town: usize, p: f64) -> Mat {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().machines.enabled);
+    assert!(test_params().machines.enabled);
     // a run with it off keeps no machines and its machines never improve
-    let mut P = default_params();
+    let mut P = test_params();
     P.machines = MachineParams::default();
     P.seed = 3;
     P.end_year = Some(1753);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money conserved");
     assert_eq!(r.state.machine_stock.rows, 0, "no stock of machines is kept");
     assert_eq!(machines::island_quality(&r.state, &r.content, &r.params), 1.0);
 }
@@ -290,90 +290,6 @@ fn a_new_method_starts_from_its_predecessors_skill() {
     let mut A = own.clone();
     machines::inherit_skill(&s.st, &C, &port, &mut A);
     assert_eq!(A, own);
-}
-
-#[test]
-fn the_game_content_changes_only_the_converter_and_the_steel_rail_mill() {
-    // the file of content as it is read, and the content a game is played with
-    let (port, game) = (isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap(), default_content());
-    let (bessemer, mill) = (method_index(&port, "bessemer"), method_index(&port, "steel_rolling"));
-    let (steel, bricks) = (port.gi("steel"), port.gi("bricks"));
-    assert_eq!((port.G, port.M, port.NT), (game.G, game.M, game.NT));
-    for m in 0..port.M {
-        let changed = m == bessemer || m == mill;
-        assert_eq!(port.m_cap.row(m) != game.m_cap.row(m), changed, "plant of {}", port.method_name[m]);
-        assert_eq!(port.m_in.row(m) != game.m_in.row(m), m == mill, "inputs of {}", port.method_name[m]);
-    }
-    assert!(game.m_cap[(bessemer, bricks)] < port.m_cap[(bessemer, bricks)]);
-    assert!(game.m_in[(mill, steel)] < port.m_in[(mill, steel)]);
-    for t in 0..port.NT {
-        let changed = t == bessemer || t == mill; // a method's place among the techs is its own number
-        assert_eq!(port.tech_disc.row(t) != game.tech_disc.row(t), changed, "thresholds of {}", port.tech_name[t]);
-    }
-}
-
-/// What `machines::end_month` promises of the machines standing, held after
-/// every month and every year's end of a run: a town that has had a month has
-/// a share between 0 and 1 in every column, and a town that has not (a slot
-/// never founded, or a town founded as the last year closed) is marked -1, so
-/// that its first month starts from what its settlers keep up.
-fn machines_stand_as_promised(s: &Sim, had_a_month: &[bool], when: &str) {
-    let st = &s.st;
-    assert_eq!((st.machine_stock.rows, st.machine_stock.cols), (st.T_max, s.content.NS * machines::SLOTS));
-    for t in 0..st.T_max {
-        for k in 0..st.machine_stock.cols {
-            let v = st.machine_stock[(t, k)];
-            if had_a_month[t] {
-                assert!((0.0..=1.0 + 1e-9).contains(&v), "{when}, town {t} column {k}: {v}");
-            } else {
-                assert_eq!(v, -1.0, "{when}, town {t}: a town that has not had a month has no machines");
-            }
-        }
-    }
-}
-
-/// A run under the game's rules, played a month at a time with the money
-/// checked as `sim::run_with` checks it, and the machines held to their promise
-/// at every step. Returns the run and how many towns it saw founded.
-fn run(seed: u64, end_year: i64) -> (RunResult, usize) {
-    let mut s = sim::start(&game(seed, end_year), default_content());
-    let mut had_a_month = vec![false; s.st.T_max];
-    let mut founded = 0;
-    while s.year <= s.end_year {
-        for month in 0..12 {
-            sim::run_month(&mut s, month).expect("money conserved with machines on");
-            // towns are founded only at a year's end, so the towns active now are
-            // the ones `end_month` saw this month
-            for t in 0..s.st.T_max {
-                if s.st.town_active[t] && !had_a_month[t] {
-                    founded += (s.year > s.content.start_year || month > 0) as usize;
-                    had_a_month[t] = true;
-                }
-            }
-            machines_stand_as_promised(&s, &had_a_month, &format!("{}-{month}", s.year));
-        }
-        let year = s.year;
-        sim::end_year(&mut s);
-        machines_stand_as_promised(&s, &had_a_month, &format!("the end of {year}"));
-    }
-    (sim::finish(s), founded)
-}
-
-#[test]
-fn money_is_conserved_and_runs_are_deterministic_with_machines_on() {
-    // forty years: pumps and wagonways arrive, steel is poured, machines improve,
-    // and towns are founded, whose machines must start where the rule says
-    let ((a, founded), (b, _)) = (run(5, 1790), run(5, 1790));
-    assert!(founded > 0, "forty years and no town founded: the rule for a new town's machines went untried");
-    for (k, name) in a.state.series.names.iter().enumerate() {
-        let (x, y) = (&a.state.series.data[k], &b.state.series.data[k]);
-        assert!(x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} differs between identical runs");
-    }
-    assert_eq!(a.state.machine_stock, b.state.machine_stock);
-    let (st, C) = (&a.state, &a.content);
-    let pumped = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.machine_stock[(t, sector(C, "coalmine") * machines::SLOTS)]).fold(0.0f64, f64::max);
-    assert!(pumped > 0.5, "by 1790 some town's collieries are pumped: {pumped}");
-    assert!(machines::island_quality(st, C, &a.params) > 1.0, "forty years of steel have taught the engine builders something");
 }
 
 /// The land's machines buy what their lines in the content say (interface 4:

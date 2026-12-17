@@ -35,7 +35,7 @@
 #![allow(non_snake_case)]
 
 use isostate_core::world::World;
-use isostate_core::{default_content, params, sim};
+use isostate_core::{test_content, params, sim};
 
 /// FNV-1a, 64 bits, as the golden tests use.
 struct Fnv(u64);
@@ -121,7 +121,7 @@ fn land_of(seed: u64, old: bool) -> World {
         params::test_old_island(&mut P);
     }
     P.seed = seed;
-    sim::init_state(&P, &default_content()).0.world
+    sim::init_state(&P, &test_content()).0.world
 }
 
 /// The hashes as they were taken on 5 December 2026 for 0.3.0, the day the

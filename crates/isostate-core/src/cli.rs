@@ -15,9 +15,8 @@
 //! before its month (`edits::run_with`; docs/designs/sandbox.md, section 6.3),
 //! and writes the list beside the run as `edits.json`.
 //!
-//! `isostate-core sweep` runs many seeds against many settings and tabulates
-//! their stylised facts; see `sweep.rs`. `isostate-core scorecard DIR` reads a
-//! sweep against the aims the documents state; see `scorecard.rs`.
+//! `isostate-core report` plays many histories side by side and prints a short
+//! table of each; see `report.rs`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -174,20 +173,14 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     let mut it = args.iter();
     match it.next().map(String::as_str) {
         Some("run") => {}
-        Some("sweep") => return crate::sweep::main_with_args(&args[1..]),
-        Some("scorecard") => return crate::scorecard::main_with_args(&args[1..]),
-        Some("lab") => return crate::lab::main_with_args(&args[1..]),
-        Some("ablate") => return crate::ablate::main_with_args(&args[1..]),
-        Some("atlas") => return crate::atlas::main_with_args(&args[1..]),
-        Some("elegance") => return crate::elegance::main_with_args(&args[1..]),
+        Some("report") => return crate::report::main_with_args(&args[1..]),
         Some("planet-key") => return planet_key(&args[1..]),
         Some("-h") | Some("--help") | None => {
-            println!("{USAGE}\n{PLANET_KEY_USAGE}\n{}\n{}\n{}\n{}\n{}\n{}", crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE);
+            println!("{USAGE}\n{PLANET_KEY_USAGE}\n{}", crate::report::USAGE);
             return Ok(());
         }
         Some(other) => {
-            let all = [PLANET_KEY_USAGE, crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE].join("\n");
-            return Err(format!("unknown command {other:?}\n{USAGE}\n{all}"));
+            return Err(format!("unknown command {other:?}\n{USAGE}\n{PLANET_KEY_USAGE}\n{}", crate::report::USAGE));
         }
     }
     let mut seed: Option<u64> = None;

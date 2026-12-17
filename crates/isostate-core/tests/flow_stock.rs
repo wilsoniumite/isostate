@@ -14,10 +14,10 @@ use isostate_core::*;
 
 #[test]
 fn off_by_default_and_not_written_while_off() {
-    assert!(!default_params().prices.flow_stock);
-    let j = serde_json::to_string(&default_params()).unwrap();
+    assert!(!test_params().prices.flow_stock);
+    let j = serde_json::to_string(&test_params()).unwrap();
     assert!(!j.contains("flow_stock"), "the parameters name the switch while it is off");
-    let mut P = default_params();
+    let mut P = test_params();
     P.prices.flow_stock = true;
     let j = serde_json::to_string(&P).unwrap();
     assert!(j.contains("\"flow_stock\":true"));
@@ -52,14 +52,14 @@ fn what_is_offered_counts_the_draw_in_place_of_what_the_brake_turned_away() {
 /// down month by month and the price with it.
 #[test]
 fn the_lock_on_a_landfall_case_holds_off_and_breaks_on() {
-    let mut P = default_params();
+    let mut P = test_params();
     landfall::landfall(&mut P);
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1751);
     P.prices.flow_stock = false;
     assert!(P.prices.enabled && P.longrun.enabled);
-    let r = sim::run_with(&P, default_content(), false, true).expect("the run finishes");
+    let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes");
     let (mut st0, C) = (r.state, r.content);
     // bricks, which the lock held on three areas from landfall in the 1750s
     // (switch-trace), in the town of a brickworks

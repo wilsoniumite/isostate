@@ -6,7 +6,7 @@
 //! their year while it holds them, and nothing in the economy, the books, the
 //! news or the record moves with the switch.
 //!
-//! The cases are played under the whole of the game's rules (`default_params()`,
+//! The cases are played under the whole of the game's rules (`test_params()`,
 //! six families), whatever they are as this is read: the squares read the
 //! books of every rule and are read by none, so no rule's switch is set here.
 #![allow(non_snake_case)]
@@ -18,7 +18,7 @@ use isostate_core::squares::{self, PER_CELL, SquaresParams, Tenant};
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -28,12 +28,12 @@ fn params(seed: u64, end_year: i64) -> Params {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().squares.enabled, "the game keeps squares");
-    let mut P = default_params();
+    assert!(test_params().squares.enabled, "the game keeps squares");
+    let mut P = test_params();
     P.squares = SquaresParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
-    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     assert!(!r.state.sq.kept() && r.state.sq.tables.is_empty() && r.state.sq.works.is_empty());
     assert!(!serde_json::to_string(&r.params).unwrap().contains("\"squares\""), "params.json does not mention it");
 }
@@ -43,7 +43,7 @@ fn on_in_the_game_and_nothing_kept_when_off() {
 /// of the last year.
 fn holds(seed: u64, to: i64) -> squares::Census {
     let P = params(seed, to);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut last: BTreeMap<usize, (Vec<u32>, Vec<i16>)> = BTreeMap::new();
     while s.year <= s.end_year {
         let year = s.year;
@@ -98,7 +98,7 @@ fn a_works_keeps_its_first_square_while_it_stands() {
     // island 7 to 1800: every works that held squares in 1780 and still stands
     // holds the square it first stood on
     let P = params(7, 1800);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut first: BTreeMap<usize, (usize, u8)> = BTreeMap::new();
     while s.year <= s.end_year {
         let year = s.year;
@@ -133,7 +133,7 @@ fn nothing_moves_with_the_switch() {
                     if !on {
                         P.squares = SquaresParams::default();
                     }
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
@@ -221,7 +221,7 @@ fn a_replay_and_a_live_game_hold_the_squares_of_the_book() {
     // switched on by name; the case leans on no history, only on something being built.
     let mut P = params(3, 1800);
     P.squares.enabled = true;
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut cursor = LiveCursor::new(&s.content);
     let mut live = Held::new();
     let mut each_year: Vec<Held> = Vec::new();
@@ -261,7 +261,7 @@ fn a_replay_and_a_live_game_hold_the_squares_of_the_book() {
 #[test]
 fn a_cursor_that_missed_a_year_is_sent_the_whole_book() {
     let P = params(2, 1752);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let mut early = LiveCursor::new(&s.content);
     sim::run_year(&mut s).unwrap();
     let first = live_year(&mut early, &s.st, &s.content, &s.params, &s.events).squares.unwrap();
@@ -309,25 +309,25 @@ fn the_log_reads_back_what_was_written() {
 #[test]
 fn a_save_plays_again_with_its_squares_and_a_record_without_them_keeps_none() {
     // a game under the game's rules, three years, saved and played again
-    let mut g = save::Game::new(4, 6, 0);
+    let mut g = save::Game::small(4, 6, 0);
     assert!(g.sim.params.squares.enabled);
     for _ in 0..3 {
         g.year().unwrap();
         g.turn();
     }
     let text = g.save(0).to_text();
-    let again = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let again = save::load_on_test_island(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let (a, b) = (&g.sim.st.sq, &again.game.sim.st.sq);
     assert!(a.told == 3 && b.told == 3 && !a.whole().is_empty());
     assert!(a.whole() == b.whole() && g.sim.rec.squares == again.game.sim.rec.squares, "the save's squares came out otherwise");
     // a run with the squares off keeps none, and its record says nothing of them
     // (until 3 December 2026, the port's run)
-    let mut P = default_params();
+    let mut P = test_params();
     P.squares = SquaresParams::default();
     P.seed = 4;
     P.end_year = Some(1751);
-    let r = sim::run_with(&P, default_content(), false, true).unwrap();
+    let r = sim::run_with(&P, test_content(), false, true).unwrap();
     let blob = record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "port", false);
     assert!(log_of(&blob).is_none());
     let n = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;

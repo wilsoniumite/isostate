@@ -16,10 +16,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
-use crate::observer::annual;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -162,52 +159,3 @@ pub fn count_carters(st: &State, P: &Params, employment: &mut [f64]) {
     }
 }
 
-/// Facts for the sweep's table, under "Work and wages".
-///
-/// Two of them measure the standard of living in units that do not depend on a
-/// run's own 1750 prices, so that runs whose 1750 differs (carting on and off)
-/// can be set side by side: `baskets_per_head_Y`, the households' monthly budget
-/// for goods over the cost of the subsistence basket, averaged over people; and
-/// `goods_per_head_Y`, everything made in a month at the content's base prices,
-/// per head (gross: iron is counted and so are the tools made of it).
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, rec, P) = (&r.state, &r.content, &r.rec, &r.params);
-    let y0 = C.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    let series = |name: &str| st.series.index.get(name).map_or(&[][..], |&k| &st.series.data[k][..]);
-    let at = |name: &str, y: i64| annual(series(name), y0, y);
-    let marks = crate::facts::marks(y0, y1);
-    let mut out: Vec<(String, Kind, f64)> = Vec::new();
-    let T = rec.T;
-    for &y in &marks {
-        let k = (y - y0) as usize;
-        let (mut num, mut den) = (0.0, 0.0);
-        for t in 0..T {
-            if rec.town_active[k * T + t] > 0 {
-                num += rec.town_y[k * T + t] as f64 * rec.town_pop[k * T + t] as f64;
-                den += rec.town_pop[k * T + t] as f64;
-            }
-        }
-        out.push((format!("baskets_per_head_{y}"), Kind::Real, if den > 0.0 { num / den } else { f64::NAN }));
-    }
-    for &y in &marks {
-        let goods: f64 = (0..C.G).map(|g| at(&format!("out_{}", C.good_name[g]), y) * C.base_price[g]).sum();
-        out.push((format!("goods_per_head_{y}"), Kind::Real, goods / at("pop", y)));
-    }
-    // the carting bill over output, and carters over all hands
-    let warm = P.warmup_years.max(0) as usize;
-    // all hands: the hands counted by age (who works), or with the game's people
-    // off, which keeps no count, an old country's share of the people (`who_works::hands`)
-    let counted = st.series.index.contains_key("work_hands");
-    let old = crate::who_works::old_country(P);
-    let all_hands = |y: i64| if counted { at("work_hands", y) } else { old * at("pop", y) };
-    for &y in &marks {
-        let (bill, hands) = match st.cart_years.get(warm + (y - y0) as usize) {
-            Some(&(bill, carters)) => (bill / (12.0 * at("gdp_nom", y)), carters / 12.0 / all_hands(y)),
-            None => (f64::NAN, f64::NAN),
-        };
-        out.push((format!("carting_share_of_output_{y}"), Kind::Share, bill));
-        out.push((format!("carters_share_of_hands_{y}"), Kind::Share, hands));
-    }
-    out
-}

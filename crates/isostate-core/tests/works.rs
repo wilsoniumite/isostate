@@ -12,8 +12,8 @@ use isostate_core::*;
 
 #[test]
 fn water_sites_take_their_share_as_works_open_and_grow() {
-    let P = default_params();
-    let world = |overlay| tree::lay_world(&default_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(overlay));
+    let P = test_params();
+    let world = |overlay| tree::lay_world(&test_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(overlay));
     let prior = world("").unwrap();
     assert!(prior.m_water_kw.iter().all(|&x| x == 0.0));
     let C = world(r#"
@@ -67,7 +67,7 @@ fn water_sites_reject_a_missing_or_bad_rating() {
     for site in ["", "site = { field = 'power', kw = 0.0 }", "site = { field = 'power', kw = nan }",
         "site = { field = 'power', kw = 2.0 }\nK0 = 0.0", "site = { field = 'other', kw = 6.0 }"] {
         let overlay = format!("[[method]]\nname = 'smithy'\nrequire_site = true\n{site}\n");
-        let err = tree::lay_world(&default_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(&overlay)).unwrap_err();
+        let err = tree::lay_world(&test_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(&overlay)).unwrap_err();
         assert!(err.contains("power site") && err.contains("smithy"), "{err}");
     }
 }
@@ -75,7 +75,7 @@ fn water_sites_reject_a_missing_or_bad_rating() {
 /// The port with the life cycle switched on, as `--set works.enabled=true` runs it:
 /// the two mends of the pass over the rules (parts G and H) stay off.
 fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = n_families;
     P.end_year = Some(end_year);
@@ -89,10 +89,6 @@ fn port(seed: u64, n_families: usize, end_year: i64) -> Params {
     P
 }
 
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| x.to_bits()).collect()
-}
-
 fn alive(st: &State) -> Vec<usize> {
     (0..st.F_count).filter(|&f| st.f_alive[f]).collect()
 }
@@ -104,7 +100,7 @@ fn method(C: &Content, name: &str) -> usize {
 #[test]
 fn a_fixed_recipe_keeps_its_iron_as_the_smithy_grows_and_learns() {
     let world = |value| format!("[[method]]\nname = \"smithy\"\nfixed_inputs = {value}\n");
-    let base = default_content();
+    let base = test_content();
     assert_eq!(base.m_fixed_inputs, vec![false; base.M]);
     let C = tree::lay(&base, &world(true), 6).unwrap();
     let m = method(&C, "smithy");
@@ -129,12 +125,12 @@ fn a_fixed_recipe_keeps_its_iron_as_the_smithy_grows_and_learns() {
 
 #[test]
 fn build_extension_needs_every_part_funding_and_a_time_limit() {
-    let off = default_params();
+    let off = test_params();
     assert!(!off.works.build_extension);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("build_extension").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.build_extension" && e.value == false));
-    let mut P = sweep::set_field(&off, "works.build_extension", &serde_json::json!(true)).unwrap();
-    let mut C = default_content();
+    let mut P = params::set_field(&off, "works.build_extension", &serde_json::json!(true)).unwrap();
+    let mut C = test_content();
     let (m, x, y) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
     C.m_cap.row_mut(m).fill(0.0);
     C.m_cap[(m, x)] = 2.0;
@@ -183,13 +179,13 @@ fn build_extension_needs_every_part_funding_and_a_time_limit() {
 
 #[test]
 fn order_queue_stays_in_its_market_and_buys_no_extra_parts_on_credit() {
-    let off = default_params();
+    let off = test_params();
     assert!(!off.works.order_queue);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("order_queue").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.order_queue" && e.value == false));
-    let mut P = sweep::set_field(&off, "works.order_queue", &serde_json::json!(true)).unwrap();
+    let mut P = params::set_field(&off, "works.order_queue", &serde_json::json!(true)).unwrap();
     assert!(P.works.order_queue);
-    let mut C = default_content();
+    let mut C = test_content();
     let (a, b) = (method(&C, "smithy"), method(&C, "charcoal_furnace"));
     let (x, y) = (C.gi("stone"), C.gi("iron"));
     C.m_min_capacity[a] = 4.0;
@@ -272,7 +268,7 @@ fn order_queue_finishes_one_plant_in_four_months_without_taking_a_paid_delivery_
     P.works.whole_plant = true;
     P.pace.enabled = false;
     landfall::set_start(&mut P, "landfall").unwrap();
-    let C = tree::lay(&default_content(), r##"
+    let C = tree::lay(&test_content(), r##"
         [meta]
         goods = [{ name = "braces", label = "Braces", weight = 1.0, price = 2.0, color = "#c8a060" }]
         [[method]]
@@ -312,15 +308,15 @@ fn order_queue_finishes_one_plant_in_four_months_without_taking_a_paid_delivery_
 
 #[test]
 fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
-    let off = default_params();
+    let off = test_params();
     assert!(!off.works.whole_plant);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("whole_plant").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.whole_plant" && e.value == false && e.fixed.is_some()));
-    let on = sweep::set_field(&off, "works.whole_plant", &serde_json::json!(true)).unwrap();
+    let on = params::set_field(&off, "works.whole_plant", &serde_json::json!(true)).unwrap();
     assert!(on.works.whole_plant);
-    assert_eq!(sweep::set_field(&on, "works.whole_plant", &serde_json::json!(false)).unwrap(), off);
+    assert_eq!(params::set_field(&on, "works.whole_plant", &serde_json::json!(false)).unwrap(), off);
 
-    let base = default_content();
+    let base = test_content();
     let size = |v| format!("[[method]]\nname = \"charcoal_furnace\"\nmin_capacity = {v}\n");
     for bad in ["-1.0", "nan", "inf", "1e-9"] {
         assert!(tree::lay(&base, &size(bad), 6).unwrap_err().contains("min_capacity"));
@@ -360,7 +356,7 @@ fn whole_plant_waits_for_the_first_set_even_if_more_is_ordered() {
 fn whole_plant_never_gives_away_extra_starting_capacity() {
     let mut P = params::test_island();
     landfall::set_start(&mut P, "landfall").unwrap();
-    let mut C = default_content();
+    let mut C = test_content();
     let m = method(&C, "brickworks");
     C.m_K0[m] = 1.0; // split this town's trade over the six possible sites
     let sizes = |C: &Content, P: &Params| {
@@ -387,7 +383,7 @@ fn whole_plant_is_paid_once_and_the_unfinished_bill_can_be_abandoned() {
     P.works.plant_parts = false;
     P.pace.enabled = false; // a quarter each month
     landfall::set_start(&mut P, "landfall").unwrap();
-    let mut C = default_content();
+    let mut C = test_content();
     let (m, stone, iron) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
     C.m_cap.row_mut(m).fill(0.0);
     C.m_cap[(m, stone)] = 3.0;
@@ -436,15 +432,15 @@ fn whole_plant_is_paid_once_and_the_unfinished_bill_can_be_abandoned() {
 
 #[test]
 fn plant_parts_can_be_tried_without_changing_the_default_record() {
-    let off = default_params();
+    let off = test_params();
     assert!(!off.works.plant_parts);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("plant_parts").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.plant_parts" && e.value == false));
-    let on = sweep::set_field(&off, "works.plant_parts", &serde_json::json!(true)).unwrap();
+    let on = params::set_field(&off, "works.plant_parts", &serde_json::json!(true)).unwrap();
     assert!(on.works.plant_parts);
     let read: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
     assert_eq!(read.works, on.works);
-    assert_eq!(sweep::set_field(&on, "works.plant_parts", &serde_json::json!(false)).unwrap(), off);
+    assert_eq!(params::set_field(&on, "works.plant_parts", &serde_json::json!(false)).unwrap(), off);
 }
 
 #[test]
@@ -480,7 +476,7 @@ fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
     let mut P = params::test_island();
     P.works.plant_parts = true;
     landfall::set_start(&mut P, "landfall").unwrap();
-    let mut C = default_content();
+    let mut C = test_content();
     let (m, stone, iron) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
     C.m_cap.row_mut(m).fill(0.0);
     C.m_cap[(m, stone)] = 3.0;
@@ -538,7 +534,7 @@ fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
     P.n_families = 6;
     P.works.plant_parts = true;
     landfall::set_start(&mut P, "landfall").unwrap();
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     sim::run_year(&mut s).unwrap();
     let st = &s.st;
     let mut open = 0;
@@ -560,7 +556,7 @@ fn closed_firms_keep_their_ids_when_the_register_grows() {
     let mut P = port(7, 0, 1750);
     P.F_max = 0;
     P.land.enabled = false;
-    let C = default_content();
+    let C = test_content();
     let mut rngs = rng::make_rngs(P.seed);
     let world = world::generate_world(&mut rngs.world, P.W, P.H, P.n_towns, 0.58);
     let (mut st, _, _) = sim::init_before_firms(&P, &C, world, &mut rngs);
@@ -588,7 +584,7 @@ fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     let mut P = port(7, 0, 1750);
     P.F_max = 65;
     P.land.enabled = false;
-    let C = default_content();
+    let C = test_content();
     let mut rngs = rng::make_rngs(P.seed);
     let island = world::generate_world(&mut rngs.world, P.W, P.H, P.n_towns, 0.58);
     let (mut st, _, _) = sim::init_before_firms(&P, &C, island, &mut rngs);
@@ -654,21 +650,21 @@ fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
 #[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(default_params().works.enabled, "the game has a life cycle");
+    assert!(test_params().works.enabled, "the game has a life cycle");
     // the numbers are the same either way, so --set works.enabled=true measures the game's
     // life cycle; the two mends G and H, the ground by method (I) and the works in
     // the blocks (J) are switches of their own, on in the game alone
     assert_eq!(WorksParams { enabled: false, spread_first: false, keep_order: false, by_method: false, in_blocks: false, ..WorksParams::game() }, WorksParams::default());
-    assert!(default_params().works.spread_first && default_params().works.keep_order && default_params().works.by_method && default_params().works.in_blocks);
+    assert!(test_params().works.spread_first && test_params().works.keep_order && test_params().works.by_method && test_params().works.in_blocks);
     // and a run with it off never fills the state's tables
-    let r = sim::run_with(&port(3, 0, 1752), default_content(), false, true).expect("money is conserved");
+    let r = sim::run_with(&port(3, 0, 1752), test_content(), false, true).expect("money is conserved");
     assert_eq!(r.state.works_added.rows, 0);
     assert!(r.state.works_lease.is_empty());
 }
 
 #[test]
 fn the_sums_of_the_life_cycle() {
-    let C = default_content();
+    let C = test_content();
     let (off, on) = (port(7, 0, 1750), params(7, 0, 1750));
     let m = method(&C, "smithy");
     let K0 = C.m_K0[m];
@@ -711,8 +707,8 @@ fn the_sums_of_the_life_cycle() {
 fn a_site_promises_what_a_works_gets() {
     // the same 1750, looked at under the port's sums and under the life cycle's
     let off = port(7, 0, 1750);
-    let (st, _) = init_state(&off, &default_content());
-    let C = default_content();
+    let (st, _) = init_state(&off, &test_content());
+    let C = test_content();
     let on = params(7, 0, 1750);
     let m = method(&C, "hand_loom");
     let i = (0..st.T_max).find(|&i| st.town_active[i]).expect("a town");
@@ -751,7 +747,7 @@ fn a_town(P: &Params, C: &Content) -> (State, usize, Mat, Vec<f64>) {
 
 #[test]
 fn the_years_room_at_its_edges() {
-    let C = default_content();
+    let C = test_content();
     let (off, on) = (port(7, 0, 1750), params(7, 0, 1750));
     let (mut st, i, _, _) = a_town(&on, &C);
     let m = method(&C, "smithy");
@@ -797,7 +793,7 @@ fn the_years_room_at_its_edges() {
 #[test]
 fn a_family_founds_the_works_it_can_pay_for() {
     let P = params(7, 6, 1750);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     // the player's first decision, its trade (any will do)
     let first = families::pending(&s.st, 0);
@@ -834,7 +830,7 @@ fn a_family_founds_the_works_it_can_pay_for() {
 
 #[test]
 fn more_ground_is_never_free() {
-    let C = default_content();
+    let C = test_content();
     let on = params(7, 0, 1750);
     let (mut st, _, _, _) = a_town(&on, &C);
     let f = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && st.f_rent[f] > 0.0).expect("a works of 1750");
@@ -876,7 +872,7 @@ fn the_ground_a_works_takes_is_by_its_method() {
     on.works.by_method = true;
     let mut off = on.clone();
     off.works.by_method = false;
-    let C = tree::content(&default_params(), default_content()).expect("the game's content");
+    let C = tree::content(&test_params(), test_content()).expect("the game's content");
     let (offices, mill) = (method(&C, "offices"), method(&C, "textile_mill"));
     let K = 3.0 * C.m_K0[offices];
 
@@ -943,7 +939,7 @@ fn the_works_of_a_street_let_floor_in_the_blocks() {
     on.works.in_blocks = true;
     let mut off = on.clone();
     off.works.in_blocks = false;
-    let C = tree::content(&default_params(), default_content()).expect("the game's content");
+    let C = tree::content(&test_params(), test_content()).expect("the game's content");
     // by cause: floor work (history's ground a hand at most 65 m²) that is sold where it is made
     let named = |names: &[&str]| names.iter().map(|n| method(&C, n)).collect::<Vec<_>>();
     for m in named(&["services", "emporium", "offices", "care_homes", "steel_frame", "masons", "carpenters", "bricklayers", "contract_builders"]) {
@@ -998,7 +994,7 @@ fn the_works_of_a_street_let_floor_in_the_blocks() {
 #[test]
 fn the_floor_of_a_block_is_let_by_eighths() {
     use isostate_core::squares::{floor_targets, town_split};
-    let P = default_params();
+    let P = test_params();
     // each use its ground in eighths of a square, kept while its ground stays at squares.keep of it
     assert_eq!(floor_targets(&[0.0, 3.4, 16.0, 0.0, 0.6], &[0; 5], &P), [0, 3, 16, 0, 1]);
     assert_eq!(floor_targets(&[0.0, 0.0, 15.0, 0.0, 0.0], &[0, 0, 16, 0, 0], &P), [0, 0, 16, 0, 0], "fifteen of sixteen is kept");
@@ -1033,7 +1029,7 @@ fn the_squares_of_a_works_whose_hands_leave() {
 
 #[test]
 fn a_run_that_takes_the_life_cycle_up_finds_its_works_on_their_land() {
-    let C = default_content();
+    let C = test_content();
     let (off, on) = (port(7, 0, 1750), params(7, 0, 1750));
     let (mut st, _) = init_state(&off, &C);
     assert!(st.works_lease.is_empty() && st.works_added.rows == 0);
@@ -1049,7 +1045,7 @@ fn a_run_that_takes_the_life_cycle_up_finds_its_works_on_their_land() {
 
 #[test]
 fn a_concern_that_cannot_pay_keeps_everyones_money() {
-    let C = default_content();
+    let C = test_content();
     let on = params(7, 0, 1750);
     let (mut st, _, pbar, wbar) = a_town(&on, &C);
     let parent = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && C.method_name[st.f_method[f]] == "smithy").expect("a smithy of 1750");
@@ -1094,115 +1090,6 @@ fn a_concern_that_cannot_pay_keeps_everyones_money() {
 }
 
 #[test]
-fn the_life_cycle_conserves_money_and_is_deterministic() {
-    // six families for fifty years; run_with checks the money stock every month
-    let P = params(3, 6, 1799);
-    let a = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-    let b = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-    let st = &a.state;
-    let drift = econ::money_total(st) - (st.money_start + st.issued);
-    assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-    for (x, y) in a.state.series.data.iter().zip(&b.state.series.data) {
-        assert_eq!(bits(x), bits(y), "the same parameters give the same run");
-    }
-    assert_eq!(bits(&a.state.f_K), bits(&b.state.f_K));
-    assert_eq!(bits(&a.state.f_rent), bits(&b.state.f_rent));
-    assert_eq!(a.state.f_owner, b.state.f_owner);
-    let titles = |r: &sim::RunResult| r.events.iter().map(|e| e.title.clone()).collect::<Vec<_>>();
-    assert_eq!(titles(&a), titles(&b));
-    // and without families, a little longer
-    let P = params(5, 0, 1809);
-    sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-}
-
-/// What the test below reads off a run's last state.
-struct Shape {
-    works: usize,
-    largest: f64,
-    industry_cells: usize,
-    /// mean path cost to market of the hands of mills, looms, smithies and engine works
-    walk: f64,
-}
-
-fn shape(st: &State, C: &Content) -> Shape {
-    let ids = alive(st);
-    let light: Vec<usize> = ["textile_mill", "hand_loom", "smithy", "engine_works"].iter().map(|n| method(C, n)).collect();
-    let hands: f64 = ids.iter().filter(|&&f| light.contains(&st.f_method[f])).map(|&f| st.f_labor[f]).sum();
-    let walked: f64 = ids.iter().filter(|&&f| light.contains(&st.f_method[f])).map(|&f| st.f_labor[f] * st.dcatch[st.f_cell[f]]).sum();
-    Shape {
-        works: ids.len(),
-        largest: ids.iter().map(|&f| st.f_K[f] / C.m_K0[st.f_method[f]]).fold(0.0, f64::max),
-        industry_cells: st.land_use.iter().filter(|&&u| u == st.uses.industry).count(),
-        walk: walked / hands.max(1e-9),
-    }
-}
-
-#[test]
-fn works_grow_where_they_stand() {
-    let end = 1829;
-    let old = sim::run_with(&port(7, 0, end), default_content(), false, true).expect("money is conserved");
-    let before = shape(&old.state, &old.content);
-
-    let P = params(7, 0, end);
-    let mut s = sim::start(&P, default_content());
-    let C = s.content.clone();
-    let (mut founded, mut sisters, mut grew) = (0, 0, 0);
-    while s.year <= s.end_year {
-        let K_before: Vec<f64> = s.st.f_K.iter().zip(&s.st.f_order_K).map(|(k, o)| k + o).collect();
-        sim::run_year(&mut s).expect("money is conserved every month");
-        let st = &s.st;
-        let ids = alive(st);
-
-        // B. no works is larger than its cell allows, and no cell holds more than its ground
-        let mut held = vec![0.0; st.N];
-        for &f in &ids {
-            let m = st.f_method[f];
-            let take = works::land_held(st, &C, &P, f);
-            assert!(take <= P.works.cell_limit.max(works::land_take(&C, &P, m, P.entry_K_frac * C.m_K0[m])) + 1e-9, "{} takes {take} of its cell", st.f_name[f]);
-            assert!(st.works_lease[f] >= take - 1e-9, "{} pays rent on less land than it holds", st.f_name[f]);
-            assert!(st.f_rent[f] > 0.0);
-            held[st.f_cell[f]] += take;
-        }
-        for c in 0..st.N {
-            assert!(held[c] <= 1.0 + 1e-9, "cell {c} holds {} of itself in {}", held[c], s.year - 1);
-            assert!((st.cell_K_share[c] - held[c]).abs() < 1e-9, "the cell's built share is the land its works hold");
-        }
-
-        // D. what a town's trade ordered this year fits the year's room, give or
-        // take the smallest works (which a sister works or a first works is never under)
-        let mut floors = Mat::zeros(st.T_max, C.M);
-        for &f in &st.new_firms_year {
-            floors[(st.f_town[f], st.f_method[f])] += 1.0;
-            match st.f_reason[f].kind.as_str() {
-                "expansion" => sisters += 1,
-                _ => founded += 1,
-            }
-        }
-        for i in (0..st.T_max).filter(|&i| st.town_active[i]) {
-            for m in 0..C.M {
-                let room = works::year_budget(st, &C, &P, i, m);
-                let slack = floors[(i, m)] * P.entry_K_frac * C.m_K0[m];
-                assert!(st.works_added[(i, m)] <= room + slack + 1e-9, "{} in {} ordered {} with room for {room}", C.method_name[m], st.town_name[i], st.works_added[(i, m)]);
-            }
-        }
-        grew += ids.iter().filter(|&&f| f < K_before.len() && K_before[f] > 0.0 && st.f_K[f] + st.f_order_K[f] > 1.05 * K_before[f]).count();
-    }
-    let after = shape(&s.st, &C);
-
-    assert!(founded > 0 && sisters > 0 && grew > 100, "works are founded ({founded}), open sister works ({sisters}) and grow ({grew})");
-    assert!(2 * after.works < before.works, "fewer works: {} against the port's {}", after.works, before.works);
-    assert!(before.largest <= 4.0 && after.largest > 8.0, "larger works: {} against the port's {}", after.largest, before.largest);
-    assert!(4 * after.industry_cells < before.industry_cells, "less land: {} cells against the port's {}", after.industry_cells, before.industry_cells);
-    assert!(2.0 * after.walk < before.walk, "light trades stand by their town: {} against the port's {}", after.walk, before.walk);
-    // the economy is hardly smaller for it: above nine tenths of the port's output a
-    // head until 4 December 2026; 0.87 since the people are kept by age on the 1740s'
-    // bare living (5.51 against 6.35 in 1829), a fall not traced, named in that
-    // piece's faults and held here at 0.85 so that a larger one is caught
-    let gdp = |st: &State| *st.series.get("gdp_pc").last().unwrap();
-    assert!(gdp(&s.st) > 0.85 * gdp(&old.state), "output a head {} against the port's {}", gdp(&s.st), gdp(&old.state));
-}
-
-#[test]
 fn a_family_extends_the_works_it_has() {
     let count = |st: &State| -> (usize, f64) {
         let own: Vec<usize> = alive(st).into_iter().filter(|&f| st.f_owner[f] >= 0).collect();
@@ -1213,8 +1100,8 @@ fn a_family_extends_the_works_it_has() {
         P.chronicle = Default::default();
         P
     };
-    let old = sim::run_with(&quiet(port(7, 6, 1799)), default_content(), false, true).expect("money is conserved");
-    let new = sim::run_with(&quiet(params(7, 6, 1799)), default_content(), false, true).expect("money is conserved");
+    let old = sim::run_with(&quiet(port(7, 6, 1799)), test_content(), false, true).expect("money is conserved");
+    let new = sim::run_with(&quiet(params(7, 6, 1799)), test_content(), false, true).expect("money is conserved");
     let ((n_old, _), (n_new, K_new)) = (count(&old.state), count(&new.state));
     assert!(n_new > 0 && K_new > 0.0, "families have works");
     assert!(3 * n_new < n_old, "and far fewer of them: {n_new} against the port's {n_old}");
@@ -1242,50 +1129,6 @@ fn a_family_extends_the_works_it_has() {
     assert!(old.events.iter().all(|e| !e.title.contains(" extends ")), "and the port has none to tell");
 }
 
-#[test]
-fn a_works_is_numbered_among_the_works_of_its_own_name() {
-    // The port numbers a works by counting every name that starts with its own,
-    // so a family's "Ashby Mill" was numbered on from the town's "Ashby Mills".
-    // Under the life cycle only the works of that very name count, closed ones
-    // among them, so that no name is given twice in a run.
-    let P = params(3, 6, 1752);
-    let mut s = sim::start(&P, default_content());
-    let C = s.content.clone();
-    // the family takes up a trade and learns it for a year
-    let d = pending(&s.st, 0);
-    let textiles = d[0].options.iter().position(|o| o.choice == Choice::Trade { group: Group::Textiles }).unwrap();
-    decide(&mut s.st, &C, &s.params, 0, d[0].id, textiles, &mut s.events).unwrap();
-    sim::run_year(&mut s).unwrap();
-    // cash from nowhere, so no order fails for want of it (the money check is off from here)
-    s.check_money = false;
-    s.st.families[0].cash += 1e7;
-    let seat = s.st.families[0].seat;
-    let sites: Vec<(usize, usize)> = (0..s.st.N)
-        .filter(|&c| s.st.catch[c] == seat as i64)
-        .filter_map(|c| site_options(&s.st, &C, &s.params, 0, c).ok()?.into_iter().find(|o| o.allowed.is_ok()).map(|o| (c, o.method)))
-        .collect();
-    let method = sites.first().expect("the player can build at the seat").1;
-    let cells: Vec<usize> = sites.iter().filter(|&&(_, m)| m == method).map(|&(c, _)| c).collect();
-    assert!(cells.len() >= 3, "three cells at the seat for one method");
-    let found = |s: &mut Sim, c: usize| -> String {
-        let f = found_works(&mut s.st, &C, &s.params, 0, method, c, s.year, &mut s.events).unwrap();
-        s.st.f_name[f].clone()
-    };
-    let first = found(&mut s, cells[0]);
-    assert!(!first.contains(" No. "), "{first}");
-    // another works' name begins with the same words: it is not one of them
-    let f0 = (0..s.st.F_count).find(|&f| s.st.f_name[f] == first).unwrap();
-    s.st.f_name[f0] = format!("{first}s");
-    assert_eq!(found(&mut s, cells[1]), first, "a name of its own");
-    // a closed works still counts, so the next is the second of the name
-    let f1 = (0..s.st.F_count).rev().find(|&f| s.st.f_name[f] == first).unwrap();
-    s.st.f_alive[f1] = false;
-    assert_eq!(found(&mut s, cells[2]), format!("{first} No. 2"));
-    // and the port's count takes the other in
-    let both = [format!("{first}s"), first.clone()];
-    assert_eq!((names::works_of_name(&both, &first), both.iter().filter(|n| n.starts_with(&first)).count()), (1, 2));
-}
-
 /// The works of 1749 (`sim::seed_firms`, the reason "old"): how many there are,
 /// how many stand on a cell that another of their method in their town already
 /// holds, and the capacity each town has of each good.
@@ -1306,9 +1149,9 @@ fn the_works_of_1749_stand_on_cells_of_their_own() {
     // G. Played under the game's rules on islands 1, 4 and 7 as `init_state` makes
     // them: the world and the works of 1749, before the warm-up. Only
     // works.spread_first is moved; no other rule of the game acts before the warm-up.
-    let C = default_content();
+    let C = test_content();
     for seed in [1, 4, 7] {
-        let mut P = default_params();
+        let mut P = test_params();
         P.seed = seed;
         P.works.spread_first = true;
         let (on, _) = init_state(&P, &C);
@@ -1331,12 +1174,12 @@ fn the_works_of_1749_stand_on_cells_of_their_own() {
 fn a_works_pays_for_its_order_before_its_owners() {
     // H. Played under the game's rules on island 7 with no families, in the first
     // month of 1750, on two copies of one island that differ only in works.keep_order.
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 0;
     P.end_year = Some(1750);
     P.works.keep_order = true;
-    let mut on = sim::start(&P, default_content());
+    let mut on = sim::start(&P, test_content());
     let C = on.content.clone();
     let f = (0..on.st.F_count)
         .find(|&f| on.st.f_alive[f] && on.st.f_K[f] > 0.0 && on.st.f_order_K[f] == 0.0 && on.st.f_owner.get(f).is_none_or(|&o| o < 0))

@@ -25,9 +25,9 @@ fn every_good_has_a_unit_or_a_reason_for_none() {
     // the content with every stage of the tree laid, the game's goods after 1900 too
     check(&tree::game_content_at(u32::MAX), "every stage");
     // and as a run is played on it, the overlay laid over stage 0 by the game's rules
-    check(&tree::content(&default_params(), default_content()).unwrap(), "the game's rules");
+    check(&tree::content(&test_params(), test_content()).unwrap(), "the game's rules");
     // stage 0 alone, read from the file with no tree laid
-    check(&default_content(), "stage 0");
+    check(&test_content(), "stage 0");
 }
 
 #[test]

@@ -540,7 +540,7 @@ mod tests {
         let err = crate::Params::from_toml_str("[prices]\nglut_stop_months = inf\n").expect_err("a brake that never stops");
         assert!(err.contains("prices.glut_stop_months is inf, and it has to be an ordinary number"), "{err}");
         // the sweep's own reader meets the same refusal
-        let err = crate::sweep::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
+        let err = crate::params::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
         assert!(err.contains("prices.markup is -1"), "{err}");
         // the edges are sense: no markup, a brake that is off, a cliff at the start
         for text in ["prices = { markup = 0.0 }", "prices = { glut_months = 0.0, glut_stop_months = 0.0 }", "prices = { glut_stop_months = 4.0 }"] {

@@ -20,7 +20,6 @@
 use isostate_core::accounts;
 use isostate_core::inspect::{Thing, tell};
 use isostate_core::making::{Kind, MOST_LAND, MOST_SECTIONS, MOST_WORKS, Making};
-use isostate_core::params::Rules;
 use isostate_core::save::Game;
 
 fn sum(m: &Making, g: usize, from: &dyn Fn(Kind) -> bool, to: &dyn Fn(Kind) -> bool) -> f64 {
@@ -127,7 +126,7 @@ fn check(g: &Game) {
 
 #[test]
 fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
-    let mut g = Game::new(7, 6, 0);
+    let mut g = Game::small(7, 6, 0);
     // before a year has closed the books have nothing to show, and it says so
     let e = tell(&g.sim, Thing::Making(0)).expect_err("no year closed yet");
     assert!(e.starts_with("No year has closed yet") && e.ends_with('.'), "{e}");
@@ -145,11 +144,11 @@ fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
 fn without_the_books_the_making_is_refused_in_a_sentence() {
     // a game begun with the books switched off (until 3 December 2026, the
     // port's rules, which kept none)
-    let mut g = Game::under(Rules::Game, 7, 6, 0);
+    let mut g = Game::small(7, 6, 0);
     let mut P = g.sim.params.clone();
     P.accounts.enabled = false;
     P.gauges.enabled = false;
-    g.sim = isostate_core::sim::start(&P, Rules::Game.content());
+    g.sim = isostate_core::sim::start(&P, test_content());
     while g.sim.year < 1752 {
         if g.month().expect("a month is played") {
             g.turn();
@@ -208,3 +207,6 @@ fn one_firm_can_send_two_goods_and_a_section_can_supply_itself() {
     assert_eq!(m.said.matches('.').count(), 3);
     assert!(m.said.split('.').all(|line| line.split_whitespace().count() <= 18));
 }
+
+#[allow(unused_imports)]
+use isostate_core::{test_content, test_params};

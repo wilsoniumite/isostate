@@ -11,7 +11,7 @@ use isostate_core::*;
 
 /// The game's rules with six families on island 7 to `end_year`, from `start`.
 fn params(start: &str, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -67,7 +67,7 @@ fn the_byte_reads_back_within_half_a_step_over_its_range() {
 fn the_layer_is_every_land_squares_hands_in_every_year_from_both_starts() {
     for start in ["settled", "landfall"] {
         let P = params(start, 1753);
-        let mut sim = sim::start(&P, default_content());
+        let mut sim = sim::start(&P, test_content());
         let (N, y0) = (sim.st.N, sim.content.start_year);
         let mut years = 0;
         while sim.year <= sim.end_year {
@@ -97,7 +97,7 @@ fn writing_the_layer_leaves_the_island_as_it_was() {
     // the same island run twice, once with the layer written each year and once with
     // it written twice each year: the two play on the same, to the last digit
     let P = params("landfall", 1752);
-    let mut once = sim::start(&P, default_content());
+    let mut once = sim::start(&P, test_content());
     let mut twice = once.clone();
     while once.year <= once.end_year {
         sim::run_year(&mut once).unwrap();
@@ -118,7 +118,7 @@ fn writing_the_layer_leaves_the_island_as_it_was() {
 #[test]
 fn the_record_carries_the_layer_and_says_its_scale() {
     let P = params("landfall", 1751);
-    let res = sim::run_with(&P, default_content(), false, true).unwrap();
+    let res = sim::run_with(&P, test_content(), false, true).unwrap();
     let blob = record::pack(&res.state, &res.content, &res.params, &res.events, &res.rec, "test", false);
     let hlen = u32::from_le_bytes(blob[..4].try_into().unwrap()) as usize;
     let header: serde_json::Value = serde_json::from_slice(&blob[4..4 + hlen]).unwrap();
@@ -142,7 +142,7 @@ fn the_record_carries_the_layer_and_says_its_scale() {
 #[test]
 fn a_live_year_carries_the_same_bytes_as_the_record() {
     let P = params("settled", 1751);
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     let mut cursor = live::LiveCursor::new(&sim.content);
     let N = sim.st.N;
     while sim.year <= sim.end_year {

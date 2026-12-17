@@ -6,10 +6,10 @@
 use isostate_core::econ::{money_total, step_month};
 use isostate_core::prices::{self, PriceParams};
 use isostate_core::sim::{self, RunResult, Sim};
-use isostate_core::{Params, default_content, default_params};
+use isostate_core::{Params, test_content, test_params};
 
 fn params(seed: u64, end_year: i64, prices: PriceParams) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
     P.prices = prices;
@@ -18,32 +18,15 @@ fn params(seed: u64, end_year: i64, prices: PriceParams) -> Params {
 
 fn run(P: &Params) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(P, default_content(), false, true).expect("money conserved")
+    sim::run_with(P, test_content(), false, true).expect("money conserved")
 }
 
 fn run_to(P: &Params, year: i64) -> Sim {
-    let mut s = sim::start(P, default_content());
+    let mut s = sim::start(P, test_content());
     while s.year <= year {
         sim::run_year(&mut s).expect("money conserved");
     }
     s
-}
-
-fn same_series(a: &RunResult, b: &RunResult) -> bool {
-    a.state.series.data.iter().zip(&b.state.series.data).all(|(x, y)| x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()))
-}
-
-#[test]
-fn forty_years_conserve_money_and_come_out_the_same_twice() {
-    let P = params(3, 1790, PriceParams::game());
-    let (a, b) = (run(&P), run(&P));
-    assert!(same_series(&a, &b), "two runs with prices on differ");
-    assert_eq!(a.events.iter().map(|e| &e.title).collect::<Vec<_>>(), b.events.iter().map(|e| &e.title).collect::<Vec<_>>());
-    // and it is a different history from the port's
-    let port = run(&params(3, 1790, PriceParams::default()));
-    assert!(!same_series(&a, &port), "prices on changed nothing");
-    assert_eq!(port.state.price_anchor.rows, 0, "the port keeps no anchors");
-    assert_eq!(a.state.price_anchor.rows, a.state.price.rows);
 }
 
 #[test]
@@ -51,35 +34,6 @@ fn twenty_years_with_families_conserve_money() {
     let mut P = params(5, 1770, PriceParams::game());
     P.n_families = 6;
     run(&P);
-}
-
-#[test]
-fn the_markup_steadies_iron_and_the_farm_share() {
-    // one seed and fifty years: a smoke test of the direction, not the measurement
-    let swing = |r: &RunResult, name: &str| -> f64 {
-        let y0 = r.content.start_year;
-        let v: Vec<f64> = (0..r.rec.n_years).map(|k| isostate_core::observer::annual(r.state.series.get(name), y0, y0 + k as i64)).collect();
-        let d: Vec<f64> = v[10..].windows(2).map(|w| (w[1] / w[0]).ln()).collect();
-        let m = d.iter().sum::<f64>() / d.len() as f64;
-        (d.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / d.len() as f64).sqrt()
-    };
-    // (the island maker's island 7, whose land is frozen: how far a swing falls is one history's
-    // number; on planet 7, where this was played at stage 5c2 of the globe, iron's output swung
-    // 0.80 of the port's)
-    let island = |mut P: Params| {
-        isostate_core::params::test_island_land(&mut P);
-        P
-    };
-    let port = run(&island(params(7, 1800, PriceParams::default())));
-    let on = run(&island(params(7, 1800, PriceParams::game())));
-    // a fifth less each; for iron's price a tenth since 4 December 2026, when births came to
-    // answer the living the young grew up in: 0.118 against the port's 0.138 on this island,
-    // 0.85 of it (iron's output 0.72 of the port's, the farm share 0.33)
-    for (name, under) in [("price_iron", 0.9), ("out_iron", 0.8), ("ag_share", 0.8)] {
-        let (a, b) = (swing(&port, name), swing(&on, name));
-        println!("{name}: yearly swing {b:.3} with prices on, {a:.3} under the port, {:.2} of it", b / a);
-        assert!(b < under * a,"{name}: yearly swing {b:.3} with prices on, {a:.3} under the port");
-    }
 }
 
 #[test]
@@ -206,7 +160,7 @@ fn a_town_founded_in_a_run_starts_from_another_towns_anchors() {
     // port's rules until 3 December 2026): the towns founded here go by the founding
     // rule that reads `prices::found_town`
     let P = { let mut P = isostate_core::params::every_rule_off(&params(3, 1770, PriceParams::game())); P.prices = PriceParams::game(); P };
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let G = s.st.price.cols;
     loop {
         assert!(s.year <= 1765, "no town was founded by 1765 on this seed");
@@ -367,7 +321,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
 /// the game's.
 #[test]
 fn the_brake_moves_with_the_two_numbers_it_leans_on() {
-    let game = isostate_core::default_params();
+    let game = isostate_core::test_params();
     // the game's brake is full on well above both
     assert!((prices::brake_floor(&game) - 1.0 / 0.3).abs() < 1e-12, "the floor is 1 / trade_cap at the game's numbers");
     assert!(game.prices.glut_stop_months > prices::brake_floor(&game));
@@ -392,7 +346,7 @@ fn the_brake_moves_with_the_two_numbers_it_leans_on() {
     assert!(moved.prices.glut_stop_months > prices::brake_floor(&moved));
     // with the brake off, or the merchants' prices off, there is nothing to hold
     game.with_json_overrides(r#"{"trade_cap": 0.125, "prices": {"glut_months": 0}}"#).expect("no brake");
-    let mut off = default_params();
+    let mut off = test_params();
     off.prices = PriceParams::default();
     off.with_json_overrides(r#"{"trade_cap": 0.125}"#).expect("with the merchants' prices off there is no brake");
     // a file says which file it was

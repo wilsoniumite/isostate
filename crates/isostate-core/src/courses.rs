@@ -1499,39 +1499,6 @@ pub fn decode_year(bytes: &[u8]) -> Result<WaysYear, String> {
 
 // ---------------------------------------------------------------- measures
 
-/// The share of the drawn courses' length within `deg` degrees of the eight
-/// directions of the map (the measure of the lattice the roads' pieces used).
-pub fn share_on_eight(st: &State, deg: f32) -> (f64, f64) {
-    let b = &st.wc;
-    let (mut on, mut all) = (0.0f64, 0.0f64);
-    for (&l, c) in &b.courses {
-        if !b.drawn[l as usize] {
-            continue;
-        }
-        for pair in c.pts.windows(2) {
-            let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
-            let len = m::hypotf(q.0 - p.0, q.1 - p.1) as f64;
-            if len < 1e-6 {
-                continue;
-            }
-            let a = m::atan2f(q.1 - p.1, q.0 - p.0).to_degrees().rem_euclid(45.0);
-            if a.min(45.0 - a) <= deg {
-                on += len;
-            }
-            all += len;
-        }
-    }
-    (on, all)
-}
-
-/// Distance in squares (125 m) from a spot in cells to the nearest kept
-/// course about its cell, if any comes within half a cell of it.
-pub fn to_course(st: &State, x: f32, y: f32) -> Option<f32> {
-    let w = st.world.W;
-    let c = (y.floor().max(0.0) as usize).min(st.world.H - 1) * w + (x.floor().max(0.0) as usize).min(w - 1);
-    st.wc.near.get(c)?.iter().map(|s| seg_dist(x, y, s) * FINE as f32).reduce(f32::min)
-}
-
 /// What the probe of the true line counts over the courses drawn in a year
 /// (`probe`; docs/rules/courses.md, "The true line").
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

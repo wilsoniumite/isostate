@@ -10,7 +10,7 @@
 use isostate_core::*;
 
 fn params(start: &str, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -23,7 +23,7 @@ fn the_hands_are_counted_from_the_first_month_of_the_warm_up() {
     let P = params("settled", 1751);
     // where the rows are made, before the warm-up: every town counted, its
     // share in work its count, and the first hands read from it
-    let (st, _) = sim::init_state(&P, &default_content());
+    let (st, _) = sim::init_state(&P, &test_content());
     let w = &st.who_works;
     for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
         assert!(w.share[t] > 0.3 && w.share[t] < 0.6, "town {t}: {}", w.share[t]);
@@ -31,7 +31,7 @@ fn the_hands_are_counted_from_the_first_month_of_the_warm_up() {
         assert!((st.ag_labor[t] - 0.7 * hands).abs() <= 1e-9 * hands, "town {t}");
     }
     // as the first year opens the count is taken again, and the series hold it from January 1750
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     let ys = &sim.st.who_works.years;
     assert_eq!((ys.len(), ys[0].year), (1, 1750));
     sim::run_year(&mut sim).unwrap();
@@ -54,7 +54,7 @@ fn the_old_country_is_the_first_people_of_both_starts_counted() {
     println!("the old country's hands a head: {old:.4}");
     assert!(old > 0.45 && old < 0.55, "{old}");
     for start in ["settled", "landfall"] {
-        let (st, _) = sim::init_state(&params(start, 1750), &default_content());
+        let (st, _) = sim::init_state(&params(start, 1750), &test_content());
         for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
             assert!((st.who_works.share[t] - old).abs() < 1e-12, "{start}, town {t}: {} against {old}", st.who_works.share[t]);
         }
@@ -66,7 +66,7 @@ fn with_the_games_people_off_a_town_works_as_an_old_country() {
     // no ages are kept, and a town's hands are an old country's share of its people
     let mut P = params("settled", 1751);
     P.people.enabled = false;
-    let (st, _) = sim::init_state(&P, &default_content());
+    let (st, _) = sim::init_state(&P, &test_content());
     assert!(st.ages.is_empty() && st.who_works.share.is_empty());
     let old = who_works::old_country(&P);
     for t in (0..st.T_max).filter(|&t| st.town_active[t]) {

@@ -36,10 +36,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::mat::Mat;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The name of the need, of the good and of the method (an idea of the tree).
@@ -371,39 +369,3 @@ pub fn add_series(reg: &mut crate::observer::Series, C: &Content, P: &Params, n_
     reg.add("care_price_wage", "Care's price over the wage", "prices", "wages", n_months);
 }
 
-/// The rule's facts, every tenth year from 1900 to the end: care's hands over
-/// all at work (`care_hands_Y`), its part of what households pay for goods
-/// (`care_spend_Y`), its price over the wage (`care_price_wage_Y`) and over the
-/// households' goods (`care_price_goods_Y`, 1 in the base year, `BASE_AFTER`
-/// years after it was first bought); the first year it was bought
-/// (`care_first_year`) and the most of December's making in stock at a year's
-/// end (`care_kept_most`, never more than one). Kept wherever the content
-/// has care, without a value while the rule is off.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !present(C) {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |y: i64| st.care.years.iter().find(|c| c.year == y);
-    let years: Vec<i64> = (1900..=y1).step_by(10).filter(|&y| y >= y0).collect();
-    for &y in &years {
-        out.push((format!("care_hands_{y}"), Kind::Share, at(y).map_or(f64::NAN, |c| c.hands)));
-    }
-    for &y in &years {
-        out.push((format!("care_spend_{y}"), Kind::Share, at(y).map_or(f64::NAN, |c| c.spend)));
-    }
-    for &y in &years {
-        out.push((format!("care_price_wage_{y}"), Kind::Real, at(y).map_or(f64::NAN, |c| c.price_wage)));
-    }
-    for &y in &years {
-        out.push((format!("care_price_goods_{y}"), Kind::Real, at(y).map_or(f64::NAN, |c| c.price_goods)));
-    }
-    let first = st.care.years.iter().find(|c| c.spend > 0.0).map_or(f64::NAN, |c| c.year as f64);
-    out.push(("care_first_year".to_string(), Kind::Year, first));
-    let kept = st.care.years.iter().map(|c| c.kept).fold(0.0, f64::max);
-    out.push(("care_kept_most".to_string(), Kind::Real, kept));
-    out
-}

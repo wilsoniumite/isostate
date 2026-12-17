@@ -39,10 +39,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::families;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The holders, in the order `stake` keeps them.
@@ -272,38 +270,3 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     st.owners.years.push(OwnersYear { year, book: book_by, div: [a[0], a[1], a[2]], lords_income: a[3] });
 }
 
-fn ratio(a: f64, b: f64) -> f64 {
-    if b.abs() > 1e-12 { a / b } else { f64::NAN }
-}
-
-/// The rule's facts at the sweep's marks: the shares of the works' book held by
-/// families, landlords and households; the landlords' share of the year's
-/// dividends; their dividends over their whole income; and the largest gap
-/// from one of any works' shares. None unless the rule was on.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !r.params.owners.enabled {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let marks = crate::facts::marks(y0, y1);
-    let at = |y: i64| st.owners.years.iter().find(|o| o.year == y);
-    for (k, who) in ["families", "lords", "hh"].iter().enumerate() {
-        for &y in &marks {
-            let v = at(y).map_or(f64::NAN, |o| ratio(o.book[k], o.book.iter().sum()));
-            out.push((format!("owners_works_{who}_{y}"), Kind::Share, v));
-        }
-    }
-    for &y in &marks {
-        let v = at(y).map_or(f64::NAN, |o| ratio(o.div[1], o.div.iter().sum()));
-        out.push((format!("owners_div_lords_{y}"), Kind::Share, v));
-    }
-    for &y in &marks {
-        let v = at(y).map_or(f64::NAN, |o| ratio(o.div[1], o.lords_income));
-        out.push((format!("owners_lords_from_works_{y}"), Kind::Share, v));
-    }
-    out.push(("owners_stake_worst".into(), Kind::Real, st.owners.worst));
-    out
-}

@@ -33,9 +33,7 @@
 use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
-use crate::facts::Kind;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The numbers of the three rules.
@@ -169,28 +167,3 @@ pub fn room_elasticity(P: &Params, year_now: i64) -> Option<f64> {
 
 // ---------------------------------------------------------------- the facts
 
-/// The facts (`docs/rules/city.md`, "Facts"), from the record, so a run with
-/// the rules off has them too: in 1900, 1950, 2000 and the last year, the largest town's
-/// townsfolk, its share of all townsfolk, and the second town's over it.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (C, P, rec) = (&r.content, &r.params, &r.rec);
-    let mut out = Vec::new();
-    if !P.towns.enabled || rec.n_years == 0 {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    let T = rec.T;
-    for y in crate::facts::marks(y0, y1).into_iter().filter(|&y| y >= 1900 && (y % 50 == 0 || y == y1)) {
-        let k = (y - y0) as usize;
-        let mut u: Vec<f64> = (0..T).filter(|&t| rec.town_active[k * T + t] != 0).map(|t| rec.town_urban[k * T + t] as f64).collect();
-        u.sort_by(|a, b| b.total_cmp(a));
-        let all: f64 = u.iter().sum();
-        let first = u.first().copied().unwrap_or(f64::NAN);
-        let second = u.get(1).copied().unwrap_or(f64::NAN);
-        out.push((format!("townsfolk_largest_{y}"), Kind::Count, first));
-        out.push((format!("townsfolk_largest_share_{y}"), Kind::Share, if all > 0.0 { first / all } else { f64::NAN }));
-        out.push((format!("townsfolk_second_over_first_{y}"), Kind::Ratio, second / first));
-    }
-    out
-}

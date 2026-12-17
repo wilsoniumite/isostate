@@ -5,7 +5,7 @@ use isostate_core::*;
 
 #[test]
 fn new_games_burn_the_fuels_delivered_and_the_sweep_can_compare_both_rules() {
-    let enabled = default_params();
+    let enabled = test_params();
     assert!(enabled.fuel.ration && !enabled.fuel.fallback);
     let p = enabled.with_toml_overrides("[fuel]\nration = false").unwrap();
     assert!(!p.fuel.ration);
@@ -23,10 +23,10 @@ fn new_games_burn_the_fuels_delivered_and_the_sweep_can_compare_both_rules() {
 
 #[test]
 fn a_second_choice_spends_only_the_missing_fuel_bill() {
-    let mut p = default_params();
+    let mut p = test_params();
     p.n_families = 6;
     p.fuel.ration = true;
-    let mut sim = sim::start(&p, default_content());
+    let mut sim = sim::start(&p, test_content());
     let c = &sim.content;
     let wood = c.gi("timber");
     let coal = c.gi("coal");
@@ -111,14 +111,14 @@ fn running_a_motor_cannot_burn_negative_fuel() {
     // When the drive is short the hands can still do some of its work.
     // Compare the books with the year's heat by fuel independently of
     // whether the works can also produce that fuel itself.
-    let mut p = default_params();
+    let mut p = test_params();
     p.seed = 33;
     p.n_families = 6;
     p.end_year = Some(1940);
     p.accounts.enabled = true;
     p.fuel.ration = true;
     landfall::landfall(&mut p);
-    let mut s = sim::start(&p, Rules::Game.content());
+    let mut s = sim::start(&p, test_content());
     let field = accounts::GOODS_FIELDS.iter().position(|&x| x == "works_fuel").unwrap();
     let mut short = false;
     while s.year <= s.end_year {
@@ -151,9 +151,9 @@ fn running_a_motor_cannot_burn_negative_fuel() {
 fn a_short_fuel_stays_within_the_works_allocation() {
     // Two copies of the same town, the same desired production and the same
     // day at market. With coal gone, only the other fuels can give heat.
-    let mut p = default_params();
+    let mut p = test_params();
     p.n_families = 6;
-    let mut sim = sim::start(&p, default_content());
+    let mut sim = sim::start(&p, test_content());
     let c = &sim.content;
     let coal = c.good_name.iter().position(|g| g == "coal").unwrap();
     for t in 0..sim.st.T_max {
