@@ -76,7 +76,7 @@ pub struct ChronicleParams {
     /// and a half times is the line beside the game's other rules: with the
     /// merchants' prices a district's coal no longer swings with the iron
     /// trade, and the 2 this was first set at, under the port, is passed less
-    /// than once a run (docs/rules/chronicle.md, "In company").
+    /// than once a run (docs/rules/chronicle.md, "Its numbers").
     pub boom_years: i64,
     pub boom_growth: f64,
     pub boom_share: f64,

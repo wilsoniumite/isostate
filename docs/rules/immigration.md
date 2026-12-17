@@ -42,7 +42,7 @@ They bring no money. Every purse is the island's, and the monthly check of the m
 - A port hungry in 1761 takes nobody in 1761 to 1765 and takes settlers again in 1766; food at 0.9 is not hungry; with `shun_hungry` off a hungry port still draws them (`no_settlers_to_a_hungry_port`).
 - The living abroad stands still to `abroad_from` and doubles in about seventy years after; `AGES` sums to one (`the_living_abroad_stands_still_and_then_grows`).
 - The hungry towns are marked before the ports are read, so a port's own famine of this year counts this year.
-- Read a head instead of like for like, a colony full of children draws fewer settlers in its first decades than its hands earn.
+- Read a head instead of like for like, a colony full of children draws too few settlers in its first decades for what a hand there earns.
 
 ## What is wrong with it
 
