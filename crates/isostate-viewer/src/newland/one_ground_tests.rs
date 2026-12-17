@@ -250,7 +250,7 @@ fn the_squares_not_covered_once_on_the_eight_islands() {
     }
 }
 
-/// Before 0.3.0 (docs/designs/globe.md): the depth the water's colour and the bed's paint read is
+/// Before 0.3.0 (docs/designs/globe.md at the tag v0.6.0): the depth the water's colour and the bed's paint read is
 /// the water's own in metres where the ground is within a few metres of the tide, and the drawn
 /// heights' difference, as it always was, above that.
 #[test]

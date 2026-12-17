@@ -71,7 +71,7 @@ pub struct SquaresParams {
 impl crate::params::Rule for SquaresParams {}
 
 impl Default for SquaresParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> SquaresParams {
         SquaresParams { enabled: false, keep: 0.7 }
     }

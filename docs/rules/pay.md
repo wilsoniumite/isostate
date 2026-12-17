@@ -17,7 +17,7 @@ this rule (`pay.rs`) only watches, and nobody's choices answer to its figures.
    beside them the plain (hauling and tending) and the schooled (clerking and
    judging), reckoned as two markets of their own (`KIND_OF`), not added up
    from the four.
-3. `play`, for each year from `FROM` (1900):
+3. `play`, for each year from `first_year`, the first the record of the tasks shows machines holding any of the work, in the works or on the land:
    - **The demand at equal pay** is each group's share of all hands, the
      mean of the last `SETTLE_YEARS` years.
    - **Hands follow the work.** In the first year each group's hands are
@@ -32,15 +32,15 @@ this rule (`pay.rs`) only watches, and nobody's choices answer to its figures.
    (`real_wage_linked`, [gauges.md](gauges.md#the-linked-measure)), or the
    chained one in a run that does not keep it.
 5. `close_year` (from `sim::end_year`, after the tasks close the year) plays
-   the whole reckoning again from 1900 at the rules' dials and writes every
+   the whole reckoning again from that year at the rules' dials and writes every
    year since into its twelve months. It keeps no state, so a dial turned in
    a running game reads the whole century at the new dial.
 
-**Series** (one figure a year in all twelve months; nothing before 1900):
+**Series** (one figure a year in all twelve months; nothing before the first year):
 `pay_hands_CLASS`, `pay_CLASS` (over the mean), `pay_real_CLASS` and
 `pay_schooled_over_plain`. `year_series` hands a year to `LiveYear`.
 
-**On screen.** The Markets panel's Work half draws three charts from 1900
+**On screen.** The Markets panel's Work half draws three charts from the first year with figures
 (`work_charts.rs`): each class's pay over the mean, each class's real pay,
 and the schooled over the plain. The viewer runs `pay::reckon` itself on
 the hands it holds with its own `Dials`, so moving a chip redraws the charts
@@ -64,7 +64,6 @@ class to another.
 | `pay.watch` | on | the switch; fixed when the island is made | |
 | `pay.bend` | 0.3 | how far demand for a class bends to its pay | measured on the island's machines (above) |
 | `pay.follow_years` | 10 | years hands take to follow the work | picked by hand, within 10 to 30 |
-| `FROM` | 1900 | the first year reckoned | picked by hand: a date |
 | `SETTLE_YEARS` | 5 | years the demand is the mean of | one turn of the works' building cycle and of timber's |
 | `LEAST_BEND` | 0.05 | a smaller bend is held here | so no pay runs out of what a float holds |
 | `FEWEST_YEARS` | 1 | fewer years to follow are held here | as above |
@@ -101,8 +100,8 @@ may be turned. The default is off; `game()` turns it on.
   in fixed shares, so the mix of goods and methods adds nothing.
 - **Tending gains on a machine that is not there.** No machine tends in a
   works, so tending's share of hands grows and its pay with it.
-- **Before 1900 nothing is reckoned**, and 1900 is equal pay by
-  construction: a date in place of a cause.
+- **Before machines hold any work nothing is reckoned**, and that year is
+  equal pay by construction.
 - One year's figure moves a few per cent; read several.
 
 Incomes from work and property ([incomes](../designs/incomes.md), in

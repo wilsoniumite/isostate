@@ -1,4 +1,4 @@
-//! What each planet's played area covers (docs/designs/globe.md, "Stage 5c2"):
+//! What each planet's played area covers (docs/designs/globe.md at the tag v0.6.0, "Stage 5c2"):
 //! one line a planet, for choosing the areas the gate's sweeps play.
 //!
 //!     cargo run --profile work -p isostate-core --example globe_areas -- SEEDS [--coal]

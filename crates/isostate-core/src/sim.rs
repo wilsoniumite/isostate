@@ -785,13 +785,12 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
             return Err(format!("{what} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(v)));
         }
     }
-    // A money stock below nothing is no leak: the month's issue of new money
-    // is a share of the money counted before the month's wages and dividends
-    // reach the households, and in a month when those run to many times the
-    // money it is less than nothing (docs/rules/mines.md, "What must stay true").
-    // An island in that state is past saving, so the run stops here and says
-    // so, where the check below would allow a millionth of one unit and read
-    // the purses' rounding as money lost.
+    // A money stock below nothing cannot come of the issue of new money, a
+    // share of the money as the month began (`money.rs`), so it is a purse
+    // driven under nought by what it paid. An island in that state is past
+    // saving, so the run stops here and says so, where the check below would
+    // allow a millionth of one unit and read the purses' rounding as money
+    // lost.
     if st.money_now < 0.0 {
         return Err(format!(
             "the island's money went below nothing in {year}-{month:02} ({:.6e}), and a run cannot go on from there",

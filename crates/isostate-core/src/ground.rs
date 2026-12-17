@@ -91,7 +91,7 @@ pub struct GroundParams {
 impl crate::params::Rule for GroundParams {}
 
 impl Default for GroundParams {
-    /// Off: what the port runs with. The numbers are the game's.
+    /// Off: the game without this rule. The numbers are the game's.
     fn default() -> GroundParams {
         GroundParams {
             enabled: false,
@@ -453,7 +453,6 @@ pub fn square_bid(C: &Content, st: &State, P: &Params, year: i64, i: usize) -> O
     Some(r * clear_room(C, P, year, year, ceiling_year(st, P, year), true))
 }
 
-/// Put away the year whose months have just run.
 /// Put away the year whose months have just run.
 fn close_year(st: &mut State, P: &Params, year: i64) {
     let anchor = crate::longrun::anchor(st, P);

@@ -43,7 +43,7 @@ fn the_lowland_is_the_games_planet_and_off_the_planet_is_the_one_it_was() {
     assert_eq!(before, off);
 }
 
-/// The margins' shortening (`GlobeParams::shorten`, docs/designs/globe.md,
+/// The margins' shortening (`GlobeParams::shorten`, docs/designs/globe.md at the tag v0.6.0,
 /// "The high mountains by their cause"): off in the game and in `Default`,
 /// written only when on, laid on the lowland (the land's model 3), and its
 /// planet is another, under a name of its own. No planet is made here.

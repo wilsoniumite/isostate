@@ -111,7 +111,7 @@ impl crate::params::Rule for ChronicleParams {
 }
 
 impl Default for ChronicleParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> ChronicleParams {
         ChronicleParams {
             enabled: false,
@@ -1378,23 +1378,23 @@ fn new_towns_of_decade(st: &State, P: &Params, year: i64, start_year: i64, event
     events.push(ev);
 }
 
-/// The year's hunger (`people::growth`) says how short the food ran. The 0.82
-/// is the port's line for a famine.
+/// The year's hunger (`people::growth`) says how short the food ran, against
+/// the line for a famine (`people::FAMINE_LINE`).
 pub fn famine_provenance(st: &State, P: &Params, year: i64, events: &mut [Event]) {
     if !P.chronicle.enabled {
         return;
     }
     for e in events.iter_mut().filter(|e| e.kind == "famine" && e.why.is_none() && e.year.floor() as i64 == year) {
         let Some(t) = e.town else { continue };
-        let hit = (0..st.T_max).filter(|&i| st.town_active[i] && st.food_min_acc[i] < 0.82 && st.town_founded[i] < year - 2).count();
+        let hit = (0..st.T_max).filter(|&i| st.town_active[i] && st.food_min_acc[i] < crate::people::FAMINE_LINE && st.town_founded[i] < year - 2).count();
         e.why = why(
             P,
             "food short at the worst month of the year",
             &format!("the least share of their food that households in {} got in a month", st.town_name[t]),
             st.food_min_acc[t],
-            0.82,
+            crate::people::FAMINE_LINE,
             None,
-            format!("{} got {} of its food at the worst point (hunger is under 82%); {} went hungry, and three or more are told as one", st.town_name[t], fmt_pct(st.food_min_acc[t], 0), if hit == 1 { "one town".to_string() } else { format!("{} towns", number(hit)) }),
+            format!("{} got {} of its food at the worst point (hunger is under {}); {} went hungry, and three or more are told as one", st.town_name[t], fmt_pct(st.food_min_acc[t], 0), fmt_pct(crate::people::FAMINE_LINE, 0), if hit == 1 { "one town".to_string() } else { format!("{} towns", number(hit)) }),
         );
     }
 }

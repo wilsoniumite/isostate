@@ -7,9 +7,9 @@
 //! and three rules act on the goods made together and on the cards that make
 //! them:
 //!
-//! - **A co-product's floor is nought.** A good that any card with several
-//!   outputs makes, named or not, has no floor under its price
-//!   (`longrun::floor`); its ceiling is the same as every good's.
+//! - **A co-product's floor is next to nought.** A good that any card with
+//!   several outputs makes, named or not, has its floor at `FLOOR`, a millionth
+//!   of its base price (`longrun::floor`); its ceiling is the same as every good's.
 //! - **The brake falls on each output.** The merchants take each output of a
 //!   works or a land sector with several outputs as far as their stock of that
 //!   good lets them (`prices::take_from`, on each output's own stock, sales and

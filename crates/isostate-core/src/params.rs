@@ -428,7 +428,8 @@ pub struct Params {
     pub squares: crate::squares::SquaresParams,
     /// Courses: which ways the carts wore, where each passes through its
     /// cells and the course it runs, kept by the simulation for the squares
-    /// and the record. Read by no rule (see docs/rules/courses.md).
+    /// and the record. The highways price a trunk road on its course (see
+    /// docs/rules/courses.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub courses: crate::courses::CourseParams,
     /// Carriage in hands: a load takes hands and they are paid a wage

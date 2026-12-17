@@ -158,7 +158,7 @@ impl Rock {
 
     /// The core's seven rocks (`isostate-core`'s `landform::ROCK_NAMES`: basement,
     /// cap, soft, band, vale, coal measures, alluvium) that this rock would be
-    /// read as, by its index there. docs/designs/globe.md has the table.
+    /// read as, by its index there. docs/designs/globe.md at the tag v0.6.0 has the table.
     pub fn core_rock(self) -> u8 {
         use Rock::*;
         match self {

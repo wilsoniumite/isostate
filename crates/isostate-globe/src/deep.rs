@@ -1,5 +1,5 @@
 //! Deep time, part A: the land's shape from its history (4 December 2026;
-//! docs/designs/globe.md, "Deep time A"). The rivers wear the land in every
+//! docs/designs/globe.md at the tag v0.6.0, "Deep time A"). The rivers wear the land in every
 //! era of the plates, not only in the last 16 Myr, and the wear goes into the
 //! crust: rock worn off a column of floating crust thins it, so the plates'
 //! own rule for height lowers the ground by 150 m for each km taken, while the

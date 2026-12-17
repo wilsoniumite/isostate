@@ -1,9 +1,8 @@
 //! Promoters of ways: who proposes a line, what it is reckoned to be worth, who
 //! pays for it and when it opens (`docs/rules/railways.md`).
 //!
-//! The port's promoters (`rail.rs`) look at pairs of towns and at the 25 busiest
-//! cells of the map, and by the 1850s they have nothing left to look at. These
-//! look further:
+//! Promoters who look only at pairs of towns and at the 25 busiest cells of
+//! the map have nothing left to look at by the 1850s. These look further:
 //!
 //! - **Trunks** between two towns, as before.
 //! - **Town branches**: every town with no track is routed to the nearest point of
@@ -48,7 +47,8 @@ use crate::transport as tr;
 use crate::util::{argsort, fmt_pct, pairwise_sum};
 use crate::world::{HILLS, LOWLAND, MOUNTAINS, World};
 
-/// `Project::way` of the port's own railway projects (`rail.rs`).
+/// `Project::way` of a project made by no way's promoters: none is made now,
+/// and a project of 0 takes the defaults `Project::months` and `wages` of 0 give.
 pub const PORT: u8 = 0;
 /// `Project::way` of the game's railways.
 pub const RAILWAY: u8 = 1;
@@ -123,7 +123,7 @@ pub struct Way {
     /// falls (length G, or empty): a canal's locks. A railway has none.
     pub rise: Vec<f64>,
     /// Wages paid on every shilling of materials (`econ::step_month` pays the
-    /// navvies so): three tenths for a railway, as in the port.
+    /// navvies so): three tenths for a railway.
     pub wages: f64,
     /// A way that floats: it is a layer of its own over the cells, joined only
     /// along its lines, and a load pays this to get on to it and again to get
@@ -131,7 +131,7 @@ pub struct Way {
     /// where every cell is a station and neighbouring cells of track are joined.
     pub wharf: Option<f64>,
     /// Months a line takes if the market fills every order: 1 or more
-    /// (`Project::months` of 0 marks a project of the port's).
+    /// (`Project::months` of 0 marks a project of no way's, which none is now).
     pub build_months: f64,
     pub build: BuildCost,
     /// How well a town knows how to build the way (a column of `st.know` for
@@ -494,7 +494,7 @@ impl Net {
         let layer = (way.layer)(st);
         let mut laid: Vec<bool> = layer.iter().map(|&r| r > 0).collect();
         let mut g = st.graph.clone();
-        // haulage (docs/rules/haulage.md): the promoters reckon on the railway as the port's graph has it
+        // haulage (docs/rules/haulage.md): the promoters reckon on the railway as the plain cost graph has it
         g.flatten_train();
         if let Some(rivals) = way.rivals {
             rivals(st, P, &mut g);
@@ -606,7 +606,7 @@ fn materials(way: &Way, world: &World, path: &[usize], new_cells: &[usize]) -> V
 }
 
 /// The wages a project pays on every shilling of materials: its way's, or the
-/// port's three tenths (`Project::wages` of 0 marks a project of the port's).
+/// three tenths (`Project::wages` of 0 marks a project of no way's).
 pub fn navvy_share(pr: &Project) -> f64 {
     if pr.wages > 0.0 { pr.wages } else { 0.3 }
 }
@@ -1072,8 +1072,8 @@ fn month_bill(rq: &[f64], price: &[f64], wages: f64) -> f64 {
 }
 
 /// The month's order of materials for a line of the game's promoters, cut down to
-/// what its cash will pay for at today's prices. The port's projects (months 0)
-/// buy on regardless and are topped up afterwards; these never owe anything, so
+/// what its cash will pay for at today's prices. A project of no way's (months 0)
+/// buys on regardless and are topped up afterwards; these never owe anything, so
 /// dear rails slow a line down and a rush is held back by the money behind it.
 pub fn within_means(pr: &Project, rq: &mut [f64], price: &[f64]) {
     if pr.months <= 0.0 {
@@ -1172,7 +1172,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
         });
         let trunk = pr.serves == SERVES_TRUNK;
         if way.id == RAILWAY {
-            // the record's list of opened railways (b is -1 for a branch, as for the port's spurs)
+            // the record's list of opened railways (b is -1 for a branch)
             st.rail_opened.push(RailOpened { year: year_float, a: pr.a, b: if trunk { pr.b as i64 } else { -1 }, km: pr.length_km });
         }
         let (a_, b_) = (pr.a, pr.b);
@@ -1286,7 +1286,7 @@ mod tests {
     /// reads a cell that `h` stops at 1 by its metres, and every other cell by
     /// `h` to the bit, so that two
     /// cells at 3,000 and 2,400 m are 0.4 of a unit of height apart to the
-    /// railway's route and the port's rail graph alike.
+    /// railway's route and `transport::rail_build_graph` alike.
     #[test]
     fn a_way_reads_the_height_past_h_ref_in_metres() {
         let (P, C) = (default_params(), default_content());

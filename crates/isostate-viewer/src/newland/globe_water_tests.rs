@@ -1,5 +1,5 @@
 //! The water of a piece of a globe as the viewer draws it, measured beside the islands'
-//! (docs/designs/globe.md, "The globe's water in the game"): the waterfalls the rivers have, how
+//! (docs/designs/globe.md at the tag v0.6.0, "The globe's water in the game"): the waterfalls the rivers have, how
 //! high and how long, and how many stand at a river's mouth.
 //!
 //!     ISOSTATE_GLOBE_CACHE=DIR cargo test -p isostate-viewer --bin isostate-viewer globe_water -- --ignored --nocapture

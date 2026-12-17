@@ -3013,7 +3013,7 @@ impl Worn {
     }
 
     /// What is wrong with the water, by the rules every planet's water is to
-    /// keep (docs/designs/globe.md, stage 4a), as a list; empty when all is well.
+    /// keep (docs/designs/globe.md at the tag v0.6.0, stage 4a), as a list; empty when all is well.
     pub fn faults(&self) -> Vec<String> {
         let n = self.grid.cells();
         let w = &self.water;

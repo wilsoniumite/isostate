@@ -151,7 +151,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
     }
     // like for like (docs/rules/immigration.md): with the hands counted by age, a port's
     // baskets a hand times an old country's hands a head
-    let old = Some(crate::who_works::old_country(P));
+    let old = crate::who_works::old_country(P);
     let mut came = vec![0.0; T];
     let mut shunned_ports = 0;
     for &t in &ports {
@@ -160,11 +160,9 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
             continue;
         }
         let mut here = y.get(t).copied().unwrap_or(0.0);
-        if let Some(old) = old {
-            let hands = crate::who_works::hands(st, P, t);
-            if hands > 0.0 {
-                here *= old * st.pop[t] / hands;
-            }
+        let hands = crate::who_works::hands(st, P, t);
+        if hands > 0.0 {
+            here *= old * st.pop[t] / hands;
         }
         let pull = (here / there - 1.0).clamp(0.0, 1.0);
         let n = (pull * (ip.ships * st.pop[t] / port_people.max(1.0) + ip.rate * st.pop[t])).min(ip.max_share * st.pop[t]).max(0.0);

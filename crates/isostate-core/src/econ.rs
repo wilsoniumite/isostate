@@ -99,10 +99,18 @@ pub fn service_mix_widths(price: &Mat, props: &Mat, widths: &[f64]) -> (Mat, Mat
 }
 
 /// Logit mix of fuels for one buyer: writes the shares, returns the price of one unit of heat.
+/// Up to eight fuels are worked on the stack, more on the heap, by the same sums.
 pub fn heat_mix(fuel_price: &[f64], heatval: &[f64], theta: f64, share: &mut [f64]) -> f64 {
     let n = fuel_price.len();
-    let mut s = [0.0f64; 8];
-    let mut z = [0.0f64; 8];
+    let (mut s_few, mut z_few) = ([0.0f64; 8], [0.0f64; 8]);
+    let (mut s_many, mut z_many) = (Vec::new(), Vec::new());
+    let (s, z): (&mut [f64], &mut [f64]) = if n <= 8 {
+        (&mut s_few, &mut z_few)
+    } else {
+        s_many.resize(n, 0.0);
+        z_many.resize(n, 0.0);
+        (&mut s_many, &mut z_many)
+    };
     let mut smin = f64::INFINITY;
     for k in 0..n {
         s[k] = fuel_price[k] / heatval[k];
@@ -1306,7 +1314,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 if taken < G {
                     fill_in = fill_in.min(1.0);
                 }
-                // tasks (docs/rules/tending.md, "The slumps"): a works whose
+                // tasks (docs/rules/tasks.md, "A machine short of its run good"): a works whose
                 // machines run on the good it makes runs them on its own making, so
                 // the market's shortage of that good does not stand them idle
                 fr = r.run.iter().filter(|&&(g, _)| !C.method_makes(fm[i], g)).map(|&(g, _)| fill[(t, g)]).fold(1.0, f64::min);
@@ -1503,8 +1511,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         sales_value[t] += hh_spend[t] + lord_spend[t];
     }
     // the lorry (docs/rules/tasks.md, "The lorry"): the hauliers own their lorries and pay for
-    // their oil and plant: under the hauliers' till out of the till their carting
-    // is paid into, and without it out of the households' purse
+    // their oil and plant out of the hauliers' till their carting is paid into,
+    // and what the till lacks out of the households' purse
     let cart_pay = ledger.paid(C, p, &LORRIES);
     for (t, &v) in cart_pay.iter().enumerate() {
         merch[t] += v;

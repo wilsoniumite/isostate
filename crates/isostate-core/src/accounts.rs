@@ -48,7 +48,7 @@ impl crate::params::Rule for AccountsParams {
 }
 
 impl Default for AccountsParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> AccountsParams {
         AccountsParams { enabled: false, works: true }
     }

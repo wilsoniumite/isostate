@@ -81,7 +81,7 @@ pub struct EraSettings {
     pub drilling: bool,
     /// the tending machines (the uses behind the game's `tasks.tending`: the moving line, the automatic
     /// machine, the robot, the line that runs itself) may take tasks under `tasks`. Off, as the game's own
-    /// switch stands off under the game's rules (docs/rules/tending.md, "Why it stands off"), so that matter
+    /// switch stands off under the game's rules (docs/rules/tending.md at the tag v0.6.0, "Why it stands off"), so that matter
     /// runs the rule the game runs; read by labour.rs only
     pub tending: bool,
     /// every use's quality is read from its ladder (the game's `rungs`, copied into data/task_rule.toml),
