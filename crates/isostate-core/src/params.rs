@@ -1144,8 +1144,15 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// neighbour, which knew each idea from a table of years), and
 /// `state.book_file`, the file of history's book of acts, which went with
 /// that book (a file that asks for `state.book = "history"` is refused, see
-/// [`retired`]). A name with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file"];
+/// [`retired`]). Two switches of the works never on went too:
+/// `works.order_queue` (scarce parts for first plants given to the site
+/// nearest done) and `works.build_extension` (a funded, half-delivered
+/// plant given a second six years before it was given up). A name with a
+/// dot is a setting inside a rule's table.
+pub const FORGOTTEN: &[&str] = &[
+    "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
+    "state.book_file", "works.order_queue", "works.build_extension",
+];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.

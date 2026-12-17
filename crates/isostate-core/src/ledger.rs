@@ -245,11 +245,6 @@ impl Ledger {
         self.lines[place(kind)].as_ref()
     }
 
-    /// The order queue shares this month's allotment before sales are recorded.
-    pub(crate) fn works_orders_mut(&mut self) -> &mut Line {
-        self.lines[place((Buyer::WorksOrders, Trade::Plant))].as_mut().expect("works orders were asked")
-    }
-
     pub fn got(&self, kind: Kind) -> Option<&Mat> {
         self.line(kind).map(|l| &l.got)
     }
