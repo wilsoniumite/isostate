@@ -1218,6 +1218,16 @@ bushwillow_bark = "#7d7a70"
 flatsedge = "#6a9a45"
 flatsedge_straw = "#bda26c"
 flatsedge_heads = "#8b7140"
+# the Mediterranean's treelets (17 December): the strawberry tree's leaves a
+# dark glossy green over its red-brown bark, its fruit red ripening from
+# orange; the bay's darker, duller leaves over its smooth grey stems
+strawberry_tree = "#345a35"
+strawberry_tree_bark = "#7b4a32"
+strawberry_tree_fruit = "#d4472b"
+bay = "#33502f"
+bay_bark = "#6e6a60"
+# the oak fern of the boreal woods' floor: a bright, light yellow-green
+oak_fern = "#8db34d"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1831,6 +1841,17 @@ blue_crane = "#a6b0b8"
 blue_crane_tertials = "#5c636a"
 blue_crane_crown = "#dfe2e1"
 blue_crane_bill = "#c7b495"
+# the wild asses: the khulan sandy fawn, greyer and longer-haired in winter;
+# the kiang chestnut red, darker brown in winter; the stripe along their
+# backs, their short manes, their ears' tips and their tails' tufts dark;
+# their bellies, legs, throats and muzzles white
+khulan = "#c4a172"
+khulan_winter = "#a99377"
+khulan_dark = "#4b3a2b"
+kiang = "#9e5c35"
+kiang_winter = "#7a5940"
+kiang_dark = "#3e2a1e"
+wild_ass_white = "#efebe3"
 
 [water]
 river = "#5d9fc4"

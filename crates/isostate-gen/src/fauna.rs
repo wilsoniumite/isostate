@@ -567,10 +567,19 @@ pub enum Form {
     /// bird: the common crane's shape, pale blue-grey all over, its head large and its crown pale,
     /// its long dark grey tertials trailing behind it near to the ground
     BlueCrane,
+    /// the khulan (Equus hemionus), the wild ass of the Gobi's and Central Asia's deserts and dry
+    /// steppes: on the takhi's shape, slighter, its legs longer, its ears long, sandy fawn over
+    /// white, its belly, its legs, its throat and its muzzle white, a dark stripe along its back,
+    /// its short mane and its tail's tuft dark; greyer and longer-haired in winter
+    Khulan,
+    /// the kiang (Equus kiang) of the Tibetan plateau's high cold steppe, the largest wild ass:
+    /// the khulan's shape a little larger, chestnut red over white, the white sharply bounded and
+    /// higher up its flanks and its neck; darker brown and thicker-coated in winter
+    Kiang,
 }
 
 impl Form {
-    pub const ALL: [Form; 109] = [
+    pub const ALL: [Form; 111] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -680,6 +689,8 @@ impl Form {
         Form::SpruceGrouse,
         Form::RedCrownedCrane,
         Form::BlueCrane,
+        Form::Khulan,
+        Form::Kiang,
     ];
 
     pub fn name(self) -> &'static str {
@@ -793,6 +804,8 @@ impl Form {
             Form::SpruceGrouse => "spruce grouse",
             Form::RedCrownedCrane => "red-crowned crane",
             Form::BlueCrane => "blue crane",
+            Form::Khulan => "khulan",
+            Form::Kiang => "kiang",
         }
     }
 
@@ -1016,6 +1029,8 @@ impl Form {
                 Form::SpruceGrouse => 0.0058 * SPRUCE_GROUSE,
                 Form::RedCrownedCrane => 0.017 * RED_CROWNED,
                 Form::BlueCrane => 0.017 * BLUE_CRANE,
+                Form::Khulan => 0.033 * KHULAN,
+                Form::Kiang => 0.033 * KIANG,
             }
     }
 }
@@ -2833,6 +2848,49 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             if !young {
                 b.limb(v(-0.011, 0.0176, 0.0), v(-0.0124, 0.0134, 0.0), 0.0016, 0.0016, coat);
                 b.taper(v(-0.0124, 0.0138, 0.0), v(-0.013, 0.0064, 0.0), [0.0022, 0.0022], [0.0016, 0.0016], dark);
+            }
+        }
+        Form::Khulan | Form::Kiang => {
+            // the wild asses, on the takhi's shape at their own sizes, slighter, their legs
+            // longer and their ears long, white below where the takhi is mealy
+            let young = a.size < YOUNG;
+            let kiang = a.form == Form::Kiang;
+            b.s *= if kiang { KIANG } else { KHULAN };
+            let (summer, winter, dark, pale) = if kiang { (*f.kiang, *f.kiang_winter, *f.kiang_dark, *f.wild_ass_white) } else { (*f.khulan, *f.khulan_winter, *f.khulan_dark, *f.wild_ass_white) };
+            let coat = var(mix(summer, winter, a.coat));
+            // slim legs, white below the flank
+            b.legs_banded([0.0072, -0.0078], 0.0023, 0.0124, -0.0012, 0.0018, 0.0026 * step, &[coat, mix(coat, pale, 0.5), pale, pale, pale]);
+            // the barrel of its body, slighter than the takhi's, white high up its flanks (the
+            // kiang's the higher), and the dark stripe along its back
+            let trunk = Trunk { from: v(-0.0108, 0.0148, 0.0), to: v(0.0098, 0.015, 0.0), a: [0.007, 0.0086], b: [0.0068, 0.009] };
+            b.trunk(&trunk, coat);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.06, 0.94], [-1.0, if kiang { -0.3 } else { -0.45 }])), pale);
+            }
+            b.mark(trunk.back(patch([0.02, 0.98], [-0.18, 0.18])), dark);
+            // the long head on its slimmer neck, watching or down to graze, the neck white
+            // beneath; the short, upright dark mane, and the white muzzle
+            let head = Head::between([v(0.0138, 0.0252, 0.0), v(0.015, 0.0082, 0.0)], [-0.85, -1.45], 0.0088, h);
+            let neck = Trunk { from: v(0.0076, 0.0158, 0.0), to: head.at(0.15, -0.0004, 0.0), a: [0.0054, 0.0088], b: [0.0036, 0.0054] };
+            b.trunk(&neck, coat);
+            for side in [1.0, -1.0] {
+                b.mark(neck.side(side, patch([0.1, 0.9], [-1.0, if kiang { -0.25 } else { -0.5 }])), pale);
+            }
+            let (_, up) = frame(neck.to - neck.from);
+            b.limb(neck.from + up * 0.0034 - (neck.to - neck.from).normalize() * 0.002, head.at(-0.02, 0.0018, 0.0), 0.0013, 0.0022, dark);
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.68, -0.0004, 0.0), [0.004, 0.0052], [0.0031, 0.0039], coat);
+            b.taper(head.at(0.64, -0.0004, 0.0), head.at(1.0, -0.0006, 0.0), [0.0031, 0.0039], [0.0027, 0.0034], pale);
+            // its long ears, upright, white inside and dark at their tips
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.08, 0.0012, 0.0013 * side);
+                let toward = (Vec3::Y * 0.85 + head.up * 0.2 + out * 0.35 - head.dir * 0.15).normalize();
+                b.ear_tipped(root, (head.dir + out * 0.35).normalize(), toward, [0.0021, 0.0014, 0.0046], pale, coat, dark);
+            }
+            // the thin tail with its dark tuft at the end (a foal's finer than the far view draws)
+            if !young {
+                b.limb(v(-0.0106, 0.018, 0.0), v(-0.0118, 0.0124, 0.0), 0.0014, 0.0014, coat);
+                b.taper(v(-0.0117, 0.0128, 0.0), v(-0.0121, 0.0082, 0.0), [0.002, 0.002], [0.0016, 0.0016], dark);
             }
         }
         Form::Marmot => {
@@ -4710,6 +4768,11 @@ const RED_CROWNED: f32 = 1.18;
 /// tertials trailing behind.
 const BLUE_CRANE: f32 = 0.95;
 
+/// How large the wild asses are drawn against the takhi (some 1.3 m at the shoulder): the khulan
+/// some 1.25 m, the kiang some 1.4 m, the largest of them.
+const KHULAN: f32 = 0.95;
+const KIANG: f32 = 1.06;
+
 /// How large the grouse are drawn against the Svalbard ptarmigan (some 35 cm long), each cock's
 /// where they are drawn apart: the capercaillie's some 85 cm, the black grouse's 55, the hazel
 /// grouse 36, the ruffed grouse 45 and the spruce grouse 40.
@@ -5431,6 +5494,8 @@ mod tests {
                 Form::SpruceGrouse => (0.0065..0.009, 0.0088..0.0123),
                 Form::RedCrownedCrane => (0.028..0.035, 0.027..0.034),
                 Form::BlueCrane => (0.022..0.029, 0.022..0.029),
+                Form::Khulan => (0.037..0.048, 0.041..0.054),
+                Form::Kiang => (0.041..0.054, 0.046..0.06),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -5484,10 +5549,10 @@ mod tests {
         };
         // (the tiger far the longest after the moose of those before the Serengeti's, whose big ones
         // are longer, and Doñana's red deer, nearly as long, Hustai's takhi and maral, the
-        // Tarim's Yarkand deer, Tadoba's sambar and gaur, the camels and the bison, and the grey
-        // wolf and the puma, their tails long)
+        // Tarim's Yarkand deer, Tadoba's sambar and gaur, the camels and the bison, the grey
+        // wolf and the puma, their tails long, and the wild asses)
         let serengeti = [Form::Wildebeest, Form::Zebra, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Giraffe, Form::Elephant, Form::Warthog, Form::Hippo, Form::Lion, Form::Hyena, Form::Ostrich];
-        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent, Form::Wolf, Form::Puma];
+        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent, Form::Wolf, Form::Puma, Form::Khulan, Form::Kiang];
         assert!(Form::ALL.into_iter().filter(|&f| !big.contains(&f) && !serengeti.contains(&f)).all(|f| length(Form::Tiger) > 1.2 * length(f)));
         assert!(length(Form::Tiger) > 1.1 * length(Form::RedDeer));
         assert!(length(Form::WaterMonitor) > 1.3 * length(Form::Fox) && length(Form::WaterMonitor) > 1.5 * length(Form::FishingCat));
@@ -5545,6 +5610,10 @@ mod tests {
         // the corsac lower and shorter than the red fox; the marmot lower than the fox by half,
         // and longer than the rabbit
         assert!(height(Form::Takhi) < height(Form::Zebra) && length(Form::Takhi) < length(Form::Zebra));
+        // the wild asses: the khulan shorter than the takhi, though as tall to its ears' tips, and
+        // the kiang, the largest, longer than both and taller than the khulan by a tenth
+        assert!(length(Form::Khulan) < 0.95 * length(Form::Takhi) && length(Form::Kiang) > length(Form::Takhi));
+        assert!(height(Form::Kiang) > 1.1 * height(Form::Khulan) && length(Form::Kiang) > 1.1 * length(Form::Khulan));
         assert!(height(Form::Maral) > 1.15 * height(Form::RedDeer) && length(Form::Maral) > 1.15 * length(Form::RedDeer));
         assert!(male_height(Form::Maral) > 1.2 * stag);
         assert!((height(Form::MongolianGazelle) / height(Form::ThomsonsGazelle) - 1.0).abs() < 0.15 && length(Form::MongolianGazelle) > length(Form::ThomsonsGazelle));
