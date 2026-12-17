@@ -8,7 +8,7 @@
 //! the eight-to-ten-year swing in iron, rails and machinery and the three-year
 //! zigzag in farm work.
 //!
-//! Two things here, both off unless `prices.enabled`:
+//! Two things here:
 //!
 //! - **The stock markup.** What the old rule moved becomes a slow *anchor*: the
 //!   merchants' idea of what the good is worth, learnt from shortages and gluts
@@ -24,8 +24,8 @@
 //!   the town's wage sees it too. Works only: farms still sell all they raise,
 //!   and pits and quarries do too unless `mines.glut` is on (mines.rs, G).
 //!
-//! And under `no_spoil_markup` a good that spoils carries no markup: its price
-//! is its anchor ([`markup_for`]).
+//! And a good that spoils carries no markup: its price is its anchor
+//! ([`markup_for`]), and it is not stocked ([`unkept`]).
 //!
 //! Nothing here draws a random number, and no money changes hands that did not
 //! before: a works on short time simply makes, buys and pays less.
@@ -46,8 +46,6 @@ pub const MAX_STEP: f64 = 0.12;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "PriceSettings")]
 pub struct PriceParams {
-    /// Merchants mark prices with their stock and stop buying into a glut.
-    pub enabled: bool,
     /// How far the price stands off its anchor: `anchor * exp(markup * gap)`,
     /// where the gap runs from 1 (no stock) through 0 (the target stock) to -1.
     /// 0 leaves the port's rule. It steadies prices between about 0.3 and 0.8;
@@ -61,33 +59,18 @@ pub struct PriceParams {
     /// It has to stand above [`brake_floor`], which two numbers of the port's
     /// set, and a setting that does not is refused where it is read ([`check`]).
     pub glut_stop_months: f64,
-    /// A good that spoils (more than [`SPOILS`] of a stock lost each month)
-    /// carries no stock markup: its price is its anchor. Off: the markup falls
-    /// on every good, services among them, and the towns that bring services in
-    /// lose what rots on their shelves (docs/rules/prices.md, "Goods that spoil").
-    pub no_spoil_markup: bool,
     /// A stock smaller than this share of a month of the works' make at full
     /// time is a crumb, and no glut ([`take_from`]; docs/rules/prices.md, "A
     /// crumb is no glut"). 0: no stock is a crumb, as before it.
     pub crumb: f64,
-    /// A good that spoils (more than [`SPOILS`] of a stock lost each month:
-    /// services, town gas) is not stocked: its price moves on the month's
-    /// asking against its making, and what is not sold in the month is lost at
-    /// its end, as electricity's is ([`unkept`]; docs/rules/carriage.md,
-    /// "Services are not kept"). Both starts use this to prevent merchants
-    /// trying to hold two months of services in stock.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub spoils_unkept: bool,
 }
 
-impl crate::params::Rule for PriceParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for PriceParams {}
 
 impl Default for PriceParams {
-    /// Off: what the port runs with.
+    /// The game's merchants with no crumb.
     fn default() -> PriceParams {
-        PriceParams { enabled: false, markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0, no_spoil_markup: false, crumb: 0.0, spoils_unkept: false }
+        PriceParams { markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0, crumb: 0.0 }
     }
 }
 
@@ -100,7 +83,7 @@ pub const GLUT_FLOOR: f64 = 0.0;
 impl PriceParams {
     /// The game's merchants.
     pub fn game() -> PriceParams {
-        PriceParams { enabled: true, no_spoil_markup: true, spoils_unkept: true, crumb: CRUMB, ..PriceParams::default() }
+        PriceParams { crumb: CRUMB, ..PriceParams::default() }
     }
 }
 
@@ -109,19 +92,16 @@ impl PriceParams {
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PriceSettings {
-    enabled: bool,
     markup: f64,
     glut_months: f64,
     glut_stop_months: f64,
-    no_spoil_markup: bool,
     crumb: f64,
-    spoils_unkept: bool,
 }
 
 impl Default for PriceSettings {
     fn default() -> PriceSettings {
-        let PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept } = PriceParams::default();
-        PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept }
+        let PriceParams { markup, glut_months, glut_stop_months, crumb } = PriceParams::default();
+        PriceSettings { markup, glut_months, glut_stop_months, crumb }
     }
 }
 
@@ -129,10 +109,9 @@ impl TryFrom<PriceSettings> for PriceParams {
     type Error = String;
 
     /// Refuse a setting that makes no sense whatever else is set, in one
-    /// sentence that names it. Whether the switch is on does not matter: a
-    /// file that says a nonsense number has a mistake in it either way.
+    /// sentence that names it.
     fn try_from(s: PriceSettings) -> Result<PriceParams, String> {
-        let PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept } = s;
+        let PriceSettings { markup, glut_months, glut_stop_months, crumb } = s;
         for (name, x) in [("markup", markup), ("glut_months", glut_months), ("glut_stop_months", glut_stop_months), ("crumb", crumb)] {
             if !x.is_finite() {
                 return Err(format!("prices.{name} is {x}, and it has to be an ordinary number"));
@@ -150,7 +129,7 @@ impl TryFrom<PriceSettings> for PriceParams {
         if !(0.0..1.0).contains(&crumb) {
             return Err(format!("prices.crumb is {crumb}, and it has to be a share of a month of a works' make, from 0 (no stock is a crumb) up to but not reaching 1"));
         }
-        Ok(PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, spoils_unkept })
+        Ok(PriceParams { markup, glut_months, glut_stop_months, crumb })
     }
 }
 
@@ -178,7 +157,7 @@ fn ensure_anchor(st: &mut State) {
 /// about 0.65 for iron and 1.7 for grain at a markup of 0.5, against 0.1 before.
 ///
 /// `decay` is the share of the good's stock that spoils in a month (the content's
-/// rate, as `tree::decay` gives it). It only matters under `no_spoil_markup` ([`markup_for`]).
+/// rate, as `tree::decay` gives it), which decides whether it carries a markup ([`markup_for`]).
 #[allow(clippy::too_many_arguments)]
 pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance: f64, lo_p: f64, hi_p: f64, decay: f64) {
     ensure_anchor(st);
@@ -201,7 +180,7 @@ pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance:
 pub const SPOILS: f64 = 0.1;
 
 /// The markup a good's price stands off its anchor by: the merchants' `markup`,
-/// or none under `no_spoil_markup` for a good that spoils ([`SPOILS`]).
+/// or none for a good that spoils ([`SPOILS`]).
 ///
 /// The stock markup reads the shelves, and on a good that halves every month the
 /// shelves swing from empty to glut every three months: thin shelves mark the
@@ -211,15 +190,18 @@ pub const SPOILS: f64 = 0.1;
 /// a century, and the island's merchants came to owe half its money by 1900
 /// (docs/probes/tr-loose-a.md, section 1). With no markup the price is the
 /// anchor, which still learns from shortages and gluts that last.
-/// Under `spoils_unkept`, a good that spoils ([`SPOILS`]) is held as a good
-/// that does not keep (`tree::month_loss`, `tree::price_gap`): a service cannot
-/// be stored, and shelves of what halves each month are shelves of rot.
-pub fn unkept(pp: &PriceParams, decay: f64) -> bool {
-    pp.spoils_unkept && decay > SPOILS
+pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
+    if decay > SPOILS { 0.0 } else { pp.markup }
 }
 
-pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
-    if pp.no_spoil_markup && decay > SPOILS { 0.0 } else { pp.markup }
+/// A good that spoils ([`SPOILS`]: services, town gas) is held as a good that
+/// does not keep (`tree::month_loss`, `tree::price_gap`): its price moves on the
+/// month's asking against its making, and what is not sold in the month is lost
+/// at its end, as electricity's is (docs/rules/carriage.md, "Services are not
+/// kept"). A service cannot be stored, and shelves of what halves each month
+/// are shelves of rot.
+pub fn unkept(decay: f64) -> bool {
+    decay > SPOILS
 }
 
 /// A new town takes its mother town's anchors along with her prices
@@ -242,9 +224,6 @@ pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
 /// families, found when the machines were merged; docs/rules/prices.md, "In
 /// company with the machines").
 pub fn found_town(st: &mut State, C: &Content, P: &Params, n: usize, donor: usize, site: usize) {
-    if !P.prices.enabled {
-        return;
-    }
     ensure_anchor(st);
     let far = if st.dcatch[site].is_finite() { st.dcatch[site] } else { 0.0 };
     for g in 0..st.price.cols {
@@ -267,7 +246,7 @@ pub fn found_town(st: &mut State, C: &Content, P: &Params, n: usize, donor: usiz
 /// per cent a month: for a new town, toward what the mother town thought the
 /// good was worth, which is the mistake the average was made to avoid.
 pub fn anchor_follows(st: &mut State, C: &Content, P: &Params, t: usize, g: usize, was: f64) {
-    if !P.prices.enabled || !(was > 0.0) {
+    if !(was > 0.0) {
         return;
     }
     ensure_anchor(st);
@@ -299,7 +278,7 @@ pub fn brake_floor(P: &Params) -> f64 {
 /// bites where the game's never would.
 pub fn check(P: &Params) -> Result<(), String> {
     let pp = &P.prices;
-    if !pp.enabled || pp.glut_months == 0.0 {
+    if pp.glut_months == 0.0 {
         return Ok(());
     }
     let floor = brake_floor(P);
@@ -338,7 +317,7 @@ pub fn take_at(pp: &PriceParams, stock: f64, outflow: f64) -> f64 {
 
 /// For each works (its town in `ft`, its good in `out`): the share of its
 /// capacity's output the town's merchants will take this month. All ones when
-/// the mechanism is off or `glut_months` is 0.
+/// `glut_months` is 0.
 ///
 /// `econ::step_month` multiplies each works' utilisation by this inside its
 /// labour demand. It is read from last month's stock and sales, so within the
@@ -350,7 +329,7 @@ pub fn take_at(pp: &PriceParams, stock: f64, outflow: f64) -> f64 {
 /// little sells ([`take_from`]).
 pub fn merchants_take(st: &State, P: &Params, ft: &[usize], out: &[usize], cap: &[f64]) -> Vec<f64> {
     let pp = &P.prices;
-    if !pp.enabled || pp.glut_months <= 0.0 {
+    if pp.glut_months <= 0.0 {
         return vec![1.0; ft.len()];
     }
     ft.iter().zip(out).zip(cap).map(|((&t, &g), &k)| take_from(pp, st.inv[(t, g)], st.outflow[(t, g)], k)).collect()
@@ -434,12 +413,6 @@ mod tests {
         st.price[(1, 0)] = P.price_ceiling * base;
         anchor_follows(&mut st, &C, &P, 1, 0, 0.8 * base);
         assert_eq!(st.price_anchor[(1, 0)], P.price_ceiling * base);
-        // and with the merchants' prices off there is no anchor to move
-        let mut off = State { price: crate::mat::Mat::filled(2, C.G, base), ..State::default() };
-        let mut Poff = crate::default_params();
-        Poff.prices = PriceParams::default();
-        anchor_follows(&mut off, &C, &Poff, 1, 0, 2.0 * base);
-        assert_eq!(off.price_anchor.rows, 0);
     }
 
     /// Nonsense settings are refused as they are read, each in one sentence
@@ -456,7 +429,7 @@ mod tests {
             assert!(err.contains(name), "{text}: {err}");
             assert_eq!(err.matches(". ").count(), 0, "{text}: more than one sentence: {err}");
         }
-        // nonsense is nonsense with the switch off too, and a number that is
+        // a number that is
         // not one (TOML can write it; it reaches the struct only when TOML is read
         // straight into the parameters, as here: a --params file goes by way of
         // JSON, which has no such numbers, and is refused there as "invalid type: null")
@@ -475,10 +448,10 @@ mod tests {
         // and what is written is what is read, with the rest the game's
         let p = read("prices = { markup = 0.8 }").unwrap().prices;
         assert_eq!(p, PriceParams { markup: 0.8, ..PriceParams::game() });
-        // the numbers, off and on, go out and come back unchanged
-        let mut Poff = crate::default_params();
-        Poff.prices = PriceParams::default();
-        for P in [Poff, crate::default_params()] {
+        // the numbers go out and come back unchanged
+        let mut Pd = crate::default_params();
+        Pd.prices = PriceParams::default();
+        for P in [Pd, crate::default_params()] {
             let back: crate::Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
             assert_eq!(back.prices, P.prices);
         }
@@ -487,28 +460,11 @@ mod tests {
     #[test]
     fn a_good_that_spoils_carries_no_markup() {
         let on = PriceParams::game();
-        assert!(on.no_spoil_markup && !PriceParams::default().no_spoil_markup);
         assert_eq!(markup_for(&on, 0.5), 0.0, "services");
         assert_eq!(markup_for(&on, 0.15), 0.0);
         assert_eq!(markup_for(&on, SPOILS), on.markup, "at a tenth a month a good still keeps");
         assert_eq!(markup_for(&on, 0.03), on.markup, "grain");
         assert_eq!(markup_for(&on, 0.002), on.markup);
-        let off = PriceParams { no_spoil_markup: false, ..on };
-        assert_eq!(markup_for(&off, 0.5), off.markup);
-        // over the rule switched off, a file that does not name the switch has it
-        // off; one that does is read
-        let mut base = crate::default_params();
-        base.prices = PriceParams::default();
-        let read = |text: &str| base.with_toml_overrides(text).unwrap().prices;
-        assert!(!read("prices = { enabled = true }").no_spoil_markup);
-        assert!(read("prices = { no_spoil_markup = true }").no_spoil_markup);
-    }
-
-    #[test]
-    fn off_at_its_default_and_on_in_the_game() {
-        assert!(!PriceParams::default().enabled);
-        assert!(PriceParams::game().enabled);
-        // (until 3 December 2026 the port's rules had it off)
-        assert!(crate::default_params().prices.enabled);
+        assert!(unkept(0.5) && !unkept(SPOILS) && !unkept(0.03));
     }
 }

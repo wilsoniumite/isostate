@@ -161,7 +161,6 @@ pub struct Params {
     pub tools_boost: f64,
     pub tools_scale: f64,
     // money and ownership
-    pub money_growth: f64,
     pub rent_regime: RentRegime,
     pub firm_div_rate: f64,
     pub firm_buffer_months: f64,
@@ -857,7 +856,6 @@ pub fn default_params() -> Params {
         tools_boost: 0.5,
         tools_scale: 0.01,
         // money and ownership
-        money_growth: 0.02,
         rent_regime: RentRegime::Landlords, // or Commons: land rent paid out as an equal dividend
         firm_div_rate: 0.4,
         firm_buffer_months: 4.0,
@@ -1139,11 +1137,19 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// switches of the works never on went too: `works.order_queue` (scarce parts
 /// for first plants given to the site nearest done) and
 /// `works.build_extension` (a funded, half-delivered plant given a second six
-/// years before it was given up). A name with a dot is a setting inside a
+/// years before it was given up). Switches on in every game went with their
+/// older ways: `prices.enabled` (off ran the port's price rule),
+/// `prices.no_spoil_markup` and `prices.spoils_unkept` (a good that spoils
+/// carries no markup and is not stocked), `longrun.enabled` (off held the
+/// port's constant bounds and freight), `money.true_total` with the port's
+/// rate `money_growth` (off issued on the money counted mid-month), and
+/// `harvest.rent_as_paid` (off priced land on an average year's rent).
+/// A name with a dot is a setting inside a
 /// rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
-    "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
+    "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
+    "money.true_total", "money_growth", "harvest.rent_as_paid",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

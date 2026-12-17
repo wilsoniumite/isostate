@@ -626,7 +626,7 @@ pub fn fixed_by_game(name: &str) -> bool {
             "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
             | "firms.by_month" | "ports.enabled" | "agents.trade" | "agents.works"
             | "engel.enabled" | "engel.preview_meals"
-            | "mines.glut" | "prices.spoils_unkept" | "mines.royalty_activity"
+            | "mines.glut" | "mines.royalty_activity"
             | "machines.donor_stock" | "commons.carry_debt" | "fuel.ration"
             | "market_news.enabled" | "hands.feasible_bids")
 }

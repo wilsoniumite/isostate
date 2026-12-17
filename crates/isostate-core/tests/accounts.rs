@@ -722,7 +722,7 @@ fn a_town_and_a_works_can_be_asked_for() {
     assert!(accounts::town_books(st, C, st.T_max, None).is_none());
     let g = &last.goods[iron];
     // (an anchor where the merchants' prices keep one: none under the port's rules until 3 December 2026)
-    assert!(g.made > 0.0 && g.bought > 0.0 && g.unmet >= 0.0 && g.anchor.is_some() == r.params.prices.enabled);
+    assert!(g.made > 0.0 && g.bought > 0.0 && g.unmet >= 0.0 && g.anchor.is_some());
     assert!(g.unplaced.abs() < 1e-4 * (g.stock_open + g.made + g.received));
     // the last year's months add up to the year
     let months = last.months.as_ref().unwrap();

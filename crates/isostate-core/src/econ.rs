@@ -546,7 +546,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::accounts::open_month(st);
     // money (docs/rules/money.md): the month's issue is reckoned on the money
     // there is now, before any of it is between purses
-    let money_base = crate::money::month_base(st, P);
+    let money_base = crate::money::month_base(st);
     // longrun (docs/rules/longrun.md): the freight, and below the bounds on the
     // wage and on prices, ride on the year's anchor (the constants while it is
     // off); the freight is read where it is used, as `carriage::freight_at`,
@@ -1898,16 +1898,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             if st.town_active[t] {
                 let lo_p = crate::longrun::floor(st, P, C, g);
                 let hi_p = crate::longrun::ceiling(st, P, C, g);
-                if P.prices.enabled {
-                    // prices: the rule below moves a slow anchor, and the price
-                    // stands above or below it with the merchants' stock (none
-                    // on a good that spoils, under `prices.no_spoil_markup`)
-                    prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
-                } else {
-                    let p0 = st.price[(t, g)];
-                    let newp = p0 * m::exp((P.price_speed * gap + P.price_flow * imbalance).clamp(-0.12, 0.12));
-                    st.price[(t, g)] = newp.clamp(lo_p, hi_p);
-                }
+                // prices: the rule moves a slow anchor, and the price stands
+                // above or below it with the merchants' stock (none on a good
+                // that spoils)
+                prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
             }
             st.pexp[(t, g)] = (1.0 - P.expect_rate) * st.pexp[(t, g)] + P.expect_rate * st.price[(t, g)];
         }
@@ -1954,12 +1948,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // commons: a common fund in debt pays no dividend, and asks nobody for one
     let fund_div = 0.9 * crate::commons::fund_to_share(st, P);
     st.fund_cash -= fund_div;
-    // the port counts here, while the month's incomes are in `hh_inc` and the
-    // dividends just taken out are in `fdiv` and `mdiv`, and so counts short
-    let m_tot = match money_base {
-        Some(m) => m,
-        None => money_total(st),
-    };
+    let m_tot = money_base;
     let issue = crate::money::rate(P) / 12.0 * m_tot;
     st.issued += issue;
     // state (docs/rules/state.md): the month's pay as it was banked, before the

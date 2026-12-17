@@ -656,7 +656,7 @@ state_parts! {
     price_anchor: "prices", watch_markets: "prices", month_requests: "prices", month_sold: "prices", watch_merchants: "prices", month_merchants: "prices", month_merchants_goods: "prices", plain_bisection: "prices",
     engel: "engel", machine_stock: "machines", machine_cap_lift: "machines",
     harvest_mult: "harvest", harvest_now: "harvest", harvest_town_now: "harvest", harvest_year: "harvest", harvest_town: "harvest",
-    harvest_past: "harvest", harvest_dearth_year: "harvest", harvest_rent_gap: "harvest", harvest_rent_gap_year: "harvest",
+    harvest_past: "harvest", harvest_dearth_year: "harvest",
     chron: "chronicle", works_added: "works", works_lease: "works", works_hands: "works", works_floor: "works", cell_floor: "cells", rw: "railways",
     cart_bill: "carting", carters: "carting", cart_months: "carting", cart_years: "carting",
     pp_growth: "people", pp_emigrants: "people", pp_foundings: "people", pp_gave: "people", pp_dcatch_was: "people",

@@ -1,6 +1,5 @@
 //! `prices`: merchants who mark prices with their stock and stop buying into a
-//! glut (docs/rules/prices.md). That the port does not move while it is off is
-//! `tests/golden.rs`; here, that it does what it says while it is on.
+//! glut (docs/rules/prices.md): that it does what it says.
 #![allow(non_snake_case)]
 
 use isostate_core::econ::{money_total, step_month};
@@ -73,13 +72,11 @@ fn a_price_stands_off_its_anchor_with_the_stock() {
     assert!((p - a).abs() < 1e-12 && a.to_bits() == port_step(0.4, 0.2).to_bits());
 }
 
-/// Under `prices.no_spoil_markup` a good that spoils (services, half a month)
-/// is priced at its anchor whatever the shelves hold, while a good that keeps
-/// (iron) is marked as before; with the switch off services are marked too.
+/// A good that spoils (services, half a month) is priced at its anchor
+/// whatever the shelves hold, while a good that keeps (iron) is marked.
 #[test]
 fn a_good_that_spoils_carries_no_markup() {
     let P = params(3, 1752, PriceParams::game());
-    assert!(P.prices.no_spoil_markup, "the game's merchants");
     let s = run_to(&P, 1751);
     let C = &s.content;
     // each good's loss a month, as its card in the content says
@@ -104,13 +101,6 @@ fn a_good_that_spoils_carries_no_markup() {
         let (a, p) = mark(&P, iron, gap);
         assert!((p / a - (0.5 * gap).exp()).abs() < 1e-12, "iron at gap {gap}: marked as before");
     }
-    // the switch off: services are marked with the rest
-    let mut off = P.clone();
-    off.prices.no_spoil_markup = false;
-    let (a, p) = mark(&off, services, 0.2);
-    assert!((p / a - 0.1f64.exp()).abs() < 1e-12);
-    // and the anchor moves the same way either way
-    assert_eq!(mark(&off, services, 0.2).0.to_bits(), mark(&P, services, 0.2).0.to_bits());
 }
 
 #[test]
@@ -142,13 +132,6 @@ fn a_new_town_takes_its_mother_towns_anchors() {
     }
     let coal = C.gi("coal");
     assert!(st.pexp[(n, coal)] < st.pexp[(0, coal)], "coal is heavy: it fetched less out there");
-    // and nothing at all while the mechanism is off
-    let off = params(3, 1752, PriceParams::default());
-    let mut st = run_to(&off, 1750).st;
-    let stale = st.pexp.clone();
-    prices::found_town(&mut st, &C, &off, n, 0, site);
-    assert_eq!(st.price_anchor.rows, 0);
-    assert_eq!(st.pexp, stale);
 }
 
 /// The same through a run's own year end, which is what holds the one line in
@@ -344,11 +327,8 @@ fn the_brake_moves_with_the_two_numbers_it_leans_on() {
     // moved together, it is read
     let moved = game.with_json_overrides(r#"{"trade_cap": 0.125, "prices": {"glut_months": 9, "glut_stop_months": 12}}"#).expect("the brake moved with the cap");
     assert!(moved.prices.glut_stop_months > prices::brake_floor(&moved));
-    // with the brake off, or the merchants' prices off, there is nothing to hold
+    // with the brake off there is nothing to hold
     game.with_json_overrides(r#"{"trade_cap": 0.125, "prices": {"glut_months": 0}}"#).expect("no brake");
-    let mut off = test_params();
-    off.prices = PriceParams::default();
-    off.with_json_overrides(r#"{"trade_cap": 0.125}"#).expect("with the merchants' prices off there is no brake");
     // a file says which file it was
     let dir = std::env::temp_dir().join(format!("isostate-prices-brake-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

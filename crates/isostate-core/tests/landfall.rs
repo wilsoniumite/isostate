@@ -118,12 +118,12 @@ fn landfall_carts_at_prices_from_1750() {
     let mut P = landfall_params(7, 1770);
     assert_eq!((P.longrun.freight_from, test_params().longrun.freight_from), (1750, 1900));
     assert_eq!(params::set_field(&P, "longrun.freight_from", &params::parse_value("1900")).unwrap().longrun.freight_from, 1900);
-    // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,
-    // longrun.enabled), once with the freight on prices from 1750 and
+    // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled),
+    // once with the freight on prices from 1750 and
     // once from 1900: the colony's prices fall as its people outgrow its money, and so does
     // its carriage, with fewer of its hands on the road (to 1770: the merchants' debt of the
     // first years lifts the colony's prices to about 1760 before they fall)
-    assert!(P.longrun.enabled && P.frontier.enabled && P.immigration.enabled);
+    assert!(P.frontier.enabled && P.immigration.enabled);
     let mut seen = Vec::new();
     for from in [1750, 1900] {
         P.longrun.freight_from = from;

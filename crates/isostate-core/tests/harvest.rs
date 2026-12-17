@@ -8,7 +8,7 @@ use isostate_core::harvest::HarvestParams;
 use isostate_core::mat::Mat;
 use isostate_core::prices::PriceParams;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Params, test_content, test_params, econ, families, live, record};
+use isostate_core::{Params, test_content, test_params, econ, record};
 
 #[allow(non_snake_case)]
 fn params(seed: u64, end_year: i64, harvest: Option<HarvestParams>) -> Params {
@@ -46,17 +46,14 @@ fn on_in_the_game_and_unwritten_when_off() {
     let port = serde_json::to_value(params(3, 1752, None)).unwrap();
     assert!(port.get("harvest").is_none());
     assert_eq!(serde_json::to_value(test_params()).unwrap()["harvest"]["enabled"], true);
-    // switching it on alone gives the game's numbers; the price of land on the
-    // rent paid is a switch of its own, on in the game
+    // switching it on alone gives the game's numbers
     let on = params(3, 1752, None).with_json_overrides(r#"{"harvest": {"enabled": true}}"#).unwrap();
-    assert_eq!(on.harvest, HarvestParams { rent_as_paid: false, ..HarvestParams::game() });
-    assert!(test_params().harvest.rent_as_paid);
+    assert_eq!(on.harvest, HarvestParams::game());
 
     // off: nothing is drawn, kept, told or written
     let r = run(&params(3, 1752, None));
     let st = &r.state;
     assert!(st.harvest_mult.data.is_empty() && st.harvest_town.is_empty() && st.harvest_past.is_empty());
-    assert!(st.harvest_rent_gap.is_empty() && st.harvest_rent_gap_year.is_empty());
     assert!(r.rec.town_harvest.is_empty() && r.rec.harvest.is_empty());
     assert!(harvest_news(&r).is_empty());
     let blob = record::pack(st, &r.content, &r.params, &r.events, &r.rec, "off", false);
@@ -282,57 +279,3 @@ fn a_bad_year_is_dear_bread_and_a_lower_real_wage_and_the_news_says_so() {
     assert!(told("A poor harvest").contains(&worst) || told("Three lean years").contains(&worst), "the worst harvest, {} in {}, went untold", harvest[worst], y0 + worst as i64);
 }
 
-/// Played with `harvest.rent_as_paid` off, so that land is priced on an average
-/// year; then each cell is priced again with it on, on the rent it paid.
-#[test]
-#[allow(non_snake_case)]
-fn with_families_money_holds_and_land_is_priced_on_an_average_year() {
-    let mut P = params(5, 1764, Some(HarvestParams { district_sd: 0.12, rent_as_paid: false, ..HarvestParams::game() }));
-    P.n_families = 6;
-    let mut s = sim::start(&P, test_content());
-    let mut cursor = live::LiveCursor::new(&s.content);
-    while s.year <= s.end_year {
-        sim::run_year(&mut s).expect("money is conserved");
-        let y = live::live_year(&mut cursor, &s.st, &s.content, &s.params, &s.events);
-        // the live view has the year's harvest of every town slot, and the country's
-        assert_eq!(y.harvest_town.len(), s.st.T_max);
-        assert!(y.harvest.is_some_and(|v| v > 0.5 && v < 1.6));
-    }
-    let st = &s.st;
-    assert_eq!(st.harvest_rent_gap_year.len(), st.N);
-    let hit: Vec<usize> = (0..st.N).filter(|&c| st.harvest_rent_gap_year[c].abs() > 1e-9).collect();
-    assert!(hit.len() > 100, "the weather touched the rent of only {} cells", hit.len());
-    // where the rent, set right for the weather, clears the floor, the price is 25 years of it
-    let mut checked = 0;
-    for &c in &hit {
-        let t = st.catch[c];
-        let floor = if t >= 0 { 12.0 * P.land_rent_floor * st.wage[t as usize] } else { 0.0 };
-        let fair = st.cell_rent_year[c] + st.harvest_rent_gap_year[c];
-        if fair > floor {
-            let price = families::land_price(st, &P, c);
-            assert!((price - P.years_purchase * fair).abs() <= 1e-9 * price.abs());
-            checked += 1;
-        }
-    }
-    assert!(checked > 50, "only {checked} cells priced above the floor");
-    // under `rent_as_paid` the same cells are priced on the rent they paid, the
-    // weather's part left out, high or low (docs/rules/harvest.md, "The price of land")
-    let mut paid = P.clone();
-    paid.harvest.rent_as_paid = true;
-    let (mut checked, mut moved) = (0, 0);
-    for &c in &hit {
-        let t = st.catch[c];
-        let floor = if t >= 0 { 12.0 * P.land_rent_floor * st.wage[t as usize] } else { 0.0 };
-        let rent = st.cell_rent_year[c];
-        if rent > floor && rent + st.harvest_rent_gap_year[c] > floor {
-            let price = families::land_price(st, &paid, c);
-            assert!((price - P.years_purchase * rent).abs() <= 1e-9 * price.abs());
-            if (price - families::land_price(st, &P, c)).abs() > 1e-6 * price.abs() {
-                moved += 1;
-            }
-            checked += 1;
-        }
-    }
-    assert!(checked > 50, "only {checked} cells priced above the floor on the rent paid");
-    assert!(moved > 50, "the switch moved the price of only {moved} cells of {checked}");
-}

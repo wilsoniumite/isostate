@@ -347,10 +347,8 @@ fn an_idea_found_by_hand_spreads_to_a_second_town() {
 
 #[test]
 fn money_growth_set_to_nothing_by_hand_stops_the_issue() {
-    // played under the game's rules with its issue on the true total
-    // (money.true_total), which reckons the issue at money.growth
+    // played under the game's rules, which reckon the issue at money.growth
     let mut g = played(10);
-    assert!(g.sim.params.money.true_total);
     let issued = g.sim.st.issued;
     g.year().unwrap();
     g.turn();

@@ -15,8 +15,6 @@
 //! name each is, a rule's own switch or a name fixed when the island is made,
 //! is what the rule says of itself beside its struct (`params::Rule`). A number inside a
 //! rule left out the same way is filled from its field ([`skipped_inside`]).
-//! One name is left out of the walk on purpose: the port's `money_growth` while
-//! the run issues money at `money.growth` instead ([`unread`]).
 //!
 //! What an offer would do is asked of one function, `edits::rule_refused`,
 //! which is what an edit by hand (`Edit::Rule`) is refused by too: the tab and
@@ -246,15 +244,6 @@ fn whole(P: &Params) -> Map<String, Value> {
     out
 }
 
-/// A name the run does not read, and that the walk leaves out so that the tab
-/// offers nothing that does nothing: the port's rate of new money,
-/// `money_growth`, while `money.true_total` is on and `money.growth` is the rate
-/// the money is issued at (`money::rate`). With the rule off it is listed again,
-/// and `money.growth` stays listed as an off rule's number, as every rule's are.
-fn unread(run: &Params, name: &str) -> bool {
-    name == "money_growth" && run.money.true_total
-}
-
 /// Each dotted name and its value, in order: a rule's struct is opened to its
 /// numbers (and so on down, for a rule that holds a group of its own).
 fn flat(P: &Params) -> Vec<(String, Value)> {
@@ -341,7 +330,6 @@ pub fn rulebook(run: &Params) -> Vec<Entry> {
     let game: HashMap<String, Value> = flat(&default_params()).into_iter().collect();
     flat(run)
         .into_iter()
-        .filter(|(name, _)| !unread(run, name))
         .map(|(name, value)| {
             let game = game.get(&name).cloned().unwrap_or(Value::Null);
             let rule = match name.split_once('.') {
@@ -368,7 +356,7 @@ pub fn player_rules(run: &Params) -> Vec<Entry> {
     let mut out = Vec::new();
     for &(group, rows) in GROUPS {
         for &(name, _) in rows {
-            if edits::fixed_by_game(name) || unread(run, name) {
+            if edits::fixed_by_game(name) {
                 continue;
             }
             let (Some(value), Some(default)) = (current.remove(name), game.remove(name)) else { continue };

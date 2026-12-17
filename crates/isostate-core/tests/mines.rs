@@ -566,7 +566,4 @@ fn a_working_is_taken_at_the_size_of_its_market() {
     assert!(mines::glutted(&st, &P, 0, coal), "no working is sunk into a glut");
     st.inv[(0, coal)] = 900.0;
     assert_eq!(take(&st, &P).unwrap()[0], 0.0);
-    // and with the merchants' prices off there is no brake to read
-    P.prices.enabled = false;
-    assert!(take(&st, &P).is_none() && !mines::glutted(&st, &P, 0, coal));
 }
