@@ -725,7 +725,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                 // works: the room is taken; wait for next year
             } else if K + dK > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
                 // works: a sister works it already has takes the growth, if one has room
-                if !works::extend_sister(st, C, P, &sisters, fid, dK, unit_cap) {
+                if !works::extend_sister(st, C, P, &sisters, fid, dK, unit_cap_all) {
                     spawn_sister(st, C, P, rng, fid, year, pbar, wbar, dK);
                 }
             } else {

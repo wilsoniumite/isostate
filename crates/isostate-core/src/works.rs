@@ -481,7 +481,9 @@ impl Sisters {
 /// that has room: the largest such in its town. The money is found as for a
 /// new sister works: four fifths of the parent's cash first, then its backers.
 /// False if there is no such works, and then a new sister works is tried.
-/// True when there is one, whether or not the money was found.
+/// True when there is one, whether or not the money was found. `unit_cap` is
+/// a unit of capacity's plant with its machines for tasks, as a new sister
+/// works is costed (`firms::spawn_sister`).
 pub fn extend_sister(st: &mut State, C: &Content, P: &Params, sisters: &Sisters, parent: usize, dK: f64, unit_cap: f64) -> bool {
     let (i, m, owner) = (st.f_town[parent], st.f_method[parent], st.f_owner.get(parent).copied().unwrap_or(-1));
     let line = root(st, parent);
