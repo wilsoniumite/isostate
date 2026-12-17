@@ -47,11 +47,14 @@ pub struct Showcase {
     pub found: Vec<Found>,
     /// the card folded to its title (Lexi 118)
     pub folded: bool,
+    /// the plant or the animal of a real place clicked last (the animal while it is followed),
+    /// and what the card says of it (what.rs)
+    pub named: Option<(super::what::Clicked, super::what::Words)>,
 }
 
 impl Showcase {
     pub fn new(fair: Arc<Fair>, names: Vec<(Vec2, String)>, from: String) -> Showcase {
-        Showcase { fair, names, from, labels: true, selected: None, season: 0.55, tour: None, fly: None, found: Vec::new(), folded: false }
+        Showcase { fair, names, from, labels: true, selected: None, season: 0.55, tour: None, fly: None, found: Vec::new(), folded: false, named: None }
     }
 }
 
@@ -124,8 +127,9 @@ const MAKING_AT_ONCE: usize = 6;
 pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .init_resource::<super::roam::Roaming>()
+        .init_resource::<super::what::Stands>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, super::roam::animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, super::roam::animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, super::what::names, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -263,7 +267,7 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
 /// ground by the catalogue's rule from the place's climate (wilds.rs `plants`), and its label with
 /// what its ground is and what grows there.
 #[allow(clippy::too_many_arguments)]
-fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut fading: Option<ResMut<crate::tree_fade::TreeMats>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut roaming: ResMut<super::roam::Roaming>, (mut kept, mut years): (ResMut<crate::canopy::Kept>, ResMut<crate::canopy::Years>), mut done: Local<bool>) {
+fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut fading: Option<ResMut<crate::tree_fade::TreeMats>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut roaming: ResMut<super::roam::Roaming>, (mut kept, mut years, mut stands): (ResMut<crate::canopy::Kept>, ResMut<crate::canopy::Years>, ResMut<super::what::Stands>), mut done: Local<bool>) {
     let Some(mats) = mats else { return };
     if *done {
         return;
@@ -288,7 +292,9 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
     for (wild, (w, (grown, herds, took))) in show.fair.wilds.iter().zip(all).enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
-        let super::wilds::Grown { model, counts, sites, thicket, blossom, years: theirs, .. } = grown;
+        let super::wilds::Grown { model, counts, sites, thicket, blossom, years: theirs, stood, .. } = grown;
+        // (each plant where it stands, for a click to say what it is)
+        stands.add(w.place, theirs.iter().map(|(y, _)| *y).collect(), stood);
         let mut green = model.green;
         // where the place's broadleaves keep their leaves the year round (the tides water the
         // Sundarbans' ground through its dry season: `Place::ever_in_leaf`), they are drawn with
@@ -587,6 +593,9 @@ struct ReloadButton;
 struct ButtonWords;
 #[derive(Component)]
 struct Said;
+/// The name of what was clicked at a real place, over the card's words on it (`Said`).
+#[derive(Component)]
+struct NameLine;
 /// The card's button in its top left that folds it to its title and opens it again (Lexi 118).
 #[derive(Component)]
 struct FoldButton;
@@ -657,7 +666,9 @@ fn spawn_card(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>) {
                     });
                     ui::small_button(row, f, "Read again (F5)", ReloadButton);
                 });
-                c.spawn((text(f, "Click a thing at the fair to see what it is. L shows and hides the labels.", 12.5, MUTED), Said));
+                // what was clicked at a real place: its name, standing out over the rest (what.rs)
+                c.spawn((text(f, "", 20.0, INK), Node { display: Display::None, margin: UiRect::top(Val::Px(4.0)), ..default() }, NameLine));
+                c.spawn((text(f, HINT, 12.5, MUTED), Said));
             });
         });
 }
@@ -812,6 +823,9 @@ fn season(show: Res<Showcase>, look: Res<TheLook>, mut sm: ResMut<crate::SeasonM
     }
 }
 
+/// What the card says when nothing is clicked.
+const HINT: &str = "Click a thing at the fair, or a plant or an animal of the real places, to see what it is. L shows and hides the labels.";
+
 /// A click at the fair says what was clicked (and puts the game's own note away); elsewhere the
 /// game's note says what it would.
 fn picks(mut show: ResMut<Showcase>, mut picked: ResMut<crate::Picked>, mut last: Local<u32>) {
@@ -827,16 +841,24 @@ fn picks(mut show: ResMut<Showcase>, mut picked: ResMut<crate::Picked>, mut last
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut words: Query<(&mut Text, &ChildOf), (With<ButtonWords>, Without<Said>)>, labels: Query<(), With<LabelsButton>>, tours: Query<(), With<TourButton>>, folds: Query<(), With<FoldButton>>, mut body: Query<&mut Node, With<CardBody>>, mut last: Local<Option<(Option<(usize, usize)>, bool, bool, bool)>>) {
-    let now = (show.selected, show.labels, show.tour.is_some(), show.folded);
-    if *last == Some(now) {
+fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut words: Query<(&mut Text, &ChildOf), (With<ButtonWords>, Without<Said>)>, mut name: Query<(&mut Text, &mut Node), (With<NameLine>, Without<Said>, Without<ButtonWords>, Without<CardBody>)>, labels: Query<(), With<LabelsButton>>, tours: Query<(), With<TourButton>>, folds: Query<(), With<FoldButton>>, mut body: Query<&mut Node, With<CardBody>>, mut last: Local<Option<(Option<(usize, usize)>, Option<super::what::Words>, bool, bool, bool)>>) {
+    let now = (show.selected, show.named.as_ref().map(|n| n.1.clone()), show.labels, show.tour.is_some(), show.folded);
+    if last.as_ref() == Some(&now) {
         return;
     }
     *last = Some(now);
     for mut n in &mut body {
         n.display = if show.folded { Display::None } else { Display::Flex };
     }
+    for (mut t, mut n) in &mut name {
+        t.0 = show.named.as_ref().map_or(String::new(), |(_, w)| w.name.clone());
+        n.display = if show.named.is_some() { Display::Flex } else { Display::None };
+    }
     for mut t in &mut said {
+        if let Some((_, w)) = &show.named {
+            t.0 = w.about.clone();
+            continue;
+        }
         t.0 = match show.selected {
             Some((b, s)) => {
                 let block = &show.fair.blocks[b];
@@ -851,7 +873,7 @@ fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut wo
                 }
                 said
             }
-            None => "Click a thing at the fair to see what it is. L shows and hides the labels.".into(),
+            None => HINT.into(),
         };
     }
     for (mut t, parent) in &mut words {

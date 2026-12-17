@@ -467,7 +467,68 @@ pub struct Roaming {
 #[derive(Component)]
 pub struct Walker;
 
+/// One of the animals as a click on it says (what.rs): as it was set down, the catalogue's place
+/// it is at, the part of the year its set is shown in (as `Roamers`), whether its kind is at the
+/// place the rest of the year too (in the set of the other part, or in the whole year's), and
+/// what it is doing.
+pub struct Seen {
+    pub b: Beast,
+    pub place: usize,
+    pub lean: Option<bool>,
+    pub year_round: bool,
+    pub now: Now,
+}
+
+/// What an animal is doing (`Seen`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Now {
+    Feeding,
+    Looking,
+    Walking,
+    Hopping,
+    TakingWing,
+    Flying,
+    Sitting,
+}
+
+impl Now {
+    pub fn word(self) -> &'static str {
+        match self {
+            Now::Feeding => "feeding",
+            Now::Looking => "looking about",
+            Now::Walking => "walking",
+            Now::Hopping => "hopping",
+            Now::TakingWing => "taking wing",
+            Now::Flying => "flying",
+            Now::Sitting => "sitting in a tree",
+        }
+    }
+}
+
 impl Roaming {
+    /// The animal drawn as `e`, as a click on it says (`Seen`).
+    pub fn seen(&self, e: Entity) -> Option<Seen> {
+        let (h, r) = self.herds.iter().find_map(|h| h.beasts.iter().find(|r| r.entity == e).map(|r| (h, r)))?;
+        // the part of the year its set is out in (a winter's visitor's in its place's lean part),
+        // and whether its kind is at its place the rest of it too: in the set of the other part,
+        // or in the whole year's
+        let (lean, year_round) = match h.shown {
+            Shown::Part { place, lean } => (Some(lean), self.herds.iter().any(|o| (o.shown == Shown::Always || o.shown == Shown::Part { place, lean: !lean }) && o.beasts.iter().any(|x| x.b.kind == r.b.kind && x.b.place == place))),
+            Shown::Coldest { .. } => (Some(true), false),
+            Shown::Always | Shown::Steps(_) => (None, true),
+        };
+        let now = match r.doing {
+            _ if r.b.perched.is_some() => Now::Sitting,
+            _ if r.alt > 0.0 => Now::Flying,
+            Doing::Flying(_) | Doing::Flocking => Now::TakingWing,
+            Doing::Grazing => Now::Feeding,
+            Doing::Looking => Now::Looking,
+            Doing::Walking(_) if r.b.form.hops() => Now::Hopping,
+            Doing::Walking(_) => Now::Walking,
+        };
+        Some(Seen { b: r.b, place: r.b.place, lean, year_round, now })
+    }
+
     /// A real place's land's plants, for its animals to keep out of (by the place's land's
     /// place among the fair's, `Fair::wilds`).
     pub fn keep_out(&mut self, wild: usize, thicket: Thicket) {
@@ -534,7 +595,8 @@ impl Roaming {
             r.pose = r.pose();
             let place = placed(&r, ground);
             r.y = place.translation.y;
-            r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, crate::follow::Followable { what: crate::follow::Kind::Animal, size: r.length() }, ChildOf(parent))).id();
+            let called = crate::follow::Called(crate::living::Catalogue::standard().animals[b.kind].name.as_str());
+            r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, crate::follow::Followable { what: crate::follow::Kind::Animal, size: r.length() }, called, ChildOf(parent))).id();
             beasts.push(r);
         }
         self.herds.push(Roamers { shown, range, rises, parent, beasts });
