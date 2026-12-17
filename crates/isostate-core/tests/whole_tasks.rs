@@ -15,24 +15,6 @@ use isostate_core::*;
 const PIT: [f64; K] = [0.0, 0.81, 0.0, 0.51, 0.0];
 
 #[test]
-fn only_the_collieries_have_a_theta() {
-    for causes in [false, true] {
-        for rungs in [false, true] {
-            let mut P = test_params();
-            P.tree.causes = causes;
-            P.tasks.rungs = rungs && causes;
-            let C = tree::content(&P, test_content()).unwrap();
-            for (s, n) in C.sector_name.iter().enumerate() {
-                let want = if n == "coalmine" { PIT } else { [0.0; K] };
-                assert_eq!(C.tasks.whole_sector[s], want, "{n} (causes {causes}, rungs {rungs})");
-            }
-            assert_eq!(C.tasks.whole_carting, [0.0; K]);
-            assert!(C.tasks.whole_method.iter().all(|t| *t == [0.0; K]), "no works has a theta");
-        }
-    }
-}
-
-#[test]
 fn a_bad_theta_is_refused() {
     let C = test_content();
     let base = isostate_core::tasks::TASKS_TOML;

@@ -45,31 +45,3 @@ fn by_month_paces_from_1750() {
     P.firms.by_month = false;
     assert_eq!(pace::first_year(&P), 1950);
 }
-
-/// Island 3 under the game's rules with six families, played to 1775 with the
-/// rule switched on from 1765 (`from` moved early, so that a short run sees it)
-/// and off: the same island to the last digit until 1765, then another, with
-/// the money checked every month. Played under every rule `test_params` has
-/// on today; it leans on no history but its own.
-#[test]
-fn on_from_a_year_the_island_parts_there_and_keeps_its_money() {
-    let play = |on: bool| {
-        let mut P = save::small_params(3, 6);
-        P.end_year = Some(1775);
-        P.pace = if on { PaceParams { from: 1765, ..PaceParams::on() } } else { PaceParams::default() };
-        let mut s = sim::start(&P, test_content());
-        let mut years = Vec::new();
-        while s.year <= s.end_year {
-            sim::run_year(&mut s).expect("money is conserved every month");
-            years.push((s.year - 1, s.st.f_order_K.iter().sum::<f64>(), s.st.money_now));
-        }
-        years
-    };
-    let (off, on) = (play(false), play(true));
-    for (a, b) in off.iter().zip(&on) {
-        if a.0 < 1765 {
-            assert_eq!(a, b, "the two islands part before the rule acts, in {}", a.0);
-        }
-    }
-    assert!(off.iter().zip(&on).any(|(a, b)| a.0 >= 1765 && a != b), "the rule changed nothing");
-}

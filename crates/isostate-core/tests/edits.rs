@@ -482,7 +482,7 @@ fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     eprintln!("{hand:?}");
     assert_eq!(hand.len(), 3);
     assert!((hand[0].0 - (1755.0 + 6.5 / 12.0)).abs() < 1e-9 && hand[0].1.contains("households'"));
-    assert!((hand[1].0 - (1760.0 + 0.5 / 12.0)).abs() < 1e-9 && hand[1].1.contains("money.growth"));
+    assert!((hand[1].0 - (1760.0 + 0.5 / 12.0)).abs() < 1e-9 && hand[1].1.contains("growth of the money supply"));
     assert!(hand[2].1.contains("hands.ration, true to false"), "{}", hand[2].1);
     assert!(!edited.params.hands.ration);
     assert_ne!(save::check(&edited), save::check(&plain));
@@ -657,8 +657,10 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
     assert_eq!(mid.game.waiting, g.waiting);
     // nothing changes to December: it is not word to the family
+    // (works are founded in their own months, firms.by_month, so the count of
+    // works moves; the hand's ledger does not)
     while !g.month().unwrap() {
-        assert_eq!((g.sim.st.F_count, g.sim.st.by_hand.count), (works, ledger.count));
+        assert_eq!(g.sim.st.by_hand.count, ledger.count);
     }
     assert_eq!(g.waiting, vec![order.clone()], "it waits past December for the turn");
     assert_eq!(g.sim.st.by_hand, ledger);
@@ -776,7 +778,7 @@ fn a_works_by_hand_refused_leaves_no_trace() {
         Edit::BuildWorks { method: method.clone(), cell: st.N + 5 },
         Edit::BuildWorks { method: method.clone(), cell: built },
         Edit::CloseWorks { works: closed },
-        Edit::CloseWorks { works: st.F_count },
+        // (not `st.F_count`: works are founded month by month, so by March that number is a works)
         Edit::CloseWorks { works: st.f_alive.len() + 10 },
     ];
     match no_room {

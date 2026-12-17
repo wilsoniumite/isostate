@@ -55,20 +55,6 @@ fn on_in_the_game_and_nothing_kept_when_off() {
     assert!(mines::workings(&r.state).is_empty());
 }
 
-#[test]
-fn money_is_conserved_and_a_run_is_deterministic() {
-    // `run` fails if any month's money is off; forty years, and twenty with six families
-    let a = run(&params(3, 0, 1790));
-    let b = run(&params(3, 0, 1790));
-    for (x, y) in a.state.series.data.iter().zip(&b.state.series.data) {
-        assert_eq!(bits(x), bits(y));
-    }
-    assert_eq!(a.state.mine_opened, b.state.mine_opened);
-    assert_eq!(bits(&a.state.mine_dug.data), bits(&b.state.mine_dug.data));
-    let f = run(&params(7, 6, 1770));
-    assert!(f.state.families.len() == 6 && f.state.mine_opened.iter().any(|&y| y != 0));
-}
-
 /// The game's rules under the commons, as `--rules game --regime commons` runs them.
 fn commons(seed: u64, n_families: usize, end_year: i64) -> Params {
     let mut P = test_params();

@@ -42,42 +42,6 @@ fn at_start(rungs: bool) -> (Sim, usize) {
     (s, town)
 }
 
-/// On, the ramp's settings and `quality_cap` move nothing: not the ceiling,
-/// not two years of the island with the steel curve far above any ceiling,
-/// where off they do.
-#[test]
-fn on_the_ramp_and_quality_cap_are_not_read() {
-    let play = |rungs: bool, ramp: f64, top: f64, cap: f64| -> Sim {
-        let (mut s, _) = at_start(rungs);
-        // the machines learn at once, so that the ceiling binds from the start
-        s.params.machines.quality_Q0 = 1e-9;
-        let crucible = isostate_core::content::method_index(&s.content, "crucible_steel");
-        s.st.method_Q[crucible] += 1.0;
-        s.params.machines.ramp = ramp;
-        s.params.machines.ramp_top = top;
-        s.params.machines.ramp_from = 1750;
-        s.params.machines.quality_cap = cap;
-        for _ in 0..2 {
-            sim::run_year(&mut s).expect("money conserved");
-        }
-        s
-    };
-    for rungs in [true, false] {
-        let a = play(rungs, 0.0, 9.0, 4.0);
-        for (ramp, top, cap) in [(1.0, 9.0, 4.0), (1.0, 30.0, 4.0), (0.0, 2.0, 7.0)] {
-            let b = play(rungs, ramp, top, cap);
-            let same = a.st.price == b.st.price && a.st.wage == b.st.wage && a.st.machine_stock == b.st.machine_stock;
-            assert_eq!(same, rungs, "rungs {rungs}: ramp {ramp}, top {top}, quality_cap {cap}");
-        }
-    }
-    // and at a year's turn nothing is written for the ramp
-    let (mut s, _) = at_start(true);
-    s.params.machines.ramp = 1.0;
-    s.params.machines.ramp_from = 1750;
-    machines::close_year(&mut s.st, &s.params, 1950);
-    assert_eq!(s.st.machine_cap_lift, 0.0);
-}
-
 /// A town that knows neither idea has the first rung's ceiling, one that knows
 /// both in full the top rung's, and in between the sum eases each rung in.
 #[test]

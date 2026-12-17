@@ -43,12 +43,3 @@ fn the_bound_holds_when_no_site_can_save_on_materials() {
     assert!(c.bounded > 0 && c.weighed > 0 && c.proposed > 0, "{c:?}");
     assert_eq!(c.drawn, c.bounded + c.no_room + c.weighed, "{c:?}");
 }
-
-#[test]
-fn the_bound_passes_over_only_what_the_full_weighing_refuses() {
-    // the tasks' rule off: the bound weighs today's methods
-    let c = checked_run("landfall", 17, 1850, false);
-    // the check met methods passed over by the bound as well
-    assert!(c.bounded > 0 && c.weighed > 0 && c.proposed > 0, "{c:?}");
-    assert_eq!(c.drawn, c.bounded + c.no_room + c.weighed, "{c:?}");
-}

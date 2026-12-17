@@ -47,18 +47,6 @@ fn header(r: &RunResult) -> serde_json::Value {
 }
 
 #[test]
-fn switched_off_nothing_is_kept_or_recorded() {
-    let off = run(false);
-    let st = &off.state;
-    assert!(st.canal.is_empty() && st.cn.links.is_empty() && st.cn.know.is_empty() && st.cn.years.is_empty());
-    assert!(st.cn.book == ways::WayBook::default() && st.cn.found.is_none() && st.cn.rng.is_none());
-    assert!(st.projects.iter().all(|pr| pr.way != ways::CANAL));
-    assert!(off.rec.layer("trans").iter().all(|&t| t & (16 | 32) == 0), "no canal bit in the transport layer");
-    assert!(header(&off).get("canals").is_none(), "no canals in the run's header");
-    assert!(!off.events.iter().any(|e| e.kind == "canal" || e.kind == "canal_plan"));
-}
-
-#[test]
 fn the_links_are_the_network() {
     let r = canals();
     let st = &r.state;

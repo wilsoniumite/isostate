@@ -245,7 +245,7 @@ fn params_round_trip_and_overrides() {
     f.hurdle = 0.2;
     assert_eq!(t, f);
     // one set of rules, the game's (the port's went on 3 December 2026)
-    assert_eq!(isostate_core::Rules::parse("game").map(|r| r.params()), Some(g));
+    assert_eq!(isostate_core::Rules::parse("game").map(|r| r.params()), Some(isostate_core::default_params()));
     assert_eq!(isostate_core::Rules::parse("port"), None);
     assert_eq!(isostate_core::Rules::parse("python"), None);
 }

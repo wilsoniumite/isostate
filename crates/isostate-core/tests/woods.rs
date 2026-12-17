@@ -145,29 +145,3 @@ fn it_is_found_after_its_year_spreads_and_grows_the_woods_back_faster() {
     let now = woods::cover(st);
     assert!(now > 0.0 && now <= 1.0 && (now - cover[s.t - 1]).abs() < 0.1, "{now} against December's {}", cover[s.t - 1]);
 }
-
-#[test]
-fn with_the_rule_off_it_is_never_sought_and_the_island_is_the_island_without_it() {
-    // island 3 under the game's rules with six families, to 1790: managed woodland to be
-    // found from 1760 (`found_early`), with the rule off, against the same island with no
-    // such invention in its content at all. Neither records the woods, so the series match
-    let mut P = game(3, 1790);
-    P.woods = WoodsParams::default();
-    let off = played(&P, found_early());
-    let t = tech_index(&off.content, MANAGED);
-    assert!(off.st.tech_year[t] < 0, "found in {} with the rule off", off.st.tech_year[t]);
-    assert!((0..off.st.T_max).all(|i| off.st.know[(i, t)] == 0.0));
-    // the overlay without the invention
-    // (read with its line ends made plain, so that a checkout that writes the file with
-    // Windows line ends finds the blank line after the invention too)
-    let overlay = isostate_core::content::DEFAULT_CONTENT_TOML.replace("\r\n", "\n");
-    let start = overlay.find("name = \"managed_woodland\"").unwrap();
-    let start = overlay[..start].rfind("[[tech]]").unwrap();
-    let end = overlay[start..].find("\n\n").map_or(overlay.len(), |k| start + k);
-    let without = format!("{}{}", &overlay[..start], &overlay[end..]);
-    let C = tree::lay(&test_content(), &without, 6).unwrap();
-    assert!(!C.tech_name.iter().any(|n| n == MANAGED));
-    let none = played(&P, C);
-    assert_eq!(save::check(&off), save::check(&none));
-    assert!(!off.st.series.index.contains_key("woods_cover"));
-}

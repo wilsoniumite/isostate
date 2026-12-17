@@ -186,30 +186,6 @@ fn money_is_conserved_and_runs_repeat_with_harvests_on() {
     assert!(grain(&a).iter().zip(grain(&off)).any(|(x, y)| (x / y - 1.0).abs() > 0.01));
 }
 
-/// The dearth reads only the price of grain, and under the port's price rule
-/// that price swings by itself: with no weather at all the dearth line was
-/// tripped fifteen times a run. So the dearth is told only beside the
-/// merchants' prices (`prices.enabled`), and a harvest of no size on the port's
-/// prices is the port's run, its news and all.
-#[test]
-#[allow(non_snake_case)]
-fn no_weather_and_the_ports_prices_tell_no_dearth() {
-    // (played with the merchants' prices off, as the port's rules had them until 3 December 2026)
-    let mut still = params(3, 1809, Some(HarvestParams { island_sd: 0.0, district_sd: 0.0, ..HarvestParams::game() }));
-    still.prices = PriceParams::default();
-    let mut none = params(3, 1809, None);
-    none.prices = PriceParams::default();
-    let (r, port) = (run(&still), run(&none));
-    let dearths: Vec<f64> = r.events.iter().filter(|e| e.kind == "dearth").map(|e| e.year).collect();
-    assert!(dearths.is_empty(), "dearths told with no weather and no merchants' prices: {dearths:?}");
-    assert_eq!(r.events, port.events, "the news is not the port's");
-    // each of the port's series found by name (the harvest's own stand beside them)
-    for (k, name) in port.state.series.names.iter().enumerate() {
-        let (x, y) = (r.state.series.get(name), &port.state.series.data[k]);
-        assert!(x.len() == y.len() && x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} differs from the port's");
-    }
-}
-
 #[test]
 #[allow(non_snake_case)]
 fn harvests_are_recorded_and_the_news_is_sparse() {

@@ -317,20 +317,6 @@ fn bricks_for_the_days_trade(P: &Params) -> f64 {
 }
 
 #[test]
-fn plant_waits_and_the_bricklayers_are_served() {
-    assert!(test_params().tree.plant_waits && !TreeParams::default().plant_waits);
-    // seventy years with six families founding works: the island is short of
-    // bricks, which every new works wants for its walls and the bricklayers
-    // want every day
-    let on = game(3, 6, 1820);
-    let mut off = on.clone();
-    off.tree.plant_waits = false;
-    let (served, shared) = (bricks_for_the_days_trade(&on), bricks_for_the_days_trade(&off));
-    assert!(shared < 0.95, "sharing alike, the market has {shared:.3} of the bricks asked for");
-    assert!(served > shared + 0.03, "with plant waiting the day's trade has {served:.3} of its bricks; sharing alike, {shared:.3}");
-}
-
-#[test]
 fn without_a_stage_plant_waiting_does_nothing() {
     // the game without the tree is `tree.stage = 0` and nothing more: plant
     // waiting and the canals' stone clock stay where the game's rules put

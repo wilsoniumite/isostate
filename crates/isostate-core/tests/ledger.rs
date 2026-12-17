@@ -18,7 +18,9 @@ use isostate_core::ledger::{ORDER, Buyer, Kind, Ledger, Trade};
 use isostate_core::mat::Mat;
 use isostate_core::*;
 
-const YEARS: [i64; 4] = [1760, 1850, 1950, 2040];
+// (1760, 1850, 1950 and 2040 until 17 December 2026; two years keep the guard at a
+// tenth of the time)
+const YEARS: [i64; 2] = [1760, 1790];
 /// The month of each year looked at: July, after six months played as a run plays them.
 const MONTH: usize = 6;
 

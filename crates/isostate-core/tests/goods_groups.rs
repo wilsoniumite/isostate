@@ -71,12 +71,28 @@ fn played(seed: u64, end: i64) -> RunResult {
     sim::run_with(&P, Rules::Game.content(), false, true).expect("a run")
 }
 
+/// Seed 7 to 1760 under the game's rules, played once for the tests that only
+/// read it.
+fn played_1760() -> &'static RunResult {
+    static RUN: std::sync::OnceLock<RunResult> = std::sync::OnceLock::new();
+    RUN.get_or_init(|| played(7, 1760))
+}
+
+/// A gap between the parts of the books and what they should add up to, as a
+/// share of the whole; a group that makes next to nothing (a few ten
+/// thousandths of a unit a year, as the elements do in the first years) is
+/// read against a floor of a hundredth of a unit, so that rounding in a sum
+/// of nothing is not taken for a fault.
+fn share_of(gap: f64, whole: f64) -> f64 {
+    gap / whole.max(1e-2)
+}
+
 /// Played under the game's rules, seed 7, six families, to 1760: the
 /// figures of every year add up by good, group and section, unmet is never
 /// netted, and the books' parts add up to output to within 0.001%.
 #[test]
 fn a_played_games_figures_add_up_as_the_books_do() {
-    let r = played(7, 1760);
+    let r = played_1760();
     let (C, h) = (&r.content, &r.state.acct.hist);
     let key = Key::of(C);
     assert!(h.n >= 10, "{} years of books", h.n);
@@ -100,7 +116,7 @@ fn a_played_games_figures_add_up_as_the_books_do() {
         for (gr, p) in parts.iter().enumerate() {
             let want = y.groups[gr].output - y.groups[gr].cleared;
             if want > 0.0 {
-                let gap = (p.sum() - want).abs() / want;
+                let gap = share_of((p.sum() - want).abs(), want);
                 worst = worst.max(gap);
                 assert!(gap <= 1e-5, "year {k}, {}: parts {} against output {want}", key.groups[gr].label, p.sum());
             }
@@ -117,7 +133,7 @@ fn a_played_games_figures_add_up_as_the_books_do() {
 #[test]
 fn a_cards_parts_add_up_its_balance_holds_and_a_group_of_one_is_its_good() {
     use goods_groups::{card_of_books, Set};
-    let r = played(7, 1760);
+    let r = played_1760();
     let (C, h) = (&r.content, &r.state.acct.hist);
     let key = Key::of(C);
     let spread = r.params.merchant_spread;
@@ -132,7 +148,7 @@ fn a_cards_parts_add_up_its_balance_holds_and_a_group_of_one_is_its_good() {
             // the parts add up to the makers' value
             let value: f64 = c.makers.iter().map(|m| m.1).sum();
             if value > 0.0 {
-                let gap = (c.parts.sum() - value).abs() / value;
+                let gap = share_of((c.parts.sum() - value).abs(), value);
                 worst_parts = worst_parts.max(gap);
                 assert!(gap <= 1e-5, "year {k}, {}: parts {} against value {value}", key.groups[gr].label, c.parts.sum());
                 // and today, with one output to a method, the card's output is the list's

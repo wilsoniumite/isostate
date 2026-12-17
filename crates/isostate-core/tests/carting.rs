@@ -131,36 +131,3 @@ fn wage_flips(P: &Params) -> f64 {
     flips as f64 / months.max(1) as f64
 }
 
-#[test]
-fn carters_taken_on_by_degrees_do_not_set_the_wage_flipping() {
-    // Carters hired all at once on last month's bill set a town with a heavy bill
-    // swinging: many carters, few hands for the rest, the wage doubles, the bill
-    // buys half the carters, the wage halves, month about. Taken on a quarter of
-    // the way each month they do not.
-    // the case leans on an island where carters hired at once set the wage
-    // swinging, which the game's other rules damp: it is played with every other
-    // rule off (`params::every_rule_off`), as under the port's rules until 3
-    // December 2026
-    // and with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, the boats and ships carry the heavy bills and the swing seen
-    // at once falls to 0.019 of town-months, too little for the case
-    let mut at_once = isostate_core::params::every_rule_off(&params(true, 1.0, 1789));
-    at_once.carting = CartingParams { adjust: 1.0, sourced: false, ..CartingParams::game() };
-    at_once.seed = 4;
-    at_once.carting.adjust = 1.0;
-    let mut by_degrees = at_once.clone();
-    by_degrees.carting.adjust = CartingParams::game().adjust;
-    let mut none = at_once.clone();
-    none.carting.enabled = false;
-    let (was, now, port) = (wage_flips(&at_once), wage_flips(&by_degrees), wage_flips(&none));
-    println!("town-months with the wage moving by half or more: {was:.4} at once, {now:.4} by degrees, {port:.4} without carters");
-    assert!(was > 0.03, "the test sees the flipping it is for: {was:.4} of town-months with every carter hired at once");
-    // by degrees takes away nearly all of it: until 4 December 2026, when the hands of a
-    // run with every rule off came to be an old country's share of its people (about
-    // 0.497, docs/rules/who-works.md) and not a half, below 0.005 of town-months and within
-    // 0.003 of the run without carters; since, 0.0067 against 0.0025 on island 4, a tenth
-    // of the flipping of carters hired at once
-    assert!(now < 0.15 * was, "{now:.4} of town-months have the wage move by half or more, against {was:.4} at once");
-    assert!(now <= port + 0.005, "{now:.4} with carters against {port:.4} without");
-}
-

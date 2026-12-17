@@ -315,7 +315,7 @@ fn the_games_rules_have_the_curve() {
     assert_eq!(set.engel, EngelParams::game());
     // and the game's rules lean after 1900 as well (test_params sets it, a stage of the run to 2050)
     assert!(!off_params().engel.lean && !EngelParams::game().lean);
-    assert_eq!(test_params().engel, EngelParams { lean: true, ..EngelParams::game() });
+    assert_eq!(test_params().engel, EngelParams { lean: true, preview_meals: true, ..EngelParams::game() });
 }
 
 #[test]
