@@ -1,4 +1,4 @@
-//! The compile (docs/worlds/matter.md): matter writes today's goods, land sectors and methods as a world the
+//! The compile (docs/worlds/matter.md at v0.6.0): matter writes today's goods, land sectors and methods as a world the
 //! game plays, in today's keys, beside a sidecar of what those keys cannot hold.
 //!
 //! Matter is read with its hand pass on and every other switch off, at 1750: each row's hours by class as
@@ -1058,7 +1058,7 @@ fn folder<'a>(mx: &'a Matter, map: &'a Map, hand: &Hand, hm: Option<&HandMethod>
     Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache })
 }
 
-/// A method's card from its row (see the module's head and docs/worlds/matter.md).
+/// A method's card from its row (see the module's head and docs/worlds/matter.md at v0.6.0).
 pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::cell::RefCell<BTreeMap<i32, solve::Prices>>, gm: &GMethod, hm: &HandMethod) -> Result<Card, String> {
     let rn = hm.row.as_ref().ok_or_else(|| format!("[method.{}] has neither row nor keep", gm.name))?;
     let r = mx.row(rn).ok_or_else(|| format!("[method.{}]: no row {rn:?} in matter's menu", gm.name))?;
@@ -1823,7 +1823,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
         }
     }
     // the share of hours resting on estimates: each compiled card's hours by the game's 1750 make is not at
-    // hand here, so it is reckoned card by card, each weighted by its hours a unit (docs/worlds/matter.md)
+    // hand here, so it is reckoned card by card, each weighted by its hours a unit (docs/worlds/matter.md at v0.6.0)
     let est_share = {
         let (mut h, mut e) = (0.0, 0.0);
         for c in &cards {
@@ -1840,7 +1840,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     // ---------------------------------------------------------------- content.toml
     let mut ct = String::new();
     let size = format!("{} goods, {} land sectors and {} methods", game.goods.len(), game.sectors.len(), game.methods.len());
-    let _ = writeln!(ct, "# THE MATTER WORLD (docs/worlds/matter.md): {}{size} as matter writes", if trades.is_empty() { "today's " } else { "" });
+    let _ = writeln!(ct, "# THE MATTER WORLD (docs/worlds/matter.md at v0.6.0): {}{size} as matter writes", if trades.is_empty() { "today's " } else { "" });
     let _ = writeln!(ct, "# them, laid over the game's tree by name (`tree.world`). Written by the compile; do not edit it by hand:");
     let _ = writeln!(ct, "#");
     let _ = writeln!(ct, "#   cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter{}{}", match (arm.methods, arm.land) {
@@ -2018,7 +2018,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     // ---------------------------------------------------------------- tasks.toml
     let today = kinds_of(tasks)?;
     let mut tt = String::new();
-    let _ = writeln!(tt, "# THE MATTER WORLD's classes of task (docs/worlds/matter.md): data/tasks.toml with one kind for each method, named");
+    let _ = writeln!(tt, "# THE MATTER WORLD's classes of task (docs/worlds/matter.md at v0.6.0): data/tasks.toml with one kind for each method, named");
     let _ = writeln!(tt, "# by the method. A compiled method's shares are matter's hours by class over its row's total, at 1750 with the hand");
     let _ = writeln!(tt, "# pass; a method kept by hand keeps today's kind's. Written by the compile with content.toml; do not edit it by hand.");
     let _ = writeln!(tt, "# The classes, their spread and every machine for tasks are copied from data/tasks.toml as they stand (hand).\n");
@@ -2056,7 +2056,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
 
     // ---------------------------------------------------------------- sidecar.toml
     let mut sc = String::new();
-    let _ = writeln!(sc, "# THE MATTER WORLD's sidecar (docs/worlds/matter.md, docs/designs/matter-compile.md, \"A sidecar of what those");
+    let _ = writeln!(sc, "# THE MATTER WORLD's sidecar (docs/worlds/matter.md at v0.6.0, docs/designs/matter-compile.md, \"A sidecar of what those");
     let _ = writeln!(sc, "# keys cannot hold\"): what matter says of this world that today's keys cannot hold. Read by nothing in a run. One");
     let _ = writeln!(sc, "# line an entry: the entry, what it would say, and the core piece whose key would take it.\n");
     let _ = writeln!(sc, "lines = [");
@@ -2130,7 +2130,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
 
     // ---------------------------------------------------------------- params.toml
     let mut pt = String::new();
-    let _ = writeln!(pt, "# THE MATTER WORLD (docs/worlds/matter.md): {}{size} as matter writes them.", if trades.is_empty() { "today's " } else { "" });
+    let _ = writeln!(pt, "# THE MATTER WORLD (docs/worlds/matter.md at v0.6.0): {}{size} as matter writes them.", if trades.is_empty() { "today's " } else { "" });
     let _ = writeln!(pt, "# Laid over the game's rules with --params; the paths are from the repository's root, where the command is run.");
     let _ = writeln!(pt, "# Compiled by");
     let _ = writeln!(pt, "#");
@@ -2184,7 +2184,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     Ok(Written { files, gap, cards, land, kept, mass, weights, est_share })
 }
 
-/// The gap table (docs/worlds/matter.md): each good's hours a unit, the game's beside the world's and
+/// The gap table (docs/worlds/matter.md at v0.6.0): each good's hours a unit, the game's beside the world's and
 /// history's; each method's card, the game's beside the world's; each land sector's alpha and A; each base
 /// price three ways.
 #[allow(clippy::too_many_arguments)]

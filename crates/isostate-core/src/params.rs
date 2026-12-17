@@ -298,8 +298,8 @@ pub struct Params {
     /// (see docs/rules/canals.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: crate::canals::CanalParams,
-    /// Land (see docs/rules/land.md): an island made by
-    /// uplift and erosion, with its water, in place of the port's.
+    /// Land (see docs/rules/land.md): a piece of a planet, its water drawn
+    /// and its cells made by the core.
     #[serde(default, skip_serializing_if = "is_default")]
     pub land: crate::landform::LandParams,
     /// A deeper production tree laid over the content (see
@@ -428,18 +428,14 @@ pub struct Params {
     pub squares: crate::squares::SquaresParams,
     /// Courses: which ways the carts wore, where each passes through its
     /// cells and the course it runs, kept by the simulation for the squares
-    /// and the record. Read by no rule (see docs/rules/courses.md).
+    /// and the record. The highways price a trunk road on its course (see
+    /// docs/rules/courses.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub courses: crate::courses::CourseParams,
     /// Carriage in hands: a load takes hands and they are paid a wage
     /// (off under every set of rules for now; see docs/rules/carting.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
-    /// The ways' switches that are not one way's own: the railway's course
-    /// laid by the simulation and kept (on under the game's rules since roads
-    /// stage 5c, off on the tests' island; see docs/rules/railways.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub ways: crate::rail_course::WaysParams,
     /// Ports as built: every shore cell a berth, and quays, docks and
     /// terminals built where a town's trade pays for them (off by default,
     /// and in the experimental rules; see docs/rules/ports.md).
@@ -457,7 +453,7 @@ pub struct Params {
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
-/// or are read only at its start (section 2.7 of docs/designs/sandbox.md).
+/// or are read only at its start (section 2.7 of docs/designs/sandbox.md at v0.6.0).
 impl Rule for Params {
     const AT_START: AtStart = AtStart::These(&[
         "seed",
@@ -589,7 +585,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::squares::SquaresParams>("squares"),
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
-    said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
     said::<crate::market_news::MarketNewsParams>("market_news"),
@@ -682,37 +677,11 @@ fn is_default_university_gain(v: &f64) -> bool {
     *v == UNIVERSITY_GAIN
 }
 
-/// The map of the tests' frozen island, cells across and down (`test_island`).
-pub const ISLAND_W: usize = 120;
-pub const ISLAND_H: usize = 84;
-
-/// THE TESTS' FROZEN ISLAND: the game's rules on the island maker's land.
-///
-/// No game is played here. From 0.3.0 the game has one land, a piece of a
-/// globe (`default_params`), and nothing a player runs reaches this: no
-/// option of either command line, no row of the start page, and a saved game
-/// that stood on it is refused (`save::Save::refused`).
-///
-/// Why it stays: the island maker (landform.rs's plan and eroder, the game's
-/// land from 19 November to 4 December 2026) is frozen, and a planet's land is
-/// still being mended. A test of a rule's own mechanism holds numbers read
-/// from one history, and every mend of the globe moves every history on it
-/// (ten such tests broke on one night's two merges of the globe's water). So
-/// those tests stand here, where the ground never moves, and the land as it
-/// comes is held by the golden hashes, the gate's sweeps and the guards that
-/// must hold anywhere (docs/rules/README.md, "Where a test is played").
-/// `tests/test_island.rs` holds this land to the bit.
-///
-/// What replaces it: a frozen piece of a globe, the core's land fields after
-/// the hand-over written once to a file and read without the globe crate,
-/// once the globe's land has stopped moving. It was measured for 0.3.0 and
-/// left: a kept area is 9.6 MB (3.1 MB at its smallest packed) and the tests
-/// stand on five islands, and every number they hold would be read again
-/// from a new history. When it comes, this function, `test_island_land`,
-/// the island's plan and eroder in landform.rs and their tests go together.
-pub fn test_island() -> Params {
+/// THE TESTS' LAND: the game's rules on the small content (`test_params`)
+/// on a frozen piece of a planet (`test_land_on`).
+pub fn test_land() -> Params {
     let mut P = test_params();
-    test_island_land(&mut P);
+    test_land_on(&mut P);
     P
 }
 
@@ -737,30 +706,22 @@ pub fn small(P: &mut Params) {
     P.tasks.rungs = false;
 }
 
-/// The tests' frozen island laid on `P`, whatever else `P` holds: the island
-/// maker's land on its map of 120 by 84 cells (`test_island`, which says why
-/// it stays and what replaces it). For tests and examples only.
-pub fn test_island_land(P: &mut Params) {
-    P.land = crate::landform::LandParams::test_island();
-    (P.W, P.H) = (ISLAND_W, ISLAND_H);
-    // the railway's course, which nothing in the economy reads, is not laid on it: the tests
-    // that stand on this island hold the economy, and its search would only add to their time
-    P.ways = crate::rail_course::WaysParams::default();
-}
-
-/// THE TESTS' OLD ISLAND: the land's own rule switched off, which leaves the
-/// first model's island, drawn from noise on a map of 120 by 84 cells (the
-/// game's own map is the globe's 84 by 120, so switching the land off alone
-/// would make another island).
+/// The tests' land laid on `P`, whatever else `P` holds: a piece of planet
+/// 7's region cut out and frozen in a file (`globeland::TEST_LAND`, read in a
+/// few thousandths of a second), its map the piece's size. No game is played
+/// here, and nothing a player runs reaches it.
 ///
-/// No game is played here either: `--old-land` is gone, and a saved game on
-/// it is refused. It stays for the tests that play with the land's rule off,
-/// which need some ground to stand on that is no rule's. What
-/// replaces it is the same frozen piece of a globe as `test_island`'s, with
-/// the land's fields read from the file whatever the rules are.
-pub fn test_old_island(P: &mut Params) {
-    P.land = crate::landform::LandParams::default();
-    (P.W, P.H) = (ISLAND_W, ISLAND_H);
+/// Why: a test of a rule's own mechanism holds numbers read from one
+/// history, and every mend of the globe would move every history on a planet
+/// made anew. So those tests stand here, where the ground never moves, and the
+/// land as it comes is held by the golden hashes, the gate's sweeps and the
+/// tests that play the whole game (docs/rules/README.md, "Where a test is
+/// played").
+pub fn test_land_on(P: &mut Params) {
+    let name = crate::globeland::TEST_LAND;
+    let a = crate::globeland::frozen(name).unwrap_or_else(|e| panic!("the tests' land: {e}"));
+    P.land.globe.frozen = Some(name.to_string());
+    (P.W, P.H) = (a.w, a.h);
 }
 
 /// The rules the game is played under: every rule of the game with its
@@ -922,7 +883,6 @@ pub fn default_params() -> Params {
         squares: crate::squares::SquaresParams::game(),
         courses: crate::courses::CourseParams::game(),
         carriage: crate::carriage::CarriageParams::default(),
-        ways: crate::rail_course::WaysParams::game(),
         // A landing can grow into a port on either start.
         ports: crate::ports::PortParams::game(),
         // joint (docs/rules/joint.md): off, and its game() is off
@@ -993,7 +953,7 @@ fn merge_json(base: &mut serde_json::Value, over: &serde_json::Value) {
 
 /// Settings that are no longer settings, by the dotted name `--set` gives them,
 /// and what each became. Stage 5 of the pass over the rules
-/// (`docs/designs/rules-pass.md`, section 4.5) made sixteen numbers that the
+/// (`docs/designs/rules-pass.md` at v0.6.0, section 4.5) made sixteen numbers that the
 /// sweeps found to move nothing into constants of their modules, with the
 /// values they had, and folded two pairs of settings that were one number
 /// under two names. Two more went with the rule they served
@@ -1114,6 +1074,10 @@ pub const FORGOTTEN: &[&str] = &[
     "mines.enabled", "mines.glut", "mines.royalty_activity",
     "tasks.enabled", "tasks.land", "tasks.computing", "tasks.models", "tasks.office_machines", "tasks.lorry", "tasks.own_run", "tasks.whole",
     "railways.enabled", "railways.order_book", "rail_max_projects", "spur_min_flow", "canals.navvies", "crossings.standing", "lorry.roads", "lorry.keep", "lorry.till", "haulage.handling", "haulage.wear", "highways.trunk", "highways.bypass", "courses.nodes_sea", "courses.made_stays", "ways.rail_radius", "ways.rail_round_water", "tree.seed_trades", "tree.plant_waits", "land.metres", "woods.record", "ports.enabled", "state.university",
+    // the island maker's, gone on 17 December 2026 with its switches: there is one land; and the
+    // railway's course, laid in every game since (its switch was off only on the island maker's land)
+    "ways",
+    "land.enabled", "land.globe.enabled", "land.fine", "land.land_fraction", "land.relief", "land.coarse_steps", "land.fine_steps", "land.erodibility", "land.deposition", "land.creep", "land.max_slope", "land.upland_lakes", "land.lowland_lake", "land.rain", "land.lakes",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

@@ -1,4 +1,4 @@
-//! Taking back on screen (`docs/designs/sandbox.md`, 4.4 and 6.8, stage 8c):
+//! Taking back on screen (`docs/designs/sandbox.md` at v0.6.0, 4.4 and 6.8, stage 8c):
 //! the chips that take the last edit by hand back, and what is said when
 //! they are pressed and answered. The game's thread keeps one copy of the
 //! island from just before the last edit (live.rs, `Back`) and says where it

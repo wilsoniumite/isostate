@@ -73,14 +73,14 @@ pub struct PictureAsk {
     /// the start chosen, by the core's word (`start:landfall`)
     pub start: Option<String>,
     /// the island's settings unfolded (`island`), and each one chosen
-    /// (`island:rain=450`, once a setting), the picture waiting for the whole
+    /// (`island:stone=0.5`, once a setting), the picture waiting for the whole
     /// island's map
     pub island: bool,
     pub sets: Island,
     /// with the island's number (`seed:N`)
     pub seed: Option<u64>,
     /// time the page's frames (`time`): 8 s of frames as fast as they come,
-    /// the hills stepped up and down every 0.5 s while the settings are open
+    /// the stone stepped up and down every 0.5 s while the settings are open
     /// so that the map is made again and again, and a line on standard error
     /// with the times (`Timing`), before the picture
     pub time: bool,
@@ -289,11 +289,7 @@ pub struct OnPage {
 }
 
 const RICHES: &[f64] = &[0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5];
-pub const ON_PAGE: [OnPage; 11] = [
-    OnPage { label: "Hills", term: "hills", steps: &[500.0, 600.0, 700.0, 800.0, 900.0, 1000.0, 1150.0, 1300.0, 1450.0, 1600.0] },
-    OnPage { label: "Rain", term: "rain", steps: &[450.0, 600.0, 750.0, 900.0, 1050.0, 1200.0, 1350.0, 1500.0, 1650.0, 1800.0] },
-    OnPage { label: "Meanders", term: "meander", steps: &[0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0] },
-    OnPage { label: "Lakes", term: "lake", steps: &[0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0] },
+pub const ON_PAGE: [OnPage; 7] = [
     OnPage { label: "Coal", term: "coal", steps: RICHES },
     OnPage { label: "Ore", term: "ore", steps: RICHES },
     OnPage { label: "Stone", term: "stone", steps: RICHES },
@@ -326,9 +322,7 @@ pub const GROUPS: [(Part, &str); 3] = [(Part::Land, "Land"), (Part::Riches, "Ric
 /// One of the globe's knobs as the page offers it when the land is a piece of
 /// a globe (docs/rules/land.md): its key, the
 /// group it is laid in, and the values its steps go through, each inside the
-/// knob's range (a test says so). They stand in the place of the island's
-/// hills, rain, meanders and lakes, which do nothing on the globe; the globe's
-/// coal stands in the island's. The globe's other knobs are said by name in
+/// knob's range (a test says so). The globe's coal stands in the island's. The globe's other knobs are said by name in
 /// `--island` (`globe=1,tilt=40`), and kept, but not shown.
 pub struct KnobOnPage {
     pub key: &'static str,
@@ -416,9 +410,9 @@ pub fn knob_words(k: usize, v: f64) -> String {
 }
 
 /// Whether the island's setting `i` stands aside on a piece of a globe: the
-/// land's, which the planet makes, and the coal, which the globe's coal is.
+/// coal, which the globe's coal knob is.
 fn globe_hides(i: usize) -> bool {
-    SETTINGS[i].part == Part::Land || SETTINGS[i].name == "coal"
+    SETTINGS[i].name == "coal"
 }
 
 /// One choice, as a row of the page.
@@ -2735,10 +2729,10 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
                 }
                 let secs = now.duration_since(t.began).as_secs_f32();
                 if page.screen == Screen::Planet && !still && secs >= every * (t.steps + 1) as f32 {
-                    // hills up a step and down again, a new island each time
+                    // stone up a step and down again, a new island each time
                     t.steps += 1;
                     let by = if t.steps % 2 == 1 { 1 } else { -1 };
-                    page.choices.step(Field::Isle(0), by);
+                    page.choices.step(Field::Isle(2), by);
                 }
                 if secs >= secs_all {
                     t.done = true;
@@ -2901,8 +2895,8 @@ mod tests {
         // a part of the picture kept, and none without a picture
         assert_eq!(wanted(&line("--page-shot p.png --crop 400x300"), &[]).map(|a| a.map(|a| a.crop)), Ok(Some(Some(crate::Crop::Middle(400, 300)))));
         assert!(wanted(&line("--start-page --crop 400x300"), &[]).unwrap_err().contains("--page-shot"));
-        let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,island:rain=450,island:lakes=0,seed:11,time"), &[]) else { panic!("a picture") };
-        assert!(p.island && p.time && p.seed == Some(11) && p.sets == Island::parse("rain=450,lakes=0").unwrap());
+        let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,island:stone=0.5,island:towns=8,seed:11,time"), &[]) else { panic!("a picture") };
+        assert!(p.island && p.time && p.seed == Some(11) && p.sets == Island::parse("stone=0.5,towns=8").unwrap());
         assert!(wanted(&line("--page-shot p.png,island:rian=450"), &[]).unwrap_err().contains("rian"));
         assert!(wanted(&line("--start-page --landfall"), &[]).unwrap_err().contains("--landfall is an option of a game"));
         assert!(wanted(&line("--page-shot"), &[]).is_err());
@@ -2933,17 +2927,16 @@ mod tests {
             ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--new --landfall", |a| a.landfall && a.sandbox && a.fresh),
             // the island's settings, a row each (and every step of each below)
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
-            ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--new", |a| a.island.plain()),
             // the rivers as the planet ran them, said only when chosen, and off again says nothing
             ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
             ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--new", |a| a.island.plain()),
             ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--new --island ore=0.25", |a| a.island.ore == Some(0.25)),
-            ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--new --island stone=1.5", |a| a.island.stone == Some(1.5)),
-            ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--new --island clay=0.75", |a| a.island.clay == Some(0.75)),
+            ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(2), 1)), "--new --island stone=1.5", |a| a.island.stone == Some(1.5)),
+            ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(3), -1)), "--new --island clay=0.75", |a| a.island.clay == Some(0.75)),
             ("Woodland: ×2", Box::new(|c| c.island.woods = Some(2.0)), "--new --island woods=2", |a| a.island.woods == Some(2.0)),
-            ("Population: 200,000", Box::new(|c| c.step(Field::Isle(9), 1)), "--new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
+            ("Population: 200,000", Box::new(|c| c.step(Field::Isle(5), 1)), "--new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
             ("Market towns: 12", Box::new(|c| c.island.towns = Some(12.0)), "--new --island towns=12", |a| a.island.towns == Some(12.0)),
-            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(9), 1); }), "--new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
+            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(5), 1); }), "--new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
             // (landfall has one town; another start begins with its own people)
             ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, 1); }), "--new --landfall", |a| a.landfall && a.island.plain()),
         ];
@@ -3117,7 +3110,7 @@ mod tests {
             page.show(screen);
             page.choices = Choices { start, ..Choices::default() };
             assert_eq!(page.order().contains(&Focus::Reset), screen == Screen::Planet);
-            assert_eq!(page.order().contains(&Focus::Field(Field::Isle(10))), screen == Screen::Planet && start == 0);
+            assert_eq!(page.order().contains(&Focus::Field(Field::Isle(6))), screen == Screen::Planet && start == 0);
             let order = page.order();
             let mut seen = Vec::new();
             page.focus = order[0];
@@ -3151,7 +3144,7 @@ mod tests {
             }
         }
         // Reset puts every planet setting back.
-        page.choices = Choices { island: Island::parse("hills=600,coal=2").unwrap(), ..Choices::default() };
+        page.choices = Choices { island: Island::parse("stone=0.5,towns=8").unwrap(), ..Choices::default() };
         act(&mut page, Press::Reset);
         assert!(page.choices.island.plain() && page.choices.args() == ["--new"]);
     }
@@ -3243,12 +3236,10 @@ mod tests {
         // The globe is the one world, implicit on the command line.
         let mut c = Choices::default();
         assert_eq!(c.args().join(" "), "--new");
-        // the island's land and coal stand aside, the knobs come in
-        assert!(Field::Knob(0).shown(&c) && !Field::Isle(0).shown(&c) && !Field::Isle(4).shown(&c) && Field::Isle(5).shown(&c));
+        // the island's coal stands aside, the knobs come in
+        assert!(Field::Knob(0).shown(&c) && !Field::Isle(0).shown(&c) && Field::Isle(1).shown(&c));
         c.step(Field::Knob(1), 1);
         c.step(Field::Knob(2), -1);
-        // (a setting of the island's hidden is not said)
-        c.island.hills = Some(1200.0);
         let args = c.args();
         assert_eq!(args.join(" "), "--new --island land=0.4,warmth=-3");
         let a = crate::parse(&args).unwrap();

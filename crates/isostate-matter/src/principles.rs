@@ -5,7 +5,7 @@
 //! that writes rows, and the bookkeeping that says which template, material and
 //! member each row is.
 //!
-//! The rule every template follows (docs/designs/matter-principles.md): a
+//! The rule every template follows (docs/designs/matter-principles.md at v0.6.0): a
 //! template is a function that, for each configuration (a span, a height, a
 //! pressure) and each material that qualifies, writes one row whose quantities
 //! come from a formula of the material's properties and the world's constants.

@@ -1,4 +1,4 @@
-//! Lists kept by hand that must name every rule (docs/designs/architecture.md,
+//! Lists kept by hand that must name every rule (docs/designs/architecture.md at v0.6.0,
 //! finding 2 and change A2). For now this holds the two rules the review found
 //! missing; one list of the rules, and a test that every hand-kept list agrees
 //! with it, are the second half of A2 and wait for the production tree.

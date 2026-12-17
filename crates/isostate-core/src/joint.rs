@@ -7,9 +7,9 @@
 //! and three rules act on the goods made together and on the cards that make
 //! them:
 //!
-//! - **A co-product's floor is nought.** A good that any card with several
-//!   outputs makes, named or not, has no floor under its price
-//!   (`longrun::floor`); its ceiling is the same as every good's.
+//! - **A co-product's floor is next to nought.** A good that any card with
+//!   several outputs makes, named or not, has its floor at `FLOOR`, a millionth
+//!   of its base price (`longrun::floor`); its ceiling is the same as every good's.
 //! - **The brake falls on each output.** The merchants take each output of a
 //!   works or a land sector with several outputs as far as their stock of that
 //!   good lets them (`prices::take_from`, on each output's own stock, sales and
@@ -71,7 +71,7 @@ impl JointParams {
 
 /// A good made together has no floor to speak of: a millionth of its base
 /// price, a thousand times under what the probe counted as nought
-/// (docs/designs/matter-probe.md, "A price heading for nought"). Not nought
+/// (docs/designs/matter-probe.md at v0.6.0, "A price heading for nought"). Not nought
 /// itself, since a price of nought has no logarithm for the price rule to step
 /// from: the yearly averaging of a district's prices with its trade
 /// (`peopling::prices_go_with_trade`) sets a price that low to its floor, and

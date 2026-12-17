@@ -4,7 +4,7 @@
 //! 500 m to a cell's side), as plain data the core can take in: heights and
 //! the sea, the core's seven rocks, the riches within a mine's reach, the
 //! water's ways and discharge, rivers as lines, lakes with their level and
-//! outlet, and each cell's climate. docs/designs/globe.md, stage 5a, has the
+//! outlet, and each cell's climate. docs/designs/globe.md at the tag v0.6.0, stage 5a, has the
 //! table of which plain field becomes which of the core's.
 //!
 //! The crate depends on no crate of ours, so nothing here names the core's
@@ -1708,7 +1708,7 @@ impl Flat {
     }
 
     /// What is wrong with the water on the flat grid, by the rules the
-    /// planet's water keeps (`Worn::faults`, docs/designs/globe.md stage 4a),
+    /// planet's water keeps (`Worn::faults`, docs/designs/globe.md at the tag v0.6.0 stage 4a),
     /// with the frame's edge as a place water may leave; empty when all is well.
     pub fn faults(&self) -> Vec<String> {
         let n = self.fw * self.fh;

@@ -12,6 +12,10 @@ The 300 goods came from three places: 30 from matter's own compile, 6 from a tri
 - 68 goods have one buyer and are steps inside a works: ore, broken ore, concentrate.
 - 32 factory machines are bought by households.
 
+**And a living is too cheap from the first month.** One hand on the land feeds ten people in 1750. In England then it was four or five. A month's wage buys 19 rations of grain against 8 to 10, and food takes 12% of a household's budget, where it took well over half. So people open at ten times a bare living. On the settled start they stand at 25 times by 1840, 60 by 1860 and 142 by 1900, are schooled for eight years by 1860 and have 2.2 children a woman, which is why that start empties: 278,000 people in 1865, 63,000 in 2050. The births rule does what it says.
+
+Two things make them rich. The opening is the farm's (`[[sector]] farm` in `data/matter/content.toml`: alpha 0.4644, A 280.2), whose hours came from matter. The climb comes after the first railway of 1842: in forty years a machine falls to a twenty-fourth of its price and grain to a quarter, while the boosts that machines and tools give a farm are numbers picked by hand (`machines.rs`). The second part was seen and not traced. `isostate-core report` prints all of these figures.
+
 ## What a good is
 
 **A good is something that changes hands and can leave the yard.** Steps in between belong to the works that does them ([works.md](works.md)). That gives about 250 today, and the number follows from matter.
@@ -33,6 +37,6 @@ Pieces 1 to 3 are one line of work. Piece 4 can be built beside them, and then 5
 
 A run of both starts has no steel without iron ore from a mine, no town making copper without copper in reach, no typewriter in 1800, and a page lists every number in the content that a person chose.
 
-Rulers to read, never to steer by: the order in which ideas come, the share of hands in farming, tonnes of coal and iron a head.
+Rulers to read, never to steer by: the order in which ideas come, the share of hands in farming, what a month's wage buys in grain, food's share of the budget, tonnes of coal and iron a head.
 
 Older pages it leans on: [matter.md](matter.md), [matter-compile.md](matter-compile.md), [matter-crust.md](matter-crust.md), [prospecting.md](prospecting.md), [core-interfaces.md](core-interfaces.md).

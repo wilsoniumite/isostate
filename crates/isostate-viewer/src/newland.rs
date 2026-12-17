@@ -13,7 +13,7 @@
 //! to a cell's side; node (i, j) has its centre at ((i + 0.5) / fine,
 //! (j + 0.5) / fine) in cells. Heights and levels are in metres above the sea.
 //!
-//! What is drawn from it so far (docs/probes/dx-land-view.md, stages 0 and
+//! What is drawn from it so far (docs/probes/dx-land-view.md at v0.6.0, stages 0 and
 //! 1): the ground, its rivers and its lakes (`ground`), and each cell's
 //! meeting place on dry and level ground (`middles`).
 

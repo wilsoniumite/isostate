@@ -1,4 +1,4 @@
-//! Goods groups (goods_groups.rs, docs/designs/goods-ui.md): the content's key
+//! Goods groups (goods_groups.rs, docs/designs/goods-ui.md at v0.6.0): the content's key
 //! holds every good once, the worlds keep the groups they can tell, and the
 //! reader's figures for a played game add up as the books do. Nothing here
 //! moves a number of the game: the key is read by no rule.

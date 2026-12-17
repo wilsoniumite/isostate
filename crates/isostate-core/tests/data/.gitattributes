@@ -1,0 +1,2 @@
+# the tests' frozen land is deflated bytes: never a line ending changed
+*.bin binary

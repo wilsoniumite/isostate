@@ -6,7 +6,7 @@ Written on 17 December 2026, with Stella's yes the same day. It is an order, wit
 
 One question: **why is that there?** Five things go in: the ground, what can be made of it, what people want, what they know, and what is already built. Prices carry the news between them, and everything on the map comes out.
 
-The test for any rule: it is one of those five, or it follows from them. If it is neither, it goes. Stella's words for it, on 17 December: "how true to reality are they? Are they respecting truth in systems, or are they like putting arbitrary caps or arbitrary numbers, or are they like hard-coded?" [RULES.md](RULES.md) gives every rule its mark. On 17 December it lists 84: 13 true, 40 half and 31 made up. About 375 numbers are picked by hand, and in 13 places a year of the calendar decides what happens. Those counts should fall with every piece below.
+The test for any rule: it is one of those five, or it follows from them. If it is neither, it goes. Stella's words for it, on 17 December: "how true to reality are they? Are they respecting truth in systems, or are they like putting arbitrary caps or arbitrary numbers, or are they like hard-coded?" [RULES.md](RULES.md) gives every rule its mark. On 17 December it lists 86: 13 true, 41 half and 32 made up. About 375 numbers are picked by hand, and in 13 places a year of the calendar decides what happens. Those counts should fall with every piece below.
 
 ## 1. One game
 

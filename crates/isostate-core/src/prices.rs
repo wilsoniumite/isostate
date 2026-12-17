@@ -77,7 +77,7 @@ impl Default for PriceParams {
 /// The least share of a works' capacity merchants go on taking in the worst
 /// glut: nothing. A setting, `glut_floor`, until stage 5 of the pass over the
 /// rules: at 0.1, 0.25 and 0.5 it moved nothing beyond chance
-/// (docs/probes/sens-prices.md).
+/// (docs/probes/sens-prices.md at v0.6.0).
 pub const GLUT_FLOOR: f64 = 0.0;
 
 impl PriceParams {
@@ -188,7 +188,7 @@ pub const SPOILS: f64 = 0.1;
 /// months of the good at once, and what is not sold rots at the merchants' cost.
 /// Towns that make no services of their own and bring them in lost that way for
 /// a century, and the island's merchants came to owe half its money by 1900
-/// (docs/probes/tr-loose-a.md, section 1). With no markup the price is the
+/// (docs/probes/tr-loose-a.md at v0.6.0, section 1). With no markup the price is the
 /// anchor, which still learns from shortages and gluts that last.
 pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
     if decay > SPOILS { 0.0 } else { pp.markup }
@@ -263,7 +263,7 @@ pub fn anchor_follows(st: &mut State, C: &Content, P: &Params, t: usize, g: usiz
 /// full on by then falls on every exporter. The brake may start below the floor,
 /// as long as it is still easing off there: from 0.5 to 40 months, and from 2
 /// to 8, measure as well as the game's 4 to 8 (docs/rules/prices.md,
-/// docs/probes/sens-prices.md). Whoever moves either number moves this floor
+/// docs/probes/sens-prices.md at v0.6.0). Whoever moves either number moves this floor
 /// with it, and [`check`] refuses a `glut_stop_months` left at or under it.
 pub fn brake_floor(P: &Params) -> f64 {
     let ships = if P.trade_cap > 0.0 { 1.0 / P.trade_cap } else { 0.0 };

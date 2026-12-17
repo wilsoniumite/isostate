@@ -1,5 +1,5 @@
 //! IDEAS-PLATE: the island's ideas as a timeline, for the game's panel (the
-//! atlas's third plate in the game, `docs/designs/sandbox.md`, "Built: the
+//! atlas's third plate in the game, `docs/designs/sandbox.md` at v0.6.0, "Built: the
 //! island's ideas as a timeline"). It only reads.
 //!
 //! The designer asked on 19 November 2026: "Can I see a tech timeline? Move

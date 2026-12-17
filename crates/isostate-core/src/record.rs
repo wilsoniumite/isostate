@@ -348,7 +348,7 @@ pub struct Record {
     pub way_first: Vec<u32>,
     /// the railway's course (docs/rules/railways.md): the rail log, each
     /// year's bytes in the ways' log's layout, laid out as the ways' log (both
-    /// empty unless `ways.rail_course` is on).
+    /// empty unless the roads' courses are kept).
     pub rail_log: Vec<u8>,
     pub rail_first: Vec<u32>,
     /// The land hands on every square, `hands_byte`, laid out as `layers` is.
@@ -426,7 +426,7 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         way_log: Vec::new(),
         way_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         rail_log: Vec::new(),
-        rail_first: if P.ways.rail_course && crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
+        rail_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         hands: vec![0u8; n_years * N],
         town_births: vec![0.0; n_years * T],
         town_rent: vec![f32::NAN; n_years * T],

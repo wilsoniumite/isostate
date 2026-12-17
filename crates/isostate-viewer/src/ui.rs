@@ -2,7 +2,7 @@
 //! speed; a tabbed side panel (in a game hand, rules, markets, news and towns;
 //! in a recorded history markets, news and towns); and a timeline along the
 //! bottom with the year's news marked on it. In a game the hand's ink is the
-//! accent (docs/designs/sandbox.md, 4.1).
+//! accent (docs/designs/sandbox.md at v0.6.0, 4.1).
 //!
 //! Everything is drawn in the same paper-and-ink style as the labels: warm
 //! cards with rounded corners and soft shadows, Fredoka for type.
@@ -81,7 +81,7 @@ impl Tab {
     }
 
     /// The tabs on the bar, in order, which are also the keys 1 to 5: a
-    /// game's (docs/designs/sandbox.md, 4.1) or a recorded history's.
+    /// game's (docs/designs/sandbox.md at v0.6.0, 4.1) or a recorded history's.
     pub fn bar(sandbox: bool) -> &'static [Tab] {
         if sandbox {
             &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Towns]
@@ -644,7 +644,7 @@ fn tabs_fit(parts: Query<(&ComputedNode, &TopPart)>, mut labels: Query<&mut Node
 pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
     let f = &font.0;
     let sandbox = sandbox.is_some();
-    // in a game the hand's ink is the accent (docs/designs/sandbox.md, 4.1)
+    // in a game the hand's ink is the accent (docs/designs/sandbox.md at v0.6.0, 4.1)
     let crest_col = if sandbox { crate::sandbox::HAND_INK } else { Color::srgb(0.55, 0.47, 0.38) };
     // the card is the island's: its number on the crest, its name beside it
     let seed = data.r.header.meta.seed;
@@ -2150,7 +2150,7 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
         ("urban_share", "Living in towns", &pct, &pct),
         ("rail_km", "Railway", &km, &short_count),
         ("firms", "Works and shops", &people, &short_count),
-        // (the island's money: a rule of money set by hand shows here first, docs/designs/sandbox.md 6.6)
+        // (the island's money: a rule of money set by hand shows here first, docs/designs/sandbox.md at v0.6.0 6.6)
         ("money", "The region's money", &pounds, &pounds),
     ];
     // what a wage buys is the linked wage over its 1750 figure (the chained one in a run without

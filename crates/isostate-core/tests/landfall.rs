@@ -23,8 +23,9 @@ fn landfall_params(seed: u64, end_year: i64) -> Params {
 
 #[test]
 fn the_settled_island_is_the_game_as_it_was() {
-    // none of the three rules is on under the game's rules or the port's
-    for P in [test_params(), test_params()] {
+    // none of the three rules is on under the game's rules
+    {
+        let P = test_params();
         assert!(!P.start.landfall && !P.frontier.enabled && !P.frontier.hamlets && !P.immigration.enabled);
         let json = serde_json::to_string(&P).unwrap();
         for word in ["\"start\"", "\"frontier\"", "\"immigration\""] {

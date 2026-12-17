@@ -1,4 +1,4 @@
-//! The brush on the ground (edits.rs, GROUND-BRUSH; docs/designs/sandbox.md,
+//! The brush on the ground (edits.rs, GROUND-BRUSH; docs/designs/sandbox.md at v0.6.0,
 //! "Built: the brush on the ground"): coal laid down beside a town that has
 //! none is found and worked by a pit the mines' rule opens, and coal is
 //! cheaper there than on the untouched island; the coal taken from under the
@@ -7,8 +7,8 @@
 //! strokes saved and loaded, and a run with no window given the same strokes
 //! as a dated list, come back the same to the last digit.
 //!
-//! Every case is played on the island maker's island 7 (the tests' frozen island,
-//! whose land is frozen: each case is one island's history, a town with no
+//! Every case is played on island 7 of the tests' land (`params::test_land`,
+//! whose ground is frozen: each case is one island's history, a town with no
 //! coal in its district, the first city's pits; docs/rules/README.md, "Where
 //! a test is played") under the game's rules with six families, and
 //! compares a game with a copy of itself left untouched. It
@@ -26,9 +26,9 @@ fn by_hand(edit: Edit) -> Order {
     Order::ByHand { edit }
 }
 
-/// The island maker's island 7 played `years` years from its start, at the turn.
+/// The tests' land played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::on_test_island(Rules::Game, 7, 6, 1_000, 1900, false, false, save::Switches::default(), &Default::default()).unwrap();
+    let mut g = Game::on_test_land(Rules::Game, 7, 6, 1_000, 1900, false, save::Switches::default(), &Default::default()).unwrap();
     for _ in 0..years {
         g.year().unwrap();
         g.turn();

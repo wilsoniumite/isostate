@@ -1,4 +1,4 @@
-# Farm size and machines that come whole (docs/designs/matter-farm-size.md), read by src/farms.rs under
+# Farm size and machines that come whole (docs/designs/matter-farm-size.md at v0.6.0), read by src/farms.rs under
 # p.era.farms: the holdings of each size, the share of a holding under the plough, the hours of the field's
 # tillage by horse, and the steam set's working year, at home and on hire.
 #

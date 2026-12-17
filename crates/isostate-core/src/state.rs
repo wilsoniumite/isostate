@@ -60,11 +60,11 @@ pub struct Project {
     pub roi: f64,
     pub cost: f64,
     pub length_km: f64,
-    // ---- ways (docs/rules/railways.md): the port's own projects leave these at their defaults
-    /// Whose project this is: `ways::PORT` (0) for the port's promoters, `ways::RAILWAY`
+    // ---- ways (docs/rules/railways.md)
+    /// Whose project this is: `ways::PORT` (0) for none of the ways (none is made now), `ways::RAILWAY`
     /// for the game's.
     pub way: u8,
-    /// Months the line takes if the market fills every order; 0 means the port's ten.
+    /// Months the line takes if the market fills every order; 0 means ten.
     pub months: f64,
     /// What the line is for: `ways::SERVES_TRUNK`, `ways::SERVES_TOWN`, or the
     /// land-use code of the district a branch runs to.
@@ -74,7 +74,7 @@ pub struct Project {
     /// Who put it in: (landlords or households, town, amount).
     pub subs: Vec<(bool, usize, f64)>,
     // ---- canals (docs/rules/canals.md)
-    /// Wages paid on every shilling of materials; 0 means the port's three tenths.
+    /// Wages paid on every shilling of materials; 0 means three tenths.
     pub wages: f64,
     /// The wages the project paid last month (canals: its navvies are hands
     /// taken from the town that supplies it).
@@ -589,7 +589,7 @@ pub struct State {
     /// The chained cost of living and the wage scale the bounds and the freight ride on.
     pub longrun: crate::longrun::LongrunState,
 
-    // ---------------- the hand (docs/designs/sandbox.md; nothing while no edit is made)
+    // ---------------- the hand (docs/designs/sandbox.md at v0.6.0; nothing while no edit is made)
     /// What edits by hand have made and unmade: the money in it is added to
     /// the right side of the monthly money check (`sim::run_month`).
     pub by_hand: crate::edits::Ledger,
@@ -676,7 +676,7 @@ pub struct State {
     /// Each works' month and the months of books it holds, and the last
     /// twelve months' prices and wages its review reads.
     pub bm: crate::by_month::ByMonth,
-    // ---------------- the railway's course (docs/rules/railways.md; empty while `ways.rail_course` is off)
+    // ---------------- the railway's course (docs/rules/railways.md; empty while the roads' courses are not kept)
     /// Each cell's railway point and its level, each link's course, its
     /// formation and its quantities. Read by no rule.
     pub rc: crate::rail_course::RailBook,

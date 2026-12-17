@@ -83,7 +83,7 @@ impl crate::params::Rule for HarvestParams {
 }
 
 impl Default for HarvestParams {
-    /// Off: what the port runs with. The numbers are the game's, so that
+    /// Off: the game without this rule. The numbers are the game's, so that
     /// `--set harvest.enabled=true` measures the mechanism as it is played.
     fn default() -> HarvestParams {
         HarvestParams {
@@ -211,7 +211,7 @@ fn draw(st: &mut State, C: &Content, P: &Params, rng: &mut Rng) {
 }
 
 /// The rest of the year's crop multiplied by hand (`edits::Edit::Harvest`,
-/// docs/designs/sandbox.md): on the land of one town's market area (the cells
+/// docs/designs/sandbox.md at v0.6.0): on the land of one town's market area (the cells
 /// whose `catch` is the town) or (`town` None) on all the island's land, each
 /// sector that feels the weather has its multiplier scaled by `factor` to the
 /// power of its share in `feeling`, so farms take all of it and pastures their

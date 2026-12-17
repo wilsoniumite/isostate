@@ -11,7 +11,7 @@ Nothing here shares code with facts.rs: the definitions are written out again
 from docs/rules/README.md, in plain Python with no packages, so a slip in
 either shows as a difference. Exits non-zero if any fact differs.
 
-The facts added for the scorecard (docs/rules/scorecard.md) are checked in
+The facts added for the scorecard (docs/rules/scorecard.md at v0.6.0) are checked in
 part: the tools facts, most twenty-year means, a few names by place and the
 median town's worst year.
 
@@ -187,7 +187,7 @@ farm = [annual("ag_share", y) for y in years]
 bend = [abs(farm[k + 2] - 2 * farm[k + 1] + farm[k]) for k in range(n_years - 2)]
 mine["farm_zigzag"] = 100 * sum(bend) / len(bend) if bend else None
 
-# ---- added on 12 November 2026 (docs/rules/scorecard.md)
+# ---- added on 12 November 2026 (docs/rules/scorecard.md at v0.6.0)
 # tools: the dearest year from 1760 against the middling (median) year
 if "price_tools" in cols:
     p = [annual("price_tools", y) for y in range(start, y1 + 1)]

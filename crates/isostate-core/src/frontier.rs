@@ -93,7 +93,7 @@ impl crate::params::Rule for FrontierParams {
 }
 
 impl Default for FrontierParams {
-    /// Off: what the port and the settled island run with.
+    /// Off: what the settled start runs with.
     fn default() -> FrontierParams {
         FrontierParams {
             enabled: false,

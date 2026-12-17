@@ -1375,7 +1375,7 @@ fn painter(mut flow: ResMut<Flow>, mut images: ResMut<Assets<Image>>) {
 
 // ---------------------------------------------------------------- TOWN-FLOW-HAND: the hand on the panel
 //
-// Every view is also a handle (docs/designs/sandbox.md, "Built: the hand on a
+// Every view is also a handle (docs/designs/sandbox.md at v0.6.0, "Built: the hand on a
 // town's making"). A click on a box of works opens a small card of what the
 // hand may do to that kind here: build another, close one, close all and
 // forbid the kind, and each way of making its good, with which is in use, to

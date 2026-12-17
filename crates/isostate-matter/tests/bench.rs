@@ -1,4 +1,4 @@
-//! The bench's markets (docs/designs/matter-market.md): the old rule keeps its numbers, and the textbook
+//! The bench's markets (docs/designs/matter-market.md at v0.6.0): the old rule keeps its numbers, and the textbook
 //! rule keeps its books, gives the same run twice to the bit, and takes a cost that is not a number as no
 //! price at all.
 

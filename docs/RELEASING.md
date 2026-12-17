@@ -61,7 +61,7 @@ Change the compiler on a branch of its own. Its version is in every planet's key
 
 ```
 cargo test --locked --profile work -p isostate-core --test golden_game
-cargo test --locked --profile work -p isostate-core --test all -- same_maths:: test_island:: planet_key::
+cargo test --locked --profile work -p isostate-core --test all -- same_maths:: test_land:: planet_key::
 ```
 
 After landing, try the workflow on main with `quick` and read the checksum step for each target.

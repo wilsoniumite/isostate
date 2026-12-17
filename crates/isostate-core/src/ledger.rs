@@ -31,8 +31,8 @@
 //!
 //! Of the four orders for plant, only the works' orders for capacity are
 //! paced (`pace::share`, docs/rules/pace.md); the machines for tasks' three
-//! (the works', the land's and the lorries') ask the port's quarter a month
-//! (`pace::PORT_SHARE`). Pace should reach all four, since a builder's pace is
+//! (the works', the land's and the lorries') ask a quarter a month
+//! (`pace::QUARTER_SHARE`). Pace should reach all four, since a builder's pace is
 //! the builder's whoever orders; it would give every island another history
 //! after 1901, so it waits for the first century to be laid out anew.
 //!

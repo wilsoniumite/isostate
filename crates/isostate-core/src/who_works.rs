@@ -23,8 +23,9 @@
 //!
 //! It is read in the labour supply (`econ::step_month`, [`supply`]) and in the
 //! two places that turn the works' hands into townsfolk (`towns::update_urban`
-//! and the port's `land::update_urban`, [`hands`]). With the game's people off
-//! no ages are kept, and a town's hands are those of an old country, the
+//! and `land::update_urban`, [`hands`]). Every run keeps its people by age
+//! from its first month (`sim::init_before_firms`); only a bare state made by
+//! a test has no count, and its towns' hands are those of an old country, the
 //! stationary people at a bare living ([`old_country`], about one in two).
 
 use serde::{Deserialize, Serialize};
@@ -281,11 +282,8 @@ fn set_counted(st: &mut State, counted: Vec<f64>, row_y: WhoYear) {
 /// first year opens (`sim::start_from`, after `ages::start`, `year` the
 /// start's), each time for the months to come. The years kept begin again
 /// with the second, so that the first year the facts read is the run's own.
-/// Nothing while no ages are kept.
+/// The ages are made just before (`ages::make`), a row for every town.
 pub fn start(st: &mut State, P: &Params, year: i64) {
-    if st.ages.len() != st.T_max {
-        return;
-    }
     let (counted, row_y) = count_towns(st, P, year);
     st.who_works.years.clear();
     set_counted(st, counted, row_y);
@@ -293,11 +291,7 @@ pub fn start(st: &mut State, P: &Params, year: i64) {
 
 /// At a year's end (`sim::end_year`, after the purse has set next year's laws
 /// and the university its students): each town counted for the year to come.
-/// Nothing while no ages are kept.
 pub fn close_year(st: &mut State, P: &Params, year: i64) {
-    if st.ages.len() != st.T_max {
-        return;
-    }
     let (counted, row_y) = count_towns(st, P, year + 1);
     set_counted(st, counted, row_y);
 }

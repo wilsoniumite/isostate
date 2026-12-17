@@ -1,4 +1,4 @@
-//! Deep time A (docs/designs/globe.md, "Deep time A"): the rivers wear every
+//! Deep time A (docs/designs/globe.md at the tag v0.6.0, "Deep time A"): the rivers wear every
 //! era of the plates. Its books balance, its spreads are `plates::blur`'s,
 //! the pits the carrying makes are filled, stage 4a's uplift is off with it,
 //! and with it off the planet is stage 4c's to the bit.

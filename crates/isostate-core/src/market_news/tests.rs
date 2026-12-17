@@ -208,7 +208,7 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
         assert!(previous.params().unwrap_err().contains(word));
         let err = save::load(&previous, |_| panic!("earlier game was played")).unwrap_err();
         assert!(err.contains(word));
-        assert!(save::load_on_test_island(&previous, |_| {}).is_err());
+        assert!(save::load_on_test_land(&previous, |_| {}).is_err());
     }
     let next = again.game.save(0);
     assert_eq!(next.format, file.format);

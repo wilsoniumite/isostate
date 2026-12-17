@@ -186,7 +186,6 @@ impl History {
                     ("firms", x.firms != y.firms),
                     ("tech", x.tech != y.tech),
                     ("people", x.people != y.people),
-                    ("rail", x.rail != y.rail),
                     ("misc", x.misc != y.misc),
                     ("harvest", x.harvest != y.harvest),
                 ];

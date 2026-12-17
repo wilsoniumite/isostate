@@ -1,7 +1,8 @@
 //! Courses: which ways the carts wore, where each passes through its cells
 //! and the course it runs between them, kept by the simulation
-//! (`docs/rules/courses.md`). It only watches: nothing in the economy
-//! reads it. The squares (`squares.rs`) turn to it, and the record keeps it.
+//! (`docs/rules/courses.md`). The highways price a trunk road on its course
+//! (`price_trunk`, `trunk_floor`); the squares (`squares.rs`) turn to it, and
+//! the record keeps it.
 //!
 //! - **Which ways exist.** The viewer has drawn a road between two cells only
 //!   where carts wore one since 26 November 2026 (its `network::drawn_links`).
@@ -66,7 +67,7 @@ pub struct CourseParams {
 impl crate::params::Rule for CourseParams {}
 
 impl Default for CourseParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> CourseParams {
         CourseParams { enabled: false }
     }
@@ -308,8 +309,8 @@ pub struct CourseBook {
     /// Every built way searched in full each time, as the search was before
     /// it was made quicker: no memo, no price bracket, no quick search's guess, and each step
     /// carried on its own (`carry`, not `carry_step`'s shared rows). Nothing
-    /// sets it but a test, which plays an island both ways and finds the same
-    /// courses (tests/courses.rs).
+    /// sets it but a test, which prices a short game's ways both ways and
+    /// finds the same courses (tests/courses.rs).
     pub plain: bool,
 }
 
@@ -360,7 +361,7 @@ impl CourseBook {
     }
 }
 
-fn start_book(st: &mut State, P: &Params) {
+fn start_book(st: &mut State) {
     let (N, W, H) = (st.N, st.world.W, st.world.H);
     let mut rivers: Vec<Vec<[f32; 5]>> = vec![Vec::new(); N];
     if let Some(lf) = st.world.landform.as_deref() {
@@ -394,7 +395,7 @@ fn start_book(st: &mut State, P: &Params) {
         placed: vec![0; N],
         near: vec![Vec::new(); N],
         patches: vec![None; N],
-        nodes_sea: P.land.globe.enabled,
+        nodes_sea: true,
         rivers,
         told_drawn: vec![false; N * 4],
         ..CourseBook::default()
@@ -845,7 +846,7 @@ pub fn open(st: &mut State, C: &Content, P: &Params, year: i64) {
     if !active(st, P) {
         return;
     }
-    start_book(st, P);
+    start_book(st);
     ways_year(st, C, P);
     let N = st.N;
     let mut links = Vec::new();
@@ -874,7 +875,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         return;
     }
     if !st.wc.kept() {
-        start_book(st, P);
+        start_book(st);
     }
     ways_year(st, C, P);
     wear(st);
@@ -1671,7 +1672,7 @@ pub struct WaterRun {
 /// Every stretch of the drawn courses that lies over standing water, read
 /// every eighth of a square (16 m) along each course. Reads the ground
 /// (`know`) and changes nothing else. For the measure of what the roads do
-/// about water (docs/designs/globe.md, "Before 0.3.0").
+/// about water (docs/designs/globe.md at the tag v0.6.0, "Before 0.3.0").
 pub fn water_runs(st: &mut State) -> Vec<WaterRun> {
     let mut out = Vec::new();
     if !st.wc.kept() || st.world.landform.is_none() {

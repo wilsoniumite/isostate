@@ -25,17 +25,13 @@ use crate::towns;
 use crate::transport as tr;
 use crate::util::{argsort, bincount, pairwise_sum};
 use crate::works;
-use crate::world::{World, generate_world, site_context};
+use crate::world::{World, site_context};
 
 /// The initial state: world, towns, the first land allocation and the first firms.
 pub fn init_state(P: &Params, C: &Content) -> (State, Rngs) {
     let mut rng = make_rngs(P.seed);
-    // land: an island made by water, from its own stream, in place of the port's
-    let mut world = if P.land.enabled {
-        crate::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land)
-    } else {
-        generate_world(&mut rng.world, P.W, P.H, P.n_towns, 0.58)
-    };
+    // land: a piece of a planet, from the land's own stream
+    let mut world = crate::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
     // landfall (docs/rules/landfall.md): one town in a corner, chosen after the island is made
     if P.start.landfall {
         crate::landfall::settle(&mut world);
@@ -789,20 +785,19 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
             return Err(format!("{what} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(v)));
         }
     }
-    // A money stock below nothing is no leak: the month's issue of new money
-    // is a share of the money counted before the month's wages and dividends
-    // reach the households, and in a month when those run to many times the
-    // money it is less than nothing (docs/rules/mines.md, "What must stay true").
-    // An island in that state is past saving, so the run stops here and says
-    // so, where the check below would allow a millionth of one unit and read
-    // the purses' rounding as money lost.
+    // A money stock below nothing cannot come of the issue of new money, a
+    // share of the money as the month began (`money.rs`), so it is a purse
+    // driven under nought by what it paid. An island in that state is past
+    // saving, so the run stops here and says so, where the check below would
+    // allow a millionth of one unit and read the purses' rounding as money
+    // lost.
     if st.money_now < 0.0 {
         return Err(format!(
             "the island's money went below nothing in {year}-{month:02} ({:.6e}), and a run cannot go on from there",
             st.money_now
         ));
     }
-    // the hand (docs/designs/sandbox.md): money made or unmade by an edit is
+    // the hand (docs/designs/sandbox.md at v0.6.0): money made or unmade by an edit is
     // booked in its own account, which is 0.0 in a run with no edits
     let drift = st.money_now - (st.money_start + st.issued + st.by_hand.money);
     if drift.abs() >= 1e-6 * st.money_now.max(1.0) {
@@ -898,7 +893,7 @@ pub fn end_year(sim: &mut Sim) {
     // courses (docs/rules/courses.md): the ways the carts wore, their places and courses; read by no rule
     time(Step::EndCourses, || crate::courses::close_year(st, C, P, year));
     // the railway's course (docs/rules/railways.md): the year's points and courses; read by no rule
-    time(Step::EndRailCourse, || crate::rail_course::close_year(st, P, year));
+    time(Step::EndRailCourse, || crate::rail_course::close_year(st, year));
     time(Step::EndSquares, || crate::squares::close_year(st, C, P, year));
     time(Step::EndObserver, || observer::yearly(st, C, P, year, events));
     // engel: the date the lean reads in next year's months, whatever the switches

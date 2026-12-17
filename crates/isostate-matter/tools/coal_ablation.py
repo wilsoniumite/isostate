@@ -1,4 +1,4 @@
-"""The ablation of coal's price (docs/designs/matter-coal-price.md): reads the coal-<tag>.csv files that
+"""The ablation of coal's price (docs/designs/matter-coal-price.md at v0.6.0): reads the coal-<tag>.csv files that
 examples/coal_price.rs writes, one for each set of switches, and prints the tables: each measure by decade for every
 run, what each switch adds on alone (its run less every switch off) and what it adds to all on (all on less all on
 but it), and, with --svg FILE, a picture of the pit's and the furnace's hours by decade, all off, each alone and all on.

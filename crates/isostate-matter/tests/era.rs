@@ -1,4 +1,4 @@
-//! The era's hooks (docs/designs/matter-era.md): asleep, they change nothing; every row the three
+//! The era's hooks (docs/designs/matter-era.md at v0.6.0): asleep, they change nothing; every row the three
 //! stages write has exactly one kind of process; every kind's neighbour is the game's; the switches
 //! parse. Every test here plays with the switches named in it, and every other off.
 

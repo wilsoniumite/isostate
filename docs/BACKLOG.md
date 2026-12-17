@@ -8,7 +8,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Saves that keep the world | Front door | none yet | ready to start, [design](designs/saves.md) |
+| Saves that keep the world | One game | none yet | ready to start, [design](designs/saves.md) |
 
 ## The order of work
 
@@ -18,21 +18,25 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 [Design](designs/saves.md). Nothing long can be played, or judged, without it.
 
-### 2. One window
+### 2. Nobody pays with money they lack
+
+[Design](designs/market.md), piece 1, with no price without a maker. For a second builder beside the others: it is all in the economy, clear of the saves and the viewer.
+
+### 3. One window
 
 [Design](designs/front-door.md), piece 1. It touches the viewer's start and end, so it goes before the new layout.
 
-### 3. The layout
+### 4. The layout
 
 [Design](designs/screens.md), 1. The rail, the panel, the time and the layers' column, and the tray gone. Then the kit and the goods screen.
 
-### 4. Honest goods
+### 5. Honest goods
 
-[Design](designs/goods.md), pieces 1 to 3. Ores from the planet can start beside it.
+[Design](designs/goods.md), pieces 1 to 3. Begin with the farm, where one hand feeds ten people in 1750: it makes everybody rich at once, and the settled start dies out of it. Ores from the planet can start beside it.
 
-### 5. Works hold steps, shops are counted
+### 6. Works hold steps, shops are counted
 
-[Design](designs/works.md), W1 and W2, after "no price without a maker" ([market](designs/market.md), piece 1).
+[Design](designs/works.md), W1 and W2, after piece 2.
 
 ## Small pieces
 
@@ -45,12 +49,14 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
 - What's new sits over the news cards at the top right.
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
-- `tools/release.py` tells players of the old saves' folder.
 - A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found (`market_news.rs`).
+- Every method with "mill" in its name is sent to the water, a millwright too (`squares.rs`, `works_want`). Matter knows which methods turn a water wheel, and can write it on their cards. Goes with honest goods.
+- Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 
 **On the map**
 - Roads cross rivers where the simulation has no ford or bridge.
 - Canals are dug and drawn only in the Traffic view.
+- On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for the road above, each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
 - Fences are drawn twice along some fields, and shallow water looks like a swimming pool (Stella, 12 December).
 - Fields and farmsteads stand in marsh.
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.

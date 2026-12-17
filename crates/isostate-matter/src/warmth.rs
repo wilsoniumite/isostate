@@ -1,4 +1,4 @@
-//! Warmth (docs/designs/matter-warmth.md): a home warmed and its food cooked on its own hearth, warmth's level read
+//! Warmth (docs/designs/matter-warmth.md at v0.6.0): a home warmed and its food cooked on its own hearth, warmth's level read
 //! from the winter, and firewood's numbers. Asleep behind `p.era.warmth`; written at build time by `era::build`
 //! (after drilling's, before plant's), and warmth's demand read in `history::solve_year`. Every number is a line of
 //! `data/warmth.toml`, read from a source or marked estimated with its range; `p.era.warmth_end` picks the end of

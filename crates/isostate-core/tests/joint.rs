@@ -13,7 +13,7 @@
 //! - A pit with two outputs is refused under the switch, by name.
 //! - Off, a content with two outputs is refused as before (`tests/outputs.rs`).
 //!
-//! Played on the tests' frozen island (`params::test_island`) under the game's
+//! Played on the tests' land (`params::test_land`) under the game's
 //! rules as they stand on 15 December 2026, with the joint rule set by name
 //! and six families; the cases lean on the merchants' prices and their brake
 //! (`prices`, on in the game) and the books (`accounts`), which are set by
@@ -54,10 +54,10 @@ fn sheep(pit: bool) -> Content {
     tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap()
 }
 
-/// The frozen island under the game's rules with six families, to `end`, the
+/// The tests' land under the game's rules with six families, to `end`, the
 /// rule on or off, the merchants' prices and the books set as the game has them.
 fn params(on: bool, end: i64, landfall: bool) -> Params {
-    let mut P = params::test_island();
+    let mut P = params::test_land();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end);

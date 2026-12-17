@@ -1,4 +1,4 @@
-//! Farm size and machines that come whole (docs/designs/matter-farm-size.md), under `p.era.farms`, born off.
+//! Farm size and machines that come whole (docs/designs/matter-farm-size.md at v0.6.0), under `p.era.farms`, born off.
 //!
 //! A machine is bought whole. Without this module the steam set is bought by the megajoule, as if a farm could
 //! own a sliver of one: its price is spread over a working year of 1,200 hours whoever owns it. Here a farm's

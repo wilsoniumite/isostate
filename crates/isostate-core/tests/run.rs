@@ -118,7 +118,7 @@ fn invariants_hold_every_year() {
             assert!(st.cover[c] >= 0.0 && st.cover[c] <= st.world.forest_pot[c] + 1e-12, "{y}: cover[{c}]");
         }
         // the recorded series are finite except shares of an empty total, and a
-        // series its rule keeps only from a later year (pay by class, from 1900),
+        // series its rule keeps only from a later year (pay by class, from the year machines first hold work),
         // which has had no number yet
         for (k, name) in st.series.names.iter().enumerate() {
             let v = st.series.data[k][s.t - 1];

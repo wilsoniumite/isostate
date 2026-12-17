@@ -1,4 +1,4 @@
-# Coal's own preparation (docs/designs/matter-coal-prep.md), read by src/coalprep.rs. Asleep behind p.era.coalprep,
+# Coal's own preparation (docs/designs/matter-coal-prep.md at v0.6.0), read by src/coalprep.rs. Asleep behind p.era.coalprep,
 # written at build time by era::build.
 #
 # Under the switch, coal leaves the pit as it comes (run-of-mine): the mineral the furnaces, the boilers and the

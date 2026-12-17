@@ -1,5 +1,5 @@
 //! The rules as a list, for the sandbox's Rules tab (see
-//! `docs/designs/sandbox.md`, sections 4.6 and 6.6). It only reads.
+//! `docs/designs/sandbox.md` at v0.6.0, sections 4.6 and 6.6). It only reads.
 //!
 //! [`rulebook`] walks every name the sweep's `--set` can set, in the order of
 //! `Params`, and says of each its value in the run, its value under the game's

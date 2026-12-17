@@ -4,7 +4,7 @@
 //! There is a module for each part of the economy (the land, the works, the
 //! markets, the people, the ways, knowledge) and for each rule of the game; the
 //! state is one struct of arrays (`state::State`) that free functions read and
-//! write. `docs/designs/architecture.md` walks through them.
+//! write. `docs/designs/architecture.md` at v0.6.0 walks through them.
 //!
 //! The public shape a binding can wrap:
 //!

@@ -22,7 +22,9 @@ impl Rng {
     }
 }
 
-/// Python: `RNG_STREAMS = ["world", "names", "firms", "tech", "people", "rail", "misc"]`.
+/// The seven streams' names by their numbers. Stream 5, "rail", is drawn
+/// from by nothing now and is not made; its number stays its own, so that
+/// every other stream is the same.
 pub const RNG_STREAMS: [&str; 7] = ["world", "names", "firms", "tech", "people", "rail", "misc"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,7 +34,6 @@ pub struct Rngs {
     pub firms: Rng,
     pub tech: Rng,
     pub people: Rng,
-    pub rail: Rng,
     pub misc: Rng,
     /// The weather (`harvest`, stream 7).
     pub harvest: Rng,
@@ -62,7 +63,6 @@ pub fn make_rngs(seed: u64) -> Rngs {
         firms: stream(2),
         tech: stream(3),
         people: stream(4),
-        rail: stream(5),
         misc: stream(6),
         harvest: stream(7),
     }
@@ -103,7 +103,7 @@ pub fn land_stream(seed: u64) -> Rng {
 }
 
 /// The draws of one year's search for one idea that a machine for tasks waits
-/// on (`tasks::Use::idea`, docs/rules/tending.md): made
+/// on (`tasks::Use::idea`, docs/rules/tasks.md): made
 /// afresh from the seed, the idea's name and the year, so that they keep no
 /// state to save and take nothing from the tree's own stream, whose draws for
 /// every other idea stand as they were.
@@ -353,7 +353,7 @@ mod tests {
     use super::*;
 
     /// Pcg64's Debug hides the state. Compare the generators themselves,
-    /// including the weather stream kept beside the seven named streams.
+    /// including the weather stream kept beside the named streams.
     #[test]
     fn one_extra_draw_changes_the_stream() {
         let mut a = make_rngs(7);

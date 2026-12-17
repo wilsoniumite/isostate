@@ -1,4 +1,4 @@
-//! The rules as a list (docs/designs/sandbox.md, sections
+//! The rules as a list (docs/designs/sandbox.md at v0.6.0, sections
 //! 4.6 and 6.6): every name the sweep can set is walked, in the order of
 //! `Params`, rules that are off among them; every value walked is the one the
 //! parameters hold; the pinned names and every rule's switch are there; a name
@@ -86,7 +86,7 @@ fn the_player_choices_and_every_rules_switch_are_there() {
 #[test]
 fn a_name_fixed_when_the_island_is_made_offers_nothing() {
     let book = rulebook(&test_params());
-    for name in ["seed", "W", "n_families", "tree.stage", "land.enabled", "accounts.enabled", "family_start_cash"] {
+    for name in ["seed", "W", "n_families", "tree.stage", "land.h_ref", "accounts.enabled", "family_start_cash"] {
         let e = entry(&book, name).unwrap_or_else(|| panic!("{name} not walked"));
         assert_eq!(e.fixed.as_deref(), Some(FIXED), "{name}");
         assert!(e.offers.is_empty(), "{name} is fixed and offers {:?}", e.offers);

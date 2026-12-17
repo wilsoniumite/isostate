@@ -1,4 +1,4 @@
-//! The sandbox's inspector (`docs/designs/sandbox.md`, 4.5): under the record's
+//! The sandbox's inspector (`docs/designs/sandbox.md` at v0.6.0, 4.5): under the record's
 //! lines about the thing clicked, what the simulation knows of it as it stands.
 //! The question goes to the game's thread (`Cmd::Ask`), which answers between
 //! months with `inspect::tell` (`Msg::Told`), and the answer is drawn without

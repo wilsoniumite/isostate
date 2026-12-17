@@ -1,5 +1,5 @@
 # Hauling by hand: the rates src/hauling.rs reads to give each of matter's rows its hours of haul, the
-# first of the five classes of task (docs/designs/matter-haul.md says what is built on them).
+# first of the five classes of task (docs/designs/matter-haul.md at v0.6.0 says what is built on them).
 #
 # Every number sits on a line with its source: the author, the title, the year, the page or article, the
 # public address, and the day it was read (all were opened and read on 11 December 2026, in the full text

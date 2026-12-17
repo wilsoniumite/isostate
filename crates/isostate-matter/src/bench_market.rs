@@ -1,6 +1,6 @@
 //! Stage 4: an iterative market like the game's, on the same programme the
 //! simplex solves, to count the rounds it needs to come within 1 per cent of the
-//! programme's prices and quantities (docs/designs/matter-core.md,
+//! programme's prices and quantities (docs/designs/matter-core.md at v0.6.0,
 //! "Computation").
 //!
 //! The game's markets move each good's price by its excess demand, month by
@@ -25,7 +25,7 @@
 //! 4. A full site's rent moves toward the Ricardian rent: the good's price less
 //!    the row's cost without rent, against the next maker in the merit order.
 //!
-//! What it showed (docs/designs/matter-core.md, "Computation"): on rows of one
+//! What it showed (docs/designs/matter-core.md at v0.6.0, "Computation"): on rows of one
 //! output iron settles within 1 per cent from the 26th round; with joint
 //! products co-produced concentrates decay to nought and no demanded good
 //! settles in 300 rounds, the weighted price error staying near 0.6 to 0.9.
@@ -41,7 +41,7 @@
 //! # The textbook rule (`textbook`, `bench size ... --rule textbook`)
 //!
 //! Each price moves on its own excess demand, and each row decides on its whole
-//! revenue (docs/designs/matter-market.md). A round is a month:
+//! revenue (docs/designs/matter-market.md at v0.6.0). A round is a month:
 //!
 //! 1. Each row's margin at last month's prices and rents: its whole revenue (every
 //!    output at its price) less its inputs, its hours and its sites' rents, over
@@ -565,7 +565,7 @@ pub struct Textbook {
 /// The textbook market on a programme from `start`, with each row's supply `scale`, for at most
 /// `max_rounds` months; `main` is each column's main good (a row of the problem's goods, or `usize::MAX`),
 /// read only to tell joint rows (a kept output besides the main) in the measures; `against` is the
-/// programme's answer to measure against, if it has one. The probe (docs/designs/matter-probe.md) calls
+/// programme's answer to measure against, if it has one. The probe (docs/designs/matter-probe.md at v0.6.0) calls
 /// it on its own cases.
 pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &Smoothing, against: Option<&Solution>, max_rounds: usize) -> Textbook {
     let t0 = std::time::Instant::now();

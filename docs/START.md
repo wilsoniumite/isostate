@@ -1,10 +1,10 @@
 # Start here
 
-For whoever manages or builds Isolated State next: Claude, Codex or a person. Read this, then [the road](ROADMAP.md), then [the backlog](BACKLOG.md), then the newest page in [handover](handover/). That is all you need before the first piece. Designs and rules are read when a piece needs them.
+For whoever manages or builds Isolated State next: Claude, Codex or a person. Read this, then [the road](ROADMAP.md), then [the backlog](BACKLOG.md), then the newest page in [handover](handover/) and [the lessons](handover/lessons.md) beside it. That is all you need before the first piece. Designs and rules are read when a piece needs them.
 
 ## The game in four lines
 
-An economy on a region of a small planet, from 1750 to 2050, shown as a toy diorama. Nothing on the map is placed by hand. The player watches, asks why a thing is there, and may change things. It is Stella's game (she/her); Lexi contributes the look, the living things and more on branches of her own ([CONTRIBUTING.md](../CONTRIBUTING.md)).
+An economy on a region of a small planet, from 1750 to 2050, shown as a toy diorama. Nothing on the map is placed by hand. A game begins **settled**, with six towns and 135,000 people, or at **landfall**, with one harbour town of 5,000; the pages also call the second one the colony or the landing. The player watches, asks why a thing is there, and may change things. It is Stella's game (she/her); Lexi contributes the look, the living things and more on branches of her own ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ## The code
 
@@ -24,7 +24,7 @@ An economy on a region of a small planet, from 1750 to 2050, shown as a toy dior
 ```bash
 cargo run -p isostate-viewer                 # the game
 cargo test --workspace --profile work        # every test
-cargo run -p isostate-core --release -- report --seeds 7 --to 1900   # play histories and read them
+cargo run -p isostate-core --release -- report --seeds 7 --end-year 1900   # play histories and read them
 python tools/gate.py BRANCH -m "subject"     # take a branch to main
 ```
 
@@ -39,7 +39,7 @@ The viewer plays without a window too, which is how you check a screen: `--view`
 5. **Land it** through the gate ([GATE.md](GATE.md)), with a line or two for [the devlog](DEVLOG.md), and for [What's new](WHATS-NEW.md) when a player would notice. Tick the road.
 6. **Show Stella:** a fresh build in the one folder she plays from, up to three pictures, three lines.
 
-Once a week take one system and ask of each of its numbers: true, or made up? The count in RULES.md should go down.
+Once a week take one system and ask of each of its numbers: true, or made up? The count in RULES.md should go down. Once a week, too, take in what is new on `contrib/lexi` ([CONTRIBUTING.md](../CONTRIBUTING.md), "Taking a branch in"), so that Lexi never drifts far from main.
 
 ## House rules
 
@@ -60,4 +60,4 @@ She hands over decisions and wants them made, argued for and shown. Say what you
 
 ## Outside git
 
-On her Windows machine, in the checkout: `.claude/night/` holds briefs, reports and pictures, and the private words the gate looks for are in the repository's own git folder. C: is tight, so builds go to a folder on E:. The archive of every branch up to 17 December 2026 is on E: too. Never build in her own checkout, and never touch her saved games. Her notes typed in the game are in the saves' `notes` folder: read them at the start of a session.
+On her Windows machine, in the checkout: `.claude/night/` holds briefs, reports, pictures and, in `play/`, the build she plays. Put a new one there by `python tools/release.py --practice` and unpacking the zip; the same run searches the program for anything private. The words the gate looks for are in the repository's own git folder. C: is tight, so builds go to a folder on E: (`CARGO_TARGET_DIR`, and `ISOSTATE_GATE_TARGET` for the gate). The archive of every branch up to 17 December 2026 is on E: too. Never build in her own checkout, and never touch her saved games. Her notes typed in the game are in the saves' `notes` folder: read them at the start of a session.

@@ -159,7 +159,7 @@ pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
 /// globe whose region is not kept on disk yet, and whose planet is not in
 /// hand (a region moved on a planet in hand is laid flat at once).
 pub fn waits(ask: &MapAsk) -> bool {
-    params_for(ask).is_ok_and(|p| p.land.enabled && p.land.globe.enabled && !isostate_core::globeland::cached(p.seed, &p.land.globe) && !isostate_core::globeland::planet_in_hand(p.seed, &p.land.globe))
+    params_for(ask).is_ok_and(|p| !isostate_core::globeland::cached(p.seed, &p.land.globe) && !isostate_core::globeland::planet_in_hand(p.seed, &p.land.globe))
 }
 
 /// A different region of the same planet needs no second build.

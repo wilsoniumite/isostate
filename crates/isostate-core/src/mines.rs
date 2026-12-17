@@ -108,7 +108,7 @@ impl crate::params::Rule for MineParams {}
 
 /// F. The most of a cell its workings' surface may take. A setting until
 /// stage 5 of the pass over the rules: at 0.375 and 0.667, and at 0.25 and
-/// 0.833, it moved nothing (docs/probes/sens-mines.md).
+/// 0.833, it moved nothing (docs/probes/sens-mines.md at v0.6.0).
 pub const CELL_LIMIT: f64 = 0.5;
 
 impl Default for MineParams {

@@ -56,12 +56,12 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 - Falls are read over a step's true length (`Grid::step_m`).
 - The wild ring stays empty through a game (`a_small_globe_lines_up_keeps_its_frontier_wild_and_runs`).
 - The thresholds are tuned to 500 m nodes.
-- `GlobeParams::default()` is off so old parameters read back; `game()` turns the globe and `arcshore` on.
-- **The tests' frozen island**: `landform.rs`'s plan and eroder and `landwater::make_water` make only `params::test_island()`, held to the bit by `tests/test_island.rs`. Rule tests hold numbers from its history; every mend of the globe moves a planet's.
+- There is one land: no switch chooses another (`land.enabled` and `land.globe.enabled` went with the island maker on 17 December 2026, and an old file that names them reads as if it did not). `GlobeParams::default()` is the planet before the lowland, so old parameters read back; `game()` turns `arcshore` on.
+- **The tests' land**: `params::test_land()` lays a piece of planet 7's region frozen in `tests/data/test_land.bin` (48 by 56 cells, cut by `examples/test_land.rs`, the planet's own region format deflated), and `globeland::build` makes the world on it as on any planet's. `tests/test_land.rs` holds the world built on it to the bit. Rule tests hold numbers from its history; every mend of the globe moves a planet's, and none moves this.
 
 ## What is wrong with it
 
 - Crops, ores and the region's size are World work in [ROADMAP.md](../ROADMAP.md): "Ores from the planet", "Crops from the climate, and fish", "regions half as long again" ([regions](../designs/regions.md)). Corn is one crop read against England's year.
 - Rivers are drawn 2.5 times too wide, and the core's meanders are laid on the planet's courses; [water-ground.md](../designs/water-ground.md).
 - The land market's logit width and speed are picked by hand: ROADMAP "Prices that ration".
-- The frozen island stays until a frozen region of a planet replaces it.
+- The tests' land is cut at today's cell size; when regions grow, it keeps its own size and needs no cutting again unless the cell does.

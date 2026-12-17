@@ -327,7 +327,7 @@ name = "Quality"
 says = "The work one machine for tasks does, as a multiple of its first generation. Quality rises as a town learns the machine's later rungs. A higher quality makes each unit of machine work cheaper."
 see = ["rung", "technology"]
 
-# Goods groups (15 December 2026, docs/designs/goods-ui.md): the Markets panel's Goods half.
+# Goods groups (15 December 2026, docs/designs/goods-ui.md at v0.6.0): the Markets panel's Goods half.
 
 [term.goods_group]
 name = "Goods group"

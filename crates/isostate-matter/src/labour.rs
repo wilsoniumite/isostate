@@ -43,8 +43,8 @@ pub struct GameUse {
 }
 
 /// COPIED from the game's `data/tasks.toml`, use for use: the game's calibration, not a source.
-/// `tests/labour.rs` reads that file at test time and fails if this copy differs. `wide` is not copied:
-/// `tasks.tending_wide` is off in the game.
+/// `tests/labour.rs` reads that file at test time and fails if this copy differs. The four machines
+/// under `tending` are matter's own: the game dropped them on 17 December 2026, as no game had found them.
 pub const GAME_USES: [GameUse; 15] = [
     GameUse { name: "hoist", replaces: None, needs: &[], switch: None },
     GameUse { name: "electric_drive", replaces: Some("hoist"), needs: &[], switch: None },
