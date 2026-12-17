@@ -8,9 +8,17 @@
 //! or a sloth stays in the fork it was set in (wilds.rs `Beast::perched`), drowsing with its head
 //! bowed and looking up now and then.
 //!
+//! The cranes, the storks and the geese fly off now and then over the land they keep (fauna.rs
+//! `Form::flies`; Next 2 of Lexi's lists of 17 December: "In the air"): the first of a group, or
+//! one alone, turns to face its way and takes off, climbs to a height of its own lengths, flies
+//! there level, beating its wings, and glides down to where it meant to go, farther than it ever
+//! walks. The rest of its group take off with it and keep behind it in a V, each in its own place
+//! by its order (a skein of geese), and come down by it again where they stood by it.
+//!
 //! The animals of a kind, coat and shade share their meshes, one to each pose (`POSES`): standing,
-//! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
-//! size alone, and its mesh is changed only when its pose is. One too small to make out from the
+//! the head halfway down, grazing, four of a step, and, for a bird that flies, three of a wingbeat.
+//! Each is moved by its place, turn, lean and size alone, and its mesh is changed only when its
+//! pose is. One too small to make out from the
 //! camera is left out of the drawing, and its shadow with it (`LEAST_PIXELS`).
 
 use bevy::prelude::*;
@@ -20,13 +28,16 @@ use isostate_gen::{hash2, MeshBuf, Palette, Site as Stand};
 use super::wilds::{Beast, Thicket};
 use crate::meshkit;
 
-/// The poses an animal is drawn in: standing, its head halfway down, grazing, and four of a step,
-/// the legs swung `STRIDES` of the way.
-pub const POSES: usize = 7;
+/// The poses an animal is drawn in: standing, its head halfway down, grazing, four of a step, the
+/// legs swung `STRIDES` of the way, and three in flight from `FLYING` on, the wings `BEATS` of the
+/// way through their beat: down, level and up (the same as standing for those that do not fly).
+pub const POSES: usize = 10;
 const STANDING: usize = 0;
 const HALF: usize = 1;
 const GRAZING: usize = 2;
 const STRIDES: [f32; 4] = [-1.0, -0.55, 0.55, 1.0];
+const FLYING: usize = 7;
+const BEATS: [f32; 3] = [-1.0, 0.0, 1.0];
 
 /// How many shades of coat each kind is drawn in.
 const SHADES: usize = 3;
@@ -38,6 +49,10 @@ fn posed(b: &Beast, shade: usize, pose: usize) -> Animal {
         STANDING => {}
         HALF => a.head = 0.5,
         GRAZING => a.head = 1.0,
+        k if k >= FLYING => {
+            a.flying = true;
+            a.stride = BEATS[k - FLYING];
+        }
         k => a.stride = STRIDES[k - 3],
     }
     a
@@ -215,6 +230,31 @@ const STEP: f32 = 0.45;
 /// How far an animal leans with the ground, at most, radians.
 const LEAN: f32 = 0.4;
 
+/// How a bird flies (fauna.rs `Form::flies`): how fast, in its lengths a second; how high over the
+/// ground, in its lengths; how fast it climbs and comes down, in its lengths a second; and how far
+/// from where it comes down it begins to come down, in its lengths, gliding.
+const FLIGHT: f32 = 5.0;
+const HEIGHT: f32 = 8.0;
+const CLIMB: f32 = 3.0;
+const DESCENT: f32 = 14.0;
+
+/// How far a bird flies off, at most from where it was set down and at least from where it is, in
+/// its lengths; and how often it flies, of the times the first of its group (or one alone) goes off
+/// somewhere.
+const FLIGHT_RANGE: f32 = 40.0;
+const FLIGHT_LEAST: f32 = 15.0;
+const TAKING_OFF: f32 = 0.2;
+
+/// How many times a second a bird beats its wings in flight: a goose quickly, a crane more slowly,
+/// a stork the most slowly of them.
+fn wingbeats(form: Form) -> f32 {
+    match form {
+        Form::BarnacleGoose | Form::Greylag | Form::CanadaGoose | Form::SwanGoose => 3.5,
+        Form::WhiteStork | Form::Marabou | Form::Jabiru => 1.7,
+        _ => 2.2,
+    }
+}
+
 /// What an animal is doing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Doing {
@@ -222,6 +262,20 @@ enum Doing {
     Looking,
     /// walking to a spot
     Walking(Vec2),
+    /// flying to a spot: turning to face it on the ground, taking off, flying and coming down
+    Flying(Vec2),
+    /// in the air behind the first of its group, in its place in their V
+    Flocking,
+}
+
+/// Where the first of a group means to be, for the rest of it to keep with: where it walks or
+/// flies to, or where it stands (`to`); whether it is off there (`off`); and while it flies, where
+/// it is, its heading and its height (`flight`).
+#[derive(Clone, Copy, Debug)]
+struct Aim {
+    to: Vec2,
+    off: bool,
+    flight: Option<(Vec2, f32, f32)>,
 }
 
 /// One animal walking about.
@@ -238,8 +292,13 @@ struct Roamer {
     doing: Doing,
     /// the seconds left of its grazing or looking
     left: f32,
-    /// how far along its step it is, 0 to 1 for a step of each foot
+    /// how far along its step it is, 0 to 1 for a step of each foot; or in flight, along its
+    /// wingbeat
     gait: f32,
+    /// how high it flies over the ground, in cells: nought on the ground
+    alt: f32,
+    /// its place in its group, counted on from the first's 0: its place in their V in flight
+    rank: usize,
     pose: usize,
     /// its own numbers, counted on
     id: i32,
@@ -259,11 +318,12 @@ impl Roamer {
         self.b.form.length() * self.b.size
     }
 
-    /// Where it means to be: where it walks to, or where it stands.
-    fn aim(&self) -> (Vec2, bool) {
+    /// Where it means to be: where it walks or flies to, or where it stands (`Aim`).
+    fn aim(&self) -> Aim {
         match self.doing {
-            Doing::Walking(to) => (to, true),
-            _ => (self.at, false),
+            Doing::Walking(to) => Aim { to, off: true, flight: None },
+            Doing::Flying(to) => Aim { to, off: true, flight: Some((self.at, self.heading, self.alt)) },
+            _ => Aim { to: self.at, off: false, flight: None },
         }
     }
 
@@ -274,9 +334,16 @@ impl Roamer {
     }
 
     /// The pose it is in now: one that hops goes through its hop's four poses in turn, pushing off,
-    /// in the air rising and falling, and landing (fauna.rs `Animal::stride`).
+    /// in the air rising and falling, and landing (fauna.rs `Animal::stride`); a bird in the air
+    /// beats its wings down, level, up and level again, or holds them level as it glides.
     fn pose(&self) -> usize {
-        if self.head > 0.75 {
+        if self.alt > 0.0 {
+            match (self.gait * std::f32::consts::TAU).sin() {
+                s if s < -0.5 => FLYING,
+                s if s < 0.5 => FLYING + 1,
+                _ => FLYING + 2,
+            }
+        } else if self.head > 0.75 {
             GRAZING
         } else if self.head > 0.25 {
             HALF
@@ -341,18 +408,22 @@ impl Roaming {
             let looks = match self.keys.iter().position(|k| *k == key) {
                 Some(i) => i,
                 None => {
-                    let made = std::array::from_fn(|pose| {
+                    let mut build = |pose: usize| {
                         let mut m = MeshBuf::default();
                         animal(&mut m, &Stand::level(Vec3::ZERO, 0.0), &posed(b, shade, pose), pal);
                         meshes.add(meshkit::into_mesh(m))
-                    });
+                    };
+                    // the poses in flight drawn only for a bird that flies: the rest are never in them
+                    let standing = build(STANDING);
+                    let made = std::array::from_fn(|pose| if pose == STANDING || (pose >= FLYING && !b.form.flies()) { standing.clone() } else { build(pose) });
                     self.keys.push(key);
                     self.looks.push(made);
                     self.looks.len() - 1
                 }
             };
             let id = (self.herds.len() * 10_000 + beasts.len()) as i32;
-            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0, hidden: false };
+            let rank = b.leader.map_or(0, |l| herd[..beasts.len()].iter().filter(|o| o.leader == Some(l)).count() + 1);
+            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, alt: 0.0, rank, pose: STANDING, id, dice: 0, hidden: false };
             r.rest();
             if b.grazing {
                 r.doing = Doing::Grazing;
@@ -370,10 +441,14 @@ impl Roaming {
 }
 
 /// Where an animal is drawn: on the ground under its middle, leaning with it from its hind feet
-/// to its fore, turned its way, at its size; or one in a tree, level in its fork.
+/// to its fore, turned its way, at its size; one in a tree, level in its fork; and a bird in the
+/// air, level at its height over the ground under it.
 fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
     if let Some(y) = r.b.perched {
         return Transform { translation: Vec3::new(r.at.x, y, r.at.y), rotation: Quat::from_rotation_y(-r.heading), scale: Vec3::splat(r.b.size) };
+    }
+    if r.alt > 0.0 {
+        return Transform { translation: Vec3::new(r.at.x, ground(r.at.x, r.at.y) + r.alt, r.at.y), rotation: Quat::from_rotation_y(-r.heading), scale: Vec3::splat(r.b.size) };
     }
     let fore = Vec2::from_angle(r.heading);
     let half = 0.4 * r.length();
@@ -429,7 +504,7 @@ fn out_of_sight(r: &Roamer, at: Vec3, cam: Vec3, per: f32) -> bool {
 /// (`stage::wild_animals_by_season` shows them), each a step of its own each frame. Where the
 /// place's waters rise over its land in a season (`living::Place::rises`), none walks into them,
 /// and one they have risen over is hidden until they go down off it again: never drawn standing in
-/// the water (one up a tree stays there over it). One too small to make out from the camera is
+/// the water (one up a tree stays there over it, and a bird flies over it). One too small to make out from the camera is
 /// left out of the drawing until it is near enough (`LEAST_PIXELS`), walking about all the same.
 #[allow(clippy::too_many_arguments)]
 pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
@@ -456,13 +531,13 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
         let (Some(w), Some(thicket)) = (show.fair.wilds.get(herd.wild), thickets.get(herd.wild)) else { continue };
         let water = place.water_at(ph);
         // where the first of each group means to be, before any of them moves
-        let aims: Vec<(Vec2, bool)> = herd.beasts.iter().map(|r| r.aim()).collect();
+        let aims: Vec<Aim> = herd.beasts.iter().map(|r| r.aim()).collect();
         let stand = |p: Vec2, round: f32| may_stand(p, round, water, w, g, thicket);
         let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, water, w, g, thicket);
         for r in herd.beasts.iter_mut() {
             // hidden while the waters stand over it, shown again when they have gone down; and
             // while it is too small to make out from the camera
-            let under = r.b.perched.is_none() && under_water(r.at, water, g);
+            let under = r.b.perched.is_none() && r.alt <= 0.0 && under_water(r.at, water, g);
             let Ok((mut t, mut mesh, mut vis)) = drawn.get_mut(r.entity) else { continue };
             let far = sight.is_some_and(|(cam, per)| out_of_sight(r, t.translation, cam, per));
             if (under || far) != r.hidden {
@@ -472,10 +547,10 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
             if under {
                 continue;
             }
-            let before = (r.at, r.heading, r.head);
+            let before = (r.at, r.heading, r.head, r.alt);
             step(r, r.b.leader.map(|l| aims[l]), dt, &stand, &walk);
             let pose = r.pose();
-            if (r.at, r.heading, r.head) == before && pose == r.pose {
+            if (r.at, r.heading, r.head, r.alt) == before && pose == r.pose {
                 continue;
             }
             *t = placed(r, &ground);
@@ -488,22 +563,35 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
 }
 
 /// An animal's doings for a frame: where it may stand (a spot, how far round it is) and walk (from,
-/// to, how far round it is, its length) as `may_stand` and `may_walk` say.
-fn step(r: &mut Roamer, leader: Option<(Vec2, bool)>, dt: f32, stand: &dyn Fn(Vec2, f32) -> bool, walk: &dyn Fn(Vec2, Vec2, f32, f32) -> bool) {
+/// to, how far round it is, its length) as `may_stand` and `may_walk` say; a bird flies over
+/// anything, to where it may stand.
+fn step(r: &mut Roamer, leader: Option<Aim>, dt: f32, stand: &dyn Fn(Vec2, f32) -> bool, walk: &dyn Fn(Vec2, Vec2, f32, f32) -> bool) {
     let length = r.length();
     let round = r.b.round();
     let (roam, speed) = ways(r.b.form);
     // one of a group, off after its first when it walks off, to where it stood by it (or by
-    // another side of it, where that is in the trees)
-    if let Some((goal, walking)) = leader {
-        if walking && !matches!(r.doing, Doing::Walking(_)) && r.at.distance(goal + r.b.offset) > 0.8 * length {
-            let o = r.b.offset;
-            if let Some(to) = [o, o.perp(), -o.perp(), -o, 0.5 * o].into_iter().map(|o| goal + o).find(|&to| stand(to, round) && walk(r.at, to, round, length)) {
+    // another side of it, where that is in the trees); into the air with it when it flies off, and
+    // down by it again when it has come down
+    if let Some(lead) = leader {
+        let o = r.b.offset;
+        let by = [o, o.perp(), -o.perp(), -o, 0.5 * o].map(|o| lead.to + o);
+        if lead.flight.is_some() && r.b.form.flies() {
+            if r.doing != Doing::Flocking {
+                r.doing = Doing::Flocking;
+                r.head = 0.0;
+            }
+        } else if r.doing == Doing::Flocking {
+            r.doing = Doing::Flying(by.into_iter().find(|&to| stand(to, round)).unwrap_or(lead.to));
+        } else if lead.off && !matches!(r.doing, Doing::Walking(_) | Doing::Flying(_)) && r.at.distance(lead.to + o) > 0.8 * length {
+            if let Some(to) = by.into_iter().find(|&to| stand(to, round) && walk(r.at, to, round, length)) {
                 r.doing = Doing::Walking(to);
             }
         }
     }
     let nod = |head: f32, to: f32| head + (to - head).clamp(-NODDING * dt, NODDING * dt);
+    // up or down toward a height, as fast as a bird climbs
+    let climb = |alt: f32, to: f32| (alt + (to - alt).clamp(-CLIMB * length * dt, CLIMB * length * dt)).max(0.0);
+    let toward = |heading: f32, way: f32| (way - heading + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
     match r.doing {
         Doing::Grazing | Doing::Looking => {
             r.head = nod(r.head, if r.doing == Doing::Grazing { 1.0 } else { 0.0 });
@@ -521,6 +609,17 @@ fn step(r: &mut Roamer, leader: Option<(Vec2, bool)>, dt: f32, stand: &dyn Fn(Ve
                 0.12
             };
             if r.roll() < off {
+                // a bird flies off now and then, farther than it walks, over anything in its way
+                if r.b.form.flies() && r.b.leader.is_none() && r.roll() < TAKING_OFF {
+                    for _ in 0..6 {
+                        let to = r.b.at + FLIGHT_RANGE * length * r.roll().sqrt() * Vec2::from_angle(r.roll() * std::f32::consts::TAU);
+                        if to.distance(r.at) > FLIGHT_LEAST * length && stand(to, round) {
+                            r.doing = Doing::Flying(to);
+                            r.gait = 0.0;
+                            return;
+                        }
+                    }
+                }
                 let (home, far) = if r.b.leader.is_none() { (r.b.at, roam * length) } else { (r.at, 1.5 * length) };
                 for _ in 0..6 {
                     let to = home + far * r.roll().sqrt() * Vec2::from_angle(r.roll() * std::f32::consts::TAU);
@@ -539,7 +638,7 @@ fn step(r: &mut Roamer, leader: Option<(Vec2, bool)>, dt: f32, stand: &dyn Fn(Ve
                 return;
             }
             let way = to - r.at;
-            let turn = (way.y.atan2(way.x) - r.heading + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            let turn = toward(r.heading, way.y.atan2(way.x));
             r.heading += turn.clamp(-TURNING * dt, TURNING * dt);
             // as fast as a grown one, the young with quicker steps, and the rest of a group a little
             // faster, to keep up; slower while it turns, and none while it is turned well away
@@ -552,6 +651,49 @@ fn step(r: &mut Roamer, leader: Option<(Vec2, bool)>, dt: f32, stand: &dyn Fn(Ve
                 r.rest();
             }
         }
+        Doing::Flying(to) => {
+            // its head up first, and on the ground turned to face its way before it takes off
+            r.head = nod(r.head, 0.0);
+            let way = to - r.at;
+            let turn = toward(r.heading, way.y.atan2(way.x));
+            if way.length() > 0.1 * length {
+                r.heading += turn.clamp(-TURNING * dt, TURNING * dt);
+            }
+            if r.alt <= 0.0 && (r.head > 0.25 || (turn.abs() > 0.3 && way.length() > length)) {
+                return;
+            }
+            // straight to its spot, high over the ground until it is near it and then gliding down
+            // to it, and the last of the way straight down if it is not down yet
+            let pace = FLIGHT * r.b.form.length() * if r.b.leader.is_some() { 1.15 } else { 1.0 };
+            r.at += way.clamp_length_max(pace * dt);
+            let height = HEIGHT * length * (r.at.distance(to) / (DESCENT * length)).min(1.0);
+            let gliding = height < r.alt - 0.05 * length;
+            r.alt = climb(r.alt, height);
+            r.gait = if gliding { 0.0 } else { (r.gait + wingbeats(r.b.form) * dt).fract() };
+            if r.at.distance(to) < 0.1 * length && r.alt <= 0.0 {
+                r.gait = 0.0;
+                r.rest();
+            }
+        }
+        Doing::Flocking => {
+            // in its place in the V behind the first of its group (and on the ground with it
+            // until it takes off): to its right and its left by turns, a row back for each two,
+            // catching up a little faster than it flies, and facing its way once it is there
+            let Some((at, heading, alt)) = leader.and_then(|l| l.flight) else { return };
+            let fore = Vec2::from_angle(heading);
+            let (row, side) = (r.rank.div_ceil(2) as f32, if r.rank % 2 == 1 { -1.0 } else { 1.0 });
+            let gap = r.b.form.length();
+            let slot = at - fore * (0.9 * row * gap) + fore.perp() * (side * 1.1 * row * gap);
+            let way = slot - r.at;
+            let face = if alt <= 0.0 || way.length() < 0.5 * length { heading } else { way.y.atan2(way.x) };
+            r.heading += toward(r.heading, face).clamp(-2.0 * TURNING * dt, 2.0 * TURNING * dt);
+            if alt <= 0.0 {
+                return;
+            }
+            r.at += way.clamp_length_max(1.5 * FLIGHT * r.b.form.length() * dt);
+            r.alt = climb(r.alt, alt);
+            r.gait = (r.gait + wingbeats(r.b.form) * dt).fract();
+        }
     }
 }
 
@@ -561,7 +703,7 @@ mod tests {
 
     fn walker(form: Form) -> Roamer {
         let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
-        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0, hidden: false }
+        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, alt: 0.0, rank: 0, pose: STANDING, id: 1, dice: 0, hidden: false }
     }
 
     /// An animal too small to make out from the camera is left out of the drawing (`LEAST_PIXELS`):
@@ -678,5 +820,118 @@ mod tests {
         // she walked a good part of ten minutes, and while they rested her young was by her
         assert!(walked > 30 * 20 && walked < 30 * 400, "walked {walked} frames");
         assert!(by_her as f32 > 0.85 * resting as f32, "by her {by_her} of {resting} frames at rest");
+    }
+
+    /// A crane, a stork and a goose flying off: each turns to face its way on the ground, takes
+    /// off, climbs to its height (`HEIGHT`) and flies there level, its wings through the three
+    /// poses of their beat, glides down and comes down where it meant to, its wings level as it
+    /// glides; it is drawn at its height over the ground, level, and it grazes or looks about once
+    /// it is down.
+    #[test]
+    fn a_bird_flies_off_and_comes_down_where_it_meant_to() {
+        for form in [Form::Crane, Form::WhiteStork, Form::BarnacleGoose, Form::Greylag] {
+            let mut r = walker(form);
+            let length = r.length();
+            let to = Vec2::new(0.0, 30.0 * length);
+            r.doing = Doing::Flying(to);
+            let (mut poses, mut high, mut t, mut down_at) = (std::collections::HashSet::new(), 0f32, 0.0, None);
+            while r.doing == Doing::Flying(to) && t < 60.0 {
+                let before = r.at;
+                step(&mut r, None, 1.0 / 30.0, &|_, _| true, &|_, _, _, _| false);
+                // it never moves on the ground: up first, and down last
+                assert!(r.alt > 0.0 || r.at == before || r.at.distance(to) < 0.11 * length, "{form:?} moved on the ground at {:?}", r.at);
+                if r.alt > 0.0 {
+                    poses.insert(r.pose());
+                    let tf = placed(&r, &|_, _| 0.5);
+                    assert!((tf.translation.y - 0.5 - r.alt).abs() < 1e-6 && tf.rotation.abs_diff_eq(Quat::from_rotation_y(-r.heading), 1e-6));
+                }
+                if r.alt > 0.0 && r.at.distance(to) < 1.5 * length && down_at.is_none() {
+                    down_at = Some(r.pose());
+                }
+                high = high.max(r.alt);
+                t += 1.0 / 30.0;
+            }
+            assert!(r.at.distance(to) < 0.11 * length && r.alt == 0.0, "{form:?} came down at {:?}, {} up", r.at, r.alt);
+            assert!(matches!(r.doing, Doing::Grazing | Doing::Looking) && r.pose() == STANDING);
+            assert!((high - HEIGHT * length).abs() < 0.02 * length, "{form:?} flew {} lengths high", high / length);
+            for p in FLYING..FLYING + 3 {
+                assert!(poses.contains(&p), "{form:?} never in pose {p}: {poses:?}");
+            }
+            assert_eq!(down_at, Some(FLYING + 1), "{form:?} beat its wings as it came down");
+            assert!(t > 30.0 / FLIGHT && t < 30.0 / FLIGHT + 6.0, "{form:?} took {t} s");
+        }
+    }
+
+    /// A skein: the first of a flock of geese flies off and the four with it take off after it,
+    /// keep in their places in a V behind it (two to its right and two to its left, a row back for
+    /// each two) at its height, and come down by it again where they stood by it.
+    #[test]
+    fn a_flock_takes_off_with_its_first_and_flies_behind_it_in_a_v() {
+        let mut flock: Vec<Roamer> = (0..5).map(|_| walker(Form::Greylag)).collect();
+        let length = flock[0].length();
+        for (k, r) in flock.iter_mut().enumerate().skip(1) {
+            r.id = k as i32 + 1;
+            r.rank = k;
+            r.b.leader = Some(0);
+            r.b.offset = Vec2::from_angle(k as f32 * 1.3) * 1.5 * length;
+            r.at = r.b.offset;
+        }
+        let to = Vec2::new(40.0 * length, 10.0 * length);
+        flock[0].doing = Doing::Flying(to);
+        let (mut in_v, mut flew, mut landed) = (0, [false; 5], [None; 5]);
+        for _ in 0..(30 * 60) {
+            let aim = flock[0].aim();
+            for (k, r) in flock.iter_mut().enumerate() {
+                let lead = r.b.leader.map(|_| aim);
+                let was = r.alt > 0.0;
+                step(r, lead, 1.0 / 30.0, &|_, _| true, &|_, _, _, _| true);
+                flew[k] |= r.alt > 0.0;
+                if was && r.alt == 0.0 && landed[k].is_none() {
+                    landed[k] = Some((r.at, r.doing));
+                }
+            }
+            let first = &flock[0];
+            if first.alt > 0.5 * HEIGHT * length {
+                // high over the land: each behind it, on its own side, at its height (as it was at
+                // the frame's start, a frame's climb behind it)
+                let fore = Vec2::from_angle(first.heading);
+                let near = flock[1..].iter().all(|r| {
+                    let off = r.at - first.at;
+                    let side = off.dot(fore.perp()).signum();
+                    off.dot(fore) < -0.5 * length && side == if r.rank % 2 == 1 { -1.0 } else { 1.0 } && (r.alt - first.alt).abs() < 0.15 * length
+                });
+                in_v += usize::from(near);
+            }
+        }
+        assert!(in_v > 30 * 5, "in their V only {in_v} frames");
+        assert!(flew.iter().all(|&f| f), "{flew:?}");
+        let (first, _) = landed[0].expect("the first came down");
+        assert!(first.distance(to) < 0.11 * length);
+        for (r, down) in flock.iter().zip(landed).skip(1) {
+            let (at, doing) = down.expect("each came down");
+            assert!(at.distance(first + r.b.offset) < 0.2 * length && matches!(doing, Doing::Grazing | Doing::Looking), "rank {} came down at {:?}, {doing:?}", r.rank, at - first);
+        }
+    }
+
+    /// Over ten minutes a crane flies off now and then, as far as it may from where it was set
+    /// down; a roe deer never leaves the ground, nor a goose that keeps with another.
+    #[test]
+    fn only_the_birds_that_fly_take_off_now_and_then() {
+        let (mut crane, mut deer) = (walker(Form::Crane), walker(Form::RoeDeer));
+        let mut goose = walker(Form::Greylag);
+        goose.b.leader = Some(0);
+        let length = crane.length();
+        let mut flights = 0;
+        for _ in 0..(30 * 600) {
+            let was = crane.alt > 0.0;
+            for r in [&mut crane, &mut deer, &mut goose] {
+                let lead = r.b.leader.map(|_| Aim { to: Vec2::ZERO, off: false, flight: None });
+                step(r, lead, 1.0 / 30.0, &|_, _| true, &|_, _, _, _| true);
+            }
+            flights += usize::from(!was && crane.alt > 0.0);
+            assert!(crane.at.length() < (FLIGHT_RANGE + 0.1) * length);
+            assert!(deer.alt == 0.0 && goose.alt == 0.0);
+        }
+        assert!((2..30).contains(&flights), "the crane flew off {flights} times");
     }
 }

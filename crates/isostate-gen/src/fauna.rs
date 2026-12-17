@@ -861,6 +861,16 @@ impl Form {
         matches!(self, Form::Koala | Form::Tamarin | Form::Howler | Form::SquirrelMonkey | Form::Sloth)
     }
 
+    /// Whether it flies over the land it keeps now and then, and is drawn in flight
+    /// (`Animal::flying`): the cranes, the storks and the geese (Next 2 of Lexi's lists of 17
+    /// December 2026).
+    pub fn flies(self) -> bool {
+        matches!(
+            self,
+            Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane | Form::RedCrownedCrane | Form::BlueCrane | Form::WhiteStork | Form::Marabou | Form::Jabiru | Form::BarnacleGoose | Form::Greylag | Form::CanadaGoose | Form::SwanGoose
+        )
+    }
+
     /// For one that sits in the trees (`perches`), how far its back is behind its feet, at size
     /// 1: the showcase sets it this much further out from the stem's side, its back against it.
     pub fn seat(self) -> f32 {
@@ -1042,14 +1052,20 @@ pub struct Animal {
     /// where its legs are in a step, -1 to 1: 0 standing square, ±1 the near fore leg and the far
     /// hind leg at their furthest forward (+1) or back (-1), the other two the other way; for one
     /// that hops (`Form::hops`), where it is in a hop: -1 pushing off, its hind feet behind it,
-    /// ±0.55 in the air, 1 landing, its feet forward under it
+    /// ±0.55 in the air, 1 landing, its feet forward under it; for one in flight (`flying`),
+    /// where its wings are in a beat: -1 at the bottom of the downstroke, 0 level, 1 raised
     pub stride: f32,
+    /// in flight, one that flies (`Form::flies`; nothing for one that does not): its wings spread,
+    /// its body level at its height standing, its neck out before it (the marabou's drawn in)
+    /// and its legs trailing behind (the cranes' and the storks') or drawn up (the geese'); the
+    /// showcase sets it at its height over the ground (`roam.rs`)
+    pub flying: bool,
 }
 
 impl Animal {
     /// A grown one standing, head up, in its summer coat.
     pub fn standing(form: Form) -> Animal {
-        Animal { form, size: 1.0, turn: 0.0, head: 0.0, coat: 0.0, male: false, tint: 0.5, stride: 0.0 }
+        Animal { form, size: 1.0, turn: 0.0, head: 0.0, coat: 0.0, male: false, tint: 0.5, stride: 0.0, flying: false }
     }
 }
 
@@ -3213,6 +3229,12 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             // a gosling's black and white still dull, greyed
             let dull = |c: Rgba| if young { mix(c, grey, 0.4) } else { c };
             let (black, white, pale) = (dull(*f.barnacle_goose_black), dull(*f.barnacle_goose_white), *f.barnacle_goose_pale);
+            if a.flying {
+                // in flight: grey wings, the flight feathers dark, the neck black and the face white
+                let w = Wings { goose: true, body: grey, tail: black, coverts: grey, secondaries: shade(grey, 0.62), hand: shade(grey, 0.55), neck: vec![black], head: white, bill: black, bill_len: 0.6, head_len: 0.0022, legs: None, neck_len: 0.9, thin: FINE };
+                b.flight(&w, step);
+                return;
+            }
             // black legs, the body grey, pale beneath, white under the tail, and the black tail
             b.goose_body(step, young, [black, grey, pale, white, black], None);
             // the black breast and the long black neck, up to watch or down to graze, and the
@@ -3255,6 +3277,13 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 }
             };
             b.s *= big;
+            if a.flying {
+                // in flight: the greylag's forewing paler, each one's flight feathers darker
+                let coverts = if a.form == Form::Greylag { shade(back, 1.18) } else { back };
+                let w = Wings { goose: true, body: back, tail, coverts, secondaries: shade(back, 0.72), hand: shade(back, 0.62), neck: vec![fore], head: face, bill, bill_len: 0.8 * bill_len, head_len: 0.0022, legs: None, neck_len: neck, thin: FINE };
+                b.flight(&w, step);
+                return;
+            }
             // the barnacle goose's body, its folded wing darker along its side (the white line
             // along the flank's edge under it finer than the far view draws)
             b.goose_body(step, young, [legs, back, breast, white, tail], Some(shade(back, 0.82)));
@@ -3836,6 +3865,18 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.s *= big;
             // its finest parts as fine as the far view's grain lets them be at its size
             let thin = FINE / big.min(1.0);
+            if a.flying {
+                // in flight: the wing's coverts its body's colour (the crowned crane's white), the
+                // flight feathers its primaries' (the red-crowned crane's secondaries black and
+                // its primaries white), the bustle's tips its tail
+                let (coverts, secondaries, hand) = match a.form {
+                    Form::RedCrownedCrane => (body, black, body),
+                    Form::CrownedCrane => (*f.crowned_crane_white, bustle, primaries),
+                    _ => (body, primaries, primaries),
+                };
+                b.flight(&Wings { goose: false, body, tail: tips, coverts, secondaries, hand, neck: neck.to_vec(), head: head_col, bill, bill_len, head_len: 0.0034 * (0.55 + 0.45 * bill_len), legs: Some(legs), neck_len: 1.0, thin }, step);
+                return;
+            }
             // the long legs, black (the sarus's pink), the heel bent back and the toes forward
             b.bird_legs(v(-0.0002, 0.0088, 0.0), v(-0.0011, 0.0046, 0.0), v(0.0002, -0.0006, 0.0), 0.0012, 0.0028 * step, 0.0016, [0.0017, thin * 1.2], legs);
             // the body, deeper at the breast; the primaries' black low along its folded wing,
@@ -3943,6 +3984,18 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 Form::Marabou => (*f.marabou_legs, var(*f.marabou), *f.marabou_bill),
                 _ => (*f.stork_black, white, *f.stork_black),
             };
+            if a.flying {
+                // in flight: the white stork's flight feathers black, the marabou's wings slate
+                // all over, its neck drawn in and its pink head over its breast, the jabiru's
+                // wings white all over and its black neck out before it
+                let w = match a.form {
+                    Form::WhiteStork => Wings { goose: false, body: white, tail: white, coverts: white, secondaries: wings, hand: wings, neck: vec![white, white], head: white, bill, bill_len: 1.1, head_len: 0.0048, legs: Some(legs), neck_len: 1.0, thin: FINE },
+                    Form::Marabou => Wings { goose: false, body: wings, tail: wings, coverts: wings, secondaries: shade(wings, 0.85), hand: shade(wings, 0.8), neck: vec![*f.marabou_pink], head: *f.marabou_pink, bill, bill_len: 1.5, head_len: 0.0054, legs: Some(legs), neck_len: 0.35, thin: FINE },
+                    _ => Wings { goose: false, body: white, tail: white, coverts: white, secondaries: white, hand: white, neck: vec![*f.jabiru_red, *f.stork_black, *f.stork_black], head: *f.stork_black, bill, bill_len: 1.4, head_len: 0.0054, legs: Some(legs), neck_len: 1.0, thin: FINE },
+                };
+                b.flight(&w, step);
+                return;
+            }
             b.bird_legs(v(0.0, 0.0082, 0.0), v(-0.0007, 0.0044, 0.0), v(0.0002, -0.0006, 0.0), 0.0013, 0.0028 * step, 0.0016, [0.0018, FINE * 1.3], legs);
             let trunk = Trunk { from: v(-0.0042, 0.0098, 0.0), to: v(0.0032, 0.0102, 0.0), a: [0.0032, 0.003], b: [0.0036, 0.004] };
             b.trunk(&trunk, white);
@@ -4593,6 +4646,29 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
     }
 }
 
+/// A bird in flight's proportions and colours (`Body::flight`): a goose's or a crane's and a
+/// stork's; its body's, its tail's, its wing's coverts', its secondaries' and its hand's colours;
+/// its neck's bands from its foot, its head's and its bill's colours, its bill's length against
+/// a crane's and its head's length; its legs' colour where they trail behind it (none for a
+/// goose's, drawn up); how far its neck is held out against a crane's (the marabou's drawn in);
+/// and its finest parts.
+struct Wings {
+    goose: bool,
+    body: Rgba,
+    tail: Rgba,
+    coverts: Rgba,
+    secondaries: Rgba,
+    hand: Rgba,
+    neck: Vec<Rgba>,
+    head: Rgba,
+    bill: Rgba,
+    bill_len: f32,
+    head_len: f32,
+    legs: Option<Rgba>,
+    neck_len: f32,
+    thin: f32,
+}
+
 /// The finest part of a bird drawn at its own size: as fine as the far view's grain lets it be at
 /// the showcase's smallest grown size (scale.rs), with a little to spare. A bird drawn smaller
 /// than its kind's drawing draws its finest parts the thicker for it.
@@ -4970,6 +5046,61 @@ impl Body<'_> {
         self.lump(v(-0.004, 0.003, 0.0), v(-0.0025, 0.0029, 0.0), 0.0017, 0.0017, white);
         if !young {
             self.taper(v(-0.003, 0.0038, 0.0), v(-0.0047, 0.004, 0.0), [0.0016, 0.0013], [0.0014, 0.0013], tail);
+        }
+    }
+
+    /// A bird in flight (`Animal::flying`), its wings `beat` of the way through their beat (-1 at
+    /// the bottom of the downstroke, 0 level, 1 raised): its body level at its height standing,
+    /// its tail behind; its neck held straight out before it in its bands of colour, the head and
+    /// the bill at its end; its legs trailing behind its tail, where they are drawn (the cranes'
+    /// and the storks'); and its wings spread out to each side, broad, each in three parts, the
+    /// inner wing's coverts along its leading edge and its secondaries along its trailing edge,
+    /// and the hand, the primaries, swept back a little to its tip, raised or lowered with the
+    /// beat, the hand the more. A goose's the same at a goose's size and height, its wings
+    /// narrower and longer for its size, as a crane's against its own.
+    fn flight(&mut self, w: &Wings, beat: f32) {
+        let k = if w.goose { 0.64 } else { 1.0 };
+        let y0 = if w.goose { 0.0034 } else { 0.0102 };
+        let v = |x: f32, y: f32, z: f32| Vec3::new(x * k, y0 + y * k, z * k);
+        // (a goose's wings and tail the thicker for its size, as fine as the far view's grain lets
+        // them be on the barnacle goose, the smallest)
+        let thick = w.thin * if w.goose { 1.45 } else { 1.3 };
+        // the body and the tail
+        let trunk = Trunk { from: v(-0.0044, 0.0, 0.0), to: v(0.0034, 0.0002, 0.0), a: [0.003 * k, 0.0028 * k], b: [0.0032 * k, 0.0034 * k] };
+        self.trunk(&trunk, w.body);
+        self.taper(v(-0.0042, 0.0001, 0.0), v(-0.0066, -0.0001, 0.0), [0.0028 * k, (0.0014 * k).max(thick * 1.1)], [0.0022 * k, thick * 1.1], w.tail);
+        // the neck straight out, a little down, and the head and the bill on it
+        let reach = 0.0084 * w.neck_len;
+        let (foot, top) = (v(0.0028, 0.0004, 0.0), v(0.0028 + reach, 0.0001, 0.0));
+        self.neck(foot, foot.lerp(top, 0.5) + Vec3::Y * 0.0002 * k, top, [0.0019 * k, 0.0022 * k], [(0.0014 * k).max(thick), (0.0015 * k).max(thick)], &w.neck);
+        let a = -0.08f32;
+        let head = Head { poll: top, dir: Vec3::new(a.cos(), a.sin(), 0.0), up: Vec3::new(-a.sin(), a.cos(), 0.0), len: w.head_len };
+        let skull = (0.0015 / head.len).min(0.6);
+        self.taper(head.at(-0.15, 0.0, 0.0), head.at(skull, -0.0001, 0.0), [0.0016, 0.0017], [thick * 1.1, thick * 1.1], w.head);
+        self.spike(head.at(skull - 0.04, -0.0002, 0.0), head.at(skull + (1.0 - skull) * w.bill_len.min(1.6), -0.0003, 0.0), [thick, thick], w.bill);
+        // the legs trailing behind the tail
+        if let Some(legs) = w.legs {
+            for side in [1.0, -1.0] {
+                self.limb(v(-0.0034, -0.0008, 0.0005 * side), v(-0.0118, -0.0011, 0.0004 * side), thick, thick, legs);
+            }
+        }
+        // the wings: the inner wing from the shoulder to the wrist, its coverts before and its
+        // secondaries behind, and the hand from the wrist to the tip, swept back
+        let (rise, flex) = (0.42 * beat.clamp(-1.0, 1.0), 0.28 * beat.clamp(-1.0, 1.0));
+        let (wrist, tip) = if w.goose { (0.0075, 0.0158) } else { (0.0078, 0.0165) };
+        let (inner, outer) = if w.goose { ([0.0048, 0.0044], [0.0044, 0.0022]) } else { ([0.0056, 0.005], [0.005, 0.0021]) };
+        for side in [1.0, -1.0] {
+            let out = |d: f32, angle: f32| Vec3::new(0.0, d * angle.sin(), side * d * angle.cos());
+            let shoulder = v(0.0008, 0.0009, 0.0015 * side);
+            let elbow = shoulder + out(wrist - 0.0015, rise) * k;
+            let hand_tip = elbow + (out(tip - wrist, rise + flex) - Vec3::X * 0.0014) * k;
+            let lead = 0.0022 * k;
+            let front = |c: f32| Vec3::X * (lead - 0.275 * c * k);
+            let back = |c: f32| Vec3::X * (lead - 0.775 * c * k);
+            self.taper(shoulder + front(inner[0]), elbow + front(inner[1]), [0.55 * inner[0] * k, thick], [0.55 * inner[1] * k, thick], w.coverts);
+            self.taper(shoulder + back(inner[0]), elbow + back(inner[1]), [0.45 * inner[0] * k, thick], [0.45 * inner[1] * k, thick], w.secondaries);
+            let mid = Vec3::X * (lead - 0.5 * outer[0] * k);
+            self.taper(elbow + mid, hand_tip + Vec3::X * (lead - 0.5 * outer[1] * k), [outer[0] * k, thick], [outer[1] * k, thick], w.hand);
         }
     }
 
@@ -5700,6 +5831,38 @@ mod tests {
         // the koala in each of four gums, the Amazon's four in each gap of each of its two trees'
         // forks, at five sizes and two turns
         assert_eq!(tried, (4 + 4 * 2 * 3) * 10);
+    }
+
+    /// The cranes, the storks and the geese fly (Next 2 of Lexi's lists of 17 December 2026), and
+    /// nothing else: each in flight is sound, its wings spread a fifth wider than it is long as it
+    /// stands, a goose's two-fifths (its neck and its legs the shorter), and its wing tips raised
+    /// with the beat and lowered with the downstroke; its legs trailing behind it make a crane or
+    /// a stork in flight longer than it stands.
+    #[test]
+    fn the_cranes_the_storks_and_the_geese_fly_with_their_wings_spread() {
+        let fliers: Vec<Form> = Form::ALL.into_iter().filter(|f| f.flies()).collect();
+        assert_eq!(fliers, [Form::BarnacleGoose, Form::Crane, Form::SandhillCrane, Form::Sarus, Form::DemoiselleCrane, Form::CrownedCrane, Form::WhiteStork, Form::Marabou, Form::Jabiru, Form::Greylag, Form::CanadaGoose, Form::SwanGoose, Form::RedCrownedCrane, Form::BlueCrane]);
+        for form in fliers {
+            let flying = |beat: f32| built(Animal { flying: true, stride: beat, ..Animal::standing(form) });
+            let standing = built(Animal::standing(form));
+            let (back, front) = span(&standing, 0);
+            let long = front - back;
+            for beat in [-1.0, 0.0, 1.0] {
+                let m = flying(beat);
+                assert!(m.is_sound(), "{form:?} at {beat}");
+            }
+            let level = flying(0.0);
+            let (z0, z1) = span(&level, 2);
+            let goose = matches!(form, Form::BarnacleGoose | Form::Greylag | Form::CanadaGoose | Form::SwanGoose);
+            assert!(z1 - z0 > if goose { 1.4 } else { 1.2 } * long, "{form:?}: wings {} against {long}", z1 - z0);
+            // the wing tips: highest raised, lowest at the bottom of the downstroke
+            let tips = |m: &MeshBuf| m.pos.iter().filter(|p| p[2].abs() > 0.8 * (z1 - z0) / 2.0).map(|p| p[1]).sum::<f32>();
+            assert!(tips(&flying(1.0)) > tips(&level) && tips(&level) > tips(&flying(-1.0)), "{form:?}");
+            let (x0, x1) = span(&level, 0);
+            if !goose {
+                assert!(x1 - x0 > long, "{form:?} in flight {} long against {long}", x1 - x0);
+            }
+        }
     }
 
     #[test]
