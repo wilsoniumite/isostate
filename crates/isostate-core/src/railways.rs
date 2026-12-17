@@ -164,7 +164,7 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
 /// route reads none of them: each link is priced on the course's card
 /// (`rail_course::route_prices`, docs/rules/rail-course.md, "The route").
 pub fn build_cost() -> BuildCost {
-    BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: 40.0, laid: 0.15, fed: 0.0 }
+    BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: 40.0, laid: 0.15 }
 }
 
 /// The yearly step (called from `rail::plan` when the mechanism is on).

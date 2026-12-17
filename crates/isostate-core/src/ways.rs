@@ -54,8 +54,8 @@ pub const PORT: u8 = 0;
 pub const RAILWAY: u8 = 1;
 /// `Project::way` of the canals (`canals.rs`).
 pub const CANAL: u8 = 2;
-/// `Project::way` of a parish's or a turnpike trust's road works (`roads.rs`,
-/// a probe: `docs/probes/dx-roads.md`). The promoters here never see them.
+/// `Project::way` of a road works: a parish's bridge (`crossings.rs`) or the
+/// state's works (`highways.rs`). The promoters here never see them.
 pub const ROAD: u8 = 3;
 
 /// `Project::serves` and `Line::serves`: a line between two towns.
@@ -82,38 +82,11 @@ pub struct BuildCost {
     pub slope: f64,
     /// A cell that already carries the way.
     pub laid: f64,
-    /// climb (docs/rules/canals.md, "What a climb costs"): the mean flow in
-    /// cubic metres a second that a cell's stream, or a higher neighbour's,
-    /// must have for the way to pass the cell (a canal's pound must be fed).
-    /// Nought asks nothing of the water.
-    pub fed: f64,
 }
 
 /// What `build_graph` charges for a link it refuses: the sea's price, which the
 /// promoters' route search takes as no way at all.
 pub const REFUSED: f64 = 1e6;
-
-/// climb: the metres one unit of `World::h` stands for (the landform's
-/// `h_ref`, 1,500 m on every land made since the landform).
-pub fn h_ref(world: &World) -> f64 {
-    world.landform.as_ref().map_or(1500.0, |lf| lf.h_ref)
-}
-
-/// climb (docs/rules/canals.md): whether a pound can be fed in each cell: the
-/// largest stream of the cell, or of a neighbour that stands higher, has a
-/// mean flow of `need` or more. Every cell can on a land with no landform, or
-/// when `need` is nought.
-pub fn fed(world: &World, need: f64) -> Vec<bool> {
-    let N = world.H * world.W;
-    let Some(lf) = world.landform.as_ref().filter(|_| need > 0.0) else { return vec![true; N] };
-    let flow = |c: usize| lf.discharge.get(c).copied().unwrap_or(0.0) as f64;
-    let h = crate::landcells::way_heights(world);
-    (0..N)
-        .map(|c| {
-            flow(c) >= need || (0..8).any(|k| tr::neighbour(world.H, world.W, c, k).is_some_and(|n| world.land[n] && h[n] > h[c] && flow(n) >= need))
-        })
-        .collect()
-}
 
 /// The words the news uses for a way.
 #[derive(Clone, Debug, PartialEq)]
@@ -293,8 +266,6 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
             if laid[c] { b.laid } else { base + b.river * (world.river[c] as u8 as f64) }
         })
         .collect();
-    // climb: the cells a pound can be fed in
-    let fed = if b.fed > 0.0 { fed(world, b.fed) } else { Vec::new() };
     // metres (docs/rules/land.md): the height read past `h_ref` where the rule is on
     let h = crate::landcells::way_heights(world);
     let mut w = vec![f64::INFINITY; N * 8];
@@ -303,10 +274,6 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
             let Some(n) = tr::neighbour(H, W, a, k) else { continue };
             let step = tr::step_len(k);
             let mut cost = step * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs();
-            // climb (docs/rules/canals.md): no pound where no stream can feed it
-            if !fed.is_empty() && !(fed[a] && fed[n]) {
-                cost = REFUSED;
-            }
             if !(world.land[a] && world.land[n]) {
                 cost = 1e6;
             }
@@ -1322,37 +1289,6 @@ mod tests {
         let path = tr::path_cells(&paths.pred, na, nb);
         assert!(path.len() > 3, "the two towns are joined over land");
         path
-    }
-
-    /// climb (docs/rules/canals.md, "What a climb costs"): with `canals.climb`
-    /// a metre of lockage costs `LIFT_CELLS` cells of cut, and with
-    /// `canals.water` no link of the canal's route graph touches a cell whose
-    /// pound no stream can feed.
-    #[test]
-    fn a_canal_passes_only_where_a_stream_can_feed_it() {
-        let (P, C) = (default_params(), default_content());
-        let (st, _) = init_state(&P, &C);
-        let mut P = P;
-        P.canals.climb = true;
-        P.canals.water = true;
-        let way = crate::canals::way(&st, &C, &P);
-        assert_eq!(way.build.slope, crate::canals::LIFT_CELLS * h_ref(&st.world));
-        assert!(way.build.fed > 0.0);
-        let route = build_graph(&st.world, &vec![false; st.N], &way.build);
-        let fed = fed(&st.world, way.build.fed);
-        let w = &st.world;
-        let (mut dry, mut wet) = (0, 0);
-        for a in (0..st.N).filter(|&a| w.land[a]) {
-            if fed[a] { wet += 1 } else { dry += 1 }
-            for k in 0..8 {
-                if let Some(n) = tr::neighbour(w.H, w.W, a, k) {
-                    if !(fed[a] && fed[n]) {
-                        assert!(route.w[a * 8 + k] >= REFUSED);
-                    }
-                }
-            }
-        }
-        assert!(dry > 0 && wet > 0, "{dry} cells dry, {wet} fed");
     }
 
     /// metres (docs/rules/land.md, "What a way reads of the height"): off, a
