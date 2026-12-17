@@ -1,5 +1,5 @@
 //! Machines that take a whole task (docs/rules/tasks.md, "Whole tasks";
-//! docs/designs/pit-machines.md, form A). The table carries the collieries'
+//! docs/designs/pit-machines.md at v0.6.0, form A). The table carries the collieries'
 //! `theta` alone, read from the page; every other place's is nothing. The
 //! form's arithmetic is held here on its own numbers. Every case is played
 //! under the game's rules.

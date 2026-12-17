@@ -39,7 +39,7 @@ fn an_old_save_with_the_deleted_orders_loads_with_them_refused_and_counted() {
         let edit = Edit::Rule { name: name.to_string(), value: value.clone() };
         old.orders.insert(k, Given { year: 1750, month: 0, order: Order::ByHand { edit } });
     }
-    let b = save::load_on_test_island(&old, |_| {}).unwrap();
+    let b = save::load_on_test_land(&old, |_| {}).unwrap();
     assert_eq!(b.refused.len(), gone.len(), "{:?}", b.refused);
     for ((given, why), (name, _)) in b.refused.iter().zip(&gone) {
         assert!(matches!(&given.order, Order::ByHand { edit: Edit::Rule { name: n, .. } } if n == name), "{given:?}");

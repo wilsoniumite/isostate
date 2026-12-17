@@ -1,5 +1,5 @@
 //! The hand: edits made to a running island from outside.
-//! See `docs/designs/sandbox.md`, sections 2 and 6.1.
+//! See `docs/designs/sandbox.md` at v0.6.0, sections 2 and 6.1.
 //!
 //! The sandbox lets whoever is at the window change what the simulation holds
 //! (the money in a town's purses, its people, the rest of a year's crop) and
@@ -64,7 +64,7 @@ const HARVEST_BOUNDS: (f64, f64) = (0.2, 2.0);
 // `tests/edits.rs` (`which_switches_can_be_thrown_in_a_running_island`) throws
 // each on island 7 under the game's rules, as `SWITCHABLE` was found, and
 // every one must come through. Which switches joined when is in
-// docs/designs/sandbox.md (section 6.3) and the rules' own pages.
+// docs/designs/sandbox.md at v0.6.0 (section 6.3) and the rules' own pages.
 
 /// One edit by hand. Stage 1 of the design has three; stage 3 adds three more.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -101,7 +101,7 @@ pub enum Edit {
     /// A works closed, by its slot (the record's list of works, as
     /// `inspect::Thing::Works` takes it). It waits for the year's turn.
     CloseWorks { works: usize },
-    /// An idea pinned (the atlas's third plate, `docs/atlas.md`; `docs/lab.md`):
+    /// An idea pinned (the atlas's third plate, `docs/atlas.md` at v0.6.0; `docs/lab.md` at v0.6.0):
     /// an idea of the tree (a method or a technique, by `Content::tech_name`)
     /// or a use of the tasks rule (by its name in `data/tasks.toml`), found on
     /// the island in `year` (`when` "in", the default), or held back until
@@ -120,7 +120,7 @@ pub enum Edit {
     FoundUniversity { cell: usize },
     /// A town's university closed. It waits for the year's turn.
     CloseUniversity { town: usize },
-    // TOWN-FLOW-HAND (the hand on a town's making, docs/designs/sandbox.md):
+    // TOWN-FLOW-HAND (the hand on a town's making, docs/designs/sandbox.md at v0.6.0):
     /// A method (by `Content::method_name`) turned off in a town: no new works
     /// of it may stand there, founded by the island, by a family, opened next
     /// door as a sister or built by hand. The works of it standing keep it
@@ -132,7 +132,7 @@ pub enum Edit {
     /// closed, and every method that makes it turned off there: "Close all and
     /// forbid this kind here". It waits for the year's turn.
     CloseKind { town: usize, good: String },
-    // GROUND-BRUSH (the brush on the ground, docs/designs/sandbox.md, 6.9):
+    // GROUND-BRUSH (the brush on the ground, docs/designs/sandbox.md at v0.6.0, 6.9):
     /// One stroke of the brush: a kind of ground laid down (`lay`) or taken
     /// away on every square within `size` squares of those the brush passed
     /// over, in the order it passed them. Carried out at once; what follows

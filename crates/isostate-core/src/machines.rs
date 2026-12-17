@@ -2,11 +2,10 @@
 //! new methods that start from what the trade already knows.
 //! `docs/rules/machines.md` is the longer account.
 //!
-//! The port gives the land three kinds of machine: pumps and wagonways in the
-//! mines, and late in the century machinery on the farms. Each is bought per
-//! unit of output whatever it costs, each adds a fixed amount for ever, and
-//! quarries and clay pits get none. Three things follow, and this module answers
-//! each of them:
+//! A machine bought per unit of output whatever it costs, adding a fixed amount
+//! for ever (pumps and wagonways in the mines, machinery on the farms, and
+//! nothing for quarries and clay pits), leads to three faults, and this module
+//! answers each of them:
 //!
 //! 1. *A machinery famine.* When farm machinery is found every farm buys it at
 //!    once and at any price. Here a machine is taken by the share of farms
@@ -253,9 +252,9 @@ pub struct Use<'c> {
     pub gain: f64,
     pub cost: f64,
     /// Share of those who know how that keep the machine up at these prices
-    /// (1 for a use bought the port's way).
+    /// (1 for a use bought whatever it costs).
     pub share: f64,
-    /// Bought by the rule (true) or the port's way, per unit of output whatever it costs.
+    /// Bought by the rule (true), or per unit of output whatever it costs (false).
     pub priced: bool,
     /// Its line: its place in `Content::improvements`. It buys every good of
     /// the line's `buys` (`good` and `input` are the first of them).
@@ -292,8 +291,8 @@ pub struct Improvement {
     pub adds: bool,
     /// How its lift rides on the machines' quality q ([`quality`]).
     pub rides: Rides,
-    /// Bought by the rule where it pays, or the port's way, per unit of
-    /// output whatever it costs (the line's `priced`).
+    /// Bought by the rule where it pays, or per unit of output whatever it
+    /// costs (the line's `priced`).
     pub priced: Priced,
 }
 
@@ -328,7 +327,7 @@ pub enum Rides {
 }
 
 /// Whether a line is bought by the rule where it pays: always (the
-/// default), or never (the port's way, whatever it costs: the mines' pumps
+/// default), or never (whatever it costs: the mines' pumps
 /// and wagonways).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Priced {
@@ -693,7 +692,7 @@ fn sector_buys(st: &State, C: &Content, P: &Params, sec: usize, town: usize, pri
     // equipped farm's machines are `input * life_months` for each unit it
     // makes a month, then replacing what wears out and adding what is new
     // comes to `input` a unit for every farm that keeps them up, whether its
-    // machines stand yet or not. A use the port charges in full is charged on
+    // machines stand yet or not. A use bought whatever it costs is charged on
     // every unit, whatever the know-how.
     let mut own = (1.0 + us.iter().filter(|u| !u.improves).map(|u| u.boost).sum::<f64>()) / (1.0 + boost);
     if improved {

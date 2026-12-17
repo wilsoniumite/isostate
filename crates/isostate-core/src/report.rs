@@ -27,7 +27,7 @@ pub const USAGE: &str = "usage: isostate-core report [--seeds 1-8 | 1,2,5] [--st
                          (plays the planets side by side and prints a short table of each history)";
 
 /// The figures read every year, in the table's order: name, heading.
-pub const FIGURES: [(&str, &str); 11] = [
+pub const FIGURES: [(&str, &str); 16] = [
     ("people", "people"),
     ("town_share", "in towns"),
     ("real_wage", "real wage"),
@@ -39,16 +39,23 @@ pub const FIGURES: [(&str, &str); 11] = [
     ("merchant_debt", "merch debt"),
     ("rail_km", "rail km"),
     ("coal_head", "coal/head"),
+    // how well people live, and what follows from it: schooling goes by the living, and
+    // births by schooling (docs/rules/births.md)
+    ("living", "living"),
+    ("wage_grain", "wage/grain"),
+    ("food_share", "food/budget"),
+    ("school", "school yrs"),
+    ("children", "children/w"),
 ];
 
-/// Grain a head comes last: the table's twelfth column.
+/// Grain a head comes last: the table's seventeenth column.
 pub const GRAIN: (&str, &str) = ("grain_head", "grain/head");
 
 /// One history's year: the figures of `FIGURES` and then grain a head.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Year {
     pub year: i64,
-    pub v: [f64; 12],
+    pub v: [f64; 17],
     pub cpu_seconds: Option<f64>,
 }
 
@@ -120,6 +127,13 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
             debt / st.money_now.max(f64::MIN_POSITIVE),
             last("rail_km"),
             a_head("out_coal"),
+            // the budget a head over the cost of a bare living; how many months of one head's
+            // grain a month's wage buys
+            mean("real_income"),
+            mean("wage") / (mean("price_grain") * C.subsistence[0]),
+            mean("budget_food"),
+            last("ages_school"),
+            last("ages_children"),
             a_head("out_grain"),
         ],
         cpu_seconds,
@@ -181,7 +195,7 @@ fn cell(k: usize, v: f64) -> String {
         return "-".into();
     }
     match k {
-        1 | 8 => format!("{:.1}%", 100.0 * v),
+        1 | 8 | 13 => format!("{:.1}%", 100.0 * v),
         0 | 4..=7 | 9 => format!("{v:.0}"),
         _ => format!("{v:.2}"),
     }

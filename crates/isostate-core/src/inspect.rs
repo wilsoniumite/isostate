@@ -1,5 +1,5 @@
 //! What the simulation knows of one thing: a town, a works, a square of land or
-//! the island, as rows of a name and a figure in words (`docs/designs/sandbox.md`,
+//! the island, as rows of a name and a figure in words (`docs/designs/sandbox.md` at v0.6.0,
 //! sections 4.5 and 6.2). It is what the viewer's inspector shows under a clicked
 //! thing, and the viewer draws it without understanding it: every figure is made
 //! into words here, with the core's own `util::fmt_thousands_f0` and `fmt_pct`,
@@ -380,7 +380,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     Ok((st.town_name[t].clone(), groups))
 }
 
-/// The three lines of the year's trade (`docs/probes/dx-inspector.md`, "At a
+/// The three lines of the year's trade (`docs/probes/dx-inspector.md` at v0.6.0, "At a
 /// glance"), from the books of the last year they closed, summed as
 /// `examples/flows.rs` sums them. None while the books are off or have no year.
 fn trade(sim: &Sim, t: usize) -> Option<Group> {

@@ -245,7 +245,7 @@ pub struct Content {
     /// The crossings the news tells of: (group, member, title, text), `{share}`
     /// in the text being the share as a whole percentage (`[[news.crossing]]`).
     pub news_crossings: Vec<(String, String, String, String)>,
-    /// GOODS GROUPS (docs/designs/goods-ui.md): the sections and the goods
+    /// GOODS GROUPS (docs/designs/goods-ui.md at v0.6.0): the sections and the goods
     /// groups as the content writes them (`[[goods_section]]`,
     /// `[[goods_group]]`), every member by name, whether the content has it
     /// or not; `goods_groups::Key::of` keeps what it has. No rule reads them.

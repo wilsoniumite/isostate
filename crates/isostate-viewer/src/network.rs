@@ -739,7 +739,7 @@ pub fn course(r: &Replay, g: &Ground, cen: &[(f32, f32)], c: usize, m: usize, k:
 /// that road builders had made by then. A longer stretch is crossed by a
 /// ferry (`ferries`). Three lengths from history, and no price: what a
 /// crossing costs, and who pays for a bridge, is the simulation's to say, and
-/// it does not yet (docs/designs/globe.md, "Before 0.3.0").
+/// it does not yet (docs/designs/globe.md at the tag v0.6.0, "Before 0.3.0").
 ///
 /// - To 1792: 373 m, Westminster Bridge as it opened in 1750, 1,223 feet on
 ///   fifteen arches of stone (Berwick's bridge of 1624 over the tidal Tweed

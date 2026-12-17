@@ -1,7 +1,7 @@
 //! WOODS: managed woodland, and the woods' cover recorded
 //! (`docs/rules/woods.md`).
 //!
-//! Under the port the woods grow back on their own, at `forest_regrow` a year
+//! Without the craft the woods grow back on their own, at `forest_regrow` a year
 //! on what stands (`land::update_land_use`), and are cut by the woodmen and by
 //! clearing. On the island run on past 1900 they are cut faster than they grow
 //! from about 1950, timber's price goes from a fifth of a month's wage in 1900
@@ -15,7 +15,7 @@
 //! all do. Where a town knows it, the woods of its market area grow back faster:
 //! the regrowth term is multiplied by `1 + (regrow - 1) * know`, `know` being the
 //! share of the town that knows the craft, so at `regrow` 3 and full knowledge
-//! the port's 0.12 a year is 0.36. Nothing else about how the woods are cut, or
+//! the plain 0.12 a year is 0.36. Nothing else about how the woods are cut, or
 //! what uses timber, is changed.
 //!
 //! The observer keeps two series, the woods' standing cover (what
@@ -26,7 +26,7 @@
 //!
 //! Off is off: with `enabled` false the invention is never sought (no number is
 //! drawn for it, so every other invention is found as it was) and the woods grow
-//! back at the port's rate.
+//! back at the plain rate, `forest_regrow`.
 
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +53,7 @@ impl crate::params::Rule for WoodsParams {
 }
 
 impl Default for WoodsParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> WoodsParams {
         WoodsParams { enabled: false, regrow: 3.0 }
     }
@@ -81,7 +81,7 @@ pub fn managed(C: &Content, P: &Params) -> Option<usize> {
     C.tech_name.iter().position(|n| n == MANAGED)
 }
 
-/// The rate the woods of cell `c` grow back at: the port's, times what the
+/// The rate the woods of cell `c` grow back at: `forest_regrow`, times what the
 /// craft adds where its market town knows it (`managed` from [`managed`]).
 pub fn regrow(st: &State, P: &Params, managed: Option<usize>, c: usize) -> f64 {
     match managed {

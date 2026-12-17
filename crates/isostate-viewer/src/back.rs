@@ -1,4 +1,4 @@
-//! Taking an edit back: the viewer's half (docs/designs/sandbox.md, 4.4 and
+//! Taking an edit back: the viewer's half (docs/designs/sandbox.md at v0.6.0, 4.4 and
 //! 6.8). The game's thread keeps one copy of the game as it stood just before
 //! the last edit by hand, and puts it back when asked (`Cmd::TakeBack`); the
 //! viewer is then told where the island stands again (`Msg::TakenBack`), and

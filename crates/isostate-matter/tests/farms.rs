@@ -1,4 +1,4 @@
-//! Farm size and machines that come whole (docs/designs/matter-farm-size.md): `p.era.farms` off writes nothing;
+//! Farm size and machines that come whole (docs/designs/matter-farm-size.md at v0.6.0): `p.era.farms` off writes nothing;
 //! on, every horse-method crop takes a whole hectare of tillage in the classes' shares, no year allows the
 //! traction engine's general draught, each class's factor is its stated ratio, a step keeps its atoms and books
 //! and its prices are the same at any thread count, and every new row has a kind. Every test plays with the

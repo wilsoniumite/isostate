@@ -103,7 +103,7 @@ impl crate::params::Rule for StateParams {
 }
 
 impl Default for StateParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> StateParams {
         StateParams {
             enabled: false,

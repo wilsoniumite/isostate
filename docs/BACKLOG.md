@@ -28,7 +28,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 4. Honest goods
 
-[Design](designs/goods.md), pieces 1 to 3. Ores from the planet can start beside it.
+[Design](designs/goods.md), pieces 1 to 3. Begin with the farm, where one hand feeds ten people in 1750: it makes everybody rich at once, and the settled start dies out of it. Ores from the planet can start beside it.
 
 ### 5. Works hold steps, shops are counted
 
@@ -47,10 +47,13 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
 - `tools/release.py` tells players of the old saves' folder.
 - A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found (`market_news.rs`).
+- Every method with "mill" in its name is sent to the water, a millwright too (`squares.rs`, `works_want`). Matter knows which methods turn a water wheel, and can write it on their cards. Goes with honest goods.
+- Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 
 **On the map**
 - Roads cross rivers where the simulation has no ford or bridge.
 - Canals are dug and drawn only in the Traffic view.
+- On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for the road above, each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
 - Fences are drawn twice along some fields, and shallow water looks like a swimming pool (Stella, 12 December).
 - Fields and farmsteads stand in marsh.
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.

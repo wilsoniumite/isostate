@@ -183,7 +183,11 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         assert!(near(need(0), y.spend_households), "{}: {} on households' needs, {} on their goods", y.year, need(0), y.spend_households);
         assert!(near(need(1), y.spend_landlords + y.spend_families));
         assert!(near(y.need_households.iter().sum(), y.spend_households));
-        // the works' rows add up to their methods' and to the island's
+        // the works' rows, kept for the last year only, add up to their methods' and to the island's
+        assert_eq!(rec.works_id.is_empty(), y.year != r.state.acct.years.last().unwrap().year, "{}", y.year);
+        if rec.works_id.is_empty() {
+            continue;
+        }
         let works = |name: &str| rec.works.chunks(KW).map(|w| w[wcol(name)] as f64).sum::<f64>();
         let method = |name: &str| rec.methods.chunks(KM).map(|m| m[mcol(name)] as f64).sum::<f64>();
         for name in ["out", "value", "wages", "inputs", "fuel", "cart_in", "cart_out", "rent", "managers", "profit", "dividends"] {
@@ -227,7 +231,13 @@ fn the_books_follow_what_a_player_does_between_years() {
     let mut done: Option<(i64, usize, f64)> = None;
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved every month");
-        if done.is_some() {
+        if let Some((year, f, _)) = done {
+            if s.year == year + 1 {
+                // its first year's books, while that is the last complete year
+                let wb = accounts::works_books(&s.st, &C, f).expect("the new works' books");
+                assert_eq!(wb.years.first().map(|y| (y.year, y.owner)), Some((year, Some(0))), "it has books from its first year, in the player's name");
+                assert!(wb.years.iter().any(|y| y.invest > 0.0), "and they show it being built");
+            }
             continue;
         }
         let seat = s.st.families[0].seat;
@@ -257,14 +267,11 @@ fn the_books_follow_what_a_player_does_between_years() {
         assert!(bought > 0, "the player can buy some land around its seat");
         done = Some((s.year, f, without.st.acct.years.last().unwrap().to_families[0].rents));
     }
-    let (year, f, rents_without) = done.expect("the player could found some works at its seat in twenty years");
+    let (year, _, rents_without) = done.expect("the player could found some works at its seat in twenty years");
     let st = &s.st;
     for y in &st.acct.years {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}: {} {} {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
     }
-    let wb = accounts::works_books(st, &C, f).expect("the new works' books");
-    assert_eq!(wb.years.first().map(|y| (y.year, y.owner)), Some((year, Some(0))), "it has books from its first year, in the player's name");
-    assert!(wb.years.iter().any(|y| y.invest > 0.0), "and they show it being built");
     let k = (year - 1750) as usize;
     // against the same year without it (until 4 December 2026 against the year before, which
     // fails where the family's other rents fall, as they did on this island in 1751 once
@@ -282,7 +289,7 @@ fn a_loaded_game_has_its_books_again() {
     }
     g.give(money()).expect("the money is made");
     g.year().unwrap();
-    let again = save::load_on_test_island(&g.save(0), |_| {}).unwrap();
+    let again = save::load_on_test_land(&g.save(0), |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let (was, now) = (&g.sim.st.acct, &again.game.sim.st.acct);
     assert_eq!(was.years.len(), 4);
@@ -349,7 +356,7 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
     let saved = save::Save::from_text(&g.save(0).to_text()).unwrap();
     assert_eq!((saved.year, saved.month, saved.orders.len(), saved.waiting.len()), (1751, 5, 2, 1));
 
-    let again = save::load_on_test_island(&saved, |_| {}).unwrap();
+    let again = save::load_on_test_land(&saved, |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let mut h = again.game;
     same_books(&g.sim, &h.sim, "in June 1752");
@@ -359,7 +366,7 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
         assert_eq!((s.st.acct.years.len(), s.st.acct.hist.n, s.t), (2, 2, 29));
         assert_eq!(accounts::town_books(&s.st, &s.content, 0, None).unwrap().year, 1751);
         assert!(accounts::year_series(&s.st, 1752).is_empty() && accounts::year_series(&s.st, 1751).len() == 8);
-        // (the reckoning of pay, counted among them, has no figure before 1900: docs/rules/pay.md)
+        // (the reckoning of pay, counted among them, has no figure before machines hold any work: docs/rules/pay.md)
         for name in s.st.series.names.iter().filter(|n| accounts::own_series(n) && !n.starts_with("pay_")) {
             let months = s.st.series.get(name);
             assert!(months[..24].iter().all(|v| v.is_finite()) && months[24..].iter().all(|v| v.is_nan()), "{name}: {:?}", &months[..36]);
@@ -450,7 +457,7 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     let mut cursor = live::LiveCursor::new(&C);
     let mut sent: Vec<LiveMonth> = Vec::new();
     let again = |g: &save::Game| {
-        let loaded = save::load_on_test_island(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
+        let loaded = save::load_on_test_land(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
         assert!(!loaded.drifted && loaded.refused.is_empty(), "{:?}", loaded.refused);
         loaded.game
     };
@@ -620,7 +627,7 @@ fn a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures() {
     let mut g = save::Game::small(3, 6, 0);
     let (C, P) = (g.sim.content.clone(), g.sim.params.clone());
     let stat = live::live_static(&g.sim.st, &C);
-    // (the reckoning of pay, counted among the books' own, has no figure before 1900: docs/rules/pay.md)
+    // (the reckoning of pay, counted among the books' own, has no figure before machines hold any work: docs/rules/pay.md)
     let own: Vec<usize> = (0..stat.series.len()).filter(|&i| accounts::own_series(&stat.series[i].name) && !stat.series[i].name.starts_with("pay_")).collect();
     // the books' eight, and the gauges' that are read off them (docs/rules/gauges.md), which come the same way,
     // and the reckoning of the people's ages (docs/rules/people.md), which comes the same way too
@@ -751,7 +758,7 @@ fn a_town_and_a_works_can_be_asked_for() {
     assert!(fig("pop") > 0.0 && fig("wage") > 0.0 && fig("pay_land") > 0.0 && fig("spend_households") > 0.0);
     assert!(last.needs.iter().map(|n| n.households).sum::<f64>() > 0.99 * fig("spend_households"));
 
-    // a works: every year it stood, and its sums add up
+    // a works: the last year, and its sums add up
     let rec = st.acct.year(st.acct.hist.n - 1).unwrap();
     assert_eq!(st.acct.last_works_in.len(), rec.works_id.len());
     for row in &st.acct.last_works_in {

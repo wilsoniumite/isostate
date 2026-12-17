@@ -64,9 +64,9 @@ runs the tests of every crate a branch touches before it lands.
 ### Where a test is played
 
 A test of a rule's own mechanism that reads a number from one history stands
-on the tests' frozen island (`params::test_island()`,
-`params::test_island_land(&mut P)`), which `tests/test_island.rs` holds to the
-bit. A guard that must hold anywhere (money conserved, the books balancing, a
+on the tests' land (`params::test_land()`, `params::test_land_on(&mut P)`,
+`Game::small`), a piece of planet 7 frozen in a file, which `tests/test_land.rs`
+holds to the bit. A guard that must hold anywhere (money conserved, the books balancing, a
 save that comes back the same) stays on the land as it comes, a piece of a
 planet, and asserts no count read from one history.
 

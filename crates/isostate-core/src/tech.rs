@@ -96,7 +96,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
             continue;
         }
         // an idea a machine for tasks waits on (the tending machines,
-        // docs/rules/tending.md) is sought only while a use
+        // docs/rules/tasks.md) is sought only while a use
         // that names it may be found, and draws its year's numbers afresh from
         // the seed, its name and the year, so that the tree's own stream, and
         // every other idea's find, stand as they were

@@ -75,7 +75,7 @@ impl Overlay {
     pub fn chip(self) -> &'static str {
         match self {
             Overlay::Rent => "Rent",
-            // (the glossary's own term, so that "Markets" is the panel alone: docs/designs/goods-ui.md)
+            // (the glossary's own term, so that "Markets" is the panel alone: docs/designs/goods-ui.md at v0.6.0)
             Overlay::Areas => "Market areas",
             Overlay::Reach => "Reach",
             Overlay::Price => "Prices",

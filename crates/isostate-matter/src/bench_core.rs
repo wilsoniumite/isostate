@@ -1,6 +1,6 @@
 //! The probe of joint products: the core's own monthly rule of stock and price, copied line by line
 //! from `isostate-core` into matter's bench, and run on four cases small enough to know the answer
-//! (`bench_cases.rs`; docs/designs/matter-probe.md).
+//! (`bench_cases.rs`; docs/designs/matter-probe.md at v0.6.0).
 //!
 //! The question it answers is the route's second: can a monthly market of the core's kind price
 //! joint products? Every ore gives several goods, so if matter is to become the core, the core's

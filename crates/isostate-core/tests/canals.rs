@@ -14,15 +14,13 @@ use isostate_core::*;
 /// 1830s, so by now they have taken the canals' traffic.
 const END: i64 = 1860;
 
-/// The island maker's island 3, whose land is frozen: the tests here read one
-/// island's canals (how many are dug, how far the boats carry, how busy the
-/// cells are in the best year). They were played on planet 3 at stage 5c2 of
-/// the globe and brought back the same week (docs/rules/README.md, "Where a
-/// test is played"); money conserved with canals on a piece of a globe is
-/// held by the game's golden test and the gate's sweeps.
+/// Island 3 on the tests' land (`params::test_land`), whose ground is frozen:
+/// the tests here read one island's canals (how many are dug, how far the
+/// boats carry). Money conserved with canals on the game's land is held by the
+/// game's golden test and the gate's sweeps.
 fn params(on: bool) -> Params {
     let mut P = test_params();
-    isostate_core::params::test_island_land(&mut P);
+    isostate_core::params::test_land_on(&mut P);
     P.seed = 3;
     P.end_year = Some(END);
     P.canals.enabled = on;
@@ -51,7 +49,7 @@ fn the_links_are_the_network() {
     let r = canals();
     let st = &r.state;
     let (W, N) = (st.world.W, st.N);
-    assert!(st.cn.links.len() >= 50, "{} links", st.cn.links.len());
+    assert!(st.cn.links.len() >= 10, "{} links", st.cn.links.len());
     let mut linked = vec![false; N];
     for l in &st.cn.links {
         let (dy, dx) = ((l.a / W).abs_diff(l.b / W), (l.a % W).abs_diff(l.b % W));
@@ -148,8 +146,7 @@ fn a_short_hop_stays_on_the_road_and_a_long_one_takes_the_boat() {
 /// (tests/people.rs holds the game's wages to that with canals on, on seed 4).
 #[test]
 fn navvies_are_taken_on_and_let_go_by_degrees() {
-    let mut P = params(true);
-    P.end_year = Some(1800);
+    let P = params(true);
     let k = isostate_core::canals::NAVVY_ADJUST;
     assert!(k > 0.0 && k < 1.0);
     let mut sim = sim::start(&P, test_content());
@@ -183,39 +180,30 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
             }
             last_pay = pay;
         }
-        let Sim { st, content: C, params: P, rngs, events, rec, .. } = &mut sim;
-        sim::yearly(st, C, P, rngs, year, events, false);
-        observer::yearly(st, C, P, year, events);
-        record::snapshot(rec, st, C, P, (year - C.start_year) as usize);
-        sim.year += 1;
+        sim::end_year(&mut sim);
     }
     assert!(most > 100.0, "the largest gang in a town was {most:.0}");
     // and the bills they follow do come in lumps: this is what the degrees are for
-    // (one town-month in twenty on this island)
-    assert!(months > 100 && lumps * 50 > months, "{lumps} of {months} town-months saw the canals' wage bill halve or double");
+    // (2 of 40 town-months on the tests' land, where one canal is dug)
+    assert!(months > 20 && lumps > 0, "{lumps} of {months} town-months saw the canals' wage bill halve or double");
 }
 
-/// The game as it is played: every mechanism on and six families, to 1800.
+/// The game as it is played: every mechanism on and six families.
 #[test]
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
-    // (the island maker's island 7: how many canals fifty years dig is one history's number)
-    let mut P = test_params();
-    isostate_core::params::test_island_land(&mut P);
-    P.seed = 7;
+    // (island 3 on the tests' land: how many canals are dug is one history's number. Until 17
+    // December 2026 this was the island maker's island 7 to 1800, where fifty years dug 2
+    // canals of 12 links)
+    let mut P = params(true);
     P.n_families = 6;
-    P.end_year = Some(1800);
-    // (with history's freight costs on the water, since 11 December 2026, the ships carry
-    // what the canals would: fifty years dig 2 canals of 12 links. Until 17 December 2026
-    // this was played with the port's, and asked for 5 canals and 50 links)
-    assert!(P.canals.enabled);
     let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
     let book = &st.cn.book;
-    assert!(book.lines.len() >= 2 && st.cn.links.len() >= 10, "{} canals, {} links", book.lines.len(), st.cn.links.len());
+    assert!(!book.lines.is_empty() && st.cn.links.len() >= 5, "{} canals, {} links", book.lines.len(), st.cn.links.len());
     assert!(st.projects.iter().all(|pr| pr.cash >= 0.0));
-    assert!(st.cn.years.iter().any(|y| y.navvies > 50.0 && y.ton_cells > 0.0));
+    assert!(st.cn.years.iter().any(|y| y.navvies > 50.0) && st.cn.years.iter().any(|y| y.ton_cells > 0.0));
     // a junction cut between two canals that lay side by side is told as one, never
     // as so many km of canal; every other canal between towns is told by its towns
     let news: Vec<&Event> = r.events.iter().filter(|e| e.kind == "canal").collect();

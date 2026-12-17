@@ -27,7 +27,7 @@ pub mod thermo;
 pub mod world;
 pub mod ages;
 
-// the era's hooks for the route's mends (docs/designs/matter-era.md): the switches, the year's menu, the
+// the era's hooks for the route's mends (docs/designs/matter-era.md at v0.6.0): the switches, the year's menu, the
 // build and the carry, and every row's kind of process; the mends' own modules, each a stub until its
 // owner fills it, every one asleep behind its switch
 pub mod era;
@@ -41,7 +41,7 @@ pub mod carting;
 pub mod reach;
 pub mod drilling;
 pub mod labour;
-// the compile: matter writes today's goods, sectors and methods as a world the game plays (docs/worlds/matter.md)
+// the compile: matter writes today's goods, sectors and methods as a world the game plays (docs/worlds/matter.md at v0.6.0)
 pub mod compile;
 pub mod catalogue;
 pub mod soap;
@@ -231,7 +231,7 @@ impl Data {
     }
 }
 
-// Stage 2, principles: materials, templates, needs (docs/designs/matter-principles.md)
+// Stage 2, principles: materials, templates, needs (docs/designs/matter-principles.md at v0.6.0)
 pub mod principles;
 pub mod materials;
 pub mod living;
@@ -265,7 +265,7 @@ pub mod worlds;
 pub mod rulers;
 
 // stage 4: computation, the bridge to the game's content and the design of the core
-// (docs/designs/matter-core.md): menus of every size and an iterative market to time
+// (docs/designs/matter-core.md at v0.6.0): menus of every size and an iterative market to time
 pub mod bench;
 pub mod bench_market;
 pub mod bench_core;

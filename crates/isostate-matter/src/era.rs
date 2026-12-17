@@ -1,4 +1,4 @@
-//! The era's hooks for the route's mends (docs/designs/matter-era.md): the switches, the year's menu,
+//! The era's hooks for the route's mends (docs/designs/matter-era.md at v0.6.0): the switches, the year's menu,
 //! the rows written at build time, the carry from decade to decade, a step's prices through the year's
 //! menu, and the reach. Every switch is off by default, and with every switch off nothing here changes
 //! a number: the run solves the menu it was given, uncopied.
@@ -81,7 +81,7 @@ pub struct EraSettings {
     pub drilling: bool,
     /// the tending machines (the uses behind the game's `tasks.tending`: the moving line, the automatic
     /// machine, the robot, the line that runs itself) may take tasks under `tasks`. Off, as the game's own
-    /// switch stands off under the game's rules (docs/rules/tending.md, "Why it stands off"), so that matter
+    /// switch stands off under the game's rules (docs/rules/tending.md at the tag v0.6.0, "Why it stands off"), so that matter
     /// runs the rule the game runs; read by labour.rs only
     pub tending: bool,
     /// every use's quality is read from its ladder (the game's `rungs`, copied into data/task_rule.toml),

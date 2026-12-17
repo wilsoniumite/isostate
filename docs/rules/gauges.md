@@ -129,8 +129,11 @@ rules default to off and are on in `game()`.
 - The floor counts presence in works only; the land's sectors that hold
   some (`data/matter/tasks.toml`) are left out.
 - `lost_services` and `labour_in_machinery` read goods by the names
-  `services`, `machinery` and `rails`; a content without them breaks.
-- `fork_room` starts at `ground.from`, a date.
+  `services` and `machinery`: a content without them has no number (NaN)
+  for them, and the land's inputs go to the goods it has of machinery and
+  `rails`.
+- `fork_room` starts when the room rule acts (`ground::acts_in`), which is
+  itself `ground.from`, a date.
 - `made_linked` is gross output: iron counts again in the rails.
 - A new good enters a link only at the next one; its arrival is not counted.
 

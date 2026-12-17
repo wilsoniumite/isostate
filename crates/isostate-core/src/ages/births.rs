@@ -26,7 +26,7 @@
 //! tuned, a judgement, or borrowed from schooling (the ten years of `ybar` and
 //! the age of fifteen, which have no source of their own). The study that
 //! chose this rule over a comparison with a fixed bare living is
-//! docs/designs/births-compare.md.
+//! docs/designs/births-compare.md at v0.6.0.
 
 use isostate_globe::m;
 use std::ops::Range;

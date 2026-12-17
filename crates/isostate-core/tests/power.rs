@@ -19,7 +19,7 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     // need (care's, laid by a change of stage 6 to the needs' lists), seven
     // methods (the offices and the steel-frame builders among them: docs/rules/tree.md; and the hospitals and homes of care) and two
     // inventions (breeding: docs/rules/tree.md; managed woodland:
-    // docs/rules/woods.md), the four ideas the machines that tend wait on (docs/rules/tending.md)
+    // docs/rules/woods.md), the four ideas the machines that tend wait on (docs/rules/tasks.md)
     // and the motor vehicle, which the lorry waits on (docs/rules/tasks.md, "The lorry"), nothing else; the
     // tree's stages 2 to 5 have no entries
     assert_eq!((six.G, six.S, six.NS, six.M), (one.G + 5, one.S + 1, one.NS, one.M + 7));

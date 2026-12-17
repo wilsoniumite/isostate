@@ -39,7 +39,7 @@ The viewer plays without a window too, which is how you check a screen: `--view`
 5. **Land it** through the gate ([GATE.md](GATE.md)), with a line or two for [the devlog](DEVLOG.md), and for [What's new](WHATS-NEW.md) when a player would notice. Tick the road.
 6. **Show Stella:** a fresh build in the one folder she plays from, up to three pictures, three lines.
 
-Once a week take one system and ask of each of its numbers: true, or made up? The count in RULES.md should go down.
+Once a week take one system and ask of each of its numbers: true, or made up? The count in RULES.md should go down. Once a week, too, take in what is new on `contrib/lexi` ([CONTRIBUTING.md](../CONTRIBUTING.md), "Taking a branch in"), so that Lexi never drifts far from main.
 
 ## House rules
 

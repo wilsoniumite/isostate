@@ -1,5 +1,5 @@
 # Matter's kinds of process: every row the three stages write (nature's rules, the principles' templates,
-# the inventions) has exactly one kind, read by src/kinds.rs (docs/designs/matter-era.md says why they are
+# the inventions) has exactly one kind, read by src/kinds.rs (docs/designs/matter-era.md at v0.6.0 says why they are
 # grouped so). The route keys the task margin to these kinds, not to the names of rows.
 #
 # A kind holds rows by their class (a row of the templates has its template's name for its class), and
@@ -242,7 +242,7 @@ methods = ["underground"]
 neighbour = "coalmine"
 flag = "schedule"
 note = "hewing and putting below ground; winding and pumping are the row's work input"
-# From docs/designs/pit-machines.md, "The same groups as matter's boundary puts them": Britain's colliery
+# From docs/designs/pit-machines.md at v0.6.0, "The same groups as matter's boundary puts them": Britain's colliery
 # wage-earners by group in December 1949 (HC Deb 5 March 1951, c14W) and October 1924 (HC Deb 16 November
 # 1927, c1064W), read by matter's boundary (the pit below ground and the shaft; lifting and pumping are
 # energy, the ponies' work draught): haul 0.77, tend 0.14, clerk 0.01, judge 0.05, presence 0.03, the splits

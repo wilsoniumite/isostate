@@ -111,7 +111,7 @@ impl crate::params::Rule for ChronicleParams {
 }
 
 impl Default for ChronicleParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> ChronicleParams {
         ChronicleParams {
             enabled: false,
@@ -148,7 +148,7 @@ impl ChronicleParams {
 }
 
 // Three numbers that were settings until stage 5 of the pass over the rules
-// (docs/probes/sens-mines.md: no decade is thin enough for the first two to
+// (docs/probes/sens-mines.md at v0.6.0: no decade is thin enough for the first two to
 // act, and the third moves one milestone on one island of eight at 4 and 7).
 
 /// A finished decade keeps at least this many, if it has them above `FILL_FLOOR`.
@@ -344,7 +344,7 @@ pub fn works_founded(st: &mut State, C: &Content, P: &Params, family: usize, fid
 /// sentences: its group's ("iron and steel"), except that charcoal burning,
 /// which the families count in coal and mining, is called what it is. In the
 /// 1770s charcoal and coal are rivals, and "sets up in coal and mining ...
-/// Ashby's Charcoal" reads as a mistake (docs/probes/news-read.md, fault 21).
+/// Ashby's Charcoal" reads as a mistake (docs/probes/news-read.md at v0.6.0, fault 21).
 /// Among the families' works it is the only one of that group (pits and
 /// mines are their land, not works), so "the first works in that trade" holds.
 fn trade_of(C: &Content, m: usize) -> Option<String> {
@@ -356,7 +356,7 @@ fn trade_of(C: &Content, m: usize) -> Option<String> {
 /// the chronicle leaves out a return of a hundred per cent a year or more. It
 /// is the investor's own sum for a small works and true to the model, but "a
 /// forge that expects to return 1288 per cent a year" reads as a mistake
-/// (docs/probes/news-read.md, fault 7; its checker would leave the figure out
+/// (docs/probes/news-read.md at v0.6.0, fault 7; its checker would leave the figure out
 /// rather than put it into words).
 pub fn return_told(P: &Params, roi: f64) -> bool {
     !P.chronicle.enabled || (100.0 * roi).round() < 100.0
@@ -530,7 +530,7 @@ pub fn baseline(P: &Params, series: &[f64], y0: i64, year: i64, when: i64, v0: f
 /// capacity is flooding the market" of a rise. For grain the fall can be last
 /// year's bumper harvest not coming again, and the rise the harvest coming back
 /// after a short one; neither is a failure of supply or new capacity
-/// (docs/probes/news-read.md, fault 5). `rose` is whether output rose. The
+/// (docs/probes/news-read.md at v0.6.0, fault 5). `rose` is whether output rose. The
 /// harvests are this year's and last year's (`harvest::yearly` runs first); a
 /// bumper or a poor one is one the harvest's news would tell (`news_z` of its
 /// usual spread), and "short" last year is a spread or more below an ordinary
@@ -869,7 +869,7 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
 /// What a coal boom says carries the coal away: a branch to the pits, or a
 /// line to the town. "The railway that reached" a town is said only of its
 /// first line; a later one is named by where it comes from, with the first
-/// beside it if that too came since `was` (docs/probes/news-read.md, fault 2).
+/// beside it if that too came since `was` (docs/probes/news-read.md at v0.6.0, fault 2).
 fn carried_by(name: &str, was: i64, line: Option<crate::railways::CoalLine>, branch: &str, towns: &[String]) -> String {
     let Some(l) = line else { return String::new() };
     let (opened, first) = (l.opened.floor(), l.first.floor());
@@ -1014,7 +1014,7 @@ fn town_order(pop: &[f64], active: &[bool]) -> Vec<usize> {
 /// It is told as taken from the town last announced there, which truly held
 /// the place when it was announced, or with none announced from the town that
 /// truly held it before; and the story says where that town now stands when it
-/// is not just below (docs/probes/news-read.md, fault 1: "Kelside overtakes
+/// is not just below (docs/probes/news-read.md at v0.6.0, fault 1: "Kelside overtakes
 /// Melbourne as the island's first town" was told when Melbourne was fourth,
 /// and read as if it were second). The first year seats the two as they stand,
 /// and so does a seat whose town is gone.
@@ -1378,23 +1378,23 @@ fn new_towns_of_decade(st: &State, P: &Params, year: i64, start_year: i64, event
     events.push(ev);
 }
 
-/// The year's hunger (`people::growth`) says how short the food ran. The 0.82
-/// is the port's line for a famine.
+/// The year's hunger (`people::growth`) says how short the food ran, against
+/// the line for a famine (`people::FAMINE_LINE`).
 pub fn famine_provenance(st: &State, P: &Params, year: i64, events: &mut [Event]) {
     if !P.chronicle.enabled {
         return;
     }
     for e in events.iter_mut().filter(|e| e.kind == "famine" && e.why.is_none() && e.year.floor() as i64 == year) {
         let Some(t) = e.town else { continue };
-        let hit = (0..st.T_max).filter(|&i| st.town_active[i] && st.food_min_acc[i] < 0.82 && st.town_founded[i] < year - 2).count();
+        let hit = (0..st.T_max).filter(|&i| st.town_active[i] && st.food_min_acc[i] < crate::people::FAMINE_LINE && st.town_founded[i] < year - 2).count();
         e.why = why(
             P,
             "food short at the worst month of the year",
             &format!("the least share of their food that households in {} got in a month", st.town_name[t]),
             st.food_min_acc[t],
-            0.82,
+            crate::people::FAMINE_LINE,
             None,
-            format!("{} got {} of its food at the worst point (hunger is under 82%); {} went hungry, and three or more are told as one", st.town_name[t], fmt_pct(st.food_min_acc[t], 0), if hit == 1 { "one town".to_string() } else { format!("{} towns", number(hit)) }),
+            format!("{} got {} of its food at the worst point (hunger is under {}); {} went hungry, and three or more are told as one", st.town_name[t], fmt_pct(st.food_min_acc[t], 0), fmt_pct(crate::people::FAMINE_LINE, 0), if hit == 1 { "one town".to_string() } else { format!("{} towns", number(hit)) }),
         );
     }
 }
@@ -1418,7 +1418,7 @@ fn named_for(st: &State, C: &Content, f: usize) -> Option<usize> {
 /// " and named when its ground was Mallowwick's" for a works near `town`
 /// whose name points at another town, or nothing (and nothing while the
 /// chronicle is off). Without it "Mallowwick Brickworks closes. The brickworks
-/// near Sandmere ..." reads as a mistake (docs/probes/news-read.md, fault 6).
+/// near Sandmere ..." reads as a mistake (docs/probes/news-read.md at v0.6.0, fault 6).
 pub fn named_when(st: &State, C: &Content, P: &Params, f: usize, town: usize) -> String {
     if !P.chronicle.enabled {
         return String::new();

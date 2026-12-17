@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use isostate_core::chronicle::{self, ChronicleParams, Why};
 use isostate_core::*;
 
-/// The game's rules. On the island maker's island 7, whose land is frozen: every test here reads
+/// The game's rules. On island 7 of the tests' land, whose ground is frozen: every test here reads
 /// the news of one island's history (how many towns it founds, which stories
 /// it tells, how many items a year), and a piece of a globe's history moves
 /// with every mend of the globe. They were played on planet 7 at stage 5c2 of
@@ -19,7 +19,7 @@ use isostate_core::*;
 /// test is played").
 fn game(n_families: usize, end_year: i64) -> Params {
     let mut P = test_params();
-    isostate_core::params::test_island_land(&mut P);
+    isostate_core::params::test_land_on(&mut P);
     P.n_families = n_families;
     P.end_year = Some(end_year);
     P
@@ -188,7 +188,7 @@ fn ranking_a_decade() {
 /// The player's place in the feed is kept for the family's own items at
 /// `floor` or above, and its great moments weigh `own_great`. So `floor` has
 /// to stay under `own_great`: above it the place is empty, and a full decade
-/// keeps none of the family's news (docs/designs/rules-pass.md, section 4.5,
+/// keeps none of the family's news (docs/designs/rules-pass.md at v0.6.0, section 4.5,
 /// where both numbers are kept as settings on that condition). No run is
 /// played; the rules of the chronicle alone.
 #[test]
@@ -291,12 +291,11 @@ fn a_run_from_1755_ranks_by_the_calendars_decades() {
 fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     let mut C = test_content();
     C.start_year = 1755;
-    // (to 1800: with the hands rationed, docs/rules/hands.md, seed 7 has no
-    // decade's item to tell before the 1790s)
-    let P = game(0, 1800);
+    // (to 1840: on the tests' land seed 7 has no decade's item to tell before then)
+    let P = game(0, 1840);
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
     let of_decade: Vec<&Event> = r.events.iter().filter(|e| e.title.contains("fastest-growing town of the") || e.title.contains(" new towns in the ")).collect();
-    assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1800");
+    assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1840");
     for e in &of_decade {
         let year = e.year.floor() as i64;
         assert_eq!(year % 10, 9, "{} is told in {year}", e.title);

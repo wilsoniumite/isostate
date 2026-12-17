@@ -12,7 +12,7 @@
 //! nothing.
 //!
 //! `--edits FILE` plays the run with a list of edits by hand, each carried out
-//! before its month (`edits::run_with`; docs/designs/sandbox.md, section 6.3),
+//! before its month (`edits::run_with`; docs/designs/sandbox.md at v0.6.0, section 6.3),
 //! and writes the list beside the run as `edits.json`.
 //!
 //! `isostate-core report` plays many histories side by side and prints a short

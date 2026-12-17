@@ -1,4 +1,4 @@
-//! Coal's own preparation (docs/designs/matter-coal-prep.md): `p.era.coalprep` off writes nothing; the file's years are
+//! Coal's own preparation (docs/designs/matter-coal-prep.md at v0.6.0): `p.era.coalprep` off writes nothing; the file's years are
 //! the keys'; on, every rich enough coal ore's old crushing and washing is out of reach and its coal comes as it is
 //! mined, the coke rows take washed coal and a home's coal hearth screened coal, kilogram for kilogram, every new row
 //! has a kind and no row is written twice, and a step keeps its atoms and its books. Every test plays with the switches

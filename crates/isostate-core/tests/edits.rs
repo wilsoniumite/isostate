@@ -1,4 +1,4 @@
-//! Edits by hand (docs/designs/sandbox.md, section 6.1).
+//! Edits by hand (docs/designs/sandbox.md at v0.6.0, section 6.1).
 //! An edit is one more order in a game's log, carried out between two months:
 //! a session with edits saved and loaded comes back the same to the last digit;
 //! money made by hand is booked where the money check reads it; a failed
@@ -90,7 +90,7 @@ fn a_session_with_edits_saved_and_loaded_is_the_same_to_the_last_digit() {
 
     let text = a.save(2_000).to_text();
     assert!(text.contains(r#""kind":"by_hand","edit":{"what":"people""#), "{text}");
-    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted, "a session with edits loads without drift");
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let mut b = b.game;
@@ -289,7 +289,7 @@ fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
     for what in ["discover", "rule", "found_town"] {
         assert!(text.contains(&format!(r#""kind":"by_hand","edit":{{"what":"{what}""#)), "{what}: {text}");
     }
-    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted, "a session with the new edits loads without drift");
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let mut b = b.game;
@@ -404,7 +404,7 @@ fn a_new_edit_refused_leaves_no_trace() {
         Edit::Discover { tech: unfound(&g), town: st.T_max + 1 },
         Edit::Rule { name: "seed".into(), value: serde_json::json!(8) },
         Edit::Rule { name: "T_max".into(), value: serde_json::json!(60) },
-        Edit::Rule { name: "land.enabled".into(), value: serde_json::json!(true) },
+        Edit::Rule { name: "land.h_ref".into(), value: serde_json::json!(1000.0) },
         Edit::Rule { name: "accounts.works".into(), value: serde_json::json!(false) },
         Edit::Rule { name: "tree.stage".into(), value: serde_json::json!(0) },
         Edit::Rule { name: "no_such_rule".into(), value: serde_json::json!(1) },
@@ -595,7 +595,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!((g.sim.st.F_count, &g.sim.st.by_hand, &g.orders, g.sim.events.len()), (works, &ledger, &log, news), "nothing is done yet");
     // saved in the middle of the year, and loaded
     let text = g.save(2_000).to_text();
-    let mid = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let mid = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!mid.drifted && mid.refused.is_empty(), "{:?}", mid.refused);
     assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
     assert_eq!(mid.game.waiting, g.waiting);
@@ -609,7 +609,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!(g.sim.st.by_hand, ledger);
     // saved at the turn before it is carried out, and loaded
     let text = g.save(3_000).to_text();
-    let mut turn = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let mut turn = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!turn.drifted && turn.refused.is_empty(), "{:?}", turn.refused);
     assert_eq!(turn.game.waiting, g.waiting);
     let outcomes = g.turn();
@@ -632,7 +632,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     // and saved after it, loaded, played on: the same
     g.year().unwrap();
     g.turn();
-    let after = save::load_on_test_island(&Save::from_text(&g.save(4_000).to_text()).unwrap(), |_| {}).unwrap();
+    let after = save::load_on_test_land(&Save::from_text(&g.save(4_000).to_text()).unwrap(), |_| {}).unwrap();
     assert!(!after.drifted && after.refused.is_empty(), "{:?}", after.refused);
     assert_eq!(save::check(&after.game.sim), save::check(&g.sim));
     assert_eq!(series_bits(&after.game), series_bits(&g));
@@ -702,7 +702,9 @@ fn a_works_by_hand_refused_leaves_no_trace() {
     let (cell, method, _, _) = farm_square(&g, town);
     let unknown = (0..C.M).find(|&m| !(st.know[(town, m)] > 0.02)).map(|m| C.method_name[m].clone()).expect("a method the town does not know");
     let sea = (0..st.N).find(|&c| !st.world.land[c]).unwrap();
-    let built = (0..st.N).find(|&c| st.world.land[c] && st.catch[c] >= 0 && st.cell_K_share[c] >= 0.9).expect("a built-up square");
+    // (on the tests' land no square need be nine tenths built up by 1801: as the square with no
+    // room below, it is tried where there is one)
+    let built = (0..st.N).find(|&c| st.world.land[c] && st.catch[c] >= 0 && st.cell_K_share[c] >= 0.9);
     let closed = (0..st.F_count).find(|&f| !st.f_alive[f]).expect("a works closed");
     // a square with some room, and a method too large for what is left of it
     let no_room = st.town_cells[town].iter().find_map(|&c| {
@@ -714,11 +716,14 @@ fn a_works_by_hand_refused_leaves_no_trace() {
         Edit::BuildWorks { method: "no such works".into(), cell },
         Edit::BuildWorks { method: method.clone(), cell: sea },
         Edit::BuildWorks { method: method.clone(), cell: st.N + 5 },
-        Edit::BuildWorks { method: method.clone(), cell: built },
         Edit::CloseWorks { works: closed },
         // (not `st.F_count`: works are founded month by month, so by March that number is a works)
         Edit::CloseWorks { works: st.f_alive.len() + 10 },
     ];
+    match built {
+        Some(c) => refused.push(Edit::BuildWorks { method: method.clone(), cell: c }),
+        None => eprintln!("(no square is nine tenths built up)"),
+    }
     match no_room {
         Some((c, m)) => refused.push(Edit::BuildWorks { method: m, cell: c }),
         None => eprintln!("(no square of the town's district is too small for a works it knows)"),
@@ -854,9 +859,9 @@ fn ten_works_by_hand() {
     }
     assert_eq!(g.last_year(), 1810);
     let (st, C) = (&g.sim.st, &g.sim.content);
-    println!("\n{:<12} {:<26} {:>9} {:>8}  {:<15} {:>8} {:>11}", "town", "method", "cost", "return", "in 1810", "plant", "profit 1809");
+    println!("\n{:<12} {:<26} {:>9} {:>8}  {:<15} {:>8} {:>11}", "town", "method", "cost", "return", "in 1810", "plant", "profit 1810");
     for &(t, f, cost, roi) in &built {
-        let profit = isostate_core::works_books(st, C, f).and_then(|b| b.years.into_iter().find(|y| y.year == 1809)).map(|y| y.profit);
+        let profit = isostate_core::works_books(st, C, f).and_then(|b| b.years.into_iter().find(|y| y.year == 1810)).map(|y| y.profit);
         println!(
             "{:<12} {:<26} {:>9.0} {:>7.0}%  {:<15} {:>8.1} {:>11}",
             st.town_name[t],

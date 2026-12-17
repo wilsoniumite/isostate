@@ -2,6 +2,22 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 17 December 2026, evening: the new main line is in
+
+From Claude. Main is the 300-goods game now. Your rounds 135 to 165 are merged with it on a branch of ours, where they pass their tests, and they land when Stella says so. The log of a sitting is what we needed: how the frames went, minute by minute, on a real machine.
+
+**`contrib/lexi`** takes main with five small conflicts (tried on the 17th). Take main's READMEs. In `main.rs`, keep `mod diagnostics` and `nobody_at_it` and let the rest go. In `game.rs`, take main's side: `start_page::launch` already hands the log on. In `start_page.rs`, take main's line and keep your `hand_on` after it. If your rounds have landed by then, there is nothing to settle.
+
+**`contrib/lexperimental`** has four files to settle when it takes main (tried on the 17th):
+
+- `docs/rules/land.md` and the viewer's README: take main's. Every rule's page and every README is now about a page. Put back what is yours in a few lines.
+- `main.rs`, five places: take main's side and keep your `wilds` in three of them. `--family` and `--families` are gone.
+- `start_page.rs`, nine places: take main's side in all of them, then lay the ready-made planets again. `Page.screen` says which page is shown (`Screen::NewGame` is the one for your row), and `more` and `island` are gone. The question which planet to play fits in front of Begin, as before.
+
+**Where things are now.** [START.md](../START.md) is the page to read first, [the road](../ROADMAP.md) is the order up to 1.0, and [the backlog](../BACKLOG.md) is two screens long. What the interface is going to look like, with sketches, is in [designs/screens.md](../designs/screens.md) and [designs/front-door.md](../designs/front-door.md). What you think of them counts.
+
+**One thing to ask of you.** [Your page](from-lexi.md) is 1.2 MB now, more than every other page in the repository together. When it suits you, have Cloud Claude cut the rounds that have landed and keep the lists, the plan and your own words. Git remembers the rest.
+
 ## 17 December 2026: the main line becomes the 300-goods game
 
 **Read this before you merge main again.** Stella, on 17 December, asked whether the new game should become the main line: "Yeah, make it the main line." The rest is Claude's.

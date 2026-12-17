@@ -76,8 +76,11 @@ pub struct TreeParams {
     /// An entry that says no stage is of stage 1, and only stages up to `stage`
     /// are laid.
     /// Another world's way of changing and adding to ours, in a file of its
-    /// differences alone (docs/worlds/README.md). Empty is none. Left out of
-    /// the params' file while empty.
+    /// differences alone (docs/worlds/README.md). Empty is the Matter world,
+    /// with its tasks and its groups of goods; a world named here is laid in
+    /// its place, since one world is laid on the tree, and the Matter world's
+    /// own file named here is laid as any other. Left out of the params' file
+    /// while empty.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub world: String,
     /// Ideas found by their causes, not by the calendar: step 4's first stage
@@ -879,8 +882,10 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     // The Matter world's ideas are found by their causes (its machines' crafts
     // need ideas that only `tree.causes` lays), so it is laid only with them:
     // without, the content is the tree's own thirty goods, which the tests play
-    // (`params::test_params`).
-    let matter = P.tree.stage == GAME_STAGE && P.tree.causes && P.tree.file.is_empty() && P.tree.world.is_empty() && P.tree.leave_out.is_empty();
+    // (`params::test_params`). A tree of its own (`tree.file`) and names left
+    // out (`tree.leave_out`) are laid under it as under any world; a world
+    // named (`tree.world`) is laid in its place.
+    let matter = P.tree.stage == GAME_STAGE && P.tree.causes && P.tree.world.is_empty();
     let external = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
     let world = if matter { Some(include_str!("../../../data/matter/content.toml")) } else { external.as_deref() };
     let mut laid = if P.tree.file.is_empty() {

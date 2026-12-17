@@ -12,11 +12,19 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 **The old game's measuring tools are gone.** Sweeps, bands, the gauge of elegance, probes and trials: about 80,000 lines. `isostate-core report` plays histories side by side and prints one table for each. Both starts of planet 7 play the same to the byte as before the cut.
 
+**Lighter books.** The accounts kept a row for every works in every year, and nobody could read the old ones. Now they keep last year's. In the colony of 1900 that was half of what the books held.
+
+**Why the settled start empties.** Its people are rich too early, so they go to school and have two children each. One hand on the land feeds ten people in 1750, twice what it did in England. The report prints the living, what a wage buys in grain, food's share of the budget, years of school and children a woman, with England's figures beside some of them.
+
+**The colony runs faster.** A works that had outgrown its plant looked for a sister by reading every works ever opened, 370,000 of them by 1950. Now it reads a short list. The colony's 1950 to 1955 take 52 seconds of processor time where they took 92.
+
+**One land.** The island maker that no game has used since version 0.3.0 is gone. The tests stand on a small piece of planet 7, cut from the planet itself.
+
 **Tests in minutes.** A test of one mechanism plays a small content of 30 goods. Only the tests of the whole game play all 300.
 
 **A short gate, kept in git.** `tools/gate.py` merges, looks for private words, tests what changed, takes a picture and pushes. The old one took 84 minutes to land its last page.
 
-**Every rule has its mark.** [RULES.md](RULES.md) lists 84 rules of a new game: 13 true, 40 half and 31 made up, with the numbers picked by hand and the 13 places where a year of the calendar decides. Rules that were never switched on are gone, 18,000 lines of them, and a rule's own page is now one page.
+**Every rule has its mark.** [RULES.md](RULES.md) lists 86 rules of a new game: 13 true, 40 half and 33 made up, with the numbers picked by hand and the 13 places where a year of the calendar decides. Rules that were never switched on are gone, 18,000 lines of them, and a rule's own page is now one page.
 
 **Short documents.** A start page, the road to 1.0, a backlog of two screens, and a design page for each large piece. The viewer's own page went from 295 KB to 11.
 

@@ -1,4 +1,4 @@
-//! The planet's maths, the same on every system (docs/designs/globe.md, "The
+//! The planet's maths, the same on every system (docs/designs/globe.md at the tag v0.6.0, "The
 //! same planet everywhere").
 //!
 //! Rust's own `f64::sin`, `exp`, `powf` and the like call the system's maths

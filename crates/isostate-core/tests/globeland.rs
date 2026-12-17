@@ -2,9 +2,8 @@
 //! `globeland.rs`).
 //!
 //! The land as it comes since stage 5c2, and the only land a game is played
-//! on since 0.3.0. Off, the switch is nothing: the parameters do not name it,
-//! and the land is the tests' frozen island (`params::test_island`), which no
-//! setting reaches. On, a small planet's area (the plates on 48 cells a
+//! on since 0.3.0, and the one land since 17 December 2026 (its switch went
+//! with the island maker). A small planet's area (the plates on 48 cells a
 //! side, the wear on 48, 72 and 96, as the globe's own tests make it, kept on
 //! disk in place of the full planet) becomes the land: its water lines up as the
 //! core holds it, its frontier holds no town, road, rail, farm or works, and a
@@ -33,7 +32,7 @@ fn on_small_globe(seed: u64, landfall: bool) -> Params {
     if landfall {
         landfall::set_start(&mut P, "landfall").unwrap();
     }
-    assert!(P.land.globe.enabled && (P.W, P.H) == (globeland::GLOBE_W, globeland::GLOBE_H));
+    assert!(P.land.globe.frozen.is_none() && (P.W, P.H) == (globeland::GLOBE_W, globeland::GLOBE_H));
     if !globeland::cached(seed, &P.land.globe) {
         let a = globeland::make(seed, &globeland::small_planet()).expect("a played area on the small planet");
         globeland::keep(seed, &P.land.globe, &a).unwrap();
@@ -42,45 +41,48 @@ fn on_small_globe(seed: u64, landfall: bool) -> Params {
 }
 
 #[test]
-fn off_the_switch_is_nothing() {
-    // the tests' frozen island (`params::test_island`): the switch off, not written out, on the
-    // island's map
-    let P = params::test_island();
-    assert!(!P.land.globe.enabled && P.land.globe.off() && (P.W, P.H) == (120, 84));
-    assert!(!serde_json::to_string(&P).unwrap().contains("globe"), "the switch is written out while it is off");
+fn the_land_is_one_and_its_settings_are_the_planets() {
+    // the tests' frozen land: the game's rules on the frozen region's own map, named in the
+    // parameters, refused by the commands that play the game, and no planet's knob reaches it
+    let P = params::test_land();
+    assert!(P.land.globe.frozen.is_some() && (P.W, P.H) != (84, 120));
+    assert!(serde_json::to_string(&P).unwrap().contains("frozen"));
     assert!(P.check().is_ok());
-    // and no setting lays it on the game's rules: `globe` is not a word, and settings read from
-    // it are refused (island.rs, `no_setting_chooses_the_land`)
+    assert!(island::one_land(&test_params()).is_ok() && island::one_land(&P).is_err());
+    let mut Q = P.clone();
+    (Q.W, Q.H) = (84, 120);
+    assert!(Q.check().unwrap_err().contains("frozen"));
+    assert!(Island::parse("radius=500").unwrap().set(&mut params::test_land()).is_err());
+    // no setting lays another land: `globe` is not a word, and settings read from the island
+    // maker's land are refused (island.rs, `no_setting_chooses_the_land`)
     assert!(Island::parse("globe=0").unwrap_err().contains(island::ONE_LAND));
     let mut O = test_params();
-    assert!(Island::read(&P).set(&mut O).unwrap_err().contains(island::ONE_LAND) && O == test_params());
-    // the commands that play the game ask for the one land
-    assert!(island::one_land(&test_params()).is_ok() && island::one_land(&P).is_err());
-    // on, as the game's rules come: the globe's map, and nothing to say
+    assert!(Island { globe: Some(false), ..Island::default() }.set(&mut O).unwrap_err().contains(island::ONE_LAND) && O == test_params());
+    // as the game's rules come: the globe's map, and nothing to say
     let G = test_params();
-    assert!(G.land.globe.enabled && (G.W, G.H) == (84, 120) && G.check().is_ok());
+    assert!((G.W, G.H) == (84, 120) && G.check().is_ok());
     assert!(Island::read(&G).plain() && Island::read(&G).words().is_empty());
     // it asks for the globe's map
-    let mut Q = params::test_island();
-    Q.land.globe.enabled = true;
+    let mut Q = test_params();
+    Q.W = 90;
     assert!(Q.check().unwrap_err().contains("84 by 120"));
     {
         let mut R = test_params();
         let said = Island::parse("rain=1.5,radius=500,people=60000").unwrap();
         let read = said.set(&mut R).unwrap();
-        assert!(R.land.globe.enabled && (R.W, R.H) == (84, 120) && R.check().is_ok());
+        assert!((R.W, R.H) == (84, 120) && R.check().is_ok());
         assert_eq!(R.land.globe.knobs.get("rain"), Some(&1.5));
         assert_eq!(read.words(), "radius=500,rain=1.5,people=60000");
         assert_eq!(Island::parse(&read.words()).unwrap(), read);
     }
-    // a knob out of its range, the island maker's hills on the globe: refused in words
+    // a knob out of its range: refused in words
     assert!(Island::parse("radius=5000").unwrap().set(&mut test_params()).unwrap_err().contains("outside its range"));
-    assert!(Island::parse("hills=1200").unwrap().set(&mut test_params()).unwrap_err().contains("does nothing on a piece of a globe"));
-    // and a globe's knob on the tests' frozen island
-    assert!(Island::parse("radius=500").unwrap().set(&mut params::test_island()).is_err());
+    // the island maker's switches, read from an old file, are forgotten: there is one land
+    let old = Params::from_json_str(&serde_json::json!({"seed": 3, "land": {"enabled": false, "relief": 900.0, "globe": {"enabled": false}}}).to_string()).unwrap();
+    assert!(old.land.globe.plain() && old.check().is_ok());
     // every knob reachable by name, at its default the planet's settings as they come
     for k in isostate_globe::KNOBS.iter() {
-        let g = GlobeParams { enabled: true, knobs: [(k.key.to_string(), k.default)].into_iter().collect(), ..GlobeParams::default() };
+        let g = GlobeParams { knobs: [(k.key.to_string(), k.default)].into_iter().collect(), ..GlobeParams::default() };
         assert_eq!(g.settings().unwrap(), Settings::default(), "the knob {} at its default", k.key);
     }
 }
@@ -91,7 +93,7 @@ fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
     let island = Island::read(&P);
     assert!(island.on_globe() && island.plain());
     let mut g = save::Game::begin_with(Rules::Game, 3, 6, 0, 2050, false, save::Switches::default(), &island).unwrap();
-    assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.enabled);
+    assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.frozen.is_none());
     g.year().unwrap();
     let text = g.save(0).to_text();
     assert!(!text.contains("\"island\"") && text.contains(&format!("\"format\": {}", save::FORMAT)) && text.contains(&format!("\"land_model\": {}", GlobeParams::game().model())), "a piece of a globe is the land as it comes: the save says nothing of it but the land's model (since layout 6)");
@@ -169,7 +171,7 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
                 assert!(hops <= lf.rivers.len(), "seed {seed}: the rivers below river {k} join in a ring");
             }
         }
-        // the globe's water in the game (docs/designs/globe.md): no water is kept as sea that does
+        // the globe's water in the game (docs/designs/globe.md at the tag v0.6.0): no water is kept as sea that does
         // not reach the open sea, across the map's edge; every river that runs out across the
         // frontier, or comes in over it, reaches the map's edge; and no river stands above the
         // sea at its mouth (no point of it within 250 m of the sea more than 3 m up)
@@ -342,7 +344,7 @@ fn pockets_hold(seed: u64, a: &globeland::Area) -> (usize, usize) {
     (mended.pockets.len(), mended.pockets.iter().filter(|p| p.spills).count())
 }
 
-/// The globe's water, a second pass (docs/designs/globe.md, "The globe's water
+/// The globe's water, a second pass (docs/designs/globe.md at the tag v0.6.0, "The globe's water
 /// in the game"): the small planet's areas have no pocket of sea, so two are
 /// dug in seed 1's: a pit of nine nodes 30 m under the sea where its biggest
 /// river runs, far from the sea and the edge, the land above it draining into
@@ -572,7 +574,7 @@ fn the_region_is_put_where_asked_kept_on_land_and_saved() {
     let mut R = P.clone();
     R.land.globe.lon = Some(10.0);
     assert!(R.check().unwrap_err().contains("lat and lon together"));
-    assert!(Island::parse("lat=20,lon=10").unwrap().set(&mut params::test_island()).is_err());
+    assert!(Island::parse("lat=20,lon=10").unwrap().set(&mut params::test_land()).is_err());
 }
 
 /// The planet's own view (`crates/isostate-planet`) outlines a region picked

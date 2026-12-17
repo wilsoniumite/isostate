@@ -1,5 +1,5 @@
 //! Carting from the pit or the face to the works or to water, pipelines, and carriage's journey back
-//! (docs/designs/matter-carting.md; the hooks' contract is docs/designs/matter-era.md). Asleep behind
+//! (docs/designs/matter-carting.md at v0.6.0; the hooks' contract is docs/designs/matter-era.md at v0.6.0). Asleep behind
 //! `p.era.carting` (the leads and the pipelines) and `p.era.back` (the journey back). The rows it writes (a
 //! lead's carriage by each mode, a pipeline's) carry the class `carriage`, so they take carriage's own kind in
 //! `data/kinds.toml` (keyed: each mode a variant, chosen by price).

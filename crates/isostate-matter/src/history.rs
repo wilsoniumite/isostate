@@ -89,7 +89,7 @@ pub fn capability(y: i32, top: &Top) -> Capability {
 }
 
 /// Know-how in a year with the era's switches: `capability`, with the deepest reach of the year from
-/// reach.rs under `p.era.reach` (infinite otherwise). docs/designs/matter-era.md.
+/// reach.rs under `p.era.reach` (infinite otherwise). docs/designs/matter-era.md at v0.6.0.
 pub fn capability_with(y: i32, top: &Top, era: &crate::era::EraSettings) -> Capability {
     let mut c = capability(y, top);
     crate::era::reach_at(&mut c, Some(y), era);
@@ -366,7 +366,7 @@ pub struct Opts {
     /// that, what is mined beyond its capacity is taken to be bought abroad at that price. Nought: the
     /// region is closed, and a rent may grow without end.
     pub abroad: f64,
-    /// the era's switches (docs/designs/matter-era.md): the year's capability asks them for its reach, and
+    /// the era's switches (docs/designs/matter-era.md at v0.6.0): the year's capability asks them for its reach, and
     /// `run_with` for the passes of the year's menu and the carry. They must be the switches the menu was
     /// built with (`worlds::setup_with`).
     pub era: crate::era::EraSettings,
@@ -547,7 +547,7 @@ pub fn run(m: &Menu, top: &Top, o: &Opts) -> Vec<Solve> {
     out
 }
 
-/// The run with the era's switches (docs/designs/matter-era.md): every decade solves the year's menu,
+/// The run with the era's switches (docs/designs/matter-era.md at v0.6.0): every decade solves the year's menu,
 /// `era::menu_at` of `m` given the decade before's prices, rents and activities, with the carry's extra
 /// demand added to the year's own; after the year the carry is told what the year did. The run's first
 /// decade takes for its decade before the same year solved with every switch off. With every pass and
@@ -745,7 +745,7 @@ pub fn work_source(name: &str) -> Option<&'static str> {
 
 // ---------------------------------------------------------------- fuel at its heating value, and energy as history counts it
 //
-// docs/designs/matter-energy-count.md. `energy_by_source` above counts energy at its first conversion: what each furnace
+// docs/designs/matter-energy-count.md at v0.6.0. `energy_by_source` above counts energy at its first conversion: what each furnace
 // delivers as heat. History counts every carrier at its energy content, and counts primary energy: the coal consumed whatever
 // its use, the firewood (charcoal's wood among it, never the charcoal), the food people eat and the feed working animals eat, the
 // water in the mill race, electricity from water, wind, sun and the atom (Warde 2007, pp. 17-18, 22, 55, 58, 62; the EIA's table of
@@ -1142,7 +1142,7 @@ pub fn need_hours_with(m: &Menu, top: &Top, p: &Prices, y: i32, era: &crate::era
 }
 
 /// History's rulers, set beside the run (never targets): the lines of `data/rulers.toml` whose status is
-/// read, each with its region, definition and sources (src/rulers.rs; docs/designs/matter-rulers.md).
+/// read, each with its region, definition and sources (src/rulers.rs; docs/designs/matter-rulers.md at v0.6.0).
 /// Estimated and unchecked lines are left out; the lines of working time are among those returned and
 /// name no measure.
 pub fn rulers() -> Vec<crate::rulers::Ruler> {

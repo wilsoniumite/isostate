@@ -1,4 +1,4 @@
-//! Kinds of process (docs/designs/matter-era.md): every row the three stages write has exactly one kind,
+//! Kinds of process (docs/designs/matter-era.md at v0.6.0): every row the three stages write has exactly one kind,
 //! read from `data/kinds.toml`. A kind holds rows by their class, refined where one class holds different
 //! work (mine rows by their deposit's method, dressing rows by their method, material rows by what they
 //! make, and one class name used by nature's rules and the templates for different work by the layer that

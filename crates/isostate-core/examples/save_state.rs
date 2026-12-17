@@ -1,4 +1,4 @@
-//! A probe for docs/probes/dx-save-state.md: what the island's state is, what it
+//! A probe for docs/probes/dx-save-state.md at v0.6.0: what the island's state is, what it
 //! weighs, what changes and when, and whether a rough picture of it written to
 //! bytes and read back goes on as the same game to the last digit.
 //!
@@ -403,7 +403,8 @@ fn set_stream(k: u8) {
 }
 
 /// Stream `k` of the island as it stands before its first draw: 0 to 7 are
-/// `make_rngs`' (world, names, firms, tech, people, rail, misc, harvest), 8 the
+/// `make_rngs`' (world, names, firms, tech, people, misc, harvest; 5, rail, is
+/// made no more), 8 the
 /// people rules' and 9 the canals'.
 fn fresh(seed: u64, k: u8) -> Rng {
     let r = rng::make_rngs(seed);
@@ -413,7 +414,6 @@ fn fresh(seed: u64, k: u8) -> Rng {
         2 => r.firms,
         3 => r.tech,
         4 => r.people,
-        5 => r.rail,
         6 => r.misc,
         7 => r.harvest,
         8 => rng::people_stream(seed),
@@ -458,23 +458,22 @@ impl Bin for Rng {
 }
 
 fn put_rngs(r: &Rngs, w: &mut Vec<u8>) {
-    for (k, g) in [&r.world, &r.names, &r.firms, &r.tech, &r.people, &r.rail, &r.misc, &r.harvest].into_iter().enumerate() {
-        set_stream(k as u8);
+    for (k, g) in [(0, &r.world), (1, &r.names), (2, &r.firms), (3, &r.tech), (4, &r.people), (6, &r.misc), (7, &r.harvest)] {
+        set_stream(k);
         g.put(w);
     }
 }
 
 fn get_rngs(r: &mut &[u8]) -> Rngs {
     let mut next = || Rng::get(r);
-    Rngs { world: next(), names: next(), firms: next(), tech: next(), people: next(), rail: next(), misc: next(), harvest: next() }
+    Rngs { world: next(), names: next(), firms: next(), tech: next(), people: next(), misc: next(), harvest: next() }
 }
 
-/// How many numbers each of the eight streams of `make_rngs` has given.
+/// How many numbers each of the seven streams of `make_rngs` has given.
 fn positions(r: &Rngs, seed: u64) -> Vec<u64> {
-    [&r.world, &r.names, &r.firms, &r.tech, &r.people, &r.rail, &r.misc, &r.harvest]
+    [(0, &r.world), (1, &r.names), (2, &r.firms), (3, &r.tech), (4, &r.people), (6, &r.misc), (7, &r.harvest)]
         .into_iter()
-        .enumerate()
-        .map(|(k, g)| position(g, fresh(seed, k as u8)))
+        .map(|(k, g)| position(g, fresh(seed, k)))
         .collect()
 }
 
@@ -542,7 +541,7 @@ macro_rules! state_parts {
                 // longrun (docs/rules/longrun.md): carried across as the menders are
                 longrun: Default::default(),
 
-                // the hand's ledger (docs/designs/sandbox.md): carried across as the menders are
+                // the hand's ledger (docs/designs/sandbox.md at v0.6.0): carried across as the menders are
                 by_hand: Default::default(),
                 // owners (docs/rules/owners.md): carried across as the menders are
                 owners: Default::default(),
@@ -903,7 +902,8 @@ fn main() {
         let start_secs = t0.elapsed().as_secs_f64();
         println!("\n######## island {seed}, {families} families, the game's rules: made and warmed up in {start_secs:.2} s");
         let t1 = Instant::now();
-        let world_again = world::generate_world(&mut rng::make_rngs(seed).world, game.sim.params.W, game.sim.params.H, game.sim.params.n_towns, 0.58);
+        let P = &game.sim.params;
+        let world_again = isostate_core::landcells::generate_land(seed, P.W, P.H, P.n_towns, &P.land);
         println!("the island alone made again from its seed in {:.3} s; the same as the run's to the last bit: {}", t1.elapsed().as_secs_f64(), {
             let (mut a, mut b) = (Vec::new(), Vec::new());
             world_again.put(&mut a);
@@ -998,7 +998,7 @@ fn main() {
         println!("\nthe century played a month at a time in {play_secs:.1} s (this is what loading a save of 1900 costs today, after the {start_secs:.1} s start)");
         // streams
         let pos = positions(&game.sim.rngs, seed);
-        println!("numbers drawn from each stream by 1900 (world, names, firms, tech, people, rail, misc, harvest): {pos:?}");
+        println!("numbers drawn from each stream by 1900 (world, names, firms, tech, people, misc, harvest): {pos:?}");
         // writing and reading the whole run
         SEARCH.with(|s| s.set(0.0));
         let tw = Instant::now();

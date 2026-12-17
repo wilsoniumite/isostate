@@ -1,5 +1,5 @@
-//! Wells drilled by the methods of their time (docs/designs/matter-depth.md), filling the era's hook
-//! (docs/designs/matter-era.md). Asleep behind `p.era.drilling`; written at build time by `era::build`.
+//! Wells drilled by the methods of their time (docs/designs/matter-depth.md at v0.6.0), filling the era's hook
+//! (docs/designs/matter-era.md at v0.6.0). Asleep behind `p.era.drilling`; written at build time by `era::build`.
 //!
 //! **The products.** `prod:drilling:<method>` is a metre of well by the spring pole, the cable tool or the
 //! rotary rig, each keyed by its method (`capability::KEYS`, at the method's first use). A metre takes the

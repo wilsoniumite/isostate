@@ -4,7 +4,6 @@
 #![allow(non_snake_case)]
 
 use isostate_core::landcells::generate_land;
-use isostate_core::landform::LandParams;
 use isostate_core::transport::{self as tr, Carry, CARRY};
 use isostate_core::*;
 
@@ -30,7 +29,7 @@ fn on_the_ways_stand_to_the_wagon_as_in_1830() {
 
 #[test]
 fn the_graph_lays_the_carry_where_the_port_s_numbers_were() {
-    let w = generate_land(8, 120, 84, 6, &LandParams::test_island());
+    let w = { let P = params::test_land(); generate_land(8, P.W, P.H, 6, &P.land) };
     let N = w.W * w.H;
     let none = vec![0u8; N];
     let cover = vec![0.0; N];
@@ -84,7 +83,7 @@ fn on_a_ship_loads_at_any_shore_for_a_landing() {
     assert_eq!((CARRY.beach, CARRY.bar), (tr::BEACH_COST, tr::BEACH_COST));
 
     // an island with no harbour at all: every edge between land and the sea is a landing
-    let w = generate_land(8, 120, 84, 6, &LandParams::test_island());
+    let w = { let P = params::test_land(); generate_land(8, P.W, P.H, 6, &P.land) };
     let N = w.W * w.H;
     let none = vec![0u8; N];
     let cover = vec![0.0; N];

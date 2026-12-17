@@ -1,4 +1,4 @@
-//! Coal's own preparation (docs/designs/matter-coal-prep.md), filling the era's hook (docs/designs/matter-era.md). Asleep
+//! Coal's own preparation (docs/designs/matter-coal-prep.md at v0.6.0), filling the era's hook (docs/designs/matter-era.md at v0.6.0). Asleep
 //! behind `p.era.coalprep`; written at build time by `era::build`, after warmth's hearths and farms' rows and before
 //! plant's, so that it can reach the hearths and plant sees its rows. Every number is a line of `data/coalprep.toml`.
 //!

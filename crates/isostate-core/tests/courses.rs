@@ -68,7 +68,7 @@ fn nothing_in_the_economy_moves_with_the_switch() {
     // This run is planet 5's piece of a globe, the land as it comes, and it holds what must hold
     // on any land: the switch moves nothing (above), and no built course kept bills more than
     // the straight line between its places or the lane's course it replaced. The grader's own
-    // numbers are held on the island maker's island, in the test below.
+    // numbers are held on the tests' land, in the test below.
     for b in &on.state.wc.bills {
         let kept = b.bill[b.kept as usize];
         for other in [b.bill[1], b.bill[2]] {
@@ -76,7 +76,7 @@ fn nothing_in_the_economy_moves_with_the_switch() {
         }
     }
     // Printed, not held: how many built courses, found again on their own levels, trim their
-    // formation. None does on the island maker's island; on a planet's steeper ground a few do, a
+    // formation. None did on the island maker's island; on a planet's steeper ground a few do, a
     // fault of the grader's that waits in the backlog (planet 5 on 5 December 2026: two of 391,
     // 691 m3 of 76,000 on a turnpike falling 57 m in 2.2 km, and 440 of 2.9 million). A count
     // read from one history is not held on a land that is still being mended.
@@ -112,7 +112,7 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
             .map(|on| {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
-                    isostate_core::params::test_island_land(&mut P);
+                    isostate_core::params::test_land_on(&mut P);
                     P.courses.enabled = on;
                     sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
@@ -364,4 +364,33 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
         assert!((0..b.drawn.len()).filter(|&l| b.drawn[l]).all(|l| b.courses.contains_key(&(l as u32))), "{year}: a drawn link has no course");
     }
     assert!(places.len() > 800 && found.len() > 1000, "{} places, {} courses", places.len(), found.len());
+}
+
+/// The builder's quicker search (the trunk road's memo, the quick search's
+/// guess and the shared rows of a square's steps) finds the courses and bills
+/// the plain one finds (`CourseBook::plain`), to the bit: the ways of a short
+/// game on the small content priced as trunk roads in one year and again in
+/// the next, by a book searching each way and a book searching plainly. The
+/// second year is laid from the memo by the quicker book alone.
+#[test]
+fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
+    let r = sim::run_with(&params(5, 1755), test_content(), false, true).expect("money is conserved");
+    let links: Vec<usize> = r.state.wc.courses.keys().take(16).map(|&l| l as usize).collect();
+    assert!(links.len() >= 8, "ways worn: {}", links.len());
+    let priced = |plain: bool| {
+        let mut st = r.state.clone();
+        st.wc.plain = plain;
+        let mut years = Vec::new();
+        for year in [1756, 1757] {
+            let bills: Vec<Option<f64>> = links.iter().map(|&l| courses::price_trunk(&mut st, l, year)).collect();
+            // (read as text, since a bill not reckoned is NaN, which equals nothing)
+            years.push((format!("{bills:?}"), format!("{:?}", st.wc.priced.values().map(|p| (&p.course, &p.samples, &p.bill)).collect::<Vec<_>>())));
+        }
+        (years, st.wc.searched[courses::TRUNK as usize])
+    };
+    let ((quick, q), (plain, p)) = (priced(false), priced(true));
+    assert!(quick.iter().all(|(b, _)| b.contains("Some")), "no link was priced");
+    assert!(q.remembered > 0, "the quicker book laid nothing from its memo");
+    assert!(p.remembered == 0 && p.bracketed == 0);
+    assert!(quick == plain, "the quicker search found other courses or bills");
 }

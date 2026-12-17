@@ -104,7 +104,7 @@ impl TownsParams {
 }
 
 // Two numbers that were settings until stage 5 of the pass over the rules:
-// at half and at double each moved nothing (docs/probes/sens-people.md).
+// at half and at double each moved nothing (docs/probes/sens-people.md at the tag v0.6.0).
 
 /// A town gives up its newest cell after this many years in a row with fewer
 /// people than `empty` of the most it has had.

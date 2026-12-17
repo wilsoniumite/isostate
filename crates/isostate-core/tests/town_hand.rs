@@ -1,4 +1,4 @@
-//! The hand on a town's making (docs/designs/sandbox.md, "Built: the hand on
+//! The hand on a town's making (docs/designs/sandbox.md at v0.6.0, "Built: the hand on
 //! a town's making"; edits.rs, TOWN-FLOW-HAND): a method turned off in a town
 //! founds no works there until it is turned on again; a kind closed and
 //! forbidden waits for the year's turn and leaves no works of it standing; the

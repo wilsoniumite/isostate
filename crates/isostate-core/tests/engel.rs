@@ -20,7 +20,7 @@ fn curve(strength: f64) -> EngelParams {
 
 #[test]
 fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
-    let mut on = isostate_core::params::test_island();
+    let mut on = isostate_core::params::test_land();
     on.end_year = Some(1750);
     let mut s = sim::start(&on, test_content());
     // The market has already spent the 1740s feeding its people.

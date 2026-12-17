@@ -38,9 +38,7 @@
 //! - **The roads of 1750 are inherited with their bridges.** Where a made road
 //!   or a turnpike crosses water in the first recorded year, its bridge was
 //!   built by earlier centuries and stands; a track fords.
-//! - **Standing water** (`standing`, on in the game's rules since 10 December
-//!   2026, off by default).
-//!   A lake or the tide between two cells' meeting places is a crossing of
+//! - **Standing water.** A lake or the tide between two cells' meeting places is a crossing of
 //!   the same table: the way goes round it where that is no dearer
 //!   (`still_water`, over squares of 125 m), else a ferry crosses it at
 //!   `ferry`, never a ford, and a parish bridges it by the same test as a
@@ -112,7 +110,7 @@ pub struct CrossingParams {
 impl crate::params::Rule for CrossingParams {}
 
 impl Default for CrossingParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> CrossingParams {
         CrossingParams { enabled: false, ford: 0.03, ford_base: 0.0, ford_width: 25.0, ferry: 1.5, bridge_stone: 8.0, wages: 2.0, months: 12.0, rate: 0.02, hurdle: 0.05 }
     }
@@ -181,8 +179,7 @@ pub struct Link {
     /// Metres of water crossed in all (textbook widths, and standing water's
     /// own length).
     pub span: f32,
-    /// Of `span`, the metres of standing water (none while
-    /// `CrossingParams::standing` is off).
+    /// Of `span`, the metres of standing water.
     pub still: f32,
     /// A river on it is too wide to ford, or standing water lies on it, and
     /// it is crossed by a ferry.

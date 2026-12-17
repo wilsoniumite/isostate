@@ -28,8 +28,8 @@
 //! - the climate, each cell's twelve months, is carried in `Landform::climate`
 //!   (`Months`), made again from the planet each time and never recorded.
 //!
-//! Off, nothing here runs: that is the tests' frozen island
-//! (`params::test_island`), which no game is played on.
+//! The tests' land is such a region frozen in a file (`params::test_land`,
+//! `GlobeParams::frozen`), built here as any planet's; no game is played on it.
 //!
 //! A planet takes about a minute on all threads, so each made `Area` is kept on
 //! disk by the island's number, the globe's settings, the file's format and
@@ -94,8 +94,6 @@ pub fn made_anew(version: &str) -> bool {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GlobeParams {
-    /// The land a piece of a globe.
-    pub enabled: bool,
     /// The players' knobs turned (`isostate_globe::KNOBS`, by key: `rain`,
     /// `land`, `radius`, ...), each its value; a knob not named is at its
     /// default. Each value is clamped into the knob's range when the planet
@@ -114,7 +112,7 @@ pub struct GlobeParams {
     pub lat: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lon: Option<f64>,
-    /// The planet's lowland, "arcshore" (docs/designs/globe.md, "The arms
+    /// The planet's lowland, "arcshore" (docs/designs/globe.md at the tag v0.6.0, "The arms
     /// measured together" and "The lowland made the game's"): the six
     /// settings of `ARCSHORE` laid on the planet's after its knobs. On in the
     /// game since 14 December 2026 (`game()`); off in `Default`, as every
@@ -126,7 +124,7 @@ pub struct GlobeParams {
     /// Written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
-    /// The high mountains by their cause (docs/designs/globe.md, "The high
+    /// The high mountains by their cause (docs/designs/globe.md at the tag v0.6.0, "The high
     /// mountains by their cause" and "The fold's second try"): a riding
     /// continent shortens over its trench (`isostate_globe::Settings::shorten`),
     /// on arcs whose magma is laid behind the whole trench (`arc_whole`), both
@@ -135,6 +133,12 @@ pub struct GlobeParams {
     /// written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shorten: bool,
+    /// FOR THE TESTS: the region read from a frozen file of this name in the
+    /// core's `tests/data` (`params::test_land`), in place of the region of
+    /// the planet the seed and the settings make. Its size is the file's, and
+    /// no planet is made. Written only when given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frozen: Option<String>,
 }
 
 /// The latest of the land's models (`GlobeParams::model`).
@@ -162,7 +166,7 @@ impl GlobeParams {
     /// the globe was the land, or before the lowland was the game's, read
     /// back as what they were.)
     pub fn game() -> GlobeParams {
-        GlobeParams { enabled: true, arcshore: true, ..GlobeParams::default() }
+        GlobeParams { arcshore: true, ..GlobeParams::default() }
     }
 
     /// The region's middle where the player put it, degrees north and east.
@@ -170,8 +174,9 @@ impl GlobeParams {
         self.lat.zip(self.lon)
     }
 
-    /// Off, with no knob turned: the tests' frozen island.
-    pub fn off(&self) -> bool {
+    /// As `Default` has it: the planet before the lowland, no knob turned,
+    /// nowhere asked for (not written to a run's parameters).
+    pub fn plain(&self) -> bool {
         *self == GlobeParams::default()
     }
 
@@ -223,17 +228,16 @@ pub fn knob_names() -> String {
     KNOBS.iter().map(|k| k.key).collect::<Vec<_>>().join(", ")
 }
 
-/// What the switch asks of the rest of the parameters: the new land, and
-/// the map of 84 by 120 cells the planet's area is laid on.
+/// What the land asks of the rest of the parameters: the map the planet's
+/// region is laid on, 84 by 120 cells, or the frozen region's own size.
 pub fn check(P: &Params) -> Result<(), String> {
     let g = &P.land.globe;
-    if !g.enabled {
-        return Ok(());
-    }
-    if !P.land.enabled {
-        return Err("land.globe: a piece of a globe is made by the land's rule, and land.enabled is off; the game has one land, and both stay on".to_string());
-    }
-    if (P.W, P.H) != (GLOBE_W, GLOBE_H) {
+    if let Some(name) = &g.frozen {
+        let a = frozen(name).map_err(|e| format!("land.globe.frozen: {e}"))?;
+        if (P.W, P.H) != (a.w, a.h) {
+            return Err(format!("land.globe.frozen: the region {name} is {} by {} cells, and W and H are left at {} and {}", a.w, a.h, a.w, a.h));
+        }
+    } else if (P.W, P.H) != (GLOBE_W, GLOBE_H) {
         return Err(format!("land.globe: the globe's area is laid on a map of {GLOBE_W} by {GLOBE_H} cells, north up, and W and H are left at {GLOBE_W} and {GLOBE_H}"));
     }
     g.settings()?;
@@ -466,14 +470,14 @@ pub const CORN_BEST: f64 = 1.0;
 // ------------------------------------------------------------------ the gate's areas
 
 /// The landing gate's eight pieces of a globe (`sweep --seeds gate`; stage
-/// 5c2, docs/designs/globe.md): a planet's number, the globe's knobs it is
+/// 5c2, docs/designs/globe.md at the tag v0.6.0): a planet's number, the globe's knobs it is
 /// made with (none: the planet as it comes), and what it is there for. Chosen
 /// from planets 1 to 40 for what they cover between them, not for how their
 /// histories run: every area as it comes crosses tropical, dry and temperate
 /// ground (the area's search asks for all three), so each is named for what it
 /// has most of or alone. Chosen again on 15 December 2026 on the lowland's
 /// planets (`arcshore`), where five of the eight chosen on 5 December no
-/// longer had what they were named for (docs/designs/globe.md, "The gate's
+/// longer had what they were named for (docs/designs/globe.md at the tag v0.6.0, "The gate's
 /// eight chosen again").
 pub const GATE_AREAS: [(u64, &str, &str); 8] = [
     (11, "", "temperate and wet, a long coast, a great river coming in"),
@@ -491,7 +495,7 @@ pub const GATE_AREAS: [(u64, &str, &str); 8] = [
 /// minute a planet at a silent prompt; nothing when every planet is kept or no
 /// land is a piece of a globe.
 pub fn wait_line(to_make: &[(u64, &Params)]) -> Option<String> {
-    let mut seeds: Vec<u64> = to_make.iter().filter(|(s, P)| P.land.enabled && P.land.globe.enabled && !cached(*s, &P.land.globe)).map(|(s, _)| *s).collect();
+    let mut seeds: Vec<u64> = to_make.iter().filter(|(s, P)| P.land.globe.frozen.is_none() && !cached(*s, &P.land.globe)).map(|(s, _)| *s).collect();
     seeds.sort_unstable();
     seeds.dedup();
     let list = seeds.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
@@ -508,8 +512,39 @@ pub fn wait_line(to_make: &[(u64, &Params)]) -> Option<String> {
 /// with `land.globe` on). Panics, in a sentence, where the planet has no area to
 /// play (a knob at a strange end) or the map is not the globe's 84 by 120.
 pub fn generate_land(seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
+    if let Some(name) = &P.globe.frozen {
+        let a = frozen(name).unwrap_or_else(|e| panic!("the frozen region {name}: {e}"));
+        return build(&a, seed, W, H, n_towns, P);
+    }
     let a = area(seed, &P.globe).unwrap_or_else(|e| panic!("the globe's land for island {seed}: {e}"));
     build(&a, seed, W, H, n_towns, P)
+}
+
+/// The tests' land: a piece of planet 7's region as it was on 17 December
+/// 2026, 2 km cells (`params::test_land`; `examples/test_land.rs` cut it).
+pub const TEST_LAND: &str = "test_land.bin";
+
+static FROZEN: Mutex<BTreeMap<String, std::sync::Arc<Area>>> = Mutex::new(BTreeMap::new());
+
+/// A frozen region (`GlobeParams::frozen`): the file of that name in the
+/// core's `tests/data`, a kept planet's bytes (`to_bytes`) deflated, read
+/// once in a program and held. A file in another `FORMAT` is refused: one
+/// who raises it writes the frozen regions again in the new format.
+pub fn frozen(name: &str) -> Result<std::sync::Arc<Area>, String> {
+    if let Some(a) = FROZEN.lock().ok().and_then(|f| f.get(name).cloned()) {
+        return Ok(a);
+    }
+    if name.is_empty() || name.contains(['/', '\\']) || name.starts_with('.') {
+        return Err(format!("{name:?} is not the name of a file of frozen regions"));
+    }
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("data").join(name);
+    let packed = std::fs::read(&path).map_err(|e| format!("tests/data/{name}: {e}"))?;
+    let bytes = miniz_oxide::inflate::decompress_to_vec(&packed).map_err(|e| format!("tests/data/{name} does not inflate: {e:?}"))?;
+    let a = std::sync::Arc::new(from_bytes(&bytes).ok_or_else(|| format!("tests/data/{name} is not a region in this version's format"))?);
+    if let Ok(mut f) = FROZEN.lock() {
+        f.insert(name.to_string(), a.clone());
+    }
+    Ok(a)
 }
 
 /// Where a piece of a globe lies on its planet: its middle, degrees north and
@@ -537,12 +572,12 @@ pub fn corn_land(world: &World) -> f64 {
     (0..world.land.len()).filter(|&c| world.land[c] && world.terrain[c] != MOUNTAINS && !wild.is_some_and(|lf| lf.is_wild(c))).map(|c| world.fertility[c]).sum()
 }
 
-/// The corn land of the island as it comes, cells: the mean of islands 1 to 8, 3,080 to 3,229
-/// (`corn_land` of each; `cargo run -p isostate-core --example globe_areas --
-/// 1-8 --island` prints them). A ruler for an area's ground, rich or poor,
+/// The corn land of the island maker's islands, cells: the mean of islands 1 to 8, 3,080 to
+/// 3,229 (`corn_land` of each, taken before the island maker went on 17 December 2026). A
+/// ruler for an area's ground, rich or poor,
 /// and no rule's: the settled start's people are the start's on any land
 /// (stage 5c2 tried them in proportion to the corn land and left it out:
-/// docs/designs/globe.md, "Stage 5c2").
+/// docs/designs/globe.md at the tag v0.6.0, "Stage 5c2").
 pub const ISLAND_CORN_LAND: f64 = 3138.0;
 
 /// How the planet's coal and iron (0 to 255, the grade within 300 m) become
@@ -580,24 +615,7 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
     for s in seeds.iter_mut() {
         *s = seed_of(&mut rng);
     }
-    let d = Design {
-        W,
-        H,
-        seeds,
-        wind: a.wind,
-        spine: [(0.0, 0.0); 3],
-        belt_w: 0.0,
-        gaps: Vec::new(),
-        tables: Vec::new(),
-        basins: Vec::new(),
-        lowland_lake: false,
-        upland_lakes: 0,
-        coal: Vec::new(),
-        ore: Vec::new(),
-        band_ang: 0.0,
-        band_len: 1.0,
-        shore: 0.0,
-    };
+    let d = Design { W, H, seeds, wind: a.wind };
     let mut z: Vec<f64> = a.ground_m.iter().map(|&v| v as f64).collect();
     // the planet's sea is its sea only where it reaches the map's edge: a pocket of it
     // closed in by land on the map is a lake at its own level (`pockets`)
@@ -607,15 +625,8 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
     // and the floor of a lake that was a pocket of the planet's sea a shelf from the lake's own shore
     let lake_deep = lake_shelf(&mut z, &m, g.w, g.h, g.k);
     let relief = Relief {
-        k: g.k,
-        w: g.w,
-        h: g.h,
-        z: z.clone(),
         sed: (0..n).map(|k| if m.sea[k] { 0.0 } else { a.laid_m[k].max(0.0) as f64 }).collect(),
-        worn: vec![0.0; n],
         rock: a.rock.iter().map(|&r| if r == 255 { ROCK_SOFT } else { r }).collect(),
-        khard: vec![1.0; n],
-        coal: vec![0.0; n],
     };
     let node_km2 = g.dx() * g.dx() / 1e6;
     // a node whose water goes no further on the map drains to itself (`landwater::draw_water`)
@@ -655,7 +666,7 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
     to_the_edge(&mut wt, &a.end, &a.inflow, W, H);
     to_the_sea(&mut wt, &lake_level);
     // the land read by each cell's year and its slope, not its height (docs/rules/land.md)
-    let mut world = crate::landcells::make_world_in(&d, P, &relief, &wt, &mut rng, n_towns, Some(&a.months));
+    let mut world = crate::landcells::make_world_in(&d, P, &relief, &wt, &mut rng, n_towns, &a.months);
 
     // coal and ore: the planet's coal and iron within a mine's reach
     let (mut coal, mut iron, mut dry) = (vec![0.0f64; N], vec![0.0f64; N], vec![0usize; N]);
@@ -1046,7 +1057,7 @@ pub fn drain_order(sea: &[bool], rcv: &[u32]) -> Vec<u32> {
 /// x^⅔, A in m^⅓ by the grain: 0.10 for sand of 0.2 mm, 0.063 for silt of
 /// 0.1 mm), down to the depth the waves stop moving the bed (the closure
 /// depth, some 10 m on an open coast), and beyond it the wedge's front falling
-/// one in twenty to the planet's floor. Within `SILT_M` of a river's mouth the
+/// one in a hundred to the planet's floor. Within `SILT_M` of a river's mouth the
 /// bed is the river's silt, finer and so gentler.
 pub const SHELF_SAND_A: f64 = 0.10;
 pub const SHELF_SILT_A: f64 = 0.063;

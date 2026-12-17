@@ -788,7 +788,7 @@ pub fn begin_again_hint(seed: u64, first_year: i32, has_edits: bool, same_land: 
     }
 }
 
-/// The card a session gone on with opens on (docs/designs/sandbox.md,
+/// The card a session gone on with opens on (docs/designs/sandbox.md at v0.6.0,
 /// section 5): in the hand's ink, saying which island and where it was left,
 /// with Go on and Begin again.
 #[allow(clippy::too_many_arguments)]

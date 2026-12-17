@@ -2,7 +2,7 @@
 //! cannot lose one. What is in a save is the core's business
 //! (`isostate_core::save`): the orders given, to be played again.
 //!
-//! A game is kept as its planet's session (docs/designs/sandbox.md, 6.8), in
+//! A game is kept as its planet's session (docs/designs/sandbox.md at v0.6.0, 6.8), in
 //! a folder `sandbox` in a folder of the player's own: one session to a
 //! planet, `sandbox/island-7.json`. Beside it are the last few it replaced
 //! (`.1.json` the newest) and, once a new game has been started on the same
@@ -505,7 +505,7 @@ pub fn switch_words(s: isostate_core::save::Switches) -> Vec<&'static str> {
         Some(false) => v.push("no technology from abroad"),
         None => {}
     }
-    // (the rules, not the start: docs/designs/experimental.md)
+    // (the rules, not the start: docs/designs/experimental.md at v0.6.0)
     if s.experimental {
         v.push("experimental rules");
     }
@@ -630,7 +630,7 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
                 started: s.started,
                 name: save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), s.seed),
                 anew: s.planet_anew().then(|| s.version.clone()),
-                planet: s.params().ok().filter(|p| s.refused().is_none() && p.land.enabled && p.land.globe.enabled).map(|p| (p.seed, p.land.globe)),
+                planet: s.params().ok().filter(|_| s.refused().is_none()).map(|p| (p.seed, p.land.globe)),
                 path,
             }),
             Err(e) => eprintln!("the start page passes over a saved game it cannot read: {e}"),

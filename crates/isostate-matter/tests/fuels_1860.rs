@@ -1,4 +1,4 @@
-//! Oil and gas by their dated ways (docs/designs/matter-fuels-1860.md), on Earth's menu with every switch off: every row
+//! Oil and gas by their dated ways (docs/designs/matter-fuels-1860.md at v0.6.0), on Earth's menu with every switch off: every row
 //! that burns a liquid fuel, crude or refined, needs the atomising burner (`oil_burner`); every gas well needs the gas
 //! main (`gas_main`) and no oil well does; an oil well's hours hold its care (`tend_oil_h_t` of data/reach.toml times its
 //! crude); and the hand pass leaves no well's hours at nought. Each test plays with every switch off but the one it

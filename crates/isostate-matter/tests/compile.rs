@@ -1,4 +1,4 @@
-//! The compile (src/compile.rs, docs/worlds/matter.md): the same bytes twice, every row the hand file names
+//! The compile (src/compile.rs, docs/worlds/matter.md at v0.6.0): the same bytes twice, every row the hand file names
 //! in matter's menu, every method at work in one kind of the world's tasks file, mass kept at the card.
 
 use std::path::PathBuf;
@@ -1026,7 +1026,7 @@ fn every_method_at_work_is_in_one_kind() {
 
 /// Mass at the card: a compiled method's unit weighs no more than its inputs by over 2 per cent, unless its row
 /// takes air or water; the cards that break it are the ones named here, each a finding of the compile's
-/// (docs/worlds/matter.md, "Mass"), so that a new one is seen.
+/// (docs/worlds/matter.md at v0.6.0, "Mass"), so that a new one is seen.
 #[test]
 fn mass_is_kept_at_the_card_but_where_listed() {
     let w = world(&Arm::default());

@@ -542,7 +542,7 @@ pub fn add(app: &mut App, meter: bool, measure: bool) {
             }
             // (taken up where the ground's field is laid for its shader: conditions.rs `image`)
             "noflowers" => eprintln!("ISOSTATE_FRAMES_TRY: the real places' flowers of the ground are left out of the ground's shader"),
-            // (the probe's other tries are built now, or gone: see docs/probes/dx-smooth.md)
+            // (the probe's other tries are built now, or gone: see docs/probes/dx-smooth.md at v0.6.0)
             "nobounds" | "renderonly" => eprintln!("ISOSTATE_FRAMES_TRY: {t} is how the game is now, and is no longer a try"),
             "slices" => eprintln!("ISOSTATE_FRAMES_TRY: the squares are not in this build; the year's meshes go one a frame under a budget (handover.rs), and the prototype that cut them is in frames.rs as of 9dae4ab"),
             _ => eprintln!("ISOSTATE_FRAMES_TRY: {t} is not a try"),

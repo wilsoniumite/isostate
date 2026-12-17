@@ -1,4 +1,4 @@
-//! The planet's maths is the same on every system (src/m.rs; docs/designs/globe.md,
+//! The planet's maths is the same on every system (src/m.rs; docs/designs/globe.md at the tag v0.6.0,
 //! "The same planet everywhere"): no sine, exponential, logarithm or power in this
 //! crate's source or its examples is Rust's own, which calls the system's maths
 //! library and rounds the last digit its own way. Each goes through `m`, the

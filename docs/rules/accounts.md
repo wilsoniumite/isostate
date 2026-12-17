@@ -12,7 +12,7 @@ Code: `accounts.rs`. Every hook returns at once unless `Books::on`.
 4. `close_year` (`sim::end_year`) works out means, the balances and the island's `IslandYear`, then puts the year away in `Books::hist` in single precision and wipes the year's tables.
 5. Reading: `town_books`, `works_books`, `island_year` (re-exported at the crate root), `month_ends` and `month_end`, `year_series` (the eight `acct_*` series). `tables` and `header` write them into `run.bin`; `lite` leaves the works out.
 
-What is kept, a row per year: goods by town (`GOODS_FIELDS`, 22 columns), land by town and sector (`LAND_FIELDS`, 7), methods by town (`METHOD_FIELDS`, 14), the town's own figures (`TOWN_FIELDS`, 33), spending by need, trade `(from, to, good)`, what each method used of each good, and every works (`WORKS_FIELDS`, 21). For the last complete year only: each month's price, make, sales and stock, wages and families' cash, and each works' inputs by good.
+What is kept, a row per year: goods by town (`GOODS_FIELDS`, 22 columns), land by town and sector (`LAND_FIELDS`, 7), methods by town (`METHOD_FIELDS`, 14), the town's own figures (`TOWN_FIELDS`, 33), spending by need, trade `(from, to, good)`, and what each method used of each good. For the last complete year only: every works (`WORKS_FIELDS`, 21) and its inputs by good, each month's price, make, sales and stock, wages and families' cash.
 
 For every town and good:
 
