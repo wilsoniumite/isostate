@@ -43,7 +43,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - A price climbs to 40 times its usual level on next to nothing (`econ.rs`, the 1e-9 guard). Goes with market, piece 3.
 - Quitting while a planet is made leaves its lock, and the next start waits up to ten minutes (`globeland/planet.rs`).
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
-- Two choices on the Rules panel change nothing: Effect of wages on hiring, and Time to retrain (`pay.rs`).
 - What's new sits over the news cards at the top right.
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
 - `tools/release.py` tells players of the old saves' folder.
@@ -72,7 +71,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 
 **In the box**
 - The licences of every crate the download carries.
-- The readme's pictures are of older versions.
 - A graphics card that drops out should not cost the session.
 - The Mac and Linux builds, played once at a real desk.
 
