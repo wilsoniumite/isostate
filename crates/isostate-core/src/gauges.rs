@@ -185,8 +185,8 @@ pub struct GaugeYear {
     pub fork_all: f64,
     /// ground (docs/rules/ground.md): the wage over the rent of a unit of town
     /// room (house rent over the room the towns have), first year = 1. Given
-    /// only after `ground.from`: before it rent is a fixed share of the wage a
-    /// head, and the run to 1900's file is left as it was.
+    /// only while the room rule acts (`ground::acts_in`): before it rent is a
+    /// fixed share of the wage a head, and the fork would say nothing of room.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fork_room: Option<f64>,
     // ---- hands
@@ -724,7 +724,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         fork_made: wage_index / ga.level[0],
         fork_raw: wage_index / ga.level[1],
         fork_all: wage_index / ga.level[2],
-        fork_room: (year > P.ground.from).then_some(fork_room),
+        fork_room: crate::ground::acts_in(st, P, year).then_some(fork_room),
         hand_hours: ratio(worked, by_hand),
         new_work: ratio(hands_new, all_hands),
         lost_services: services.map_or(f64::NAN, |g| goods_out[g].lost),
