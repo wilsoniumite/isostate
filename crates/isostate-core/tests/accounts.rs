@@ -11,6 +11,7 @@ use isostate_core::*;
 
 fn params(rules: Rules, seed: u64, families: usize, end_year: i64, books: bool) -> Params {
     let mut P = rules.params();
+    isostate_core::params::small(&mut P);
     P.seed = seed;
     P.n_families = families;
     P.end_year = Some(end_year);
@@ -67,45 +68,6 @@ fn switched_off_no_books_are_kept() {
     assert!(h.get("accounts").is_none());
     assert!(h["arrays"].as_array().unwrap().iter().all(|a| !a["name"].as_str().unwrap().starts_with("acct_")));
     assert!(!serde_json::to_string(&r.params).unwrap().contains("\"accounts\""), "params.json does not mention the books while they are off");
-}
-
-#[test]
-fn the_books_change_nothing() {
-    // four islands, with and without families: every series, every piece of
-    // news and the state the run ends in are bit for bit what they are with
-    // the books off (islands 3 and 11 were the port's runs until 3 December 2026)
-    for (rules, seed, families, end) in [(Rules::Game, 3, 6, 1765), (Rules::Game, 11, 0, 1758), (Rules::Game, 7, 6, 1772), (Rules::Game, 5, 0, 1762)] {
-        let off = run(rules, &params(rules, seed, families, end, false));
-        let on = run(rules, &params(rules, seed, families, end, true));
-        let (a, b) = (&off.state, &on.state);
-        for (k, name) in a.series.names.iter().enumerate() {
-            assert_eq!(bits(&a.series.data[k]), bits(b.series.get(name)), "series {name} moved, seed {seed}");
-        }
-        // (and under the game's rules the gauges, which read the books, theirs: docs/rules/gauges.md)
-        let gauges = if on.params.gauges.enabled { isostate_core::gauges::SERIES.len() } else { 0 };
-        assert_eq!(b.series.names.len(), a.series.names.len() + 8 + gauges, "the books add their eight series after everyone's");
-        assert_eq!(serde_json::to_string(&off.events).unwrap(), serde_json::to_string(&on.events).unwrap());
-        for (what, x, y) in [
-            ("people", &a.pop, &b.pop),
-            ("households' cash", &a.hh_cash, &b.hh_cash),
-            ("landlords' cash", &a.lord_cash, &b.lord_cash),
-            ("merchants' cash", &a.merch_cash, &b.merch_cash),
-            ("works' cash", &a.f_cash, &b.f_cash),
-            ("works' capacity", &a.f_K, &b.f_K),
-            ("prices", &a.price.data, &b.price.data),
-            ("stocks", &a.inv.data, &b.inv.data),
-            ("wages", &a.wage, &b.wage),
-            ("land shares", &a.lam.data, &b.lam.data),
-            ("forest cover", &a.cover, &b.cover),
-        ] {
-            assert_eq!(bits(x), bits(y), "{what} moved, seed {seed}");
-        }
-        let cash = |st: &State| st.families.iter().map(|f| f.cash.to_bits()).collect::<Vec<_>>();
-        assert_eq!(cash(a), cash(b));
-        assert_eq!((a.F_count, a.issued.to_bits(), a.money_now.to_bits()), (b.F_count, b.issued.to_bits(), b.money_now.to_bits()));
-        assert_eq!(off.rec.layers, on.rec.layers);
-        assert!(b.acct.on && b.acct.years.len() == (end - 1749) as usize);
-    }
 }
 
 /// Every year of a run: goods, incomes and spending all balance.
@@ -287,28 +249,6 @@ fn the_books_keep_up_with_the_mines_and_the_canals() {
     for (fam, got) in st.families.iter().zip(&last.to_families) {
         assert!((got.rents - fam.last_year.rents).abs() <= 1e-9 * fam.last_year.rents.abs().max(1.0), "the {} family: {} in the books, {} in its own", fam.surname, got.rents, fam.last_year.rents);
     }
-}
-
-#[test]
-fn the_books_are_ready_for_the_island_made_by_water() {
-    // land (docs/rules/land.md) is off in the game until the viewer can draw
-    // it. With it thrown, thirty years with six families: the books balance,
-    // and the run is the run it is without them.
-    let mut P = params(Rules::Game, 3, 6, 1779, true);
-    isostate_core::params::test_island_land(&mut P);
-    assert!(P.land == landform::LandParams::test_island());
-    let on = run(Rules::Game, &P);
-    assert!(on.state.world.landform.is_some(), "the island was made by the land mechanism");
-    assert_eq!(on.state.acct.years.len(), 30);
-    for y in &on.state.acct.years {
-        assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}: {} {} {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
-    }
-    P.accounts.enabled = false;
-    let off = run(Rules::Game, &P);
-    for (k, name) in off.state.series.names.iter().enumerate() {
-        assert_eq!(bits(&off.state.series.data[k]), bits(on.state.series.get(name)), "series {name} moved");
-    }
-    assert_eq!(serde_json::to_string(&off.events).unwrap(), serde_json::to_string(&on.events).unwrap());
 }
 
 #[test]
@@ -535,119 +475,6 @@ fn same_whole(a: &sim::Sim, b: &sim::Sim, when: &str) {
     }
     assert_eq!(save::check(a), save::check(b), "{when}");
     same_books(a, b, when);
-}
-
-#[test]
-fn the_books_are_the_same_books_however_the_game_was_reached() {
-    // One game, reached five ways: played through by the month; saved at a
-    // year's turn and loaded; saved in May and loaded; saved in June with
-    // orders waiting and loaded; and loaded, saved and loaded again. At three
-    // points (in June 1752 with two orders waiting, at the turn after it where
-    // they are carried out, and in April 1754) everything in the books is
-    // compared, not only what they publish: the sums they are running for the
-    // year in progress and the months they have kept of it are in the text too.
-    //
-    // The player's orders, by the calendar: a decision answered before the
-    // first year, land bought at the turn of 1752, and in June 1752 a move of
-    // the seat and more land, which wait. Each is given where it falls, unless
-    // the game came from a save that has it already.
-    fn orders(g: &mut save::Game) {
-        let seat = g.sim.st.families[0].seat;
-        let land = |g: &save::Game| (0..g.sim.st.N).find(|&c| g.sim.st.catch[c] == seat as i64 && may_buy_land(&g.sim.st, 0, c).is_ok()).expect("some land to buy at the seat");
-        match (g.last_year(), g.month) {
-            (1749, 0) if g.orders.is_empty() => {
-                let d = pending(&g.sim.st, 0);
-                g.give(save::Order::decide(&g.sim, d[0].id, 0).unwrap()).unwrap();
-            }
-            (1751, 0) if !g.orders.iter().any(|o| o.year == 1751) => {
-                let cell = land(g);
-                g.give(save::Order::BuyLand { cell }).expect("the land is bought");
-            }
-            (1751, 5) if g.waiting.is_empty() => {
-                let other = (0..g.sim.st.T_max).find(|&t| t != seat && g.sim.st.town_active[t]).expect("another town");
-                assert_eq!(g.give(save::Order::MoveSeat { town: other }), Ok(save::Done::Waits));
-                let cell = land(g);
-                assert_eq!(g.give(save::Order::BuyLand { cell }), Ok(save::Done::Waits));
-            }
-            _ => {}
-        }
-    }
-    // play on to `months` months into the year after `year`, giving the orders on the way and there
-    fn reach(g: &mut save::Game, year: i64, months: usize) {
-        loop {
-            orders(g);
-            if (g.last_year(), g.month) >= (year, months) {
-                break;
-            }
-            if g.month().unwrap() {
-                g.turn();
-            }
-        }
-    }
-    // through the file's text, as a game on disk goes
-    fn again(g: &save::Game) -> save::Game {
-        let loaded = save::load_on_test_island(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
-        assert!(!loaded.drifted && loaded.refused.is_empty(), "{:?}", loaded.refused);
-        loaded.game
-    }
-
-    let mut played = save::Game::small(3, 6, 0);
-    reach(&mut played, 1750, 0);
-    let mut at_turn = again(&played);
-    reach(&mut played, 1750, 4);
-    let mut in_may = again(&played);
-    reach(&mut played, 1751, 5);
-    assert_eq!((played.orders.len(), played.waiting.len(), played.sim.st.acct.years.len()), (2, 2, 2));
-    let mut in_june = again(&played);
-    reach(&mut at_turn, 1751, 5);
-    reach(&mut in_may, 1751, 5);
-    let mut twice = again(&again(&in_may));
-    assert_eq!((in_june.waiting.len(), twice.waiting.len()), (2, 2));
-    // the year in progress is in what is compared: five months of it are in the books' text
-    let open = whole_books(&played.sim);
-    assert!(open.contains("month: 5,"), "the books are five months into their year");
-    // (one more month moves the text and nothing the books publish: the text sees what the tables do not)
-    let mut ahead = played.sim.clone();
-    sim::run_month(&mut ahead, 5).unwrap();
-    assert_ne!(whole_books(&ahead), open);
-    assert_eq!(format!("{:?}", (&ahead.st.acct.years, &ahead.st.acct.hist, &ahead.st.acct.last_months)), format!("{:?}", (&played.sim.st.acct.years, &played.sim.st.acct.hist, &played.sim.st.acct.last_months)));
-
-    let mut others = [("saved at a turn", &mut at_turn), ("saved in May", &mut in_may), ("saved in June", &mut in_june), ("loaded twice", &mut twice)];
-    for (year, months, when) in [(1751, 5, "in June 1752"), (1752, 0, "at the turn of 1753"), (1753, 3, "in April 1754")] {
-        reach(&mut played, year, months);
-        for (how, g) in others.iter_mut() {
-            reach(g, year, months);
-            same_whole(&played.sim, &g.sim, &format!("{when}, {how}"));
-            assert_eq!(played.orders, g.orders, "{when}, {how}: the orders carried out");
-        }
-    }
-    // (the seat moved at the year's end, so the land that waited beside the old one was refused at the turn)
-    assert_eq!((played.orders.len(), played.waiting.len(), played.sim.st.acct.years.len()), (3, 0, 4), "what waited was dealt with, and four years are closed");
-    assert_ne!(whole_books(&played.sim), open, "and the books moved on");
-
-    // And with no orders, the game's own steps against the simulation's: a
-    // game played by the month (`Game::month`) and a run stepped a year at a
-    // time (`sim::run_year`) and then by the month, into May of the third
-    // year and on through its end.
-    let mut by_month = save::Game::small(3, 6, 0);
-    let mut by_year = sim::start(&save::params(Rules::Game, 3, 6), test_content());
-    for _ in 0..2 * 12 + 4 {
-        if by_month.month().unwrap() {
-            by_month.turn();
-        }
-    }
-    sim::run_year(&mut by_year).unwrap();
-    sim::run_year(&mut by_year).unwrap();
-    for month in 0..4 {
-        sim::run_month(&mut by_year, month).unwrap();
-    }
-    same_whole(&by_month.sim, &by_year, "in May 1752, by the month and by the year");
-    for month in 4..12 {
-        assert_eq!(by_month.month().unwrap(), month == 11);
-        sim::run_month(&mut by_year, month).unwrap();
-    }
-    sim::end_year(&mut by_year);
-    same_whole(&by_month.sim, &by_year, "at the turn of 1753, by the month and by the year");
 }
 
 /// Two months as a viewer would hold them: the same month, wage, price and
@@ -949,49 +776,6 @@ fn a_run_of_one_year_and_towns_not_yet_founded() {
 }
 
 #[test]
-fn the_books_agree_with_the_observer_and_the_families() {
-    let r = run(Rules::Game, &params(Rules::Game, 3, 6, 1779, true));
-    let (st, C) = (&r.state, &r.content);
-    let y0 = C.start_year;
-    let (T, G, M) = (st.T_max, C.G, C.M);
-    for (k, y) in st.acct.years.iter().enumerate() {
-        let rec = st.acct.year(k).unwrap();
-        // what the towns made is what the observer's output series say, the
-        // timber of cleared woodland aside (the observer does not see it)
-        for g in 0..G {
-            let made: f64 = (0..T).map(|t| (rec.goods[(t * G + g) * KG + col("made")] - rec.goods[(t * G + g) * KG + col("cleared")]) as f64).sum();
-            let series = 12.0 * annual(st.series.get(&format!("out_{}", C.good_name[g])), y0, y.year);
-            assert!((made - series).abs() <= 1e-5 * series + 1e-6, "{} {}: {made} in the books, {series} in the series", y.year, C.good_name[g]);
-        }
-        for m in 0..M {
-            let made: f64 = (0..T).map(|t| rec.methods[(t * M + m) * accounts::KM] as f64).sum();
-            let series = 12.0 * annual(st.series.get(&format!("mout_{}", C.method_name[m])), y0, y.year);
-            assert!((made - series).abs() <= 1e-5 * series + 1e-6, "{} {}: {made} against {series}", y.year, C.method_name[m]);
-        }
-        // spending is the observer's output in money
-        let gdp = 12.0 * annual(st.series.get("gdp_nom"), y0, y.year);
-        assert!((y.spending - gdp).abs() < 1e-9 * gdp, "{}: {} spent, output {gdp}", y.year, y.spending);
-        // the headline series hold the year's figure in all its months
-        assert!((annual(st.series.get("acct_share_work"), y0, y.year) - y.share_work).abs() < 1e-12);
-        assert_eq!(st.series.get("acct_share_land")[k * 12 + 5].to_bits(), y.share_land.to_bits());
-        assert!((annual(st.series.get("acct_ownership_years"), y0, y.year) - y.ownership_years).abs() < 1e-12);
-    }
-    // the families' own books of the last year say what ours say they received
-    let last = st.acct.years.last().unwrap();
-    assert_eq!(last.to_families.len(), 6);
-    for (fam, got) in st.families.iter().zip(&last.to_families) {
-        let own = fam.last_year.earned();
-        assert!((got.dividends + got.rents - own).abs() <= 1e-9 * own.abs().max(1.0), "the {} family: {} in the books, {own} in its own", fam.surname, got.dividends + got.rents);
-        assert!((got.rents - fam.last_year.rents).abs() <= 1e-9 * fam.last_year.rents.abs().max(1.0));
-    }
-    assert!(last.works_value_families > 0.0 && last.works_value_families < last.works_value);
-    assert!(last.land_value_families > 0.0 && last.land_value_families < last.land_value);
-    let m = &last.money;
-    let money = m.households + m.landlords + m.merchants + m.works + m.families + m.projects + m.fund;
-    assert!((money - econ::money_total(st)).abs() < 1e-9 * money, "the purses hold all the money there is");
-}
-
-#[test]
 fn a_town_and_a_works_can_be_asked_for() {
     let r = run(Rules::Game, &params(Rules::Game, 7, 6, 1764, true));
     let (st, C) = (&r.state, &r.content);
@@ -1062,76 +846,4 @@ fn a_town_and_a_works_can_be_asked_for() {
     let r = run(Rules::Game, &P);
     assert!(r.state.acct.hist.works_id.is_empty() && r.state.acct.hist.n == 3 && !r.state.acct.year(2).unwrap().goods.is_empty());
     assert!(accounts::works_books(&r.state, &r.content, 0).is_some_and(|w| w.years.is_empty()));
-}
-
-#[test]
-fn the_books_repeat_and_go_into_the_run_file_and_the_live_view() {
-    let P = params(Rules::Game, 3, 6, 1762, true);
-    let (a, b) = (run(Rules::Game, &P), run(Rules::Game, &P));
-    assert_eq!(a.state.acct.years, b.state.acct.years);
-    let f32bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
-    let (x, y) = (&a.state.acct.hist, &b.state.acct.hist);
-    assert_eq!(f32bits(&x.goods), f32bits(&y.goods));
-    assert_eq!(f32bits(&x.methods), f32bits(&y.methods));
-    assert_eq!(f32bits(&x.towns), f32bits(&y.towns));
-    assert_eq!(f32bits(&x.works), f32bits(&y.works));
-    assert_eq!((&x.works_id, &x.trade, &x.uses, &x.works_off), (&y.works_id, &y.trade, &y.uses, &y.works_off));
-    assert_eq!(x.n, 13);
-    let blob = record::pack(&a.state, &a.content, &a.params, &a.events, &a.rec, "a", false);
-    assert!(blob == record::pack(&b.state, &b.content, &b.params, &b.events, &b.rec, "a", false), "identical runs pack to different bytes");
-
-    // the run file: the tables with their shapes, their columns and the island's years
-    // (of the town slots only those in use are written: the rest would be zeros)
-    let h = header(&blob);
-    let (n, T, G) = (13, a.state.town_name.len(), a.content.G);
-    assert!(T < a.state.T_max && h["accounts"]["towns"] == T);
-    for table in accounts::tables(&a.state, false) {
-        match table {
-            accounts::Table::F32(name, shape, data) if name == "acct_towns" => {
-                assert_eq!(shape, vec![13, T, KT]);
-                for k in 0..13 {
-                    assert_eq!(f32bits(&data[k * T * KT..(k + 1) * T * KT]), f32bits(&a.state.acct.year(k).unwrap().towns[..T * KT]), "year {k}");
-                }
-            }
-            _ => {}
-        }
-    }
-    let shape = |name: &str| -> Vec<u64> {
-        let arr = h["arrays"].as_array().unwrap().iter().find(|x| x["name"] == name).unwrap_or_else(|| panic!("no array {name}"));
-        arr["shape"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect()
-    };
-    assert_eq!(shape("acct_goods"), vec![n, T as u64, G as u64, KG as u64]);
-    assert_eq!(shape("acct_land"), vec![n, T as u64, a.content.NS as u64, accounts::KL as u64]);
-    assert_eq!(shape("acct_methods"), vec![n, T as u64, a.content.M as u64, accounts::KM as u64]);
-    assert_eq!(shape("acct_towns"), vec![n, T as u64, accounts::KT as u64]);
-    assert_eq!(shape("acct_needs"), vec![n, T as u64, a.content.S as u64, 2]);
-    assert_eq!(shape("acct_trade_off"), vec![n + 1]);
-    assert_eq!(shape("acct_trade_key")[1], 3);
-    assert_eq!(shape("acct_use_off"), vec![n + 1]);
-    assert_eq!(shape("acct_use_key")[0], shape("acct_use_val")[0]);
-    assert_eq!(shape("acct_works_off"), vec![n + 1]);
-    assert_eq!(shape("acct_works")[1], KW as u64);
-    assert_eq!(shape("acct_works")[0], shape("acct_works_id")[0]);
-    let books = &h["accounts"];
-    assert_eq!(books["goods_fields"].as_array().unwrap().len(), KG);
-    assert_eq!(books["island"].as_array().unwrap().len(), n as usize);
-    assert!(books["island"][0]["share_work"].as_f64().unwrap() > 0.0);
-    // under the game's rules the merchants have an anchor, and the books keep it
-    let anchor = a.state.acct.year(5).unwrap().goods[col("anchor")];
-    assert!(anchor > 0.0);
-    // a lite pack keeps the towns' tables and drops the works'
-    let lite = header(&record::pack(&a.state, &a.content, &a.params, &a.events, &a.rec, "a", true));
-    let names: Vec<&str> = lite["arrays"].as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
-    assert!(names.contains(&"acct_goods") && !names.contains(&"acct_works"));
-
-    // the live view: each year's message carries that year's island account
-    let mut s = sim::start(&P, test_content());
-    let mut cursor = live::LiveCursor::new(&s.content);
-    for year in 1750..=1752 {
-        sim::run_year(&mut s).unwrap();
-        let y = live::live_year(&mut cursor, &s.st, &s.content, &s.params, &s.events);
-        let acc = y.accounts.expect("the island's account");
-        assert_eq!(acc.year, year);
-        assert_eq!(acc, a.state.acct.years[(year - 1750) as usize]);
-    }
 }

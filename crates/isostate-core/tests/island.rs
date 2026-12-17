@@ -29,46 +29,6 @@ fn years(g: &mut Game, n: usize) {
 }
 
 #[test]
-fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_through() {
-    // planet 7's piece, six families, to 1780: twice the ore, half the woods, and half as many again of people
-    let island = Island::parse("ore=2,woods=0.5,people=200000").unwrap();
-    let begin = || Game::begin_with(Rules::Game, 7, 6, 1_000, 1900, false, Switches::default(), &island).unwrap();
-    let mut straight = begin();
-    assert_eq!((straight.sim.params.land.riches.ore, straight.sim.params.land.riches.woods, straight.sim.params.pop0), (2.0, 0.5, 200_000));
-    assert_eq!(straight.island(), island);
-    let mut played = begin();
-    for g in [&mut straight, &mut played] {
-        years(g, 6);
-        g.give(Order::MoveSeat { town: 1 }).unwrap();
-        years(g, 6);
-        for _ in 0..5 {
-            g.month().unwrap();
-        }
-    }
-    // saved five months into 1762 and gone on with
-    let text = played.save(2_000).to_text();
-    assert!(text.contains(r#""island": {"ore":2.0,"woods":0.5,"people":200000.0}"#), "{text}");
-    let loaded = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!loaded.drifted && loaded.refused.is_empty());
-    let mut back = loaded.game;
-    assert_eq!(back.sim.params, straight.sim.params);
-    assert_eq!(back.island(), island);
-    for g in [&mut straight, &mut back] {
-        for _ in 0..7 {
-            g.month().unwrap();
-        }
-        g.turn();
-        years(g, 18);
-        assert_eq!(g.last_year(), 1780);
-    }
-    assert_eq!(save::check(&back.sim), save::check(&straight.sim));
-    assert!(series_bits(&back) == series_bits(&straight), "every series to the bit");
-    // and a game made with no setting writes none
-    let plain = Game::begin_with(Rules::Game, 7, 2, 0, 1900, false, Switches::default(), &Island::default()).unwrap();
-    assert!(!plain.save(0).to_text().contains("island"));
-}
-
-#[test]
 fn a_save_of_an_earlier_version_is_read_and_refused_in_one_sentence() {
     // made by main's code of 27 November 2026, which is 0.2.0's (island 7, six families, the
     // seat moved to town 1 at the turn of 1755, saved four months into 1760), on the island

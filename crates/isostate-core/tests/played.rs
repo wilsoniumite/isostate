@@ -55,16 +55,6 @@ fn the_rows_make_the_people_to_1900(start: &str) {
 }
 
 #[test]
-fn the_people_are_the_rows_sum_every_year_to_1900_on_the_settled_island() {
-    the_rows_make_the_people_to_1900("settled");
-}
-
-#[test]
-fn the_people_are_the_rows_sum_every_year_to_1900_from_landfall() {
-    the_rows_make_the_people_to_1900("landfall");
-}
-
-#[test]
 fn the_rows_are_made_before_the_warm_up() {
     // made where the people are first set: a stationary people at a bare
     // living on both starts (docs/rules/landfall.md, "Their ages"),

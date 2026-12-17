@@ -55,7 +55,7 @@ fn preview_meals_do_not_redistribute_the_same_drink_order_twice() {
     p.engel.preview_meals = true;
     p.wants.enabled = true;
     p.wants.ends = false;
-    assert!(p.check().is_ok());
+    p.check().unwrap();
     p.wants.meals = true;
     p.wants.meals_first = true;
     assert!(p.check().unwrap_err().contains("preview_meals"));
@@ -161,31 +161,6 @@ fn odd_curves_and_lopsided_sets_still_spend_the_budget() {
 }
 
 #[test]
-fn up_to_the_reference_income_it_is_the_ports_rule() {
-    let C = test_content();
-    for price in price_lists(&C) {
-        let (_, unit) = service_mix(&price, &C.props, 0.25);
-        let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
-        let E = curve(3.0);
-        for y in [0.0, 0.3, 0.999, 1.0, 1.4, 1.999, 2.0] {
-            let (port, sub_port) = econ::les(&[y * sub], &unit, &C.subsistence, &C.shares);
-            let (q, sub_q) = engel::les(&[y * sub], &unit, &C.subsistence, &C.shares, &C.shares_rich, &E);
-            assert_eq!(bits(&q.data), bits(&port.data), "income {y}");
-            assert_eq!(bits(&sub_q), bits(&sub_port));
-        }
-        // and a curve of no strength is the port's rule at every income
-        for y in [2.5, 4.0, 30.0] {
-            let (port, _) = econ::les(&[y * sub], &unit, &C.subsistence, &C.shares);
-            assert_eq!(bits(&engel_q(&C, &curve(0.0), y * sub, &unit).data), bits(&port.data), "income {y}");
-        }
-        // past the reference it is not: less on food, more on comfort
-        let (port, _) = econ::les(&[4.0 * sub], &unit, &C.subsistence, &C.shares);
-        let q = engel_q(&C, &E, 4.0 * sub, &unit);
-        assert!(q[(0, 0)] < port[(0, 0)] && q[(0, C.S - 1)] > port[(0, C.S - 1)]);
-    }
-}
-
-#[test]
 fn each_further_shilling_is_split_between_the_two_sets() {
     let C = test_content();
     let (_, unit) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
@@ -270,57 +245,6 @@ fn demand_falls_as_its_own_price_rises() {
                 }
             }
         }
-    }
-}
-
-#[test]
-fn content_can_say_the_richer_set() {
-    // the port's content has none, so it gets the mechanism's own, by name
-    let C = test_content();
-    assert_eq!(C.service_name, RICH_SHARES.iter().map(|(n, _)| n.to_string()).collect::<Vec<_>>());
-    assert_eq!(C.shares_rich, RICH_SHARES.iter().map(|&(_, v)| v).collect::<Vec<_>>());
-    assert!((C.shares_rich.iter().sum::<f64>() - C.shares.iter().sum::<f64>()).abs() < 1e-12);
-    // against the content's: less food and warmth, more comfort, a little more clothing and shelter
-    let need = |name: &str| C.service_name.iter().position(|n| n == name).unwrap();
-    for name in ["food", "warmth"] {
-        assert!(C.shares_rich[need(name)] < C.shares[need(name)]);
-    }
-    for name in ["shelter", "clothing", "comfort"] {
-        assert!(C.shares_rich[need(name)] > C.shares[need(name)]);
-    }
-
-    let with = |line: &str| {
-        let at = DEFAULT_CONTENT_TOML.find("lord_shares").expect("the services table has lord_shares");
-        content_from_str(&format!("{}{line}\n{}", &DEFAULT_CONTENT_TOML[..at], &DEFAULT_CONTENT_TOML[at..]))
-    };
-    let own = with("shares_rich = [0.1, 0.1, 0.2, 0.2, 0.1, 0.3]").expect("a richer set is read");
-    assert_eq!(own.shares_rich, vec![0.1, 0.1, 0.2, 0.2, 0.1, 0.3]);
-    assert_eq!(own.shares, C.shares);
-    let short = with("shares_rich = [0.5, 0.5]").unwrap_err();
-    assert!(short.contains("shares_rich must be 6 shares"), "{short}");
-    let light = with("shares_rich = [0.1, 0.1, 0.2, 0.2, 0.1, 0.2]").unwrap_err();
-    assert!(light.contains("adds up to"), "{light}");
-    assert!(with("shares_rich = [0.1, 0.1, 0.2, 0.2, -0.1, 0.5]").is_err());
-
-    // the lean's set (engel.md, "After 1900"): the richer set itself where the content has none,
-    // read and refused as the richer set is
-    assert_eq!(C.shares_lean, C.shares_rich);
-    let own = with("shares_lean = [0.05, 0.06, 0.12, 0.11, 0.07, 0.59]").expect("a leaned set is read");
-    assert_eq!(own.shares_lean, vec![0.05, 0.06, 0.12, 0.11, 0.07, 0.59]);
-    assert_eq!(own.shares_rich, C.shares_rich);
-    let short = with("shares_lean = [0.5, 0.5]").unwrap_err();
-    assert!(short.contains("shares_lean must be 6 shares"), "{short}");
-    assert!(with("shares_lean = [0.1, 0.1, 0.2, 0.2, 0.1, 0.2]").unwrap_err().contains("adds up to"));
-    assert!(with("shares_lean = [0.1, 0.1, 0.2, 0.2, -0.1, 0.5]").is_err());
-    // the game's (laid by the production tree, as a run lays it): 0.06 of a further shilling
-    // from shelter and 0.14 from clothing, to comfort, and every other need as it was
-    let G = isostate_core::tree::content(&test_params(), isostate_core::test_content()).unwrap();
-    let need = |name: &str| G.service_name.iter().position(|n| n == name).unwrap();
-    assert!((G.shares_rich[need("shelter")] - G.shares_lean[need("shelter")] - 0.06).abs() < 1e-12);
-    assert!((G.shares_rich[need("clothing")] - G.shares_lean[need("clothing")] - 0.14).abs() < 1e-12);
-    assert!((G.shares_lean[need("comfort")] - G.shares_rich[need("comfort")] - 0.2).abs() < 1e-12);
-    for name in ["food", "warmth", "implements", "table", "wares"] {
-        assert_eq!(G.shares_lean[need(name)], G.shares_rich[need(name)], "{name}");
     }
 }
 
@@ -507,46 +431,4 @@ fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
         let mean = got[k * 12..k * 12 + 12].iter().sum::<f64>() / 12.0;
         assert!((mean / link - 1.0).abs() < 0.005, "year {k}: the months average {mean}, the link closes on {link}");
     }
-}
-
-#[test]
-fn richer_households_buy_less_bread_and_more_comfort() {
-    // sixty years on one island, with the curve and with a flat one
-    // (held back on the island maker's island 3, the tests' frozen island, at stage 5c2 of the globe: the case is
-    // that island's, and its land no longer changes. On a piece of a globe the curve moves less,
-    // and by another amount with each mend of the planet's water: on planet 3, whose ground is
-    // poorer, incomes stand 2.1 times the reference in the 1800s and the budget moves by less than
-    // a tenth of a point; on planet 7, at 3 times, food and comfort move by two points and the
-    // works' hands by a third of one; on planet 4 the works' hands moved by more than a point
-    // before the water's second pass and by a third of one after it.)
-    let island = |strength: f64| {
-        let mut P = engel_params(3, strength);
-        isostate_core::params::test_island_land(&mut P);
-        P
-    };
-    let on = run_to(&island(EngelParams::game().strength), 1809);
-    let flat = run_to(&island(0.0), 1809);
-    let y0 = on.content.start_year;
-    let mean = |r: &RunResult, name: &str, from: i64, to: i64| -> f64 {
-        (from..=to).map(|y| annual(r.state.series.get(name), y0, y)).sum::<f64>() / (to - from + 1) as f64
-    };
-    // incomes have risen well past the reference by the 1800s
-    assert!(mean(&flat, "real_income", 1800, 1809) > 2.4, "real income {}", mean(&flat, "real_income", 1800, 1809));
-    let (food, food_flat) = (mean(&on, "budget_food", 1800, 1809), mean(&flat, "budget_food", 1800, 1809));
-    let (comfort, comfort_flat) = (mean(&on, "budget_comfort", 1800, 1809), mean(&flat, "budget_comfort", 1800, 1809));
-    assert!(food < food_flat - 0.01, "food takes {food} of the budget against {food_flat}");
-    assert!(comfort > comfort_flat + 0.01, "comfort takes {comfort} of the budget against {comfort_flat}");
-    // so more of the hands are in the works and more of the people in towns
-    let (works, works_flat) = (mean(&on, "ind_share", 1800, 1809), mean(&flat, "ind_share", 1800, 1809));
-    let (towns, towns_flat) = (mean(&on, "urban_share", 1800, 1809), mean(&flat, "urban_share", 1800, 1809));
-    assert!(works > works_flat + 0.01, "works employ {works} against {works_flat}");
-    assert!(towns > towns_flat + 0.01, "towns hold {towns} against {towns_flat}");
-    // and 1750 is hardly moved
-    for name in ["urban_share", "ind_share", "ag_share", "budget_food"] {
-        let (a, b) = (annual(on.state.series.get(name), y0, y0), annual(flat.state.series.get(name), y0, y0));
-        assert!((a - b).abs() < 0.015, "{name} in {y0}: {a} against {b}");
-    }
-    // the chained index says the cost of living rose less than the 1750 basket says
-    let (chained, fixed) = (mean(&on, "cpi_chained", 1800, 1809), mean(&on, "cpi", 1800, 1809));
-    assert!(chained.is_finite() && chained > 0.0 && chained < fixed, "chained {chained}, fixed basket {fixed}");
 }

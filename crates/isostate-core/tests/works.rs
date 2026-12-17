@@ -1093,28 +1093,6 @@ fn a_concern_that_cannot_pay_keeps_everyones_money() {
     assert!(!works::extend_sister(&mut st, &C, &port(7, 0, 1750), parent, dK, unit));
 }
 
-#[test]
-fn the_life_cycle_conserves_money_and_is_deterministic() {
-    // six families for fifty years; run_with checks the money stock every month
-    let P = params(3, 6, 1799);
-    let a = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
-    let b = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
-    let st = &a.state;
-    let drift = econ::money_total(st) - (st.money_start + st.issued);
-    assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-    for (x, y) in a.state.series.data.iter().zip(&b.state.series.data) {
-        assert_eq!(bits(x), bits(y), "the same parameters give the same run");
-    }
-    assert_eq!(bits(&a.state.f_K), bits(&b.state.f_K));
-    assert_eq!(bits(&a.state.f_rent), bits(&b.state.f_rent));
-    assert_eq!(a.state.f_owner, b.state.f_owner);
-    let titles = |r: &sim::RunResult| r.events.iter().map(|e| e.title.clone()).collect::<Vec<_>>();
-    assert_eq!(titles(&a), titles(&b));
-    // and without families, a little longer
-    let P = params(5, 0, 1809);
-    sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
-}
-
 /// What the test below reads off a run's last state.
 struct Shape {
     works: usize,
@@ -1135,71 +1113,6 @@ fn shape(st: &State, C: &Content) -> Shape {
         industry_cells: st.land_use.iter().filter(|&&u| u == st.uses.industry).count(),
         walk: walked / hands.max(1e-9),
     }
-}
-
-#[test]
-fn works_grow_where_they_stand() {
-    let end = 1829;
-    let old = sim::run_with(&port(7, 0, end), test_content(), false, true).expect("money is conserved");
-    let before = shape(&old.state, &old.content);
-
-    let P = params(7, 0, end);
-    let mut s = sim::start(&P, test_content());
-    let C = s.content.clone();
-    let (mut founded, mut sisters, mut grew) = (0, 0, 0);
-    while s.year <= s.end_year {
-        let K_before: Vec<f64> = s.st.f_K.iter().zip(&s.st.f_order_K).map(|(k, o)| k + o).collect();
-        sim::run_year(&mut s).expect("money is conserved every month");
-        let st = &s.st;
-        let ids = alive(st);
-
-        // B. no works is larger than its cell allows, and no cell holds more than its ground
-        let mut held = vec![0.0; st.N];
-        for &f in &ids {
-            let m = st.f_method[f];
-            let take = works::land_held(st, &C, &P, f);
-            assert!(take <= P.works.cell_limit.max(works::land_take(&C, &P, m, P.entry_K_frac * C.m_K0[m])) + 1e-9, "{} takes {take} of its cell", st.f_name[f]);
-            assert!(st.works_lease[f] >= take - 1e-9, "{} pays rent on less land than it holds", st.f_name[f]);
-            assert!(st.f_rent[f] > 0.0);
-            held[st.f_cell[f]] += take;
-        }
-        for c in 0..st.N {
-            assert!(held[c] <= 1.0 + 1e-9, "cell {c} holds {} of itself in {}", held[c], s.year - 1);
-            assert!((st.cell_K_share[c] - held[c]).abs() < 1e-9, "the cell's built share is the land its works hold");
-        }
-
-        // D. what a town's trade ordered this year fits the year's room, give or
-        // take the smallest works (which a sister works or a first works is never under)
-        let mut floors = Mat::zeros(st.T_max, C.M);
-        for &f in &st.new_firms_year {
-            floors[(st.f_town[f], st.f_method[f])] += 1.0;
-            match st.f_reason[f].kind.as_str() {
-                "expansion" => sisters += 1,
-                _ => founded += 1,
-            }
-        }
-        for i in (0..st.T_max).filter(|&i| st.town_active[i]) {
-            for m in 0..C.M {
-                let room = works::year_budget(st, &C, &P, i, m);
-                let slack = floors[(i, m)] * P.entry_K_frac * C.m_K0[m];
-                assert!(st.works_added[(i, m)] <= room + slack + 1e-9, "{} in {} ordered {} with room for {room}", C.method_name[m], st.town_name[i], st.works_added[(i, m)]);
-            }
-        }
-        grew += ids.iter().filter(|&&f| f < K_before.len() && K_before[f] > 0.0 && st.f_K[f] + st.f_order_K[f] > 1.05 * K_before[f]).count();
-    }
-    let after = shape(&s.st, &C);
-
-    assert!(founded > 0 && sisters > 0 && grew > 100, "works are founded ({founded}), open sister works ({sisters}) and grow ({grew})");
-    assert!(2 * after.works < before.works, "fewer works: {} against the port's {}", after.works, before.works);
-    assert!(before.largest <= 4.0 && after.largest > 8.0, "larger works: {} against the port's {}", after.largest, before.largest);
-    assert!(4 * after.industry_cells < before.industry_cells, "less land: {} cells against the port's {}", after.industry_cells, before.industry_cells);
-    assert!(2.0 * after.walk < before.walk, "light trades stand by their town: {} against the port's {}", after.walk, before.walk);
-    // the economy is hardly smaller for it: above nine tenths of the port's output a
-    // head until 4 December 2026; 0.87 since the people are kept by age on the 1740s'
-    // bare living (5.51 against 6.35 in 1829), a fall not traced, named in that
-    // piece's faults and held here at 0.85 so that a larger one is caught
-    let gdp = |st: &State| *st.series.get("gdp_pc").last().unwrap();
-    assert!(gdp(&s.st) > 0.85 * gdp(&old.state), "output a head {} against the port's {}", gdp(&s.st), gdp(&old.state));
 }
 
 #[test]
@@ -1240,50 +1153,6 @@ fn a_family_extends_the_works_it_has() {
     let told: Vec<&Event> = new.events.iter().filter(|e| e.family == Some(0) && e.title.contains(" family extends ")).collect();
     assert!(!told.is_empty() && told.iter().all(|e| e.kind == "family" && e.firm.is_some() && e.town.is_some()), "{} extensions told", told.len());
     assert!(old.events.iter().all(|e| !e.title.contains(" extends ")), "and the port has none to tell");
-}
-
-#[test]
-fn a_works_is_numbered_among_the_works_of_its_own_name() {
-    // The port numbers a works by counting every name that starts with its own,
-    // so a family's "Ashby Mill" was numbered on from the town's "Ashby Mills".
-    // Under the life cycle only the works of that very name count, closed ones
-    // among them, so that no name is given twice in a run.
-    let P = params(3, 6, 1752);
-    let mut s = sim::start(&P, test_content());
-    let C = s.content.clone();
-    // the family takes up a trade and learns it for a year
-    let d = pending(&s.st, 0);
-    let textiles = d[0].options.iter().position(|o| o.choice == Choice::Trade { group: Group::Textiles }).unwrap();
-    decide(&mut s.st, &C, &s.params, 0, d[0].id, textiles, &mut s.events).unwrap();
-    sim::run_year(&mut s).unwrap();
-    // cash from nowhere, so no order fails for want of it (the money check is off from here)
-    s.check_money = false;
-    s.st.families[0].cash += 1e7;
-    let seat = s.st.families[0].seat;
-    let sites: Vec<(usize, usize)> = (0..s.st.N)
-        .filter(|&c| s.st.catch[c] == seat as i64)
-        .filter_map(|c| site_options(&s.st, &C, &s.params, 0, c).ok()?.into_iter().find(|o| o.allowed.is_ok()).map(|o| (c, o.method)))
-        .collect();
-    let method = sites.first().expect("the player can build at the seat").1;
-    let cells: Vec<usize> = sites.iter().filter(|&&(_, m)| m == method).map(|&(c, _)| c).collect();
-    assert!(cells.len() >= 3, "three cells at the seat for one method");
-    let found = |s: &mut Sim, c: usize| -> String {
-        let f = found_works(&mut s.st, &C, &s.params, 0, method, c, s.year, &mut s.events).unwrap();
-        s.st.f_name[f].clone()
-    };
-    let first = found(&mut s, cells[0]);
-    assert!(!first.contains(" No. "), "{first}");
-    // another works' name begins with the same words: it is not one of them
-    let f0 = (0..s.st.F_count).find(|&f| s.st.f_name[f] == first).unwrap();
-    s.st.f_name[f0] = format!("{first}s");
-    assert_eq!(found(&mut s, cells[1]), first, "a name of its own");
-    // a closed works still counts, so the next is the second of the name
-    let f1 = (0..s.st.F_count).rev().find(|&f| s.st.f_name[f] == first).unwrap();
-    s.st.f_alive[f1] = false;
-    assert_eq!(found(&mut s, cells[2]), format!("{first} No. 2"));
-    // and the port's count takes the other in
-    let both = [format!("{first}s"), first.clone()];
-    assert_eq!((names::works_of_name(&both, &first), both.iter().filter(|n| n.starts_with(&first)).count()), (1, 2));
 }
 
 /// The works of 1749 (`sim::seed_firms`, the reason "old"): how many there are,

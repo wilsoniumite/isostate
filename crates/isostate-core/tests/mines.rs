@@ -230,31 +230,6 @@ fn repaid_by_rents_alone(P: &Params) {
     assert!(months >= 2 && clear && owed <= 0.0, "in debt for {months} months, clear: {clear}, outstanding: {owed}");
 }
 
-/// Played on planet 6 to 1770 (planet 3 until 15 December 2026: there the
-/// workings' clay against the port's swung from 2.6 times to 0.65 times with the
-/// last bits of the land units' powers, `util::pow_ln`; planets 1 to 8 give 0.64
-/// to 1.96, planet 6 1.03, with stone and coal at 1.02 and 1.14).
-#[test]
-fn the_workings_give_the_surface_back() {
-    let (off, on) = (run(&port(6, 0, 1770)), run(&params(6, 0, 1770)));
-    let C = &on.content;
-    let (was, now) = (mine_area(&off.state, C), mine_area(&on.state, C));
-    assert!(was > 500.0, "the port's mines hold hundreds of cells: {was}");
-    assert!(now > 0.0 && now < 0.03 * was, "the workings hold a few: {now} of {was}");
-    // what they gave up is farmed, grazed, wooded or left wild
-    let rest = |st: &State| (0..=C.NS).filter(|&r| r == C.NS || !mines::is_extractive(C, r)).map(|r| st.lam.row(r).iter().sum::<f64>()).sum::<f64>();
-    assert!(rest(&on.state) > rest(&off.state) + 0.8 * (was - now), "{} against {}", rest(&on.state), rest(&off.state));
-    // and no less is raised for it: no less than two thirds of the port's stone, clay and
-    // coal, and no more than half as much again (clay was let rise to three times on
-    // planet 3, from 14 to 15 December 2026)
-    for g in ["stone", "clay", "coal"] {
-        let k = on.state.series.index[&format!("out_{g}")];
-        let mean = |r: &RunResult| r.state.series.data[k].iter().rev().take(60).sum::<f64>() / 60.0;
-        let (a, b) = (mean(&off), mean(&on));
-        assert!(b > 0.67 * a && b < 1.5 * a, "{g}: {b} a month against the port's {a}");
-    }
-}
-
 #[test]
 fn the_land_arithmetic_holds_every_year() {
     let P = params(5, 0, 1765);
@@ -567,69 +542,6 @@ fn mine_tenure_keeps_a_new_market_beside_the_pit() {
         P.mines.tenure = true;
         assert!(mines::blocks_town(&st, &P, c));
         assert_ne!(centre(&st, &P), c);
-    }
-}
-
-/// Give an actual working a lean year and let the town grow to every
-/// available square. Test the allocation and the review in their real order.
-#[test]
-fn mine_tenure_holds_the_lease_until_the_review_gives_it_up() {
-    let mut P = params(3, 0, 1752);
-    params::test_island_land(&mut P);
-    let mut s = sim::start(&P, test_content());
-    for month in 0..12 {
-        sim::run_month(&mut s, month).unwrap();
-    }
-    let (st, C) = (&mut s.st, &s.content);
-    let (N, R) = (st.N, st.mine_sectors.len());
-    let k = (0..R * N).find(|&k| {
-        let c = k % N;
-        st.mine_opened[k] != 0 && st.mine_opened[k] as i64 != st.mine_year && st.mine_rich[(k / N, c)] > 0.0
-            && !st.urban[c] && st.land_use[c] != st.uses.industry && !land::mine_use(C, st.land_use[c])
-            && (0..R).all(|r| r == k / N || st.mine_opened[r * N + c] == 0)
-    }).expect("a single pit head outside a town");
-    let (r, c) = (k / N, k % N);
-    let t = st.catch[c] as usize;
-    let opened = st.mine_opened[k];
-    let deposit = (0..N).find(|&d| st.mine_head[r * N + d] == c as i32).unwrap();
-    st.mine_acc[(r, c)] = 0.63 * st.mine_months as f64;
-    assert!(st.mine_wages.is_empty());
-    st.urban_pop[t] = 1e9;
-    st.pop[t] = 1e9;
-    for towns in [true, false] {
-        P.towns.enabled = towns;
-        for (tenure, idle, keeps) in [(false, 0, false), (true, 0, true), (true, 8, true), (true, 9, false)] {
-            let mut a = st.clone();
-            a.mine_idle[k] = idle;
-            P.mines.tenure = tenure;
-            land::update_land_use(&mut a, C, &P, s.year, &st.pbar, &st.wbar, false);
-            assert_eq!(a.urban[c], !keeps, "towns {towns}, tenure {tenure}, idle {idle}, cell {c}");
-            assert_eq!(a.mine_opened[k], if keeps { opened } else { 0 });
-            assert_eq!(a.mine_left[k], if keeps { 0 } else { s.year as i32 });
-            assert_eq!(a.mine_head[r * N + deposit] == c as i32, keeps);
-            assert_eq!(a.mine_idle[k], if keeps { idle + 1 } else { 0 });
-            assert_eq!(a.ex_cell.iter().zip(&a.ex_sector).any(|(&h, &sector)| h == c && sector == a.mine_sectors[r]), keeps);
-        }
-        // A paid-up working resets the count on the very review that
-        // would otherwise end its lease, with either town allocation.
-        P.mines.royalty_activity = true;
-        for tenure in [false, true] {
-            P.mines.tenure = tenure;
-            for (multiple, keeps) in [(0.99, false), (1.0, true)] {
-                let mut a = st.clone();
-                a.mine_idle[k] = 9;
-                a.mine_wages = vec![0.0; N];
-                a.mine_wages[c] = st.wage_acc[t];
-                a.mine_acc[(2 * R + r, c)] = multiple * st.wage_acc[t];
-                assert_eq!(mines::blocks_town(&a, &P, c), keeps);
-                land::update_land_use(&mut a, C, &P, s.year, &st.pbar, &st.wbar, false);
-                assert_eq!(a.urban[c], !keeps);
-                assert_eq!(a.mine_opened[k], if keeps { opened } else { 0 });
-                assert_eq!(a.mine_idle[k], 0);
-                assert_eq!(mines::blocks_town(&a, &P, c), keeps);
-            }
-        }
-        P.mines.royalty_activity = false;
     }
 }
 

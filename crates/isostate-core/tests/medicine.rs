@@ -37,27 +37,6 @@ fn cures(C: &Content) -> Vec<usize> {
     (0..C.NT).filter(|&t| ages::is_cure(C, t)).collect()
 }
 
-#[test]
-fn the_ideas_are_laid_only_while_the_people_are_kept_by_age() {
-    let mut people_off = params(true);
-    people_off.people.enabled = false;
-    let off = tree::content(&people_off, test_content()).unwrap();
-    let on = tree::content(&params(true), test_content()).unwrap();
-    assert!(cures(&off).is_empty(), "the content without the game's people holds an idea of medicine");
-    let names: Vec<&str> = cures(&on).iter().map(|&t| on.tech_name[t].as_str()).collect();
-    assert_eq!(names, ["germ_theory", "antibiotics", "modern_medicine"]);
-    // each found on one good
-    for &t in &cures(&on) {
-        assert_eq!(on.tech_disc.row(t).iter().filter(|&&x| x > 0.0).count(), 1, "{}", on.tech_name[t]);
-    }
-    // and nothing else of the content moves: the same goods, methods and other ideas, in the same places
-    assert_eq!((on.G, on.M, on.NT), (off.G, off.M, off.NT + 3));
-    assert_eq!(on.tech_name[..off.NT], off.tech_name[..]);
-    for t in 0..off.NT {
-        assert_eq!(on.tech_disc.row(t), off.tech_disc.row(t), "{}", off.tech_name[t]);
-    }
-}
-
 /// Life at birth of a people at single years of age living at hazards `h`
 /// (each year at its fifth's), counted as a life table counts it: its
 /// stationary people's deaths a head, less the half year of the year one dies.

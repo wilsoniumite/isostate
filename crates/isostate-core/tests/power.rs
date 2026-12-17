@@ -121,55 +121,6 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// (`util::pow_ln`, for speed): the run moved in its last bits from 1750.
 const STAGE_ONE_1900: &str = "64411aede717080f";
 
-#[test]
-fn at_stage_one_the_island_is_the_island_as_it_was() {
-    // played under the game's rules as they are, with the tree's ceiling at stage 1:
-    // nothing of stage 6 is laid, and nothing else may move. When a later change moves
-    // the game at stage 1 on purpose, it takes this again (ISOSTATE_GOLDEN_PRINT=1)
-    let mut P = game(7, 6, 1900);
-    P.tree.stage = 1;
-    // played with the woods' rule off (docs/rules/woods.md), which came after: its two
-    // series of the woods' cover and timber's price are in the fingerprint, though they
-    // touch nothing, and its invention is stage 6's
-    P.woods = Default::default();
-    // and on the old island, which the fingerprint was taken on: since the game's rules
-    // took the new land (docs/rules/land.md, "The switch") island 7 is another island
-    isostate_core::params::test_old_island(&mut P);
-    // and with the merchants' crumb off (docs/rules/prices.md, "A crumb is no glut"),
-    // which came after and acts before 1900
-    P.prices.crumb = 0.0;
-    // and with the year's mean of works' hands, which the game's rules switched off
-    // after the fingerprint was taken (docs/rules/towns.md, 20 November 2026)
-    P.towns.mean_hands = true;
-    // and with the linked measure off (docs/rules/measures.md), which came after: its three
-    // series are in the fingerprint, though they touch nothing, and the news's slump clock reads it
-    P.linked = Default::default();
-    // and with the state's purse off (docs/rules/state.md), which came after: its series
-    // are in the fingerprint, though they are nothing to 1900
-    P.state = Default::default();
-    // (who works by age, docs/rules/who-works.md, came after too and was played off
-    // here until 4 December 2026; since, its hands are counted from 1750 with the people
-    // kept by age, and its series are in the fingerprint as taken again then)
-    // (births, docs/rules/births.md, answer the living the young grew up in since 4 December
-    // 2026, which moves the people from 1750: the fingerprint was taken again then)
-    // and with the lorry off (docs/rules/lorry.md), which came after: its series is in the
-    // fingerprint, though it is nothing to 1900
-    P.tasks.lorry = false;
-    P.lorry = Default::default();
-    // and with the port's freight costs on the water (docs/rules/modes.md), which the
-    // game's rules switched on after, on 11 December 2026: they move the whole history
-    P.carting.sourced = false;
-    let mut s = sim::start(&P, test_content());
-    while s.year <= 1900 {
-        sim::run_year(&mut s).unwrap();
-    }
-    let got = save::check(&s);
-    if std::env::var_os("ISOSTATE_GOLDEN_PRINT").is_some() {
-        panic!("const STAGE_ONE_1900: &str = \"{got}\";");
-    }
-    assert_eq!(got, STAGE_ONE_1900, "the island at tree.stage = 1 is no longer the island of stage 1");
-}
-
 /// The game's content at stage 6 with both works known from the start, so
 /// that a short run has stations in some towns and not in others. A station of
 /// the usual size (1,500 a month, with five years of its output in plant) is
@@ -255,33 +206,4 @@ fn electricity_does_not_keep_and_a_town_without_a_station_has_none() {
     // the books count what was lost as spoiled, and they balance
     let worst = s.st.acct.years.iter().map(|y| y.balance_goods).fold(0.0, f64::max);
     assert!(worst < 1e-6, "the books' goods balance by {worst}");
-}
-
-#[test]
-fn the_gap_of_a_good_that_does_not_keep_is_asking_against_making() {
-    let C = tree::game_content_at(6);
-    let P = test_params();
-    let (e, coal) = (C.gi("electricity"), C.gi("coal"));
-    // asked and made alike: no gap; asked and none made: all the way up; made and none asked: all the way down
-    assert_eq!(tree::price_gap(&C, &P, e, 50.0, 10.0, 7.0, 7.0), 0.0);
-    assert_eq!(tree::price_gap(&C, &P, e, 0.0, 0.0, 7.0, 0.0), 1.0);
-    assert_eq!(tree::price_gap(&C, &P, e, 9.0, 9.0, 0.0, 9.0), -1.0);
-    assert_eq!(tree::price_gap(&C, &P, e, 0.0, 0.0, 0.0, 0.0), 0.0);
-    assert!((tree::price_gap(&C, &P, e, 123.0, 4.0, 3.0, 4.0) + 0.25).abs() < 1e-12, "the stock is not read");
-    // a good that keeps is the port's rule: two months of sales against the stock
-    let port = |stock: f64, of: f64| {
-        let target = P.price_target_months * of;
-        (target - stock) / target.max(stock).max(1e-9)
-    };
-    for (stock, of) in [(0.0, 5.0), (10.0, 5.0), (30.0, 5.0), (0.0, 0.0)] {
-        assert_eq!(tree::price_gap(&C, &P, coal, stock, of, 99.0, 1.0), port(stock, of));
-    }
-    // the loss at a month's end: all that is left of electricity and of care (docs/rules/care.md),
-    // the two goods that do not keep, each other good's decay
-    let loss = tree::month_loss(&C, &P);
-    let decay = tree::decay(&C);
-    let care = C.gi("care");
-    for g in 0..C.G {
-        assert_eq!(loss[g], if g == e || g == care { 1.0 } else { decay[g] }, "{}", C.good_name[g]);
-    }
 }

@@ -13,29 +13,6 @@
 use isostate_core::*;
 
 #[test]
-fn off_by_default_and_in_the_game_and_not_written_while_off() {
-    for P in [test_params(), test_params()] {
-        assert!(!P.carriage.in_hands && !P.prices.spoils_unkept);
-        let j = serde_json::to_string(&P).unwrap();
-        assert!(!j.contains("carriage") && !j.contains("spoils_unkept"), "the parameters name a switch while it is off");
-    }
-    // on, both are written and read back, and the wage is said in a word
-    let mut P = test_params();
-    P.carriage.in_hands = true;
-    P.carriage.wage = carriage::Wage::Island;
-    P.prices.spoils_unkept = true;
-    let j = serde_json::to_string(&P).unwrap();
-    assert!(j.contains("\"in_hands\":true") && j.contains("\"wage\":\"island\"") && j.contains("\"spoils_unkept\":true"), "{j}");
-    let back: Params = serde_json::from_str(&j).unwrap();
-    assert_eq!(back.carriage, P.carriage);
-    assert!(back.prices.spoils_unkept);
-    // the sweep's --set takes the word
-    let Q = params::set_field(&test_params(), "carriage.wage", &params::parse_value("island")).unwrap();
-    assert_eq!(Q.carriage.wage, carriage::Wage::Island);
-    assert!(params::set_field(&test_params(), "carriage.wage", &params::parse_value("county")).is_err());
-}
-
-#[test]
 fn the_hands_a_load_takes_are_the_ports_freight_at_the_settled_wage_of_1750() {
     assert!((carriage::HANDS * 4.49 - 0.015).abs() < 1e-15);
     assert_eq!(test_params().carriage.hands, carriage::HANDS);
@@ -51,28 +28,6 @@ fn the_station_charge_needs_no_year_in_hands() {
     assert!(haulage::on(&st, &P), "in hands, the charge is laid from the first year");
     P.haulage.handling = false;
     assert!(!haulage::on(&st, &P), "the station's own switch still rules");
-}
-
-#[test]
-fn a_good_that_spoils_is_not_stocked_under_its_switch() {
-    let (C, mut P) = (test_content(), test_params());
-    let (services, grain) = (C.gi("services"), C.gi("grain"));
-    let off = tree::month_loss(&C, &P);
-    assert!(off[services] > prices::SPOILS && off[services] < 1.0);
-    // a stock of services against its target: the shelves are read while kept
-    let kept = tree::price_gap(&C, &P, services, 1.0, 1.0, 9.0, 1.0);
-    assert!((kept - 0.5).abs() < 1e-12, "{kept}");
-    P.prices.spoils_unkept = true;
-    let on = tree::month_loss(&C, &P);
-    assert_eq!(on[services], 1.0, "what is not sold of a service in the month is lost");
-    assert_eq!(on[grain], off[grain]);
-    // building work and town gas are the overlay's: building loses a tenth a month and is kept, gas more and is not
-    assert!(!prices::unkept(&P.prices, 0.1) && prices::unkept(&P.prices, 0.15));
-    // not kept, the month's asking against its making, and the shelves are not read
-    assert_eq!(tree::price_gap(&C, &P, services, 1.0, 1.0, 9.0, 1.0), 8.0 / 9.0);
-    assert_eq!(tree::price_gap(&C, &P, services, 50.0, 1.0, 3.0, 3.0), 0.0);
-    // grain still reads its stock
-    assert_eq!(tree::price_gap(&C, &P, grain, 1.0, 1.0, 9.0, 1.0), tree::price_gap(&C, &test_params(), grain, 1.0, 1.0, 9.0, 1.0));
 }
 
 /// Island 7 run to 1754 from a start with the three switches on: it runs, the

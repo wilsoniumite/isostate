@@ -279,6 +279,14 @@ pub fn params(rules: Rules, seed: u64, families: usize) -> Params {
     P
 }
 
+/// FOR THE TESTS: `params` under the game's rules, for the small content
+/// (`params::test_params`, `tree::test_content`).
+pub fn small_params(seed: u64, families: usize) -> Params {
+    let mut P = params(Rules::Game, seed, families);
+    crate::params::small(&mut P);
+    P
+}
+
 /// The parameters of a game played to the year `to` (`last_year_allowed`).
 /// The last year is set in `end_year` only when it is not the content's, so a
 /// game to 1900 begun this way has the very parameters `params` gives.
@@ -432,7 +440,7 @@ impl Game {
     /// `tree::test_content`): the thirty goods without the Matter world.
     pub fn on_test_island(rules: Rules, seed: u64, families: usize, started: u64, to: i64, old: bool, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
-        P.tree.causes = crate::params::test_params().tree.causes;
+        crate::params::small(&mut P);
         if old {
             crate::params::test_old_island(&mut P);
         } else {

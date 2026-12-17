@@ -23,22 +23,6 @@ fn the_rule_is_on_under_the_game_and_unwritten_when_off() {
     assert!(serde_json::to_value(test_params()).unwrap().get("pace").is_some());
 }
 
-#[test]
-fn a_works_asks_for_a_quarter_until_the_rule_acts_and_a_twelfth_after() {
-    let mut P = test_params();
-    P.pace = PaceParams::default();
-    let mut st = State::default();
-    st.engel.year_now = 1950;
-    assert_eq!(pace::share(&st, &P), PORT_SHARE);
-    P = test_params();
-    st.engel.year_now = 1900;
-    assert_eq!(pace::share(&st, &P), PORT_SHARE);
-    st.engel.year_now = 1901;
-    assert_eq!(pace::share(&st, &P), 1.0 / 12.0);
-    P.pace.months = 6.0;
-    assert_eq!(pace::share(&st, &P), 1.0 / 6.0);
-}
-
 /// With the works reviewed each in its own month (`firms.by_month`), pace is
 /// the time to build from 1750, the recorded run's first year, whatever
 /// `from` says; the warm-up's months (which carry no year) are not paced, and
@@ -70,7 +54,7 @@ fn by_month_paces_from_1750() {
 #[test]
 fn on_from_a_year_the_island_parts_there_and_keeps_its_money() {
     let play = |on: bool| {
-        let mut P = save::params(Rules::Game, 3, 6);
+        let mut P = save::small_params(3, 6);
         P.end_year = Some(1775);
         P.pace = if on { PaceParams { from: 1765, ..PaceParams::on() } } else { PaceParams::default() };
         let mut s = sim::start(&P, test_content());

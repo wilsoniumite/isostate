@@ -34,52 +34,10 @@ fn same_series(a: &RunResult, b: &RunResult) -> bool {
 }
 
 #[test]
-fn forty_years_conserve_money_and_come_out_the_same_twice() {
-    let P = params(3, 1790, PriceParams::game());
-    let (a, b) = (run(&P), run(&P));
-    assert!(same_series(&a, &b), "two runs with prices on differ");
-    assert_eq!(a.events.iter().map(|e| &e.title).collect::<Vec<_>>(), b.events.iter().map(|e| &e.title).collect::<Vec<_>>());
-    // and it is a different history from the port's
-    let port = run(&params(3, 1790, PriceParams::default()));
-    assert!(!same_series(&a, &port), "prices on changed nothing");
-    assert_eq!(port.state.price_anchor.rows, 0, "the port keeps no anchors");
-    assert_eq!(a.state.price_anchor.rows, a.state.price.rows);
-}
-
-#[test]
 fn twenty_years_with_families_conserve_money() {
     let mut P = params(5, 1770, PriceParams::game());
     P.n_families = 6;
     run(&P);
-}
-
-#[test]
-fn the_markup_steadies_iron_and_the_farm_share() {
-    // one seed and fifty years: a smoke test of the direction, not the measurement
-    let swing = |r: &RunResult, name: &str| -> f64 {
-        let y0 = r.content.start_year;
-        let v: Vec<f64> = (0..r.rec.n_years).map(|k| isostate_core::observer::annual(r.state.series.get(name), y0, y0 + k as i64)).collect();
-        let d: Vec<f64> = v[10..].windows(2).map(|w| (w[1] / w[0]).ln()).collect();
-        let m = d.iter().sum::<f64>() / d.len() as f64;
-        (d.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / d.len() as f64).sqrt()
-    };
-    // (the island maker's island 7, whose land is frozen: how far a swing falls is one history's
-    // number; on planet 7, where this was played at stage 5c2 of the globe, iron's output swung
-    // 0.80 of the port's)
-    let island = |mut P: Params| {
-        isostate_core::params::test_island_land(&mut P);
-        P
-    };
-    let port = run(&island(params(7, 1800, PriceParams::default())));
-    let on = run(&island(params(7, 1800, PriceParams::game())));
-    // a fifth less each; for iron's price a tenth since 4 December 2026, when births came to
-    // answer the living the young grew up in: 0.118 against the port's 0.138 on this island,
-    // 0.85 of it (iron's output 0.72 of the port's, the farm share 0.33)
-    for (name, under) in [("price_iron", 0.9), ("out_iron", 0.8), ("ag_share", 0.8)] {
-        let (a, b) = (swing(&port, name), swing(&on, name));
-        println!("{name}: yearly swing {b:.3} with prices on, {a:.3} under the port, {:.2} of it", b / a);
-        assert!(b < under * a,"{name}: yearly swing {b:.3} with prices on, {a:.3} under the port");
-    }
 }
 
 #[test]

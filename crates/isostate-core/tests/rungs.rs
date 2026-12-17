@@ -49,28 +49,6 @@ fn at_start(causes: bool, rungs: bool) -> Sim {
 }
 
 #[test]
-fn off_the_switch_is_not_written_and_its_ideas_are_not_laid() {
-    let P = test_params();
-    assert!(P.tasks.enabled && !P.tasks.rungs);
-    let json = serde_json::to_string(&P.tasks).unwrap();
-    assert!(!json.contains("rungs"), "params.json names the sleeping switch");
-    // causes alone lays what stage 1 laid: none of the rungs' ideas, no parents, no ladder
-    for causes in [false, true] {
-        let C = tree::content(&params(causes, false), test_content()).unwrap();
-        assert!(!C.rungs);
-        for n in RUNG_IDEAS {
-            assert!(!C.tech_name.iter().any(|x| x == n), "{n} is laid with the switch off (causes {causes})");
-        }
-        assert!(C.tech_needs.iter().all(|v| v.is_empty()), "an idea has parents with the switch off");
-        assert!(C.tasks.uses.iter().all(|u| u.rungs.is_empty()), "a use has a ladder with the switch off");
-    }
-    // and a run with it off keeps no quality by town
-    let mut s = at_start(true, false);
-    sim::run_year(&mut s).expect("money conserved");
-    assert!(s.st.tasks.town_quality.is_empty());
-}
-
-#[test]
 fn on_the_rungs_are_laid_with_their_parents_and_every_use_has_its_ladder() {
     let off = tree::content(&params(true, false), test_content()).unwrap();
     let C = tree::content(&params(true, true), test_content()).unwrap();

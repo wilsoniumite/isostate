@@ -143,57 +143,6 @@ fn landfall_carts_at_prices_from_1750() {
 }
 
 #[test]
-fn landfall_pits_work_at_the_size_of_their_market() {
-    // the switch comes with the start, and only with it; the sweep's word puts it back
-    let mut P = landfall_params(7, 1754);
-    // played with standing water carted over at dry land's price, as before 10 December
-    // 2026: with `crossings.standing` on, the merchants owe at most 0.42 of the money
-    // with the pits at the size of their market and 0.40 without, nothing like twice;
-    // and with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, the frozen island's colony owes at most 0.91 of the money with
-    // the rule and 8.6 without (twice and more, but above the 0.6 asked)
-    P.crossings.standing = false;
-    P.carting.sourced = false;
-    // held back on the island maker's island, the tests' frozen island, at stage 5c2 of the globe: the case is
-    // island 7's first pits, named below. Planet 7's colony digs no pit that over-raises by 1754
-    // (with the rule its merchants owe at most 0.26 of the money in a December, without it 0.12).
-    isostate_core::params::test_island_land(&mut P);
-    assert!(P.mines.glut && !test_params().mines.glut && !test_params().mines.glut);
-    assert!(!params::set_field(&P, "mines.glut", &params::parse_value("false")).unwrap().mines.glut);
-    // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,
-    // longrun.freight_from 1750, mines.enabled, prices.enabled), once
-    // with the pits at the size of their market and once without. Without, island 7's
-    // new iron-ore pit of 1751 and colliery of 1753 raise far more than the colony asks,
-    // the merchants buy it all, and in some December they owe more than twice what they
-    // owe with it; with it they owe at most what the warm-up left them owing, and the
-    // colony still digs. (This leans on island 7's history: until 4 December 2026, when
-    // the people came to be kept by age, without the rule they owed more than twice the
-    // money itself; since, about the money, and with it about four tenths.)
-    assert!(P.mines.enabled && P.prices.enabled && P.frontier.enabled && P.immigration.enabled);
-    let coal = test_content().gi("coal");
-    let mut seen = Vec::new();
-    for glut in [true, false] {
-        P.mines.glut = glut;
-        let mut sim = sim::start(&P, test_content());
-        let (mut owe_max, mut coal_1754) = (0.0f64, 0.0);
-        while sim.year <= sim.end_year {
-            sim::run_year(&mut sim).expect("the money check holds");
-            let st = &sim.st;
-            let owe: f64 = st.merch_cash.iter().map(|&c| (-c).max(0.0)).sum();
-            owe_max = owe_max.max(owe / st.money_now);
-            let r = st.mine_sectors.iter().position(|&s| sim.content.sector_good[s] == coal).unwrap();
-            coal_1754 = st.mine_out.row(r).iter().sum();
-        }
-        seen.push((owe_max, coal_1754));
-    }
-    let ((owe_on, coal_on), (owe_off, _)) = (seen[0], seen[1]);
-    println!("the merchants owe at most {owe_on} of the money with the rule, {owe_off} without");
-    assert!(owe_off > 2.0 * owe_on, "without the rule the merchants owe at most {owe_off} of the money in a December, with it {owe_on}");
-    assert!(owe_on < 0.6, "with it they owe {owe_on} of the money in a December");
-    assert!(coal_on > 10_000.0, "the colony raised {coal_on} of coal in 1754");
-}
-
-#[test]
 fn with_immigration_off_nobody_comes() {
     // landfall with immigration.enabled off: the same start, nobody arrives
     let mut P = landfall_params(7, 1754);

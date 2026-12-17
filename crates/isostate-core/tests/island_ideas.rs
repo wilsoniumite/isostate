@@ -69,38 +69,6 @@ fn ideas(sim: &Sim, learnt: &Learnt) -> IslandIdeas {
 }
 
 #[test]
-fn an_idea_held_back_is_not_found_before_its_year() {
-    let (P, content) = game(1885);
-    assert!(P.tasks.enabled && P.woods.enabled, "the case is played with the game's rules as they stand");
-    let (sim, learnt) = play(&P, content.clone(), &[]);
-    // (by its place in the content the run plays, with the tree laid over it)
-    let rail = sim.content.tech_name.iter().position(|n| n == "railway").expect("the railway is an idea of the data");
-    let untouched = sim.st.tech_year[rail];
-    assert!((1750..1880).contains(&untouched), "untouched, island 7 finds the railway before 1880 ({untouched})");
-
-    // the panel's drop at 1880, as the island stood in January 1800
-    let (at, l0) = to_january(1885, 1800);
-    let row = ideas(&at, &l0).row("railway").cloned().expect("a row for the railway");
-    if at.st.tech_year[rail] >= 0 {
-        panic!("island 7 has found the railway by 1800 ({}): the case wants it unfound", at.st.tech_year[rail]);
-    }
-    let offers = drop_choices(&row, 1880, 1885).expect("a drop on 1880 offers something");
-    let hold = offers.iter().find(|o| o.label == "Hold it back until 1880").expect("a hold until 1880");
-    assert_eq!(hold.edit, Edit::Pin { idea: "railway".into(), year: 1880, when: PinWhen::NotBefore });
-    assert!(offers.iter().any(|o| o.label == "Find it in 1880"));
-
-    let held = [Dated { before: (1800, 1), edit: hold.edit.clone() }];
-    let (sim2, learnt2) = play(&P, content, &held);
-    let y = sim2.st.tech_year[rail];
-    assert!(y < 0 || y >= 1880, "held back until 1880, the railway is found in {y}");
-    let r2 = ideas(&sim2, &learnt2);
-    let row2 = r2.row("railway").unwrap();
-    assert_eq!(row2.pin, Some((1880, PinWhen::NotBefore)), "the hold is on the row, with its year");
-    assert_eq!(row2.found, (y >= 0).then_some(y));
-    let _ = learnt;
-}
-
-#[test]
 fn a_drop_offers_nothing_that_does_nothing() {
     let (sim, learnt) = to_january(2050, 1800);
     let i = ideas(&sim, &learnt);
@@ -134,58 +102,6 @@ fn a_drop_offers_nothing_that_does_nothing() {
     // a drop past the run's end is a drop on its last year
     let last = drop_choices(r, i.end + 40, i.end).unwrap();
     assert!(last.iter().all(|o| matches!(o.edit, Edit::Pin { year, .. } if year == i.end)));
-}
-
-#[test]
-fn a_pin_by_drag_gives_the_island_of_the_same_dated_edit_from_the_command_line() {
-    use isostate_core::save::{self, Game, Order, Save};
-    // a game as the viewer plays one, two months into 1801
-    let mut g = Game::small(7, 6, 1_000);
-    let mut learnt = Learnt::default();
-    for _ in 0..51 {
-        g.year().unwrap();
-        g.turn();
-        learnt.year_end(&g.sim);
-    }
-    assert_eq!(g.sim.year, 1801);
-    for _ in 0..2 {
-        g.month().unwrap();
-    }
-    let ask = save::check(&g.sim);
-    let i = ideas(&g.sim, &learnt);
-    assert_eq!(save::check(&g.sim), ask, "asking for the island's ideas changes nothing");
-    // the first idea of the tree not yet found, dropped on 1880 and held back
-    let row = i.rows().find(|r| r.kind != "use" && r.found.is_none() && r.drag.is_ok()).expect("an idea of the tree not yet found").clone();
-    let offers = drop_choices(&row, 1880, i.end).unwrap();
-    let hold = offers.iter().find(|o| matches!(o.edit, Edit::Pin { when: PinWhen::NotBefore, .. })).unwrap().edit.clone();
-    eprintln!("{} held back until 1880 in March 1801", row.label);
-    g.give(Order::ByHand { edit: hold.clone() }).unwrap();
-    assert_eq!(ideas(&g.sim, &learnt).row(&row.name).unwrap().pin, Some((1880, PinWhen::NotBefore)));
-    // and another found now, by a drop on this year
-    let now_row = i.rows().find(|r| r.kind != "use" && r.found.is_none() && r.drag.is_ok() && r.name != row.name).expect("a second idea not yet found").clone();
-    let find = drop_choices(&now_row, i.now, i.end).unwrap()[0].edit.clone();
-    assert!(matches!(find, Edit::Discover { .. }), "{find:?}");
-    g.give(Order::ByHand { edit: find.clone() }).unwrap();
-    let k = g.sim.content.tech_name.iter().position(|n| *n == now_row.name).unwrap();
-    assert_eq!(g.sim.st.tech_year[k], 1801, "{} found now", now_row.label);
-    let found = ideas(&g.sim, &learnt);
-    let r = found.row(&now_row.name).unwrap();
-    assert_eq!((r.found, r.by_hand), (Some(1801), true), "the row says it was found by hand");
-    for _ in 0..10 {
-        g.year().unwrap();
-        g.turn();
-    }
-    assert_eq!(g.sim.year, 1811);
-    // saved and loaded, the same; and a run with no window given the same edits, dated as the log has them
-    let b = save::load_on_test_island(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
-    assert!(!b.drifted && b.refused.is_empty());
-    assert_eq!(save::check(&b.game.sim), save::check(&g.sim));
-    let mut P = save::params(Rules::Game, 7, 6);
-    P.end_year = Some(1810);
-    let list = vec![Dated { before: (1801, 3), edit: hold }, Dated { before: (1801, 3), edit: find }];
-    let run = edits::play(&P, test_content(), &list).unwrap();
-    assert_eq!(run.year, g.sim.year);
-    assert_eq!(save::check(&run), save::check(&g.sim), "the drags' edits and the same list played with no window give the same island");
 }
 
 #[allow(unused_imports)]

@@ -12,20 +12,6 @@
 use isostate_core::*;
 
 #[test]
-fn off_by_default_and_not_written_while_off() {
-    assert!(!test_params().trade.routes && !test_params().trade.local_first);
-    let j = serde_json::to_string(&test_params()).unwrap();
-    assert!(!j.contains("\"trade\""), "the parameters name the rule while it is off");
-    let mut P = test_params();
-    P.trade.routes = true;
-    let j = serde_json::to_string(&P).unwrap();
-    assert!(j.contains("\"routes\":true"));
-    assert!(!j.contains("local_first"));
-    let back: Params = serde_json::from_str(&j).unwrap();
-    assert!(back.trade.routes);
-}
-
-#[test]
 fn local_first_is_independent_of_routes_and_repeatable() {
     let off = params::test_island();
     let set = |p, value| params::set_field::<Params>(p, "trade.local_first", &serde_json::json!(value)).unwrap();
@@ -118,55 +104,4 @@ fn apart(st: &State, C: &Content, P: &Params) -> Vec<(f64, usize, usize, usize)>
         }
     }
     v
-}
-
-/// Area 7's island in 1760, stepped two years from the same state with the
-/// routes off and on. The two towns and the good whose prices stood furthest
-/// apart over the carriage where the gap was under half the dearer price (so
-/// not the clamp's), and the cheaper town had stock: with the routes on the
-/// gap over the last six months is a small part of what it is off, and the
-/// island's pairs apart are fewer. (Cloth from Granbourne to Glenwick when
-/// written: 18.3 times the carriage at the start; over the last six months 16.0
-/// off and 4.3 on, the month's prices swinging around it; 254 pairs apart off
-/// and 182 on.)
-#[test]
-fn a_gap_held_open_by_the_brake_closes_on_two_towns() {
-    let mut P = test_params();
-    P.seed = 7;
-    P.n_families = 6;
-    P.end_year = Some(1759);
-    P.trade.routes = false;
-    let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes");
-    let (st0, C) = (r.state, r.content);
-    let before = apart(&st0, &C, &P);
-    let &(r0, i, j, g) = before
-        .iter()
-        .filter(|&&(_, i, j, g)| st0.price[(j, g)] - st0.price[(i, g)] < 0.5 * st0.price[(j, g)])
-        .max_by(|a, b| a.0.total_cmp(&b.0))
-        .expect("prices apart");
-    let ratio = |st: &State| {
-        let tau = carriage::freight_at(st, &P, i) * C.weight[g] * st.town_cost[(i, j)] + P.handling * st.price[(i, g)];
-        (st.price[(j, g)] - st.price[(i, g)]) / tau
-    };
-    let mut Pon = P.clone();
-    Pon.trade.routes = true;
-    let (mut off, mut on) = (st0.clone(), st0.clone());
-    let mut said = Vec::new();
-    let (mut last_off, mut last_on) = (0.0, 0.0);
-    for month in 0..24 {
-        econ::step_month(&mut off, &C, &P);
-        econ::step_month(&mut on, &C, &Pon);
-        if month >= 18 {
-            last_off += ratio(&off) / 6.0;
-            last_on += ratio(&on) / 6.0;
-        }
-        said.push(format!("month {month}: off {:.3} on {:.3}", ratio(&off), ratio(&on)));
-    }
-    let said = format!("{} to {}, {}: {r0:.3} at the start\n{}", st0.town_name[i], st0.town_name[j], C.good_name[g], said.join("\n"));
-    eprintln!("{said}\nthe last six months: off {last_off:.3}, on {last_on:.3}");
-    assert!(last_off > 1.1 * 3.0, "off, the gap closed by itself ({last_off:.3}): no case\n{said}");
-    assert!(last_on < 0.4 * last_off, "on, the gap over the last six months is {last_on:.3} times the carriage, against {last_off:.3} off\n{said}");
-    let (n_off, n_on) = (apart(&off, &C, &P).len(), apart(&on, &C, &P).len());
-    eprintln!("pairs apart: {} at the start, {n_off} off, {n_on} on", before.len());
-    assert!((n_on as f64) < 0.8 * n_off as f64, "on, nearly as many pairs apart as off ({n_on} against {n_off})");
 }

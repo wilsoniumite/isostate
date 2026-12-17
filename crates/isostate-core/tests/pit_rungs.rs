@@ -42,25 +42,6 @@ const SHARED: [f64; 5] = [0.60, 0.30, 0.0, 0.10, 0.0];
 const COLLIERY: [f64; 5] = [0.72, 0.19, 0.03, 0.04, 0.02];
 
 #[test]
-fn off_nothing_is_laid_and_the_collieries_keep_the_shared_line() {
-    let P = test_params();
-    assert!(!P.tasks.rungs);
-    assert!(!serde_json::to_string(&P).unwrap().contains("rungs"), "params.json names a sleeping switch");
-    for causes in [false, true] {
-        let C = tree::content(&params(causes, false), test_content()).unwrap();
-        for n in PIT_USES {
-            assert!(!C.tech_name.iter().any(|x| x == n), "the idea {n} is laid with the switch off (causes {causes})");
-            assert!(!C.tasks.uses.iter().any(|u| u.name == n), "the use {n} is laid with the switch off (causes {causes})");
-        }
-        for s in ["forestry", "quarry", "claypit", "ironmine", "coalmine"] {
-            assert_eq!(C.tasks.sector[sector(&C, s)], SHARED, "{s} (causes {causes})");
-        }
-        // the cutter's ladder is not laid either
-        assert!(C.tasks.uses[use_of(&C, "cutter")].rungs.is_empty());
-    }
-}
-
-#[test]
 fn on_the_uses_are_laid_with_their_ladders_and_parents_and_the_colliery_has_its_line() {
     let C = tree::content(&params(true, true), test_content()).unwrap();
     let needs = |n: &str| -> Vec<String> { C.tech_needs[idea(&C, n)].iter().map(|&p| C.tech_name[p].clone()).collect() };

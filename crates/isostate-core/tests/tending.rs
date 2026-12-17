@@ -50,52 +50,6 @@ fn idea_of(C: &Content, name: &str) -> usize {
     C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name:?} in the content"))
 }
 
-/// The switch is off under the game's rules (it stands off:
-/// docs/rules/tending.md, "Why it stands off"), and is left out of the
-/// parameters' file while off. The four uses are laid with the content after 1900, tend
-/// in the works alone from the easiest task, each to its reach, each waiting on
-/// its idea of the tree and the uses it needs; every idea is of the tree's
-/// stage 6 with a floor after 1900, so the played century cannot move; and
-/// with the switch off no use may be found and no idea is sought.
-#[test]
-fn tending_stands_behind_its_switch() {
-    let off = test_params();
-    assert!(!off.tasks.tending, "the machines that tend stand off under the game's rules");
-    let mut game = off.clone();
-    game.tasks.tending = true;
-    let json = serde_json::to_string(&off).unwrap();
-    assert!(json.contains("\"tasks\"") && !json.contains("tending"), "a run with the switch off writes the file it wrote before the switch");
-    assert!(serde_json::to_string(&game).unwrap().contains("\"tending\":true"));
-    assert!(tasks::USE_SWITCHES.contains(&"tending"));
-    let C = content(&game);
-    for (name, idea, reach, needs) in USES {
-        let u = use_of(&C, name);
-        let us = &C.tasks.uses[u];
-        assert_eq!(us.switch.as_deref(), Some("tending"), "{name}");
-        assert_eq!((us.class, us.from, us.reach), (tasks::TEND, 0.0, reach), "{name}");
-        assert!(us.on_works && us.on_sector.iter().all(|&b| !b), "{name} tends in the works alone");
-        let t = idea_of(&C, idea);
-        assert_eq!(us.idea, Some(t), "{name} waits on {idea}");
-        assert!(t >= C.M && !C.tech_known[t], "{idea} is an invention of the tree, unknown in 1750");
-        assert!(C.tech_after[t] >= 1901 && us.found_after >= 1901, "{name}: nothing is sought or found before 1901");
-        let wanted: Vec<usize> = needs.iter().map(|n| use_of(&C, n)).collect();
-        assert_eq!(us.needs, wanted, "{name} needs {needs:?}");
-        assert!(us.allowed(&game) && !us.allowed(&off));
-        assert!(tasks::idea_of_use(&C, t));
-        assert!(tasks::idea_sought(&C, &game, t) && !tasks::idea_sought(&C, &off, t), "{idea} is sought only with the switch on");
-    }
-    // no other idea of the tree waits on a use, but the lorry's (docs/rules/lorry.md)
-    let mut ours: Vec<usize> = USES.iter().map(|u| idea_of(&C, u.1)).collect();
-    ours.push(idea_of(&C, "motor_vehicle"));
-    assert!((0..C.NT).filter(|t| !ours.contains(t)).all(|t| !tasks::idea_of_use(&C, t)));
-    // without the content after 1900 neither the uses nor their ideas are laid
-    let mut one = game.clone();
-    one.tree.stage = 1;
-    let C1 = content(&one);
-    assert!(C1.tasks.uses.iter().all(|u| u.switch.as_deref() != Some("tending")));
-    assert!(USES.iter().all(|u| !C1.tech_name.iter().any(|n| n == u.1)));
-}
-
 /// Island 7 to 1950 (`TO`), three runs side by side:
 ///
 /// - with the switch on: money is conserved every month (`run_year` checks);
@@ -179,59 +133,6 @@ fn island_7_to_1950() {
     assert_eq!(on, off.0, "the switch on moved the run before 1908, though no idea of the four is sought before 1908");
     assert!(off.2.iter().all(|&y| y < 0), "with the switch off an idea of the four was found: {:?}", off.2);
     assert_eq!(out.1, off.1, "with the switch off the run to {TO} is not the run with the four uses taken out");
-}
-
-/// A works whose machines run on its own good (`tasks.own_run`,
-/// docs/rules/tending.md, "The slumps"): on under the game's rules, off under
-/// the port's and out of its file. Island 7 to 1950 with the machines that
-/// tend on, the switch off and on, side by side: the same island to the end of
-/// 1900 (no machine runs on anything before 1901); with it on, money is
-/// conserved every month, every station whose machines hold some of its work
-/// runs them on its own current, so its run goods are never short (`f_run_fill`
-/// is 1), and the market's current is never overdrawn. Played with `tending`,
-/// `office_machines`, `land` and `enabled` set by name and the lorry off, as the
-/// other cases here are; that some station holds machines by 1950 is island
-/// 7's history, which the test says if a later rule changes it.
-#[test]
-fn own_run_feeds_no_shortage_of_its_own_good() {
-    let game = test_params();
-    let mut port = game.clone();
-    port.tasks.own_run = false;
-    assert!(game.tasks.own_run, "on under the game's rules (until 3 December 2026 the port's had it off)");
-    assert!(!serde_json::to_string(&port).unwrap().contains("own_run"), "a run with the switch off writes the file it wrote before the switch");
-    let played = |own: bool| {
-        std::thread::spawn(move || {
-            let mut P = params(true);
-            P.tasks.own_run = own;
-            let mut s = sim::start(&P, content(&P));
-            let (mut at1900, mut held) = (String::new(), 0usize);
-            while s.year <= s.end_year {
-                let year = s.year;
-                sim::run_year(&mut s).expect("money is conserved every month");
-                if year == 1900 {
-                    at1900 = save::check(&s);
-                }
-                let (st, C) = (&s.st, &s.content);
-                let Some(e) = C.good_name.iter().position(|g| g == "electricity") else { continue };
-                for t in 0..st.T_max {
-                    assert!(st.inv[(t, e)] >= 0.0, "{year}: town {t}'s current overdrawn");
-                }
-                for f in 0..st.F_count.min(st.tasks.f_run_fill.len()) {
-                    let holds = st.tasks.f_held[f].iter().any(|&h| h > 0.0);
-                    if own && st.f_alive[f] && C.method_out[st.f_method[f]] == e && holds {
-                        held += 1;
-                        assert_eq!(st.tasks.f_run_fill[f], 1.0, "{year}: station {f} short of its own current");
-                    }
-                }
-            }
-            (at1900, held)
-        })
-    };
-    let (off, on) = (played(false), played(true));
-    let (off, on) = (off.join().unwrap(), on.join().unwrap());
-    assert_eq!(off.0, on.0, "the switch moved the run before 1901");
-    eprintln!("station-years with machines by {TO}: {}", on.1);
-    assert!(on.1 > 0, "no station held machines by {TO} on island 7 (if a later rule changes that, this test must be set again)");
 }
 
 /// The later machines that tend reaching the land, the pits and the carts

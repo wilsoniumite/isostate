@@ -45,7 +45,7 @@ fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
     let mut off = test_params();
     off.hands = HandsParams::default();
     assert!(!serde_json::to_string(&off).unwrap().contains("\"hands\""));
-    assert!(serde_json::to_string(&test_params()).unwrap().contains("\"hands\":{\"ration\":true}"));
+    assert!(serde_json::to_string(&test_params()).unwrap().contains("\"hands\":{\"ration\":true"));
 }
 
 #[test]

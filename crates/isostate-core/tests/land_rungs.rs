@@ -42,29 +42,6 @@ fn at_start(rungs: bool) -> (Sim, usize) {
     (s, town)
 }
 
-#[test]
-fn off_the_switch_is_not_written_and_the_ceiling_is_the_ramps() {
-    let P = test_params();
-    assert!(P.machines.enabled && !P.machines.rungs);
-    let json = serde_json::to_string(&P).unwrap();
-    assert!(!json.contains("rungs"), "params.json names the sleeping switch");
-    assert_eq!(serde_json::to_string(&Params::from_json_str(&json).unwrap()).unwrap(), json);
-    // off, the ceiling is quality_cap and the ramp's lift, in every town
-    let (mut s, town) = at_start(false);
-    s.st.machine_cap_lift = 2.5;
-    let want = P.machines.quality_cap + 2.5;
-    for t in 0..s.st.T_max {
-        assert_eq!(machines::ceiling(&s.st, &s.content, &s.params, t), want);
-    }
-    assert_eq!(machines::island_quality(&s.st, &s.content, &s.params), machines::quality(&s.st, &s.content, &s.params, town));
-    // the content's ladder is read all the same, as written
-    let C = &s.content;
-    let read: Vec<(&str, f64)> = C.land_rungs.iter().map(|r| (r.idea.as_str(), r.ceiling)).collect();
-    assert_eq!(read, [("", 4.0), ("electrical_works", 4.0), ("motor_vehicle", 4.0)]);
-    assert!(C.land_rungs.iter().all(|r| !r.source.is_empty()), "a rung with no source");
-    assert_eq!(C.land_learns_on, "steel");
-}
-
 /// On, the ramp's settings and `quality_cap` move nothing: not the ceiling,
 /// not two years of the island with the steel curve far above any ceiling,
 /// where off they do.

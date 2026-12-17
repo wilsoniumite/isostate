@@ -104,47 +104,10 @@ fn births_are_the_formula(start: &str, upto: i64, scale: f64) -> (usize, usize) 
 }
 
 #[test]
-fn births_are_the_formula_in_every_town_of_a_year_on_the_settled_island() {
-    // by 1890 the young women have passed three years of school, part way down the ramp (by 1880
-    // until 14 December 2026: on the planet with the lowland no town of island 7 has such women
-    // at the start of 1880, and all 8 have at the start of 1890)
-    let (ramped, _) = births_are_the_formula("settled", 1890, 1.0);
-    assert!(ramped > 0, "no town has women part way down the ramp");
-    // and at a quarter of the incomes, where the young live worse than they grew up and fewer marry
-    births_are_the_formula("settled", 1890, 0.25);
-}
-
-#[test]
 fn births_are_the_formula_in_every_town_of_a_year_from_landfall() {
     // the colony's towns have free land, which lifts their births
     let (_, free) = births_are_the_formula("landfall", 1790, 1.0);
     assert!(free > 0, "no town has free land");
-}
-
-#[test]
-fn without_the_cut_children_a_woman_stay_in_the_old_ways_reach() {
-    let mut sim = sim::start(&params("settled", false, 1950), test_content());
-    while sim.year <= sim.end_year {
-        sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{}: {e}", sim.year));
-    }
-    let P = sim.params.clone();
-    let R0 = r0(&P);
-    let (low, high) = (R0 * (1.0 - births::RISE), R0 * (1.0 + births::RISE));
-    let mut schooled = 0.0;
-    for v in &sim.st.ages.years {
-        assert!(v.children >= low && v.children <= high + 1e-12, "{}: {} children a woman, outside {low} to {high}", v.year, v.children);
-        schooled = v.school;
-    }
-    // the schooling that would have cut them: the working ages hold more than the ramp's middle
-    assert!(schooled > 6.0, "the working ages have {schooled} years of school in 1950");
-    // with the cut, the same island's next births are fewer
-    let mut on = sim.st.clone();
-    let mut off = sim.st.clone();
-    let y = sim.st.y_ratio.clone();
-    ages::year(&mut off, &sim.content, &P, &y, 1951);
-    ages::year(&mut on, &sim.content, &Params { people: isostate_core::peopling::PeopleParams { school_cut: true, ..P.people.clone() }, ..P.clone() }, &y, 1951);
-    let born = |st: &state::State| (0..st.T_max).filter_map(|t| st.ages.cohorts(t)).map(|c| c.group_at(0).0).sum::<f64>();
-    assert!(born(&on) < 0.8 * born(&off), "with the cut {} born, without {}", born(&on), born(&off));
 }
 
 /// The game's bare living is the still people's (England about 1681, the

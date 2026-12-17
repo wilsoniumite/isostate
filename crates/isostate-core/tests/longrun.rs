@@ -42,7 +42,7 @@ fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
     // off, params.json does not mention it
     assert!(!serde_json::to_string(&port).unwrap().contains("\"longrun\""));
     // and a live game never runs the stand-in, whatever its rules say
-    assert!(!save::params(Rules::Game, 7, 6).longrun.standin_growth);
+    assert!(!save::small_params(7, 6).longrun.standin_growth);
 }
 
 #[test]

@@ -14,15 +14,20 @@
 //!   begun by then (`Content::good_begun`; a good of a later idea that no one
 //!   has found cannot have a maker yet).
 //!
-//! The gate asked for 1750 to 1800; it plays to 1775 instead, since a year of
-//! the settled start costs some seconds and the test is to stay near two
-//! minutes. One start, with its save played again, is about 40 years of play.
+//! The gate asked for 1750 to 1800: landfall plays that; the settled start
+//! plays to 1775, since a year of it costs some seconds and the test is to
+//! stay near two minutes (`last`).
 
 use isostate_core::params::Rules;
 use isostate_core::save::{self, Game, Save, Switches};
 
-/// The last year played.
-const LAST: i64 = 1775;
+/// The last year played: 1800 at landfall, which the gate asks for and which
+/// one town plays quickly; 1775 on the settled start, whose six towns cost
+/// some seconds a year (by 1775 a landfall colony has not yet a maker for
+/// three quarters of its goods).
+fn last(landfall: bool) -> i64 {
+    if landfall { 1800 } else { 1775 }
+}
 /// The year the game is saved in, at the end of June.
 const SAVED: i64 = 1760;
 /// The year whose end the saved game and the game never closed must agree at.
@@ -65,8 +70,10 @@ fn month(game: &mut Game, start: &str) {
     }
 }
 
+#[allow(non_snake_case)]
 fn whole_game(landfall: bool) {
     let start = word(landfall);
+    let LAST = last(landfall);
     let clock = std::time::Instant::now();
     let mut game = begin(landfall);
     assert!(game.sim.check_money, "{start}: a game is played with the money check on");
@@ -135,6 +142,6 @@ fn the_settled_start_plays_to_1775_and_saves_honestly() {
 }
 
 #[test]
-fn landfall_plays_to_1775_and_saves_honestly() {
+fn landfall_plays_to_1800_and_saves_honestly() {
     whole_game(true);
 }

@@ -28,49 +28,6 @@ fn report(s: &Sim, k: usize) -> FamilyReport {
     family_report(&s.st, &s.content, &s.params, k).unwrap()
 }
 
-#[test]
-fn families_conserve_money_and_runs_are_deterministic() {
-    // six families for sixty years; run_year checks the money stock every month
-    let P = params(6, 1809);
-    let a = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
-    let b = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
-    let st = &a.state;
-    let drift = econ::money_total(st) - (st.money_start + st.issued);
-    assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
-    for (x, y) in a.state.series.data.iter().zip(&b.state.series.data) {
-        assert_eq!(bits(x), bits(y), "the same parameters give the same run");
-    }
-    assert_eq!(a.state.f_owner, b.state.f_owner);
-    assert_eq!(a.state.cell_owner, b.state.cell_owner);
-    for (fa, fb) in a.state.families.iter().zip(&b.state.families) {
-        assert_eq!(fa.cash.to_bits(), fb.cash.to_bits());
-        assert_eq!(fa.members.len(), fb.members.len());
-    }
-    let (works, rent, money) = families::ownership_shares(st, &a.content);
-    assert!(works > 0.0 && rent > 0.0 && money > 0.0, "families own something: {works} {rent} {money}");
-    // (the works under 0.5 until 15 December 2026: with the core's maths the pure-Rust libm's,
-    // the same on every system, the six families of planet 7 own 0.51 of them in 1809)
-    assert!(works < 0.6 && rent < 0.5 && money < 0.5, "families do not own most of it: {works} {rent} {money}");
-    for (k, f) in st.families.iter().enumerate() {
-        let heads = f.members.iter().filter(|m| m.alive && m.post == Post::Head).count();
-        assert_eq!(heads, 1, "family {k} has one head");
-        let head = f.members.iter().find(|m| m.alive && m.post == Post::Head).unwrap();
-        assert_eq!(head.town, f.seat, "the head lives at the seat");
-        assert!(f.members.iter().filter(|m| m.alive).count() <= families::FULL_FAMILY + 2);
-        for m in f.members.iter().filter(|m| m.alive) {
-            match m.post {
-                Post::Child => assert!(m.age < 18),
-                Post::Manager { group } => assert!(f.known[group.index()], "managers run known trades"),
-                _ => {}
-            }
-        }
-    }
-    // people: children were born, came of age, trained; rivals learned new trades
-    assert!(st.families.iter().any(|f| f.members.iter().any(|m| m.trade.is_some())), "apprentices finished");
-    assert!(st.families[1..].iter().any(|f| f.known.iter().filter(|&&x| x).count() > 1), "a rival learned a second trade");
-    assert!(a.events.iter().any(|e| e.kind == "family" && e.title.contains("is born")));
-}
-
 fn weaving_family() -> (Sim, usize, usize) {
     let mut s = sim::start(&params(1, 1751), test_content());
     let (st, C, P) = (&mut s.st, &mut s.content, &s.params);

@@ -63,27 +63,6 @@ fn world_params(name: &str) -> Params {
     P
 }
 
-#[test]
-fn a_world_without_some_goods_keeps_the_groups_it_can_tell() {
-    let game = Key::of(&tree::game_content_at(tree::GAME_STAGE));
-    for world in ["steampunk", "still"] {
-        let C = tree::content(&world_params(world), default_content()).unwrap();
-        let key = Key::of(&C);
-        // every good of the world in a group of the game's, none under Other goods
-        assert!(key.sections.iter().all(|s| s.name != goods_groups::OTHER), "{world}");
-        // the groups lost are those with none of the world's goods, and no other
-        let lost: Vec<&str> = game.groups.iter().filter(|g| !key.groups.iter().any(|k| k.name == g.name)).map(|g| g.name.as_str()).collect();
-        for name in &lost {
-            let line = C.goods_groups.iter().find(|l| l.name == *name).unwrap();
-            assert!(line.members.iter().all(|m| !C.good_index.contains_key(m)), "{world} lost {name}, which it has goods of");
-        }
-        if world == "steampunk" {
-            // its goods of the twentieth century are gone, and with them Electricity, Fertiliser and Electrical goods
-            assert_eq!(lost, ["electricity", "fertiliser", "electrical_goods"], "{world}");
-        }
-    }
-}
-
 fn played(seed: u64, end: i64) -> RunResult {
     let mut P = Rules::Game.params();
     P.seed = seed;

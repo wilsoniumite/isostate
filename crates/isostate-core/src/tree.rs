@@ -914,7 +914,11 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
     // Ship the same tables in the viewer, command-line game and replay.
     // A named world supplies its own tables, as do earlier stages in the compiler.
-    let matter = P.tree.stage == GAME_STAGE && P.tree.file.is_empty() && P.tree.world.is_empty() && P.tree.leave_out.is_empty();
+    // The Matter world's ideas are found by their causes (its machines' crafts
+    // need ideas that only `tree.causes` lays), so it is laid only with them:
+    // without, the content is the tree's own thirty goods, which the tests play
+    // (`params::test_params`).
+    let matter = P.tree.stage == GAME_STAGE && P.tree.causes && P.tree.file.is_empty() && P.tree.world.is_empty() && P.tree.leave_out.is_empty();
     let external = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
     let world = if matter { Some(include_str!("../../../data/matter/content.toml")) } else { external.as_deref() };
     let mut laid = if P.tree.file.is_empty() {
@@ -941,14 +945,7 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
 /// parameters it is used as it is, since it already carries the tree.
 pub fn test_content() -> Content {
     static MADE: std::sync::OnceLock<Content> = std::sync::OnceLock::new();
-    MADE.get_or_init(|| {
-        let P = crate::params::test_params();
-        let cures = crate::ages::played(&P);
-        let laid = lay_all(&crate::content::default_content(), DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &[], None)
-            .expect("the tree lays on data/content.toml");
-        files(&P, laid).expect("the small content needs no file")
-    })
-    .clone()
+    MADE.get_or_init(|| content(&crate::params::test_params(), crate::content::default_content()).expect("the tree lays on data/content.toml")).clone()
 }
 
 /// The first of a world's changes to the tree that is set, by its parameter's

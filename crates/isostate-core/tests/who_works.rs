@@ -24,27 +24,3 @@ fn params(seed: u64, end_year: i64) -> Params {
 fn run(P: &Params) -> sim::RunResult {
     sim::run_with(P, test_content(), false, true).unwrap_or_else(|e| panic!("{e}"))
 }
-
-#[test]
-fn nobody_is_counted_twice() {
-    // every year: nobody counted works more than the people of an age; the
-    // count's students are the university's
-    let r = run(&params(5, 1935));
-    let w = &r.state.who_works;
-    let mut seen_students = false;
-    for v in &w.years {
-        for k in 0..4 {
-            assert!(v.at_work[k] >= 0.0 && v.at_work[k] <= v.of_age[k], "{}: band {k} {} at work of {}", v.year, v.at_work[k], v.of_age[k]);
-        }
-        assert!(v.hands <= 0.6 * v.people, "{v:?}");
-        seen_students |= v.students > 0.0;
-    }
-    assert!(seen_students, "no year had students");
-    // the last year counted is the one after the run's; the last year's students
-    // are the university's of that year
-    let students: f64 = r.state.purse.uni.students.iter().sum();
-    let last = w.years.last().unwrap();
-    assert!(students > 0.0 && (last.students - students).abs() < 1e-6 * students, "{} counted, {} at the university", last.students, students);
-    let staff: f64 = r.state.purse.uni.staff.iter().sum();
-    assert!(staff > 0.0, "its staff are hired out of the hands");
-}

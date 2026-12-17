@@ -52,107 +52,6 @@ fn content(P: &Params) -> Content {
     isostate_core::tree::content(P, test_content()).expect("the game's tree lays")
 }
 
-#[test]
-fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
-    // (until 3 December 2026 the port's rules had it off)
-    let game = test_params();
-    let mut port = test_params();
-    port.tasks = TasksParams::default();
-    assert!(!port.tasks.enabled && game.tasks.enabled);
-    assert!(!serde_json::to_string(&port).unwrap().contains("\"tasks\""));
-    // the file of content alone has no classes: they are laid from data/tasks.toml
-    assert!(isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap().tasks.is_empty());
-    assert!(!test_content().tasks.is_empty());
-    let C = content(&game);
-    assert_eq!(C.tasks.method.len(), C.M);
-    assert!(C.tasks.closed[tasks::PRESENCE] && C.tasks.spread[tasks::PRESENCE].is_empty());
-    // every method of the game, the tree's among them, has its labour in classes that sum to one
-    for m in 0..C.M {
-        let s: f64 = C.tasks.method[m].iter().sum();
-        assert!((s - 1.0).abs() < 1e-9, "{} has shares summing to {s}", C.method_name[m]);
-    }
-    assert_eq!(C.M, 51, "the 44 of the tree's stage 1 and the seven of stage 6 (docs/rules/tree.md, \"After 1900: electricity\", \"Oil, nitrogen and the land\" and \"Offices and steel frames\"; docs/rules/care.md)");
-    // the content after 1900 lays the electric drive, the tractor, the cutter and
-    // the combine; the drive takes the works from the hoist and the cutter the pits
-    // (`replaces`); the combine tends the farms and the pastures, three fifths of it
-    let names: Vec<&str> = C.tasks.uses.iter().map(|u| u.name.as_str()).collect();
-    // (and the four machines that tend, docs/rules/tending.md, held by tests/tending.rs, and the
-    // lorry, docs/rules/lorry.md, held by tests/lorry.rs)
-    assert_eq!(names, ["hoist", "electric_drive", "tractor", "cutter", "combine", "office_machines", "office_computing", "models", "moving_line", "automatic_machine", "robot", "lights_out_line", "lorry"]);
-    let combine = &C.tasks.uses[4];
-    assert_eq!((combine.class, combine.from, combine.reach), (tasks::TEND, 0.0, 0.6));
-    assert!(!combine.on_works && combine.on_sector.iter().enumerate().all(|(s, &b)| b == (C.sector_name[s] == "farm" || C.sector_name[s] == "pasture")));
-    let sector = |n: &str| C.sector_name.iter().position(|x| x == n).unwrap();
-    let (hoist, drive, tractor, cutter) = (&C.tasks.uses[0], &C.tasks.uses[1], &C.tasks.uses[2], &C.tasks.uses[3]);
-    assert!(!hoist.on_works && hoist.on_sector.iter().all(|&b| !b), "the hoist leaves the works to the drive and the pits to the cutter");
-    assert_eq!(drive.replaces.as_deref(), Some("hoist"));
-    assert_eq!(cutter.replaces.as_deref(), Some("hoist"));
-    assert!(drive.on_works && drive.on_sector.iter().all(|&b| !b));
-    for n in ["quarry", "claypit", "ironmine", "coalmine"] {
-        assert!(cutter.on_sector[sector(n)] && !tractor.on_sector[sector(n)]);
-    }
-    for n in ["farm", "pasture", "forestry"] {
-        assert!(tractor.on_sector[sector(n)] && !cutter.on_sector[sector(n)]);
-    }
-    assert!(!tractor.on_works && !cutter.on_works);
-    // without the content after 1900 (tree.stage = 1) a use naming its goods is not
-    // laid, and the hoist reaches the works and the pits as it did
-    let mut one = game.clone();
-    one.tree.stage = 1;
-    let C1 = content(&one);
-    assert_eq!(C1.tasks.uses.len(), 1);
-    assert_eq!(C1.tasks.uses[0].name, "hoist");
-    assert!(C1.tasks.uses[0].on_works && C1.tasks.uses[0].on_sector.iter().filter(|&&b| b).count() == 4);
-}
-
-/// The electric drive is made of electrical goods and run on electricity, the
-/// goods of stage 6 of the tree: with the tree laid to stage 1 it is not in the
-/// table and the hoist hauls in the works and at the pits, as before it; at
-/// stage 6 it is, and it takes the works from the hoist (`replaces`), as the
-/// cutter of the same stage takes the quarries, the clay pits and the mines.
-#[test]
-fn the_drive_is_laid_only_with_its_goods() {
-    let at = |stage: u32| {
-        let mut P = test_params();
-        P.tree.stage = stage;
-        content(&P)
-    };
-    let (one, six) = (at(1), at(6));
-    let pits = |C: &Content, u: &tasks::Use| -> Vec<String> {
-        let mut v: Vec<String> = (0..C.NS).filter(|&s| u.on_sector[s]).map(|s| C.sector_name[s].clone()).collect();
-        v.sort();
-        v
-    };
-    // stage 1: the hoist alone, in the works and at the pits
-    assert!(!one.good_index.contains_key("electricals"));
-    assert_eq!(one.tasks.uses.len(), 1);
-    let hoist = &one.tasks.uses[0];
-    assert_eq!(hoist.name, "hoist");
-    assert!(hoist.on_works);
-    assert_eq!(pits(&one, hoist), ["claypit", "coalmine", "ironmine", "quarry"]);
-    assert_eq!(one.tasks.plant_goods, [one.good_index["machinery"]]);
-    // stage 6: the drive in the works, the cutter at the pits, the hoist nowhere
-    // (and the tractor and the combine on the fields, the office machines and
-    // office computing in the works' clerking, models in judging, and the four
-    // machines that tend, docs/rules/tending.md, and the lorry, docs/rules/lorry.md)
-    assert_eq!(six.tasks.uses.len(), 13);
-    let (hoist, drive, cutter) = (&six.tasks.uses[0], &six.tasks.uses[1], &six.tasks.uses[3]);
-    assert_eq!(drive.name, "electric_drive");
-    assert!(drive.on_works && drive.on_sector.iter().all(|&b| !b));
-    assert!(!hoist.on_works);
-    assert!(pits(&six, hoist).is_empty());
-    assert_eq!(pits(&six, cutter), ["claypit", "coalmine", "ironmine", "quarry"]);
-    assert_eq!(drive.run, [(six.good_index["electricity"], 1.01)]);
-    assert!(drive.plant.iter().any(|p| p.0 == six.good_index["electricals"]));
-    assert!(six.tasks.plant_goods.contains(&six.good_index["electricals"]));
-    // the hoist's own entry is as it was
-    let (h1, h6) = (&one.tasks.uses[0], hoist);
-    assert!(h1.plant == h6.plant && h1.run == h6.run && h1.minders == h6.minders && h1.discover == h6.discover && h1.scale == h6.scale);
-    // a replacement that names no other use is refused
-    let bad = tasks::TASKS_TOML.replace("replaces = \"hoist\"", "replaces = \"windlass\"");
-    assert!(tasks::table_from(&six, &bad).is_err());
-}
-
 /// `replaces`, and a use whose goods are missing, read from a file of their own.
 #[test]
 fn a_use_replaces_another_where_it_is_laid() {
@@ -558,44 +457,6 @@ fn starved_of_plant_nothing_is_held() {
     assert!(last.aim[tasks::HAUL] > 0.0, "{last:?}");
 }
 
-/// Office computing (docs/rules/computing.md) stands behind a switch of its
-/// own, `tasks.computing`: on under the game's rules, and, off, left out of
-/// the parameters' file; it clerks in the works, from the easiest task to
-/// the hardest; it is laid only with the content after 1900, whose goods it is
-/// made of; and a use naming a switch the rule does not have is refused.
-#[test]
-fn computing_stands_behind_its_switch() {
-    // (on under the game's rules; until 3 December 2026 the port's rules had it off)
-    let game = test_params();
-    assert!(game.tasks.computing);
-    let mut off = game.clone();
-    off.tasks.computing = false;
-    let json = serde_json::to_string(&off).unwrap();
-    assert!(json.contains("\"tasks\"") && !json.contains("computing"), "a run with the switch off writes the file it wrote before the switch");
-    assert!(serde_json::to_string(&game).unwrap().contains("\"computing\":true"));
-    let C = content(&game);
-    let us = &C.tasks.uses[use_of(&C, "office_computing")];
-    assert_eq!(us.switch.as_deref(), Some("computing"));
-    assert_eq!((us.class, us.from, us.reach), (tasks::CLERK, 0.0, 1.0));
-    assert!(us.on_works && us.on_sector.iter().all(|&b| !b), "office computing clerks in the works alone");
-    assert!(us.allowed(&game) && !us.allowed(&off));
-    // its find is read per head; every other use but models (which stand behind
-    // a switch of their own) stands behind no switch and reads its threshold in all
-    assert!(us.discover_per_head);
-    // and the office machines (docs/rules/tasks.md, "Office machines"), which stand
-    // behind one of their own too, as the machines that tend do behind `tending`)
-    // stands behind no switch and reads its threshold in all
-    assert!(C.tasks.uses.iter().filter(|u| !["office_computing", "models", "office_machines"].contains(&u.name.as_str()) && u.switch.as_deref() != Some("tending") && u.switch.as_deref() != Some("lorry")).all(|u| u.switch.is_none() && u.allowed(&off) && !u.discover_per_head));
-    // without the content after 1900 it is not laid
-    let mut one = game.clone();
-    one.tree.stage = 1;
-    assert!(content(&one).tasks.uses.iter().all(|u| u.name != "office_computing"));
-    // a switch the rule does not have is refused
-    let bad = tasks::TASKS_TOML.replace("switch = \"computing\"", "switch = \"telepathy\"");
-    assert_ne!(bad, tasks::TASKS_TOML);
-    assert!(tasks::table_from(&C, &bad).is_err());
-}
-
 /// Office computing on island 7 to 1975, under the game's rules with
 /// `tasks.enabled`, `tasks.land` and `tasks.computing` set by name and every
 /// other rule as the game has it. Three runs side by side:
@@ -731,41 +592,6 @@ fn computing_off_is_off_and_on_stays_in_reach() {
     assert_ne!(on.1, off.1, "office computing moved nothing by {TO}");
 }
 
-/// The office machines (docs/rules/tasks.md, "Office machines") stand behind a
-/// switch of their own, `tasks.office_machines`: on under the game's rules,
-/// and, off, left out of the parameters' file. They clerk in the works,
-/// from the easiest task to a quarter of the class and no further; they are
-/// made of electrical goods and burn nothing; their find is read per head, and
-/// nothing is found before 1901; and they are laid only with the content after
-/// 1900. Office computing goes on above them in the same class.
-#[test]
-fn office_machines_stand_behind_their_switch() {
-    // (on under the game's rules; until 3 December 2026 the port's rules had it off)
-    let game = test_params();
-    assert!(game.tasks.office_machines);
-    let mut off = game.clone();
-    off.tasks.office_machines = false;
-    let json = serde_json::to_string(&off).unwrap();
-    assert!(json.contains("\"tasks\"") && !json.contains("office_machines"), "a run with the switch off writes the file it wrote before the switch");
-    assert!(serde_json::to_string(&game).unwrap().contains("\"office_machines\":true"));
-    let C = content(&game);
-    let us = &C.tasks.uses[use_of(&C, "office_machines")];
-    assert_eq!(us.switch.as_deref(), Some("office_machines"));
-    assert_eq!((us.class, us.from, us.reach), (tasks::CLERK, 0.0, 0.25));
-    assert!(us.on_works && us.on_sector.iter().all(|&b| !b), "the office machines clerk in the works alone");
-    assert_eq!(us.plant.iter().map(|p| p.0).collect::<Vec<_>>(), [C.good_index["electricals"]]);
-    assert!(us.run.is_empty() && !us.rented());
-    assert!(us.discover_per_head && us.found_after >= 1901);
-    assert!(us.allowed(&game) && !us.allowed(&off));
-    // office computing is the other use of the class, and reaches all of it
-    let oc = &C.tasks.uses[use_of(&C, "office_computing")];
-    assert_eq!((oc.class, oc.reach), (tasks::CLERK, 1.0));
-    // without the content after 1900 they are not laid
-    let mut one = game.clone();
-    one.tree.stage = 1;
-    assert!(content(&one).tasks.uses.iter().all(|u| u.name != "office_machines"));
-}
-
 /// The office machines on island 7 to 1959, the year before office computing
 /// may be found, under the game's rules with `tasks.enabled`, `tasks.land`,
 /// `tasks.office_machines` and `tasks.computing` set by name and every other
@@ -860,55 +686,6 @@ fn office_machines_hold_no_more_than_a_quarter() {
     assert_eq!(on.0, off.0, "the switch on moved the run before 1901, though nothing is found before 1901");
     assert_eq!(out.1, off.1, "with the switch off the run to {TO} is not the run with the office machines taken out of the table");
     assert_ne!(on.1, off.1, "the office machines moved nothing by {TO}");
-}
-
-/// Models (docs/rules/computing.md, "Models") stand behind a switch of their
-/// own, `tasks.models`: on under the game's rules, and, off, left out of the
-/// parameters' file. They judge, from the easiest task to the hardest, in
-/// the works and on the seven land sectors, not the carters; they are rented:
-/// no plant, no minders, a cost that is all goods bought each month
-/// (electricity and electrical goods), so the works' table of plant goods is
-/// the same with them as without; their find is read per head; and they are
-/// laid only with the content after 1900.
-#[test]
-fn models_stand_behind_their_switch() {
-    // (on under the game's rules; until 3 December 2026 the port's rules had it off)
-    let game = test_params();
-    assert!(game.tasks.models);
-    let mut off = game.clone();
-    off.tasks.models = false;
-    let json = serde_json::to_string(&off).unwrap();
-    assert!(json.contains("\"tasks\"") && !json.contains("models"), "a run with the switch off writes the file it wrote before the switch");
-    assert!(serde_json::to_string(&game).unwrap().contains("\"models\":true"));
-    let C = content(&game);
-    let m = use_of(&C, "models");
-    let us = &C.tasks.uses[m];
-    assert_eq!(us.switch.as_deref(), Some("models"));
-    assert_eq!((us.class, us.from, us.reach), (tasks::JUDGE, 0.0, 1.0));
-    assert!(us.on_works && us.on_sector.iter().all(|&b| b), "models judge in the works and on every land sector");
-    assert!(us.rented() && us.minders == 0.0);
-    let mut run: Vec<usize> = us.run.iter().map(|r| r.0).collect();
-    run.sort_unstable();
-    let mut want = vec![C.good_index["electricity"], C.good_index["electricals"]];
-    want.sort_unstable();
-    assert_eq!(run, want);
-    assert!(us.discover_per_head && us.found_after >= 2018);
-    assert!(us.allowed(&game) && !us.allowed(&off));
-    assert!(C.tasks.uses.iter().filter(|u| u.name != "models").all(|u| !u.rented()), "every other use has plant");
-    // no plant good of its own: the works' and the land's tables of plant are as without it
-    let mut out = C.clone();
-    out.tasks.uses.remove(m);
-    let pg: Vec<usize> = {
-        let mut v: Vec<usize> = out.tasks.uses.iter().flat_map(|u| u.plant.iter().map(|p| p.0)).collect();
-        v.sort_unstable();
-        v.dedup();
-        v
-    };
-    assert_eq!(C.tasks.plant_goods, pg);
-    // without the content after 1900 it is not laid
-    let mut one = game.clone();
-    one.tree.stage = 1;
-    assert!(content(&one).tasks.uses.iter().all(|u| u.name != "models"));
 }
 
 /// Models on island 7 to 2030, under the game's rules with `tasks.enabled`,

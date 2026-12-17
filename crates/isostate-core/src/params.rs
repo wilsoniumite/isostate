@@ -786,12 +786,20 @@ pub fn test_island() -> Params {
 /// (`tree::test_content`, which a test plays with these). A test of one
 /// mechanism plays this: a year of it costs a small part of a year of the 300
 /// goods. Ideas come by the calendar, as they do on that content
-/// (`tree.causes` off, which only the Matter world lays). Nothing a player
-/// runs calls it.
+/// (`tree.causes` off, which only the Matter world lays, and with it the
+/// rungs of `tasks.rungs`, which are ideas found by their causes). Nothing a
+/// player runs calls it.
 pub fn test_params() -> Params {
     let mut P = default_params();
-    P.tree.causes = false;
+    small(&mut P);
     P
+}
+
+/// FOR THE TESTS: the two switches that lay the Matter world's ideas set as
+/// the small content has them (`test_params`), whatever else `P` holds.
+pub fn small(P: &mut Params) {
+    P.tree.causes = false;
+    P.tasks.rungs = false;
 }
 
 /// The tests' frozen island laid on `P`, whatever else `P` holds: the island

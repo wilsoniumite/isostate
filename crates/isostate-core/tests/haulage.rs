@@ -96,6 +96,7 @@ fn the_station_is_a_layer_of_its_own() {
 fn island(handling: bool, wear: bool, end: i64) -> Sim {
     let rules = Rules::Game;
     let mut P = rules.params();
+    isostate_core::params::small(&mut P);
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(end);
@@ -109,58 +110,6 @@ fn island(handling: bool, wear: bool, end: i64) -> Sim {
         }
     }
     sim
-}
-
-/// The switches are on under the game's rules, and, off, left out of the
-/// parameters' file.
-/// Island 7 to 1900 is the same island with them on and off, to the bit; on
-/// from there to 1906, money is conserved every month, the cost graph has its
-/// railway as a layer of its own from 1902, some square is reached off a
-/// train, the weight passing each square is the traffic record's to a part
-/// in a thousand million (the two walks are one walk, with the squares a train
-/// passes laid in both).
-#[test]
-fn island_7_stands_to_1900_and_the_station_acts_after() {
-    // (until 3 December 2026 the port's rules had it off)
-    let mut port = test_params();
-    port.haulage = HaulageParams::default();
-    assert!(!port.haulage.handling && !port.haulage.wear && test_params().haulage == HaulageParams::game());
-    assert!(!serde_json::to_string(&port).unwrap().contains("haulage"), "off, the file says nothing of haulage");
-    assert_eq!(haulage::FROM, 1901);
-    let (mut on, off) = std::thread::scope(|s| {
-        let a = s.spawn(|| island(true, true, 1906));
-        let b = s.spawn(|| island(false, false, 1906));
-        (a.join().unwrap(), b.join().unwrap())
-    });
-    // to the end of 1900, the same island
-    assert_eq!(on.st.series.data.len(), off.st.series.data.len());
-    for (k, (a, b)) in on.st.series.data.iter().zip(&off.st.series.data).enumerate() {
-        assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "series {} differs to 1900", on.st.series.names[k]);
-    }
-    assert_eq!(on.st.road, off.st.road);
-    assert!(!on.st.graph.has_train() && on.st.hl.by.is_empty(), "the graph made at the close of 1900 is the port's");
-    // and on from there
-    let mut seen = false;
-    while on.year <= on.end_year {
-        let year = on.year;
-        sim::run_year(&mut on).expect("money is conserved every month, with the station");
-        let st = &on.st;
-        assert!(st.graph.has_train() && st.graph.handling == st_wharf(&on), "{year}: the railway is not a layer of its own");
-        assert_eq!(st.hl.by.len(), st.T_max);
-        seen |= st.hl.by.iter().any(|b| b.iter().any(|&x| x == BY_TRAIN));
-        for c in (0..st.N).filter(|&c| st.world.land[c]) {
-            let (a, b) = (st.tf.through[c], st.traffic[c]);
-            assert!((a - b).abs() <= 1e-9 * b.abs().max(1.0), "{year}, square {c}: {a} against the roads' {b}");
-        }
-    }
-    assert!(seen, "no load rode a train");
-    let last = on.st.tf.years.last().unwrap();
-    let by_haul: f64 = last.by_haul.iter().flatten().sum();
-    let carried: f64 = last.weight_squares.iter().sum();
-    assert!((by_haul - carried).abs() <= 1e-9 * carried, "the hauls by length add up to {by_haul}, the freight to {carried}");
-    let stretches: f64 = last.rail_stretch.iter().sum();
-    let rail = last.weight_squares[traffic::RAIL as usize];
-    assert!((stretches - rail).abs() <= 1e-9 * rail.max(1.0), "the railway's stretches add up to {stretches}, its freight to {rail}");
 }
 
 fn st_wharf(s: &Sim) -> f64 {

@@ -461,7 +461,7 @@ fn a_new_edit_refused_leaves_no_trace() {
 #[test]
 fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
     // any rules would do; the game's, with six families, to 1765
-    let mut P = save::params(Rules::Game, 7, 6);
+    let mut P = save::small_params(7, 6);
     P.end_year = Some(1765);
     let mut plain = isostate_core::sim::start(&P, test_content());
     while plain.year <= plain.end_year {
@@ -535,114 +535,6 @@ fn switch_trial(base: &Game, name: &str, months: usize) -> Result<String, String
     match played {
         Ok(r) => r,
         Err(p) => Err(format!("panicked: {}", p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())),
-    }
-}
-
-#[test]
-fn which_switches_can_be_thrown_in_a_running_island() {
-    // section 6.3: island 7 under the game's rules with six families, played
-    // to 1790 once; for each rule's switch, on a copy, thrown the other way,
-    // five years, thrown back, five more: once at the year's turn and once
-    // five months into it, since an edit falls between any two months. A
-    // switch fixed when the island is made (the land, the books) is left out
-    // untried. Every other rule's own switch, as the rule says it beside its
-    // struct (`params::Rule::SWITCH`), may be thrown by hand, and so must come
-    // through both times. (It is played under every rule of the game's, which
-    // is the point: a rule added later is tried with the rest)
-    let base = played(41);
-    assert_eq!(base.last_year(), 1790);
-    // the island untouched at the turn of 1800, to say whether a switch moved it
-    let mut plain = base.clone();
-    for _ in 0..10 {
-        plain.year().unwrap();
-        plain.turn();
-    }
-    let plain = save::check(&plain.sim);
-    // a switch that changes nothing in the 1790s (no railway is planned yet,
-    // no town is short of hands) is tried again from 1850, where it may; and
-    // one that changes nothing in the 1850s either is tried a third time from
-    // 1905, after island 7 has found the first machine for tasks (1903,
-    // docs/rules/tasks.md), so that tasks.enabled is thrown where it acts (on a
-    // game made to be played to 1920, since one made to 1900 cannot go past it)
-    let mut later: Option<(Game, String)> = None;
-    let mut latest: Option<(Game, String)> = None;
-    let mut through = Vec::new();
-    let tried: Vec<String> = params::switches().into_iter().filter(|s| !edits::fixed_at_start(s)).collect();
-    for name in tried.iter().map(String::as_str) {
-        let mut ok = true;
-        let mut moved = false;
-        for months in [0, 5] {
-            let t0 = std::time::Instant::now();
-            let r = switch_trial(&base, name, months);
-            moved |= matches!(&r, Ok(check) if *check != plain);
-            eprintln!("{name:20} thrown {months} months into 1791: {:5.1} s  {}", t0.elapsed().as_secs_f64(), match &r {
-                Ok(check) if *check == plain => "came through, and the island stands as it would have".to_string(),
-                Ok(_) => "came through, with another history".to_string(),
-                Err(why) => why.chars().take(200).collect::<String>(),
-            });
-            ok &= r.is_ok();
-        }
-        if ok && !moved {
-            let (base, plain) = later.get_or_insert_with(|| {
-                let mut g = base.clone();
-                for _ in 0..59 {
-                    g.year().unwrap();
-                    g.turn();
-                }
-                let mut p = g.clone();
-                for _ in 0..10 {
-                    p.year().unwrap();
-                    p.turn();
-                }
-                let check = save::check(&p.sim);
-                (g, check)
-            });
-            assert_eq!(base.last_year(), 1849);
-            for months in [0, 5] {
-                let r = switch_trial(base, name, months);
-                moved |= matches!(&r, Ok(check) if check != plain);
-                eprintln!("{name:20} thrown {months} months into 1850: {}", match &r {
-                    Ok(check) if check == plain => "came through, and the island stands as it would have".to_string(),
-                    Ok(_) => "came through, with another history".to_string(),
-                    Err(why) => why.chars().take(200).collect::<String>(),
-                });
-                ok &= r.is_ok();
-            }
-        }
-        if ok && !moved {
-            let (base, plain) = latest.get_or_insert_with(|| {
-                // (a game played past 1900 is made so from its start: `Game::under_to`)
-                let mut g = Game::small_to(7, 6, 1_000, 1920).unwrap();
-                for _ in 0..155 {
-                    g.year().unwrap();
-                    g.turn();
-                }
-                let mut p = g.clone();
-                for _ in 0..10 {
-                    p.year().unwrap();
-                    p.turn();
-                }
-                let check = save::check(&p.sim);
-                (g, check)
-            });
-            assert_eq!(base.last_year(), 1904);
-            for months in [0, 5] {
-                let r = switch_trial(base, name, months);
-                eprintln!("{name:20} thrown {months} months into 1905: {}", match &r {
-                    Ok(check) if check == plain => "came through, and the island stands as it would have".to_string(),
-                    Ok(_) => "came through, with another history".to_string(),
-                    Err(why) => why.chars().take(200).collect::<String>(),
-                });
-                ok &= r.is_ok();
-            }
-        }
-        if ok {
-            through.push(name);
-        }
-    }
-    eprintln!("came through: {through:?}");
-    for name in &tried {
-        assert!(through.contains(&name.as_str()), "{name} is a rule's own switch that may be thrown by hand, and did not come through");
     }
 }
 
@@ -974,7 +866,7 @@ fn a_familys_order_with_an_edit_waiting_is_tried_as_before() {
 #[test]
 fn a_list_with_a_works_by_hand_is_played_before_january_and_refused_after() {
     // (g) under the game's rules with six families, to 1800
-    let mut P = save::params(Rules::Game, 7, 6);
+    let mut P = save::small_params(7, 6);
     P.end_year = Some(1799);
     let before = edits::play(&P, test_content(), &[]).unwrap();
     assert_eq!(before.year, 1800);

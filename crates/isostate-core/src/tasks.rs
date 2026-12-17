@@ -2882,6 +2882,8 @@ mod tests {
         P.tasks.rungs = false;
         P.tasks.whole = false;
         P.people.far_cost = true;
+        // the Matter world, whose tractor this is, with its ideas found by their causes
+        P.tree.causes = true;
         let mut C = crate::tree::content(&P, crate::content::default_content()).unwrap();
         let (mut st, _) = sim::init_state(&P, &C);
         let s = C.sector_name.iter().position(|name| name == "pasture").unwrap();
