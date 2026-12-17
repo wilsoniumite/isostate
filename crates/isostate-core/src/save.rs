@@ -446,6 +446,19 @@ impl Game {
         Ok(Game { sim: sim::try_start(&P, crate::tree::test_content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
+    /// FOR THE TESTS: a new game under the game's rules on the tests' frozen
+    /// island and the small content (`on_test_island`), to 1900: what a test of
+    /// one mechanism plays where a player's game would be `Game::new`. Its save
+    /// is opened with `load_on_test_island`.
+    pub fn small(seed: u64, families: usize, started: u64) -> Game {
+        Game::small_to(seed, families, started, 1900).expect("a game on the tests' island begins")
+    }
+
+    /// FOR THE TESTS: `small`, played to the year `to`.
+    pub fn small_to(seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
+        Game::on_test_island(Rules::Game, seed, families, started, to, false, false, Switches::default(), &crate::island::Island::default())
+    }
+
     /// The island's settings the game was made with (island.rs): None where a
     /// setting is as the island comes. They are fixed at the start (no edit
     /// by hand may set the land, the people of 1750 or the first towns:

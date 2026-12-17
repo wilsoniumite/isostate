@@ -127,7 +127,7 @@ fn check(g: &Game) {
 
 #[test]
 fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
-    let mut g = Game::new(7, 6, 0);
+    let mut g = Game::small(7, 6, 0);
     // before a year has closed the books have nothing to show, and it says so
     let e = tell(&g.sim, Thing::Making(0)).expect_err("no year closed yet");
     assert!(e.starts_with("No year has closed yet") && e.ends_with('.'), "{e}");
@@ -145,7 +145,7 @@ fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
 fn without_the_books_the_making_is_refused_in_a_sentence() {
     // a game begun with the books switched off (until 3 December 2026, the
     // port's rules, which kept none)
-    let mut g = Game::under(Rules::Game, 7, 6, 0);
+    let mut g = Game::small(7, 6, 0);
     let mut P = g.sim.params.clone();
     P.accounts.enabled = false;
     P.gauges.enabled = false;

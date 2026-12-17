@@ -27,7 +27,7 @@ fn by_hand(edit: Edit) -> Order {
 
 /// Island 7 played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -199,7 +199,7 @@ fn the_panels_offers_are_the_trays_edits_and_a_session_with_them_plays_again_the
     assert_eq!(g.sim.events.iter().filter(|e| e.kind == "hand").count(), 3);
 
     // saved and loaded, the same to the last digit
-    let b = save::load(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted && b.refused.is_empty(), "{:?}", b.refused);
     assert_eq!(save::check(&b.game.sim), save::check(&g.sim));
     assert_eq!(b.game.sim.st.by_hand, g.sim.st.by_hand);

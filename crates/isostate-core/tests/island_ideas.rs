@@ -140,7 +140,7 @@ fn a_drop_offers_nothing_that_does_nothing() {
 fn a_pin_by_drag_gives_the_island_of_the_same_dated_edit_from_the_command_line() {
     use isostate_core::save::{self, Game, Order, Save};
     // a game as the viewer plays one, two months into 1801
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     let mut learnt = Learnt::default();
     for _ in 0..51 {
         g.year().unwrap();
@@ -177,7 +177,7 @@ fn a_pin_by_drag_gives_the_island_of_the_same_dated_edit_from_the_command_line()
     }
     assert_eq!(g.sim.year, 1811);
     // saved and loaded, the same; and a run with no window given the same edits, dated as the log has them
-    let b = save::load(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted && b.refused.is_empty());
     assert_eq!(save::check(&b.game.sim), save::check(&g.sim));
     let mut P = save::params(Rules::Game, 7, 6);

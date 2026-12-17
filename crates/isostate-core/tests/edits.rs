@@ -22,7 +22,7 @@ fn series_bits(g: &Game) -> Vec<Vec<u64>> {
 
 /// A game on island 7 played `years` years from its start, at the turn.
 fn played(years: usize) -> Game {
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -91,7 +91,7 @@ fn a_session_with_edits_saved_and_loaded_is_the_same_to_the_last_digit() {
 
     let text = a.save(2_000).to_text();
     assert!(text.contains(r#""kind":"by_hand","edit":{"what":"people""#), "{text}");
-    let b = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted, "a session with edits loads without drift");
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let mut b = b.game;
@@ -201,7 +201,7 @@ fn a_refused_edit_leaves_no_trace() {
         }
     }
     // a harvest with the weather switched off (until 3 December 2026, under the port's rules)
-    let mut dry = Game::under(Rules::Game, 7, 6, 0);
+    let mut dry = Game::small(7, 6, 0);
     dry.sim.params.harvest = Default::default();
     let check = save::check(&dry.sim);
     let why = dry.give(by_hand(Edit::Harvest { town: None, factor: 0.9 })).unwrap_err();
@@ -291,7 +291,7 @@ fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
     for what in ["discover", "rule", "found_town"] {
         assert!(text.contains(&format!(r#""kind":"by_hand","edit":{{"what":"{what}""#)), "{what}: {text}");
     }
-    let b = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted, "a session with the new edits loads without drift");
     assert!(b.refused.is_empty(), "{:?}", b.refused);
     let mut b = b.game;
@@ -448,7 +448,7 @@ fn a_new_edit_refused_leaves_no_trace() {
     }
     // a town by hand with the people's founding rule switched off (until 3
     // December 2026, under the port's rules)
-    let mut still = Game::under(Rules::Game, 7, 6, 0);
+    let mut still = Game::small(7, 6, 0);
     still.sim.params.people.enabled = false;
     let st = &still.sim.st;
     let cell = (0..st.N).find(|&c| st.world.land[c] && st.catch[c] >= 0 && !st.town_node.contains(&c)).unwrap();
@@ -612,7 +612,7 @@ fn which_switches_can_be_thrown_in_a_running_island() {
         if ok && !moved {
             let (base, plain) = latest.get_or_insert_with(|| {
                 // (a game played past 1900 is made so from its start: `Game::under_to`)
-                let mut g = Game::under_to(Rules::Game, 7, 6, 1_000, 1920).unwrap();
+                let mut g = Game::small_to(7, 6, 1_000, 1920).unwrap();
                 for _ in 0..155 {
                     g.year().unwrap();
                     g.turn();
@@ -760,7 +760,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!((g.sim.st.F_count, &g.sim.st.by_hand, &g.orders, g.sim.events.len()), (works, &ledger, &log, news), "nothing is done yet");
     // saved in the middle of the year, and loaded
     let text = g.save(2_000).to_text();
-    let mid = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let mid = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!mid.drifted && mid.refused.is_empty(), "{:?}", mid.refused);
     assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
     assert_eq!(mid.game.waiting, g.waiting);
@@ -772,7 +772,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!(g.sim.st.by_hand, ledger);
     // saved at the turn before it is carried out, and loaded
     let text = g.save(3_000).to_text();
-    let mut turn = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let mut turn = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!turn.drifted && turn.refused.is_empty(), "{:?}", turn.refused);
     assert_eq!(turn.game.waiting, g.waiting);
     let outcomes = g.turn();
@@ -795,7 +795,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     // and saved after it, loaded, played on: the same
     g.year().unwrap();
     g.turn();
-    let after = save::load(&Save::from_text(&g.save(4_000).to_text()).unwrap(), |_| {}).unwrap();
+    let after = save::load_on_test_island(&Save::from_text(&g.save(4_000).to_text()).unwrap(), |_| {}).unwrap();
     assert!(!after.drifted && after.refused.is_empty(), "{:?}", after.refused);
     assert_eq!(save::check(&after.game.sim), save::check(&g.sim));
     assert_eq!(series_bits(&after.game), series_bits(&g));
@@ -855,7 +855,7 @@ fn a_works_by_hand_refused_leaves_no_trace() {
     // (At the turn into 1790 until 14 December 2026: on the planet with the lowland no
     // square of island 7 is nine tenths built up at the end of 1785 or, here, of 1789;
     // one is at the end of 1790, three of 1795 and six of 1800)
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     let mut P = g.sim.params.clone();
     P.carting.sourced = false;
     g.sim = isostate_core::sim::start(&P, isostate_core::test_content());

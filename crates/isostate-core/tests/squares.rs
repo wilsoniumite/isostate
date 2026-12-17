@@ -309,14 +309,14 @@ fn the_log_reads_back_what_was_written() {
 #[test]
 fn a_save_plays_again_with_its_squares_and_a_record_without_them_keeps_none() {
     // a game under the game's rules, three years, saved and played again
-    let mut g = save::Game::new(4, 6, 0);
+    let mut g = save::Game::small(4, 6, 0);
     assert!(g.sim.params.squares.enabled);
     for _ in 0..3 {
         g.year().unwrap();
         g.turn();
     }
     let text = g.save(0).to_text();
-    let again = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    let again = save::load_on_test_island(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let (a, b) = (&g.sim.st.sq, &again.game.sim.st.sq);
     assert!(a.told == 3 && b.told == 3 && !a.whole().is_empty());

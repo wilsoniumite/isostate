@@ -389,7 +389,7 @@ fn the_books_follow_what_a_player_does_between_years() {
 #[test]
 fn a_loaded_game_has_its_books_again() {
     // a save is the player's orders; loading plays the years over, books and all
-    let mut g = save::Game::new(3, 6, 0);
+    let mut g = save::Game::small(3, 6, 0);
     let d = pending(&g.sim.st, 0);
     g.give(save::Order::decide(&g.sim, d[0].id, 0).unwrap()).unwrap();
     for _ in 0..3 {
@@ -399,7 +399,7 @@ fn a_loaded_game_has_its_books_again() {
     let cell = (0..g.sim.st.N).find(|&c| g.sim.st.catch[c] == seat && may_buy_land(&g.sim.st, 0, c).is_ok()).expect("some land to buy at the seat");
     g.give(save::Order::BuyLand { cell }).expect("the land is bought");
     g.year().unwrap();
-    let again = save::load(&g.save(0), |_| {}).unwrap();
+    let again = save::load_on_test_island(&g.save(0), |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let (was, now) = (&g.sim.st.acct, &again.game.sim.st.acct);
     assert_eq!(was.years.len(), 4);
@@ -452,7 +452,7 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
     // month, through the year's end where what waited is carried out and well
     // into the year after the next, its books are those of the game that was
     // never left: the sums the books were running in June came back too.
-    let mut g = save::Game::new(3, 6, 0);
+    let mut g = save::Game::small(3, 6, 0);
     let d = pending(&g.sim.st, 0);
     g.give(save::Order::decide(&g.sim, d[0].id, 0).unwrap()).unwrap();
     for _ in 0..2 {
@@ -472,7 +472,7 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
     let saved = save::Save::from_text(&g.save(0).to_text()).unwrap();
     assert_eq!((saved.year, saved.month, saved.orders.len(), saved.waiting.len()), (1751, 5, 2, 2));
 
-    let again = save::load(&saved, |_| {}).unwrap();
+    let again = save::load_on_test_island(&saved, |_| {}).unwrap();
     assert!(!again.drifted && again.refused.is_empty());
     let mut h = again.game;
     same_books(&g.sim, &h.sim, "in June 1752");
@@ -586,12 +586,12 @@ fn the_books_are_the_same_books_however_the_game_was_reached() {
     }
     // through the file's text, as a game on disk goes
     fn again(g: &save::Game) -> save::Game {
-        let loaded = save::load(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
+        let loaded = save::load_on_test_island(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
         assert!(!loaded.drifted && loaded.refused.is_empty(), "{:?}", loaded.refused);
         loaded.game
     }
 
-    let mut played = save::Game::new(3, 6, 0);
+    let mut played = save::Game::small(3, 6, 0);
     reach(&mut played, 1750, 0);
     let mut at_turn = again(&played);
     reach(&mut played, 1750, 4);
@@ -629,7 +629,7 @@ fn the_books_are_the_same_books_however_the_game_was_reached() {
     // game played by the month (`Game::month`) and a run stepped a year at a
     // time (`sim::run_year`) and then by the month, into May of the third
     // year and on through its end.
-    let mut by_month = save::Game::new(3, 6, 0);
+    let mut by_month = save::Game::small(3, 6, 0);
     let mut by_year = sim::start(&save::params(Rules::Game, 3, 6), test_content());
     for _ in 0..2 * 12 + 4 {
         if by_month.month().unwrap() {
@@ -678,14 +678,14 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     // the same game saved in June and loaded, at a turn and loaded, and loaded
     // twice. December too: a game sends it once the year has ended, and it is
     // told as it ended, not as the next January opens.
-    let mut g = save::Game::new(3, 6, 0);
+    let mut g = save::Game::small(3, 6, 0);
     let (C, P) = (g.sim.content.clone(), g.sim.params.clone());
     let stat = live::live_static(&g.sim.st, &C);
     let own: Vec<usize> = (0..stat.series.len()).filter(|&i| accounts::own_series(&stat.series[i].name)).collect();
     let mut cursor = live::LiveCursor::new(&C);
     let mut sent: Vec<LiveMonth> = Vec::new();
     let again = |g: &save::Game| {
-        let loaded = save::load(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
+        let loaded = save::load_on_test_island(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
         assert!(!loaded.drifted && loaded.refused.is_empty(), "{:?}", loaded.refused);
         loaded.game
     };
@@ -781,7 +781,7 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
     // and the game hold the same ones, and whichever closes a year first
     // while the other still stands takes its own.
     use std::sync::Arc;
-    let mut g = save::Game::new(3, 6, 0);
+    let mut g = save::Game::small(3, 6, 0);
     for _ in 0..2 * 12 + 5 {
         if g.month().unwrap() {
             g.turn();
@@ -820,7 +820,7 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
     assert_eq!(room(&g.sim), before, "a year is put away where room was kept for it");
     same_whole(&g.sim, &copy.sim, "the game and its copy, a year on");
     // and a game that never was copied says the same
-    let mut alone = save::Game::new(3, 6, 0);
+    let mut alone = save::Game::small(3, 6, 0);
     for _ in 0..2 * 12 + 5 {
         if alone.month().unwrap() {
             alone.turn();
@@ -859,7 +859,7 @@ fn a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures() {
     // without one, and the year's message brings the year's figure for all
     // twelve. A viewer that writes it in holds exactly the series the
     // simulation holds, which is what a loaded game's viewer reads.
-    let mut g = save::Game::new(3, 6, 0);
+    let mut g = save::Game::small(3, 6, 0);
     let (C, P) = (g.sim.content.clone(), g.sim.params.clone());
     let stat = live::live_static(&g.sim.st, &C);
     // (the reckoning of pay, counted among the books' own, has no figure before 1900: docs/rules/pay.md)

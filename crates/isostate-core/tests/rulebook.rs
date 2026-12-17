@@ -139,7 +139,7 @@ fn a_name_fixed_when_the_island_is_made_offers_nothing() {
 #[test]
 fn what_the_walk_says_of_an_offer_is_what_the_edit_does_with_it() {
     // island 7 under the game's rules with six families, at the turn into 1790
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     for _ in 0..40 {
         g.year().unwrap();
         g.turn();
@@ -209,7 +209,7 @@ fn the_dial_is_offered_in_multiples_and_set_by_hand_to_tenfold() {
     // island 7 under the game's rules with six families, at the turn into 1790 (as the walk's
     // case above): Tenfold is carried out by hand, and the next walk has the dial at 10, Tenfold
     // inked (refused as the value it has already) and As set offered back
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::small(7, 6, 1_000);
     for _ in 0..40 {
         g.year().unwrap();
         g.turn();
