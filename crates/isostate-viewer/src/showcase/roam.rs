@@ -151,7 +151,9 @@ fn ways(form: Form) -> (f32, f32) {
         // trotting along the shore and over the tundra, nosing for nests and carcasses
         Form::ArcticFox => (9.0, 0.65),
         // walking a few lengths over the heath, pecking at its buds, and still for long whiles
+        // (and so the grouse of the woods, over their floor)
         Form::Ptarmigan => (2.5, 0.4),
+        Form::Capercaillie | Form::BlackGrouse | Form::HazelGrouse | Form::RuffedGrouse | Form::SpruceGrouse => (2.5, 0.4),
         // a flock grazing slowly over the marsh, a step and a bite
         Form::BarnacleGoose => (3.0, 0.6),
         // Tadoba's: hinds and their fawns browsing along the forest's edges and the lake's, out
@@ -187,7 +189,7 @@ fn ways(form: Form) -> (f32, f32) {
         // ground and the fields, feeding as they go; the bustards walking their grassland
         // steadily, the ratites striding further and faster; the fowl pecking a few steps at a
         // time along the woods' edges
-        Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane => (6.0, 0.4),
+        Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane | Form::RedCrownedCrane | Form::BlueCrane => (6.0, 0.4),
         Form::WhiteStork | Form::Marabou | Form::Jabiru => (6.0, 0.4),
         Form::GreatBustard | Form::KoriBustard | Form::Houbara => (6.0, 0.45),
         Form::Rhea | Form::LesserRhea | Form::Emu => (8.0, 0.7),
