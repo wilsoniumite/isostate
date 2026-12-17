@@ -345,11 +345,6 @@ pub struct Params {
     /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
-    /// Whoever put money into a works holds a share of it and is paid by it:
-    /// the landlords as well as the households (see
-    /// docs/rules/owners.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub owners: crate::owners::OwnersParams,
     /// Hands and machines in the works: classes of task, and machines that
     /// take the tasks where a unit costs less than a hand is worth
     /// (see docs/rules/tasks.md).
@@ -601,7 +596,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::hands::HandsParams>("hands"),
     said::<crate::money::MoneyParams>("money"),
     said::<crate::longrun::LongrunParams>("longrun"),
-    said::<crate::owners::OwnersParams>("owners"),
     said::<crate::tasks::TasksParams>("tasks"),
     said::<crate::woods::WoodsParams>("woods"),
     said::<crate::crossings::CrossingParams>("crossings"),
@@ -951,7 +945,6 @@ pub fn default_params() -> Params {
         hands: crate::hands::HandsParams { feasible_bids: true, ..crate::hands::HandsParams::game() },
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
-        owners: crate::owners::OwnersParams::game(),
         tasks: crate::tasks::TasksParams { rungs: true, whole: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),
@@ -1138,12 +1131,16 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// On 17 December 2026 `machines.enabled` (off, the port's machines bought whatever they cost) and `machines.donor_stock` (always on) went.
 /// Also that day the works' own switch `works.enabled` (off, the port's works: no life cycle) and six lesser switches always on: `works.count_spread`, `works.family_extends`, `works.spread_first`, `works.keep_order`, `works.by_method` and `works.in_blocks`.
 /// Also that day `firms`, whose one switch `firms.by_month` was always on (each works reviewed in its own month), and `pace.enabled` (off, the port's quarter a month) with `pace.from`, which the review by month did not read.
+/// And `owners`, whose one switch `owners.enabled` was on (off, the port's works no family held paid all to the households).
+/// And the mines' own switch `mines.enabled` (off, the port's pits bidding for surface like farms) with `mines.glut` and `mines.royalty_activity`, always on.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
     "machines.enabled", "machines.donor_stock",
     "works.enabled", "works.count_spread", "works.family_extends", "works.spread_first", "works.keep_order", "works.by_method", "works.in_blocks",
     "firms", "pace.enabled", "pace.from",
+    "owners",
+    "mines.enabled", "mines.glut", "mines.royalty_activity",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

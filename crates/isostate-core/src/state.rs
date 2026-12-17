@@ -520,7 +520,7 @@ pub struct State {
     /// a works there bids against).
     pub town_ground_rent: Vec<f64>,
 
-    // ---------------- mines (docs/rules/mines.md; all empty while `mines.enabled` is off)
+    // ---------------- mines (docs/rules/mines.md)
     /// The extractive sectors in the content's order: row r of the tables below
     /// is sector `mine_sectors[r]`.
     pub mine_sectors: Vec<usize>,
@@ -601,7 +601,7 @@ pub struct State {
     /// the right side of the monthly money check (`sim::run_month`).
     pub by_hand: crate::edits::Ledger,
 
-    // ---------------- owners (docs/rules/owners.md; empty while `owners.enabled` is off)
+    // ---------------- owners (docs/rules/owners.md)
     /// Each works' shares held by its town's households, its landlords, the
     /// savers' fund and the public; and each year's holdings, for the facts.
     pub owners: crate::owners::OwnersState,

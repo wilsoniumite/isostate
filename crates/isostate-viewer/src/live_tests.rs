@@ -1090,7 +1090,7 @@ fn the_work_charts_hold_what_the_core_kept() {
     let t0 = std::time::Instant::now();
     let mut game = Game::on_test_island(iso::params::Rules::Game, 7, 6, 0, 2050, true, false, Default::default(), &Default::default()).unwrap();
     let p = &game.sim.params;
-    assert!(p.accounts.enabled && p.gauges.enabled && p.owners.enabled && p.tasks.enabled && p.tasks.land, "the case is played with the books, gauges, owners and tasks on");
+    assert!(p.accounts.enabled && p.gauges.enabled && p.tasks.enabled && p.tasks.land, "the case is played with the books, gauges and tasks on");
     let hoist = game.sim.content.tasks.uses.iter().position(|u| u.name == "hoist").expect("the hoist is a machine for a task");
     let mut board = Board::new(&game.sim);
     let ratio = |a: f64, b: f64| if b.abs() > 1e-12 { a / b } else { f64::NAN };
@@ -1183,7 +1183,7 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     use crate::overlay::{self, Overlay};
     let mut game = isostate_core::save::Game::small(7, 0, 0);
     let p = &game.sim.params;
-    assert!(p.accounts.enabled && p.mines.enabled, "the case is played with the books and the mines on");
+    assert!(p.accounts.enabled, "the case is played with the books on");
     let mut board = Board::new(&game.sim);
     for _ in 0..80 {
         game.year().unwrap();

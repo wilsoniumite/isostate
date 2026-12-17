@@ -289,7 +289,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
         .map(|&u| u == st.uses.industry || u == USE_SEA || mine_use(C, u))
         .enumerate()
         // mines: nor over a pit head at work, which no longer shows as the cell's main use
-        .map(|(c, b)| b || crate::mines::blocks_town(st, P, c))
+        .map(|(c, b)| b || crate::mines::blocks_town(st, c))
         .collect();
     for i in 0..T {
         if !st.town_active[i] {
@@ -344,7 +344,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
 pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar: &[f64], initial: bool) {
     let (N, NS) = (st.N, C.NS);
     // mines (docs/rules/mines.md): a working bids for no surface
-    let bids = crate::mines::surface_bids(C, P, sector_bids(st, C, P, pbar, wbar));
+    let bids = crate::mines::surface_bids(C, sector_bids(st, C, P, pbar, wbar));
     let ct: Vec<usize> = st.catch.iter().map(|&c| if c >= 0 { c as usize } else { 0 }).collect();
     let wild_bid: Vec<f64> = ct.iter().map(|&t| P.land_fixed_cost * wbar[t].max(1e-6)).collect();
     // the far cost (docs/rules/far-cost.md): the wild's bid is a cost in hands,
@@ -421,7 +421,7 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         }
     }
     // mines: the workings' surface goes into the shares, which sum as before
-    crate::mines::write_surface(st, P, &mut lam_new);
+    crate::mines::write_surface(st, &mut lam_new);
 
     // forest: cover lives on the woodland and wild share; clearing yields timber
     let fi = st.forestry_sector;
@@ -497,13 +497,13 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
     for c in 0..N {
         for s in 0..NS {
             // mines: a working's fixed factor is its cell's deposit, less what it has gone through
-            let l = crate::mines::unit_share(st, P, s, c, st.lam[(s, c)]);
+            let l = crate::mines::unit_share(st, s, c, st.lam[(s, c)]);
             if l > 0.0 {
                 ex_cell.push(c);
                 ex_sector.push(s);
                 ex_lam.push(l);
                 ex_town.push(st.catch[c] as usize);
-                ex_field.push(crate::mines::unit_field(st, P, s, c, fields[s][c]));
+                ex_field.push(crate::mines::unit_field(st, s, c, fields[s][c]));
                 // a run's carriage to market: the same sum as its revenue, of each output's carriage
                 ex_tau.push(crate::content::revenue(&C.sector_outputs[s], |g| crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[g] * st.dcatch[c]));
                 let prev = old_lprev[s * N + c];
@@ -529,7 +529,7 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         rent[c] = if st.urban[c] { st.cell_urban_rent[c] } else { r };
     }
     st.land_rent_only = rent.clone();
-    crate::mines::add_royalties(st, P, &mut rent); // mines: the map's rent counts the royalties
+    crate::mines::add_royalties(st, &mut rent); // mines: the map's rent counts the royalties
     for f in 0..st.F_count {
         if st.f_alive[f] {
             rent[st.f_cell[f]] += st.f_rent[f];

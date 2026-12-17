@@ -10,12 +10,7 @@ use std::collections::BTreeMap;
 use isostate_core::chronicle::{self, ChronicleParams, Why};
 use isostate_core::*;
 
-/// The game's rules, played with owners off (docs/rules/owners.md): under it
-/// island 7 tells only four stories of its first and second towns, where
-/// `towns_and_districts_have_stories` asks for five, so the island these tests
-/// were set to is the one without it.
-///
-/// On the island maker's island 7, whose land is frozen: every test here reads
+/// The game's rules. On the island maker's island 7, whose land is frozen: every test here reads
 /// the news of one island's history (how many towns it founds, which stories
 /// it tells, how many items a year), and a piece of a globe's history moves
 /// with every mend of the globe. They were played on planet 7 at stage 5c2 of
@@ -27,7 +22,6 @@ fn game(n_families: usize, end_year: i64) -> Params {
     isostate_core::params::test_island_land(&mut P);
     P.n_families = n_families;
     P.end_year = Some(end_year);
-    P.owners.enabled = false;
     P
 }
 
@@ -298,9 +292,7 @@ fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     let mut C = test_content();
     C.start_year = 1755;
     // (to 1800: with the hands rationed, docs/rules/hands.md, seed 7 has no
-    // decade's item to tell before the 1790s; with the works' two mends,
-    // docs/rules/works.md, parts G and H, it has none to 1800 either, so the
-    // case is played with them off)
+    // decade's item to tell before the 1790s)
     let P = game(0, 1800);
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
     let of_decade: Vec<&Event> = r.events.iter().filter(|e| e.title.contains("fastest-growing town of the") || e.title.contains(" new towns in the ")).collect();

@@ -921,7 +921,7 @@ pub fn end_year(sim: &mut Sim) {
     time(Step::EndRecord, || {
         record::snapshot(rec, st, C, P, (year - C.start_year) as usize);
         harvest::snapshot(rec, st, P, (year - C.start_year) as usize);
-        crate::mines::snapshot(rec, st, P, (year - C.start_year) as usize); // mines: the year's workings
+        crate::mines::snapshot(rec, st, (year - C.start_year) as usize); // mines: the year's workings
     });
     sim.year += 1;
     drop(timed);

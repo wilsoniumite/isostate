@@ -482,7 +482,7 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
         // tried either.
         return true;
     }
-    let backed = if P.owners.enabled && families::owner_of_firm(st, parent).is_none() {
+    let backed = if families::owner_of_firm(st, parent).is_none() {
         // owners (docs/rules/owners.md): the works that grows is paid into by
         // the parent's holders, for the parent's cash, and by the pool; the
         // parent's own shares do not move

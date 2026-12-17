@@ -626,7 +626,7 @@ pub fn fixed_by_game(name: &str) -> bool {
             "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
             | "ports.enabled" | "agents.trade" | "agents.works"
             | "engel.enabled" | "engel.preview_meals"
-            | "mines.glut" | "prices.spoils_unkept" | "mines.royalty_activity"
+            | "prices.spoils_unkept"
             | "commons.carry_debt" | "fuel.ration"
             | "market_news.enabled" | "hands.feasible_bids")
 }
@@ -973,9 +973,8 @@ fn hand_works_name(st: &State, C: &Content, m: usize, i: usize) -> String {
 
 /// A works built by hand at the turn: `create_firm` with its cost as its cash
 /// (as a family's works has), the cost booked as money made by hand, its
-/// reason kept with kind "hand". No family owns it; under the owners' rule
-/// (docs/rules/owners.md) it is held as a works the town's savers found that
-/// day is held, by the town's pool ratio (`owners::shares` sets it so). The
+/// reason kept with kind "hand". No family owns it; it is held
+/// (docs/rules/owners.md) as a works the town's savers found that day is held, by the town's pool ratio (`owners::shares` sets it so). The
 /// title, text and town of the news, and the new works' slot.
 fn build_works(sim: &mut Sim, method: &str, cell: usize) -> Result<((String, String, Option<usize>), usize), String> {
     let (m, i, w) = build_plan(sim, method, cell)?;
@@ -988,20 +987,14 @@ fn build_works(sim: &mut Sim, method: &str, cell: usize) -> Result<((String, Str
     let fid = firms::create_firm(st, C, P, &mut unused, i, m, cell, w.K, w.ev.rent_bid[0], reason, year, w.cost, Some(name), None)
         .expect("checked that the works' table has room");
     st.by_hand.money += w.cost;
-    if P.owners.enabled {
-        crate::owners::shares(st, P, fid);
-    }
+    crate::owners::shares(st, P, fid);
     st.new_firms_year.push(fid);
     let what = C.method_label[m].to_lowercase();
     let (place, good) = (st.town_name[i].clone(), C.good_label[C.method_out[m]].to_lowercase());
     // (the method's label is a trade or a product, "Brickworks", "Crucible steel", so it goes in brackets)
     let title = format!("By hand: {} ({what}) at {}, in {place}'s district, built for {}", st.f_name[fid], square_at(st, cell), fmt_thousands_f0(w.cost));
-    let held = if P.owners.enabled {
-        let s = crate::owners::peek(st, P, fid);
-        format!("{place}'s landlords and households, {} and {}, as they would hold a works they had founded that day", fmt_pct(s[crate::owners::LANDLORDS], 0), fmt_pct(s[crate::owners::HOUSEHOLDS], 0))
-    } else {
-        format!("{place}'s households, as any works no family owns is")
-    };
+    let s = crate::owners::peek(st, P, fid);
+    let held = format!("{place}'s landlords and households, {} and {}, as they would hold a works they had founded that day", fmt_pct(s[crate::owners::LANDLORDS], 0), fmt_pct(s[crate::owners::HOUSEHOLDS], 0));
     let text = format!(
         "{} was built by hand, sized as the town's own new works are, to make up to {} {good} a month, and expecting to return {} a year at last year's prices. It cost {}, paid with money made by hand and booked as such; the works holds it as cash and buys its plant with it. No family owns it: it is held by {held}.",
         st.f_name[fid],
@@ -1038,17 +1031,17 @@ fn close_works(sim: &mut Sim, works: usize) -> Result<(String, String, Option<us
     let (i, cash, cell, born) = (st.f_town[works], st.f_cash[works], st.f_cell[works], st.f_born[works]);
     let name = st.f_name[works].clone();
     let owner = families::owner_of_firm(st, works);
-    let shares = (owner.is_none() && P.owners.enabled).then(|| crate::owners::peek(st, P, works));
+    let shares = crate::owners::peek(st, P, works);
     firms::close_firm(st, C, P, works, year);
     sim::after_transport(st, C, P);
     let place = st.town_name[i].clone();
     let went = if cash < 0.0 {
         format!("its debt of {} fell on {place}'s merchants, as a creditor's loss", fmt_thousands_f0(-cash))
     } else {
-        match (owner, shares) {
-            (Some(k), _) => format!("its cash of {} went to the {} family", fmt_thousands_f0(cash), st.families[k].surname),
-            (None, Some(s)) => {
-                let lords = crate::owners::lords_part(&s, cash);
+        match owner {
+            Some(k) => format!("its cash of {} went to the {} family", fmt_thousands_f0(cash), st.families[k].surname),
+            None => {
+                let lords = crate::owners::lords_part(&shares, cash);
                 format!(
                     "its cash of {} went to {place}'s landlords ({}) and households ({}) by their shares",
                     fmt_thousands_f0(cash),
@@ -1056,7 +1049,6 @@ fn close_works(sim: &mut Sim, works: usize) -> Result<(String, String, Option<us
                     fmt_thousands_f0(cash - lords)
                 )
             }
-            (None, None) => format!("its cash of {} went to {place}'s households", fmt_thousands_f0(cash)),
         }
     };
     let what = C.method_label[st.f_method[works]].to_lowercase();
@@ -1573,7 +1565,7 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
     }
     let pits = if kind == Ground::Timber { 0 } else { workings_on(st, C, kind, &changes) };
     let row = C.sector_name.iter().position(|s| s == kind.sector()).and_then(|s| crate::mines::row(st, s));
-    let (mines_on, idle) = (P.mines.enabled, P.mines.idle_years.max(1));
+    let idle = P.mines.idle_years.max(1);
     let count = squares_count(changes.len());
     let st = &mut sim.st;
     for &(c, v) in &changes {
@@ -1596,11 +1588,7 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         1 => format!("The one working that raised it there raises nothing more from those squares; a working left with none stands idle, and the mines' rule gives it up once it has stood idle {idle} years."),
         p => format!("The {p} workings that raised it there raise nothing more from those squares; a working left with none stands idle, and the mines' rule gives it up once it has stood idle {idle} years."),
     };
-    let follows = if mines_on {
-        "No pit is opened by the hand: the region's adventurers find it at the next year's review of the land, and sink a working where one would pay, as they do on the region's own ground."
-    } else {
-        "No pit is opened by the hand: from the next year's review of the land it is bid for as the region's own ground of the kind is."
-    };
+    let follows = "No pit is opened by the hand: the region's adventurers find it at the next year's review of the land, and sink a working where one would pay, as they do on the region's own ground.";
     let (title, text) = match (lay, kind) {
         (true, Ground::Timber) => (
             format!("By hand: trees planted on {count} {place}"),

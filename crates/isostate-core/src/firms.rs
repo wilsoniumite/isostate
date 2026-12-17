@@ -480,17 +480,16 @@ pub fn town_pool(st: &State, P: &Params, i: usize) -> f64 {
 }
 
 /// Money for an existing firm: from the family that owns it (`families`), or else
-/// from its town's savers (`draw_pool`). Under `owners` the savers' shares of
-/// the works move with what each of them paid (docs/rules/owners.md).
+/// from its town's savers (`draw_pool_parts`), whose shares of the works move
+/// with what each of them paid (docs/rules/owners.md).
 pub fn back_firm(st: &mut State, C: &Content, P: &Params, fid: usize, amount: f64) -> f64 {
     match families::owner_of_firm(st, fid) {
         Some(k) => families::draw_cash(st, k, amount),
-        None if P.owners.enabled => {
+        None => {
             let (got, paid) = draw_pool_parts(st, P, st.f_town[fid], amount);
             crate::owners::paid_in(st, C, P, fid, paid);
             got
         }
-        None => draw_pool(st, P, st.f_town[fid], amount),
     }
 }
 
@@ -599,16 +598,14 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
             continue;
         }
         // owners: what each purse paid is what it holds of the new works
-        let (got, paid) = if P.owners.enabled { draw_pool_parts(st, P, i, cost) } else { (draw_pool(st, P, i, cost), [0.0; 4]) };
+        let (got, paid) = draw_pool_parts(st, P, i, cost);
         let rent_bid_one = ev.rent_bid[at];
         let mut reason = reason_record(st, i, m, cell, &ev, at, K, year, "new");
         reason.n_cand = cells.len();
         let Some(fid) = create_firm(st, C, P, rng, i, m, cell, K, rent_bid_one, reason, year, got, None, None) else {
             break;
         };
-        if P.owners.enabled {
-            crate::owners::founded(st, fid, paid);
-        }
+        crate::owners::founded(st, fid, paid);
         used_cells.insert((cell, m));
         *per_tm.entry((i, m)).or_insert(0) += 1;
         made += 1;
@@ -837,7 +834,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     // purse: the part from the parent's cash as the parent is held, the rest
     // from the pool. The parent's own shares do not move.
     let mut paid = None;
-    if P.owners.enabled && owner.is_none() {
+    if owner.is_none() {
         let s = crate::owners::shares(st, P, parent);
         let mut x = s.map(|v| v * fund);
         if fund < cost {
@@ -850,12 +847,12 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
         fund += back_firm(st, C, P, parent, cost - fund);
     }
     if fund < 0.6 * cost || st.F_count >= st.f_alive.len() {
-        // Python sends the money to the town's households; a family keeps its
-        // own; under `owners` it goes back as the sister works would have been held
-        match (owner, paid) {
-            (Some(k), _) => st.families[k].cash += fund,
-            (None, Some(x)) => crate::owners::pay_by(st, i, &x, fund),
-            (None, None) => st.hh_cash[i] += fund,
+        // a family keeps its own; the town's savers have it back as the
+        // sister works would have been held
+        if let Some(x) = paid {
+            crate::owners::pay_by(st, i, &x, fund);
+        } else if let Some(k) = owner {
+            st.families[k].cash += fund;
         }
         return None;
     }
@@ -889,8 +886,7 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
                 st.f_paid[fid] += cash;
             }
             // owners: paid out by its shares to the town it stands in
-            None if P.owners.enabled => crate::owners::pay_out(st, P, fid, cash),
-            None => st.hh_cash[i] += cash,
+            None => crate::owners::pay_out(st, P, fid, cash),
         }
     } else {
         st.merch_cash[i] += cash; // creditors take the loss

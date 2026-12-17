@@ -338,7 +338,6 @@ fn no_hungry_january_after_a_town_takes_a_district() {
         P.money.true_total = false;
         P.longrun.enabled = false;
         P.tree = Default::default();
-        P.owners.enabled = false;
         isostate_core::params::test_old_island(&mut P);
         P.people.shelves_go = shelves;
         let mut s = sim::start(&P, test_content());
