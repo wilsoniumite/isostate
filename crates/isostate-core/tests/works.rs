@@ -133,7 +133,7 @@ fn build_extension_needs_every_part_funding_and_a_time_limit() {
     assert!(!off.works.build_extension);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("build_extension").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.build_extension" && e.value == false));
-    let mut P = sweep::set_field(&off, "works.build_extension", &serde_json::json!(true)).unwrap();
+    let mut P = params::set_field(&off, "works.build_extension", &serde_json::json!(true)).unwrap();
     let mut C = default_content();
     let (m, x, y) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
     C.m_cap.row_mut(m).fill(0.0);
@@ -187,7 +187,7 @@ fn order_queue_stays_in_its_market_and_buys_no_extra_parts_on_credit() {
     assert!(!off.works.order_queue);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("order_queue").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.order_queue" && e.value == false));
-    let mut P = sweep::set_field(&off, "works.order_queue", &serde_json::json!(true)).unwrap();
+    let mut P = params::set_field(&off, "works.order_queue", &serde_json::json!(true)).unwrap();
     assert!(P.works.order_queue);
     let mut C = default_content();
     let (a, b) = (method(&C, "smithy"), method(&C, "charcoal_furnace"));
@@ -316,9 +316,9 @@ fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
     assert!(!off.works.whole_plant);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("whole_plant").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.whole_plant" && e.value == false && e.fixed.is_some()));
-    let on = sweep::set_field(&off, "works.whole_plant", &serde_json::json!(true)).unwrap();
+    let on = params::set_field(&off, "works.whole_plant", &serde_json::json!(true)).unwrap();
     assert!(on.works.whole_plant);
-    assert_eq!(sweep::set_field(&on, "works.whole_plant", &serde_json::json!(false)).unwrap(), off);
+    assert_eq!(params::set_field(&on, "works.whole_plant", &serde_json::json!(false)).unwrap(), off);
 
     let base = default_content();
     let size = |v| format!("[[method]]\nname = \"charcoal_furnace\"\nmin_capacity = {v}\n");
@@ -440,11 +440,11 @@ fn plant_parts_can_be_tried_without_changing_the_default_record() {
     assert!(!off.works.plant_parts);
     assert!(serde_json::to_value(&off).unwrap()["works"].get("plant_parts").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.plant_parts" && e.value == false));
-    let on = sweep::set_field(&off, "works.plant_parts", &serde_json::json!(true)).unwrap();
+    let on = params::set_field(&off, "works.plant_parts", &serde_json::json!(true)).unwrap();
     assert!(on.works.plant_parts);
     let read: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
     assert_eq!(read.works, on.works);
-    assert_eq!(sweep::set_field(&on, "works.plant_parts", &serde_json::json!(false)).unwrap(), off);
+    assert_eq!(params::set_field(&on, "works.plant_parts", &serde_json::json!(false)).unwrap(), off);
 }
 
 #[test]

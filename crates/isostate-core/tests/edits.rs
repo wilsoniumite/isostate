@@ -507,10 +507,10 @@ fn switch_trial(base: &Game, name: &str, months: usize) -> Result<String, String
         g.month()?;
     }
     let throw = |g: &mut Game| -> Result<(), String> {
-        let now = isostate_core::sweep::set_field(&g.sim.params, name, &serde_json::json!(true)).unwrap();
+        let now = isostate_core::params::set_field(&g.sim.params, name, &serde_json::json!(true)).unwrap();
         let on = now == g.sim.params;
         let value = serde_json::json!(!on);
-        g.sim.params = isostate_core::sweep::set_field(&g.sim.params, name, &value)?;
+        g.sim.params = isostate_core::params::set_field(&g.sim.params, name, &value)?;
         Ok(())
     };
     let played = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || -> Result<String, String> {

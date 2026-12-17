@@ -39,11 +39,9 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::mat::Mat;
 use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 pub mod births;
@@ -840,48 +838,6 @@ pub fn year_series(st: &State, C: &Content, year: i64) -> Vec<(usize, f64)> {
     let first = st.series.index["ages_g00"];
     let watcher = st.series.index.get("births_y_raised").copied();
     (first..=last).chain(watcher).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
-}
-
-/// The years the facts are read at, with the run's last.
-pub const MARKS: [i64; 5] = [1800, 1850, 1900, 1950, 2000];
-
-/// The facts (docs/rules/ages.md), under "People and towns": at `MARKS` inside
-/// the run and its last year, `ages_births_k_Y`, `ages_deaths_k_Y`,
-/// `ages_life_Y` and `ages_children_Y` (children a woman), each the mean of the
-/// nine years round Y (`linked::nine_years`), and that year's
-/// `ages_under15_Y`, `ages_over64_Y` and `ages_school_Y`. Nothing in a run
-/// that did not keep them.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let st = &r.state;
-    let mut out = Vec::new();
-    let ys = &st.ages.years;
-    if ys.is_empty() {
-        return out;
-    }
-    let (y0, y1) = (ys[0].year, ys[ys.len() - 1].year);
-    let at = |y: i64| ys.iter().find(|v| v.year == y);
-    let mean = |y: i64, f: &dyn Fn(&AgesYear) -> f64| -> f64 {
-        let (a, z) = crate::linked::nine_years(y0, y1, y);
-        let xs: Vec<f64> = ys.iter().filter(|v| v.year >= a && v.year <= z).map(f).filter(|x| x.is_finite()).collect();
-        if xs.is_empty() { f64::NAN } else { xs.iter().sum::<f64>() / xs.len() as f64 }
-    };
-    let mut marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y > y0 && y < y1).collect();
-    marks.push(y1);
-    for y in marks {
-        out.push((format!("ages_births_k_{y}"), Kind::Real, mean(y, &|v| v.births_k)));
-        out.push((format!("ages_deaths_k_{y}"), Kind::Real, mean(y, &|v| v.deaths_k)));
-        out.push((format!("ages_life_{y}"), Kind::Real, mean(y, &|v| v.life)));
-        let v = at(y);
-        out.push((format!("ages_under15_{y}"), Kind::Share, v.map_or(f64::NAN, |v| v.under15)));
-        out.push((format!("ages_over64_{y}"), Kind::Share, v.map_or(f64::NAN, |v| v.over64)));
-        out.push((format!("ages_school_{y}"), Kind::Real, v.map_or(f64::NAN, |v| v.school)));
-        out.push((format!("ages_children_{y}"), Kind::Real, mean(y, &|v| v.children)));
-    }
-    // the first year from 1900 whose deaths are more than its births: the turn of the
-    // people, surer than the year of their peak
-    let pass = ys.iter().find(|v| v.year >= 1900 && v.deaths_k > v.births_k).map_or(f64::NAN, |v| v.year as f64);
-    out.push(("ages_deaths_pass_births".into(), Kind::Year, pass));
-    out
 }
 
 #[cfg(test)]

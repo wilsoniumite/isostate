@@ -1,0 +1,427 @@
+//! Many histories side by side, read in a short table each.
+//!
+//! ```text
+//! isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
+//!                      [--jobs N] [--csv FILE]
+//! ```
+//!
+//! plays each planet on each start asked for, several at once, and prints for
+//! each history its figures at every fiftieth year and the last, then the run's
+//! own: whether the money check held, the slowest year in processor seconds,
+//! and, once for all, the process's peak memory. Where history gives a range
+//! for a figure (`data/history_ranges.toml`, each with its source), the range
+//! is printed beside it. It is for reading: it fails only when a run stops,
+//! which is also what an unbalanced month of money does (`sim::check_money`).
+
+use std::fmt::Write as _;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use serde::Deserialize;
+
+use crate::params::{Params, Rules};
+use crate::sim::{self, Sim};
+
+pub const USAGE: &str = "usage: isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
+                            [--jobs N] [--csv FILE]
+                         (plays the planets side by side and prints a short table of each history)";
+
+/// The figures read every year, in the table's order: name, heading.
+pub const FIGURES: [(&str, &str); 11] = [
+    ("people", "people"),
+    ("town_share", "in towns"),
+    ("real_wage", "real wage"),
+    ("output_head", "output/head"),
+    ("towns", "towns"),
+    ("goods_made", "goods made"),
+    ("works", "works"),
+    ("hungry_months", "hungry mo"),
+    ("merchant_debt", "merch debt"),
+    ("rail_km", "rail km"),
+    ("coal_head", "coal/head"),
+];
+
+/// Grain a head comes last: the table's twelfth column.
+pub const GRAIN: (&str, &str) = ("grain_head", "grain/head");
+
+/// One history's year: the figures of `FIGURES` and then grain a head.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Year {
+    pub year: i64,
+    pub v: [f64; 12],
+    pub cpu_seconds: Option<f64>,
+}
+
+/// One history played: its planet, its start, its years, and why it stopped if it did.
+#[derive(Clone, Debug)]
+pub struct History {
+    pub seed: u64,
+    pub start: String,
+    pub years: Vec<Year>,
+    pub stopped: Option<String>,
+}
+
+/// A range history gives for a figure in a year, as `data/history_ranges.toml` writes it.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Range {
+    pub figure: String,
+    pub year: i64,
+    /// The figure as a multiple of its value in the first year, where the range is one.
+    #[serde(default)]
+    pub times_first: bool,
+    pub low: f64,
+    pub high: f64,
+    pub source: String,
+}
+
+#[derive(Deserialize)]
+struct RangeFile {
+    range: Vec<Range>,
+}
+
+pub fn ranges() -> Vec<Range> {
+    let text = include_str!("../../../data/history_ranges.toml");
+    toml::from_str::<RangeFile>(text).expect("data/history_ranges.toml reads").range
+}
+
+fn index(figure: &str) -> Option<usize> {
+    FIGURES.iter().chain([&GRAIN]).position(|(n, _)| *n == figure)
+}
+
+/// The year just played, read off the state and the monthly series. `hungry` is
+/// how many of its months had a group under the famine line.
+pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
+    let (st, C) = (&sim.st, &sim.content);
+    let s = &st.series;
+    let t1 = sim.t;
+    let months = |name: &str| -> &[f64] { s.index.get(name).map_or(&[][..], |&k| &s.data[k][t1.saturating_sub(12)..t1]) };
+    let mean = |name: &str| { let m = months(name); if m.is_empty() { f64::NAN } else { m.iter().sum::<f64>() / m.len() as f64 } };
+    let last = |name: &str| months(name).last().copied().unwrap_or(f64::NAN);
+    let pop = mean("pop");
+    let mut made = vec![false; C.G];
+    for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0) {
+        for &(g, _) in &C.method_outputs[st.f_method[f]] {
+            made[g] = true;
+        }
+    }
+    let debt: f64 = st.merch_cash.iter().map(|&c| (-c).max(0.0)).sum();
+    let a_head = |name: &str| months(name).iter().sum::<f64>() / pop;
+    Year {
+        year: sim.year - 1,
+        v: [
+            last("pop"),
+            mean("urban_share"),
+            mean("real_wage"),
+            mean("gdp_pc"),
+            last("towns"),
+            made.iter().filter(|&&m| m).count() as f64,
+            st.f_alive.iter().filter(|&&a| a).count() as f64,
+            hungry as f64,
+            debt / st.money_now.max(f64::MIN_POSITIVE),
+            last("rail_km"),
+            a_head("out_coal"),
+            a_head("out_grain"),
+        ],
+        cpu_seconds,
+    }
+}
+
+/// Whether some group somewhere ate under the famine line in the month just played.
+fn hungry_month(sim: &Sim) -> bool {
+    let st = &sim.st;
+    if sim.params.engel.preview_meals {
+        st.engel.meals.month.hungry > 0.0
+    } else {
+        (0..st.T_max).any(|t| st.town_active[t] && st.food_min_acc[t] < crate::people::FAMINE_LINE)
+    }
+}
+
+/// The parameters of planet `seed` on a start, to `end_year`, as `run` makes them.
+pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, String> {
+    let mut P = Rules::Game.params();
+    crate::landfall::set_start(&mut P, start)?;
+    P.seed = seed;
+    if end_year.is_some() {
+        P.end_year = end_year;
+    }
+    Ok(P)
+}
+
+/// One history, year by year.
+pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None };
+    let run = || -> Result<(), String> {
+        let P = params(seed, start, end_year)?;
+        let mut sim = sim::try_start(&P, Rules::Game.content())?;
+        while sim.year <= sim.end_year {
+            let cpu0 = thread_cpu_seconds();
+            let mut hungry = 0;
+            for month in 0..12 {
+                sim::run_month(&mut sim, month).map_err(|e| format!("{}: {e}", sim.year))?;
+                hungry += hungry_month(&sim) as usize;
+            }
+            sim::end_year(&mut sim);
+            let cpu = thread_cpu_seconds().zip(cpu0).map(|(b, a)| b - a);
+            h.years.push(read_year(&sim, hungry, cpu));
+        }
+        Ok(())
+    };
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => h.stopped = Some(e),
+        Err(p) => h.stopped = Some(p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_else(|| "a panic".into())),
+    }
+    h
+}
+
+/// The years a table shows: the first, every fiftieth, and the last.
+pub fn marks(years: &[Year]) -> Vec<usize> {
+    let n = years.len();
+    (0..n).filter(|&i| i == 0 || i + 1 == n || years[i].year % 50 == 0).collect()
+}
+
+fn cell(k: usize, v: f64) -> String {
+    if !v.is_finite() {
+        return "-".into();
+    }
+    match k {
+        1 | 8 => format!("{:.1}%", 100.0 * v),
+        0 | 4..=7 | 9 => format!("{v:.0}"),
+        _ => format!("{v:.2}"),
+    }
+}
+
+/// The table of one history, with history's ranges where it has them.
+pub fn table(h: &History, ranges: &[Range]) -> String {
+    let mut out = format!("planet {}, {}\n", h.seed, h.start);
+    let heads: Vec<&str> = FIGURES.iter().chain([&GRAIN]).map(|(_, head)| *head).collect();
+    let _ = writeln!(out, "{:>5} {}", "year", heads.iter().map(|x| format!("{x:>11}")).collect::<String>());
+    let marked = marks(&h.years);
+    let mut from = 0;
+    for &i in &marked {
+        let mut v = h.years[i].v;
+        // hungry months are counted over the years since the row above
+        v[7] = h.years[from..=i].iter().map(|y| y.v[7]).sum();
+        from = i + 1;
+        let _ = writeln!(out, "{:>5} {}", h.years[i].year, v.iter().enumerate().map(|(k, &x)| format!("{:>11}", cell(k, x))).collect::<String>());
+    }
+    for r in ranges {
+        let (Some(k), Some(y)) = (index(&r.figure), h.years.iter().find(|y| y.year == r.year)) else { continue };
+        let first = h.years[0].v[k];
+        let v = if r.times_first { y.v[k] / first } else { y.v[k] };
+        let what = if r.times_first { format!("{} {} / {}", r.figure, r.year, h.years[0].year) } else { format!("{} {}", r.figure, r.year) };
+        let side = if v < r.low { "below" } else if v > r.high { "above" } else { "inside" };
+        let _ = writeln!(out, "  history: {what} = {v:.2}, range {} to {}, {side} ({})", r.low, r.high, r.source);
+    }
+    let slow = h.years.iter().filter_map(|y| y.cpu_seconds.map(|s| (s, y.year))).max_by(|a, b| a.0.total_cmp(&b.0));
+    let money = match &h.stopped {
+        Some(e) if e.contains("money") => format!("money check FAILED: {e}"),
+        Some(e) => format!("STOPPED: {e}"),
+        None => "money check held every month".into(),
+    };
+    let _ = writeln!(out, "  {money}; slowest year {}", slow.map_or("-".into(), |(s, y)| format!("{y}, {s:.2} s of processor")));
+    out
+}
+
+/// What all the histories come to: the last year's figures across them, and the slowest year.
+pub fn summary(hs: &[History]) -> String {
+    let mut out = format!("{} histories, {} stopped\n", hs.len(), hs.iter().filter(|h| h.stopped.is_some()).count());
+    for (k, (name, _)) in FIGURES.iter().chain([&GRAIN]).enumerate() {
+        let v: Vec<f64> = hs.iter().filter_map(|h| h.years.last()).map(|y| y.v[k]).filter(|x| x.is_finite()).collect();
+        if v.is_empty() {
+            continue;
+        }
+        let (lo, hi) = (v.iter().copied().fold(f64::INFINITY, f64::min), v.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+        let _ = writeln!(out, "  {name:<14} last year: mean {:>10}, least {:>10}, most {:>10}", cell(k, v.iter().sum::<f64>() / v.len() as f64), cell(k, lo), cell(k, hi));
+    }
+    let slow = hs.iter().flat_map(|h| h.years.iter().filter_map(move |y| y.cpu_seconds.map(|s| (s, y.year, h.seed, &h.start)))).max_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((s, y, seed, start)) = slow {
+        let _ = writeln!(out, "  slowest year: {y} on planet {seed}, {start}, {s:.2} s of processor");
+    }
+    if let Some(m) = peak_memory() {
+        let _ = writeln!(out, "  peak memory: {:.0} MB", m as f64 / 1e6);
+    }
+    out
+}
+
+/// Every year of every history, one row each.
+pub fn csv(hs: &[History]) -> String {
+    let mut out = String::from("seed,start,year");
+    for (name, _) in FIGURES.iter().chain([&GRAIN]) {
+        out.push(',');
+        out.push_str(name);
+    }
+    out.push_str(",cpu_seconds\n");
+    for h in hs {
+        for y in &h.years {
+            let _ = write!(out, "{},{},{}", h.seed, h.start, y.year);
+            for x in y.v {
+                let _ = write!(out, ",{x}");
+            }
+            let _ = writeln!(out, ",{}", y.cpu_seconds.map_or(String::new(), |s| format!("{s:.3}")));
+        }
+    }
+    out
+}
+
+/// `1-8`, `1,2,5` or `3`.
+pub fn parse_seeds(s: &str) -> Result<Vec<u64>, String> {
+    let mut out = Vec::new();
+    for part in s.split(',').map(str::trim) {
+        let num = |x: &str| x.parse::<u64>().map_err(|e| format!("--seeds {s:?}: {e}"));
+        match part.split_once('-') {
+            Some((a, b)) => out.extend(num(a)?..=num(b)?),
+            None => out.push(num(part)?),
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("--seeds {s:?}: no planet"));
+    }
+    Ok(out)
+}
+
+pub fn main_with_args(args: &[String]) -> Result<(), String> {
+    let (mut seeds, mut starts, mut end_year, mut csv_file) = (vec![7u64], vec!["settled".to_string()], None, None::<String>);
+    let mut jobs = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
+        match a.as_str() {
+            "--seeds" => seeds = parse_seeds(&value("--seeds")?)?,
+            "--start" => {
+                starts = match value("--start")?.as_str() {
+                    "both" => vec!["settled".into(), "landfall".into()],
+                    w => vec![w.to_string()],
+                }
+            }
+            "--end-year" => end_year = Some(value("--end-year")?.parse().map_err(|e| format!("--end-year: {e}"))?),
+            "--jobs" => jobs = value("--jobs")?.parse().map_err(|e| format!("--jobs: {e}"))?,
+            "--csv" => csv_file = Some(value("--csv")?),
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return Ok(());
+            }
+            other => return Err(format!("unknown option {other:?}\n{USAGE}")),
+        }
+    }
+    let work: Vec<(u64, String)> = seeds.iter().flat_map(|&s| starts.iter().map(move |w| (s, w.clone()))).collect();
+    for (s, w) in &work {
+        params(*s, w, end_year)?;
+    }
+    let next = AtomicUsize::new(0);
+    let done: Mutex<Vec<Option<History>>> = Mutex::new(vec![None; work.len()]);
+    std::thread::scope(|scope| {
+        for _ in 0..jobs.clamp(1, work.len()) {
+            scope.spawn(|| {
+                while let Some((seed, start)) = work.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let h = play(*seed, start, end_year);
+                    let i = work.iter().position(|(s, w)| s == seed && w == start).unwrap();
+                    eprintln!("planet {seed}, {start}: {}", h.stopped.as_deref().unwrap_or("done"));
+                    done.lock().unwrap()[i] = Some(h);
+                }
+            });
+        }
+    });
+    let hs: Vec<History> = done.into_inner().unwrap().into_iter().flatten().collect();
+    let rs = ranges();
+    for h in &hs {
+        println!("{}", table(h, &rs));
+    }
+    print!("{}", summary(&hs));
+    if let Some(f) = csv_file {
+        std::fs::write(&f, csv(&hs)).map_err(|e| format!("--csv {f}: {e}"))?;
+    }
+    match hs.iter().find(|h| h.stopped.is_some()) {
+        Some(h) => Err(format!("planet {}, {}, stopped: {}", h.seed, h.start, h.stopped.as_deref().unwrap_or(""))),
+        None => Ok(()),
+    }
+}
+
+/// The processor time this thread has had, in seconds, where the platform says (Windows).
+#[cfg(windows)]
+pub fn thread_cpu_seconds() -> Option<f64> {
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> *mut std::ffi::c_void;
+        fn GetThreadTimes(thread: *mut std::ffi::c_void, created: *mut FileTime, ended: *mut FileTime, system: *mut FileTime, user: *mut FileTime) -> i32;
+    }
+    let (mut c, mut e, mut s, mut u) = (FileTime::default(), FileTime::default(), FileTime::default(), FileTime::default());
+    // SAFETY: the handle is this thread's own pseudo-handle, and the four times are ours for the call
+    let ok = unsafe { GetThreadTimes(GetCurrentThread(), &mut c, &mut e, &mut s, &mut u) };
+    let secs = |f: &FileTime| ((u64::from(f.high) << 32) | u64::from(f.low)) as f64 * 1e-7;
+    (ok != 0).then(|| secs(&s) + secs(&u))
+}
+
+#[cfg(not(windows))]
+pub fn thread_cpu_seconds() -> Option<f64> {
+    None
+}
+
+/// The most memory the process has held at once, in bytes, where the platform says.
+#[cfg(windows)]
+pub fn peak_memory() -> Option<usize> {
+    #[repr(C)]
+    #[derive(Default)]
+    struct Counters {
+        cb: u32,
+        faults: u32,
+        peak_working_set: usize,
+        rest: [usize; 7],
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        fn K32GetProcessMemoryInfo(process: *mut std::ffi::c_void, counters: *mut Counters, cb: u32) -> i32;
+    }
+    let mut c = Counters { cb: std::mem::size_of::<Counters>() as u32, ..Default::default() };
+    // SAFETY: the process's own pseudo-handle, and a struct of the size given, ours for the call
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+    (ok != 0).then_some(c.peak_working_set)
+}
+
+#[cfg(not(windows))]
+pub fn peak_memory() -> Option<usize> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
+    line.split_whitespace().nth(1)?.parse::<usize>().ok().map(|kb| kb * 1024)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seeds_read_as_lists_and_spans() {
+        assert_eq!(parse_seeds("1-3,7").unwrap(), vec![1, 2, 3, 7]);
+        assert!(parse_seeds("x").is_err());
+    }
+
+    #[test]
+    fn every_range_names_a_figure_and_has_a_source() {
+        let rs = ranges();
+        assert!(!rs.is_empty());
+        for r in rs {
+            assert!(index(&r.figure).is_some(), "{}", r.figure);
+            assert!(r.low <= r.high && !r.source.trim().is_empty(), "{}", r.figure);
+        }
+    }
+
+    #[test]
+    fn a_short_history_is_tabled_and_written() {
+        let h = play(7, "settled", Some(1752));
+        assert!(h.stopped.is_none(), "{:?}", h.stopped);
+        assert_eq!(h.years.iter().map(|y| y.year).collect::<Vec<_>>(), vec![1750, 1751, 1752]);
+        let y = &h.years[2];
+        assert!(y.v[0] > 0.0 && y.v[4] >= 1.0 && y.v[6] >= 1.0, "{y:?}");
+        let text = table(&h, &ranges());
+        assert!(text.contains("planet 7, settled") && text.contains("money check held"), "{text}");
+        assert_eq!(csv(std::slice::from_ref(&h)).lines().count(), 4);
+        assert!(summary(&[h]).starts_with("1 histories, 0 stopped"));
+    }
+}

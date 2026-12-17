@@ -74,7 +74,7 @@ pub struct ImmigrationParams {
     pub max_share: f64,
     /// No settlers to a hungry port: a port whose people went hungry in a
     /// year (its worst month's food under the famine line,
-    /// `facts::FAMINE_LINE`, as the news has it) takes no settlers that year
+    /// `people::FAMINE_LINE`, as the news has it) takes no settlers that year
     /// nor for `shun_years` after.
     pub shun_hungry: bool,
     /// The years the ships stay away from a port that went hungry, the
@@ -145,7 +145,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
     // no settlers to a hungry port: the towns that went hungry this year are marked first
     if ip.shun_hungry {
         st.immigration.hungry.resize(T, None);
-        for t in (0..T).filter(|&t| st.town_active[t] && st.food_min_acc[t] < crate::facts::FAMINE_LINE) {
+        for t in (0..T).filter(|&t| st.town_active[t] && st.food_min_acc[t] < crate::people::FAMINE_LINE) {
             st.immigration.hungry[t] = Some(year);
         }
     }

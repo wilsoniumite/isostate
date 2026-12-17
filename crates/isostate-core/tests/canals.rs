@@ -74,14 +74,6 @@ fn switched_off_nothing_is_kept_or_recorded() {
     assert!(off.rec.layer("trans").iter().all(|&t| t & (16 | 32) == 0), "no canal bit in the transport layer");
     assert!(header(&off).get("canals").is_none(), "no canals in the run's header");
     assert!(!off.events.iter().any(|e| e.kind == "canal" || e.kind == "canal_plan"));
-    // and the facts have only the rows any run can answer
-    let facts = canals::facts(&off);
-    assert!(facts.iter().all(|f| !f.0.starts_with("canal_")));
-    assert!(facts.iter().any(|f| f.0 == "coal_price_spread_1800" && f.2.is_finite()));
-    // with them on, the same rows and the canals' own
-    let facts = canals::facts(canals());
-    assert!(facts.iter().any(|f| f.0 == "coal_price_spread_1800" && f.2.is_finite()));
-    assert!(facts.iter().any(|f| f.0 == "canal_first_year" && f.2 > 1750.0 && f.2 < END as f64));
 }
 
 #[test]
@@ -329,13 +321,7 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
         assert_eq!(l.new_cells == 0, item.title.starts_with("A junction joins"), "{}: {}", l.new_cells, item.title);
         assert!(l.new_cells > 0 || !item.text.contains(" km"), "{}", item.text);
     }
-    // the header and the facts are there, as alone
     assert!(header(&r)["canals"]["links"].as_array().is_some_and(|l| l.len() >= st.cn.links.len()));
-    let facts = canals::facts(&r);
-    let fact = |name: &str| facts.iter().find(|f| f.0 == name).map(|f| f.2).unwrap();
-    let junctions = book.lines.iter().filter(|l| l.serves == ways::SERVES_TRUNK && l.new_cells == 0).count();
-    assert_eq!(fact("canal_junctions_cut"), junctions as f64);
-    assert_eq!(fact("canal_lines_trunk") + fact("canal_junctions_cut"), book.lines.iter().filter(|l| l.serves == ways::SERVES_TRUNK).count() as f64);
 }
 
 #[test]

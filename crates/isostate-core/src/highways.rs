@@ -59,9 +59,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::{Event, Project, State};
 use crate::transport as tr;
 
@@ -1050,88 +1048,6 @@ pub fn header(st: &State, P: &Params) -> Option<serde_json::Value> {
         return None;
     }
     Some(serde_json::json!({ "routes": st.hw.routes, "bypasses": st.hw.bypasses }))
-}
-
-/// The rule's facts, every tenth year from 1900 (watched whatever the
-/// switches, while the traffic record is kept): km of trunk road and of
-/// bypass open, bypasses and high streets widened; the through traffic by
-/// road (millions of weight-km), the share of it through the three towns with
-/// most; the treasury's tax and programmes over the year's income, its months
-/// held, and over the ten years to the mark its works over income and over its
-/// spending, and the hands at its works over all hands. Over the run: the trunk road's links
-/// that ford or ferry (none by construction), the year of the first trunk
-/// road, and the mean place by through traffic of the towns bypassed.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    if !watching(P) || st.hw.years.is_empty() {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |y: i64| st.hw.years.iter().find(|v| v.year == y);
-    let pu = |y: i64| st.purse.years.iter().find(|v| v.year == y);
-    let share = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    for y in (1900..=y1).step_by(10).filter(|&y| y >= y0) {
-        let v = at(y);
-        let f = |g: &dyn Fn(&HwYear) -> f64| v.map_or(f64::NAN, g);
-        out.push((format!("trunk_km_{y}"), Kind::Real, f(&|v| 2.0 * v.trunk_squares as f64)));
-        out.push((format!("bypass_km_{y}"), Kind::Real, f(&|v| 2.0 * v.bypass_squares as f64)));
-        out.push((format!("bypasses_{y}"), Kind::Count, f(&|v| v.bypasses as f64)));
-        out.push((format!("streets_widened_{y}"), Kind::Count, f(&|v| v.widened as f64)));
-        out.push((format!("through_traffic_{y}"), Kind::Real, f(&|v| v.through * 2.0 / 1e6)));
-        out.push((format!("through_top3_share_{y}"), Kind::Share, f(&|v| share(v.through_top.iter().map(|x| x.1).sum(), v.through))));
-        let p = pu(y);
-        let g = |h: &dyn Fn(&crate::purse::PurseYear) -> f64| p.map_or(f64::NAN, h);
-        out.push((format!("state_tax_over_income_{y}"), Kind::Share, g(&|p| share(p.tax, p.income))));
-        out.push((format!("state_programmes_over_income_{y}"), Kind::Share, g(&|p| share(p.schools + p.pensions + p.university, p.income))));
-        // the works over the ten years to y, since a works is built in two or three years of ten
-        let (mut works, mut menders, mut income, mut programmes, mut hands) = (0.0, 0.0, 0.0, 0.0, 0.0);
-        for z in y - 9..=y {
-            if let (Some(v), Some(p)) = (at(z), pu(z)) {
-                works += v.spent;
-                menders += v.menders;
-                income += p.income;
-                programmes += p.schools + p.pensions + p.university;
-                hands += p.hands;
-            }
-        }
-        out.push((format!("state_works_over_income_{y}"), Kind::Share, share(works, income)));
-        out.push((format!("state_works_over_spending_{y}"), Kind::Share, share(works, programmes + works)));
-        out.push((format!("state_works_hands_{y}"), Kind::Share, share(menders, hands)));
-        out.push((format!("state_months_held_dec_{y}"), Kind::Real, g(&|p| p.months_held)));
-    }
-    if on(P) {
-        let mut fording = 0usize;
-        let W = st.world.W;
-        for route in &st.hw.routes {
-            for p in route.cells.windows(2) {
-                let (a, b) = (p[0] as usize, p[1] as usize);
-                if !(is_trunk(st, a) && is_trunk(st, b)) {
-                    continue;
-                }
-                if let Some(li) = st.xs.table.between(W, a, b) {
-                    if st.xs.table.links[li].n > 0 && st.xs.built[li] == crate::crossings::NOT_BUILT {
-                        fording += 1;
-                    }
-                }
-            }
-        }
-        out.push(("trunk_links_fording".into(), Kind::Count, fording as f64));
-        let first = st.hw.trunk.iter().copied().filter(|&y| y != NOT).min();
-        out.push(("trunk_first_year".into(), Kind::Year, first.map_or(f64::NAN, |y| y as f64)));
-        let ranks: Vec<f64> = st.hw.bypasses.iter().filter(|b| !b.widen && b.opened != NOT as i64).map(|b| b.rank as f64).collect();
-        out.push(("bypassed_rank_mean".into(), Kind::Real, if ranks.is_empty() { f64::NAN } else { ranks.iter().sum::<f64>() / ranks.len() as f64 }));
-        let mut towns: Vec<usize> = st.hw.bypasses.iter().filter(|b| !b.widen && b.opened != NOT as i64).map(|b| b.town).collect();
-        towns.sort();
-        towns.dedup();
-        out.push(("bypassed_towns".into(), Kind::Count, towns.len() as f64));
-        // and of every cure opened, a bypass or a high street widened
-        let cured: Vec<f64> = st.hw.bypasses.iter().filter(|b| b.opened != NOT as i64).map(|b| b.rank as f64).collect();
-        out.push(("cured_rank_mean".into(), Kind::Real, if cured.is_empty() { f64::NAN } else { cured.iter().sum::<f64>() / cured.len() as f64 }));
-        out.push(("cured_rank_most".into(), Kind::Real, cured.iter().copied().fold(f64::NAN, f64::max)));
-    }
-    out
 }
 
 #[cfg(test)]

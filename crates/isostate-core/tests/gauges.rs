@@ -59,7 +59,6 @@ fn without_the_books_the_gauges_do_nothing() {
     let r = run(Rules::Game, &P);
     assert!(!r.state.gauges.on && r.state.gauges.years.is_empty());
     assert!(r.state.series.names.iter().all(|n| !n.starts_with("gauge_")));
-    assert!(gauges::facts(&r).is_empty());
 }
 
 /// The name of this test is the promise the gauges make: a run with them on
@@ -149,9 +148,6 @@ fn the_gauges_go_into_the_run_file_the_facts_and_the_live_view() {
     let r = run(Rules::Game, &params(Rules::Game, 7, 6, 1760, true));
     let h = header(&record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "x", false));
     assert_eq!(h["gauges"]["years"].as_array().unwrap().len(), 11);
-    let facts = gauges::facts(&r);
-    assert!(facts.iter().any(|(n, _, v)| n == "gauge_floor_1760" && v.is_finite()));
-    assert!(facts.iter().any(|(n, _, _)| n == "gauge_labour_in_machinery_1775_1900"));
     // each series holds the year's figure in all twelve of its months
     let s = r.state.series.get("gauge_spend_work");
     assert!(s.iter().all(|v| v.is_finite()));

@@ -149,33 +149,6 @@ fn the_freight_waits_for_its_year() {
     assert_eq!(longrun::freight(&sim.st, &P), P.freight * (now / base));
 }
 
-/// A run's facts, gathered as the sweep gathers them.
-fn facts_of(P: &Params) -> facts::Facts {
-    let mut s = sim::start(P, default_content());
-    let mut g = facts::Gathered::default();
-    while s.year <= s.end_year {
-        facts::run_year_noting(&mut s, &mut g).expect("money is conserved every month");
-    }
-    facts::stylised_facts(&sim::finish(s), &g, 0.0)
-}
-
-/// The facts are there under either setting, and the anchors only with it on.
-#[test]
-fn the_facts() {
-    let mut P = params(2);
-    P.end_year = Some(1805);
-    let on = facts_of(&P);
-    P.longrun.enabled = false;
-    let off = facts_of(&P);
-    for f in [&on, &off] {
-        assert!(f.get("months_at_bound_timber").is_some_and(|v| (0.0..=1.0).contains(&v)));
-        assert!(f.get("months_at_bound_wage").is_some());
-        assert!(f.get("works_slots_used").is_some_and(|v| v > 0.0));
-    }
-    assert!(on.get("anchor_1800").is_some_and(|v| v > 0.0) && on.get("wage_scale_1805").is_some());
-    assert!(off.get("anchor_1800").is_none());
-}
-
 #[test]
 fn a_short_run_is_conserved_with_the_stand_in() {
     let mut P = params(4);

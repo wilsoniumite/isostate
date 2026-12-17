@@ -33,11 +33,9 @@ use isostate_globe::m;
 use serde::Serialize;
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::ledger::{Fold, Line};
 use crate::mat::Mat;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The book's dates and history's shares.
@@ -713,71 +711,6 @@ pub fn hands_by_class(st: &State, year: i64) -> [f64; 4] {
         Some(v) if v.staff > 0.0 => [0.0, 0.0, v.staff * (1.0 - JUDGING), v.staff * JUDGING],
         _ => [0.0; 4],
     }
-}
-
-/// The marks the facts are read at, with the run's last year.
-pub const MARKS: [i64; 4] = [1925, 1950, 2000, 2025];
-
-/// The facts (docs/rules/state.md, "The university"), under "Work and wages":
-/// the seat (its year, and at 1950, 2000 and the last year whether it is the
-/// largest town, its townsfolk and their share of all), the universities'
-/// foundings, and at `MARKS` and the last year the students, the share of a
-/// cohort taken in, the share of the working ages who have been, its staff
-/// over all hands and what it costs over income. Nothing without the purse.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, P, rec) = (&r.state, &r.params, &r.rec);
-    let mut out = Vec::new();
-    if !P.state.enabled {
-        return out;
-    }
-    let u = &st.purse.uni;
-    let y0 = r.content.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    out.push(("state_seat_year".into(), Kind::Year, if u.seat.is_some() { u.seat_year as f64 } else { f64::NAN }));
-    if let Some(seat) = u.seat {
-        let T = rec.T;
-        // (the last year once, where it is also one of the three)
-        for y in [1900, 1950, 2000].into_iter().chain([y1].into_iter().filter(|y| ![1900, 1950, 2000].contains(y))).filter(|&y| y >= u.seat_year && y <= y1) {
-            let k = (y - y0) as usize;
-            let towns: Vec<(usize, f64)> = (0..T).filter(|&t| rec.town_active[k * T + t] != 0).map(|t| (t, rec.town_urban[k * T + t] as f64)).collect();
-            let all: f64 = towns.iter().map(|x| x.1).sum();
-            let first = towns.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
-            let mine = towns.iter().find(|x| x.0 == seat).map_or(0.0, |x| x.1);
-            out.push((format!("state_seat_is_first_{y}"), Kind::Count, if first == Some(seat) { 1.0 } else { 0.0 }));
-            out.push((format!("state_seat_townsfolk_{y}"), Kind::Count, mine));
-            out.push((format!("state_seat_share_{y}"), Kind::Share, if all > 0.0 { mine / all } else { f64::NAN }));
-        }
-    }
-    if !(P.state.university) {
-        return out;
-    }
-    let book: Vec<&Uni> = u.unis.iter().filter(|v| !v.by_hand).collect();
-    out.push(("uni_founded_first".into(), Kind::Year, book.first().map_or(f64::NAN, |v| v.founded as f64)));
-    out.push(("uni_founded_second".into(), Kind::Year, book.get(1).map_or(f64::NAN, |v| v.founded as f64)));
-    out.push(("uni_first_in_seat".into(), Kind::Count, match (book.first(), u.seat) {
-        (Some(v), Some(s)) => (v.town == s) as i32 as f64,
-        _ => f64::NAN,
-    }));
-    let mut marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y < y1).collect();
-    marks.push(y1);
-    let purse_at = |y: i64| st.purse.years.iter().find(|v| v.year == y);
-    for y in marks {
-        let v = u.years.iter().find(|v| v.year == y);
-        let f = |g: &dyn Fn(&UniYear) -> f64| v.map_or(f64::NAN, g);
-        out.push((format!("uni_students_{y}"), Kind::Count, f(&|v| v.students)));
-        out.push((format!("uni_share_{y}"), Kind::Share, f(&|v| v.share)));
-        out.push((format!("uni_been_{y}"), Kind::Share, f(&|v| v.been)));
-        let p = purse_at(y);
-        out.push((format!("uni_staff_share_{y}"), Kind::Share, match (v, p) {
-            (Some(v), Some(p)) if p.hands > 0.0 => v.staff / p.hands,
-            _ => f64::NAN,
-        }));
-        out.push((format!("uni_cost_share_{y}"), Kind::Share, match (v, p) {
-            (Some(v), Some(p)) if p.income > 0.0 => (v.staff_pay + v.rooms_paid) / p.income,
-            _ => f64::NAN,
-        }));
-    }
-    out
 }
 
 #[cfg(test)]

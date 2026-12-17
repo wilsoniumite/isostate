@@ -240,29 +240,10 @@ fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought
         assert!((last_money.unwrap() - econ::money_total(&r.state)).abs() < 1e-9 * last_money.unwrap());
         assert!(r.state.acct.years.iter().any(|y| y.dwellings > 0.0 && y.house_repairs > 0.0));
         assert!(r.state.far.shares.data.chunks(r.content.S).any(|s| s[sh] > 0.0));
-        let facts = wants::facts(&r);
-        let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2).unwrap_or(f64::NAN);
-        let share = get("wants_rent_share_1760");
-        assert!(share > 0.0 && share <= 0.5, "landfall {landfall}: rent's share {share}");
-        assert!(get("wants_room_hh_1760") > 0.0);
-        assert!(get("wants_food_1760") <= get("wants_food_asked_1760") * (1.0 + 1e-12));
-        assert!(get("wants_food_asked_1760") < 1.7);
-        let floor = r.content.subsistence[r.content.service_name.iter().position(|v| v == "warmth").unwrap()];
-        let delivered = get("wants_warmth_1760");
-        assert!(delivered > 0.0 && delivered <= get("wants_warmth_asked_1760") * (1.0 + 1e-12));
-        assert!((get("wants_warmth_floor_ratio_1760") - delivered / floor).abs() < 1e-12);
-        assert!(get("wants_warmth_paid_1760") > 0.0);
-        for what in ["floor_ratio", "budget", "below"] {
-            let v = get(&format!("wants_warmth_{what}_1760"));
-            assert_eq!(v, get(&format!("wants_d_warmth_{what}_1760")));
-            if what != "floor_ratio" { assert!((0.0..=1.0).contains(&v)); }
-        }
-        // households buy no stone to live in
-        assert!(get("wants_stone_hh_1760") == 0.0, "households bought stone: {}", get("wants_stone_hh_1760"));
     }
     // off, nothing is kept
     let r = sim::run_with(&params(1751, false), default_content(), false, true).unwrap();
-    assert!(r.state.wants.rent.is_empty() && r.state.wants.years.is_empty() && wants::facts(&r).is_empty());
+    assert!(r.state.wants.rent.is_empty() && r.state.wants.years.is_empty());
 }
 
 #[test]
@@ -566,7 +547,6 @@ fn watching_an_island_with_both_parts_off_leaves_the_run_unchanged() {
         p.wants.meals_first = true;
         let watched = sim::run_with(&p, default_content(), false, true).unwrap();
         assert!(events_json(&off) == events_json(&watched) && series_csv(&off) == series_csv(&watched));
-        assert!(!wants::facts(&watched).is_empty() && watched.state.wants.purse.is_empty());
         p.wants = wants::WantsParams { enabled: true, room: false, ends: false, paced_orders: true, ..Default::default() };
         let neither = sim::run_with(&p, default_content(), false, true).unwrap();
         assert!(events_json(&off) == events_json(&neither) && series_csv(&off) == series_csv(&neither));

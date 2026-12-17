@@ -25,7 +25,7 @@ fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
     let mut on = isostate_core::params::test_island();
     on.end_year = Some(1750);
     assert!(on.engel.preview_meals);
-    let off = isostate_core::sweep::set_field(&on, "engel.preview_meals", &serde_json::json!(false)).unwrap();
+    let off = isostate_core::params::set_field(&on, "engel.preview_meals", &serde_json::json!(false)).unwrap();
     assert!(!off.engel.preview_meals);
     assert!(serde_json::to_value(&off).unwrap()["engel"].get("preview_meals").is_none());
     let old = sim::start(&off, default_content());
@@ -392,35 +392,6 @@ fn the_games_rules_have_the_curve() {
     // and the game's rules lean after 1900 as well (default_params sets it, a stage of the run to 2050)
     assert!(!off_params().engel.lean && !EngelParams::game().lean);
     assert_eq!(default_params().engel, EngelParams { lean: true, ..EngelParams::game() });
-}
-
-#[test]
-fn the_sweep_switches_it_on_by_name_and_gives_its_facts() {
-    let dir = std::env::temp_dir().join(format!("isostate-engel-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    // from a parameters file that turns the curve off, as the port's rules had it until 3 December 2026
-    std::fs::create_dir_all(&dir).unwrap();
-    let off = dir.join("off.json");
-    std::fs::write(&off, r#"{"engel": {"enabled": false}}"#).unwrap();
-    let out = dir.join("out");
-    let args = ["sweep", "--seeds", "2", "--end-year", "1756", "--params", off.to_str().unwrap(), "--set", "engel.enabled=true", "--out", out.to_str().unwrap(), "--quiet"];
-    isostate_core::cli::main_with_args(&args.map(String::from)).expect("the sweep runs");
-    let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("out").join("facts.json")).unwrap()).unwrap();
-    let run = &doc["runs"][0];
-    assert_eq!(run["ok"], serde_json::Value::Bool(true), "run failed: {}", run["error"]);
-    let fact = |name: &str| run["facts"][name].as_f64().unwrap_or_else(|| panic!("{name} is missing or has no value"));
-    // the chained real wage starts where the fixed basket's does, and the shares are one budget
-    assert!((fact("real_wage_chained_1756_vs_1750") / fact("real_wage_1756_vs_1750") - 1.0).abs() < 0.1);
-    assert!(fact("real_income_1750") > 1.0 && fact("real_income_1750") < 3.0);
-    // the needs of the content the run is played on, the tree's laid
-    let needs = isostate_core::tree::content(&default_params(), default_content()).unwrap().service_name;
-    assert!((needs.iter().map(|n| fact(&format!("budget_{n}_1756"))).sum::<f64>() - 1.0).abs() < 1e-9);
-    // land, mines and works are all of the work there is
-    assert!((fact("farm_share_1756") + fact("mine_share_1756") + fact("industry_share_1756") - 1.0).abs() < 1e-9);
-    assert!(fact("grain_output_1756_vs_1750") > 0.5);
-    let annual = std::fs::read_to_string(dir.join("out").join("annual.csv")).unwrap();
-    assert!(annual.lines().next().unwrap().contains("cpi_chained,real_wage_chained,real_income,budget_food,budget_warmth,budget_shelter,budget_clothing,budget_implements,budget_comfort"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

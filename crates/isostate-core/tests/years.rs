@@ -7,7 +7,7 @@
 #![allow(non_snake_case)]
 
 use isostate_core::sim;
-use isostate_core::sweep::{parse_value, set_field};
+use isostate_core::params::{parse_value, set_field};
 use isostate_core::*;
 
 /// Every year that is a setting, its default and where it was a constant.

@@ -594,7 +594,7 @@ mod tests {
         let text = serde_json::to_string(&off).unwrap();
         assert!(!off.hands.feasible_bids && !text.contains("feasible_bids"));
         assert!(crate::rulebook::rulebook(&off).iter().any(|e| e.name == "hands.feasible_bids" && e.value.as_bool() == Some(false)));
-        let set = |p, value| crate::sweep::set_field::<Params>(p, "hands.feasible_bids", &serde_json::json!(value)).unwrap();
+        let set = |p, value| crate::params::set_field::<Params>(p, "hands.feasible_bids", &serde_json::json!(value)).unwrap();
         let on = set(&off, true);
         assert!(on.hands.feasible_bids);
         assert_eq!(Params::from_json_str(&serde_json::to_string(&on).unwrap()).unwrap(), on);

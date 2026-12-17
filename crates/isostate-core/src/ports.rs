@@ -729,39 +729,6 @@ pub fn town_berth(st: &State, t: usize) -> String {
     said
 }
 
-/// The ports' facts (none while the rule is off): the berths built and
-/// inherited by kind, and at the marks the shore cells used, the share of
-/// the weight through the three busiest and the busiest tenth, and the
-/// berths standing.
-pub fn facts(r: &crate::sim::RunResult) -> Vec<(String, crate::facts::Kind, f64)> {
-    use crate::facts::Kind;
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    if !active(P) {
-        return out;
-    }
-    let t = table();
-    for k in 1..KINDS as u8 {
-        let name = &t.berth[k as usize].name;
-        out.push((format!("ports_{name}_built"), Kind::Count, st.ports.built.iter().filter(|b| b.kind == k && !b.inherited).count() as f64));
-        out.push((format!("ports_{name}_inherited"), Kind::Count, st.ports.built.iter().filter(|b| b.kind == k && b.inherited).count() as f64));
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let share = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    for y in crate::facts::marks(y0, y1) {
-        let Some(p) = st.ports.years.iter().find(|p| p.year == y) else { continue };
-        out.push((format!("ports_shore_cells_used_{y}"), Kind::Count, p.used as f64));
-        out.push((format!("ports_top3_share_{y}"), Kind::Share, share(p.top3, p.weight)));
-        out.push((format!("ports_top_tenth_share_{y}"), Kind::Share, share(p.tenth, p.weight)));
-        out.push((format!("ports_built_berth_share_{y}"), Kind::Share, share(p.weight - p.by_kind[0], p.weight)));
-        for k in 1..KINDS {
-            out.push((format!("ports_{}_standing_{y}", t.berth[k].name), Kind::Count, p.standing[k] as f64));
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

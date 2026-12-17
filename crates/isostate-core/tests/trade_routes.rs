@@ -28,7 +28,7 @@ fn off_by_default_and_not_written_while_off() {
 #[test]
 fn local_first_is_independent_of_routes_and_repeatable() {
     let off = params::test_island();
-    let set = |p, value| sweep::set_field::<Params>(p, "trade.local_first", &serde_json::json!(value)).unwrap();
+    let set = |p, value| params::set_field::<Params>(p, "trade.local_first", &serde_json::json!(value)).unwrap();
     let on = set(&off, true);
     assert!(on.trade.local_first && !on.trade.routes);
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "trade.local_first" && e.value.as_bool() == Some(false)));

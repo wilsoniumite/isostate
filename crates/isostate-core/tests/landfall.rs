@@ -117,7 +117,7 @@ fn landfall_carts_at_prices_from_1750() {
     // the setting comes with the start, and only with it; the sweep's word puts it back
     let mut P = landfall_params(7, 1770);
     assert_eq!((P.longrun.freight_from, default_params().longrun.freight_from), (1750, 1900));
-    assert_eq!(sweep::set_field(&P, "longrun.freight_from", &sweep::parse_value("1900")).unwrap().longrun.freight_from, 1900);
+    assert_eq!(params::set_field(&P, "longrun.freight_from", &params::parse_value("1900")).unwrap().longrun.freight_from, 1900);
     // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,
     // longrun.enabled), once with the freight on prices from 1750 and
     // once from 1900: the colony's prices fall as its people outgrow its money, and so does
@@ -159,7 +159,7 @@ fn landfall_pits_work_at_the_size_of_their_market() {
     // (with the rule its merchants owe at most 0.26 of the money in a December, without it 0.12).
     isostate_core::params::test_island_land(&mut P);
     assert!(P.mines.glut && !default_params().mines.glut && !default_params().mines.glut);
-    assert!(!sweep::set_field(&P, "mines.glut", &sweep::parse_value("false")).unwrap().mines.glut);
+    assert!(!params::set_field(&P, "mines.glut", &params::parse_value("false")).unwrap().mines.glut);
     // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,
     // longrun.freight_from 1750, mines.enabled, prices.enabled), once
     // with the pits at the size of their market and once without. Without, island 7's

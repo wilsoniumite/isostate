@@ -36,10 +36,8 @@ use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 use crate::tasks::{TasksYear, CLERK, HAUL, JUDGE, PRESENCE, TEND};
 
@@ -265,55 +263,6 @@ pub fn year_series(st: &State, C: &Content, year: i64) -> Vec<(usize, f64)> {
     let t = ((year - C.start_year) * 12) as usize;
     let first = st.series.index["pay_hands_haul"];
     (first..=last).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
-}
-
-/// The years the facts are read at.
-pub const MARKS: [i64; 4] = [1950, 1970, 2000, 2050];
-
-/// The facts (docs/rules/pay.md), each the mean of the nine years round its
-/// year (`linked::nine_years`; the last nine for the run's last year), at the
-/// run's dials: `pay_CLASS_Y`, each class's pay over the mean, and
-/// `pay_schooled_over_plain_Y`, at `MARKS` inside the run; and with 1970 and
-/// 2050 both inside it, `pay_real_CLASS_2050_vs_1970`, each class's real pay
-/// in 2050 over 1970's, and `pay_real_mean_2050_vs_1970`, the wage's. Nothing
-/// in a run that did not keep them.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    if !st.series.index.contains_key("pay_schooled_over_plain") {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let hands = hands_from(st, C, y1);
-    let rows = reckon(&hands, P.pay.bend, P.pay.follow_years);
-    if rows.is_empty() {
-        return out;
-    }
-    let last = FROM + rows.len() as i64 - 1;
-    let w = wage(st, y0, FROM..=last);
-    // the mean over the nine years round y of f(row, wage), within the years reckoned
-    let mean = |y: i64, f: &dyn Fn(&Reckoned, f64) -> f64| -> f64 {
-        let (a, z) = crate::linked::nine_years(FROM, last, y);
-        let xs: Vec<f64> = (a..=z).map(|y| f(&rows[(y - FROM) as usize], w[(y - FROM) as usize])).filter(|x| x.is_finite()).collect();
-        if xs.is_empty() { f64::NAN } else { xs.iter().sum::<f64>() / xs.len() as f64 }
-    };
-    let marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y > FROM && y <= last).collect();
-    for k in 0..4 {
-        for &y in &marks {
-            out.push((format!("pay_{}_{y}", CLASSES[k]), Kind::Ratio, mean(y, &|r, _| r.pay[k])));
-        }
-    }
-    for &y in &marks {
-        out.push((format!("pay_schooled_over_plain_{y}"), Kind::Ratio, mean(y, &|r, _| r.schooled_over_plain())));
-    }
-    if marks.contains(&1970) && marks.contains(&2050) {
-        for k in 0..4 {
-            out.push((format!("pay_real_{}_2050_vs_1970", CLASSES[k]), Kind::Ratio, mean(2050, &|r, w| r.pay[k] * w) / mean(1970, &|r, w| r.pay[k] * w)));
-        }
-        out.push(("pay_real_mean_2050_vs_1970".to_string(), Kind::Ratio, mean(2050, &|_, w| w) / mean(1970, &|_, w| w)));
-    }
-    out
 }
 
 #[cfg(test)]

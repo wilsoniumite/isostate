@@ -46,10 +46,8 @@ use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::{Event, State};
 
 /// Which book of acts the island runs. It is chosen as the run begins and
@@ -1047,87 +1045,6 @@ pub fn announce(st: &mut State, P: &Params, year: i64, events: &mut Vec<Event>) 
     for (weight, title, text) in std::mem::take(&mut st.purse.news) {
         events.push(Event::new(year as f64 + 0.02, "state", weight, title, text));
     }
-}
-
-/// The years the facts are read at, with the run's last.
-pub const MARKS: [i64; 5] = [1925, 1950, 1975, 2000, 2025];
-
-/// The facts (docs/rules/state.md), under "Work and wages": at `MARKS` inside
-/// the run and its last year, the treasury in months of its spending, the rate
-/// on pay, tax, schools and pensions over income, teachers' and (beside them)
-/// the services' share of all
-/// hands, pensioners, the working ages' years of school, and the state's net
-/// flow in the older and younger towns and those with more and fewer pupils;
-/// over the run the year of each act, the least and most months held from the
-/// first act, the years cut and the months the treasury fell short. Nothing in
-/// a run without the purse.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let st = &r.state;
-    let mut out = Vec::new();
-    let ys = &st.purse.years;
-    if !r.params.state.enabled || ys.is_empty() {
-        return out;
-    }
-    let (y0, y1) = (ys[0].year, ys[ys.len() - 1].year);
-    let at = |y: i64| ys.iter().find(|v| v.year == y);
-    let mut marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y > y0 && y < y1).collect();
-    marks.push(y1);
-    let over_income = |v: &PurseYear, x: f64| if v.income > 0.0 { x / v.income } else { f64::NAN };
-    for y in marks {
-        let v = at(y);
-        let f = |g: &dyn Fn(&PurseYear) -> f64| v.map_or(f64::NAN, g);
-        out.push((format!("state_months_held_{y}"), Kind::Real, f(&|v| v.months_held)));
-        out.push((format!("state_rate_{y}"), Kind::Share, f(&|v| v.rate)));
-        out.push((format!("state_tax_share_{y}"), Kind::Share, f(&|v| over_income(v, v.tax))));
-        out.push((format!("state_schools_share_{y}"), Kind::Share, f(&|v| over_income(v, v.schools))));
-        out.push((format!("state_pensions_share_{y}"), Kind::Share, f(&|v| over_income(v, v.pensions))));
-        out.push((format!("state_teachers_share_{y}"), Kind::Share, f(&|v| if v.hands > 0.0 { v.teachers / v.hands } else { f64::NAN })));
-        out.push((format!("state_services_share_{y}"), Kind::Share, f(&|v| v.services_share)));
-        out.push((format!("state_pensioners_{y}"), Kind::Count, f(&|v| v.pensioners)));
-        let school = st.ages.years.iter().find(|a| a.year == y).map_or(f64::NAN, |a| a.school);
-        out.push((format!("state_school_{y}"), Kind::Real, school));
-        out.push((format!("state_net_old_many_{y}"), Kind::Real, f(&|v| v.net_old_many)));
-        out.push((format!("state_net_old_few_{y}"), Kind::Real, f(&|v| v.net_old_few)));
-        out.push((format!("state_net_pupils_many_{y}"), Kind::Real, f(&|v| v.net_pupils_many)));
-        out.push((format!("state_net_pupils_few_{y}"), Kind::Real, f(&|v| v.net_pupils_few)));
-    }
-    let act = |what: &str, at: f64| st.purse.acts.iter().find(|a| a.what == what && a.at == at).map_or(f64::NAN, |a| a.year as f64);
-    if r.params.state.book == Book::History {
-        // history's: one for each years of school and each pension age the
-        // start's table gives, the year its first line of them came in force
-        let mut said: Vec<String> = Vec::new();
-        for l in history::lines(&r.params) {
-            let name = match l.kind {
-                history::Kind::Schools => format!("state_act_schools_{}", l.years()),
-                history::Kind::Pension => format!("state_act_pension_{}", l.age.unwrap_or(0.0)),
-                _ => continue,
-            };
-            if said.contains(&name) {
-                continue;
-            }
-            let v = match l.kind {
-                history::Kind::Schools => act("schools", l.years()),
-                _ => act("pension", l.age.unwrap_or(0.0)),
-            };
-            said.push(name.clone());
-            out.push((name, Kind::Year, v));
-        }
-    } else {
-        for y in book::SCHOOL_STEPS {
-            out.push((format!("state_act_schools_{y}"), Kind::Year, act("schools", y)));
-        }
-        out.push(("state_act_pension_70".into(), Kind::Year, act("pension", book::PENSION_FIRST.0)));
-        out.push(("state_act_pension_65".into(), Kind::Year, act("pension", book::PENSION_LATER.0)));
-    }
-    // from the first year anything was spent: the least and most months held at a year's end
-    let paying: Vec<&PurseYear> = ys.iter().filter(|v| v.schools + v.pensions > 0.0).collect();
-    let held: Vec<f64> = paying.iter().map(|v| v.months_held).collect();
-    out.push(("state_first_paid".into(), Kind::Year, paying.first().map_or(f64::NAN, |v| v.year as f64)));
-    out.push(("state_months_held_least".into(), Kind::Real, held.iter().copied().fold(f64::NAN, f64::min)));
-    out.push(("state_months_held_most".into(), Kind::Real, held.iter().copied().fold(f64::NAN, f64::max)));
-    out.push(("state_cut_years".into(), Kind::Count, ys.iter().filter(|v| v.cut < 1.0).count() as f64));
-    out.push(("state_short_months".into(), Kind::Count, ys.iter().map(|v| v.short_months).sum::<usize>() as f64));
-    out
 }
 
 #[cfg(test)]

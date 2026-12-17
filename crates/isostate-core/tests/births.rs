@@ -145,10 +145,6 @@ fn without_the_cut_children_a_woman_stay_in_the_old_ways_reach() {
     ages::year(&mut on, &sim.content, &Params { people: isostate_core::peopling::PeopleParams { school_cut: true, ..P.people.clone() }, ..P.clone() }, &y, 1951);
     let born = |st: &state::State| (0..st.T_max).filter_map(|t| st.ages.cohorts(t)).map(|c| c.group_at(0).0).sum::<f64>();
     assert!(born(&on) < 0.8 * born(&off), "with the cut {} born, without {}", born(&on), born(&off));
-    // and no remainder is reckoned while the people are played
-    let facts = ages::facts(&sim::finish(sim));
-    assert!(facts.iter().all(|(name, ..)| !name.starts_with("ages_short")), "{facts:?}");
-    assert!(facts.iter().any(|(name, _, v)| name == "ages_children_1900" && *v >= low));
 }
 
 /// The game's bare living is the still people's (England about 1681, the

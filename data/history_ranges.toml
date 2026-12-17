@@ -1,0 +1,21 @@
+# What history says of a figure of `isostate-core report`, where it says something, with the
+# source. Read by src/report.rs, which prints each range beside the figure; nothing is judged by
+# it. `times_first`: the range is the figure as a multiple of its value in the run's first year.
+# Taken from the old scorecard's aims (scorecard.rs, removed 17 December 2026): only the lines
+# that gave history and where it comes from.
+
+[[range]]
+figure = "people"
+year = 1900
+times_first = true
+low = 5.0
+high = 5.6
+source = "England and Wales grew a little over fivefold, 1750 to the census of 1901 (old scorecard, aim 1)"
+
+[[range]]
+figure = "real_wage"
+year = 1900
+times_first = true
+low = 2.3
+high = 2.6
+source = "Britain's real wage rose about 2.3 to 2.6 times, 1750 to 1900, on the basket of 1750 (old scorecard, aim 5)"
