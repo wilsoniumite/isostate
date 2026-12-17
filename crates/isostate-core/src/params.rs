@@ -536,10 +536,10 @@ impl Rule for Params {
 /// an `impl Rule` next to its own (`impl Rule for HandsParams { const SWITCH:
 /// Option<&str> = Some("ration"); }`, or `{}` for a rule that says neither),
 /// and [`RULES`] lists each rule once by its field. The Rules tab
-/// (`rulebook`), an edit by hand (`edits::rule_refused`) and the core's table
-/// (`ablate`) read the rules' own word and keep no list of their own, so a new
+/// (`rulebook`), and an edit by hand (`edits::rule_refused`)
+/// read the rules' own word and keep no list of their own, so a new
 /// switch is written only in its own struct. Neither word moves the simulation:
-/// it is read only by the sandbox, the tab and the table.
+/// it is read only by the sandbox and the tab.
 pub trait Rule {
     /// The rule's own switch, by its field's name: `enabled` for most, and the
     /// one switch of a rule with no `enabled` (`hands.ration`). It is the
@@ -798,10 +798,9 @@ pub fn test_island_land(P: &mut Params) {
 /// would make another island).
 ///
 /// No game is played here either: `--old-land` is gone, and a saved game on
-/// it is refused. It stays for two readers. The cases that play a rule with
-/// every other rule off (`every_rule_off`, in a dozen of the core's tests)
-/// need some ground to stand on that is no rule's; and the core's table of
-/// switches (`ablate`) reads each rule against that same bare island. What
+/// it is refused. It stays for the cases that play a rule with every other
+/// rule off (`every_rule_off`, in a dozen of the core's tests), which need
+/// some ground to stand on that is no rule's. What
 /// replaces it is the same frozen piece of a globe as `test_island`'s, with
 /// the land's fields read from the file whatever the rules are.
 pub fn test_old_island(P: &mut Params) {
@@ -1008,8 +1007,7 @@ impl Default for Params {
 /// `P` with every rule switched off: each rule's struct at its `Default`, and
 /// the numbers no rule owns (the seed, the markets, the people's growth and the
 /// rest of the plain fields) as `P` has them. It is the island with none of the
-/// game's rules, the reference the core's table reads each switch against
-/// (`ablate::asked`). It is what the port's rules were until 3 December 2026,
+/// game's rules, the reference a test reads one rule against. It is what the port's rules were until 3 December 2026,
 /// but for the room of the works' table (`F_max`). With the land's rule off
 /// the island is the tests' old island, on its own map (`test_old_island`): the map's size is a
 /// plain field, and the game's is the globe's since stage 5c2.

@@ -195,7 +195,7 @@ fn cell(k: usize, v: f64) -> String {
 pub fn table(h: &History, ranges: &[Range]) -> String {
     let mut out = format!("planet {}, {}\n", h.seed, h.start);
     let heads: Vec<&str> = FIGURES.iter().chain([&GRAIN]).map(|(_, head)| *head).collect();
-    let _ = writeln!(out, "{:>5} {}", "year", heads.iter().map(|x| format!("{x:>11}")).collect::<String>());
+    let _ = writeln!(out, "{:>5} {}", "year", heads.iter().map(|x| format!("{x:>12}")).collect::<String>());
     let marked = marks(&h.years);
     let mut from = 0;
     for &i in &marked {
@@ -203,7 +203,7 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
         // hungry months are counted over the years since the row above
         v[7] = h.years[from..=i].iter().map(|y| y.v[7]).sum();
         from = i + 1;
-        let _ = writeln!(out, "{:>5} {}", h.years[i].year, v.iter().enumerate().map(|(k, &x)| format!("{:>11}", cell(k, x))).collect::<String>());
+        let _ = writeln!(out, "{:>5} {}", h.years[i].year, v.iter().enumerate().map(|(k, &x)| format!("{:>12}", cell(k, x))).collect::<String>());
     }
     for r in ranges {
         let (Some(k), Some(y)) = (index(&r.figure), h.years.iter().find(|y| y.year == r.year)) else { continue };
