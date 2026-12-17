@@ -27,8 +27,7 @@
 # numbered on from the tree's own five stages so that the ceiling still works; stages 2 to 5 are designed in
 # docs/designs/production-tree.md and written out in docs/designs/production-tree-draft.toml; each waits for an
 # engine change (sites, foreign trade, improvements as data, fleets) and joins this file when that change is
-# built. Until then stage 6 lays stage 1 and its own entries, and nothing else. A run with every rule off plays
-# stage 0 (`params::every_rule_off`).
+# built. Until then stage 6 lays stage 1 and its own entries, and nothing else.
 #
 # Every good, stage 0's too, says decay (its monthly loss of stock) and stock0 (its opening stock a
 # head, also the opening guess of a month's trade); a good that leaves one out has none of it.

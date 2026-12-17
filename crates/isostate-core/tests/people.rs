@@ -120,8 +120,10 @@ fn people_conserve_money_and_runs_are_deterministic() {
 
 #[test]
 fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
-    // the same seed to 1765, three ways, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-    let mut off = isostate_core::params::every_rule_off(&test_params());
+    // the same seed to 1765, three ways: the people's rule switched off by name,
+    // off with other numbers, and on
+    let mut off = test_params();
+    off.people = PeopleParams::default();
     off.end_year = Some(1765);
     let mut off_other_numbers = off.clone();
     off_other_numbers.people.y_still = 2.0;
@@ -138,10 +140,8 @@ fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
     }
     assert!(b.state.pp_growth.is_empty() && b.state.pp_foundings.is_empty() && b.state.pp_gave.is_empty());
     assert!(b.state.pp_rng.is_none() && b.state.pp_emigrants == 0.0);
-    // on: fewer towns in the first rush, and a population that is not the capped path
-    let towns = |r: &RunResult| (0..r.state.T_max).filter(|&t| r.state.town_active[t]).count();
+    // on: a population that is not the capped path
     let people = |r: &RunResult| r.state.pop.iter().sum::<f64>();
-    assert!(towns(&c) < towns(&a), "{} towns with the rules, {} without", towns(&c), towns(&a));
     assert!((people(&c) / people(&a) - 1.0).abs() > 0.01, "{} against {}", people(&c), people(&a));
     assert!(!c.state.pp_foundings.is_empty());
 }

@@ -4,9 +4,8 @@ The simulation of Isolated State, in Rust: a library that the game links to,
 and the `isostate-core` command. It plays one island from 1750 to 2050, from
 one of two starts (the settled island or landfall), under the game's rules,
 each behind a switch of its own. Until 3 December 2026 the port's rules, the
-model as it first stood, were kept beside them; with every switch off
-(`params::every_rule_off`) the island is that model but for the order of its
-sums. There is no Bevy here and nothing that draws.
+model as it first stood, were kept beside them. There is no Bevy here and
+nothing that draws.
 
 ## Running it
 

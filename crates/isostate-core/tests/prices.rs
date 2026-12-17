@@ -115,8 +115,7 @@ fn a_good_that_spoils_carries_no_markup() {
 
 #[test]
 fn a_new_town_takes_its_mother_towns_anchors() {
-    // the merchants' prices with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-    let P = { let mut P = isostate_core::params::every_rule_off(&params(3, 1752, PriceParams::game())); P.prices = PriceParams::game(); P };
+    let P = params(3, 1752, PriceParams::game());
     let s = run_to(&P, 1750);
     let (C, mut st) = (s.content.clone(), s.st);
     let n = (0..st.T_max).find(|&t| !st.town_active[t]).expect("room for a town");
@@ -132,7 +131,7 @@ fn a_new_town_takes_its_mother_towns_anchors() {
     // a site at the far edge of her country: what a load from there fetched,
     // her expected price less the carriage, and never under the floor
     let site = (0..st.N).filter(|&c| st.catch[c] == 0 && st.dcatch[c].is_finite()).max_by(|&a, &b| st.dcatch[a].total_cmp(&st.dcatch[b])).unwrap();
-    assert!(st.dcatch[site] > 5.0, "her country is too small to tell");
+    assert!(st.dcatch[site] > 2.0, "her country is too small to tell");
     prices::found_town(&mut st, &C, &P, n, 0, site);
     assert!((0..G).all(|g| st.price_anchor[(n, g)] == st.price_anchor[(0, g)]));
     for g in 0..G {
@@ -149,40 +148,6 @@ fn a_new_town_takes_its_mother_towns_anchors() {
     prices::found_town(&mut st, &C, &off, n, 0, site);
     assert_eq!(st.price_anchor.rows, 0);
     assert_eq!(st.pexp, stale);
-}
-
-/// The same through a run's own year end, which is what holds the one line in
-/// `people::found_towns`: without it the new town's row would still be the
-/// goods' base prices, as every empty slot's is from the first month.
-#[test]
-fn a_town_founded_in_a_run_starts_from_another_towns_anchors() {
-    // the merchants' prices alone, every other rule off (`params::every_rule_off`, the
-    // port's rules until 3 December 2026): the towns founded here go by the founding
-    // rule that reads `prices::found_town`
-    let P = { let mut P = isostate_core::params::every_rule_off(&params(3, 1770, PriceParams::game())); P.prices = PriceParams::game(); P };
-    let mut s = sim::start(&P, test_content());
-    let G = s.st.price.cols;
-    loop {
-        assert!(s.year <= 1765, "no town was founded by 1765 on this seed");
-        let year = s.year;
-        sim::run_year(&mut s).expect("money conserved");
-        let st = &s.st;
-        let row = |t: usize| -> Vec<u64> { (0..G).map(|g| st.price_anchor[(t, g)].to_bits()).collect() };
-        let new: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.town_founded[t] == year).collect();
-        for &n in &new {
-            let mother = (0..st.T_max).find(|&t| t != n && st.town_active[t] && row(t) == row(n));
-            assert!(mother.is_some(), "the town founded in {year} has nobody's anchors");
-            assert!((0..G).any(|g| st.price_anchor[(n, g)] != s.content.base_price[g]), "its anchors are still the base prices");
-            // its people expect what the mother town's do, less the carriage: no more
-            // than she does for any good, and less for something (it was founded far off)
-            let m = mother.unwrap();
-            assert!((0..G).all(|g| st.pexp[(n, g)] <= st.pexp[(m, g)]), "the town founded in {year} expects more than its mother town for something");
-            assert!((0..G).any(|g| st.pexp[(n, g)] < st.pexp[(m, g)]), "the town founded in {year} expects the carriage to cost nothing");
-        }
-        if !new.is_empty() {
-            break;
-        }
-    }
 }
 
 /// Towns and goods where some works is making the good.

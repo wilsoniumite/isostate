@@ -796,9 +796,8 @@ pub fn test_island_land(P: &mut Params) {
 /// would make another island).
 ///
 /// No game is played here either: `--old-land` is gone, and a saved game on
-/// it is refused. It stays for the cases that play a rule with every other
-/// rule off (`every_rule_off`, in a dozen of the core's tests), which need
-/// some ground to stand on that is no rule's. What
+/// it is refused. It stays for the tests that play with the land's rule off,
+/// which need some ground to stand on that is no rule's. What
 /// replaces it is the same frozen piece of a globe as `test_island`'s, with
 /// the land's fields read from the file whatever the rules are.
 pub fn test_old_island(P: &mut Params) {
@@ -997,26 +996,6 @@ impl Default for Params {
     fn default() -> Params {
         default_params()
     }
-}
-
-/// `P` with every rule switched off: each rule's struct at its `Default`, and
-/// the numbers no rule owns (the seed, the markets, the people's growth and the
-/// rest of the plain fields) as `P` has them. It is the island with none of the
-/// game's rules, the reference a test reads one rule against. It is what the port's rules were until 3 December 2026,
-/// but for the room of the works' table (`F_max`). With the land's rule off
-/// the island is the tests' old island, on its own map (`test_old_island`): the map's size is a
-/// plain field, and the game's is the globe's since stage 5c2.
-pub fn every_rule_off(P: &Params) -> Params {
-    let mut v = serde_json::to_value(P).expect("the parameters are written as JSON");
-    if let Some(m) = v.as_object_mut() {
-        // a rule's struct is the one kind of field written as an object
-        m.retain(|_, x| !x.is_object());
-    }
-    let mut off: Params = serde_json::from_value(v).expect("the parameters without their rules are read back");
-    if (P.W, P.H) == (crate::globeland::GLOBE_W, crate::globeland::GLOBE_H) && P.land.globe.enabled {
-        test_old_island(&mut off);
-    }
-    off
 }
 
 /// Which rules a run is played under: the game's, the only set since 3
@@ -1313,19 +1292,6 @@ mod tests {
     #[test]
     fn the_games_rules_read_back_as_written() {
         reads_back(&default_params(), "the game");
-    }
-
-    #[test]
-    fn every_rule_off_reads_back_off() {
-        let off = every_rule_off(&default_params());
-        // nothing of a rule is written, and every rule reads back off
-        let written = serde_json::to_value(&off).unwrap();
-        assert!(written.as_object().unwrap().values().all(|v| !v.is_object()));
-        reads_back(&off, "every rule off");
-        // and the island is the port's, on its own map
-        assert!(!off.land.enabled && (off.W, off.H) == (ISLAND_W, ISLAND_H));
-        // until 4 December 2026 a rule left out was read back as the game has it
-        assert_ne!(Params::from_json_str(&serde_json::to_string(&off).unwrap()).unwrap().canals, default_params().canals);
     }
 
     #[test]

@@ -8,7 +8,7 @@
 //! already has changes only the keys the entry writes, and a new name is added
 //! after the old ones, so stage 0's goods and methods keep their places.
 //! `P.tree.stage` is the ceiling: 0 lays nothing, and a run is played on
-//! stage 0 alone (`params::every_rule_off` does); 1 is the building trades,
+//! stage 0 alone; 1 is the building trades,
 //! sawn timber, lime, beer, pottery, town gas, soap, glass and paper with their
 //! works; 6 adds the content after 1900.
 //!

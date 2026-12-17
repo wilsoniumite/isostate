@@ -7,8 +7,7 @@
 //! break at every mend of the globe. That is only safe while the island
 //! itself never moves. This test holds it to the bit: the land of islands 1
 //! to 8, as the economy receives it and as the fine grid has it, on the
-//! island maker's land and on the old island (the land's rule off, where the
-//! cases with every rule off are played).
+//! island maker's land and on the old island (the land's rule off).
 //!
 //! A hash here moves only when the land does: no rule of the economy reaches
 //! it, so unlike the game's golden hashes it is not meant to move, and a rule

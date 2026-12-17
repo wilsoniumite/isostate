@@ -26,28 +26,23 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
     ]
 }
 
-/// Each year is today's, with every rule on and with every rule off
-/// (`params::every_rule_off`, the port's rules until 3 December 2026), the
-/// constant it replaced is its default, and a sweep can set each by its name.
-/// (The freight's year is 1750 with the long run off, which carts at the coin
-/// price throughout, and 1900 under the game's rules.)
+/// Each year is today's, the constant it replaced is its default, and a sweep
+/// can set each by its name.
 #[test]
 fn every_year_is_a_setting_at_its_old_value() {
     let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1909, 1900];
-    for (port, P) in [(true, isostate_core::params::every_rule_off(&test_params())), (false, test_params())] {
-        let got = years(&P);
-        let want: Vec<i64> = want.iter().enumerate().map(|(k, &y)| if port && k == 4 { 1750 } else { y }).collect();
-        assert_eq!(got.iter().map(|x| x.1).collect::<Vec<_>>(), want, "{got:?}");
-        for (name, _) in &got {
-            let Q = set_field(&P, name, &parse_value("1751")).unwrap_or_else(|e| panic!("{name}: {e}"));
-            let moved: Vec<_> = years(&Q).into_iter().filter(|x| x.1 == 1751).map(|x| x.0).collect();
-            assert_eq!(moved, vec![*name], "setting {name} moves it alone");
-        }
+    let P = test_params();
+    let got = years(&P);
+    assert_eq!(got.iter().map(|x| x.1).collect::<Vec<_>>(), want, "{got:?}");
+    for (name, _) in &got {
+        let Q = set_field(&P, name, &parse_value("1751")).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let moved: Vec<_> = years(&Q).into_iter().filter(|x| x.1 == 1751).map(|x| x.0).collect();
+        assert_eq!(moved, vec![*name], "setting {name} moves it alone");
     }
     assert_eq!(
         (haulage::FROM, lorry::KEEP_FROM, machines::RAMP_FROM, highways::TRUNK_FROM, purse::book::FROM),
         (1901, 1901, 1901, 1909, 1900)
     );
-    // the switch of when is off under both sets of rules
-    assert!(!test_params().lorry.from_motor && !test_params().lorry.from_motor);
+    // the switch of when is off
+    assert!(!test_params().lorry.from_motor);
 }

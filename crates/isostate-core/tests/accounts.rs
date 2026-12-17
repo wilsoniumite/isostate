@@ -202,14 +202,13 @@ fn the_books_balance_under_the_game() {
 #[test]
 fn the_books_balance_under_the_commons() {
     // rents go to the common fund and out again as a dividend to every household
-    // the books with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-    let mut P = isostate_core::params::every_rule_off(&params(Rules::Game, 2, 0, 1760, true));
-    P.accounts = isostate_core::accounts::AccountsParams::game();
+    let mut P = params(Rules::Game, 2, 0, 1760, true);
     P.rent_regime = RentRegime::Commons;
     let r = run(Rules::Game, &P);
     for y in &r.state.acct.years {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}", y.year);
-        assert!(y.to_landlords == 0.0 && y.to_fund > 0.0 && y.fund_div > 0.0);
+        // (the landlords still have the works' dividends, under the owners' rule)
+        assert!(y.to_fund > 0.0 && y.fund_div > 0.0);
     }
 }
 
