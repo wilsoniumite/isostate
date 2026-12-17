@@ -390,7 +390,7 @@ fn pay_cell_rents(st: &mut State, P: &Params, town: &[usize], cell: &[usize], re
 ///   for each town's wage is half to twice it (kept within 0.02 and 500, which `longrun` moves with its anchor), and
 ///   the carters, the navvies and the menders are last month's money divided
 ///   by it, each only where it is above nothing (`carting::take_carters`,
-///   `canals::take_navvies`, `roads::take_menders`).
+///   `canals::take_navvies`, `crossings::take_menders`).
 /// - `st.fill`, until it is replaced beside the wage. Under the port the inputs
 ///   that lift the land's output (`sector_tfp`) are counted at last month's
 ///   fill. Under the game's machines (`machines::sector_tfp`) the lift is the
@@ -901,8 +901,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // last of the three: each caps itself on the hands still left, the carters and
     // the sinkers are at work the town already lives by, and a canal can wait
     crate::canals::take_navvies(st, P, &mut supply);
-    // roads (docs/probes/dx-roads.md): nor are the men making and mending roads
-    crate::roads::take_menders(st, P, &mut supply);
+    // crossings (docs/rules/crossings.md): nor are the men making roads and bridges
+    crate::crossings::take_menders(st, P, &mut supply);
     // state (docs/rules/state.md): nor are the teachers the treasury hires
     crate::purse::take_teachers(st, P, &mut supply);
     // nor are the university's students and staff (docs/rules/state.md, "The university")
@@ -2240,8 +2240,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::carting::count_carters(st, P, &mut employment);
     // canals: and so are the navvies
     crate::canals::count_navvies(st, P, &mut employment);
-    // roads: and so are the menders
-    crate::roads::count_menders(st, P, &mut employment);
+    // crossings: and so are the menders
+    crate::crossings::count_menders(st, P, &mut employment);
     // state: and so are the teachers
     crate::purse::count_teachers(st, P, &mut employment);
     let mut heat_use = vec![0.0; NF];

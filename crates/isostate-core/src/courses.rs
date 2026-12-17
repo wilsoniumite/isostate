@@ -810,14 +810,23 @@ fn joined(st: &State, c: usize, s: usize) -> bool {
     !(dx != 0 && dy != 0 && (made(x + dx, y) || made(x, y + dy)))
 }
 
+/// Stone to make a cell of road into a turnpike, on lowland; the wages paid on
+/// every shilling of it (road making is mostly labour); and what a turnpike's
+/// builders want a year on what it costs. They were the settings
+/// `roads.turnpike_stone`, `roads.wages` and `roads.hurdle` of the paid roads,
+/// a probe deleted on 17 December 2026, and are kept at the numbers they had.
+pub const TURNPIKE_STONE: f64 = 110.0;
+pub const TURNPIKE_WAGES: f64 = 2.0;
+pub const TURNPIKE_HURDLE: f64 = 0.05;
+
 /// The builder's way's prices for the year (`BuildPrices`), in hand-months
-/// a km: a trunk road's surface its `highways::SURFACE`, a turnpike's the
-/// roads' `turnpike_stone` a cell with its wages (`roads.wages`) at the
+/// a km: a trunk road's surface its `highways::SURFACE`, a turnpike's
+/// `TURNPIKE_STONE` a cell with its wages (`TURNPIKE_WAGES`) at the
 /// island's price of stone; and each kind's haul for a unit of weight
 /// carried a year, the island's carting price for a unit of path
 /// (`longrun::freight`) times the kind's units of path a cell (a turnpike's
 /// `lorry::road_mult`, a trunk road's `highways::trunk_mult`), over its
-/// hurdle (`roads.hurdle`, `highways::HURDLE`). Money is turned to hand-months
+/// hurdle (`TURNPIKE_HURDLE`, `highways::HURDLE`). Money is turned to hand-months
 /// at the island's wage (`carriage::island_wage`).
 fn ways_year(st: &mut State, C: &Content, P: &Params) {
     let wage = crate::carriage::island_wage(st);
@@ -836,9 +845,9 @@ fn ways_year(st: &mut State, C: &Content, P: &Params) {
     let tm = crate::highways::trunk_mult(&mult, crate::highways::motor_share(st));
     let km = CELL_M as f64 / 1000.0;
     let mut bp = BuildPrices::default();
-    bp.surface[TURNPIKE as usize] = (P.roads.turnpike_stone * stone * (1.0 + P.roads.wages) / wage / km) as f32;
+    bp.surface[TURNPIKE as usize] = (TURNPIKE_STONE * stone * (1.0 + TURNPIKE_WAGES) / wage / km) as f32;
     bp.surface[TRUNK as usize] = crate::highways::SURFACE as f32;
-    bp.haul[TURNPIKE as usize] = (freight * mult[3] / P.roads.hurdle / wage / km) as f32;
+    bp.haul[TURNPIKE as usize] = (freight * mult[3] / TURNPIKE_HURDLE / wage / km) as f32;
     bp.haul[TRUNK as usize] = (freight * tm / crate::highways::HURDLE / wage / km) as f32;
     st.wc.prices = bp;
 }

@@ -791,7 +791,7 @@ fn fords_on(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
 
 /// Whether a river drawn `half` a cell wide either side of its middle is
 /// forded, by the crossings' own rule (the core's `crossings::links_for`):
-/// its water as a textbook has it (`roads::WIDTH_PER_ROOT_FLOW` times the
+/// its water as a textbook has it (`crossings::WIDTH_PER_ROOT_FLOW` times the
 /// root of the flow) no wider than `ford_width`, 25 m. The river is drawn at
 /// the land's width for its flow (`landwater::river_width`, 11 m times the
 /// root), so the flow is read back from the width drawn; a braided river,
@@ -799,7 +799,7 @@ fn fords_on(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
 pub fn fordable(half: f32) -> bool {
     let drawn = 2.0 * half as f64 * crate::newland::CELL_M as f64;
     let root_flow = drawn / isostate_core::landwater::river_width(1.0);
-    isostate_core::roads::WIDTH_PER_ROOT_FLOW * root_flow <= isostate_core::crossings::CrossingParams::game().ford_width
+    isostate_core::crossings::WIDTH_PER_ROOT_FLOW * root_flow <= isostate_core::crossings::CrossingParams::game().ford_width
 }
 
 /// Where the straight road from `a` to `c` runs over drowned ground (the

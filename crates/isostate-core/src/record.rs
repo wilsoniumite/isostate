@@ -541,7 +541,7 @@ pub fn layers(st: &State, C: &Content, rent_scale: f64) -> Vec<Vec<u8>> {
     // highways (docs/rules/highways.md): 64 marks a trunk road, 128 a bypass
     crate::highways::mark(st, &mut trans);
     for pr in &st.projects {
-        // roads (docs/probes/dx-roads.md): a road works is not a railway building
+        // a road works (a bridge's or the state's) is not a railway building
         if pr.way == crate::ways::ROAD {
             continue;
         }
@@ -683,7 +683,7 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
         st.projects
             .iter()
             // canals: a canal being dug is not on the list of railways building;
-            // roads (docs/probes/dx-roads.md): nor is a road works
+            // nor is a road works (a bridge's or the state's)
             .filter(|pr| pr.way != crate::ways::CANAL && pr.way != crate::ways::ROAD)
             .map(|pr| {
                 let order: f64 = C.sum_goods_of(&pr.order);

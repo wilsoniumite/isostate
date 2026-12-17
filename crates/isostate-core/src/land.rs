@@ -110,8 +110,6 @@ pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
     crate::ports::charges(st, _P, &mut graph);
     // canals (docs/rules/canals.md): the canals open so far, as a layer of water over the cells
     crate::canals::float(st, _P, &mut graph);
-    // roads (docs/probes/dx-roads.md): a trust's road costs its toll to pass
-    crate::roads::tolls(st, _P, &mut graph);
     // crossings (docs/rules/crossings.md): a way over water with no bridge costs a ford or a ferry
     crate::crossings::charges(st, _P, &mut graph);
     let first = (0..T).find(|&i| st.town_active[i]).expect("no active town");

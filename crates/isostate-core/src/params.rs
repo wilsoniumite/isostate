@@ -327,10 +327,6 @@ pub struct Params {
     /// books and not at the end, since it belongs with them.)
     #[serde(default, skip_serializing_if = "is_default")]
     pub gauges: crate::gauges::GaugesParams,
-    /// Roads and bridges that somebody pays for (a probe; see
-    /// docs/probes/dx-roads.md). Off under both sets of rules.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub roads: crate::roads::RoadParams,
     /// A common fund in debt that charges nobody and pays no dividend until its
     /// rents repay it (see docs/rules/commons.md). Under the
     /// landlords the fund never holds a penny.
@@ -620,7 +616,6 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::tree::TreeParams>("tree"),
     said::<crate::accounts::AccountsParams>("accounts"),
     said::<crate::gauges::GaugesParams>("gauges"),
-    said::<crate::roads::RoadParams>("roads"),
     said::<crate::commons::CommonsParams>("commons"),
     said::<crate::hands::HandsParams>("hands"),
     said::<crate::money::MoneyParams>("money"),
@@ -831,9 +826,9 @@ pub fn test_old_island(P: &mut Params) {
 
 /// The rules the game is played under: every rule of the game with its
 /// numbers. Families are not set here: how many there are is the caller's
-/// choice (`n_families`, 0 by default). The rules that are off (`roads`,
-/// `commons`, `carriage`, and the start's own, `frontier`, `immigration` and
-/// `abroad`, which landfall turns on: docs/rules/landfall.md) keep their
+/// choice (`n_families`, 0 by default). The rules that are off (`commons`,
+/// `carriage`, and the start's own, `frontier`, `immigration` and `abroad`,
+/// which landfall turns on: docs/rules/landfall.md) keep their
 /// struct's `Default`.
 pub fn default_params() -> Params {
     Params {
@@ -975,7 +970,6 @@ pub fn default_params() -> Params {
         tree: crate::tree::TreeParams { causes: true, ..crate::tree::TreeParams::game() },
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
-        roads: crate::roads::RoadParams::default(),
         commons: crate::commons::CommonsParams::carrying(),
         hands: crate::hands::HandsParams { feasible_bids: true, ..crate::hands::HandsParams::game() },
         money: crate::money::MoneyParams::game(),
@@ -1144,9 +1138,14 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// carries with the same numbers (`decay`); `cluster_K_mult` was read by nothing;
 /// `railways.climb` was the promoters' route winding at the ruling grade and
 /// refusing a link past the bank, never switched on, deleted on 14 December
-/// 2026 when the route came to read the course's card (`ways.rail_route`). A
+/// 2026 when the route came to read the course's card (`ways.rail_route`).
+/// On 17 December 2026 three rules never switched on in a game went:
+/// `canals.climb` and `canals.water` (a canal's locks priced from an
+/// engineer's estimate, and no pound where no stream could feed it), and
+/// `roads`, the whole table of roads and bridges paid for by parishes and
+/// turnpike trusts with tolls (the roads the carts wear stay). A
 /// name with a dot is a setting inside a rule's table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb"];
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.

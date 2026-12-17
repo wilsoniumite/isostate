@@ -586,9 +586,9 @@ pub struct State {
     /// `gauges` is off). Nothing in the economy reads them either.
     pub gauges: crate::gauges::Gauges,
 
-    // ---------------- roads (a probe, docs/probes/dx-roads.md; empty while `roads` is off)
-    /// Who pays for the roads: the trusts, the bridges built, the menders.
-    pub rd: crate::roads::RoadState,
+    /// crossings (docs/rules/crossings.md; empty while it does not act): the
+    /// menders at work this month on the road works, by town (`crossings::take_menders`).
+    pub menders: Vec<f64>,
     /// crossings (docs/rules/crossings.md; empty while it does not act): the
     /// table of where ways cross water, the bridges built, the works under way.
     pub xs: crate::crossings::CrossingState,

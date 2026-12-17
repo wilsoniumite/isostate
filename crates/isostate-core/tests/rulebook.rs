@@ -50,7 +50,7 @@ fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
         }
         assert_eq!(walked, RULES.iter().map(|r| r.name).collect::<Vec<_>>(), "params::RULES is not every rule of Params in its order");
         // the rules that are off under the port are walked with their numbers too
-        assert!(entry(&book, "canals.enabled").is_some() && entry(&book, "roads.enabled").is_some());
+        assert!(entry(&book, "canals.enabled").is_some());
         assert!(book.iter().filter(|e| e.rule == "money").count() >= 2);
         // the numbers a rule's own serialiser leaves out while unset are walked too
         for name in ["tasks.land"] {

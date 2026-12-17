@@ -41,7 +41,7 @@
 //! **The treasury buys.** A state's works is a road works (`ways::ROAD`, as a
 //! parish's bridge is): its stone is bought at the market of the town whose
 //! district holds the squares, and its wages are paid to that town's men, who
-//! are hands taken from its farms and works (`roads::take_menders`). So
+//! are hands taken from its farms and works (`crossings::take_menders`). So
 //! road-making is work in the towns. The treasury pays each works its month's
 //! bill out of what it holds after the month's teachers and pensions, keeping
 //! a month of their spending in hand, and never borrows. The year's budget for

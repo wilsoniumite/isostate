@@ -13,14 +13,14 @@ fn read(path: &str) -> String {
     std::fs::read_to_string(repo().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// The commons and the roads each have a line in docs/rules/README.md's list of
-/// mechanisms, with a page that exists and the switch a `--set` would name.
+/// The commons have a line in docs/rules/README.md's list of mechanisms, with
+/// a page that exists and the switch a `--set` would name.
 #[test]
-fn the_rules_page_lists_the_commons_and_the_roads() {
+fn the_rules_page_lists_the_commons() {
     let page = read("docs/rules/README.md");
     let list = page.split("## Mechanisms under the game's rules").nth(1).expect("the list of mechanisms");
     let list = list.split("\n## ").next().unwrap();
-    for (name, page, switch) in [("commons", "commons.md", "commons.carry_debt"), ("roads", "../probes/dx-roads.md", "roads.enabled")] {
+    for (name, page, switch) in [("commons", "commons.md", "commons.carry_debt")] {
         let entry = list.split("\n- ").find(|e| e.starts_with(&format!("**{name}**"))).unwrap_or_else(|| panic!("no line for {name}"));
         assert!(entry.contains(&format!("]({page})")) && entry.contains(&format!("`{switch}`")), "{name}: {entry}");
         assert!(repo().join("docs/rules").join(page).exists(), "{name}'s page {page} is missing");

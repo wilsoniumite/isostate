@@ -447,12 +447,9 @@ pub fn update_roads(st: &mut State, C: &Content, P: &Params, year: i64) {
     crate::highways::note_wear(st, P, worn);
     let [t1, t2, t3] = P.road_thresholds;
     let thr = [0.0, t1, t2, t3];
-    // roads (docs/probes/dx-roads.md): from 1750 only a track is worn for nothing;
-    // a made road is the parish's and a turnpike a trust's (`roads::yearly`)
-    let free = if P.roads.enabled && !st.rd.cell_trust.is_empty() { 1 } else { 3 };
     let keeping = crate::lorry::keeping(st, C, P, year);
     for c in 0..N {
-        let lvl = ((worn[c] >= t1) as u8 + (worn[c] >= t2) as u8 + (worn[c] >= t3) as u8).min(free);
+        let lvl = (worn[c] >= t1) as u8 + (worn[c] >= t2) as u8 + (worn[c] >= t3) as u8;
         if lvl > st.road[c] {
             st.road[c] = lvl;
         }
@@ -522,14 +519,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         }
     }
     st.cell_flow_year = st.cell_flow.clone();
-    // roads (docs/probes/dx-roads.md): the roads of 1750 are inherited, then paid for
-    if !warm {
-        crate::roads::begin(st, C, P, year);
-    }
     update_roads(st, C, P, year);
     // traffic (docs/rules/traffic.md): the same carting once more, link by link; it only watches
     crate::traffic::year(st, P, year, warm);
-    crate::roads::yearly(st, C, P, year, warm);
     // crossings (docs/rules/crossings.md): the year's traffic over water, and the bridges it pays for
     crate::crossings::yearly(st, C, P, year, warm);
     // ports (docs/rules/ports.md): the year's weight through the shore, and the berths it pays for
@@ -797,8 +789,6 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     rail::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // canals (docs/rules/canals.md): canals that are dug open
     crate::canals::progress(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
-    // roads (docs/probes/dx-roads.md): tolls taken, road works opened
-    crate::roads::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // crossings (docs/rules/crossings.md): bridges that are built open
     crate::crossings::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // ports (docs/rules/ports.md): berths that are built open

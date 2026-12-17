@@ -27,7 +27,7 @@
 //!   measured the year's traffic, each link over water that is not bridged is
 //!   priced: `bridge_stone` a metre of water, bought at the market of the town
 //!   whose district holds it, with `wages` on every shilling of stone paid to
-//!   that town's men (the road menders of `roads.rs`, hands taken from its
+//!   that town's men (the road menders, `take_menders`, hands taken from its
 //!   farms and works). Where the fords' or the ferry's charge on last year's
 //!   traffic over the link would pay `hurdle` a year on that, the parish puts
 //!   it on its list, best first, as far as a highway rate of `rate` of its
@@ -85,7 +85,7 @@ pub struct CrossingParams {
     pub enabled: bool,
     /// What a metre of water forded adds to a link's cost in the cost graph
     /// (a lowland cell with no road is 1, a made road 0.45). Widths are the
-    /// textbook's, `roads::WIDTH_PER_ROOT_FLOW` times the root of the flow.
+    /// textbook's, `WIDTH_PER_ROOT_FLOW` times the root of the flow.
     pub ford: f64,
     /// What a ford adds to a link's cost whatever its width: the banks to go
     /// down and up, the wet and the wait.
@@ -257,6 +257,55 @@ pub fn bridge_stone(P: &Params, l: &Link) -> f64 {
 /// Whether the rule acts in this run: it is on and the island has fine rivers.
 pub fn active(st: &State, P: &Params) -> bool {
     P.crossings.enabled && st.world.landform.is_some()
+}
+
+/// A textbook river is about 4.4 times the square root of its flow wide, in
+/// metres (`docs/rules/land.md` draws them two and a half times that).
+pub const WIDTH_PER_ROOT_FLOW: f64 = 4.4;
+
+/// The menders are hands: at most this share of a town's, moved this far of
+/// the way each month to what the road works' wages pay for (`take_menders`).
+pub const MENDER_MAX_SHARE: f64 = 0.1;
+pub const MENDER_ADJUST: f64 = 0.25;
+
+/// The menders and road-makers are hands: last month's wages on the road works
+/// of each town (the parishes' bridges, the state's works), at its wage, are
+/// that many people not there to be hired by farms and works this month, moved
+/// part of the way each month as the canals' navvies are.
+pub fn take_menders(st: &mut State, P: &Params, supply: &mut [f64]) {
+    let bridging = active(st, P) && (!st.menders.is_empty() || st.projects.iter().any(|pr| pr.way == crate::ways::ROAD));
+    if !bridging {
+        return;
+    }
+    let T = supply.len();
+    let mut want = vec![0.0; T];
+    for pr in st.projects.iter().filter(|pr| pr.way == crate::ways::ROAD) {
+        if st.wage[pr.town] > 0.0 {
+            want[pr.town] += pr.navvy_pay / st.wage[pr.town];
+        }
+    }
+    let k = MENDER_ADJUST.clamp(0.0, 1.0);
+    let was = if st.menders.len() == T { std::mem::take(&mut st.menders) } else { vec![0.0; T] };
+    let mut hands = vec![0.0; T];
+    for t in 0..T {
+        let most = (MENDER_MAX_SHARE * supply[t]).max(0.0);
+        hands[t] = (was[t] + k * (want[t].min(most) - was[t])).clamp(0.0, most);
+        if hands[t] < 0.01 {
+            hands[t] = 0.0;
+        }
+        supply[t] -= hands[t];
+    }
+    st.menders = hands;
+}
+
+/// Menders are at work: count them in each town's employment.
+pub fn count_menders(st: &State, P: &Params, employment: &mut [f64]) {
+    if !active(st, P) {
+        return;
+    }
+    for (e, n) in employment.iter_mut().zip(&st.menders) {
+        *e += n;
+    }
 }
 
 // ------------------------------------------------------------------ the fine land
@@ -813,7 +862,7 @@ pub(crate) fn river_index<L: Fine + ?Sized>(l: &L) -> Vec<Vec<(u32, u32)>> {
 }
 
 /// The metres of river the straight line from `a` to `b` crosses, at the
-/// width costs are reckoned in (`roads::WIDTH_PER_ROOT_FLOW` times the root of
+/// width costs are reckoned in (`WIDTH_PER_ROOT_FLOW` times the root of
 /// the flow there), every point where it meets a drawn river (one that
 /// carries `MIN_FLOW` and up) counted, as `links_for` counts them without
 /// going round (a railway's straight piece: `rail_course::route_prices`).
@@ -823,7 +872,7 @@ pub(crate) fn river_metres<L: Fine + ?Sized>(l: &L, index: &[Vec<(u32, u32)>], a
     for (_, r, i, u) in cross_line(l, index, a, b) {
         let flow = l.flow(r as usize);
         let q = (flow[i as usize] + (flow[i as usize + 1] - flow[i as usize]) * u).max(0.0) as f64;
-        span += crate::roads::WIDTH_PER_ROOT_FLOW * q.sqrt();
+        span += WIDTH_PER_ROOT_FLOW * q.sqrt();
     }
     span as f32
 }
@@ -1082,7 +1131,7 @@ pub fn links_for<L: Fine + ?Sized>(l: &L, land: &[bool], middles: Vec<(f32, f32)
                 let (r_, i_) = (r as usize, i as usize);
                 let (width, flow) = (l.width(r_), l.flow(r_));
                 let q = (flow[i_] + (flow[i_ + 1] - flow[i_]) * u).max(0.0) as f64;
-                let true_w = crate::roads::WIDTH_PER_ROOT_FLOW * q.sqrt();
+                let true_w = WIDTH_PER_ROOT_FLOW * q.sqrt();
                 span += true_w;
                 if true_w > C.ford_width {
                     ferry = true;
