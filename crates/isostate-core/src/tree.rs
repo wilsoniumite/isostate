@@ -935,6 +935,22 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     files(P, laid)
 }
 
+/// FOR THE TESTS: the content `params::test_params` is played on: the tree's
+/// own stages of `data/content.toml` laid to the game's stage, without the
+/// Matter world, made once and cloned. Given to `sim::start` with those
+/// parameters it is used as it is, since it already carries the tree.
+pub fn test_content() -> Content {
+    static MADE: std::sync::OnceLock<Content> = std::sync::OnceLock::new();
+    MADE.get_or_init(|| {
+        let P = crate::params::test_params();
+        let cures = crate::ages::played(&P);
+        let laid = lay_all(&crate::content::default_content(), DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &[], None)
+            .expect("the tree lays on data/content.toml");
+        files(&P, laid).expect("the small content needs no file")
+    })
+    .clone()
+}
+
 /// The first of a world's changes to the tree that is set, by its parameter's
 /// name: what is refused where no tree is laid.
 fn world_named(leave: &[String], world: bool) -> Option<&'static str> {

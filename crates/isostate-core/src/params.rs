@@ -776,8 +776,21 @@ pub const ISLAND_H: usize = 84;
 /// from a new history. When it comes, this function, `test_island_land`,
 /// the island's plan and eroder in landform.rs and their tests go together.
 pub fn test_island() -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     test_island_land(&mut P);
+    P
+}
+
+/// FOR THE TESTS: the game's rules on the small content, the thirty goods of
+/// `data/content.toml` with its own stages laid and without the Matter world
+/// (`tree::test_content`, which a test plays with these). A test of one
+/// mechanism plays this: a year of it costs a small part of a year of the 300
+/// goods. Ideas come by the calendar, as they do on that content
+/// (`tree.causes` off, which only the Matter world lays). Nothing a player
+/// runs calls it.
+pub fn test_params() -> Params {
+    let mut P = default_params();
+    P.tree.causes = false;
     P
 }
 

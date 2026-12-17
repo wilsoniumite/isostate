@@ -428,8 +428,11 @@ impl Game {
     /// save of 0.2: a test that must save one and go on with it asks
     /// `load_on_test_island`.
     #[allow(clippy::too_many_arguments)]
+    /// It is played on the small content (`params::test_params`,
+    /// `tree::test_content`): the thirty goods without the Matter world.
     pub fn on_test_island(rules: Rules, seed: u64, families: usize, started: u64, to: i64, old: bool, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
+        P.tree.causes = crate::params::test_params().tree.causes;
         if old {
             crate::params::test_old_island(&mut P);
         } else {
@@ -440,7 +443,7 @@ impl Game {
         }
         let begun = switches.for_start(landfall)?;
         island.set(&mut P)?;
-        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+        Ok(Game { sim: sim::try_start(&P, crate::tree::test_content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
     /// The island's settings the game was made with (island.rs): None where a

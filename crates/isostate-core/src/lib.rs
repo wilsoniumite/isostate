@@ -146,6 +146,7 @@ pub use families::{
 };
 pub use live::{LiveCursor, LiveMonth, LiveStatic, LiveYear, live_month, live_static, live_year};
 pub use econ::step_month;
-pub use params::{Params, RentRegime, Rules, default_params};
+pub use params::{Params, RentRegime, Rules, default_params, test_params};
+pub use tree::test_content;
 pub use sim::{RunResult, Sim, init_state, run, yearly as step_year};
 pub use state::{Event, State};
