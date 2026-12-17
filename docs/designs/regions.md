@@ -40,7 +40,7 @@ Then take the dates out: a town's reach from the cost of the daily journey, its 
 
 ## Order
 
-1. Shops are counted ([works.md](works.md), W2). On the colony the year 1921 took 14 seconds with 156,000 shops one by one, and twice the ground would double that.
+1. Shops are counted ([works.md](works.md), W2). The squares themselves cost little. The shops do: the colony's slowest year takes 24.5 seconds today, and a map with more people on it would multiply that.
 2. The three quiet breaks, and one search for all towns.
 3. Towns by cause, at today's size.
 4. One and a half times the sides.

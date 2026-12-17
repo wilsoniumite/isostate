@@ -13,7 +13,8 @@ The rest of this page is Claude's.
 ## Today
 
 - A works has one method and makes one good. 300 goods therefore need 300 kinds of works, and a chain from ore to steel crosses the market at every step.
-- Every shop is simulated by itself. Settled 7 had 33,850 works for 225,322 people in 1800. The colony had 156,000 in 1921, and that year took 14 seconds to work out. The search for a town's wage asks every works again at each trial (`econ.rs`, `firm_demand`), so the cost is shops times trials.
+- Every shop is simulated by itself. Settled 7 had 33,850 works for 225,322 people in 1800, one for every seven. A year costs about 84 microseconds for each open works, whatever else happens. The colony has 165,000 of them in the 1920s, and its slowest year, 1965, takes 24.5 seconds of processor time.
+- Half of that year is one loop: a works that has outgrown its plant looks for a sister by reading every works ever opened (`works::extend_sister`). An index for each town and method mends it, and nobody has to wait for the rest of this page.
 - Who may open, where and how large is settled by about a dozen numbers picked by hand: a return of 12%, tripled when a town has "too many"; a year's building held to 15% of last month's trade; a new works at 10% of it.
 
 ## Words
@@ -85,7 +86,7 @@ Each piece ends in something to look at, and replaces what it makes pointless in
 | | Piece | Done when |
 |---|---|---|
 | W1 | **Steps and sites.** A works holds a list of steps. Every list has one entry. The 124 reads of a works' method and 59 of its one output go through two functions. | Both starts play the same to the byte |
-| W2 | **Shops are counted.** Number, capacity, money and skill for each town and step; opening and closing as a flow. | The counted and the one-by-one trade agree; the colony's 1921 takes under 3 seconds |
+| W2 | **Shops are counted.** Number, capacity, money and skill for each town and step; opening and closing as a flow. | The counted and the one-by-one trade agree; the colony's slowest year takes under 3 seconds |
 | W3 | **Plant at its real size.** Bills, least size and life from matter. A large works takes months or years to build and is paid for as it rises. | No return over 100% lasts five years; a power station takes years |
 | W4 | **Savings and interest.** Households and owners save for a reason; one rate clears what is saved against what is borrowed; merchants and works borrow within a limit. | The 12%, the tripling, the fixed shares invested and the year's room are deleted; no purse goes below nothing |
 | W5 | **One roof.** Several steps on a site, the yard before the market, heat kept. | A works with three steps balances its books and is cheaper than three works by exactly what it saves |
