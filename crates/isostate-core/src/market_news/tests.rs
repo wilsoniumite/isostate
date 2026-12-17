@@ -186,7 +186,7 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
         game.month().unwrap();
     }
     let file = game.save(0);
-    assert_eq!(file.format, 8);
+    assert_eq!(file.format, crate::save::FORMAT);
     assert!(file.rules.market_news);
     let read = Save::from_text(&file.to_text()).unwrap();
     let mut again = save::load(&read, |_| {}).unwrap();
@@ -204,10 +204,12 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
         old["format"] = layout.into();
         old["rules"]["market_news"] = (layout == 7).into();
         let previous = Save::from_text(&old.to_string()).unwrap();
-        assert_eq!(previous.refused(), Some(save::EARLIER_WORLD));
-        assert!(previous.params().unwrap_err().contains("0.6.0"));
+        // layout 6 is 0.6.0's; layout 7 and on, before this one, a development build's
+        let (said, word) = if layout < 7 { (save::EARLIER_WORLD, "0.6.0") } else { (save::EARLIER_BUILD, "development build") };
+        assert_eq!(previous.refused(), Some(said));
+        assert!(previous.params().unwrap_err().contains(word));
         let err = save::load(&previous, |_| panic!("earlier game was played")).unwrap_err();
-        assert!(err.contains("0.6.0"));
+        assert!(err.contains(word));
         assert!(save::load_on_test_island(&previous, |_| {}).is_err());
     }
     let next = again.game.save(0);

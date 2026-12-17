@@ -242,21 +242,6 @@ fn same(a: &Table, b: &Table, when: &str) {
     assert_eq!(news(ra), news(rb), "{when}: the news");
 }
 
-/// The cheapest square by the seat that the family could buy.
-fn a_square_to_buy(t: &Table) -> usize {
-    let me = t.me();
-    let k = t.r.filled - 1;
-    // the squares that trade in the seat's market and are not the family's, a few dozen of them
-    (0..t.r.n)
-        .filter(|&c| t.r.catch[k * t.r.n + c] as usize == me.seat + 1 && t.r.terrain[c] > 0 && t.r.owner[k * t.r.n + c] != PLAYER as i8)
-        .take(60)
-        .map(|c| t.site(c))
-        .filter(|s| s.owner != Some(PLAYER) && s.land_allowed.is_ok() && s.land_price < 0.5 * me.cash as f64)
-        .min_by(|a, b| a.land_price.total_cmp(&b.land_price))
-        .expect("a square the family could buy")
-        .cell
-}
-
 #[test]
 fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     let dir = saves::test_dir("midyear-test");
@@ -630,7 +615,7 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     }
     assert_eq!((a.year(), a.live.months), (1752, 3));
     // the same island played by the simulation alone
-    let mut g = isostate_core::save::Game::small(7, 0, 0);
+    let mut g = isostate_core::save::Game::new(7, 0, 0);
     for _ in 0..3 {
         g.year().unwrap();
         g.turn();
@@ -1405,6 +1390,27 @@ fn a_games_squares_are_its_recordings_and_the_books() {
     let tables = s.st.sq.index.iter().filter(|&&i| i > 0).count();
     assert_eq!(last.len(), tables, "a cell with a table is a cell with squares");
     eprintln!("{} cells, {held} squares held in {}", last.len(), game.last_year());
+}
+
+/// A square near the first town whose hand's list has a works allowed, and
+/// the method that promises most there (as the Works tool offers it).
+fn a_square_for_a_works(a: &Table) -> (usize, String) {
+    let (k, w, n) = (a.r.filled - 1, a.r.w as i64, a.r.n);
+    let node = a.r.header.towns[0].node as i64;
+    let mut near: Vec<usize> = (-5..=5i64)
+        .flat_map(|dz| (-5..=5i64).map(move |dx| node + dz * w + dx))
+        .filter(|&c| c >= 0 && (c as usize) < n && c != node)
+        .map(|c| c as usize)
+        .filter(|&c| a.r.catch[k * n + c] == 1)
+        .collect();
+    near.sort_by_key(|&c| ((c as i64 % w - node % w).pow(2) + (c as i64 / w - node / w).pow(2), c));
+    near.iter()
+        .find_map(|&c| {
+            let hand = a.site(c).hand.ok()?;
+            let best = hand.into_iter().filter(|o| o.allowed.is_ok()).filter_map(|o| o.sums.ok().map(|s| (o.name, s.expected_return))).max_by(|x, y| x.1.total_cmp(&y.1))?;
+            Some((c, best.0))
+        })
+        .expect("a square near the first town takes a works")
 }
 
 /// What the island holds as its save says: its `save::check`, once the save
