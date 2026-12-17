@@ -18,7 +18,7 @@ The 300 goods came from three places: 30 from matter's own compile, 6 from a tri
 
 ## To build, in order
 
-1. **One command.** `cargo run -p isostate-matter -- compile` writes everything in `data/matter/`. The export's scripts are in the archive on Stella's machine (`matter-preview`); their work moves into the crate, and every choice made by hand goes into one file with its reason. A test fails when the files differ from what the command writes.
+1. **One command.** `cargo run -p isostate-matter -- compile` writes everything in `data/matter/`. The export's scripts were in no branch; they lie beside the stock-take on Stella's machine (`goods-export`). Their work moves into the crate, and every choice made by hand goes into one file with its reason. A test fails when the files differ from what the command writes.
 2. **Names** from matter's own keys. Today they are row numbers (`m1698`) that move whenever matter changes, and the core names three of them.
 3. **The compile refuses what is false:** a good with no maker or no buyer; anything that weighs more than its inputs; a raw good with no ground under it; a return in the opening year outside a wide band. Real weights, plant bills and prices from matter, at the wage the game pays.
 4. **Ores from the planet.** Matter's `crust.rs` lays 64 kinds of deposit from the planet's own history, already measured against Earth, in under a second. Run it when the region is handed over. The core's two fields, coal and ore, become a list of kinds, each with its depth and richness for every node. Every ore is dug by a mine on its deposit. Kept regions are made once again.

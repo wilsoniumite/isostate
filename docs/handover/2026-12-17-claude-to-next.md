@@ -37,7 +37,7 @@ All of 17 December 2026.
 
 ## 5. Only on this machine
 
-- `.claude/night/reports/stock-17dec/`: the twelve reports behind all of this, a census of the 300 goods (`goods-census.csv`), the speed tools, and Stella's words of the day. Read a report when its piece starts.
+- `.claude/night/reports/stock-17dec/`: the twelve reports behind all of this, a census of the 300 goods (`goods-census.csv`), the speed tools, the scripts that made 264 of the goods (`goods-export/`, in no branch), and Stella's words of the day. Read a report when its piece starts.
 - `.claude/night/briefs/road/`: the first five briefs.
 - The private words the gate looks for: `private-words` in the repository's own `info` folder.
 - The archive on the E: drive: every branch and tag up to this day in one bundle, with a list of them, and older reports and pictures.

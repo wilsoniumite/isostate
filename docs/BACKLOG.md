@@ -45,6 +45,8 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
 - Two choices on the Rules panel change nothing: Effect of wages on hiring, and Time to retrain (`pay.rs`).
 - What's new sits over the news cards at the top right.
+- The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
+- `tools/release.py` tells players of the old saves' folder.
 
 **On the map**
 - Roads cross rivers where the simulation has no ford or bridge.
