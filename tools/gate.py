@@ -180,6 +180,9 @@ def privacy(sc, base, head, words, public_emails, owner, log):
     files = git("diff", "--name-only", "--no-renames", base, head, cwd=sc).splitlines()
     for f in files:
         scan("file name", f)
+    for ln in git("diff", "--raw", "--no-renames", base, head, cwd=sc).splitlines():
+        if ln.split()[1:2] == ["160000"]:                              # a gitlink: a repository added by mistake
+            hits.append(f"{ln.split(chr(9))[-1]}: an embedded git repository (a worktree added with git add -A?)")
     msgs = git("log", "--format=%H%x00%B%x00%ae%x00%ce%x01", f"{base}..{head}", cwd=sc)
     n = 0
     for rec in msgs.split("\x01"):
@@ -332,7 +335,7 @@ def main():
     a = ap.parse_args()
 
     os.environ.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", GIT_ASKPASS="")
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = os.getcwd()                                # run from any checkout of the repository
     common = os.path.abspath(os.path.join(here, git("rev-parse", "--git-common-dir", cwd=here).strip()))
     top = os.path.dirname(common)                     # the main checkout holds the common .git
     gdir = os.path.join(common, "gate")
@@ -379,6 +382,11 @@ def main():
         if not os.path.exists(os.path.join(sc, ".git")):
             git("worktree", "prune", cwd=top, log=log)
             git("worktree", "add", "--detach", sc, base, cwd=top, log=log, limit=600)
+        rel = os.path.relpath(sc, top).replace("\\", "/")
+        ex = os.path.join(common, "info", "exclude")                # a scratch inside the checkout is never added
+        if not rel.startswith("..") and "/" + rel + "/" not in (open(ex).read() if os.path.exists(ex) else ""):
+            os.makedirs(os.path.dirname(ex), exist_ok=True)
+            open(ex, "a").write(f"\n/{rel}/\n")
         if os.path.normcase(os.path.abspath(os.path.join(sc, git("rev-parse", "--git-common-dir", cwd=sc).strip()))) \
                 != os.path.normcase(common):
             raise Stop(f"{sc} is not a worktree of this repository")
