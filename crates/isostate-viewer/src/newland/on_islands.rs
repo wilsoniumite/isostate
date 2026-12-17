@@ -1,9 +1,8 @@
-//! The ground of the new land, held to the core's on three islands: 2 (which
-//! has tablelands by the sea), 3 (two towns at a lake's outlet) and 7 (the
-//! island a game is played on unless another is asked for). Each island is
-//! made once by the core's generator, with no economy on it: its cells carry
-//! a made-up mix of arable, pasture, wood and heath, and its first towns
-//! stand where the core put them.
+//! The ground of the new land, held to the core's on the tests' land
+//! (`params::test_land`, a frozen piece of planet 7) under three seeds, 2, 3
+//! and 7, each its own rivers' bends and first towns. Each is made once by the
+//! core, with no economy on it: its cells carry a made-up mix of arable,
+//! pasture, wood and heath, and its first towns stand where the core put them.
 
 use std::sync::OnceLock;
 
@@ -62,8 +61,9 @@ pub(crate) fn bare_run(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Ve
 }
 
 pub(super) fn make(seed: u64) -> Island {
-    let (w, h) = (120usize, 84usize);
-    let world = isostate_core::landcells::generate_land(seed, w, h, 6, &isostate_core::landform::LandParams::test_island());
+    let p = isostate_core::params::test_land();
+    let (w, h) = (p.W, p.H);
+    let world = isostate_core::landcells::generate_land(seed, w, h, 6, &p.land);
     let lf = world.landform.as_deref().expect("the generator keeps its land");
     let n = w * h;
     let mut r = bare_run(

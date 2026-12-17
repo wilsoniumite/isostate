@@ -11,13 +11,13 @@ use super::NewLand;
 use crate::rivers::{falls, River};
 
 /// The land of piece of a globe `seed` (planet `seed`, the game's settings), or of
-/// the tests' island `seed`, as the viewer's new land, with the record's class of each cell.
+/// the tests' land, as the viewer's new land, with the record's class of each cell.
 pub(super) fn land_of(seed: u64, globe: bool) -> (NewLand, Vec<u8>) {
     let mut p = isostate_core::default_params();
     p.seed = seed;
-    // (the land is a piece of a globe as it comes; the other is the tests' frozen island)
+    // (the land is a piece of a globe as it comes; the other is the tests' frozen land)
     if !globe {
-        isostate_core::params::test_island_land(&mut p);
+        isostate_core::params::test_land_on(&mut p);
     }
     let world = isostate_core::landcells::generate_land(seed, p.W, p.H, p.n_towns, &p.land);
     let lf = world.landform.as_deref().expect("the land's form");
@@ -141,9 +141,9 @@ fn leaning_water() {
     let globe = std::env::var_os("GLOBE_WATER_ISLAND").is_none();
     let mut p = isostate_core::default_params();
     p.seed = seed;
-    // (the land is a piece of a globe as it comes; the other is the tests' frozen island)
+    // (the land is a piece of a globe as it comes; the other is the tests' frozen land)
     if !globe {
-        isostate_core::params::test_island_land(&mut p);
+        isostate_core::params::test_land_on(&mut p);
     }
     let world = isostate_core::landcells::generate_land(seed, p.W, p.H, p.n_towns, &p.land);
     let lf = world.landform.as_deref().unwrap();
