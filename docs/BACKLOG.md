@@ -45,7 +45,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
 - What's new sits over the news cards at the top right.
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
-- `tools/release.py` tells players of the old saves' folder.
 - A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found (`market_news.rs`).
 - Every method with "mill" in its name is sent to the water, a millwright too (`squares.rs`, `works_want`). Matter knows which methods turn a water wheel, and can write it on their cards. Goes with honest goods.
 - Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.

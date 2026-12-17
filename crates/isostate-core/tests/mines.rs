@@ -474,7 +474,7 @@ fn the_viewer_is_given_the_workings() {
 #[test]
 fn a_working_is_taken_at_the_size_of_its_market() {
     let C = test_content();
-    let mut P = test_params();
+    let P = test_params();
     let s_coal = C.sector_name.iter().position(|n| n == "coalmine").unwrap();
     let s_farm = C.sector_name.iter().position(|n| n == "farm").unwrap();
     let coal = C.gi("coal");
