@@ -446,16 +446,50 @@ fn root(st: &State, mut f: usize) -> usize {
     f
 }
 
+/// The works that could take a sister's growth, by town and method: those
+/// open with plant (`f_K` above nothing) when a review begins, in the order of
+/// their numbers, so that `extend_sister` reads a town's works of one method
+/// and not every works ever opened. Made once at the start of the review's
+/// pass (`firms::review_these`) and good for the whole of it: in the pass no
+/// works moves town or changes its method, a works opened in it (a sister,
+/// `firms::spawn_sister`) has no plant yet, and plant only shrinks (wear, a
+/// cut of the idle). `extend_sister`'s own test still reads every works it is
+/// given, so the list need only hold every one that could pass it.
+pub struct Sisters {
+    methods: usize,
+    by: Vec<Vec<usize>>,
+}
+
+impl Sisters {
+    pub fn new(st: &State, C: &Content) -> Sisters {
+        let mut by = vec![Vec::new(); st.T_max * C.M];
+        for f in 0..st.F_count {
+            if st.f_alive[f] && st.f_K[f] > 0.0 {
+                by[st.f_town[f] * C.M + st.f_method[f]].push(f);
+            }
+        }
+        Sisters { methods: C.M, by }
+    }
+
+    fn of(&self, i: usize, m: usize) -> &[usize] {
+        self.by.get(i * self.methods + m).map_or(&[], |v| &v[..])
+    }
+}
+
 /// A works with no room where it stands puts its growth of dK into a works of
 /// the same concern (its sisters, their sisters, the works they came from)
 /// that has room: the largest such in its town. The money is found as for a
 /// new sister works: four fifths of the parent's cash first, then its backers.
 /// False if there is no such works, and then a new sister works is tried.
 /// True when there is one, whether or not the money was found.
-pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK: f64, unit_cap: f64) -> bool {
+pub fn extend_sister(st: &mut State, C: &Content, P: &Params, sisters: &Sisters, parent: usize, dK: f64, unit_cap: f64) -> bool {
     let (i, m, owner) = (st.f_town[parent], st.f_method[parent], st.f_owner.get(parent).copied().unwrap_or(-1));
     let line = root(st, parent);
-    let target = (0..st.F_count)
+    // (the tie is settled by plant and then by number, so the list's order does not matter)
+    let target = sisters
+        .of(i, m)
+        .iter()
+        .copied()
         .filter(|&f| {
             f != parent
                 && st.f_alive[f]

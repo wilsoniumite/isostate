@@ -781,7 +781,8 @@ fn a_concern_that_cannot_pay_keeps_everyones_money() {
     st.hh_cash[i] = 0.0;
     st.lord_cash[i] = 0.0;
     let poor = econ::money_total(&st);
-    assert!(works::extend_sister(&mut st, &C, &on, parent, dK, unit), "there is a sister works with room");
+    let sisters = works::Sisters::new(&st, &C);
+    assert!(works::extend_sister(&mut st, &C, &on, &sisters, parent, dK, unit), "there is a sister works with room");
     assert_eq!(st.f_order_K[sister], 0.0);
     assert_eq!((st.f_cash[parent], st.f_cash[sister], st.hh_cash[i], st.lord_cash[i]), (0.0, 0.0, 0.0, 0.0));
     assert_eq!(econ::money_total(&st), poor);
@@ -792,7 +793,7 @@ fn a_concern_that_cannot_pay_keeps_everyones_money() {
     let cost = dK * unit * 1.15;
     assert!(firms::town_pool(&st, &on, i) > cost, "the town can pay for half a smithy");
     let rich = econ::money_total(&st);
-    assert!(works::extend_sister(&mut st, &C, &on, parent, dK, unit));
+    assert!(works::extend_sister(&mut st, &C, &on, &sisters, parent, dK, unit));
     assert_eq!(st.f_order_K[sister], dK);
     assert!((st.f_cash[sister] - cost).abs() < 1e-9 * cost);
     assert!((econ::money_total(&st) - rich).abs() < 1e-9 * rich);
