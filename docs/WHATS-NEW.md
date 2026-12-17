@@ -4,20 +4,6 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**One game.** Start game opens a short setup. Generate planet takes you straight to the map. Edit physics is coming later.
-
-**Markets.** The island has 300 goods. Follow a good to its buyers or find out which goods your towns have yet to make.
-
-**At home.** Five groups of households in each town have different budgets. They buy food, prepare meals and save some for later.
-
-**At work.** Firms decide how many workers to hire. Merchants plan shipments using the latest prices they receive by post.
-
-**Discoveries.** Towns learn through production and teach each other by post. In Landfall, ships bring settlers. The island develops its own technology.
-
-**Saved games.** Continue opens your most recent game. Load game lets you choose an earlier one. Open games from the previous economy in version 0.6.0.
-
-## 0.7.0
-
 **Three hundred goods.** The region can make about 300 goods, from ore and timber to the telephone. Follow any of them in Markets, under Goods. Many prices are still wrong. In one test, somebody opened a stainless steel works in 1796.
 
 **A main menu.** Start game, Continue, Generate planet, Load game, Settings and Credits. Edit physics comes later.
