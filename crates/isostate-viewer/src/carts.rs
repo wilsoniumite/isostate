@@ -715,19 +715,21 @@ mod tests {
 
     #[test]
     fn carts_keep_to_their_roads_and_their_bridges() {
-        // island 7 on the tests' land with six families, played to 1900, with the tree's overlay
-        // at stage 1. (The case was found on the island maker's island 7, and until 17 December
-        // 2026 played on the old island, where a cart in 1900 rode a bridge with a wheel 0.013 in
-        // the air: a fault of the carts' drawing, which that land alone showed.)
+        // island 6 on the tests' land, played to 1900, with the tree's overlay at stage 1: of
+        // seeds 1 to 12 the one whose carts cross the most bridges (9 and 6; island 7's cross
+        // none). (The case was found on the island maker's island 7, and until 17 December 2026
+        // played on the old island, where a cart in 1900 rode a bridge with a wheel 0.013 in the
+        // air: a fault of the carts' drawing, which that land alone showed.)
         // The case is played twice: with every road drawn, as it was found (`network::ALL_IN_TEST`),
         // and with the roads the carts wore (`network::drawn_links`), on which there are fewer
-        // main roads and so fewer rounds (9 in 1800 where there were 10 or more)
-        let r = crate::live::played_at_stage(7, 150, 1).expect("the game starts");
+        // main roads and so fewer rounds; the tests' land is a quarter of a region, and has fewer
+        // than the island had (4 to 6 a year, where the island had 10 or more)
+        let r = crate::live::played_at_stage(6, 150, 1).expect("the game starts");
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
         for all in [true, false] {
             network::ALL_IN_TEST.with(|a| a.set(all));
-            keep_to_their_roads(&r, &g, &cen, if all { 10 } else { 6 });
+            keep_to_their_roads(&r, &g, &cen, 4);
             network::ALL_IN_TEST.with(|a| a.set(false));
         }
     }
@@ -911,6 +913,6 @@ mod tests {
             assert!(c.feet_over_on_bridge.0 < 0.012, "{year}: a cart on a bridge has a wheel or hoof {} in the air at {}", c.feet_over_on_bridge.0, c.feet_over_on_bridge.1);
             crossed += c.cart_bridges.len();
         }
-        assert!(crossed >= 10, "the carts cross only {crossed} bridges in the three years");
+        assert!(crossed >= 5, "the carts cross only {crossed} bridges in the three years");
     }
 }
