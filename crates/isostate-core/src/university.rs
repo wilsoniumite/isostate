@@ -3,7 +3,8 @@
 //!
 //! - **The seat.** When the treasury's first programme begins, the island's
 //!   seat is the town with the most townsfolk that year, and it stays the seat.
-//! - **Founded by the book** (`university`, under `state.university`): the
+//! - **Founded by the book** (`university`; under its own switch,
+//!   `state.university`, until 17 December 2026): the
 //!   first in the seat `book::FIRST_AFTER` years after the first schools act,
 //!   a second in the largest other town `book::SECOND_AFTER` years after that.
 //!   By hand (the sandbox's Works tool) one may be founded in any town and any
@@ -167,9 +168,9 @@ pub struct UniState {
     pub years: Vec<UniYear>,
 }
 
-/// Whether the university acts.
+/// Whether the university acts: with the state's purse.
 pub fn on(P: &Params) -> bool {
-    P.state.enabled && P.state.university
+    P.state.enabled
 }
 
 /// The years a student is taught, as a whole number of years' intakes.
@@ -299,7 +300,7 @@ pub fn header(st: &State, P: &Params) -> Option<serde_json::Value> {
 /// Whether a university may be founded in town `t`, or why not.
 pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.enabled is off)".into());
     }
     if !(t < st.T_max && st.town_active[t]) {
         return Err(format!("there is no town {t} standing in the region"));
@@ -313,7 +314,7 @@ pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
 /// Whether town `t` has a university to close, or why not.
 pub fn may_close(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.enabled is off)".into());
     }
     if t >= st.T_max || !st.purse.uni.unis.iter().any(|u| u.town == t && u.open()) {
         return Err(format!("there is no university open in {}", st.town_name.get(t).map_or("that town", |s| s.as_str())));

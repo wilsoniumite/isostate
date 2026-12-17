@@ -1135,11 +1135,15 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// switches of the works never on went too: `works.order_queue` (scarce parts
 /// for first plants given to the site nearest done) and
 /// `works.build_extension` (a funded, half-delivered plant given a second six
-/// years before it was given up). A name with a dot is a setting inside a
-/// rule's table.
+/// years before it was given up). Also that day the switches of the ways,
+/// the land, the woods, the ports and the state that were on in every game
+/// (the port's rail planner with `railways.enabled`, and its two numbers
+/// `rail_max_projects` and `spur_min_flow`). A name with a dot is a setting
+/// inside a rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
+    "railways.enabled", "railways.order_book", "rail_max_projects", "spur_min_flow", "canals.navvies", "crossings.standing", "lorry.roads", "lorry.keep", "lorry.till", "haulage.handling", "haulage.wear", "highways.trunk", "highways.bypass", "courses.nodes_sea", "courses.made_stays", "ways.rail_radius", "ways.rail_round_water", "tree.seed_trades", "tree.plant_waits", "land.metres", "woods.record", "ports.enabled", "state.university",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
