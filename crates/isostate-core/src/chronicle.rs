@@ -95,7 +95,7 @@ pub struct ChronicleParams {
     /// year a district loses one or two in a hundred). Five, where it was ten
     /// before the life cycle for works: a district then has some forty works
     /// where it had four hundred, and ten of them hardly ever shut in a year
-    /// (docs/rules/works.md, "In company with the rest of the game").
+    /// (docs/rules/works.md).
     pub closures_min: usize,
     pub closures_share: f64,
     /// A decade of new towns is told when at least this many were founded in it.
@@ -1147,7 +1147,7 @@ fn overtakings(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, yea
     let since = match from {
         // a district changed market at this year's end: say so, since that is why
         // no earlier year is set beside it (island 7 with the shelves going with
-        // the district, docs/rules/shelves.md, tells Glenbrook's second place so)
+        // the district, docs/rules/prices.md, tells Glenbrook's second place so)
         _ if back == 0 && redrawn >= year => " The districts were drawn again this year, so no earlier year is set beside it.".to_string(),
         _ if back == 0 => String::new(),
         Some(b) if overtook => format!(" In {} {a} has {} and {} has {}.", years(back), grown(now), st.town_name[b], grown(b)),

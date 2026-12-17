@@ -326,7 +326,7 @@ towns from 1770 for food. Different towns were founded in these runs.
 
 On ordinary trade, wood orders alone also cut trade in money through
 1900 from 28.28m to 25.40m. A single island cannot settle those costs.
-Where districts change markets, the [shelves and measured sales](shelves.md)
+Where districts change markets, the [shelves and measured sales](prices.md)
 go with the people, but last month's requests remain at the old town
 until the first new ledger. That can misplace orders in January. Also,
 a first export customer with no local requests or past shipments has no

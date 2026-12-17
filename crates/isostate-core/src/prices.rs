@@ -221,8 +221,8 @@ pub fn unkept(decay: f64) -> bool {
 /// expected 1750's grain price, asked for thirty-five times the hands it had
 /// and paid them out of the landlords' purse: the wage doubled month after
 /// month and the island's prices quadrupled in five years (seed 6 with six
-/// families, found when the machines were merged; docs/rules/prices.md, "In
-/// company with the machines").
+/// families, found when the machines were merged; docs/rules/prices.md, "A
+/// new town's prices").
 pub fn found_town(st: &mut State, C: &Content, P: &Params, n: usize, donor: usize, site: usize) {
     ensure_anchor(st);
     let far = if st.dcatch[site].is_finite() { st.dcatch[site] } else { 0.0 };

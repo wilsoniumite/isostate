@@ -13,7 +13,7 @@ use isostate_core::*;
 /// stands in 1750, docs/rules/people.md, "The numbers"). The histories below
 /// (Kelrigg, the hemmed-in sites) are the port's island's under it, so they
 /// are kept on it (until 17 December 2026 also on the shelves as they were
-/// when the histories were written, docs/rules/shelves.md). Since 4 December
+/// when the histories were written, docs/rules/prices.md). Since 4 December
 /// 2026 the people are kept by age under it (S6).
 fn params(end_year: i64) -> Params {
     let mut P = test_params();

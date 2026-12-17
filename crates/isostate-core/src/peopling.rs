@@ -720,7 +720,7 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                 }
                 // a new market starts with its share of the old one's trade; an old market
                 // that takes a district takes its share too, so that it opens January with
-                // bread for its new people and orders for them after (docs/rules/shelves.md)
+                // bread for its new people and orders for them after (docs/rules/prices.md)
                 let cash = merch[i].max(0.0) * frac;
                 st.merch_cash[i] -= cash;
                 st.merch_cash[j] += cash;

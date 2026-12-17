@@ -1262,7 +1262,7 @@ impl Waters {
     /// at every 0.01 cells, on the middle line and where a cart keeps to
     /// either side of it (`carts::SIDE`): the edge of a river's water can
     /// stand over the road beside the middle line and not on it (island 7
-    /// with the shelves going with the district, docs/rules/shelves.md, has
+    /// with the shelves going with the district, docs/rules/prices.md, has
     /// a cart 0.0009 under the water at 94.05,28.53 in 1850 otherwise).
     pub fn drowns(&self, g: &Ground, pts: &[Vec3]) -> bool {
         let (a, b) = (Vec2::new(pts[0].x, pts[0].z), Vec2::new(pts[pts.len() - 1].x, pts[pts.len() - 1].z));
