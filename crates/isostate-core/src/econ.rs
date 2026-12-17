@@ -445,7 +445,7 @@ fn pay_cell_rents(st: &mut State, P: &Params, town: &[usize], cell: &[usize], re
 /// - A works' dividend is reckoned after the month's deliveries of plant and
 ///   after prices move, so what it keeps back for its order
 ///   (`works::kept_for_order`) is what is still to come, at the new prices.
-/// - `towns::month` reads `st.f_labor` after it is written; `machines::end_month`
+/// - `machines::end_month`
 ///   comes last because it reads this month's `st.fill` and `st.pexp`.
 /// - The books only watch. `accounts::open_month` opens them before anything
 ///   moves, and every other call into `accounts` comes before what it reads is
@@ -911,8 +911,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::university::take_hands(st, P, &mut supply);
     // people (docs/rules/people.md, "The hands that come with a district"): in the
     // first month after the year's turn a town that took a district has at least
-    // the hands its employers carry in (nothing while `people.carry_hands` is off)
-    crate::peopling::carry_hands(st, P, &mut supply);
     let supply = supply;
     // Short-run labour demand moves only part of the way to the long-run optimum,
     // so a price blip does not empty the fields in a month.
@@ -2269,7 +2267,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     for (k, &i) in fi.iter().enumerate() {
         st.f_labor[i] = labor_f[k];
     }
-    crate::towns::month(st, P); // towns: works' hands this month, for the year's mean
     let mut flow = vec![0.0; st.N];
     for u in 0..NE {
         // (joint: what is thrown away is not carried)

@@ -23,9 +23,7 @@
 //! - the towns of the first year stand on old ground: their cells are dated
 //!   `back_years` and more before the start, the centre oldest;
 //! - the town's people are a smoothed count (`smooth`) of December's works'
-//!   hands, as the port takes them; the year's mean of the twelve months
-//!   (`mean_hands`) is kept in the code and off under the game's rules since
-//!   20 November 2026, when the core's table found it idle (`docs/core.md`).
+//!   hands, as the port takes them.
 //!
 //! Two repairs ride with it. A town founded at the end of a year is reckoned for
 //! that year at its donor's mean wage and prices (`donor_wage`): the port leaves
@@ -75,11 +73,6 @@ pub struct TownsParams {
     /// The newest ground of a first town was built this many years before the
     /// start, and its centre `BACK_SPAN` years before that.
     pub back_years: i64,
-    /// The year's mean of works' hands, not December's, says how many of a town's
-    /// people are town people. Off under the game's rules since 20 November
-    /// 2026: kept ground holds its cells through December's wobble, and the
-    /// core's table found nothing it moved (`docs/rules/towns.md`).
-    pub mean_hands: bool,
     /// A town founded at the year's end is reckoned for that year at its donor's
     /// mean wage and prices (the port leaves the wage at nothing).
     pub donor_wage: bool,
@@ -114,8 +107,6 @@ impl Default for TownsParams {
             smooth: 0.5,
             empty: 0.6,
             back_years: 60,
-            // off since 20 November 2026 (above); `--set towns.mean_hands=true` brings it back
-            mean_hands: false,
             donor_wage: true,
             rent_floor: true,
         }
@@ -210,37 +201,7 @@ pub fn plough_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize, plough: &[us
     shared_rent(P, bids, wild_bid, c, plough)
 }
 
-// ---------------------------------------------------------------- the month
-
-/// `econ::step_month`: works' hands this month are added up by town, for the
-/// year's mean.
-pub fn month(st: &mut State, P: &Params) {
-    if !(P.towns.enabled && P.towns.mean_hands) {
-        return;
-    }
-    if st.town_hands_acc.len() != st.T_max {
-        st.town_hands_acc = vec![0.0; st.T_max];
-    }
-    for f in 0..st.F_count {
-        if st.f_alive[f] {
-            st.town_hands_acc[st.f_town[f]] += st.f_labor[f];
-        }
-    }
-}
-
 // ---------------------------------------------------------------- the year
-
-/// `sim::yearly`, after December's hands are counted: the count that says how
-/// many of a town's people are town people becomes the mean of the year's twelve
-/// months. December alone moves a town's count by 6 per cent a year up or down
-/// (`dx-towns.md`), which is most of what made town ground come and go.
-pub fn year_hands(st: &mut State, P: &Params) {
-    if !(P.towns.enabled && P.towns.mean_hands) || st.town_hands_acc.len() != st.T_max {
-        return;
-    }
-    st.ind_labor = st.town_hands_acc.iter().map(|v| v / 12.0).collect();
-    st.town_hands_acc.iter_mut().for_each(|v| *v = 0.0);
-}
 
 /// `sim::yearly`, once the year's towns are founded and before the market areas
 /// are worked out again: a town founded this year has no

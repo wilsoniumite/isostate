@@ -489,7 +489,6 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     st.ag_labor = bincount(&st.ex_town, &ag_w, T);
     let ind_w: Vec<f64> = (0..st.f_alive.len()).map(|f| if st.f_alive[f] { st.f_labor[f] } else { 0.0 }).collect();
     st.ind_labor = bincount(&st.f_town, &ind_w, T);
-    towns::year_hands(st, P); // towns: the year's mean of works' hands, not December's
     st.cell_labor = bincount(&st.ex_cell, &st.ex_labor, N);
 
     let mut founded = Vec::new();

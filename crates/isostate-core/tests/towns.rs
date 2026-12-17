@@ -65,7 +65,7 @@ fn on_in_the_game_and_nothing_kept_when_off() {
     let st = &r.state;
     assert!(!towns::kept(st));
     assert!(st.town_built.is_empty() && st.town_room.is_empty() && st.town_ground.is_empty());
-    assert!(st.town_peak.is_empty() && st.town_low_years.is_empty() && st.town_ground_rent.is_empty() && st.town_hands_acc.is_empty());
+    assert!(st.town_peak.is_empty() && st.town_low_years.is_empty() && st.town_ground_rent.is_empty());
     assert!(r.rec.town_layers.is_empty() && r.rec.town_layer("built").is_none());
     assert!(record::town_layers(st, record::TownBytes::FIRST).is_none());
     let blob = record::pack(st, &r.content, &r.params, &r.events, &r.rec, "port", false);

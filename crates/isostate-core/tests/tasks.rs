@@ -160,7 +160,6 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 fn machines_work_once_they_stand() {
     let mut P = params(true);
     isostate_core::params::test_old_island(&mut P);
-    P.towns.mean_hands = true;
     P.haulage = Default::default();
     let mut s = sim::start(&P, content(&P));
     let mut fresh: Vec<usize> = Vec::new();
