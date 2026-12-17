@@ -54,9 +54,7 @@
 //! cL)^(1/alpha)` at `cL = hands * w + cost` (`Mix`, `land_month`), and the
 //! units buy their machines' run goods and plant out of their revenue, the
 //! return on the plant staying in the rent. The land's machines of
-//! `machines.rs` stand beside these as they are. For sweeps, a ceiling on
-//! what the ground yields (`yield_cap`, from 1950) and a control that holds
-//! every use's quality still (`freeze_from`).
+//! `machines.rs` stand beside these as they are.
 
 use isostate_globe::m;
 use std::collections::BTreeMap;
@@ -105,13 +103,6 @@ pub struct TasksParams {
     /// off writes the first half's file.
     #[serde(skip_serializing_if = "is_false")]
     pub land: bool,
-    /// For sweeps: a unit's output may not pass this many times what the same
-    /// ground yielded in its best year before 1950 ("The ceiling on yield").
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub yield_cap: Option<f64>,
-    /// For the control: every use's quality is held still from this year.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub freeze_from: Option<i64>,
     /// Machines that reckon take clerks' tasks (`docs/rules/computing.md`):
     /// the uses of the file with `switch = "computing"` may be found. Left out
     /// of the params' file while off, so that a run with it off writes the
@@ -129,30 +120,12 @@ pub struct TasksParams {
     /// while off, as `computing` is.
     #[serde(skip_serializing_if = "is_false")]
     pub office_machines: bool,
-    /// Machines that tend take tending tasks in the works after 1900
-    /// (`docs/rules/tending.md`): the moving line, the automatic machine, the
-    /// robot and the line that runs itself, the uses of the file with
-    /// `switch = "tending"`, each found once the island has found its idea of
-    /// the tree. Off under both sets of rules: it lifted the century after
-    /// 1970 too little for what it does to the towns. Left out of the params'
-    /// file while off, as `computing` is.
-    #[serde(skip_serializing_if = "is_false")]
-    pub tending: bool,
     /// The motor lorry takes the carters' hauling after 1900
     /// (`docs/rules/lorry.md`): the use of the file with `switch = "lorry"`,
     /// found once the island has found the motor works. Left out of the
     /// params' file while off, as `computing` is.
     #[serde(skip_serializing_if = "is_false")]
     pub lorry: bool,
-    /// The later machines that tend reach the land, the pits and the carts too
-    /// (`docs/rules/tending.md`, "Where the hands go"): a use reaches the places
-    /// its `wide` names as well as those its `on` names, while this and its own
-    /// switch are on (today the robot and the line that runs itself, behind
-    /// `tending`). Off under both sets of rules, as `tending` is; with `tending`
-    /// off it does nothing. Left out of the params' file while off, as
-    /// `computing` is.
-    #[serde(skip_serializing_if = "is_false")]
-    pub tending_wide: bool,
     /// A works whose machines run on the good it makes (the power stations'
     /// machines on electricity) runs them on its own making, and the market's
     /// shortage of that good does not stand them idle (`docs/rules/tending.md`,
@@ -161,10 +134,6 @@ pub struct TasksParams {
     /// Left out of the params' file while off, as `computing` is.
     #[serde(skip_serializing_if = "is_false")]
     pub own_run: bool,
-    /// The year from which the ceiling on yield is in force, and before which
-    /// the best years it reads are kept (`CEILING_FROM`, 1950). Read only while
-    /// `yield_cap` is set.
-    pub ceiling_from: i64,
     /// A table in the form of `data/tasks.toml`, read in place of the one
     /// built in, so that another world's machines can be tried without
     /// building again (docs/worlds/README.md). Empty is the one built in. It
@@ -178,7 +147,7 @@ pub struct TasksParams {
     /// one quality for the island, none of which is read. The rungs' ideas are
     /// laid on the content with it. Off by default, and left out of
     /// params.json while off. Refused unless `enabled` and `tree.causes` are
-    /// on, and refused with `freeze_from` set.
+    /// on.
     #[serde(skip_serializing_if = "is_false")]
     pub rungs: bool,
     /// Machines that take a whole task (docs/rules/tasks.md, "Whole tasks";
@@ -209,15 +178,12 @@ fn is_false(b: &bool) -> bool {
 impl Default for TasksParams {
     /// Off: what the port runs with.
     fn default() -> TasksParams {
-        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, yield_cap: None, freeze_from: None, computing: false, models: false, office_machines: false, tending: false, lorry: false, tending_wide: false, own_run: false, ceiling_from: CEILING_FROM, file: String::new(), rungs: false, whole: false }
+        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, computing: false, models: false, office_machines: false, lorry: false, own_run: false, file: String::new(), rungs: false, whole: false }
     }
 }
 
 impl TasksParams {
-    /// The game's. The machines that tend (`tending`) stand off under the
-    /// game's rules too (docs/rules/tending.md, "Why it stands off"): a hand
-    /// turns them on, on the Rules tab or with `--set tasks.tending=true`. The
-    /// lorry (`lorry`, docs/rules/lorry.md) is on.
+    /// The game's. The lorry (`lorry`, docs/rules/lorry.md) is on.
     pub fn game() -> TasksParams {
         TasksParams { enabled: true, land: true, computing: true, models: true, office_machines: true, lorry: true, own_run: true, ..TasksParams::default() }
     }
@@ -229,7 +195,6 @@ impl TasksParams {
             "computing" => self.computing,
             "models" => self.models,
             "office_machines" => self.office_machines,
-            "tending" => self.tending,
             "lorry" => self.lorry,
             _ => false,
         }
@@ -239,8 +204,7 @@ impl TasksParams {
 /// The switches' refusals, as params are read (`Params::check`): the whole
 /// tasks are a form of the rule, so they need it; the rungs
 /// are the machines' quality under step 4's form, so they need the rule and
-/// `tree.causes`, and the control that holds the island's one quality still
-/// has nothing to hold under them.
+/// `tree.causes`.
 pub fn check(P: &Params) -> Result<(), String> {
     if P.tasks.whole && !P.tasks.enabled {
         return Err("tasks.whole does nothing while tasks.enabled is off: it is a form of the machines for tasks, and with the rule off there are none".to_string());
@@ -254,19 +218,12 @@ pub fn check(P: &Params) -> Result<(), String> {
     if !P.tree.causes {
         return Err("tasks.rungs is refused while tree.causes is off: each rung is an idea found by its causes, and its parents and years are step 4's".to_string());
     }
-    if P.tasks.freeze_from.is_some() {
-        return Err("tasks.rungs is refused with tasks.freeze_from set: the control holds the island's one quality still, and under the rungs each town has its own".to_string());
-    }
     Ok(())
 }
 
 /// The switches of `TasksParams` a `[[use]]` of the file may stand behind
 /// (`switch = "computing"`): a use behind one that is off is never found.
-pub const USE_SWITCHES: [&str; 5] = ["computing", "models", "office_machines", "tending", "lorry"];
-
-/// The year from which the ceiling on yield is in force, and before which the
-/// best years it reads are kept, unless `ceiling_from` says otherwise.
-pub const CEILING_FROM: i64 = 1950;
+pub const USE_SWITCHES: [&str; 4] = ["computing", "models", "office_machines", "lorry"];
 
 // ---------------------------------------------------------------- the content
 
@@ -330,11 +287,6 @@ pub struct Use {
     pub idea: Option<usize>,
     /// The uses that must have been found before it (`needs`, by place).
     pub needs: Vec<usize>,
-    /// The land's sectors and the carters it reaches as well while
-    /// `tasks.tending_wide` is on (`wide`, read in [`Use::on_land`] and
-    /// [`Use::on_carts`]; docs/rules/tending.md, "Where the hands go").
-    pub wide_sector: Vec<bool>,
-    pub wide_carting: bool,
 }
 
 impl Use {
@@ -344,28 +296,19 @@ impl Use {
         self.switch.as_deref().is_none_or(|s| P.tasks.switch_on(s))
     }
 
-    /// Whether its `wide` places are in its reach under `P`: `tasks.tending_wide`
-    /// and its own switch are both on. While either is off a use reaches what
-    /// its `on` names and nothing more, so the run is the run without `wide`.
-    fn wide_on(&self, P: &Params) -> bool {
-        P.tasks.tending_wide && self.allowed(P)
+    /// Whether it is used on land sector `s`: `on` names it.
+    pub fn on_land(&self, s: usize, _P: &Params) -> bool {
+        self.on_sector.get(s) == Some(&true)
     }
 
-    /// Whether it is used on land sector `s` under `P`: `on` names it, or
-    /// `wide` does and [`Use::wide_on`].
-    pub fn on_land(&self, s: usize, P: &Params) -> bool {
-        self.on_sector.get(s) == Some(&true) || (self.wide_sector.get(s) == Some(&true) && self.wide_on(P))
-    }
-
-    /// Whether it is used on some land sector under `P`.
+    /// Whether it is used on some land sector.
     pub fn on_any_land(&self, P: &Params) -> bool {
-        (0..self.on_sector.len().max(self.wide_sector.len())).any(|s| self.on_land(s, P))
+        (0..self.on_sector.len()).any(|s| self.on_land(s, P))
     }
 
-    /// Whether the carters use it under `P`: `on` names them, or `wide` does
-    /// and [`Use::wide_on`].
-    pub fn on_carts(&self, P: &Params) -> bool {
-        self.on_carting || (self.wide_carting && self.wide_on(P))
+    /// Whether the carters use it: `on` names them.
+    pub fn on_carts(&self, _P: &Params) -> bool {
+        self.on_carting
     }
 
     /// A use with no plant is rented (models, `docs/rules/computing.md`): its
@@ -516,10 +459,6 @@ struct RawUse {
     /// Uses, by name, that must have been found before it.
     #[serde(default)]
     needs: Vec<String>,
-    /// Places it reaches as well while `tasks.tending_wide` is on: land sectors
-    /// by name, and "carting".
-    #[serde(default)]
-    wide: Vec<String>,
     /// Its generations (`Use::rungs`), read under `tasks.rungs`.
     #[serde(default)]
     rungs: Vec<crate::ladder::RawRung>,
@@ -663,15 +602,6 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
                 return Err(format!("tasks: {:?} is used on {o:?}, which is neither the works, the carters nor a land sector", u.name));
             }
         }
-        // where it reaches as well under `tasks.tending_wide`: land sectors and the carters
-        let mut wide_sector = vec![false; C.NS];
-        for o in &u.wide {
-            if let Some(i) = C.sector_name.iter().position(|x| x == o) {
-                wide_sector[i] = true;
-            } else if o != "carting" && !KNOWN_SECTORS.contains(&o.as_str()) {
-                return Err(format!("tasks: {:?} reaches {o:?} under `wide`, which is neither the carters nor a land sector", u.name));
-            }
-        }
         // its ladder, under step 4's stage 3 alone: a rung whose idea the content
         // lacks is left out, as a use whose idea it lacks is
         let rungs = if C.rungs {
@@ -705,8 +635,6 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             switch: u.switch.clone(),
             idea,
             needs: Vec::new(),
-            wide_sector,
-            wide_carting: u.wide.iter().any(|o| o == "carting"),
         });
         if let Some(r) = &u.replaces {
             replaces.push((t.uses.len() - 1, r.clone()));
@@ -761,8 +689,7 @@ fn has_rung(u: &Use, t: usize) -> bool {
 
 /// Whether idea `t`, which a use waits on, may be sought: the rule is on and
 /// some use that waits on it stands behind no switch, or behind one that is
-/// on. With `tasks.tending` off the tending machines' ideas draw nothing and
-/// are never found, and the run is the run without them.
+/// on.
 pub fn idea_sought(C: &Content, P: &Params, t: usize) -> bool {
     P.tasks.enabled && C.tasks.uses.iter().any(|u| (u.idea == Some(t) || has_rung(u, t)) && u.allowed(P))
 }
@@ -923,10 +850,6 @@ pub struct TasksYear {
     /// year's end.
     pub land_return: f64,
     pub land_book: f64,
-    /// The year's output at the ceiling on yield, and all the land's, at the
-    /// towns' prices (while `yield_cap` is set).
-    pub capped_value: f64,
-    pub land_value: f64,
     /// By good: what the machines in place ran on in the works and on the land
     /// over the year (the year's total, in the good's units, as the books'
     /// `made` is).
@@ -993,8 +916,6 @@ struct Acc {
     land_minders: f64,
     carters: f64,
     land_return: f64,
-    capped_value: f64,
-    land_value: f64,
     run_used: Vec<f64>,
     use_run: Vec<[f64; 2]>,
     /// Under `tasks.rungs`: `use_run`'s share, each town's taken back to a
@@ -1075,16 +996,6 @@ pub struct TasksState {
     /// This month's work (worker-months a month, by hand or by machine) by
     /// town and sector (`t * NS + s`), for the year's sums.
     pub land_work: Vec<f64>,
-    // ---- the ceiling on yield (empty unless `yield_cap` is set)
-    /// By sector and cell (`s * N + c`): the best year's output a month for
-    /// each share of the cell, of the years before `CEILING_FROM`; this year's
-    /// output and shares so far; and whether the unit stood at the ceiling
-    /// last month.
-    pub best: Vec<f64>,
-    yield_acc: Vec<[f64; 2]>,
-    pub at_ceiling: Vec<bool>,
-    /// The year now running, set at each year's turn (0 before the first).
-    pub year_now: i64,
     /// By use, for a use of the land alone: the share of its class the towns
     /// would give it at the end of the year it was found, each town weighted
     /// by the work of the sectors it reaches (NaN until then).
@@ -1752,28 +1663,6 @@ pub fn land_work_parts(st: &State, C: &Content, P: &Params, t: usize, s: usize, 
     }
 }
 
-/// Output limit on a whole cell, for both monthly hiring and a bid for
-/// open ground. New fields use the sector's mean best yield. If even the
-/// sector has no record there is no ceiling to impose.
-pub(crate) fn yield_limits<'a>(st: &'a State, C: &Content, P: &Params) -> Option<impl Fn(usize, usize) -> Option<f64> + 'a> {
-    let k = P.tasks.yield_cap?;
-    if st.tasks.year_now < P.tasks.ceiling_from || st.tasks.best.is_empty() {
-        return None;
-    }
-    let mut mean = vec![[0.0f64; 2]; C.NS];
-    for (i, &b) in st.tasks.best.iter().enumerate() {
-        if b > 0.0 {
-            mean[i / st.N][0] += b;
-            mean[i / st.N][1] += 1.0;
-        }
-    }
-    Some(move |s: usize, c: usize| {
-        let b = st.tasks.best[s * st.N + c];
-        let [total, count] = mean[s];
-        if b > 0.0 { Some(k * b) } else if count > 0.0 { Some(k * (total / count)) } else { None }
-    })
-}
-
 /// The land's month (`econ::step_month`, before the hands are hired). None
 /// where no machine holds any part of any land sector and no ceiling is in
 /// force, so that the month is the first half's to the byte.
@@ -1787,12 +1676,6 @@ pub struct LandMonth {
     pub aim: Vec<Option<Vec<(usize, f64)>>>,
     /// By unit: hands an hour of work (1 where no machine holds any part).
     pub hands: Vec<f64>,
-    /// By unit: the ceiling on its output this month (infinite where none),
-    /// whether it stood at the ceiling last month, and if so the work the
-    /// ceiling needs.
-    pub ceiling: Vec<f64>,
-    pub capped: Vec<bool>,
-    pub cap_work: Vec<f64>,
 }
 
 impl LandMonth {
@@ -1807,8 +1690,8 @@ impl LandMonth {
 /// ceiling. The unit's output is `A * f * lam * (L / lam)^(1 - alpha)` with
 /// `L` its work.
 #[allow(clippy::too_many_arguments)]
-pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[usize], sec: &[usize], et: &[usize], A: &[f64], f: &[f64], lam: &[f64], alpha: &[f64]) -> Option<LandMonth> {
-    let (T, NS, N) = (st.T_max, C.NS, st.N);
+pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[usize], sec: &[usize], et: &[usize]) -> Option<LandMonth> {
+    let (T, NS) = (st.T_max, C.NS);
     let mut mix: Vec<Option<Mix>> = vec![None; T * NS];
     let mut aim: Vec<Option<Vec<(usize, f64)>>> = vec![None; T * NS];
     let mut any = false;
@@ -1841,28 +1724,11 @@ pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[us
             }
         }
     }
-    let st = &*st;
-    let limits = yield_limits(st, C, P);
-    if !any && limits.is_none() {
+    if !any {
         return None;
     }
-    let NE = ex.len();
-    let hands: Vec<f64> = (0..NE).map(|u| mix[et[u] * NS + sec[u]].as_ref().map_or(1.0, |m| m.hands)).collect();
-    let (mut ceiling, mut capped, mut cap_work) = (vec![f64::INFINITY; NE], vec![false; NE], vec![0.0; NE]);
-    if let Some(limit) = limits {
-        for u in 0..NE {
-            let i = sec[u] * N + ex[u];
-            if let Some(yield_per_cell) = limit(sec[u], ex[u]) {
-                ceiling[u] = yield_per_cell * lam[u];
-                capped[u] = st.tasks.at_ceiling.get(i) == Some(&true);
-                let yf = A[u] * f[u] * lam[u];
-                if capped[u] && yf > 0.0 {
-                    cap_work[u] = lam[u] * m::powf(ceiling[u] / yf, 1.0 / (1.0 - alpha[u]));
-                }
-            }
-        }
-    }
-    Some(LandMonth { mix, aim, hands, ceiling, capped, cap_work })
+    let hands: Vec<f64> = (0..ex.len()).map(|u| mix[et[u] * NS + sec[u]].as_ref().map_or(1.0, |m| m.hands)).collect();
+    Some(LandMonth { mix, aim, hands })
 }
 
 /// The land machines' goods asked for in a month, by town and sector
@@ -1935,45 +1801,14 @@ pub fn land_deliver(st: &mut State, C: &Content, plant: &Line) {
 }
 
 /// The land's month, noted (`econ::step_month`, once the crop is in): the work
-/// by town and sector, and, while the ceiling is in force, which units stood
-/// at it (`at`, by unit) and the value of what was raised at it and in all.
-pub fn land_note(st: &mut State, C: &Content, work: Option<&[f64]>, at: Option<(&[usize], &[usize], &[bool], f64, f64)>) {
+/// by town and sector.
+pub fn land_note(st: &mut State, work: Option<&[f64]>) {
     match work {
         Some(w) => {
             st.tasks.land_work.clear();
             st.tasks.land_work.extend_from_slice(w);
         }
         None => st.tasks.land_work.iter_mut().for_each(|v| *v = 0.0),
-    }
-    if let Some((ex, sec, flag, capped, all)) = at {
-        let N = st.N;
-        if st.tasks.at_ceiling.len() != C.NS * N {
-            st.tasks.at_ceiling = vec![false; C.NS * N];
-        }
-        st.tasks.at_ceiling.iter_mut().for_each(|v| *v = false);
-        for u in 0..ex.len() {
-            st.tasks.at_ceiling[sec[u] * N + ex[u]] = flag[u];
-        }
-        st.tasks.acc.capped_value += capped;
-        st.tasks.acc.land_value += all;
-    }
-}
-
-/// Each unit's output this month, for the ceiling's record of the best years
-/// before 1950 (nothing unless `yield_cap` is set, and nothing from 1950).
-pub fn note_yields(st: &mut State, C: &Content, P: &Params, ex: &[usize], sec: &[usize], Y: &[f64], lam: &[f64]) {
-    if P.tasks.yield_cap.is_none() || st.tasks.year_now >= P.tasks.ceiling_from {
-        return;
-    }
-    let N = st.N;
-    if st.tasks.yield_acc.len() != C.NS * N {
-        st.tasks.yield_acc = vec![[0.0; 2]; C.NS * N];
-        st.tasks.best = vec![0.0; C.NS * N];
-    }
-    for u in 0..ex.len() {
-        let a = &mut st.tasks.yield_acc[sec[u] * N + ex[u]];
-        a[0] += Y[u];
-        a[1] += lam[u];
     }
 }
 
@@ -2655,19 +2490,6 @@ fn cart_book(st: &State, C: &Content) -> f64 {
 /// gauges read them): the year's record; then what is found for the next
 /// year, and each use's quality in it.
 pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
-    // the ceiling on yield: the year's output for each share of each cell,
-    // kept where it is the best before 1950
-    if P.tasks.yield_cap.is_some() {
-        if year < P.tasks.ceiling_from {
-            for (b, a) in st.tasks.best.iter_mut().zip(st.tasks.yield_acc.iter_mut()) {
-                if a[1] > 0.0 {
-                    *b = b.max(a[0] / a[1]);
-                }
-                *a = [0.0; 2];
-            }
-        }
-        st.tasks.year_now = year + 1;
-    }
     if !P.tasks.enabled || C.tasks.is_empty() {
         return;
     }
@@ -2703,8 +2525,6 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         carters: acc.carters / n,
         land_return: acc.land_return,
         land_book: land_book(st, C),
-        capped_value: acc.capped_value,
-        land_value: acc.land_value,
         run_used: acc.run_used.clone(),
         use_run: C.tasks.uses.iter().zip(&acc.use_run).map(|(u, a)| [if a[1] > 0.0 { a[0] / a[1] } else { f64::NAN }, ratio(a[1], acc.work[u.class])]).collect(),
         use_at_one: acc.use_one.iter().zip(&acc.use_run).map(|(&x, a)| if a[1] > 0.0 { x / a[1] } else { f64::NAN }).collect(),
@@ -2775,8 +2595,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
                 st.tasks.quality[u] = 1.0;
             }
         } else if !P.tasks.rungs {
-            // the control: held still from `freeze_from`
-            let to = P.tasks.freeze_from.map_or(next, |y| next.min(y)).max(st.tasks.found[u]);
+            let to = next.max(st.tasks.found[u]);
             st.tasks.quality[u] = m::powf(1.0 + us.pace, (to - st.tasks.found[u]) as f64).min(us.cap);
         }
     }
@@ -2919,19 +2738,6 @@ mod tests {
         st.pop[t] *= 2.0 * wanted / x;
         assert_eq!(bid(&st, &C, &P), old);
         st.pop[t] = 20.0;
-
-        // A new cell has no limit until the sector has a record. Then
-        // its fallback and its own record agree with monthly production.
-        P.tasks.yield_cap = Some(2.0);
-        st.tasks.year_now = P.tasks.ceiling_from;
-        st.tasks.best = vec![0.0; st.N * C.NS];
-        assert_eq!(bid(&st, &C, &P), at_supply);
-        st.tasks.best[s * st.N + (c + 1) % st.N] = output(x / 2.0) / 2.0;
-        check(bid(&st, &C, &P), surplus(x / 2.0));
-        st.tasks.best[s * st.N + c] = output(x / 4.0) / 2.0;
-        check(bid(&st, &C, &P), surplus(x / 4.0));
-        st.tasks.year_now -= 1;
-        assert_eq!(bid(&st, &C, &P), at_supply);
         st.pop[t] = 0.0;
         assert_eq!(bid(&st, &C, &P), 0.0);
 

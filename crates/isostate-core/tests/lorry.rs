@@ -11,7 +11,7 @@
 //! and 3 and 4 in 1945 and 1946), and to 2050 for the till,
 //! under the game's rules with six families, with the switches their cases
 //! lean on set by name (`tasks.enabled`, `tasks.land`, `tasks.lorry`,
-//! `tasks.tending` off, `carting.enabled`, `lorry.roads`, `lorry.keep`,
+//! `carting.enabled`, `lorry.roads`, `lorry.keep`,
 //! `lorry.till`) and every other rule as the game has it. What they check holds
 //! on any island's history (a run against another run, shares within their
 //! bounds, money that adds up, no purse below nothing), but for two things:
@@ -38,7 +38,7 @@ fn params(lorry: bool) -> Params {
     P.n_families = 6;
     P.end_year = Some(TO);
     P.carting.enabled = true;
-    P.tasks = TasksParams { enabled: true, land: true, tending: false, lorry, ..TasksParams::game() };
+    P.tasks = TasksParams { enabled: true, land: true, lorry, ..TasksParams::game() };
     P.lorry = LorryParams { roads: true, keep: true, till: true, ..LorryParams::default() };
     P
 }

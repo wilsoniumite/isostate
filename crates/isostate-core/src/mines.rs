@@ -774,7 +774,7 @@ pub fn merchants_take(st: &State, C: &Content, P: &Params, et: &[usize], sec: &[
     Some((0..make.len()).map(|u| if is_working[u] { share(et[u], C.sector_good[sec[u]]) } else { 1.0 }).collect())
 }
 
-/// The same quantity for mines and, separately, the woodcutters' orders.
+/// The same quantity for the mines.
 /// Buyers turned away at empty shelves still asked and still count.
 pub(crate) fn order(st: &State, pp: &crate::prices::PriceParams, t: usize, g: usize) -> f64 {
     let a = asked(st, t, g);

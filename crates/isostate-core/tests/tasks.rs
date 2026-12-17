@@ -6,7 +6,7 @@
 //! ceiling on yield, to 1959 for the office machines, to 1975 for office
 //! computing and to 2030 for models) under the game's rules with six
 //! families, with the switches they lean on set by name (`tasks.enabled`,
-//! `tasks.land`, `tasks.yield_cap`, `tasks.computing`, `tasks.models`,
+//! `tasks.land`, `tasks.computing`, `tasks.models`,
 //! `tasks.office_machines`; the lorry, `tasks.lorry` and `lorry`, off) and
 //! every other rule as the game has it. What they check
 //! holds on any island's history (a run against another run, a new works

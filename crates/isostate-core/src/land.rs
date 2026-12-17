@@ -241,7 +241,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     let far = crate::far::read(st, P);
     // A hypothetical whole cell may bid for every hand in its town.
     // Which employers actually get them is settled each month.
-    let limits = bound_bids(C, P).then(|| (crate::who_works::supply(st, P), crate::tasks::yield_limits(st, C, P)));
+    let limits = bound_bids(C, P).then(|| crate::who_works::supply(st, P));
     for s in 0..NS {
         let outs = &C.sector_outputs[s];
         let a = C.sector_alpha[s];
@@ -272,11 +272,8 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
                     (cost, wage_term)
                 };
                 let bid = wage_term * crate::util::pow_ln(base, 1.0 / a);
-                bids[(s, c)] = if let Some((supply, yields)) = &limits {
-                    let mut work = if hands > 0.0 { supply[t] / (hands * (1.0 + away)) } else { f64::INFINITY };
-                    if let Some(y) = yields.as_ref().and_then(|limit| limit(s, c)) {
-                        work = work.min(m::powf(y / (A * f[c]), 1.0 / (1.0 - a)));
-                    }
+                bids[(s, c)] = if let Some(supply) = &limits {
+                    let work = if hands > 0.0 { supply[t] / (hands * (1.0 + away)) } else { f64::INFINITY };
                     feasible_bid(bid, a, base, w, work)
                 } else {
                     bid

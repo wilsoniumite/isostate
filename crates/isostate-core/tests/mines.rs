@@ -392,7 +392,7 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
 
 #[test]
 fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
-    let mut P = test_params();
+    let P = test_params();
     let off = params::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap();
     assert!(!off.mines.royalty_activity);
     assert!(serde_json::to_value(&off).unwrap()["mines"].get("royalty_activity").is_none());

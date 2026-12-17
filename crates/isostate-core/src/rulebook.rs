@@ -218,14 +218,9 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
 
 /// The numbers inside a rule that its own serialiser leaves out while they
 /// stand at their default, read from the fields themselves: the tasks stage's
-/// lesser switch for the land, and its ceiling on yield and its freeze year,
-/// which are nothing (`null`, "none" on the tab) unless a sweep sets them; and
-/// the machines that tend (`tasks.tending`, docs/rules/tending.md), which stand
-/// off under the game's rules and are turned on here by hand, and the lorry
+/// lesser switch for the land, the lorry
 /// (`tasks.lorry`, docs/rules/lorry.md), which is left out of the params' file
-/// while it is off; and last the later machines that tend reaching the land
-/// and the carts (`tasks.tending_wide`, docs/rules/tending.md, "Where the hands
-/// go"), off with them; and a works' machines running on its own making
+/// while it is off, and a works' machines running on its own making
 /// (`tasks.own_run`, docs/rules/tending.md, "The slumps"), on under the game's
 /// rules and left out of the port's file.
 fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
@@ -233,14 +228,13 @@ fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
         "engel" => vec![("preview_meals", json!(P.engel.preview_meals))],
         "mines" => vec![("royalty_activity", json!(P.mines.royalty_activity))],
         "trade" => vec![("local_first", json!(P.trade.local_first))],
-        "woods" => vec![("orders", json!(P.woods.orders))],
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
             ("order_queue", json!(P.works.order_queue)), ("build_extension", json!(P.works.build_extension)),
         ],
         "hands" => vec![("feasible_bids", json!(P.hands.feasible_bids))],
         "machines" => vec![("donor_stock", json!(P.machines.donor_stock))],
-        "tasks" => vec![("land", json!(P.tasks.land)), ("yield_cap", json!(P.tasks.yield_cap)), ("freeze_from", json!(P.tasks.freeze_from)), ("tending", json!(P.tasks.tending)), ("lorry", json!(P.tasks.lorry)), ("tending_wide", json!(P.tasks.tending_wide)), ("own_run", json!(P.tasks.own_run))],
+        "tasks" => vec![("land", json!(P.tasks.land)), ("lorry", json!(P.tasks.lorry)), ("own_run", json!(P.tasks.own_run))],
         _ => Vec::new(),
     }
 }

@@ -58,9 +58,6 @@ fn the_switch_is_refused_without_the_rule_or_causes_and_with_the_freeze() {
     P.tasks.enabled = false;
     refused(P, "tasks.enabled");
     refused(params(false, true), "tree.causes");
-    let mut P = params(true, true);
-    P.tasks.freeze_from = Some(1960);
-    refused(P, "freeze_from");
     let e = test_params().with_json_overrides(r#"{"tasks": {"rungs": true}}"#).unwrap_err();
     assert!(e.contains("tree.causes"), "{e}");
     // and taken otherwise, and written while on

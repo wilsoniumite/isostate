@@ -111,7 +111,6 @@ mod squares;
 mod start_switches;
 mod state;
 mod tasks;
-mod tending;
 mod test_island;
 mod town_hand;
 mod towns;
