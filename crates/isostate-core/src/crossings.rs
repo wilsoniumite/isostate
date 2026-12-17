@@ -107,15 +107,6 @@ pub struct CrossingParams {
     /// What a bridge must save a year in fords' and ferries' charges, on last
     /// year's traffic, over what it costs.
     pub hurdle: f64,
-    /// Standing water (a lake, the tide) is crossed as a wide river is
-    /// (docs/rules/crossings.md, "Lakes and tideways"): where the way between
-    /// two cells crosses some and going round is dearer, it is a ferry at
-    /// `ferry`, which a parish may bridge as it bridges a river where the
-    /// bridge pays and is no longer than its year's builders made
-    /// (`longest_span`); where going round is cheaper, the way goes round and
-    /// costs its extra length. Off, such a way is carted over at dry land's
-    /// price. Off by default; on in the game's rules since 10 December 2026.
-    pub standing: bool,
 }
 
 impl crate::params::Rule for CrossingParams {}
@@ -123,7 +114,7 @@ impl crate::params::Rule for CrossingParams {}
 impl Default for CrossingParams {
     /// Off: what the port runs with.
     fn default() -> CrossingParams {
-        CrossingParams { enabled: false, ford: 0.03, ford_base: 0.0, ford_width: 25.0, ferry: 1.5, bridge_stone: 8.0, wages: 2.0, months: 12.0, rate: 0.02, hurdle: 0.05, standing: false }
+        CrossingParams { enabled: false, ford: 0.03, ford_base: 0.0, ford_width: 25.0, ferry: 1.5, bridge_stone: 8.0, wages: 2.0, months: 12.0, rate: 0.02, hurdle: 0.05 }
     }
 }
 
@@ -131,12 +122,12 @@ impl CrossingParams {
     /// The game's crossings: rivers, and since 10 December 2026 lakes and
     /// the tide.
     pub fn game() -> CrossingParams {
-        CrossingParams { enabled: true, standing: true, ..CrossingParams::default() }
+        CrossingParams { enabled: true, ..CrossingParams::default() }
     }
 }
 
-/// The longest bridge over water that builders had made by a year, metres
-/// (read with `CrossingParams::standing` on): a longer way over water is
+/// The longest bridge over water that builders had made by a year, metres:
+/// a longer way over water is
 /// crossed by a ferry, however busy. Three lengths from history, the
 /// viewer's `network::water_span`, which drew the causeways with them:
 ///
@@ -1075,7 +1066,7 @@ pub fn links_for<L: Fine + ?Sized>(l: &L, land: &[bool], middles: Vec<(f32, f32)
             }
             let mut found = cross_line(l, &index, middles[a], middles[b]);
             // standing water on the way: gone round, or crossed by a ferry
-            let still = if round && C.standing { still_water(l, middles[a], middles[b], C.ferry) } else { None };
+            let still = if round { still_water(l, middles[a], middles[b], C.ferry) } else { None };
             if found.is_empty() && still.is_none() {
                 continue;
             }
@@ -1296,12 +1287,11 @@ fn link_traffic(st: &State) -> Vec<f64> {
     out
 }
 
-/// Whether link `l`'s water can be bridged in `year`: always while standing
-/// water is not a crossing (`CrossingParams::standing`); with it, where the
-/// link's water is no longer than the year's builders made (`longest_span`).
-/// No river on these islands is so wide; a tideway may be.
-pub fn spannable(X: &CrossingParams, l: &Link, year: i64) -> bool {
-    !X.standing || l.span as f64 <= longest_span(year)
+/// Whether link `l`'s water can be bridged in `year`: where the link's water
+/// is no longer than the year's builders made (`longest_span`). No river on
+/// these islands is so wide; a tideway may be.
+pub fn spannable(l: &Link, year: i64) -> bool {
+    l.span as f64 <= longest_span(year)
 }
 
 /// The year's crossings, after `sim::update_roads` has measured the year's
@@ -1329,7 +1319,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
             let l = &st.xs.table.links[li];
             let (a, b) = (l.a as usize, l.b as usize);
             let t = if st.catch[a] >= 0 { st.catch[a] } else { st.catch[b] };
-            if t < 0 || l.n == 0 || st.road[a] < 2 || st.road[b] < 2 || st.xs.built[li] != NOT_BUILT || !spannable(X, l, year) {
+            if t < 0 || l.n == 0 || st.road[a] < 2 || st.road[b] < 2 || st.xs.built[li] != NOT_BUILT || !spannable(l, year) {
                 continue;
             }
             let p = st.pbar[(t as usize, gs)] * (1.0 + X.wages);
@@ -1351,7 +1341,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     // (link, stone, what it saves over what it costs) by parish
     let mut cand: Vec<Vec<(u32, f64, f64)>> = vec![Vec::new(); T];
     for (li, l) in st.xs.table.links.iter().enumerate() {
-        if l.n == 0 || st.xs.built[li] != NOT_BUILT || working[li] || st.xs.traffic[li] <= 0.0 || !spannable(X, l, year) {
+        if l.n == 0 || st.xs.built[li] != NOT_BUILT || working[li] || st.xs.traffic[li] <= 0.0 || !spannable(l, year) {
             continue;
         }
         let (a, b) = (l.a as usize, l.b as usize);
@@ -1626,7 +1616,7 @@ mod tests {
         // the cells' middles as their meeting places
         let flat = |height: Vec<f32>| Valley { w: 5, h: 5, height, line: vec![(0.1, 0.1), (0.2, 0.2)], width: vec![1.0; 2], level: vec![10.0; 2], flow: vec![0.0; 2] };
         let middles: Vec<(f32, f32)> = (0..25).map(|c| ((c % 5) as f32 + 0.5, (c / 5) as f32 + 0.5)).collect();
-        let C = CrossingParams { standing: true, ..CrossingParams::game() };
+        let C = CrossingParams::game();
         // a tideway down the land, one node wide (x from 2 to 2.25 cells): no way round it
         let mut h = vec![20.0f32; 400];
         for j in 0..20 {
@@ -1638,10 +1628,8 @@ mod tests {
         assert!(l.ferry && l.n == 1 && (l.still - 500.0).abs() < 1e-3 && (l.span - 500.0).abs() < 1e-3, "{l:?}");
         assert!((l.charge as f64 - C.ferry).abs() < 1e-6 && l.detour.abs() < 1e-6, "{l:?}");
         assert_eq!((t.of(t.between(5, 11, 12).unwrap())[0].river, t.of(t.between(5, 11, 12).unwrap())[0].seg), (STILL, 0));
-        // a link beside it crosses nothing, and with the rule off nothing is found at all
+        // a link beside it crosses nothing
         assert!(t.between(5, 12, 13).is_none() && t.between(5, 10, 11).is_none());
-        let off = links_for(&flat(h), &[true; 25], middles.clone(), &CrossingParams { standing: false, ..CrossingParams::game() }, true);
-        assert!(off.links.is_empty());
         // a pond of one node just below the way from cell (1, 2) to cell (2, 2): the way goes
         // round its edge, a little further (two corners of the squares, 0.05 of a cell), no ferry
         let mut h = vec![20.0f32; 400];
@@ -1657,10 +1645,7 @@ mod tests {
         assert_eq!((longest_span(1750), longest_span(1792), longest_span(1793), longest_span(1877)), (373.0, 373.0, 1062.0, 1062.0));
         assert_eq!(longest_span(1878), f64::INFINITY);
         let l = Link { span: 500.0, still: 500.0, ..Link::default() };
-        let on = CrossingParams::game();
-        assert!(on.standing && !spannable(&on, &l, 1792) && spannable(&on, &l, 1793));
-        // with standing water off, a river is bridged whatever its width, as before
-        assert!(spannable(&CrossingParams { standing: false, ..CrossingParams::game() }, &l, 1750));
+        assert!(!spannable(&l, 1792) && spannable(&l, 1793));
     }
 
     /// The crossings of the cheapest way from cell `a` to cell `b` over a flat
