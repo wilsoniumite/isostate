@@ -1,4 +1,4 @@
-//! The era's hooks for the route's mends (docs/designs/matter-era.md): the switches, the year's menu,
+//! The era's hooks for the route's mends (docs/designs/matter-era.md at v0.6.0): the switches, the year's menu,
 //! the rows written at build time, the carry from decade to decade, a step's prices through the year's
 //! menu, and the reach. Every switch is off by default, and with every switch off nothing here changes
 //! a number: the run solves the menu it was given, uncopied.

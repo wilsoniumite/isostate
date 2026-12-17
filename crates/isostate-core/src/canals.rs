@@ -131,8 +131,8 @@ impl CanalParams {
 }
 
 // Numbers that were settings until stage 5 of the pass over the rules
-// (docs/designs/rules-pass.md, section 4.5): the sweeps of
-// docs/probes/sens-ways.md found that none of them moved anything across the
+// (docs/designs/rules-pass.md at v0.6.0, section 4.5): the sweeps of
+// docs/probes/sens-ways.md at v0.6.0 found that none of them moved anything across the
 // range they tried, so each is a constant with the value it had.
 
 /// At most this share of a town's hands can be digging (the navvies are at

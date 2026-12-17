@@ -589,7 +589,7 @@ pub struct State {
     /// The chained cost of living and the wage scale the bounds and the freight ride on.
     pub longrun: crate::longrun::LongrunState,
 
-    // ---------------- the hand (docs/designs/sandbox.md; nothing while no edit is made)
+    // ---------------- the hand (docs/designs/sandbox.md at v0.6.0; nothing while no edit is made)
     /// What edits by hand have made and unmade: the money in it is added to
     /// the right side of the monthly money check (`sim::run_month`).
     pub by_hand: crate::edits::Ledger,

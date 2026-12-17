@@ -1,4 +1,4 @@
-//! Energy counted as history counts it (docs/designs/matter-energy-count.md): `history::fuel_by_source` counts a fuel at its
+//! Energy counted as history counts it (docs/designs/matter-energy-count.md at v0.6.0): `history::fuel_by_source` counts a fuel at its
 //! heating value where a row burns it and not where a row takes it as a material, on a menu made by hand; on Earth's menu, with
 //! every switch off and with all seven on, every row that takes a fuel is counted as burning it, as making another fuel of it,
 //! or as taking it for a use a list names, and none is in none; the heating value is the one the furnaces reckon; and every new
@@ -26,7 +26,7 @@ fn row(class: &'static str, name: &str, ins: Vec<(usize, f64)>, outs: Vec<(usize
 }
 
 #[test]
-#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md at v0.6.0"]
 fn a_fuel_is_counted_where_it_is_burnt_and_not_where_it_is_a_material() {
     let d = Data::earth();
     let mut m = Menu::default();
@@ -72,7 +72,7 @@ fn a_fuel_is_counted_where_it_is_burnt_and_not_where_it_is_a_material() {
 }
 
 #[test]
-#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md at v0.6.0"]
 fn on_earths_menu_every_row_that_takes_a_fuel_is_counted_one_way() {
     for (what, s) in [("every switch off", Settings::default()), ("all seven on", all_on())] {
         let e = worlds::setup_with(&worlds::load(&worlds::dir().join("others").join("earth.toml")), None, &s);
@@ -118,7 +118,7 @@ fn on_earths_menu_every_row_that_takes_a_fuel_is_counted_one_way() {
 }
 
 #[test]
-#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md at v0.6.0"]
 fn every_new_measure_is_named_and_given() {
     let m = Measures::default();
     for k in ["energy_hist_gj", "coal_share_hist", "wood_share_hist", "oil_share_hist", "gas_share_hist", "food_share_hist", "fodder_share_hist", "muscle_share_hist",

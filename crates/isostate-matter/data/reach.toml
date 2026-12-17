@@ -1,5 +1,5 @@
 # How deep a shaft, a pit and a well could go, by year and by method, and what a metre of well took by each
-# method of drilling (docs/designs/matter-depth.md). Read by src/reach.rs (the reach, under p.era.reach) and
+# method of drilling (docs/designs/matter-depth.md at v0.6.0). Read by src/reach.rs (the reach, under p.era.reach) and
 # src/drilling.rs (a metre of well, under p.era.drilling). Every source was opened on 11 December 2026.
 #
 # [[reach]]  one record: how (shaft, pit or well), for a well its method, the year, the depth in metres, the
@@ -450,7 +450,7 @@ source = "Peckham, Report on the Production, Technology, and Uses of Petroleum a
 estimated = "estimated, as to turning dollars into hours at the drillers' own wage"
 
 # The care of oil wells, pumping and gauging, read by rules::mine_rows for every oil well (drilled or not):
-# hours a tonne of crude oil drawn, drilled or not (rules::well_care, docs/designs/matter-fuels-1860.md).
+# hours a tonne of crude oil drawn, drilled or not (rules::well_care, docs/designs/matter-fuels-1860.md at v0.6.0).
 [[rate]]
 method = "any"
 what = "tend_oil_h_t"

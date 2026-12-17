@@ -71,7 +71,7 @@ impl JointParams {
 
 /// A good made together has no floor to speak of: a millionth of its base
 /// price, a thousand times under what the probe counted as nought
-/// (docs/designs/matter-probe.md, "A price heading for nought"). Not nought
+/// (docs/designs/matter-probe.md at v0.6.0, "A price heading for nought"). Not nought
 /// itself, since a price of nought has no logarithm for the price rule to step
 /// from: the yearly averaging of a district's prices with its trade
 /// (`peopling::prices_go_with_trade`) sets a price that low to its floor, and

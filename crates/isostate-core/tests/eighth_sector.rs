@@ -1,4 +1,4 @@
-//! A world may bring a land sector of its own (docs/worlds/inventory.md, parts
+//! A world may bring a land sector of its own (docs/worlds/inventory.md at v0.6.0, parts
 //! 2 and 3): every rule asks a sector's card, never its name or its place.
 //! Here the game's content gains an eighth sector, an orchard on good soil
 //! drawn as farmland, with its words on its card, and a game of it is played

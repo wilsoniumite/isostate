@@ -1,4 +1,4 @@
-//! The sandbox, stage 1 (`docs/designs/sandbox.md`, sections 4.2, 4.3 and
+//! The sandbox, stage 1 (`docs/designs/sandbox.md` at v0.6.0, sections 4.2, 4.3 and
 //! 6.1): a game nobody plays a family in, changed by hand.
 //!
 //! A tray of tools hangs under the clock: Look, which is no tool and is how

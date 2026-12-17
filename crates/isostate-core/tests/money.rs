@@ -79,7 +79,7 @@ fn the_rate_is_1_764_per_cent_a_year_on_every_island() {
 
 #[test]
 fn twice_the_money_at_the_start_is_twice_the_money_in_every_month() {
-    // the critic's test of the level as well as the rate (docs/designs/rules-pass.md,
+    // the critic's test of the level as well as the rate (docs/designs/rules-pass.md at v0.6.0,
     // 10.9): an island that begins with every purse doubled has, under the
     // rule, exactly twice the money in every month after, whatever its prices
     // and wages then do. Whether anything real moves with the level is

@@ -340,7 +340,7 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
 
 #[test]
 fn an_edit_by_hand_goes_through_the_thread_and_comes_back_from_the_save() {
-    // The sandbox (docs/designs/sandbox.md, section 6.1): an edit is sent to the
+    // The sandbox (docs/designs/sandbox.md at v0.6.0, section 6.1): an edit is sent to the
     // game's thread as the tray sends it, is answered with the line it wrote in
     // the island's news, and is kept in the save like any edit. Played under
     // the game's rules.
@@ -387,7 +387,7 @@ fn an_edit_by_hand_goes_through_the_thread_and_comes_back_from_the_save() {
 
 #[test]
 fn the_thread_tells_of_a_thing_what_a_game_played_to_the_same_month_tells() {
-    // The sandbox's inspector (docs/designs/sandbox.md, 4.5 and 6.5): a
+    // The sandbox's inspector (docs/designs/sandbox.md at v0.6.0, 4.5 and 6.5): a
     // question goes to the game's thread between months and comes back as
     // `inspect::tell` makes it. On island 7, a game
     // played to June 1760 tells of each of its towns what a game played to
@@ -453,7 +453,7 @@ fn the_thread_tells_of_a_thing_what_a_game_played_to_the_same_month_tells() {
 
 #[test]
 fn the_thread_tells_the_rules_and_a_rule_set_by_hand_is_in_its_next_answer() {
-    // The sandbox's Rules tab (docs/designs/sandbox.md, 4.6 and 6.6): the
+    // The sandbox's Rules tab (docs/designs/sandbox.md at v0.6.0, 4.6 and 6.6): the
     // rules are asked for over the channel and come back walked
     // (`isostate_core::rulebook`), with an entry for every player choice; after
     // money.growth is set to nothing by hand, the next answer has it at
@@ -486,7 +486,7 @@ fn the_thread_tells_the_rules_and_a_rule_set_by_hand_is_in_its_next_answer() {
 
 #[test]
 fn a_works_by_hand_is_offered_with_the_square_waits_with_its_stake_and_is_taken_back() {
-    // The sandbox's Works tool (docs/designs/sandbox.md, 4.4 and 6.7, stage 7b).
+    // The sandbox's Works tool (docs/designs/sandbox.md at v0.6.0, 4.4 and 6.7, stage 7b).
     // On island 7 in January 1791, the answer about a farm square of
     // the first town's district near it holds the hand's list
     // (`edits::works_offered`) with a method that may be built there; given
@@ -722,7 +722,7 @@ fn saves_folder_held() -> std::sync::MutexGuard<'static, ()> {
 
 #[test]
 fn a_sandbox_is_kept_in_its_session_and_a_plain_start_goes_on_with_it() {
-    // The sessions folder (docs/designs/sandbox.md, 6.8, 8a). Island 7
+    // The sessions folder (docs/designs/sandbox.md at v0.6.0, 6.8, 8a). Island 7
     // under the game's rules as they stand; the case holds what is kept and gone on with, not what
     // the island does, so it leans on no one island's history and sets no rule by name.
     use isostate_core::inspect::{Thing, Told};

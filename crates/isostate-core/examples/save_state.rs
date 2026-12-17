@@ -1,4 +1,4 @@
-//! A probe for docs/probes/dx-save-state.md: what the island's state is, what it
+//! A probe for docs/probes/dx-save-state.md at v0.6.0: what the island's state is, what it
 //! weighs, what changes and when, and whether a rough picture of it written to
 //! bytes and read back goes on as the same game to the last digit.
 //!
@@ -541,7 +541,7 @@ macro_rules! state_parts {
                 // longrun (docs/rules/longrun.md): carried across as the menders are
                 longrun: Default::default(),
 
-                // the hand's ledger (docs/designs/sandbox.md): carried across as the menders are
+                // the hand's ledger (docs/designs/sandbox.md at v0.6.0): carried across as the menders are
                 by_hand: Default::default(),
                 // owners (docs/rules/owners.md): carried across as the menders are
                 owners: Default::default(),

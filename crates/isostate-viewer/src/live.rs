@@ -35,7 +35,7 @@ pub enum Cmd {
     Cancel(usize),
     /// the clock has stopped: write the save now if months have gone by since the last
     Keep,
-    /// an edit by hand (the sandbox, docs/designs/sandbox.md): carried out at
+    /// an edit by hand (the sandbox, docs/designs/sandbox.md at v0.6.0): carried out at
     /// once in any month, and answered with the line it wrote in the news
     ByHand(isostate_core::edits::Edit),
     /// what the simulation knows of a thing (the sandbox's inspector,
@@ -46,7 +46,7 @@ pub enum Cmd {
     /// question, not an order, answered between months
     Rules,
     /// put the island back as it stood just before the last edit by hand
-    /// (docs/designs/sandbox.md, 4.4 and 6.8): answered `Msg::TakenBack`, or
+    /// (docs/designs/sandbox.md at v0.6.0, 4.4 and 6.8): answered `Msg::TakenBack`, or
     /// refused with `NOTHING_TO_TAKE_BACK`. Send it with the clock stopped and
     /// nothing asked for (`Live::stepping` false): a month asked for after it
     /// would be played on the island taken back.

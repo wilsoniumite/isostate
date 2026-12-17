@@ -1,4 +1,4 @@
-//! Edits by hand (docs/designs/sandbox.md, section 6.1).
+//! Edits by hand (docs/designs/sandbox.md at v0.6.0, section 6.1).
 //! An edit is one more order in a game's log, carried out between two months:
 //! a session with edits saved and loaded comes back the same to the last digit;
 //! money made by hand is booked where the money check reads it; a failed

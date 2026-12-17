@@ -1,4 +1,4 @@
-//! Work has a place (docs/designs/matter-draught.md): draught for what moves or works the field, power at a
+//! Work has a place (docs/designs/matter-draught.md at v0.6.0): draught for what moves or works the field, power at a
 //! shaft for what stands. On Earth and on mithril, with every switch off and with the build switches on
 //! (carting, back, drilling and plant, together): every maker of draught and of steam aboard is in the menu,
 //! found by name; no row that moves takes `work`, by draught.rs's list; every row that takes draught is

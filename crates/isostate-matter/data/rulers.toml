@@ -1,4 +1,4 @@
-# History's rulers for matter (docs/designs/matter-rulers.md), read by src/rulers.rs.
+# History's rulers for matter (docs/designs/matter-rulers.md at v0.6.0), read by src/rulers.rs.
 #
 # Each ruler is a line of history read from a source opened on 11 December 2026, set against one of
 # matter's measures. Rulers are never targets: no ratio printed beside them is a pass of anything.

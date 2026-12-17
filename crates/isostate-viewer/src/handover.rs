@@ -4,7 +4,7 @@
 //! A year is 320 to 450 MB of mesh in some eighteen pieces. Replaced in one
 //! frame, the renderer packs and sends them all to the card before it draws
 //! again, and the picture stands still for a third of a second
-//! (docs/probes/dx-smooth.md). So `rebuild_year` no longer assigns a finished
+//! (docs/probes/dx-smooth.md at v0.6.0). So `rebuild_year` no longer assigns a finished
 //! build's meshes: it puts them in this queue, each with the handle it is for,
 //! and `feed` hands over what fits a budget each frame. The old year's mesh of
 //! each kind stays on screen until its turn comes, so for up to a second the

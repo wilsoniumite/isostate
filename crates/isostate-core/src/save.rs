@@ -99,7 +99,7 @@ pub fn last_year_allowed(rules: Rules, to: i64) -> Result<(), String> {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Order {
-    /// An edit by hand (docs/designs/sandbox.md), carried out at once in any
+    /// An edit by hand (docs/designs/sandbox.md at v0.6.0), carried out at once in any
     /// month and logged with the month it was made in; a works built or closed
     /// by hand waits for the year's turn and is logged at month 0. The edit is
     /// a field of its own, so a line of the log reads

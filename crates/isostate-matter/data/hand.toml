@@ -1,4 +1,4 @@
-# The hand file of the compile (src/compile.rs, examples/compile.rs; docs/worlds/matter.md): what the compile
+# The hand file of the compile (src/compile.rs, examples/compile.rs; docs/worlds/matter.md at v0.6.0): what the compile
 # cannot read from matter's own data and takes by hand. Every number and every choice here is chosen, and the
 # compile counts them on the world's page. Written on 15 December 2026, before the first compiled world was
 # run for any year; after a run, a line here changes only to mend a mapping that stood for the wrong thing,
@@ -37,7 +37,7 @@
 works_capacity = 500000
 # The margin a base price is grossed up by: the core's own target margin, `util_target_margin` 0.03
 # (crates/isostate-core/src/params.rs), the margin at which a works runs at half its capacity
-# (docs/designs/matter-probe.md, "The core's wedge": m*(u) = 0.03 + 0.04 ln(u / (1 - u)), here at u = 1/2,
+# (docs/designs/matter-probe.md at v0.6.0, "The core's wedge": m*(u) = 0.03 + 0.04 ln(u / (1 - u)), here at u = 1/2,
 # since a base price has no programme's use to read it at). A price is its cost over one less this.
 margin = 0.03
 # The wage the content reckons at, a hand-month (data/content.toml, its header's unit sums: "labour (at a

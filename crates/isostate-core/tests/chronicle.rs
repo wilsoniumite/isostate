@@ -188,7 +188,7 @@ fn ranking_a_decade() {
 /// The player's place in the feed is kept for the family's own items at
 /// `floor` or above, and its great moments weigh `own_great`. So `floor` has
 /// to stay under `own_great`: above it the place is empty, and a full decade
-/// keeps none of the family's news (docs/designs/rules-pass.md, section 4.5,
+/// keeps none of the family's news (docs/designs/rules-pass.md at v0.6.0, section 4.5,
 /// where both numbers are kept as settings on that condition). No run is
 /// played; the rules of the chronicle alone.
 #[test]

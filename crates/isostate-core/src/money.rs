@@ -8,14 +8,14 @@
 //! nowhere. So the money grows 1.74 to 1.78 per cent a year where the setting
 //! says 2, the shortfall wanders with what the merchants owe, and a month whose
 //! incomes are larger than the money issues less than nothing
-//! (`docs/probes/tr-money.md`).
+//! (`docs/probes/tr-money.md` at v0.6.0).
 //!
 //! Here the month's issue is `money.growth / 12` times the money as it stood
 //! when the month began, which is the whole of it, since money only moves
 //! between purses inside a month. `money.growth` is 0.0175, which issued
 //! monthly is 1.764 per cent a year: the rate today's islands really had, so
 //! that the island the other mechanisms were tuned on keeps the money it had,
-//! now on every island alike and in every month (`docs/designs/rules-pass.md`,
+//! now on every island alike and in every month (`docs/designs/rules-pass.md` at v0.6.0,
 //! 4.3).
 
 use serde::{Deserialize, Serialize};

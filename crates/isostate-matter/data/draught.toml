@@ -1,4 +1,4 @@
-# Draught (docs/designs/matter-draught.md), read by src/draught.rs and by the horse gin in src/rules.rs: the work
+# Draught (docs/designs/matter-draught.md at v0.6.0), read by src/draught.rs and by the horse gin in src/rules.rs: the work
 # that men and horses give over a working day, what a horse eats and costs to keep, and the year of the steam
 # traction engine. Work has a place: `work` is power at a shaft, for what stands (a mill, a pump, a winding
 # drum); `draught` is work given by something that walks or rides along, for what moves or works the field (the

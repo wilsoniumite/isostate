@@ -85,7 +85,7 @@ impl RailwayParams {
 /// their towns can raise and the price of rails (one run of 56 reached 40).
 /// A setting until stage 5 of the pass over the rules: it never binds above
 /// 30, and at 80 every fact of eight islands is what it was at 40
-/// (docs/probes/sens-ways.md).
+/// (docs/probes/sens-ways.md at v0.6.0).
 pub const MAX_PROJECTS: usize = 40;
 
 fn rail_layer(st: &State) -> &[u8] {

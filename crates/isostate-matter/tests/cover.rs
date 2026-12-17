@@ -1,4 +1,4 @@
-//! A tunnel's cover (docs/designs/matter-cover.md), played with every switch off on Earth: every tunnel product
+//! A tunnel's cover (docs/designs/matter-cover.md at v0.6.0), played with every switch off on Earth: every tunnel product
 //! main writes keeps its price within one build when the cover-graded rows and their rings are not allowed (so
 //! no price is pinned to digits saved from main, which other pieces move); the cover-graded rows and rings keep
 //! their atoms; at each step, in each rock, bore and length, the cheapest price never falls as the cover grows;

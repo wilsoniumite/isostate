@@ -1,4 +1,4 @@
-"""Coal's preparation measured (docs/designs/matter-coal-prep.md): reads the coal-<tag>.csv files that
+"""Coal's preparation measured (docs/designs/matter-coal-prep.md at v0.6.0): reads the coal-<tag>.csv files that
 examples/coal_price.rs writes for main's build (BEFORE: tags none and all) and for this piece's (AFTER: tags none,
 coalprep, all and all+coalprep), and prints by decade the furnace's coal in hours a GJ, the pit row's hours a tonne,
 coal's, oil's and gas's shares of energy as history counts it, energy a head, and the share of the coal washed and the

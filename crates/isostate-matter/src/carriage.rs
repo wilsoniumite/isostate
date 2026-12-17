@@ -2,7 +2,7 @@
 //! tonne a kilometre by rail, road, sea and air, from what each carriage weighs,
 //! what rolls or floats or flies it, and gravity.
 //!
-//! What moves with gravity and what does not (docs/designs/matter-principles.md):
+//! What moves with gravity and what does not (docs/designs/matter-principles.md at v0.6.0):
 //! the work of rolling a tonne (rolling resistance x m g) and of lifting it (m g h)
 //! go as g; a ship's resistance at the speed its length allows (a Froude number of
 //! 0.3, v = 0.3 sqrt(g L)) goes as g too; a wing must lift m g with half rho_air v^2,

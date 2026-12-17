@@ -1,4 +1,4 @@
-//! The sandbox's Hand tab (`docs/designs/sandbox.md`, 4.6): everything done by
+//! The sandbox's Hand tab (`docs/designs/sandbox.md` at v0.6.0, 4.6): everything done by
 //! hand, newest first, each with its month and its line, read from the
 //! island's news of kind "hand". A row about a place is a button that takes
 //! the view there and opens the note about it, as a works in the holdings list

@@ -25,7 +25,7 @@
 # of props that names it is dropped. This file holds stage 0, stage 1, and stage 6, the first content after 1900
 # (electricity and electrical goods: docs/rules/tree.md). The content after 1900 is
 # numbered on from the tree's own five stages so that the ceiling still works; stages 2 to 5 are designed in
-# docs/designs/production-tree.md and written out in docs/designs/production-tree-draft.toml; each waits for an
+# docs/designs/production-tree.md at v0.6.0 and written out in docs/designs/production-tree-draft.toml; each waits for an
 # engine change (sites, foreign trade, improvements as data, fleets) and joins this file when that change is
 # built. Until then stage 6 lays stage 1 and its own entries, and nothing else.
 #
@@ -141,7 +141,7 @@ goods = [
 # it. Its weight is small: people come to a hospital, the hospital is not carried to them.
 
 # ====================================================================================================
-# Goods groups (docs/designs/goods-ui.md): every good in one goods group, by what it is (its material or
+# Goods groups (docs/designs/goods-ui.md at v0.6.0): every good in one goods group, by what it is (its material or
 # its kind, never who makes or buys it), and every group in one of the sections. No rule of the game reads
 # them: the Markets panel lists the goods by them, and the core's reader of the books (goods_groups.rs)
 # sums its figures by them. They are read with stage 0 and kept by every stage laid over it, as the news's
@@ -2031,7 +2031,7 @@ headline = "A steel frame goes up at {town}"
 story = "{who} raises a frame of rolled-steel columns and girders at {town} and hangs the walls on it, floor by floor, with concrete poured between. It is up in a season, ten storeys if the ground is dear, and there is not a joist of timber in it."
 
 # Overrides the base entries: only history's year (`target`) is added, for the atlas's plate of ideas
-# (docs/atlas.md), which drew these two of stage 0's inventions with "no year in the data". Nothing in a
+# (docs/atlas.md at v0.6.0), which drew these two of stage 0's inventions with "no year in the data". Nothing in a
 # run reads it, and the fitter leaves an entry with no `discover` of its own alone, so no run moves.
 # Railways, 1825: the Stockton and Darlington, the first public line worked by locomotives (Trevithick's
 # engine ran on a wagonway in 1804, and the Liverpool and Manchester opened in 1830). The islands find it
@@ -2089,7 +2089,7 @@ headline = "Woods planted in rotation at {town}"
 story = "{who} fences the cut-over hills about {town} and plants them in rows of larch and oak, thinned every few years and felled a block at a time. Where the old woods were cut and left to the scrub, these are cut and grown again."
 
 # ====================================================================================================
-# Stage 6, machines that tend (docs/rules/tending.md): four ideas of the works after 1900, each the idea a
+# Stage 6, machines that tend (docs/rules/tending.md at v0.6.0): four ideas of the works after 1900, each the idea a
 # machine for tending tasks waits on (`idea` in data/tasks.toml). Not works: an idea known as an invention
 # is, found by the tree's hazard on what the island has made since 1750 and spread between towns as every
 # idea is. Each draws its numbers afresh from the seed, its name and the year (`rng::idea_stream`), not
@@ -2514,7 +2514,7 @@ stage = 6
 headline = "Powered supports at the face at {town}"
 story = "{who} sets hydraulic chocks along the face at {town} that walk forward behind the loader. The roof is held, and the face never stops for the timberers."
 
-# The pit's own machines (docs/designs/pit-machines.md, "The new uses"): each the first idea of a use of
+# The pit's own machines (docs/designs/pit-machines.md at v0.6.0, "The new uses"): each the first idea of a use of
 # data/tasks.toml that is laid only under `tasks.rungs`, and the first rung of its ladder.
 [[tech]]
 name = "pit_haulage"

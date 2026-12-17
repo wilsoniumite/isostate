@@ -1,7 +1,7 @@
 //! Pace (docs/rules/pace.md): works that ask each month for a twelfth of the
 //! plant still to come, not a quarter, so that it comes in over a year on the
 //! mean. On under the game's rules: the cure of the timber-and-brick cycle
-//! (docs/probes/tr-timber.md).
+//! (docs/probes/tr-timber.md at v0.6.0).
 #![allow(non_snake_case)]
 
 use isostate_core::pace::{self, PaceParams, QUARTER_SHARE};

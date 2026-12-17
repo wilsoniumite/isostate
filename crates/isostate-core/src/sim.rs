@@ -797,7 +797,7 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
             st.money_now
         ));
     }
-    // the hand (docs/designs/sandbox.md): money made or unmade by an edit is
+    // the hand (docs/designs/sandbox.md at v0.6.0): money made or unmade by an edit is
     // booked in its own account, which is 0.0 in a run with no edits
     let drift = st.money_now - (st.money_start + st.issued + st.by_hand.money);
     if drift.abs() >= 1e-6 * st.money_now.max(1.0) {

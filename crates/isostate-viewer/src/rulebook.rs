@@ -1,4 +1,4 @@
-//! The sandbox's Rules tab (`docs/designs/sandbox.md`, 4.6 and 6.6): the
+//! The sandbox's Rules tab (`docs/designs/sandbox.md` at v0.6.0, 4.6 and 6.6): the
 //! island's rules, to read and to change by hand.
 //!
 //! The game's thread answers between months with just the player rules,

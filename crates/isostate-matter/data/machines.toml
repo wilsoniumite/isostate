@@ -118,7 +118,7 @@
 #                   https://en.wikipedia.org/wiki/Hopper_(microarchitecture)
 # Sources added on 15 December 2026 for the pit's machines (the game's uses `pit_haulage` and `pit_minding`,
 # laid only under its `tasks.rungs` and offered here only under `p.era.rungs`), each read that day for
-# docs/designs/pit-machines.md, whose table "For the build" gives every number of theirs below that is not
+# docs/designs/pit-machines.md at v0.6.0, whose table "For the build" gives every number of theirs below that is not
 # marked estimated:
 #   wp-hunslet-locos  Wikipedia, "List of Hunslet narrow-gauge locomotive designs" (last edited 14 October
 #                   2025): "Brand", a six-wheeled flameproof diesel locomotive of 15 tons for the National Coal
@@ -139,7 +139,7 @@
 # (machine)", read for what is used above and giving nothing more.
 #
 # Machines the brief named and the sources left out: haulage below ground by engine and rope (no opened
-# source gave the year it was at work on 11 December; on 15 December docs/designs/pit-machines.md gives Curr's
+# source gave the year it was at work on 11 December; on 15 December docs/designs/pit-machines.md at v0.6.0 gives Curr's
 # fixed engine of 1805 from Galloway (1882), but carries it in matter as work bought from the engine rows, so
 # it is not written here as a machine of the pit's haulage, which would count it twice); the mechanical stoker (the opened source puts it on locomotives
 # after 1900, where no use of the game works); the steam crane is the hoist's own machine, so it is not

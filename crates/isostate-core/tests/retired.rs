@@ -1,5 +1,5 @@
 //! The retired settings (`params::RETIRED`). Stage 5 of the pass over the rules
-//! (`docs/designs/rules-pass.md`, section 4.5) retired eighteen: sixteen numbers
+//! (`docs/designs/rules-pass.md` at v0.6.0, section 4.5) retired eighteen: sixteen numbers
 //! the sweeps found to move nothing are constants of their modules now, with the
 //! values they had, and two pairs that were one number under two names are
 //! folded. Two more went with the rule they served on 4 December 2026:

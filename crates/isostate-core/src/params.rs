@@ -453,7 +453,7 @@ pub struct Params {
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
-/// or are read only at its start (section 2.7 of docs/designs/sandbox.md).
+/// or are read only at its start (section 2.7 of docs/designs/sandbox.md at v0.6.0).
 impl Rule for Params {
     const AT_START: AtStart = AtStart::These(&[
         "seed",
@@ -953,7 +953,7 @@ fn merge_json(base: &mut serde_json::Value, over: &serde_json::Value) {
 
 /// Settings that are no longer settings, by the dotted name `--set` gives them,
 /// and what each became. Stage 5 of the pass over the rules
-/// (`docs/designs/rules-pass.md`, section 4.5) made sixteen numbers that the
+/// (`docs/designs/rules-pass.md` at v0.6.0, section 4.5) made sixteen numbers that the
 /// sweeps found to move nothing into constants of their modules, with the
 /// values they had, and folded two pairs of settings that were one number
 /// under two names. Two more went with the rule they served

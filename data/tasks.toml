@@ -139,7 +139,7 @@ tasks = [0.45, 0.40, 0.0, 0.15, 0.0]
 names = ["pasture"]
 tasks = [0.30, 0.50, 0.0, 0.20, 0.0]
 
-# The colliery's own line (docs/designs/pit-machines.md, "Into the core's classes" and "For the build"),
+# The colliery's own line (docs/designs/pit-machines.md at v0.6.0, "Into the core's classes" and "For the build"),
 # read only under `tasks.rungs` (`rungs = true`), and then in place of the shared line below for the
 # collieries, wherever it stands in the file; with the switch off it is not read, and the collieries keep the
 # shared line. Read from Britain's wage-earners at the mines by group in December 1949 (HC Deb 5 March 1951,
@@ -162,7 +162,7 @@ names = ["carting"]
 tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 
 # ----------------------------------------------------------------------------------------------------
-# Whole tasks (docs/rules/tasks.md, "Whole tasks"; docs/designs/pit-machines.md, "Letting a
+# Whole tasks (docs/rules/tasks.md, "Whole tasks"; docs/designs/pit-machines.md at v0.6.0, "Letting a
 # whole task go to machines", form A). Where a machine takes the hauling,
 # some of the tending, clerking and judging that served the hauling goes with it: the putters' minding, the
 # deputies' watch over a face of hand-getters. Each `[[whole]]` line names places (land sectors, "carting", or
@@ -172,7 +172,7 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 # that nothing is free. Hauling's own theta is always 0 (its tasks go one for one), and so is presence's (no
 # machine may take it). A place with no line has every theta 0: not read.
 #
-# The collieries (docs/designs/pit-machines.md, "theta for each of the pit's tasks"): of each class's hands a
+# The collieries (docs/designs/pit-machines.md at v0.6.0, "theta for each of the pit's tasks"): of each class's hands a
 # unit of coal, the share that went from 1950 to 1973 over haul's own (0.453), put together from Britain's
 # groups of December 1949 (HC Deb 5 March 1951, c14W) and the face's and the underground's output a man-shift
 # of 1951 and 1973 (HC Deb 30 July 1952; HC Deb 25 October 1973; HC Deb 26 February 1975), without the overall
@@ -198,7 +198,7 @@ theta = [0.0, 0.81, 0.0, 0.51, 0.0]
 #                   A use laid with the switch off that lacks either is refused
 #   found_after     nothing is found before this year
 #   target          (may be left out) the year our own history had it, as the tree's `target`: a label for
-#                   the atlas (docs/atlas.md), read by nothing in a run; left out where history has none
+#                   the atlas (docs/atlas.md at v0.6.0), read by nothing in a run; left out where history has none
 #   plural          (may be left out; false) true: its name names many things and takes a plural verb in
 #                   the news ("Office machines were pinned"); words only, read by nothing in a run
 #   discover        the island finds it at the first year's turn (from `found_after`) when it has made
@@ -400,7 +400,7 @@ target = 1920
 discover = { electricals = 600000.0 }
 scale = 1.0
 # Its generations, read only under `tasks.rungs`: each rung's idea, its ceiling and where the ceiling was
-# read. Read again on 15 December 2026 (docs/designs/pit-machines.md, "The face's ladder read again") on the
+# read. Read again on 15 December 2026 (docs/designs/pit-machines.md at v0.6.0, "The face's ladder read again") on the
 # face's own output a man-shift, on a base of 1938 (the first year an open answer gives for the face), where
 # docs/designs/ladders.md had read it on the whole pit's, a series that is now a ruler. Each ceiling is a lower
 # bound (the face's gain from about 1920 to 1938 is not seen). The overall output a man-shift, a ruler, comes
@@ -686,7 +686,7 @@ rungs = [
 ]
 
 # ----------------------------------------------------------------------------------------------------
-# The pit's own machines (docs/designs/pit-machines.md, "The new uses" and "For the build"), laid ONLY under
+# The pit's own machines (docs/designs/pit-machines.md at v0.6.0, "The new uses" and "For the build"), laid ONLY under
 # `tasks.rungs`: each waits on an idea of its own name that data/content.toml lays only under the switch
 # (`rungs = true`), so with the switch off neither use is laid, and nothing here is read. They carry no
 # `pace`, `cap`, `found_after` or `discover`: `tasks.rungs`, through their
@@ -745,9 +745,9 @@ minders = 0.052
 life = 20.0
 idea = "pit_haulage"
 scale = 1.8
-# Its generations (docs/designs/pit-machines.md), read only under `tasks.rungs`.
+# Its generations (docs/designs/pit-machines.md at v0.6.0), read only under `tasks.rungs`.
 rungs = [
-    { idea = "pit_haulage", ceiling = 1.0, source = "estimated, because no measure of haulage's cost below ground by generation was found: docs/designs/pit-machines.md, the pit's haulage" },
+    { idea = "pit_haulage", ceiling = 1.0, source = "estimated, because no measure of haulage's cost below ground by generation was found: docs/designs/pit-machines.md at v0.6.0, the pit's haulage" },
 ]
 
 # The pit's minding: automatic winding, and the remote control and watching of the conveyors, pumps and
@@ -782,7 +782,7 @@ life = 20.0
 idea = "pit_minding"
 needs = ["pit_haulage"]
 scale = 1.8
-# Its generations (docs/designs/pit-machines.md), read only under `tasks.rungs`.
+# Its generations (docs/designs/pit-machines.md at v0.6.0), read only under `tasks.rungs`.
 rungs = [
-    { idea = "pit_minding", ceiling = 1.0, source = "estimated, because no measure was found: docs/designs/pit-machines.md, the pit's minding" },
+    { idea = "pit_minding", ceiling = 1.0, source = "estimated, because no measure was found: docs/designs/pit-machines.md at v0.6.0, the pit's minding" },
 ]

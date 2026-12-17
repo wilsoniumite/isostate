@@ -1,4 +1,4 @@
-//! The bridge as a test (docs/designs/units.md; docs/designs/matter-core.md, M2):
+//! The bridge as a test (docs/designs/units.md; docs/designs/matter-core.md at v0.6.0, M2):
 //! matter's full-chain hours a unit beside the game's content, at the content's
 //! units (`unit_t`), for 1750 and 1900. A report, not a gate: it prints the table
 //! (run with `-- --nocapture` to read it) and fails only if a good of the content

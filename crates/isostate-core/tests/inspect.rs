@@ -1,4 +1,4 @@
-//! What the simulation knows of a thing (`inspect::tell`, docs/designs/sandbox.md
+//! What the simulation knows of a thing (`inspect::tell`, docs/designs/sandbox.md at v0.6.0
 //! section 6.2): on island 7, played as the viewer plays a game (the game's rules,
 //! six families), at the turn into 1760 and five months into 1790, every town
 //! that stands, forty works and two hundred squares are told without a figure

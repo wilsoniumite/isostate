@@ -90,7 +90,7 @@ pub fn setup(wf: &WorldFile, land: Option<&crate::sites_land::Land>) -> Setup {
     setup_with(wf, land, &crate::principles::Settings::default())
 }
 
-/// As `setup`, with the templates' settings given (the era's switches among them: docs/designs/matter-era.md).
+/// As `setup`, with the templates' settings given (the era's switches among them: docs/designs/matter-era.md at v0.6.0).
 pub fn setup_with(wf: &WorldFile, land: Option<&crate::sites_land::Land>, s: &crate::principles::Settings) -> Setup {
     let w = world(wf, &World::default());
     let mut d = Data::load(w);

@@ -179,7 +179,7 @@ pub struct Use {
     /// Nothing is found before this year.
     pub found_after: i64,
     /// The year our own history had it (`target`, may be left out): a label
-    /// for the atlas's third plate (docs/atlas.md), read by nothing in a run.
+    /// for the atlas's third plate (docs/atlas.md at v0.6.0), read by nothing in a run.
     pub target: Option<i64>,
     /// Its name names many things and takes a plural verb in the news ("Office
     /// machines were pinned"): words only, read by nothing in a run.
@@ -309,7 +309,7 @@ struct RawSector {
     tasks: [f64; K],
     /// Read only under `tasks.rungs` (`Content::rungs`), and then in place of
     /// any other line for the sectors it names, wherever it stands in the file
-    /// (the colliery's own line, docs/designs/pit-machines.md). Off, it is not
+    /// (the colliery's own line, docs/designs/pit-machines.md at v0.6.0). Off, it is not
     /// read at all.
     #[serde(default)]
     rungs: bool,
@@ -1053,7 +1053,7 @@ pub fn adjust(st: &State, C: &Content, P: &Params, t: usize, m: usize, auto: &[f
 /// was, being the dearest: under `tasks.rungs` the pit's haulage, at some
 /// twenty times the cutter's cost a unit and holding nothing, was given every
 /// colliery's haul above a falling top, and the collieries ordered its plant;
-/// docs/designs/pit-machines.md, "The slump about 1970").
+/// docs/designs/pit-machines.md at v0.6.0, "The slump about 1970").
 fn above_top(tb: &TaskTable, ps: &[(usize, f64, f64)], x: f64) -> Option<usize> {
     let &(last, _, top) = ps.last()?;
     if x <= top {
@@ -1979,7 +1979,7 @@ fn land_parts(st: &State, t: usize, s: usize, k: usize) -> &[(usize, f64, f64)] 
 /// 15 December 2026 it did: under `tasks.rungs` the pit's two uses gave the
 /// collieries' plant their 20 years from 1750, where the cutter's is 15; and
 /// the farms' plant wore at the combine's 12 years before the combine was
-/// found, where the tractor's is 10; docs/designs/pit-machines.md, "The slump
+/// found, where the tractor's is 10; docs/designs/pit-machines.md at v0.6.0, "The slump
 /// about 1970").
 fn land_life(st: &State, C: &Content, P: &Params, s: usize) -> f64 {
     let sh = C.tasks.sector.get(s).copied().unwrap_or([0.0; K]);
@@ -2645,7 +2645,7 @@ mod tests {
         assert_eq!(above_top(&tb, &[], 0.3), None);
         // the dearest holds nothing in the town (a part of no width), though it
         // reaches: what is held above the top goes to the dearest that holds a
-        // part (the pit's haulage above the cutter, docs/designs/pit-machines.md)
+        // part (the pit's haulage above the cutter, docs/designs/pit-machines.md at v0.6.0)
         tb.uses.push(Use { name: "third".into(), reach: 0.33, ..Use::default() });
         let ps = [(1, 0.0, 0.3), (2, 0.3, 0.3)];
         assert_eq!(above_top(&tb, &ps, 0.32), Some(1), "the third holds nothing, so the whole holds above the top");

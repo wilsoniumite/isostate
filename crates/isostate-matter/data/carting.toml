@@ -1,4 +1,4 @@
-# Carting (docs/designs/matter-carting.md), read by src/carting.rs and src/carriage.rs: the lead from a pit,
+# Carting (docs/designs/matter-carting.md at v0.6.0), read by src/carting.rs and src/carriage.rs: the lead from a pit,
 # a quarry or a well to the works or to water, by deposit; how often each mode of carriage came back loaded;
 # the share of a vehicle's hours that is travel; and a pipeline's numbers. Asleep behind p.era.carting (the
 # leads and the pipelines) and p.era.back (the journey back).

@@ -1,4 +1,4 @@
-//! The brush on the ground (edits.rs, GROUND-BRUSH; docs/designs/sandbox.md,
+//! The brush on the ground (edits.rs, GROUND-BRUSH; docs/designs/sandbox.md at v0.6.0,
 //! "Built: the brush on the ground"): coal laid down beside a town that has
 //! none is found and worked by a pit the mines' rule opens, and coal is
 //! cheaper there than on the untouched island; the coal taken from under the
