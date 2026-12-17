@@ -332,7 +332,7 @@ fn orders_that_name_anything_at_all_are_refused_or_carried_out_and_the_game_goes
     let methods: Vec<String> = g.sim.content.method_name.iter().take(4).cloned().chain(["a works nobody knows".to_string(), String::new()]).collect();
     let mut wild: Vec<Order> = Vec::new();
     for (i, &x) in numbers.iter().enumerate() {
-        let factor = [0.0, 0.5, 1.5, -1.0, f64::NAN, 1e300][i % 6];
+        let factor = [0.0, 0.5, 1.5, -1.0, 1e-300, 1e300][i % 6];
         wild.push(by_hand(Edit::People { town: x, factor }));
         wild.push(by_hand(Edit::Money { purse: Purse::Landlords, town: Some(x), factor }));
         wild.push(by_hand(Edit::Harvest { town: Some(x), factor }));

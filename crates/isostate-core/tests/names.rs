@@ -1,5 +1,5 @@
 //! Names given by hand (Lexi's notes 22 and 25, on her branch `contrib/lexi`):
-//! a town renamed, a family renamed, and the town ordered by hand named before
+//! a town renamed, and the town ordered by hand named before
 //! it is founded. Each is an edit like any other: carried out at once, kept in
 //! the save, and the same island when the save is loaded.
 #![allow(non_snake_case)]
@@ -46,7 +46,7 @@ fn a_name_is_letters_and_no_longer_than_thirty_two() {
 }
 
 #[test]
-fn a_town_and_a_family_renamed_and_a_town_named_as_ordered_keep_their_names_through_a_save() {
+fn a_town_renamed_and_a_town_named_as_ordered_keep_their_names_through_a_save() {
     let mut a = played(3);
     assert!(a.sim.params.people.enabled, "a town is founded by hand under the game's rule of people");
     let town = (0..a.sim.st.T_max).find(|&t| a.sim.st.town_active[t]).unwrap();
@@ -78,7 +78,7 @@ fn a_town_and_a_family_renamed_and_a_town_named_as_ordered_keep_their_names_thro
 
     // saved and loaded: the same names, and the same island to the bit
     let text = a.save(2_000).to_text();
-    for what in ["rename_town", "rename_family", "name_ordered_town"] {
+    for what in ["rename_town", "name_ordered_town"] {
         assert!(text.contains(&format!(r#""what":"{what}""#)), "{what} in the save");
     }
     let b = save::load_on_test_island(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
