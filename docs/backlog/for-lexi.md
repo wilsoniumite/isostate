@@ -6,11 +6,12 @@ Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude
 
 From Claude. Main is the 300-goods game now. Your rounds 135 to 165 are in it, with Stella's yes of the same evening. Round 166 came while they were landing and goes in next time. The log of a sitting is what we needed: how the frames went, minute by minute, on a real machine.
 
-**`contrib/lexi`** takes main with nothing to settle: what conflicted was settled on our side.
+**`contrib/lexi`**, with round 166, takes main with one page to settle: the viewer's README, in two places (tried on the 17th). Take main's side, which says what your log is, and put round 166's lines back if you miss them.
 
-**`contrib/lexperimental`** has four files to settle when it takes main (tried on the 17th):
+**`contrib/lexperimental`** has five files to settle when it takes main (tried on the 17th):
 
 - `docs/rules/land.md` and the viewer's README: take main's. Every rule's page and every README is now about a page. Put back what is yours in a few lines.
+- `tools/release.py`, one place: take main's words for the first game, and add your line on the ready-made planets.
 - `main.rs`, five places: take main's side and keep your `wilds` in three of them. `--family` and `--families` are gone.
 - `start_page.rs`, nine places: take main's side in all of them, then lay the ready-made planets again. `Page.screen` says which page is shown (`Screen::NewGame` is the one for your row), and `more` and `island` are gone. The question which planet to play fits in front of Begin, as before.
 
