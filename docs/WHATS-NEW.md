@@ -18,6 +18,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **No great families.** A new game has no families who own a share of everything. They may come back after 1.0.
 
+**Birds in the air.** In the showcase, cranes, storks and geese take off in a V and glide down somewhere else. Wild asses, grouse, heather and the flowers of the steppe have come too. Lexi made them.
+
+**A log of each sitting.** The game writes down how its frames went, minute by minute, in the logs folder beside your saves. Send it along when something was slow. It leaves out your user name.
+
 **Saves.** Games from 0.6.0 are played in 0.6.0. This version keeps its games in a folder of their own.
 
 ## 0.6.0
