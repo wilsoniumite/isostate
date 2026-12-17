@@ -14,6 +14,8 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 **Lighter books.** The accounts kept a row for every works in every year, and nobody could read the old ones. Now they keep last year's. In the colony of 1900 that was half of what the books held.
 
+**Why the settled start empties.** Its people are rich too early, so they go to school and have two children each. One hand on the land feeds ten people in 1750, twice what it did in England. The report prints the living, what a wage buys in grain, food's share of the budget, years of school and children a woman, with England's figures beside some of them.
+
 **Tests in minutes.** A test of one mechanism plays a small content of 30 goods. Only the tests of the whole game play all 300.
 
 **A short gate, kept in git.** `tools/gate.py` merges, looks for private words, tests what changed, takes a picture and pushes. The old one took 84 minutes to land its last page.
