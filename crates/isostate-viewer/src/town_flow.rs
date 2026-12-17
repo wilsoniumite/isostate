@@ -781,7 +781,7 @@ fn card_chip(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl:
         let f = font.0.clone();
         commands.entity(e).with_children(|p| {
             p.spawn(Node { margin: UiRect::top(Val::Px(6.0)), column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
-                crate::family::chip_button(row, &f, "Making", false, INK, OpenMaking);
+                crate::ui::chip_button(row, &f, "Making", false, INK, OpenMaking);
                 row.spawn(text(&f, "what it makes, from what, for whom (key K)", 11.5, MUTED));
             });
         });
@@ -997,7 +997,7 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, info: Optio
                 col.spawn(text(f, "The clock is looking back: the chart is of the last year closed, and follows the present.", 11.5, MUTED));
             }
         });
-        crate::family::chip_button(row, f, "Close", false, INK, CloseMaking);
+        crate::ui::chip_button(row, f, "Close", false, INK, CloseMaking);
     });
 }
 
@@ -1679,7 +1679,7 @@ fn draw_menu(
             }
             for item in &menu.items {
                 card.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
-                    row.spawn(Node::default()).with_children(|r| crate::family::chip_button(r, &f, &item.label, false, HAND_INK, HandChip(item.clone())));
+                    row.spawn(Node::default()).with_children(|r| crate::ui::chip_button(r, &f, &item.label, false, HAND_INK, HandChip(item.clone())));
                     crate::ui::money_line(row, &f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED });
                 });
             }
@@ -1688,7 +1688,7 @@ fn draw_menu(
                 card.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
                     row.spawn(text(&f, words, 11.5, INK));
                     if let Some(item) = chip {
-                        crate::family::chip_button(row, &f, &item.label, false, HAND_INK, HandChip(item.clone()));
+                        crate::ui::chip_button(row, &f, &item.label, false, HAND_INK, HandChip(item.clone()));
                     }
                 });
             }

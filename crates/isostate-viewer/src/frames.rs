@@ -46,7 +46,7 @@
 //! a mesh of the year's scenery was handed to the renderer, `K` the clock's
 //! year changed, `S` the season stepped, `L` a group of trees came into leaf or
 //! shed, `P` a panel was opened or closed, `R` a panel's content changed, `O`
-//! the map view changed, `D` a decision opened). W and C are `Shown::swaps`,
+//! the map view changed). W and C are `Shown::swaps`,
 //! which `rebuild_year` counts; H is `HandOver::sent`.
 //!
 //! `gpu_ms` is the graphics card's own time on a frame, from its clock, where it has one that the
@@ -110,8 +110,8 @@
 //!                         showcase, as its card's slider does)
 //!     quit                write the files and stop (the end of the plan does the same)
 //!
-//! While a plan runs, a decision that opens is given its default and the clock
-//! started again, as a scripted `run:` does.
+//! While a plan runs, a clock that a card stopped is started again, as a
+//! scripted `run:` does.
 
 // see the note at the top of ui.rs
 #![allow(deprecated)]
@@ -141,12 +141,10 @@ pub enum Sys {
     Pump,
     /// rebuild_year: a finished build put on screen, the next one begun
     Scenery,
-    /// game::owner_marks: flags, pennants and fences
+    /// game::pegs: the surveyors' pegs of works built by hand
     Marks,
     /// ui::panel_rebuild: the side panel and its charts
     Panel,
-    /// game::order_panel and game::decision_card
-    Orders,
     /// overlay::paint and overlay::legend_card: the map views
     MapView,
     /// seasons: the ground's and the trees' materials, the sun
@@ -159,7 +157,7 @@ pub enum Sys {
     HandOver,
 }
 
-const SYS: [&str; 10] = ["pump", "scenery", "flags", "panel", "orders", "mapview", "seasons", "traffic", "hud", "handover"];
+const SYS: [&str; 9] = ["pump", "scenery", "pegs", "panel", "mapview", "seasons", "traffic", "hud", "handover"];
 
 static ON: AtomicBool = AtomicBool::new(false);
 static SPANS: [AtomicU64; SYS.len()] = [const { AtomicU64::new(0) }; SYS.len()];
@@ -301,7 +299,6 @@ struct Seen {
     tab: Option<crate::ui::Tab>,
     dirty: u64,
     map: (Option<crate::overlay::Overlay>, usize),
-    decision: Option<u64>,
     cam: (Vec3, f32, f32, f32),
     entities: u32,
     /// whole years and camera's builds begun to go on screen (`Shown::swaps`)
@@ -850,7 +847,6 @@ fn end(world: &mut World) {
             tab: ui.tab,
             dirty: ui.dirty,
             map: (ov.kind, ov.kind.map_or(ov.good, |k| ov.which(k))),
-            decision: world.resource::<crate::game::Game>().open,
             cam: (orbit.target, orbit.yaw, orbit.tilt(), orbit.dist),
             entities: world.entities().count_spawned(),
             swaps: world.resource::<Shown>().swaps,
@@ -876,7 +872,6 @@ fn end(world: &mut World) {
             ('P', n.tab != was.tab),
             ('R', n.dirty != was.dirty),
             ('O', n.map != was.map),
-            ('D', n.decision.is_some() && n.decision != was.decision),
         ] {
             if on {
                 f.marks.push(mark);
@@ -1543,28 +1538,10 @@ fn drive(world: &mut World) {
     world.insert_resource(plan);
 }
 
-/// Give an open decision its default and start the clock again once its card
-/// has gone, as script.rs does for `run:`. True if something was pressed.
+/// Start the clock again once a card that stopped it has gone, as script.rs
+/// does for `run:`. True if something was pressed.
 fn keep_playing(world: &mut World, plan: &mut Plan) -> bool {
-    let game = world.resource::<crate::game::Game>();
-    let (open, busy) = (game.open, game.busy);
-    if let Some(id) = open {
-        if busy {
-            return false;
-        }
-        let default = world.get_resource::<crate::family::FamilyView>().and_then(|f| f.player()).and_then(|p| p.rep.pending.iter().find(|d| d.id == id)).map_or(0, |d| d.default);
-        let mut q = world.query::<(Entity, &crate::game::DecideButton)>();
-        let hit = q.iter(world).find(|(_, d)| d.id == id && d.option == default).map(|(e, _)| e);
-        if let Some(e) = hit {
-            if let Some(mut i) = world.get_mut::<Interaction>(e) {
-                *i = Interaction::Pressed;
-                plan.clicked = Some(e);
-                plan.resume = true;
-                return true;
-            }
-        }
-        return false;
-    }
+    let busy = world.resource::<crate::game::Game>().busy;
     if plan.resume && !busy {
         plan.resume = false;
         // only a clock the plan has started is started again
@@ -1628,7 +1605,6 @@ fn step(world: &mut World, plan: &mut Plan) {
                 let live = world.get_resource::<crate::live::Live>();
                 let quiet = !live.is_some_and(|l| l.stepping())
                     && !world.resource::<crate::game::Game>().busy
-                    && world.resource::<crate::game::Game>().marks_built()
                     && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>())
                     && world.resource::<Builds>().task.is_none()
                     && world.resource::<HandOver>().is_empty();
@@ -1648,7 +1624,7 @@ fn step(world: &mut World, plan: &mut Plan) {
             }
             Step::Play(on) => {
                 world.resource_mut::<Timeline>().playing = on;
-                // a decision that stops the clock is answered, and the clock started again
+                // a clock that a card stops is started again
                 plan.playing = on;
                 plan.resume = on;
             }

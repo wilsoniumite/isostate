@@ -103,7 +103,7 @@ impl MapPicture {
 
 /// The rules a new game with these choices begins on, as `Game::begin_with` lays them.
 pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
-    let mut p = isostate_core::save::params(Rules::Game, ask.seed, crate::start_page::FAMILIES);
+    let mut p = isostate_core::save::params(Rules::Game, ask.seed, 0);
     if ask.landfall {
         isostate_core::landfall::landfall(&mut p);
     }

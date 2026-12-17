@@ -484,9 +484,6 @@ impl Where<'_, '_> {
         });
         let panel = self.ui.tab.map(|t| {
             let name = match t {
-                Tab::Family if self.sandbox.is_some() => "Families",
-                Tab::Family => "Family",
-                Tab::Holdings => "Holdings",
                 Tab::Markets => "Markets",
                 Tab::News => "News",
                 Tab::Hand => "Hand",

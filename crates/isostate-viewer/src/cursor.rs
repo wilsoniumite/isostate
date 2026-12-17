@@ -246,13 +246,12 @@ fn draw(
     tl: Res<Timeline>,
     pits: Res<Pits>,
     look: Res<TheLook>,
-    fam: Option<Res<crate::family::FamilyView>>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
     let sel = picked.what;
-    let accent = fam.as_ref().and_then(|f| f.player()).map(|p| p.colour).unwrap_or(look.marks.outline_plain.color());
+    let accent = look.marks.outline_plain.color();
     // GROUND-BRUSH: the brush in hand, as wide as it paints (`edits::stroke` reaches `size`
     // cells from each it passes over: three, five or seven cells across)
     let brush = sandbox.as_ref().and_then(|s| s.brush()).map(|(_, size, _)| crate::ground::SIZES[size.min(crate::ground::SIZES.len() - 1)]);

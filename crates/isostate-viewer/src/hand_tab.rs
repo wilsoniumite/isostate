@@ -25,7 +25,7 @@ use bevy::ui::FocusPolicy;
 use isostate_core::inspect::{Thing, Told};
 use isostate_core::save::Order;
 
-use crate::family::chip_button;
+use crate::ui::chip_button;
 use crate::game::Game;
 use crate::live::{Cmd, Live};
 use crate::replay::{Event, Replay};
@@ -54,7 +54,7 @@ pub struct HandParams<'w> {
 pub struct TakingBack(Option<(String, u64)>);
 
 /// The Take back chip of a waiting edit: its place among everything that
-/// waits, the family's orders included (`Cmd::Cancel` takes that place).
+/// waits (`Cmd::Cancel` takes that place).
 #[derive(Component)]
 pub struct TakeBack {
     index: usize,
@@ -124,7 +124,7 @@ pub fn plugin(app: &mut App) {
 /// "By hand" before it ("a works (brickworks) at 31, 40, in Melbourne's
 /// district", "Fairfax Mill closed"). Its row has them with a capital.
 pub fn waiting_words(order: &Order, r: &Replay) -> String {
-    crate::live::order_words(order, r, None).trim_start_matches("By hand: ").to_string()
+    crate::live::order_words(order, r).trim_start_matches("By hand: ").to_string()
 }
 
 /// A line begun with a capital.
@@ -272,9 +272,9 @@ const NO_HAND: &str = "Sandbox only";
 pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usize, hand: &HandParams) {
     let mut shown = 0;
     // at its head, the edits that wait for the year's turn, each with its Take back chip
-    // (`i` is its place among everything that waits, the family's orders included)
+    // (`i` is its place among everything that waits)
     let waiting: Vec<(usize, &Order)> = match (&hand.live, &hand.sandbox) {
-        (Some(live), Some(_)) => live.standing.waiting.iter().enumerate().filter(|(_, o)| matches!(o, Order::ByHand { .. })).collect(),
+        (Some(live), Some(_)) => live.standing.waiting.iter().enumerate().collect(),
         _ => Vec::new(),
     };
     if !waiting.is_empty() {
