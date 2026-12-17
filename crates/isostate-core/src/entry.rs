@@ -337,7 +337,7 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
         || !town.near_ok
         || !(K > 0.0)
         || !(P.agglo_same >= 0.0)
-        || (P.works.enabled && !(P.works.walk >= 0.0))
+        || !(P.works.walk >= 0.0)
         || !(st.method_A[m] > 0.0)
         || scale.is_some_and(|s| !(s > 0.0))
         || !(wbar[i] >= 0.0)

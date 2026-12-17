@@ -143,7 +143,7 @@ pub enum Kind {
     /// a rule's own switch (`params::Rule::SWITCH`), throwable in a running
     /// island unless it is fixed when the island is made
     Switch { throwable: bool },
-    /// another switch: a rule's lesser one (`works.keep_order`)
+    /// another switch: a rule's lesser one (`tasks.lorry`)
     Flag,
     /// a number
     Number,

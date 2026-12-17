@@ -860,9 +860,7 @@ pub fn works_targets(st: &State, C: &Content, P: &Params) -> Vec<usize> {
         let total = (sum * scale).round() as usize;
         let held: Vec<usize> = fs.iter().map(|&f| st.sq.works.get(f).map_or(0, |h| h.squares.len())).collect();
         let mut n = share_out(&x, &held, total);
-        if P.works.enabled && P.works.by_method {
-            keep_squares(&x, &held, &mut n, P.squares.keep);
-        }
+        keep_squares(&x, &held, &mut n, P.squares.keep);
         for (j, n) in n.into_iter().enumerate() {
             want[fs[j]] = n;
         }
@@ -950,7 +948,7 @@ pub fn floor_targets(want: &[f64; 5], held: &[usize; 5], P: &Params) -> [usize; 
     let mut n = [0usize; 5];
     for u in 1..5 {
         n[u] = want[u].max(0.0).round() as usize;
-        if P.works.by_method && held[u] > n[u] && want[u] >= P.squares.keep * held[u] as f64 {
+        if held[u] > n[u] && want[u] >= P.squares.keep * held[u] as f64 {
             n[u] = held[u];
         }
     }
@@ -1763,7 +1761,7 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
         let n = h.squares.len() as f64;
         // (a cell over-full is scaled down), or keeps more while its ground in the
         // books is at `squares.keep` of what it holds (works.by_method)
-        let kept = P.works.enabled && P.works.by_method && n > x && x >= P.squares.keep * n - 1e-9;
+        let kept = n > x && x >= P.squares.keep * n - 1e-9;
         if (n - x).abs() >= 1.0 + 1e-9 && !kept && ks[h.cell] <= 1.0 && b.short == 0 {
             return Err(format!("{year}: works {f} holds {n} squares for {x:.2} of ground"));
         }
@@ -1815,7 +1813,7 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
         // as far over it as works keep squares while their ground ebbs
         // (works.by_method, squares.keep)
         let share = ks[c].min(1.0);
-        let over = if P.works.enabled && P.works.by_method { (share * PER_CELL as f64 / P.squares.keep).min(PER_CELL as f64) } else { share * PER_CELL as f64 };
+        let over = (share * PER_CELL as f64 / P.squares.keep).min(PER_CELL as f64);
         let n = works_on[c] as f64;
         if (n < share * PER_CELL as f64 - 1.0 || n > over + 1.0) && b.short == 0 {
             return Err(format!("{year}: cell {c} has {} squares of works for {share:.4} of the cell", works_on[c]));
@@ -1840,7 +1838,7 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
             let want = floor_want.get(&c).copied().unwrap_or([0.0; 5]);
             for u in 1..5 {
                 let (h, w) = (held[u] as f64, want[u]);
-                let kept = P.works.by_method && h > w && w >= P.squares.keep * h - 1e-9;
+                let kept = h > w && w >= P.squares.keep * h - 1e-9;
                 if (h - w).abs() >= 1.0 + 1e-9 && !kept && b.short == 0 {
                     return Err(format!("{year}: town cell {c} lets {h} eighths of floor to {} for {w:.2}", FLOOR_USES[u]));
                 }
@@ -1872,21 +1870,8 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
         }
     }
     // every works holds its squares. What a works keeps while its ground ebbs
-    // (works.by_method) hangs on what it held before the year's allotting, so
-    // the targets reckoned again from what it holds after can differ where a
-    // cell is full; with that rule the check of each works against its ground,
-    // above, is the one that holds
-    if P.works.enabled && P.works.by_method {
-        return Ok(());
-    }
-    let want = works_targets(st, C, P);
-    for f in 0..st.F_count {
-        if st.f_alive[f] {
-            let n = b.works.get(f).map_or(0, |h| h.squares.len());
-            if n != want[f] && b.short == 0 {
-                return Err(format!("{year}: works {f} holds {n} squares and its ground comes to {}", want[f]));
-            }
-        }
-    }
+    // hangs on what it held before the year's allotting, so the targets
+    // reckoned again from what it holds after can differ where a cell is full;
+    // the check of each works against its ground, above, is the one that holds
     Ok(())
 }

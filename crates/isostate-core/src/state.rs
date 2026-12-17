@@ -445,7 +445,7 @@ pub struct State {
     /// What the chronicle remembers of towns and families between years.
     pub chron: crate::chronicle::ChronicleState,
 
-    // ---------------- works: the life cycle (both empty while `works.enabled` is off)
+    // ---------------- works: the life cycle
     /// (T, M): capacity each method in each town has ordered so far this year
     /// (growth, sister works, new works), against the year's room.
     pub works_added: Mat,

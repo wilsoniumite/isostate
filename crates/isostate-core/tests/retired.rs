@@ -136,7 +136,7 @@ fn the_constants_are_the_values_the_settings_had() {
 /// refused, as any name that is not a setting is.
 #[test]
 fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
-    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "machines.enabled", "machines.donor_stock"]);
+    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "machines.enabled", "machines.donor_stock", "works.enabled", "works.count_spread", "works.family_extends", "works.spread_first", "works.keep_order", "works.by_method", "works.in_blocks"]);
     let P = test_params();
     let mut old = serde_json::to_value(&P).unwrap();
     for key in params::FORGOTTEN {

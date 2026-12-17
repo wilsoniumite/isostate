@@ -278,9 +278,8 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 
 /// The artisans of 1750: enough smiths, weavers, colliers and furnaces for local demand.
 /// A town's need for a trade is split into up to six works, each sited in turn at the
-/// best of its candidate cells. Under the port nothing in that choice sees the works
-/// already put down, so they often land on one cell as twins; under the game's rules
-/// each takes a cell no works of its trade in its town has (`works::first_sites`).
+/// best of its candidate cells, each a cell no works of its trade in its town has
+/// (`works::first_sites`).
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
     let props = C.household_props(&st.tech_year);
@@ -355,9 +354,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                 if cells.is_empty() {
                     break;
                 }
-                if P.works.spread_first {
-                    cells = crate::works::first_sites(st, i, cells, &taken);
-                }
+                cells = crate::works::first_sites(st, i, cells, &taken);
                 cells.retain(|&c| fits(st, c, m, K_each));
                 if cells.is_empty() {
                     break;

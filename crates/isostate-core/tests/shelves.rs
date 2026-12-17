@@ -336,8 +336,6 @@ fn no_hungry_january_after_a_town_takes_a_district() {
         P.n_families = 6;
         P.end_year = Some(1755);
         P.money.true_total = false;
-        P.works.spread_first = false;
-        P.works.keep_order = false;
         P.longrun.enabled = false;
         P.tree = Default::default();
         P.owners.enabled = false;

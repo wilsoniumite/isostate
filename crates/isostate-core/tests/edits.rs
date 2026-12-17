@@ -531,14 +531,12 @@ fn farm_square(g: &Game, town: usize) -> (usize, String, f64, f64) {
 
 /// Island 7 at the turn into 1790, under the game's rules with six families.
 /// The cases of this stage lean on two of its rules beside the hand: the works
-/// rule (`works.enabled`), which sizes a works by hand and says whether a
-/// square has room, and the owners' rule (`owners.enabled`), which says who
-/// holds it and where a closed works' cash goes; `at_1790` asserts that both
-/// are on.
+/// rule, which sizes a works by hand and says whether a square has room, and
+/// the owners' rule, which says who holds it and where a closed works' cash
+/// goes.
 fn at_1790() -> Game {
     let g = played(40);
     assert_eq!(g.sim.year, 1790);
-    assert!(g.sim.params.works.enabled && g.sim.params.owners.enabled, "played under the works and owners rules");
     g
 }
 

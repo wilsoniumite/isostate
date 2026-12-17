@@ -162,8 +162,6 @@ fn extreme(true_total: bool) -> Params {
     P.people.shelves_go = false;
     P.prices.no_spoil_markup = false;
     P.harvest.rent_as_paid = false;
-    P.works.spread_first = false;
-    P.works.keep_order = false;
     P.tree = Default::default();
     isostate_core::params::test_old_island(&mut P);
     P.end_year = Some(1846);

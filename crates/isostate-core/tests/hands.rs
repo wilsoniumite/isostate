@@ -145,8 +145,6 @@ fn brambank_hires_no_more_than_it_has() {
     // land off.
     for ration in [false, true] {
         let mut P = params(ration, 6, 1751);
-        P.works.spread_first = false;
-        P.works.keep_order = false;
         P.tree = Default::default();
         isostate_core::params::test_old_island(&mut P);
         let mut s = started(&P);

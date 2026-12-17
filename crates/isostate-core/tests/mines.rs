@@ -92,8 +92,6 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // case is played with the land off.
         let mut P = commons(3, families, end_year);
         P.hands.ration = false;
-        P.works.spread_first = false;
-        P.works.keep_order = false;
         P.tree = Default::default();
         isostate_core::params::test_old_island(&mut P);
         let mut s = sim::start(&P, test_content());

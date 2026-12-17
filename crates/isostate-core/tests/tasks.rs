@@ -240,7 +240,6 @@ fn computing_off_is_off_and_on_stays_in_reach() {
         P.city.dear_room = false;
         P.state = Default::default();
         P.care = Default::default();
-        P.works.by_method = false;
         P
     };
     // a run to TO, with save::check at the end of 1940 and at the end
