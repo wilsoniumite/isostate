@@ -4149,7 +4149,7 @@ mod tests {
         // and the southern lands' ferns under them, New Zealand's too, and Australia's reed and
         // sedges in its marshes and by its water, and its bulrushes, the cumbungi (round 151)
         let ferns = ["southern bracken", "hard and shield ferns"];
-        let marsh = ["common reed", "bulrushes", "tussock sedges"];
+        let marsh = ["common reed", "bulrushes", "tussock sedges", "flatsedges"];
         // and the epacrids, the southern heaths, on its ridges (the hundred-and-thirty-ninth round)
         let dwarf = ["epacrids"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Ballarat");
@@ -4181,9 +4181,10 @@ mod tests {
         }
         assert!(share(&moist, "blackwood") > 0.05 && share(&moist, "swamp gum and yarra gum") > 0.05 && share(&moist, "messmate and scentbark") > 0.05, "{moist:?}");
         assert!(share(&shore, "swamp gum and yarra gum") > 0.07 && share(&shore, "blackwood") > 0.05, "{shore:?}");
-        // the wet flats the swamp gum's, thinly wooded over the sedges and the reed
+        // the wet flats the swamp gum's, thinly wooded over the sedges and the reed (and since
+        // round 163 the flatsedges, which leave it a little under a twentieth)
         let wet_trees = of_trees(&wet);
-        assert!(wet_trees.iter().all(|x| x.1 <= share(&wet, "swamp gum and yarra gum")) && share(&wet, "swamp gum and yarra gum") > 0.05 && sum(&wet_trees) < 0.2, "{wet:?}");
+        assert!(wet_trees.iter().all(|x| x.1 <= share(&wet, "swamp gum and yarra gum")) && share(&wet, "swamp gum and yarra gum") > 0.04 && sum(&wet_trees) < 0.2, "{wet:?}");
         assert!(share(&wet, "tussock sedges") > 0.05 && share(&wet, "common reed") > 0.05, "{wet:?}");
         // the sheoak keeps to the rises and the ridges, the swamp gum and the blackwood to the
         // low ground
@@ -4498,17 +4499,19 @@ mod tests {
         // most of the moist ground, the sunt and the tamarisk with it; the tamarisk and the willow
         // by the water and in the marsh; the saltbush none, kept off by the water (its most of
         // wetness under 1)
-        only(&[&moist, &wet, &shore], &[&trees, &["common reed"]]);
+        only(&[&moist, &wet, &shore], &[&trees, &["common reed", "flatsedges"]]);
         assert!(plant("saltbush and creosote").wetness.is_some_and(|[_, most]| most < 1.0));
         assert!(moist.iter().all(|x| x.1 <= share(&moist, "date palm")) && share(&moist, "date palm") > 0.05, "{moist:?}");
         assert!(share(&moist, "sunt") > 0.02 && share(&moist, "tamarisk") > 0.0, "{moist:?}");
         assert!(share(&shore, "date palm") > 0.0 && share(&shore, "safsaf willow") > 0.0 && share(&shore, "tamarisk") > 0.0, "{shore:?}");
         assert!(share(&wet, "safsaf willow") > 0.0 && share(&wet, "tamarisk") > 0.0, "{wet:?}");
-        // none so rare on its ground as to be left out of it
+        // none so rare on its ground as to be left out of it, but the date palm on the wet
+        // ground, which the reed and since round 163 the flatsedges take first
         for (s, on) in Site::ALL.into_iter().zip([&rock, &dry, &fresh, &moist, &wet, &shore]) {
             let kept = cat.common_plants(&c, s);
             for (i, (name, x)) in on.iter().enumerate() {
-                assert_eq!(kept[i], *x > 0.0, "{name} on {s:?}: {on:?}");
+                let rare = name == "date palm" && s == Site::Wet;
+                assert_eq!(kept[i], *x > 0.0 && !rare, "{name} on {s:?}: {on:?}");
             }
         }
         // its trees are all the Old World's and stand in no other real place's ground, nor the
@@ -4634,7 +4637,7 @@ mod tests {
         let ours = ["samaúma", "angelim and piquiá", "buriti", "patauá and bacaba", "açaí", "matamatá and abiurana", "capitari", "arapari and macacarecuia", "jauari"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Manaus");
         // (and the guadua of its banks since round 151)
-        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &["embaúba", "guadua"]]);
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &["embaúba", "guadua", "flatsedges"]]);
         for name in ["rainforest giant", "palm"] {
             assert!(plant(name).suits(&Climate { realm: None, ..c }) > 0.5 && plant(name).suits(&c) == 0.0, "{name}: the Old World's");
         }
@@ -4770,14 +4773,14 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["sycamore fig", "rock figs", "fever tree", "sausage tree", "umbrella thorn", "splendid and red thorn", "candelabra tree", "desert date", "wild date palm", "corkwood", "gum arabic and hook thorn", "whistling thorn"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Serengeti");
-        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours]);
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &["flatsedges"]]);
         // each ground's trees, as shares of what grows on it
         let of = |s: &[(String, f32)], name: &str| share(s, name) / sum(s);
         assert!(most(&rock, "candelabra tree") && of(&rock, "rock figs") > 0.25 && of(&rock, "corkwood") > 0.15, "{rock:?}");
         assert!(most(&dry, "gum arabic and hook thorn") && of(&dry, "corkwood") > 0.2 && of(&dry, "umbrella thorn") > 0.15, "{dry:?}");
         assert!(most(&fresh, "umbrella thorn") && of(&fresh, "umbrella thorn") > 0.5 && of(&fresh, "splendid and red thorn") > 0.15 && of(&fresh, "desert date") > 0.1, "{fresh:?}");
         assert!(most(&moist, "splendid and red thorn") && ["desert date", "fever tree", "sausage tree", "sycamore fig"].iter().all(|n| of(&moist, n) > 0.05), "{moist:?}");
-        assert!(of(&wet, "whistling thorn") > 0.9, "{wet:?}");
+        assert!(of(&of_trees(&wet), "whistling thorn") > 0.9, "{wet:?}");
         assert!(most(&shore, "fever tree") && ["sausage tree", "sycamore fig", "wild date palm"].iter().all(|n| of(&shore, n) > 0.1), "{shore:?}");
         // the plains' trees scattered, a seventh of the fresh ground under them; the kopjes'
         // clefts, the hollows and the banks thicker, the banks' gallery the thickest
@@ -4877,7 +4880,7 @@ mod tests {
         let ours = ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper", "african tamarisk", "lentisk", "heath and gorse", "halimium and rosemary"];
         // and the marshes' reed, sedges and glasswort, and the Mediterranean's joint-firs on its
         // sands (the hundred-and-thirty-ninth round), and the cattails with the reed (round 151)
-        let marsh = ["common reed", "cattails", "tussock sedges", "glasswort"];
+        let marsh = ["common reed", "cattails", "tussock sedges", "glasswort", "flatsedges"];
         let dwarf = ["Mediterranean joint-firs"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Doñana");
         only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &marsh, &dwarf]);
@@ -5027,15 +5030,16 @@ mod tests {
         // and region it has, too few on its land to be kept (the park's wolves, twenty to fifty
         // over its 1,200 km²; the Khentii's bears, to the north-east, on the same months); and the
         // demoiselle crane in summer (round 129), kept, and the swan goose (round 143; the
-        // greylag too, but at a fifth, its winter too cold for more)
+        // greylag too, but at a fifth, its winter too cold for more); and the black-billed
+        // capercaillie and the hazel grouse in the woods of its shaded slopes (round 163)
         let at = |place: &Place| animals_of(cat, place);
         let seven = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"];
-        assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "grey wolf", "brown bear", "demoiselle crane", "swan goose"]);
+        assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "grey wolf", "brown bear", "demoiselle crane", "swan goose", "black-billed capercaillie", "hazel grouse"]);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
         // on the showcase's land, as much of each kind of ground as it has, every one kept
         let land = [174.0, 1155.0, 21.0, 256.0, 0.0, 23.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
-        assert_eq!(kept, [&seven[..], &["demoiselle crane", "greylag goose", "swan goose"]].concat());
+        assert_eq!(kept, [&seven[..], &["demoiselle crane", "greylag goose", "swan goose", "black-billed capercaillie", "hazel grouse"]].concat());
         // the marmot asleep in its burrow in winter, the rest about
         let winter = cat.homes(place, true);
         assert!(winter[k("tarbagan marmot")].iter().all(|&h| h == 0.0));
@@ -5233,7 +5237,7 @@ mod tests {
         // river banks; not the savanna's acacia nor the palm, of other regions
         let ours = ["semal", "teak", "ain, dhaura and bija", "arjun and jamun", "mahua", "kulu and salai", "tendu and bhirra", "palash", "bamboo"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Tadoba");
-        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &["sunt"]]);
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&ours, &["sunt", "flatsedges"]]);
         assert!(most(&rock, "kulu and salai") && most(&fresh, "teak") && most(&moist, "teak"), "{rock:?} {fresh:?} {moist:?}");
         assert!(most(&wet, "arjun and jamun") && most(&shore, "arjun and jamun"), "{wet:?} {shore:?}");
         assert!(ours.iter().all(|name| share(&fresh, name) + share(&dry, name) + share(&moist, name) + share(&wet, name) > 0.0));
@@ -5543,20 +5547,22 @@ mod tests {
         assert_eq!(at(op), ["capybara", "collared peccary", "puma"]);
         // (and the High Coast's hare the mountain hare, and Coalbrookdale's the brown hare; the
         // common crane on the High Coast's mires in summer, and the beaver by its frozen waters;
-        // the greylag and the Canada goose at both, round 143)
-        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose"]);
+        // the greylag and the Canada goose at both, round 143; and the High Coast's grouse, the
+        // capercaillie, the black grouse and the hazel grouse, round 163)
+        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose", "capercaillie", "black grouse", "hazel grouse"]);
         // (and the rabbit at Coalbrookdale, England's since the Normans; not on the High Coast; and
         // the pheasant, England's since the eleventh century; and since round 155 the beaver, let
-        // go or got away in England of late, seen the year round in its mild winter)
-        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear", "brown hare", "pheasant", "eurasian beaver", "greylag goose", "canada goose"]);
+        // go or got away in England of late, seen the year round in its mild winter; and since
+        // round 163 the black grouse of the Welsh moors, which the High Coast keeps too)
+        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear", "brown hare", "pheasant", "eurasian beaver", "greylag goose", "canada goose", "black grouse"]);
         // at Pittsburgh the red fox, the white-tailed deer and the raccoon, and of 1750 the grey
         // wolf, the black bear and the puma; not the roe deer or the otter (Europe's: its otter is
         // the North American river otter), nor the moose (its summer too hot), nor the brown bear
         // (of the West and the North); and the wild turkey (round 129), the American beaver
-        // (round 131) and the Canada goose (round 143); and neither of Pittsburgh's own at the
-        // other three
+        // (round 131), the Canada goose (round 143) and the ruffed grouse (round 163); and neither
+        // of Pittsburgh's own at the other three
         let pitt = cat.place("Pittsburgh").unwrap();
-        assert_eq!(at(pitt), ["fox", "white-tailed deer", "raccoon", "grey wolf", "black bear", "puma", "wild turkey", "american beaver", "canada goose"]);
+        assert_eq!(at(pitt), ["fox", "white-tailed deer", "raccoon", "grey wolf", "black bear", "puma", "wild turkey", "american beaver", "canada goose", "ruffed grouse"]);
         let roe = cat.animals.iter().find(|a| a.name == "roe deer").unwrap();
         assert!(roe.suits(&pitt.climate()) > 0.5 && roe.suits_place(pitt) == 0.0);
         let capybara = cat.animals.iter().find(|a| a.name == "capybara").unwrap();
@@ -6692,6 +6698,131 @@ mod tests {
         }
     }
 
+    /// The grouse of the northern woods and the two cranes (round 163; Lexi, 17 December 2026:
+    /// "Do Next 4, 2 and every Considering other than 1", Next 4 the fourth to the sixth of the
+    /// missing biota) keep to their own lands: the capercaillie to Scandinavia's and Russia's old
+    /// woods to Baikal, the black-billed capercaillie east of it, not both at Irkutsk, and neither
+    /// to Britain or France; the black grouse to the cool summers from Wales to Yakutsk, not to
+    /// London's or Bordeaux's warmth; the hazel grouse from Poland to Hokkaido and Mongolia's
+    /// woods, not to Beijing's summer or Britain; the ruffed grouse to North America's east and
+    /// north and to Seattle's wet side of the mountains, not to the West's dry pines or Atlanta's
+    /// summer, nor to Yellowknife's and Churchill's cold; the spruce grouse to the boreal forest,
+    /// not to Pittsburgh; the red-crowned crane to Hokkaido's months, not to Beijing's, Tokyo's or
+    /// Shanghai's, where it only passes and winters; the blue crane to South Africa's. All of
+    /// them of lineages the catalogue had, the grouse the ptarmigans', its name kept.
+    #[test]
+    fn the_grouse_and_the_two_cranes_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| animals_at(&cat, name);
+        let old_world = ["capercaillie", "black-billed capercaillie", "black grouse", "hazel grouse"];
+        let new_world = ["ruffed grouse", "spruce grouse"];
+        keeps(&at, &[
+            ("Uppsala", &["capercaillie", "black grouse", "hazel grouse"][..], &["black-billed capercaillie", "ruffed grouse", "spruce grouse"][..]),
+            ("Örnsköldsvik", &["capercaillie", "black grouse", "hazel grouse"], &[]),
+            ("Białowieża", &["capercaillie", "black grouse", "hazel grouse"], &[]),
+            ("Coalbrookdale", &["black grouse"], &["capercaillie", "hazel grouse"]),
+            ("London", &[], &old_world),
+            ("Bordeaux", &[], &old_world),
+            ("Madrid", &[], &old_world),
+            ("Rome", &[], &old_world),
+            ("Irkutsk", &["capercaillie", "black grouse", "hazel grouse"], &["black-billed capercaillie"]),
+            ("Yakutsk", &["black-billed capercaillie", "black grouse", "hazel grouse"], &["capercaillie"]),
+            ("Ulaanbaatar", &["black-billed capercaillie", "hazel grouse"], &["capercaillie"]),
+            ("Hustai", &["black-billed capercaillie", "hazel grouse"], &["capercaillie"]),
+            ("Sapporo", &["hazel grouse", "red-crowned crane"], &["capercaillie", "black grouse"]),
+            ("Beijing", &[], &["hazel grouse", "red-crowned crane"]),
+            ("Tokyo", &[], &["hazel grouse", "red-crowned crane"]),
+            ("Shanghai", &[], &["red-crowned crane"]),
+            ("Svalbard", &[], &old_world),
+            ("Quebec City", &["ruffed grouse", "spruce grouse"], &old_world),
+            ("Pittsburgh", &["ruffed grouse"], &["spruce grouse"]),
+            ("Fairbanks", &["ruffed grouse", "spruce grouse"], &[]),
+            ("Goose Bay", &["ruffed grouse", "spruce grouse"], &[]),
+            ("Yellowknife", &["spruce grouse"], &["ruffed grouse"]),
+            ("Churchill", &["spruce grouse"], &["ruffed grouse"]),
+            ("Seattle", &["ruffed grouse"], &["spruce grouse"]),
+            ("Flagstaff", &[], &["ruffed grouse"]),
+            ("Denver", &[], &["ruffed grouse"]),
+            ("Santa Fe", &[], &["ruffed grouse"]),
+            ("Atlanta", &[], &["ruffed grouse"]),
+            ("Utqiagvik", &[], &new_world),
+            ("Cape Town", &["blue crane"], &[]),
+            ("Johannesburg", &["blue crane"], &[]),
+            ("Kimberley", &["blue crane"], &[]),
+            ("Serengeti", &[], &["blue crane"]),
+        ]);
+        let ptarmigans = cat.lineages.iter().position(|l| l.name == "ptarmigans").expect("no ptarmigans");
+        let cranes = cat.lineages.iter().position(|l| l.name == "cranes").expect("no cranes");
+        use isostate_gen::fauna::Form;
+        for (name, form, lineage) in [
+            ("capercaillie", Form::Capercaillie, ptarmigans),
+            ("black-billed capercaillie", Form::Capercaillie, ptarmigans),
+            ("black grouse", Form::BlackGrouse, ptarmigans),
+            ("hazel grouse", Form::HazelGrouse, ptarmigans),
+            ("ruffed grouse", Form::RuffedGrouse, ptarmigans),
+            ("spruce grouse", Form::SpruceGrouse, ptarmigans),
+            ("red-crowned crane", Form::RedCrownedCrane, cranes),
+            ("blue crane", Form::BlueCrane, cranes),
+        ] {
+            let rows = cat.animals.iter().filter(|a| a.name == name).collect::<Vec<_>>();
+            assert!(!rows.is_empty() && rows.iter().all(|a| a.lineage == lineage && a.form == form && a.young.is_none() && a.density > 1.5 * SCARCE), "{name}");
+            // each the year round, its winter's ground its summer's or near it
+            assert!(rows.iter().all(|a| a.winter.iter().sum::<f32>() > 0.5 * a.summer.iter().sum::<f32>()), "{name}");
+        }
+    }
+
+    /// The flatsedges and the tundra's summer flowers (round 163, Next 4 as above) keep to their
+    /// own lands: the flatsedges to the warm lands' wet ground, from the tropics to Tokyo's,
+    /// Bordeaux's and the Cape's mild winters, kept on the wet ground and the shore where they are
+    /// drawn, and not to Coalbrookdale, Pittsburgh or the north; the arctic poppies to the high
+    /// Arctic, Svalbard and Utqiagvik, not to Churchill's warmer summer; the louseworts to the
+    /// tundra and Churchill, not to the boreal forest. At Svalbard both come after the purple
+    /// saxifrage, its year's three flowers.
+    #[test]
+    fn the_flatsedges_and_the_tundras_summer_flowers_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| plants_at(&cat, name);
+        keeps(&at, &[
+            ("Darwin", &["flatsedges"][..], &[][..]),
+            ("Bamako", &["flatsedges"], &[]),
+            ("Serengeti", &["flatsedges"], &[]),
+            ("Manaus", &["flatsedges"], &[]),
+            ("Singapore", &["flatsedges"], &[]),
+            ("Brasília", &["flatsedges"], &[]),
+            ("Tadoba", &["flatsedges"], &[]),
+            ("Cape Town", &["flatsedges"], &[]),
+            ("Johannesburg", &["flatsedges"], &[]),
+            ("Doñana", &["flatsedges"], &[]),
+            ("Bordeaux", &["flatsedges"], &[]),
+            ("Tokyo", &["flatsedges"], &[]),
+            ("Cairo", &["flatsedges"], &[]),
+            ("Mildura", &["flatsedges"], &[]),
+            ("Coalbrookdale", &[], &["flatsedges"]),
+            ("Pittsburgh", &[], &["flatsedges"]),
+            ("Uppsala", &[], &["flatsedges"]),
+            ("Örnsköldsvik", &[], &["flatsedges"]),
+            ("Hustai", &[], &["flatsedges"]),
+            ("Svalbard", &[], &["flatsedges"]),
+        ]);
+        for name in ["Darwin", "Serengeti", "Doñana", "Tokyo"] {
+            let on = kept_on(&cat, name, "flatsedges");
+            assert!(on.contains(&Site::Wet) && !on.contains(&Site::Dry) && !on.contains(&Site::Rock), "{name}: {on:?}");
+        }
+        let flowers = |p: &str| cat.flowers_of(land(&cat, p)).iter().map(|(f, _)| f.name.as_str()).collect::<Vec<_>>();
+        assert_eq!(flowers("Svalbard"), ["purple saxifrage", "arctic poppies", "louseworts"]);
+        keeps(&flowers, &[
+            ("Utqiagvik", &["arctic poppies", "louseworts"][..], &[][..]),
+            ("Churchill", &["louseworts"], &["arctic poppies"]),
+            ("Fairbanks", &[], &["arctic poppies", "louseworts"]),
+            ("Örnsköldsvik", &[], &["arctic poppies", "louseworts"]),
+            ("Denver", &[], &["arctic poppies", "louseworts"]),
+        ]);
+        let louseworts = cat.lineages.iter().position(|l| l.name == "louseworts").expect("no louseworts");
+        assert_eq!(ROLES[cat.lineages[louseworts].role].name, "summer flower");
+        assert_eq!(flower_named(&cat, "louseworts").lineage, louseworts);
+        assert_eq!(cat.lineages[flower_named(&cat, "arctic poppies").lineage].name, "poppies");
+    }
+
     /// The shrubs of the temperate and the boreal lands (the fifth of the missing biota; Lexi, 11
     /// December 2026: "start adding <3") keep to their own lands: the gorse and the broom to
     /// Atlantic Europe's mild winters, not to Sweden's or Poland's, nor to Iberia's and Italy's
@@ -7687,15 +7818,16 @@ mod tests {
         // the Canada goose, which graze its meadows and its shores)
         let land = [15.0, 27.0, 43.0, 10.0, 2.0, 2.0];
         let orn = cat.place("Örnsköldsvik").unwrap();
-        let kept = ["moose", "roe deer", "fox", "mountain hare", "eurasian beaver", "greylag goose", "canada goose"];
+        let kept = ["moose", "roe deer", "fox", "mountain hare", "eurasian beaver", "greylag goose", "canada goose", "capercaillie", "black grouse", "hazel grouse"];
         assert_eq!(animals(&cat, orn, &land), kept);
-        assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose"]);
+        assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose", "capercaillie", "black grouse", "hazel grouse"]);
         // as many of it to a square kilometre however large the land
         assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), kept);
         // (and the Severn's beaver since round 155, of the mild winters' row, as many as by the
-        // High Coast's water: the otter by the same water too few still)
+        // High Coast's water: the otter by the same water too few still; and its black grouse
+        // since round 163)
         let (coal, op) = (cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
-        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit", "brown hare", "pheasant", "eurasian beaver", "greylag goose", "canada goose"]);
+        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit", "brown hare", "pheasant", "eurasian beaver", "greylag goose", "canada goose", "black grouse"]);
         // an animal as common as ten to the square kilometre added to the High Coast's: by its
         // share of the animals the fox would be fewer than one in twenty of them, but as many
         // foxes live there as before, and they are kept

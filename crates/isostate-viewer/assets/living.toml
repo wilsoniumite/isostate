@@ -669,6 +669,43 @@ coldest = [13, 99]
 wetness = [1.0, 99]
 dry_months = [0, 5]
 
+# The flatsedges (Cyperus: the nutsedges, C. esculentus and C. rotundus, the
+# giant flatsedges of Africa's rivers, C. dives and its kin, Australia's and
+# Brazil's, the papyrus apart; round 163, Lexi, 17 December 2026, "Do Next 4,
+# 2 and every Considering other than 1", Next 4 the fourth to the sixth of
+# the missing biota surveyed again, the first of them the savanna's sedges),
+# knee-high to waist-high: a tuft of narrow leaves arching out, and over it
+# a few stems, each topped with a cluster of golden-brown spikelets over long
+# leafy bracts, straw through the dry season. Drawn in the hundred-and-
+# sixty-second round, on contrib/lexi, on a slot of its own with the marsh's
+# floor between them, as the sedges are. The warm lands' sedges, where the
+# tussock sedges are few: GBIF's records of the genus within 100 km of each
+# place and station (its occurrence search, December 2026) run to 9,334
+# round Tokyo, 5,336 round Bordeaux, 2,863 round Cape Town (170 of them the
+# giant flatsedge), 2,370 round Los Angeles, 1,797 round Johannesburg, 1,215
+# round Sacramento, 1,178 round Darwin, 1,038 round Antananarivo and 869
+# round Doñana, and to hundreds in the tropics: 701 round Brasília, 531
+# round Singapore, 312 round Manaus and 301 round Bamako. Where the winter
+# is mild and the summer long, a coldest month of 5.5 °C or more, eased
+# over the three degrees under it, and 2,500 degree-days over 5 °C or more:
+# Tokyo (5.4 °C) and Shanghai (4.8) keep it; Seattle (4.9 °C and 2,419
+# degree-days) and Hokitika (2,375) too thinly to set it down (`RARE`); and
+# none of England's, London's (2,160), whose 2,204 are the galingale's and
+# the gardens' escapes, nor Coalbrookdale's (1,809); none at Pittsburgh or
+# Sapporo. Its river and its lake water
+# it, so it asks no rain, as the reed: Mildura's 1,042 on the Murray and
+# Cairo's 94 on the Nile. A tenth of the wet ground, after the reed's and the
+# tussock sedges', and a little of the moist ground's and the shore's.
+[[plant]]
+name = "flatsedges"
+lineage = "sedges"
+form = "flatsedge"
+cover = 0
+sites = { moist = 0.04, wet = 0.1, shore = 0.06 }
+size = [0.75, 1.2]
+coldest = [5.5, 99]
+growing = [2500, 99999]
+
 # ---------------------------------------------------------------------------
 # The glassworts (round 131; Lexi, 13 December 2026, "1, 2, and 4", the
 # fourth being Next 2 to 5 of her lists, and this Next 5, the eleventh of the
@@ -3164,6 +3201,54 @@ lineage = "saxifrages"
 sites = { rock = 0.3, dry = 0.45, fresh = 0.12 }
 blooms = [0, 5]
 warmest = [2, 10]
+realms = ["palearctic", "nearctic"]
+
+# The tundra's summer flowers (round 163; Next 4 of Lexi's lists of 17
+# December 2026, the fifth of the missing biota surveyed again), after the
+# purple saxifrage of the spring. Their colours are the look file's
+# (`[ground_cover.flowers]`), added in the hundred-and-sixty-second round on
+# contrib/lexi; flowers are drawn by the ground's cover, and need no model.
+#
+# The arctic poppies (Papaver dahlianum, the Svalbard poppy, and P.
+# radicatum), a hand high: pale lemon-yellow cups, some white, nodding on
+# hairy stalks over the high Arctic's gravel, its screes and its fell-field,
+# out through July and into August. GBIF has 567 of the Svalbard poppy and
+# 656 of P. radicatum within 100 km of Svalbard, 304 of these in July and 148
+# in August, and 34 of P. radicatum round Utqiagvik, 27 of them in July. Out
+# across the warmest weeks, from as the months warm through 4 °C to as they
+# cool through 4. Scattered, not in carpets as the saxifrage is: an eighth of
+# the rock and the dry ground, a few of the fresh. Where the summer is the
+# high Arctic's, a warmest month of 3 to 8 °C; Denver's 31 are the Rockies'
+# alpine tundra, which no place's months stand for.
+[[flower]]
+name = "arctic poppies"
+lineage = "poppies"
+sites = { rock = 0.12, dry = 0.13, fresh = 0.04 }
+blooms = { warm = 4, cool = 4 }
+warmest = [3, 8]
+realms = ["palearctic", "nearctic"]
+
+# The louseworts of the tundra (Pedicularis hirsuta of Svalbard's, the
+# woolly lousewort, P. lanata, of Alaska's and Canada's, P. sudetica, P.
+# labradorica, P. lapponica and P. capitata), a hand high: a spike of
+# rose-pink flowers over a rosette of fern-like leaves, on the moist and the
+# fresh tundra and the dry ridges, out from late June to the middle of
+# August. GBIF has 604 of the hairy lousewort round Svalbard, 314 of them in
+# July and 176 in August; 175 louseworts round Utqiagvik, 113 in July (70 of
+# them the woolly), 207 round Churchill, 160 in July. Out from as the months
+# warm through 2 °C to as they cool through 4, scattered, an eighth of the
+# fresh and the moist ground and a few of the dry and the wet. Where the
+# warmest month is under 13 °C or so, the tundra's and Churchill's; the
+# genus is common far
+# south of it, on Europe's heaths and the Rockies' and the Sierra's meadows
+# (15,992 round Uppsala, 8,813 round Coalbrookdale, 3,250 round Denver), by
+# other kinds, left for later.
+[[flower]]
+name = "louseworts"
+lineage = "louseworts"
+sites = { dry = 0.05, fresh = 0.12, moist = 0.12, wet = 0.04 }
+blooms = { warm = 2, cool = 4 }
+warmest = [3, 13]
 realms = ["palearctic", "nearctic"]
 
 # The north's flowers of the seasons (Next 1 of Lexi's lists of 13 December
@@ -9790,6 +9875,235 @@ coldest = [-35, -10]
 warmest = [15, 24]
 
 # ---------------------------------------------------------------------------
+# The grouse of the northern woods and two more cranes (round 163; Lexi, 17
+# December 2026, "Do Next 4, 2 and every Considering other than 1", Next 4
+# the fourth to the sixth of the missing biota surveyed again, the last of
+# them the boreal forest's grouse): the catalogue had the rock ptarmigan of
+# the tundra and the fells and no grouse of the woods, where the most of the
+# north's are. Drawn in the hundred-and-sixty-second round, on contrib/lexi,
+# on the ptarmigan's shape, and of its lineage. Looking for them GBIF's
+# records showed two cranes the catalogue lacked where no crane of its own
+# lives: Hokkaido's red-crowned crane and South Africa's blue crane, drawn
+# with them. GBIF's records within 100 km of each place and station chose
+# where each is kept (its occurrence search, December 2026, counted by the
+# species); how many live to the square kilometre is a guess for each, said
+# so with it. The chicks, as the ptarmigan's, are finer than the far view
+# draws, and none are drawn.
+#
+# A grouse of the woods keeps to their floor the year round, feeding on the
+# bilberry, the buds and the shoots, and in winter on the pines' needles,
+# the birches' and the aspens' buds and catkins: the cocks apart or at their
+# leks in the spring, a hen and her brood in summer, a few together or a
+# flock in winter.
+
+# The capercaillie (Tetrao urogallus), the largest grouse: the cock 74 to 90
+# cm, slate-black and green at the breast, his tail fanned at the lek; the
+# hen 54 to 63 cm, barred brown. Of the old pine and spruce woods of
+# Scandinavia, the Baltic, Russia and western Siberia to Lake Baikal, and of
+# the Alps', the Pyrenees' and Scotland's mountains. GBIF has 16,333 near
+# Uppsala and 5,277 near Örnsköldsvik; 40 near Białowieża, where it is all
+# but gone, and 19 near Irkutsk; under fifteen near London, Bordeaux, Madrid,
+# Coalbrookdale and Rome, none of them its land (the old records and the
+# museums'). Where the winter freezes (a coldest month under 0 °C) and the
+# summer is cool, its warmest month 12 to 18 °C, which keeps Białowieża's
+# at 0.9. Its pines on the dry ground the most, in winter the more; one to
+# the square kilometre of them, a guess. The black-billed capercaillie of
+# the larch woods east of Baikal is the next row.
+[[animal]]
+name = "capercaillie"
+lineage = "ptarmigans"
+form = "capercaillie"
+density = 1
+summer = { rock = 0.2, dry = 1.0, fresh = 0.9, moist = 0.6, wet = 0.3 }
+winter = { rock = 0.1, dry = 1.0, fresh = 0.7, moist = 0.4, wet = 0.2 }
+group = [1, 2]
+winter_group = [1, 3]
+realms = ["europe", "siberia"]
+coldest = [-30, 0]
+warmest = [12, 18]
+
+# The black-billed capercaillie (Tetrao urogalloides), a little smaller, its
+# bill black and white spots on the cock's wings: of the larch and the
+# Siberian pine east of Baikal, to Kamchatka and the north of Mongolia.
+# Drawn as the capercaillie. GBIF has 154 near Ulaanbaatar, 27 near Hustai
+# and 10 near Yakutsk. Where the winter is the deepest, a coldest month of
+# -21 °C and under, which keeps it out of Irkutsk (-17.8 °C), the
+# capercaillie's. Its woods are the fresh ground's, where the dry is the
+# steppe's (Hustai's birch and larch on the slopes that face from the
+# afternoon's sun); half a bird to the square kilometre, a guess.
+[[animal]]
+name = "black-billed capercaillie"
+lineage = "ptarmigans"
+form = "capercaillie"
+density = 0.5
+summer = { rock = 0.1, dry = 0.2, fresh = 1.0, moist = 0.6, wet = 0.2 }
+winter = { rock = 0.1, dry = 0.2, fresh = 1.0, moist = 0.5, wet = 0.1 }
+group = [1, 2]
+winter_group = [1, 3]
+realms = ["siberia", "central asia"]
+coldest = [-45, -21]
+warmest = [15, 20]
+
+# The black grouse (Lyrurus tetrix): the cock 49 to 58 cm with his lyre,
+# blue-black with white under his tail and across his wing; the hen smaller,
+# grey-brown. Of the woods' edges, the bogs, the heaths and the young birch
+# among the conifers, from Wales and the Pennines across Scandinavia and
+# Russia to the Pacific; the cocks gather at their leks on the bogs and the
+# fields in the spring, and the birds in flocks in the birches in winter.
+# GBIF has 26,398 near Uppsala, 9,509 near Örnsköldsvik, 1,453 near
+# Coalbrookdale (the moors of Wales), 57 near Białowieża, 12 near Yakutsk and
+# 10 near Irkutsk; 26 near London, where it has been gone since the last
+# century, and 34 near Ulaanbaatar, at the forest-steppe's edge, not kept.
+# Where the summer is cool, a warmest month of 13 to 19 °C, and the year's
+# warmth under 1,900 degree-days over 5 °C, which keeps Coalbrookdale's
+# (1,809) and leaves out London's (2,160) and Bordeaux's. The moist ground's
+# bogs and the dry heaths the most; two to the square kilometre, a guess.
+[[animal]]
+name = "black grouse"
+lineage = "ptarmigans"
+form = "black grouse"
+density = 2
+summer = { dry = 0.8, fresh = 0.6, moist = 1.0, wet = 0.7 }
+winter = { dry = 0.6, fresh = 0.8, moist = 1.0, wet = 0.5 }
+group = [1, 4]
+winter_group = [2, 12]
+realms = ["europe", "siberia"]
+coldest = [-40, 5]
+warmest = [13, 19]
+growing = [0, 1900]
+
+# The hazel grouse (Tetrastes bonasia), 35 to 39 cm, grey-brown mottled, the
+# smallest of them: of the thick spruce, the mixed woods and the alder and
+# birch along their streams, from France's east to the Pacific and Hokkaido,
+# the year round, a pair holding its ground. GBIF has 10,266 near
+# Örnsköldsvik, 8,407 near Uppsala, 615 near Białowieża, 103 near
+# Ulaanbaatar, 91 near Irkutsk, 69 near Sapporo, 39 near Hustai and 16 near
+# Yakutsk; under fifteen near Bordeaux, London, Coalbrookdale and Madrid,
+# none of them its land. Where the winter freezes and the summer is under 23
+# °C, which keeps Beijing out (26.7); the fresh and the moist ground's woods,
+# hardly the dry's heaths and steppe; two and a half to the square kilometre, a guess.
+[[animal]]
+name = "hazel grouse"
+lineage = "ptarmigans"
+form = "hazel grouse"
+density = 2.5
+summer = { dry = 0.1, fresh = 1.0, moist = 1.0, wet = 0.4 }
+winter = { dry = 0.1, fresh = 1.0, moist = 1.0, wet = 0.4 }
+group = [1, 2]
+winter_group = [1, 2]
+realms = ["europe", "siberia", "central asia", "china and japan"]
+coldest = [-40, 0]
+warmest = [14, 23]
+
+# The ruffed grouse (Bonasa umbellus), 43 to 48 cm, brown with its black
+# ruffs and its banded tail, the cock drumming on a log in the spring: of
+# North America's aspen, birch and mixed woods, from Alaska and Labrador to
+# the Appalachians, and in the West of the Cascades' and the Rockies'. GBIF
+# has 24,954 near Quebec City, 1,607 near Pittsburgh, 1,405 near Fairbanks,
+# 152 near Goose Bay and 11 near Yellowknife, and 1,906 near Seattle; 12
+# near Atlanta, whose summer is too hot for it. Two rows: the east's and the
+# north's, where the coldest month is -22 to 2 °C (Yellowknife's, -25.6, too
+# cold) and the warmest 15 to 23; and the West's wet side of the mountains,
+# its year's rain 1.2 times its evaporation and more, which keeps Seattle's
+# and leaves out Flagstaff's, Denver's and Santa Fe's dry pines. The fresh
+# ground's woods the most; two and a half to the square kilometre, a guess.
+[[animal]]
+name = "ruffed grouse"
+lineage = "ptarmigans"
+form = "ruffed grouse"
+density = 2.5
+summer = { dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.3 }
+winter = { dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.3 }
+group = [1, 2]
+winter_group = [1, 2]
+realms = ["eastern north america", "north american arctic"]
+coldest = [-22, 2]
+warmest = [15, 23]
+
+[[animal]]
+name = "ruffed grouse"
+lineage = "ptarmigans"
+form = "ruffed grouse"
+density = 2.5
+summer = { dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.3 }
+winter = { dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.3 }
+group = [1, 2]
+winter_group = [1, 2]
+realms = ["western north america"]
+coldest = [-5, 8]
+warmest = [15, 21]
+wetness = [1.2, 99]
+
+# The spruce grouse (Canachites canadensis), 35 to 43 cm: the cock grey, his
+# throat and breast black; the hen brown. Of the boreal forest's spruce, jack
+# pine and muskeg across North America, from Alaska to Labrador and the
+# north of New England, tame and slow. GBIF has 1,454 near Quebec City, 1,175
+# near Fairbanks, 348 near Churchill, 214 near Yellowknife and 86 near Goose
+# Bay; none near Pittsburgh. Where the winter is the boreal forest's, a
+# coldest month of -30 to -10 °C, and its warmest 12 to 20; the fresh and
+# the moist ground the most; one and a half to the square kilometre, a guess.
+[[animal]]
+name = "spruce grouse"
+lineage = "ptarmigans"
+form = "spruce grouse"
+density = 1.5
+summer = { dry = 0.7, fresh = 1.0, moist = 0.9, wet = 0.5 }
+winter = { dry = 0.7, fresh = 1.0, moist = 0.9, wet = 0.5 }
+group = [1, 2]
+winter_group = [1, 4]
+realms = ["north american arctic", "eastern north america"]
+coldest = [-30, -10]
+warmest = [12, 20]
+
+# The red-crowned crane (Grus japonensis), 1.5 m tall: white, its neck and
+# the plumes over its tail black, its crown bare and red. It breeds on the
+# Amur's, the Ussuri's and the Songhua's marshes and winters on the Yellow
+# Sea's coast and in Korea; Hokkaido's, the most of them now, stay the year
+# round, on the eastern marshes and the fields where they are fed in winter.
+# GBIF has 89 near Sapporo, 13 near Beijing and 10 near Shanghai, of its
+# passage and its winter (left out: Beijing's summer is too hot for it, its
+# warmest month over 24 °C, and Shanghai's winter too mild, its coldest over
+# -1). The year round where its months are Hokkaido's: a pair and their young
+# on the marsh in summer, flocks of tens on the fields in winter; 0.3 to the
+# square kilometre where it is most, a guess.
+[[animal]]
+name = "red-crowned crane"
+lineage = "cranes"
+form = "red-crowned crane"
+density = 0.3
+summer = { fresh = 0.3, moist = 0.8, wet = 1.0, shore = 0.4 }
+winter = { fresh = 0.8, moist = 0.8, wet = 0.5, shore = 0.3 }
+group = [1, 3]
+winter_group = [2, 10]
+grazes = true
+realms = ["china and japan"]
+coldest = [-8, -1]
+warmest = [19, 24]
+
+# The blue crane (Grus paradisea), South Africa's national bird, 1 to 1.2 m
+# tall: pale blue-grey, its head full and pale, its long dark tertials
+# trailing to the ground. Of the highveld's grasslands, the Karoo and the
+# wheatlands and pastures of the Overberg and the Swartland, where the most
+# of them now live, the year round: a pair and their young, flocks of
+# hundreds on the stubble in winter. GBIF has 10,771 near Cape Town, 1,853
+# near Johannesburg and 520 near Kimberley. Where the winter is mild (a
+# coldest month of 5 to 15 °C) and the summer warm (18 to 27); the dry and
+# the fresh ground's grass the most; 0.6 to the square kilometre, a guess.
+[[animal]]
+name = "blue crane"
+lineage = "cranes"
+form = "blue crane"
+density = 0.6
+summer = { dry = 0.8, fresh = 1.0, moist = 0.7, wet = 0.3 }
+winter = { dry = 0.8, fresh = 1.0, moist = 0.7, wet = 0.3 }
+group = [1, 3]
+winter_group = [2, 20]
+grazes = true
+realms = ["southern africa"]
+coldest = [5, 15]
+warmest = [18, 27]
+
+# ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
 # plants that could be useful (like lacking American fir?)").
@@ -11030,6 +11344,16 @@ age = 15
 sea = "narrow"
 earth = "mediterranean"
 
+# the tundra's louseworts (round 163): a summer's flowers of the north,
+# crossing wide seas as the Arctic's plants do, begun in Europe's Arctic, as
+# the saxifrages
+[[lineage]]
+name = "louseworts"
+role = "summer flower"
+age = 20
+sea = "wide"
+earth = "europe"
+
 [[lineage]]
 name = "willowherbs"
 role = "late flower"
@@ -11508,6 +11832,11 @@ age = 20
 sea = "none"
 earth = "east africa"
 
+# the ptarmigans', which holds the grouse of the woods as well since round
+# 163 (the capercaillie, the black grouse, the hazel grouse, the ruffed
+# grouse and the spruce grouse): they are of one tribe. Its name is kept, as
+# a lineage's spread over a planet's history is seeded by its name
+# (lineage.rs `origins`), so that the ptarmigans live where they did.
 [[lineage]]
 name = "ptarmigans"
 role = "bird"

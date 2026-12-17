@@ -2086,7 +2086,7 @@ mod tests {
         // sedges by the water, and its epacrids, the southern heaths, on the ridges (the
         // hundred-and-thirty-ninth round), and none of another realm's; the manna gum or the
         // messmate the most
-        let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks", "southern bracken", "common reed", "bulrushes", "tussock sedges", "epacrids"];
+        let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks", "southern bracken", "common reed", "bulrushes", "tussock sedges", "epacrids", "flatsedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2230,7 +2230,7 @@ mod tests {
         // the valley's trees and the Nile's reed on the watered ground and the desert's shrubs
         // off it, each of them, and nothing else; the date palm the most of the trees (the
         // shrubs, on the more of the land, are more)
-        let ours = ["date palm", "sunt", "tamarisk", "safsaf willow", "saltbush and creosote", "common reed"];
+        let ours = ["date palm", "sunt", "tamarisk", "safsaf willow", "saltbush and creosote", "common reed", "flatsedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2482,7 +2482,7 @@ mod tests {
         assert!((0.15..0.35).contains(&share(Site::Wet)) && share(Site::Rock) < 0.1, "{}", kinds_of_ground(&sites));
         // its own trees, each of them, and the guadua of its banks (round 151), and nothing else;
         // the matamatá the most, the arapari after it
-        let ours = ["samaúma", "angelim and piquiá", "buriti", "patauá and bacaba", "açaí", "matamatá and abiurana", "capitari", "arapari and macacarecuia", "jauari", "embaúba", "guadua"];
+        let ours = ["samaúma", "angelim and piquiá", "buriti", "patauá and bacaba", "açaí", "matamatá and abiurana", "capitari", "arapari and macacarecuia", "jauari", "embaúba", "guadua", "flatsedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2658,7 +2658,7 @@ mod tests {
         assert!(thinning[0] > 0.85 && (0.2..0.8).contains(&thinning[1]) && thinning[2] < 0.1, "the trees thinning over the hardpan: {thinning:?}");
         // its own trees alone, each of them; the umbrella thorn the most of the fresh ground's, the
         // fever tree the most of the banks', the whistling thorn of the black-cotton flats
-        let ours = ["sycamore fig", "rock figs", "fever tree", "sausage tree", "umbrella thorn", "splendid and red thorn", "candelabra tree", "desert date", "wild date palm", "corkwood", "gum arabic and hook thorn", "whistling thorn"];
+        let ours = ["sycamore fig", "rock figs", "fever tree", "sausage tree", "umbrella thorn", "splendid and red thorn", "candelabra tree", "desert date", "wild date palm", "corkwood", "gum arabic and hook thorn", "whistling thorn", "flatsedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2780,7 +2780,7 @@ mod tests {
         // and gorse of the moist's, and the tamarisk, the reed, the cattails (round 151), the
         // sedges and the glasswort alone the wet's; and a few joint-firs on the dry sands (the
         // hundred-and-thirty-ninth round)
-        let ours = ["mediterranean pine", "halimium and rosemary", "lentisk", "heath and gorse", "phoenician juniper", "olive and holm oak", "cork oak", "african tamarisk", "common reed", "cattails", "tussock sedges", "glasswort", "Mediterranean joint-firs"];
+        let ours = ["mediterranean pine", "halimium and rosemary", "lentisk", "heath and gorse", "phoenician juniper", "olive and holm oak", "cork oak", "african tamarisk", "common reed", "cattails", "tussock sedges", "glasswort", "Mediterranean joint-firs", "flatsedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2795,9 +2795,10 @@ mod tests {
             [Site::Dry, Site::Fresh, Site::Moist].map(most_on),
             ["halimium and rosemary", "mediterranean pine", "heath and gorse"].map(String::from)
         );
-        // (and the cattails with the reed since round 151, their heads among the drawn flowers)
-        let marsh = ["african tamarisk", "common reed", "cattails", "tussock sedges", "glasswort"].map(at);
-        assert!(cat.shares_on(&c, Site::Wet).iter().enumerate().all(|(i, &v)| v == 0.0 || marsh.contains(&i)), "the tamarisk, the reed, the cattails, the sedges and the glasswort alone on the marsh's floor");
+        // (and the cattails with the reed since round 151, their heads among the drawn flowers,
+        // and the flatsedges since round 163)
+        let marsh = ["african tamarisk", "common reed", "cattails", "tussock sedges", "glasswort", "flatsedges"].map(at);
+        assert!(cat.shares_on(&c, Site::Wet).iter().enumerate().all(|(i, &v)| v == 0.0 || marsh.contains(&i)), "the tamarisk, the reed, the cattails, the sedges, the glasswort and the flatsedges alone on the marsh's floor");
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
         assert!(blossom.iter().all(|b| [at("common reed"), at("cattails"), at("tussock sedges"), at("Mediterranean joint-firs")].contains(&b.plant)), "none drawn in flower but the reed's plumes, the cattails' heads, the sedges' spikes and the joint-firs' cones");
         assert_eq!(thicket.roosts(), 0, "none to sit in");
@@ -2965,7 +2966,7 @@ mod tests {
         let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).filter(|(_, n)| **n > 0).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
         let km2 = land_km2(&sites);
         eprintln!("Hustai: in summer {}, in winter {}, on {:.0} km² ({km2:?})", herd(&summer), herd(&winter), km2.iter().sum::<f32>());
-        let kept = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "demoiselle crane", "greylag goose", "swan goose"];
+        let kept = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "demoiselle crane", "greylag goose", "swan goose", "black-billed capercaillie", "hazel grouse"];
         for (i, a) in cat.animals.iter().enumerate() {
             let here = kept.iter().any(|n| k(n) == i);
             let awake = here && !["tarbagan marmot", "demoiselle crane", "greylag goose", "swan goose"].contains(&a.name.as_str());
@@ -3332,7 +3333,7 @@ mod tests {
             assert!(near(name).iter().any(|s| want.contains(s)), "by {name}'s mark: {:?}", near(name));
         }
         // its own plants, each of them, and the babul; nothing else
-        let ours = ["semal", "teak", "ain, dhaura and bija", "arjun and jamun", "mahua", "kulu and salai", "tendu and bhirra", "palash", "bamboo"];
+        let ours = ["semal", "teak", "ain, dhaura and bija", "arjun and jamun", "mahua", "kulu and salai", "tendu and bhirra", "palash", "bamboo", "flatsedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
