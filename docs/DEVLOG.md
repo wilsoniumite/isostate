@@ -12,6 +12,8 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 **The old game's measuring tools are gone.** Sweeps, bands, the gauge of elegance, probes and trials: about 80,000 lines. `isostate-core report` plays histories side by side and prints one table for each. Both starts of planet 7 play the same to the byte as before the cut.
 
+**Lighter books.** The accounts kept a row for every works in every year, and nobody could read the old ones. Now they keep last year's. In the colony of 1900 that was half of what the books held.
+
 **Tests in minutes.** A test of one mechanism plays a small content of 30 goods. Only the tests of the whole game play all 300.
 
 **A short gate, kept in git.** `tools/gate.py` merges, looks for private words, tests what changed, takes a picture and pushes. The old one took 84 minutes to land its last page.

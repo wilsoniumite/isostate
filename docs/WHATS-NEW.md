@@ -14,7 +14,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Ideas from work.** The region finds ideas by making things. Nothing comes by sea, and no year is fixed.
 
-**Twenty rules.** Rules has five groups with four choices each. It used to have 458.
+**Eighteen rules.** Rules has five short groups. It used to have 458 entries.
 
 **No great families.** A new game has no families who own a share of everything. They may come back after 1.0.
 
