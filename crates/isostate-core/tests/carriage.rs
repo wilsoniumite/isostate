@@ -30,9 +30,9 @@ fn off_by_default_and_in_the_game_and_not_written_while_off() {
     assert_eq!(back.carriage, P.carriage);
     assert!(back.prices.spoils_unkept);
     // the sweep's --set takes the word
-    let Q = sweep::set_field(&test_params(), "carriage.wage", &sweep::parse_value("island")).unwrap();
+    let Q = params::set_field(&test_params(), "carriage.wage", &params::parse_value("island")).unwrap();
     assert_eq!(Q.carriage.wage, carriage::Wage::Island);
-    assert!(sweep::set_field(&test_params(), "carriage.wage", &sweep::parse_value("county")).is_err());
+    assert!(params::set_field(&test_params(), "carriage.wage", &params::parse_value("county")).is_err());
 }
 
 #[test]

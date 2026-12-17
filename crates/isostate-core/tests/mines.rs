@@ -435,25 +435,25 @@ fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
     assert!(!off.mines.tenure);
     assert!(serde_json::to_value(&off).unwrap()["mines"].get("tenure").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.tenure" && e.value == false));
-    let on = sweep::set_field(&off, "mines.tenure", &serde_json::json!(true)).unwrap();
+    let on = params::set_field(&off, "mines.tenure", &serde_json::json!(true)).unwrap();
     assert!(on.mines.tenure);
     let back: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
     assert_eq!(back.mines, on.mines);
-    assert_eq!(sweep::set_field(&on, "mines.tenure", &serde_json::json!(false)).unwrap(), off);
+    assert_eq!(params::set_field(&on, "mines.tenure", &serde_json::json!(false)).unwrap(), off);
 }
 
 #[test]
 fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
     let mut P = test_params();
-    let off = sweep::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap();
+    let off = params::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap();
     assert!(!off.mines.royalty_activity);
     assert!(serde_json::to_value(&off).unwrap()["mines"].get("royalty_activity").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.royalty_activity" && e.value == false));
-    assert_eq!(sweep::set_field(&off, "mines.royalty_activity", &serde_json::json!(true)).unwrap(), P);
+    assert_eq!(params::set_field(&off, "mines.royalty_activity", &serde_json::json!(true)).unwrap(), P);
     assert!(P.mines.royalty_activity);
     let back: Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
     assert_eq!(back.mines, P.mines);
-    assert_eq!(sweep::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap(), off);
+    assert_eq!(params::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap(), off);
 
     // Two seams under one cell pay separate royalties at one market's wage.
     // Only the second working is open. December's wage alone would be too low.

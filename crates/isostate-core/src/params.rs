@@ -536,10 +536,10 @@ impl Rule for Params {
 /// an `impl Rule` next to its own (`impl Rule for HandsParams { const SWITCH:
 /// Option<&str> = Some("ration"); }`, or `{}` for a rule that says neither),
 /// and [`RULES`] lists each rule once by its field. The Rules tab
-/// (`rulebook`), an edit by hand (`edits::rule_refused`) and the core's table
-/// (`ablate`) read the rules' own word and keep no list of their own, so a new
+/// (`rulebook`), and an edit by hand (`edits::rule_refused`)
+/// read the rules' own word and keep no list of their own, so a new
 /// switch is written only in its own struct. Neither word moves the simulation:
-/// it is read only by the sandbox, the tab and the table.
+/// it is read only by the sandbox and the tab.
 pub trait Rule {
     /// The rule's own switch, by its field's name: `enabled` for most, and the
     /// one switch of a rule with no `enabled` (`hands.ration`). It is the
@@ -811,10 +811,9 @@ pub fn test_island_land(P: &mut Params) {
 /// would make another island).
 ///
 /// No game is played here either: `--old-land` is gone, and a saved game on
-/// it is refused. It stays for two readers. The cases that play a rule with
-/// every other rule off (`every_rule_off`, in a dozen of the core's tests)
-/// need some ground to stand on that is no rule's; and the core's table of
-/// switches (`ablate`) reads each rule against that same bare island. What
+/// it is refused. It stays for the cases that play a rule with every other
+/// rule off (`every_rule_off`, in a dozen of the core's tests), which need
+/// some ground to stand on that is no rule's. What
 /// replaces it is the same frozen piece of a globe as `test_island`'s, with
 /// the land's fields read from the file whatever the rules are.
 pub fn test_old_island(P: &mut Params) {
@@ -1023,8 +1022,7 @@ impl Default for Params {
 /// `P` with every rule switched off: each rule's struct at its `Default`, and
 /// the numbers no rule owns (the seed, the markets, the people's growth and the
 /// rest of the plain fields) as `P` has them. It is the island with none of the
-/// game's rules, the reference the core's table reads each switch against
-/// (`ablate::asked`). It is what the port's rules were until 3 December 2026,
+/// game's rules, the reference a test reads one rule against. It is what the port's rules were until 3 December 2026,
 /// but for the room of the works' table (`F_max`). With the land's rule off
 /// the island is the tests' old island, on its own map (`test_old_island`): the map's size is a
 /// plain field, and the game's is the globe's since stage 5c2.
@@ -1342,4 +1340,101 @@ mod tests {
         let over = default_params().with_json_overrides(r#"{"canals": {"cost": 0.2}}"#).unwrap();
         assert!(over.canals.enabled && over.canals.cost == 0.2 && over.tree == default_params().tree);
     }
+}
+
+// ---------------------------------------------------------------- setting a parameter by name
+
+/// A value as typed: JSON where it parses as JSON (`2.5`, `true`, `[1,2]`), else
+/// a plain word (`commons`).
+pub fn parse_value(s: &str) -> serde_json::Value {
+    serde_json::from_str(s).unwrap_or_else(|_| serde_json::Value::String(s.to_string()))
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut diag = row[0];
+        row[0] = i;
+        for j in 1..=b.len() {
+            let next = (row[j] + 1).min(row[j - 1] + 1).min(diag + (a[i - 1] != b[j - 1]) as usize);
+            diag = row[j];
+            row[j] = next;
+        }
+    }
+    row[b.len()]
+}
+
+/// The known names closest to a misspelt one: a few letters off, or one inside the other.
+fn near_matches<'a>(bad: &str, known: &[&'a str]) -> Vec<&'a str> {
+    let len = bad.chars().count();
+    let limit = (len / 3).clamp(2, 3).min(len.saturating_sub(1));
+    let mut scored: Vec<(usize, &str)> = known
+        .iter()
+        .filter_map(|&k| {
+            let d = edit_distance(bad, k);
+            // the one-letter parameters W and H are inside most words: a name counts from three letters
+            let inside = bad.len() >= 3 && (k.contains(bad) || (k.len() >= 3 && bad.contains(k)));
+            (d <= limit || inside).then_some((d, k))
+        })
+        .collect();
+    scored.sort();
+    // land: with a name a letter or two off, a shorter name that merely sits inside
+    // the misspelt one (`land` in `land_thetta`) is noise, and is not offered
+    if scored.iter().any(|&(d, _)| d <= limit) {
+        scored.retain(|&(d, k)| d <= limit || k.contains(bad));
+    }
+    scored.into_iter().take(6).map(|(_, k)| k).collect()
+}
+
+/// serde's refusal in the words of the command line. Its message for a field a
+/// struct does not have lists the fields it does have, between backticks, which
+/// is where the near matches come from.
+fn explain(key: &str, value: &serde_json::Value, msg: &str) -> String {
+    let Some(rest) = msg.strip_prefix("unknown field `") else {
+        return format!("--set {key}={value}: {msg}");
+    };
+    let bad = rest.split('`').next().unwrap_or("");
+    let listed = rest.split_once("expected").map_or("", |(_, tail)| tail);
+    let known: Vec<&str> = listed.split('`').skip(1).step_by(2).collect();
+    let parts: Vec<&str> = key.split('.').collect();
+    let owner = parts.iter().position(|p| *p == bad).map(|d| parts[..d].join(".")).unwrap_or_default();
+    let place = if owner.is_empty() { String::new() } else { format!(" in {owner}") };
+    let near = near_matches(bad, &known);
+    if known.is_empty() {
+        format!("--set {key}: there is no parameter {bad:?}{place}")
+    } else if near.is_empty() {
+        format!("--set {key}: there is no parameter {bad:?}{place}. The parameters{place} are: {}", known.join(", "))
+    } else {
+        format!("--set {key}: there is no parameter {bad:?}{place}. Did you mean {}?", near.join(" or "))
+    }
+}
+
+/// `base` with the field at the dotted path `key` set to `value`. The change is
+/// made to the JSON form and read back, so every field serde knows can be set and
+/// a wrong name or a wrong type is refused in serde's own words.
+pub fn set_field<T: Serialize + serde::de::DeserializeOwned>(base: &T, key: &str, value: &serde_json::Value) -> Result<T, String> {
+    let mut doc = serde_json::to_value(base).map_err(|e| format!("--set {key}: {e}"))?;
+    let parts: Vec<&str> = key.split('.').collect();
+    if parts.iter().any(|p| p.is_empty()) {
+        return Err(format!("--set {key}: not a parameter name"));
+    }
+    let mut cur = &mut doc;
+    for (d, part) in parts.iter().enumerate() {
+        let Some(obj) = cur.as_object_mut() else {
+            return Err(format!("--set {key}: {} is a single value, not a group of parameters", parts[..d].join(".")));
+        };
+        if d + 1 == parts.len() {
+            obj.insert(part.to_string(), value.clone());
+            break;
+        }
+        // a mechanism left at its default is not written out: start it from there
+        cur = obj.entry(part.to_string()).or_insert_with(|| serde_json::json!({}));
+    }
+    // a setting retired in stage 5 of the pass over the rules is refused by
+    // what it became, not as a name nobody has heard of
+    if let Some(why) = retired(&doc) {
+        return Err(format!("--set {key}: {why}"));
+    }
+    serde_json::from_value(doc).map_err(|e| explain(key, value, &e.to_string()))
 }

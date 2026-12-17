@@ -18,7 +18,7 @@ use isostate_core::edits::{self, Edit};
 use isostate_core::params::{test_params, switches, RULES};
 use isostate_core::rulebook::{player_names, rulebook, unfound, Entry, Kind, FIXED, WIDE, WIDE_OFFERS};
 use isostate_core::save::Game;
-use isostate_core::sweep::set_field;
+use isostate_core::params::set_field;
 
 fn entry<'a>(book: &'a [Entry], name: &str) -> Option<&'a Entry> {
     book.iter().find(|e| e.name == name)

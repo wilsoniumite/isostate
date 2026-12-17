@@ -654,7 +654,7 @@ pub fn fixed_at_start(name: &str) -> bool {
 }
 
 /// The rules as they would stand with `name` set to `value` by hand, or the
-/// sentence that refuses it: `sweep::set_field` on the run's own parameters,
+/// sentence that refuses it: `params::set_field` on the run's own parameters,
 /// then `Params::check`, and the refusals of section 2.7 of the design.
 fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Params, String> {
     if fixed_at_start(name) {
@@ -663,7 +663,7 @@ fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Pa
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));
     }
-    let P = crate::sweep::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
+    let P = crate::params::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
     P.check()?;
     if P == *params {
         return Err(format!("the rule {name} is {value} already"));

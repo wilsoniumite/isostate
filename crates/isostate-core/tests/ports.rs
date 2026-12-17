@@ -32,7 +32,6 @@ fn off_nothing_is_kept_and_on_only_the_shore_edges_move() {
     let off = sim::run_with(&P, test_content(), false, true).expect("money is conserved");
     assert!(off.state.ports == PortState::default());
     assert!(!off.events.iter().any(|e| e.kind == "port"));
-    assert!(ports::facts(&off).is_empty());
     // the same state's graph made again with the switch on: every edge that does not
     // join a cell to the water is the off graph's to the bit, and every one that does
     // costs its berth's charge

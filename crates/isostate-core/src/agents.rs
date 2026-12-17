@@ -180,7 +180,7 @@ pub(crate) fn accept_imports(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{default_params, rulebook::rulebook, sweep::set_field};
+    use crate::{default_params, rulebook::rulebook, params::set_field};
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-8, "{a} vs {b}");

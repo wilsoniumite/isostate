@@ -23,7 +23,6 @@
 //! theirs.
 #![allow(non_snake_case)]
 
-use isostate_core::atlas_ideas;
 use isostate_core::edits::{self, Dated, Edit, PinWhen};
 use isostate_core::inspect::{Learnt, Thing, tell_with};
 use isostate_core::island_ideas::{IslandIdeas, drop_choices};
@@ -67,60 +66,6 @@ fn to_january(end: i64, until: i64) -> (Sim, Learnt) {
 
 fn ideas(sim: &Sim, learnt: &Learnt) -> IslandIdeas {
     tell_with(sim, Thing::Ideas, Some(learnt)).expect("the island's ideas are told").timeline.expect("a timeline")
-}
-
-#[test]
-fn every_idea_has_a_row_and_the_years_are_the_games_own_finds() {
-    let (P, content) = game(1830);
-    let (sim, learnt) = play(&P, content.clone(), &[]);
-    let (st, C) = (&sim.st, &sim.content);
-    let t0 = std::time::Instant::now();
-    for _ in 0..50 {
-        let _ = ideas(&sim, &learnt);
-    }
-    eprintln!("the island's ideas told in {:.3} ms on the mean of 50", t0.elapsed().as_secs_f64() * 1e3 / 50.0);
-    let i = ideas(&sim, &learnt);
-    assert_eq!((i.from, i.now, i.end), (1750, sim.year, 1830));
-
-    // a row for every idea of the data, and for nothing else
-    // (a machine that tends is a use with the name of the idea of the tree it waits on: two ideas, two rows)
-    assert_eq!(i.rows().count(), C.NT + C.tasks.uses.len(), "one row an idea: {} of the tree and {} uses", C.NT, C.tasks.uses.len());
-    for n in &C.tech_name {
-        assert_eq!(i.rows().filter(|r| r.kind != "use" && r.name == *n).count(), 1, "{n} has one row");
-    }
-    for u in &C.tasks.uses {
-        assert_eq!(i.rows().filter(|r| r.kind == "use" && r.name == u.name).count(), 1, "{} has one row", u.name);
-    }
-    assert!(i.groups.iter().all(|g| !g.rows.is_empty() && !g.name.is_empty()));
-    assert_eq!(i.groups.last().map(|g| g.name.as_str()), Some("Machines for tasks"));
-
-    // the atlas's third plate, watching the same island for itself
-    let (isl, _) = atlas_ideas::one_island(&P, content, &[], 7).expect("the atlas plays the island");
-    let mut found = 0;
-    for k in 0..C.NT {
-        let r = i.row(&C.tech_name[k]).unwrap();
-        assert_eq!(r.found, isl.found[k], "{}: the year found", r.name);
-        assert_eq!(r.town.as_ref().map(|t| t.0), isl.town[k], "{}: the town found in", r.name);
-        assert_eq!(r.at_start, C.tech_known[k]);
-        assert_eq!(r.target, C.tech_target[k].gt(&0).then_some(C.tech_target[k]));
-        if r.found.is_some() && !r.at_start {
-            found += 1;
-            assert!(r.drag.is_err(), "{}: a find cannot be dragged", r.name);
-            // every town that knows it, with the year the atlas saw it come to know it
-            for (name, y) in &r.learnt {
-                let t = isl.towns.iter().find(|t| &t.name == name && st.town_active[t.index]).unwrap_or_else(|| panic!("{name}"));
-                assert_eq!(*y, t.knew[k], "{}: the year {name} came to know it", r.name);
-            }
-            let knowing = isl.towns.iter().filter(|t| st.town_active[t.index] && st.know[(t.index, k)] > atlas_ideas::KNOWS).count();
-            assert_eq!(r.learnt.len(), knowing, "{}: the towns that know it", r.name);
-        } else if r.found.is_none() {
-            assert!(!r.waits.is_empty(), "{}: says what it waits on", r.name);
-        }
-    }
-    assert!(found >= 5, "island 7 finds several ideas by 1830 ({found})");
-    for (u, us) in C.tasks.uses.iter().enumerate() {
-        assert_eq!(i.use_row(&us.name).unwrap().found, isl.use_found[u], "{}", us.name);
-    }
 }
 
 #[test]

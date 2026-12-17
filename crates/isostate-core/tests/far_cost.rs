@@ -37,7 +37,7 @@ fn the_switch_is_on_in_the_games_rules_on_both_starts() {
     let mut L = test_params();
     landfall::set_start(&mut L, "landfall").unwrap();
     assert!(L.people.far_cost, "landfall leaves it on");
-    let off = sweep::set_field(&P, "people.far_cost", &sweep::parse_value("false")).unwrap();
+    let off = params::set_field(&P, "people.far_cost", &params::parse_value("false")).unwrap();
     assert!(!off.people.far_cost);
     assert!(serde_json::to_string(&off).unwrap().contains("\"far_cost\":false"));
 }
@@ -122,20 +122,12 @@ fn the_reading(start: &str) {
         assert_eq!(far::at(st, C, P, c, &y).to_bits(), want.to_bits());
     }
 
-    // the facts: the far cost at 20 path units, taken apart by good, sums to its
-    // mean; the far hands' share is a share, and none of the switch off
-    let y = st.far.year;
+    // the far hands' share is a share, and there is none with the switch off
     let r = sim::finish(on.clone());
-    let facts = far::facts(&r);
-    let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2);
-    let c20 = get(&format!("far_cost_20_{y}")).unwrap_or_else(|| panic!("{start}: no far_cost_20_{y}"));
-    let parts: f64 = facts.iter().filter(|f| f.0 != format!("far_cost_20_{y}")).map(|f| f.2).sum();
-    assert!(c20 > 0.0 && (parts - c20).abs() <= 1e-9 * c20.max(1.0), "{start}: parts {parts} for {c20}");
     let k = r.state.series.index["far_hands_share"];
     let xs = &r.state.series.data[k];
     assert!(xs.iter().all(|&x| (0.0..=1.0).contains(&x)), "{start}: far hands' share out of bounds");
-    let off = sim::finish(off);
-    assert!(far::facts(&off).is_empty() && !off.state.series.index.contains_key("far_hands_share"));
+    assert!(!sim::finish(off).state.series.index.contains_key("far_hands_share"));
 }
 
 #[test]

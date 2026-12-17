@@ -36,10 +36,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::{Gathered, Kind};
 use crate::observer::national_prices;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 use crate::util::pairwise_sum_by;
 
@@ -50,10 +48,6 @@ pub const STANDIN_CAP: f64 = 64.0;
 /// town's wage within.
 pub const WAGE_LO: f64 = 0.02;
 pub const WAGE_HI: f64 = 500.0;
-
-/// The facts count prices and wages at a bound from this year on: the first
-/// fifty years are the port's own and not what the anchors are for.
-pub const BOUND_FROM: i64 = 1801;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -303,69 +297,3 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params) {
     lr.months = 0;
 }
 
-/// What the sweep notes month by month, under the rules on or off, since what
-/// it counts is the question the mechanism answers: town-months from
-/// `BOUND_FROM` on, and of them those in which each good's price, and the
-/// wage, stood at a bound.
-#[derive(Clone, Debug, Default)]
-pub struct BoundNotes {
-    pub town_months: usize,
-    pub goods: Vec<usize>,
-    pub wage: usize,
-}
-
-/// A price or wage within a millionth (in its logarithm) of a bound stands at it.
-fn at(x: f64, lo: f64, hi: f64) -> bool {
-    x <= lo * (1.0 + 1e-6) || x >= hi * (1.0 - 1e-6)
-}
-
-/// Called from `facts::gather_month`, after each month of the recorded run.
-pub fn gather_month(n: &mut BoundNotes, st: &State, C: &Content, P: &Params, year: i64) {
-    if year < BOUND_FROM {
-        return;
-    }
-    if n.goods.len() != C.G {
-        n.goods = vec![0; C.G];
-    }
-    let (wlo, whi) = wage_bounds(st, P);
-    let lohi: Vec<(f64, f64)> = (0..C.G).map(|g| (floor(st, P, C, g), ceiling(st, P, C, g))).collect();
-    for t in (0..st.T_max).filter(|&t| st.town_active[t] && st.pop[t] > 0.0) {
-        n.town_months += 1;
-        for (g, &(lo, hi)) in lohi.iter().enumerate() {
-            n.goods[g] += at(st.price[(t, g)], lo, hi) as usize;
-        }
-        n.wage += at(st.wage[t], wlo, whi) as usize;
-    }
-}
-
-/// Facts for the sweep's table, under "Prices and cycles" (`facts::stylised_facts`).
-///
-/// - `months_at_bound_GOOD`: the share of town-months from 1801 on in which
-///   the good's price stood at its floor or ceiling, and `months_at_bound_wage`
-///   the same for the wage, whatever the switch (with it off the bounds are the
-///   port's constants);
-/// - `anchor_Y` and `wage_scale_Y` at the sweep's marks, as the year ended
-///   (only with the mechanism on).
-///
-/// (`works_slots_used`, the places in the works' table taken by the run's end,
-/// is among the works' facts.)
-pub fn facts(r: &RunResult, g: &Gathered) -> Vec<(String, Kind, f64)> {
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    let n = &g.months.bounds;
-    let share = |k: usize| if n.town_months > 0 { k as f64 / n.town_months as f64 } else { f64::NAN };
-    for (k, name) in C.good_name.iter().enumerate() {
-        out.push((format!("months_at_bound_{name}"), Kind::Share, share(n.goods.get(k).copied().unwrap_or(0))));
-    }
-    out.push(("months_at_bound_wage".into(), Kind::Share, share(n.wage)));
-    if P.longrun.enabled {
-        let y0 = C.start_year;
-        let y1 = y0 + r.rec.n_years as i64 - 1;
-        for y in crate::facts::marks(y0, y1) {
-            let (a, w) = st.longrun.years.get((y - y0) as usize).copied().unwrap_or((f64::NAN, f64::NAN));
-            out.push((format!("anchor_{y}"), Kind::Ratio, a));
-            out.push((format!("wage_scale_{y}"), Kind::Ratio, w));
-        }
-    }
-    out
-}

@@ -42,14 +42,11 @@ fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
     for (n, &(key, became)) in RETIRED.iter().enumerate() {
         // the sweep's --set, over either set of rules (a mechanism left at its default is started from there)
         for P in [test_params(), test_params()] {
-            let err = sweep::set_field(&P, key, &json!(1)).expect_err(key);
+            let err = params::set_field(&P, key, &json!(1)).expect_err(key);
             assert!(err.starts_with(&format!("--set {key}: ")), "{err}");
             says_retired(&err, key, became);
         }
         // and the whole of a sweep's settings, refused before anything runs
-        let args: Vec<String> = ["--out", "x", "--rules", "game", "--set", &format!("{key}=1")].iter().map(|s| s.to_string()).collect();
-        let o = sweep::parse_args(&args).unwrap();
-        says_retired(&sweep::settings(&o).err().expect(key), key, became);
 
         // a settings file, in TOML and in JSON, laid over the game's rules or read on its own
         let (toml, json) = as_files(key);
@@ -78,8 +75,6 @@ fn the_command_lines_refuse_a_retired_setting_before_anything_runs() {
     let out = scratch("out");
     let dir = out.to_str().unwrap();
     let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    let err = sweep::command(&args(&["--seeds", "1", "--rules", "game", "--set", "mines.payback=4", "--out", dir, "--quiet"]), false).unwrap_err();
-    assert!(err.contains("mines.payback is no longer a setting") && err.contains("mines.open_at"), "{err}");
     let file = scratch("params.toml");
     std::fs::write(&file, "[canals]\nhurdle = 0.1\ninduced = 1.0\n").unwrap();
     let err = cli::main_with_args(&args(&["run", "--out", dir, "--rules", "game", "--params", file.to_str().unwrap()])).unwrap_err();
@@ -102,7 +97,7 @@ fn no_retired_name_is_a_setting_again() {
     }
     // the settings that stay beside them are still settings (the critic's three wait for stage 6)
     for key in ["people.found_cells", "people.found_spacing", "carting.max_share", "canals.hurdle", "mines.sink", "mines.open_at", "railways.districts"] {
-        sweep::set_field(&test_params(), key, &json!(2)).unwrap_or_else(|e| panic!("{key}: {e}"));
+        params::set_field(&test_params(), key, &json!(2)).unwrap_or_else(|e| panic!("{key}: {e}"));
     }
 }
 
@@ -173,7 +168,7 @@ fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
     }
     // typed today, they are not settings
     for key in params::FORGOTTEN {
-        assert!(sweep::set_field(&P, key, &json!(1)).is_err(), "--set {key}");
+        assert!(params::set_field(&P, key, &json!(1)).is_err(), "--set {key}");
     }
 }
 
@@ -196,5 +191,5 @@ fn an_old_params_file_that_names_railways_climb_still_reads() {
     assert_eq!(Params::from_toml_str(&toml).unwrap(), P, "TOML");
     assert_eq!(test_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
     assert_eq!(test_params().with_toml_overrides("[railways]\nclimb = true\ncool_years = 7\n").unwrap(), P);
-    assert!(sweep::set_field(&P, "railways.climb", &json!(true)).is_err());
+    assert!(params::set_field(&P, "railways.climb", &json!(true)).is_err());
 }
