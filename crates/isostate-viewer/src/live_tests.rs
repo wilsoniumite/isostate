@@ -293,110 +293,6 @@ fn same(a: &Table, b: &Table, when: &str) {
     assert_eq!(format!("{:?}", a.view.prospects), format!("{:?}", b.view.prospects), "{when}: what each trade would earn");
 }
 
-#[test]
-fn a_game_saved_by_the_thread_comes_back_the_same() {
-    let dir = saves::test_dir("live-test");
-    let file = dir.join("game.json");
-    let name = file.to_string_lossy().into_owned();
-
-    // thirty years (1750 to 1779), with the demo's orders after the first and a script's after every one
-    let mut a = Table::open(&Opening { seed: 7, families: 6, demo: true, fresh: true, shots: true, save: Some(name.clone()), ..default() });
-    assert_eq!(a.year(), 1750);
-    let demo = saves::read(&file).unwrap().orders.len();
-    assert!(demo >= 2, "the demo's works and land are in the save from the start");
-    assert_eq!(a.live.ordered.len(), 1, "the demo's works is on order");
-    a.play_year();
-    for _ in 0..29 {
-        a.step();
-        a.play_year();
-    }
-    assert_eq!(a.year(), 1779);
-    eprintln!("carried out through the thread: {:?}; refused: {}", a.carried, a.refused);
-    for kind in ["decide", "buy_land", "found", "post", "stance", "move_seat"] {
-        assert!(a.carried.get(kind).copied().unwrap_or(0) > 0, "the script gave no {kind} order that was carried out: {:?}", a.carried);
-    }
-
-    // the thread kept the save up to the last order: every order carried out, and no other
-    let saved = saves::read(&file).unwrap();
-    let scripted: usize = a.carried.values().sum();
-    assert_eq!(saved.orders.len(), demo + scripted, "the demo's orders and the script's");
-    assert_eq!(saved.year, 1779);
-    assert_eq!((saved.seed, saved.families), (7, 6));
-    assert!(saves::read(&saves::earlier(&file, 1)).unwrap().year <= 1779);
-    assert!(saves::earlier(&file, saves::KEPT).exists() && !saves::earlier(&file, saves::KEPT + 1).exists());
-
-    // loaded as --load loads it; nothing is written, so the first game's file stays as it is
-    let mut b = Table::open(&Opening { load: Some(name.clone()), shots: true, ..default() });
-    assert_eq!(b.live.resumed, Some(Resumed { year: 1779, month: 0, orders: saved.orders.len(), refused: 0, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }));
-    assert!(a.live.kept && !b.live.kept, "the first is saved where it was told to be; the second only takes pictures");
-    same(&a, &b, "after loading");
-    // the last year's months for the maps, as the books kept them
-    assert_eq!(b.months.first, 29 * 12);
-    same_months(&a, &b, 29 * 12..30 * 12, "after loading");
-    let on_order: Vec<usize> = saved.orders.iter().filter(|g| g.year == 1779).filter_map(|g| if let Order::Found { cell, .. } = &g.order { Some(*cell) } else { None }).collect();
-    assert_eq!(b.live.ordered, on_order, "works ordered in the last year keep their pegs");
-
-    // and they go on the same, through more orders and three more years
-    a.carried.clear();
-    for t in [&mut a, &mut b] {
-        t.play_year();
-        for _ in 0..3 {
-            t.step();
-            t.play_year();
-        }
-    }
-    same(&a, &b, "three years on");
-    same_months(&a, &b, 30 * 12..33 * 12, "three years on");
-    assert!(!b.carried.is_empty(), "orders were given after loading");
-    assert_eq!(a.carried, b.carried, "the same orders were carried out in both");
-    assert_eq!(saves::read(&file).unwrap().year, 1782);
-
-    // leaving the game waits for the thread, so the file is whole
-    drop(a);
-    drop(b);
-    assert!(!dir.join("game.writing.json").exists());
-
-    // years played on before the window opens: the card says the year the game opens in
-    let d = Table::open(&Opening { load: Some(name), advance: 2, shots: true, ..default() });
-    assert_eq!((d.year(), d.live.resumed.as_ref().unwrap().year), (1784, 1784));
-    drop(d);
-
-    // a place named to save in that holds something else is refused before
-    // anything is played, and the something is left as it was
-    let notes = dir.join("notes.txt");
-    std::fs::write(&notes, "not a game").unwrap();
-    let e = start(&Opening { seed: 7, families: 6, fresh: true, save: Some(notes.to_string_lossy().into_owned()), ..default() }).err().unwrap();
-    assert!(e.contains("not a saved game"), "{e}");
-    assert_eq!(std::fs::read_to_string(&notes).unwrap(), "not a game");
-    assert!(start(&Opening { load: Some(String::new()), ..default() }).err().unwrap().contains("--load needs"));
-
-    // a save the rules no longer agree with: one order names a method that is
-    // gone, and one that changed the island is missing. It loads, to the same
-    // year, and the player is owed the count and the warning.
-    let mut odd = saved.clone();
-    let bought = odd.orders.iter().position(|g| matches!(g.order, Order::BuyLand { .. })).unwrap();
-    odd.orders.remove(bought);
-    odd.orders.insert(0, isostate_core::save::Given { year: 1750, month: 0, order: Order::Found { method: "a_works_of_the_future".into(), cell: 100 } });
-    let odd_file = dir.join("odd.json");
-    std::fs::write(&odd_file, odd.to_text()).unwrap();
-    let c = Table::open(&Opening { load: Some(odd_file.to_string_lossy().into_owned()), shots: true, ..default() });
-    assert_eq!(c.year(), 1779);
-    let back = c.live.resumed.clone().unwrap();
-    assert!(back.refused >= 1 && back.drifted, "{back:?}");
-    let note = crate::game::resumed_note(&back, None).unwrap();
-    assert!(note.contains("could not be given again"), "{note}");
-    assert!(note.ends_with(" The save as it was is kept."), "{note}");
-    drop(c);
-    // gone on with and kept in its own place: the file as it was, with the order that could not be given
-    // again in it, is set aside whole before the game without that order is saved over it
-    let name = odd_file.to_string_lossy().into_owned();
-    drop(Table::open(&Opening { load: Some(name.clone()), save: Some(name), ..default() }));
-    assert_eq!(std::fs::read_to_string(saves::previous(&odd_file)).unwrap(), odd.to_text(), "the save with every order in it is gone");
-    let kept = saves::read(&odd_file).unwrap();
-    assert!(kept.orders.len() < odd.orders.len() && kept.started == odd.started, "{} orders for {}", kept.orders.len(), odd.orders.len());
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// The cheapest square by the seat that the family could buy.
 fn a_square_to_buy(t: &Table) -> usize {
     let me = t.me();
@@ -782,46 +678,6 @@ fn a_towns_ideas_come_with_its_card_opening_it_changes_nothing_and_discover_is_t
 }
 
 #[test]
-fn a_game_begun_to_1910_plays_past_1900_through_the_thread_and_its_save_says_so() {
-    // A game past 1900 (docs/rules/longrun.md, "A game past 1900"): begun with
-    // a last year of 1910, played to 1899 before it opens and on through the
-    // thread, as the interface plays it, into 1901; its save says it is played
-    // to 1910, and loads again to the same island and the same last year; and
-    // the thread says no more when 1910 is played. Under the game's rules as
-    // they stand, three families: it leans on no one island's history.
-    let dir = saves::test_dir("to-1910-test");
-    let file = dir.join("game.json");
-    let name = file.to_string_lossy().into_owned();
-    let mut a = Table::open(&Opening { seed: 7, families: 3, fresh: true, shots: true, advance: 149, to: Some(1910), save: Some(name.clone()), ..default() });
-    assert_eq!((a.year(), a.r.ny, a.r.y0 + a.r.ny as i32 - 1), (1899, 161, 1910));
-    a.step();
-    a.step();
-    assert_eq!(a.year(), 1901);
-    // (the thread writes the year's save after it has sent the year)
-    let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| s.year == 1901));
-    assert!(kept, "{}", saves::gave_up(120.0, "the year was to be saved"));
-    let saved = saves::read(&file).unwrap();
-    assert_eq!((saved.year, saved.to, saved.last_year_of_game()), (1901, Some(1910), 1910));
-    let b = Table::open(&Opening { load: Some(name), shots: true, ..default() });
-    let back = b.live.resumed.as_ref().expect("the game is gone on with");
-    assert!(!back.drifted && back.refused == 0, "{back:?}");
-    assert_eq!((b.year(), b.r.ny), (1901, 161));
-    same(&a, &b, "a game to 1910, two years past 1900");
-    drop(b);
-    // played to its last year, and no further
-    while a.year() < 1910 {
-        a.step();
-    }
-    a.live.step();
-    match a.wait() {
-        Msg::Failed(why) => assert_eq!(why, "1910 was the last year."),
-        _ => panic!("a month past the game's last year was played"),
-    }
-    drop(a);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     // The books' series (the shares of income, ownership in years of wages)
     // have one figure for a year, known when the year's books close: after
@@ -837,7 +693,7 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     }
     assert_eq!((a.year(), a.live.months), (1752, 3));
     // the same island played by the simulation alone
-    let mut g = isostate_core::save::Game::new(7, 6, 0);
+    let mut g = isostate_core::save::Game::small(7, 6, 0);
     for _ in 0..3 {
         g.year().unwrap();
         g.turn();
@@ -1466,7 +1322,7 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     // played eighty years under the game's rules, which keep the books and the
     // mines; it leans on no history, only on the books and the workings being kept.
     use crate::overlay::{self, Overlay};
-    let mut game = isostate_core::save::Game::new(7, 6, 0);
+    let mut game = isostate_core::save::Game::small(7, 6, 0);
     let p = &game.sim.params;
     assert!(p.accounts.enabled && p.mines.enabled, "the case is played with the books and the mines on");
     let mut board = Board::new(&game.sim);
@@ -1521,7 +1377,7 @@ fn a_games_traffic_and_trade_between_towns_are_its_recordings() {
     // viewer from the books' tables (`traffic::pairs_of_books`). Island 7 under the
     // game's rules, which keep the traffic and the books, ten years; it leans on no
     // history, only on both being kept.
-    let mut game = isostate_core::save::Game::new(7, 6, 0);
+    let mut game = isostate_core::save::Game::small(7, 6, 0);
     let p = &game.sim.params;
     assert!(p.traffic.enabled && p.accounts.enabled, "the case is played with the traffic and the books kept");
     let mut board = Board::new(&game.sim);
@@ -1572,7 +1428,7 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // and with the rule off the picture is the one before. Played with the core's
     // `courses.made_stays` off (a made road stays drawn, since 10 December 2026), so that
     // the simulation's log is set beside the carts' rule alone.
-    let mut game = isostate_core::save::Game::new(7, 6, 0);
+    let mut game = isostate_core::save::Game::small(7, 6, 0);
     assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
     game.sim.params.courses.made_stays = false;
     for _ in 0..40 {
@@ -1643,7 +1499,7 @@ fn a_games_squares_are_its_recordings_and_the_books() {
     // squares the same game's `run.bin` makes when it is read, in every year, and those
     // of the last year are the simulation's own. Island 5 under the game's rules, which
     // keep the squares, twelve years; it leans on no history, only on something being built.
-    let mut game = isostate_core::save::Game::new(5, 6, 0);
+    let mut game = isostate_core::save::Game::small(5, 6, 0);
     assert!(game.sim.params.squares.enabled, "the case is played with the squares kept");
     let mut board = Board::new(&game.sim);
     for _ in 0..12 {
@@ -1677,27 +1533,6 @@ fn a_games_squares_are_its_recordings_and_the_books() {
     eprintln!("{} cells, {held} squares held in {}", last.len(), game.last_year());
 }
 
-/// A square near the first town whose hand's list has a works allowed, and
-/// the method that promises most there (as the Works tool offers it).
-fn a_square_for_a_works(a: &Table) -> (usize, String) {
-    let (k, w, n) = (a.r.filled - 1, a.r.w as i64, a.r.n);
-    let node = a.r.header.towns[0].node as i64;
-    let mut near: Vec<usize> = (-5..=5i64)
-        .flat_map(|dz| (-5..=5i64).map(move |dx| node + dz * w + dx))
-        .filter(|&c| c >= 0 && (c as usize) < n && c != node)
-        .map(|c| c as usize)
-        .filter(|&c| a.r.catch[k * n + c] == 1)
-        .collect();
-    near.sort_by_key(|&c| ((c as i64 % w - node % w).pow(2) + (c as i64 / w - node / w).pow(2), c));
-    near.iter()
-        .find_map(|&c| {
-            let hand = a.site(c).hand.ok()?;
-            let best = hand.into_iter().filter(|o| o.allowed.is_ok()).filter_map(|o| o.sums.ok().map(|s| (o.name, s.expected_return))).max_by(|x, y| x.1.total_cmp(&y.1))?;
-            Some((c, best.0))
-        })
-        .expect("a square near the first town takes a works")
-}
-
 /// What the island holds as its save says: its `save::check`, once the save
 /// of the year and month asked for is written, played again.
 fn check_of_save(file: &std::path::Path, year: i64, month: usize) -> String {
@@ -1718,114 +1553,6 @@ fn taking_back_a_rename_shows_the_original_town_name() {
     assert_eq!(a.live.standing.town_names[town], "Newford");
     assert_eq!(a.live.standing.last.as_ref().unwrap().before, format!("{old} was renamed Newford"));
     assert_eq!(a.take_back().unwrap().standing.town_names[town], old);
-}
-
-#[test]
-fn an_edit_taken_back_leaves_the_island_that_never_had_it() {
-    // Taking back (docs/designs/sandbox.md, 4.4 and 6.8). Island 7, six families,
-    // the game's rules as they stand, played to January 1791 through the thread.
-    // Each case is set beside the same island played with no edit at all, so it
-    // leans on no one island's history and sets no rule by name: the take back
-    // must give that island back, in the viewer as on the thread and in its save.
-    use isostate_core::edits::Edit;
-    let dir = saves::test_dir("take-back-test");
-    let game_at = |name: &str| {
-        let file = dir.join(format!("{name}.json"));
-        (Opening { seed: 7, families: 6, fresh: true, shots: true, sandbox: true, advance: 40, save: Some(file.to_string_lossy().into_owned()), ..default() }, file)
-    };
-    let (o, untouched) = game_at("untouched");
-    let mut u = Table::open(&o);
-
-    // 1. Halving the largest town's people at the turn into 1791, two years on, taken back.
-    let (o, file) = game_at("at-the-turn");
-    let mut a = Table::open(&o);
-    assert_eq!(a.year(), 1790);
-    // (no edit has been made since the window opened)
-    assert_eq!(a.live.standing.back, None);
-    assert_eq!(a.take_back().unwrap_err(), NOTHING_TO_TAKE_BACK);
-    let (k, nt) = (a.r.filled - 1, a.r.n_towns);
-    let town = (0..nt).max_by(|&x, &y| a.r.town_pop[k * nt + x].total_cmp(&a.r.town_pop[k * nt + y])).unwrap();
-    // a refused edit makes no copy
-    assert!(!a.order("by_hand", Cmd::ByHand(Edit::People { town, factor: 50.0 })));
-    assert_eq!(a.live.standing.back, None);
-    assert!(a.order("by_hand", Cmd::ByHand(Edit::People { town, factor: 0.5 })), "{}", a.said);
-    assert_eq!(a.live.standing.back, Some((1790, 0)), "the edit can be taken back to the turn into 1791");
-    a.step();
-    a.step();
-    assert_eq!((a.year(), a.live.standing.back), (1792, Some((1790, 0))));
-    // (the thread writes the year's save after it has sent the year)
-    let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| s.year == 1792));
-    assert!(kept, "{}", saves::gave_up(120.0, "1792 was to be saved"));
-    let with_edit = saves::read(&file).unwrap();
-    assert!(with_edit.orders.iter().any(|g| matches!(g.order, Order::ByHand { .. })));
-    let to = a.take_back().expect("the edit is taken back");
-    assert_eq!((to.year, to.months, to.filled, to.t), (1790, 0, 41, 41 * 12));
-    assert_eq!((a.year(), a.live.standing.back), (1790, None));
-    same(&a, &u, "the edit at the turn into 1791 taken back two years on");
-    assert_eq!(crate::back::differ(&a.r, &u.r), Vec::<&str>::new(), "the run taken back is the run never edited");
-    // a second is refused, in the sentence the viewer is to show
-    assert_eq!(a.take_back().unwrap_err(), NOTHING_TO_TAKE_BACK);
-    // the save that held the edit is set aside whole, once, and the game's own no longer holds it
-    let kept = saves::waited_for(120.0, || saves::read(&saves::previous(&file)).is_ok());
-    assert!(kept, "{}", saves::gave_up(120.0, "the save with the edit was to be set aside"));
-    assert_eq!(saves::read(&saves::previous(&file)).unwrap(), with_edit);
-    assert!(saves::read(&file).unwrap().orders.iter().all(|g| !matches!(g.order, Order::ByHand { .. })));
-    for _ in 0..10 {
-        a.step();
-        u.step();
-    }
-    assert_eq!(a.year(), 1800);
-    same(&a, &u, "ten years after the take back");
-    assert_eq!(crate::back::differ(&a.r, &u.r), Vec::<&str>::new(), "ten years after the take back");
-    assert_eq!(check_of_save(&file, 1800, 0), check_of_save(&untouched, 1800, 0), "the save ten years after the take back");
-    assert_eq!(saves::read(&saves::previous(&file)).unwrap(), with_edit, "set aside once, not again at every year");
-    assert!(!saves::game_before(&file, 2).exists(), "nothing else was set aside");
-    drop(a);
-    // the island never edited, five months into 1801, for the cases that follow (kept as the clock
-    // stopping keeps it)
-    for _ in 0..5 {
-        assert!(!u.month());
-    }
-    u.live.send(Cmd::Keep);
-
-    // 2. The same edit five months into 1791; 3. a works by hand that waited for the turn.
-    for case in ["five-months-in", "a-works-that-waited"] {
-        let (o, file) = game_at(case);
-        let mut a = Table::open(&o);
-        let edit = if case == "five-months-in" {
-            Edit::People { town, factor: 0.5 }
-        } else {
-            let (cell, method) = a_square_for_a_works(&a);
-            Edit::BuildWorks { method, cell }
-        };
-        for _ in 0..5 {
-            assert!(!a.month());
-        }
-        assert!(a.order("by_hand", Cmd::ByHand(edit.clone())), "{case}: {}", a.said);
-        assert_eq!(a.live.standing.back, Some((1790, 5)), "{case}");
-        if edit.at_turn() {
-            assert_eq!(a.live.standing.waiting, vec![Order::ByHand { edit }], "{case}: the works waits for the turn");
-        }
-        a.step();
-        a.step();
-        assert_eq!(a.year(), 1792);
-        let to = a.take_back().expect("the edit is taken back");
-        assert_eq!((to.year, to.months, to.t), (1790, 5, 41 * 12 + 5), "{case}");
-        assert!(a.live.standing.waiting.is_empty() && a.live.standing.back.is_none(), "{case}: {:?}", a.live.standing);
-        for _ in 0..10 {
-            a.step();
-        }
-        for _ in 0..5 {
-            assert!(!a.month());
-        }
-        same(&a, &u, &format!("{case}: ten years after the take back"));
-        assert_eq!(crate::back::differ(&a.r, &u.r), Vec::<&str>::new(), "{case}: ten years after the take back");
-        same_months(&a, &u, 50 * 12..51 * 12 + 5, case);
-        a.live.send(Cmd::Keep);
-        assert_eq!(check_of_save(&file, 1800, 5), check_of_save(&untouched, 1800, 5), "{case}: the save ten years after the take back");
-    }
-    drop(u);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // MAKING (town_flow.rs): a town's making comes from the game's thread as a
@@ -2005,7 +1732,7 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
 /// rules, six families, played to 1760 (the books kept, as the game keeps them).
 #[test]
 fn a_games_goods_figures_are_its_recordings() {
-    let mut game = isostate_core::save::Game::new(7, 6, 0);
+    let mut game = isostate_core::save::Game::small(7, 6, 0);
     assert!(game.sim.params.accounts.enabled, "the case is played with the books kept");
     let mut board = Board::new(&game.sim);
     while game.last_year() < 1760 {

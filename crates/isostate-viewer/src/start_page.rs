@@ -3075,7 +3075,7 @@ mod tests {
         // the listing: each island's own game, session and trial, newest first, and nothing set aside
         std::fs::create_dir_all(dir.join("sandbox")).unwrap();
         std::fs::create_dir_all(dir.join("trials")).unwrap();
-        let game = isostate_core::save::Game::under(isostate_core::params::Rules::Game, 11, 4, 0);
+        let game = isostate_core::save::Game::small(11, 4, 0);
         let text = game.save(0).to_text();
         for name in ["island-11-families-4.json", "island-11-families-4.1.json", "island-11-families-4.previous.json", "sandbox/island-11-families-4.json", "trials/island-11-families-4.json", "notes.json"] {
             std::fs::write(dir.join(name), &text).unwrap();
