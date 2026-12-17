@@ -411,7 +411,7 @@ pub struct State {
     /// reading nothing reads (docs/rules/far-cost.md).
     pub far: crate::far::FarState,
 
-    // ---------------- machines (empty while `machines.enabled` is off)
+    // ---------------- machines
     /// (T, NS * machines::SLOTS): the share of each land sector in each town
     /// worked by machines now standing (of its farms or pits, each counted by
     /// what it makes with no machine), one column per use (`machines::uses`);

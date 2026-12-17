@@ -225,7 +225,7 @@ pub fn unit_factors(C: &Content, care: Option<usize>, m: usize, K: f64, prod: f6
 ///
 /// Returns the multiplier and the bill: the machines' goods per unit
 /// (`Content::land_goods`, machinery and rails in the game) and their cost.
-pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, crate::machines::Bill) {
+pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat) -> (f64, crate::machines::Bill) {
     let k = &st.know;
     let mut mult = st.tools_mult[town];
     let ag = C.tilled(sec) || C.grazed(sec);
@@ -233,12 +233,7 @@ pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, 
         mult *= 1.0 + P.husbandry_boost * k[(town, st.t_husb)];
     }
     // machines (docs/rules/machines.md): bought where they pay, and better with the steel poured
-    if P.machines.enabled {
-        return crate::machines::sector_tfp(st, C, P, sec, town, price, mult);
-    }
-    // the port's way, which only the port's rules and tests reach: the same
-    // lines, at the quality of 1750, bought whatever they cost
-    crate::machines::port_tfp(st, C, P, sec, town, price, fill, mult)
+    crate::machines::sector_tfp(st, C, P, sec, town, price, mult)
 }
 
 /// What a run of land sector `sec` fetches in `town` at these prices: its
@@ -389,12 +384,10 @@ fn pay_cell_rents(st: &mut State, P: &Params, town: &[usize], cell: &[usize], re
 ///   the carters, the navvies and the menders are last month's money divided
 ///   by it, each only where it is above nothing (`carting::take_carters`,
 ///   `canals::take_navvies`, `crossings::take_menders`).
-/// - `st.fill`, until it is replaced beside the wage. Under the port the inputs
-///   that lift the land's output (`sector_tfp`) are counted at last month's
-///   fill. Under the game's machines (`machines::sector_tfp`) the lift is the
-///   machines standing, `st.machine_stock`, which `machines::end_month` moved
-///   at the end of last month on that month's fill. Either way the lift also
-///   reads `st.tools_mult`, written in the bookkeeping at the month's end.
+/// - `st.fill`, until it is replaced beside the wage. The lift of the land's
+///   output (`sector_tfp`) is the machines standing, `st.machine_stock`, which
+///   `machines::end_month` moved at the end of last month on that month's
+///   fill. The lift also reads `st.tools_mult`, written in the bookkeeping at the month's end.
 /// - `st.hh_income_prev` and `st.lord_income_prev`, which set this month's
 ///   budgets and are written only once this month's incomes are paid.
 /// - `st.f_fill` (`phi_prev`), each works' smoothed fill, read before execution
@@ -679,11 +672,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         alpha[u] = C.sector_alpha[s];
         f[u] = if s == st.forestry_sector { st.cover[ex[u]] } else { st.ex_field[u] };
         if !tfp_done[t * NS + s] {
-            tfp[t * NS + s] = sector_tfp(st, C, P, s, t, &pe, &st.fill);
+            tfp[t * NS + s] = sector_tfp(st, C, P, s, t, &pe);
             tfp_done[t * NS + s] = true;
-            if P.machines.enabled {
-                more_unit[t * NS + s] = crate::machines::bought_more(st, C, P, s, t, &pe);
-            }
+            more_unit[t * NS + s] = crate::machines::bought_more(st, C, P, s, t, &pe);
         }
         let (mult, bill) = &tfp[t * NS + s];
         let (mult, in_unit) = (*mult, bill.cost);

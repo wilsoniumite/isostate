@@ -520,7 +520,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // towns: a new town's year is its donor's. Here, after whichever rule founds
     // towns has run and while the market areas are still last year's
     towns::new_town_year(st, P, &founded, &mut pbar, &mut wbar);
-    crate::machines::new_towns(st, P, &founded);
+    crate::machines::new_towns(st, &founded);
     // by month: a new town's last twelve months are that year, as just set
     crate::by_month::new_towns(st, P, &founded);
     st.prev_catch = st.catch.clone();

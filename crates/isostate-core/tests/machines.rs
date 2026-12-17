@@ -1,10 +1,10 @@
-//! The machines mechanism (docs/rules/machines.md): off it leaves no trace, on it
+//! The machines mechanism (docs/rules/machines.md): it
 //! buys machines where they pay, lets them improve with the steel poured, starts
 //! a new method from its predecessor's skill, and keeps the books straight.
 #![allow(non_snake_case)]
 
 use isostate_core::content::method_index;
-use isostate_core::machines::{self, MachineParams};
+use isostate_core::machines;
 use isostate_core::mat::Mat;
 use isostate_core::sim::{self, Sim};
 use isostate_core::{Content, Params, test_content, test_params, econ, firms};
@@ -29,8 +29,8 @@ fn sector(C: &Content, name: &str) -> usize {
 
 /// `econ::sector_tfp` read as the land's two machine goods of the game's
 /// content: (the multiplier, machinery a unit, rails a unit, the cost a unit).
-fn tfp(st: &isostate_core::state::State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, f64, f64, f64) {
-    let (mult, bill) = econ::sector_tfp(st, C, P, sec, town, price, fill);
+fn tfp(st: &isostate_core::state::State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat) -> (f64, f64, f64, f64) {
+    let (mult, bill) = econ::sector_tfp(st, C, P, sec, town, price);
     let units = |good: &str| C.land_goods.iter().position(|&g| g == C.gi(good)).map_or(0.0, |c| bill.units[c]);
     (mult, units("machinery"), units("rails"), bill.cost)
 }
@@ -40,20 +40,6 @@ fn prices_with_machinery(s: &Sim, town: usize, p: f64) -> Mat {
     let mut price = s.st.price.clone();
     price[(town, s.content.gi("machinery"))] = p;
     price
-}
-
-#[test]
-fn on_in_the_game_and_nothing_kept_when_off() {
-    // (until 3 December 2026 this was the port's run, under which it was off)
-    assert!(test_params().machines.enabled);
-    // a run with it off keeps no machines and its machines never improve
-    let mut P = test_params();
-    P.machines = MachineParams::default();
-    P.seed = 3;
-    P.end_year = Some(1753);
-    let r = sim::run_with(&P, test_content(), false, true).expect("money conserved");
-    assert_eq!(r.state.machine_stock.rows, 0, "no stock of machines is kept");
-    assert_eq!(machines::island_quality(&r.state, &r.content, &r.params), 1.0);
 }
 
 #[test]
@@ -72,7 +58,7 @@ fn a_farm_buys_machinery_only_where_it_pays() {
         let price = prices_with_machinery(&s, town, cost_over_gain * gain / P.farm_mach_input);
         let u = machines::uses(&s.st, &C, &P, farm, town, &price);
         assert_eq!(u.len(), 1, "a farm has one machine");
-        (u[0], tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill))
+        (u[0], tfp(&s.st, &C, &P, farm, town, &price))
     };
     let span = P.machines.adopt_span;
     // dearer than it earns: nobody buys, and the farm asks the market for none
@@ -94,23 +80,17 @@ fn a_farm_buys_machinery_only_where_it_pays() {
     let (_, (mult_all, mach_all, _, _)) = at(1.0 / (1.0 + span));
     assert!((mach * mult - 0.5 * mach_all * mult_all).abs() < 1e-12);
     assert_eq!(u.good, gm);
-    // the port buys it in full whatever it costs
-    let mut port = P.clone();
-    port.machines = MachineParams::default();
-    let dear = prices_with_machinery(&s, town, 1.5 * gain / P.farm_mach_input);
-    let (_, mach, _, _) = tfp(&s.st, &C, &port, farm, town, &dear, &s.st.fill);
-    assert_eq!(mach, P.farm_mach_input);
     // and with half the know-how, however cheap the machine, half the farms at most
     s.st.know[(town, s.st.t_fmach)] = 0.5;
     let cheap = prices_with_machinery(&s, town, 1e-6);
-    let (_, mach, _, _) = tfp(&s.st, &C, &P, farm, town, &cheap, &s.st.fill);
+    let (_, mach, _, _) = tfp(&s.st, &C, &P, farm, town, &cheap);
     assert!((mach - 0.5 * P.farm_mach_input * equipped / average).abs() < 1e-12);
 }
 
 #[test]
 fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
     let (mut s, town) = at_start();
-    let (C, mut P) = (s.content.clone(), s.params.clone());
+    let (C, P) = (s.content.clone(), s.params.clone());
     let next = (0..s.st.T_max).find(|&t| !s.st.town_active[t]).expect("a spare town");
     let node = s.st.town_node[town];
     let st = &mut s.st;
@@ -118,8 +98,6 @@ fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
     let column = farm * machines::SLOTS;
     let mine = sector(&C, "coalmine") * machines::SLOTS;
     let gm = C.gi("machinery");
-    assert!(P.machines.donor_stock);
-    P.machines.donor_stock = false;
     st.method_Q.fill(0.0);
     st.town_node[next] = node;
     st.catch[node] = town as i64;
@@ -128,15 +106,8 @@ fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
     st.machine_stock[(town, mine)] = 0.0;
     st.machine_stock[(town, mine + 1)] = 0.4;
     let original = st.machine_stock.clone();
-    machines::new_towns(st, &P, &[next]);
-    assert_eq!(st.machine_stock, original);
-    P.machines.donor_stock = true;
-    P.machines.enabled = false;
-    machines::new_towns(st, &P, &[next]);
-    assert_eq!(st.machine_stock, original);
-    P.machines.enabled = true;
     st.catch[node] = -1;
-    machines::new_towns(st, &P, &[next]);
+    machines::new_towns(st, &[next]);
     assert_eq!(st.machine_stock, original);
     st.catch[node] = town as i64;
     st.know[(next, st.t_fmach)] = 1.0;
@@ -144,12 +115,12 @@ fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
     st.pexp.row_mut(next).copy_from_slice(&price);
     st.pexp[(next, gm)] = 1e-6;
     st.fill[(next, gm)] = 0.0;
-    machines::new_towns(st, &P, &[next]);
+    machines::new_towns(st, &[next]);
     assert_eq!(st.machine_stock.row(town), original.row(town));
     assert_eq!(st.machine_stock.row(next), original.row(town));
-    let (first, ..) = tfp(st, &C, &P, farm, next, &st.pexp, &st.fill);
+    let (first, ..) = tfp(st, &C, &P, farm, next, &st.pexp);
     st.machine_stock[(next, column)] = 0.0;
-    let (bare, ..) = tfp(st, &C, &P, farm, next, &st.pexp, &st.fill);
+    let (bare, ..) = tfp(st, &C, &P, farm, next, &st.pexp);
     assert!((first / bare - (1.0 + P.farm_mach_boost * 0.25)).abs() < 1e-12);
     st.machine_stock[(next, column)] = 0.25;
     machines::end_month(st, &C, &P);
@@ -178,9 +149,9 @@ fn machines_stand_for_years() {
     assert!((s.st.machine_stock[(town, column)] - standing).abs() < 1e-12);
     // what the machines add is what stands, not what is being bought
     let price = s.st.pexp.clone();
-    let (with, mach, _, _) = tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill);
+    let (with, mach, _, _) = tfp(&s.st, &C, &P, farm, town, &price);
     s.st.machine_stock[(town, column)] = 0.0;
-    let (without, ..) = tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill);
+    let (without, ..) = tfp(&s.st, &C, &P, farm, town, &price);
     assert!((with / without - (1.0 + P.farm_mach_boost * standing)).abs() < 1e-12);
     // while every farm buys for a farm fully equipped
     assert!((mach - P.farm_mach_input * (1.0 + P.farm_mach_boost) / (1.0 + P.farm_mach_boost * standing)).abs() < 1e-12);
@@ -201,12 +172,6 @@ fn machines_stand_for_years() {
         machines::end_month(&mut s.st, &C, &P);
         assert_eq!(s.st.machine_stock[(new, column)], 0.5);
     }
-    // switched off, nothing is kept
-    let mut port = P.clone();
-    port.machines = MachineParams::default();
-    let before = s.st.machine_stock.clone();
-    machines::end_month(&mut s.st, &C, &port);
-    assert_eq!(s.st.machine_stock, before);
 }
 
 #[test]
@@ -217,7 +182,7 @@ fn mines_buy_as_the_port_does() {
     s.st.know[(town, s.st.t_pump)] = 1.0;
     s.st.know[(town, s.st.t_wagon)] = 1.0;
     let dear = prices_with_machinery(&s, town, 1e9);
-    let (_, mach, rails, _) = tfp(&s.st, &C, &P, coal, town, &dear, &s.st.fill);
+    let (_, mach, rails, _) = tfp(&s.st, &C, &P, coal, town, &dear);
     assert_eq!((mach, rails), (P.pump_input, P.wagon_input));
 }
 
@@ -237,7 +202,7 @@ fn machines_improve_with_the_steel_poured_and_reach_the_quarries() {
     s.st.method_Q.iter_mut().for_each(|q| *q = 0.0);
     assert_eq!(machines::quality(&s.st, &C, &P, town), 1.0);
     assert!(machines::uses(&s.st, &C, &P, quarry, town, &cheap).is_empty());
-    let (mult_1750, ..) = tfp(&s.st, &C, &P, coal, town, &cheap, &s.st.fill);
+    let (mult_1750, ..) = tfp(&s.st, &C, &P, coal, town, &cheap);
     // steel by either method counts alike
     s.st.method_Q[crucible] = M.quality_Q0;
     s.st.method_Q[bessemer] = 2.0 * M.quality_Q0;
@@ -249,7 +214,7 @@ fn machines_improve_with_the_steel_poured_and_reach_the_quarries() {
     assert!((u[0].boost - M.quarry_reach * (q - 1.0)).abs() < 1e-12);
     assert!((u[0].share - 1.0).abs() < 1e-12);
     // the mine's pump is better by as much
-    let (mult_later, ..) = tfp(&s.st, &C, &P, coal, town, &cheap, &s.st.fill);
+    let (mult_later, ..) = tfp(&s.st, &C, &P, coal, town, &cheap);
     let want = (1.0 + P.pump_boost * q) / (1.0 + P.pump_boost);
     assert!((mult_later / mult_1750 - want).abs() < 1e-9, "{} against {want}", mult_later / mult_1750);
     // and it stops at the cap
@@ -281,12 +246,6 @@ fn a_new_method_starts_from_its_predecessors_skill() {
     // crucible steel takes nothing back, and other goods' methods are untouched
     assert_eq!(A[crucible], own[crucible]);
     assert_eq!(A[coke], own[coke]);
-    // off: nothing
-    let mut port = P.clone();
-    port.machines = MachineParams::default();
-    let mut A = own.clone();
-    machines::inherit_skill(&s.st, &C, &port, &mut A);
-    assert_eq!(A, own);
 }
 
 /// The land's machines buy what their lines in the content say (interface 4:
@@ -314,7 +273,7 @@ fn a_content_whose_farm_machinery_buys_tools_runs_with_no_change_of_code() {
     // so cheap that every farm keeps it up, and bought in tools
     let mut price = s.st.price.clone();
     price[(town, tools)] = 1e-6;
-    let (_, bill) = econ::sector_tfp(&s.st, &C, &s.params, farm, town, &price, &s.st.fill);
+    let (_, bill) = econ::sector_tfp(&s.st, &C, &s.params, farm, town, &price);
     assert_eq!(bill.units[0], 0.0, "no machinery for the farm");
     assert!(bill.units[2] > 0.0, "the farm buys tools for its machines");
     let u = machines::uses(&s.st, &C, &s.params, farm, town, &price);

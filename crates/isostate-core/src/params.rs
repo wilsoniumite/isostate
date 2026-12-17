@@ -1141,9 +1141,11 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// `works.build_extension` (a funded, half-delivered plant given a second six
 /// years before it was given up). A name with a dot is a setting inside a
 /// rule's table.
+/// On 17 December 2026 `machines.enabled` (off, the port's machines bought whatever they cost) and `machines.donor_stock` (always on) went.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension",
+    "machines.enabled", "machines.donor_stock",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
@@ -1225,7 +1227,6 @@ impl Params {
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
-        crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
         crate::agents::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))

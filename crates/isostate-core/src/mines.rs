@@ -460,7 +460,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             let (A, in_unit, p, w, cl) = match per_town[t] {
                 Some(v) => v,
                 None => {
-                    let (mult, bill) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
+                    let (mult, bill) = sector_tfp(st, C, P, s, t, pbar);
                     let in_unit = bill.cost;
                     let w = if wbar[t] > 0.0 { wbar[t] } else if st.wage[t] > 0.0 { st.wage[t] } else { w_mean };
                     // tasks (docs/rules/tasks.md, "On the land"): a working hires its

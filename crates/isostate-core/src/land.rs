@@ -242,7 +242,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
             let ok = catch[c] >= 0;
             let t = ct[c];
             let Terms { A, in_unit, hands, machine, cost, wage_term } = *per_town[t].get_or_insert_with(|| {
-                let (mult, bill) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
+                let (mult, bill) = sector_tfp(st, C, P, s, t, pbar);
                 let (hands, machine) = crate::tasks::land_work_parts(st, C, P, t, s, &|g| pbar[(t, g)]);
                 let cost = (hands * wbar[t] + machine).max(1e-6);
                 let wage_term = a * m::powf((1.0 - a) / cost, (1.0 - a) / a);

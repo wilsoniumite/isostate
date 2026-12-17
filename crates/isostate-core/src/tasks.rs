@@ -2718,7 +2718,7 @@ mod tests {
         assert!(h > 0.0 && h < 1.0 && goods > 0.0);
         let cost = 2.0 * h * wages[t] + goods;
         let x = who_works::hands(&st, &P, t) / (2.0 * h);
-        let (mult, bill) = crate::econ::sector_tfp(&st, &C, &P, s, t, &prices, &st.fill);
+        let (mult, bill) = crate::econ::sector_tfp(&st, &C, &P, s, t, &prices);
         let output = |work: f64| C.sector_A[s] * mult * fields[s][c] * m::powf(work, 1.0 - C.sector_alpha[s]);
         let net = crate::joint::revenue(&st, &C.sector_outputs[s], t, |g| prices[(t, g)]) - bill.cost;
         let surplus = |work: f64| net * output(work) - cost * work;
