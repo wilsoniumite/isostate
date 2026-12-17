@@ -76,7 +76,7 @@ A lesson that cost a day: a charge on every load through a town's ground, tried 
 
 ## 6. The motor age
 
-**The lorry, built** (`lorry.rs`, [rules/lorry.md](../rules/lorry.md); the machine is `tasks.lorry`). It takes the carters' hauling as the tractor took the ploughman's: where it carts an hour of carting costs less, and the cost graph's land squares are cheaper by that, in full on a made road and a quarter on a track (`lorry::SURFACE`). That makes roads matter again and takes the railway's short hauls.
+**The lorry, built** (`lorry.rs`, [rules/tasks.md](../rules/tasks.md#the-lorry); the machine is `tasks.lorry`). It takes the carters' hauling as the tractor took the ploughman's: where it carts an hour of carting costs less, and the cost graph's land squares are cheaper by that, in full on a made road and a quarter on a track (`lorry::SURFACE`). That makes roads matter again and takes the railway's short hauls.
 
 **Not built.** The car, a household's good bought as incomes rise, which lengthens a town's reach and builds the suburb on cheap ground at low density. Parking: cars arriving at a square times the hours they stay, against its land value. The motorway. Lorries, cars and trams drawn moving in proportion to what the record says they carry.
 

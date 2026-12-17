@@ -631,7 +631,7 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
 /// For a test that holds one island's history: a new game of island `seed`, played under the game's rules with `tree.stage` set as given,
 /// its first year and `advance` more, as `start` fills the board of a new game
 /// (as `ISOSTATE_NO_BOOKS` does, the game's own simulation is started again on
-/// the changed rules). Docs/rules/tree.md, "After 1900: electricity". With
+/// the changed rules). Docs/rules/tree.md. With
 /// `old_land` it is played on the old island, which the game's rules left on 19
 /// November 2026 (docs/rules/land.md, "The switch"). Until 17 December 2026
 /// it was played with the port's freight costs on the water, which the game's

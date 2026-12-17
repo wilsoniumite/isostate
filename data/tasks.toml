@@ -127,7 +127,7 @@ methods = ["steel_frame"]
 # mixture of hands and machine units, in these classes, wherever a machine below names its sector in
 # `on`. With the content after 1900 the tractor names the farms, the pastures and the woods, the combine
 # the farms' and the pastures' tending, and the cutter the pits; the lorry names the carters
-# (docs/rules/lorry.md). The land's machines of docs/rules/machines.md (farm machinery,
+# (docs/rules/tasks.md, "The lorry"). The land's machines of docs/rules/machines.md (farm machinery,
 # nitrogen, breeding) stand beside these.
 # ----------------------------------------------------------------------------------------------------
 
@@ -189,7 +189,7 @@ theta = [0.0, 0.81, 0.0, 0.51, 0.0]
 # Machines for tasks. Each `[[use]]` is one machine:
 #   class           the class it works in; it may hold the tasks from `from` to `reach` of it
 #   on              where it is used: "works", the land's sectors it reaches by name, and "carting", the
-#                   carters (the lorry: docs/rules/lorry.md)
+#                   carters (the lorry: docs/rules/tasks.md, "The lorry")
 #   plant, run      goods bought once for one machine, and goods a month to keep one working
 #   minders         worker-months a month of minding one machine
 #   life            years a machine stands: a twelfth of this many years' part wears out a month
@@ -304,7 +304,7 @@ rungs = [
 # islands 1 and 5 have made that much by 1889, island 6 by 1890, island 7 by 1893, islands 2 and 8 by
 # 1896, island 3 by 1898, and island 4, whose first electrical works comes late, about 1921.
 #
-# Found from 1901, not 1890 (docs/rules/tasks.md, "The standing check"): from 1890 the drive was found on
+# Found from 1901, not 1890 (docs/rules/tasks.md): from 1890 the drive was found on
 # seven islands before 1900 and moved the played century, so that two of the twelve facts of the standing
 # check left the spread of seeds (the towns' share and land's share of income in 1900). So no island
 # finds it before 1901: islands 1, 2, 3, 5, 6, 7 and 8 find it in 1901, island 4 about 1922.
@@ -461,7 +461,7 @@ rungs = [
 # cheapest first, each holding what lies above the one before it: the office machines take the easy
 # quarter from 1901, and office computing, found from 1960 at about the cost an office machine has come
 # to by then, goes on from that quarter and soon takes the whole of what is held, as the computer took
-# the typewriter's tasks (docs/rules/tasks.md, "Office machines"; docs/rules/computing.md).
+# the typewriter's tasks (docs/rules/tasks.md, "Office machines").
 # ----------------------------------------------------------------------------------------------------
 
 # Office machines: the typewriter, the adding machine and the telephone exchange, taking the easiest
@@ -515,7 +515,7 @@ rungs = [
 ]
 
 # ----------------------------------------------------------------------------------------------------
-# Machines that reckon (docs/rules/computing.md).
+# Machines that reckon (docs/rules/tasks.md, "Office machines").
 # ----------------------------------------------------------------------------------------------------
 
 # Office computing: machines that reckon, taking clerks' tasks in the works (records, reckoning, routine
@@ -633,14 +633,14 @@ rungs = [
 ]
 
 # ----------------------------------------------------------------------------------------------------
-# The motor lorry (docs/rules/lorry.md): the carters' hauling
+# The motor lorry (docs/rules/tasks.md, "The lorry"): the carters' hauling
 # (loading, carrying, the horses' work), the class that is seven tenths of the carting's hours. Each town's
 # carting means to hold a share of it and buys lorries for that share out of the carting it is paid, as a
 # land sector buys its machines; an hour of the carting's work then takes fewer hands and costs less, and
 # the freight by road falls where it is found (the cost graph's land squares, `lorry::road_mult`). It waits
 # on the motor vehicle (`idea`), an idea of the tree's stage 6, and is found at the year's turn after the
 # island has found it. Made of machinery and steel, six tenths and four tenths by value, as the tractor and
-# the combine are (no good stands for motor vehicles yet: docs/rules/lorry.md, "Why no motor works"), and
+# the combine are (no good stands for motor vehicles yet: docs/rules/tasks.md, "The lorry"), and
 # run on oil, which the island makes from coal.
 #
 # Sized, as the design's table of machines sizes it, to take a fifth of hauling when found: a unit costs

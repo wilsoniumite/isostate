@@ -25,7 +25,7 @@ fn params() -> Params {
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(END);
-    // played without the lorry's roads (docs/rules/lorry.md), which came after:
+    // played without the lorry's roads (docs/rules/tasks.md, "The lorry"), which came after:
     // no made road is kept whatever its traffic (a year never reached)
     P.lorry.keep_from = i64::MAX;
     P

@@ -1,4 +1,4 @@
-//! The lorry's roads (`docs/rules/lorry.md`).
+//! The lorry's roads (`docs/rules/tasks.md`, "The lorry").
 //!
 //! The lorry itself is a machine for the carters' tasks (a
 //! `[[use]]` of `data/tasks.toml` on the carting, made of motor vehicles and run
@@ -33,7 +33,7 @@
 //!   of it, and their order is cut to what it holds (with what the town's
 //!   households can put in from their savings), so that no town's households
 //!   pay for lorries with money they do not have. What the till holds beyond
-//!   what its lorries still lack is paid to the households (docs/rules/lorry.md,
+//!   what its lorries still lack is paid to the households (docs/rules/tasks.md,
 //!   "The lorry's bill").
 //!
 //! The three were switches until 17 December 2026 (`lorry.roads`, `lorry.keep`,

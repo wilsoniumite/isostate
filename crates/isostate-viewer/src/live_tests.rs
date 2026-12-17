@@ -1147,7 +1147,7 @@ fn the_work_charts_hold_what_the_core_kept() {
             }
         }
         // and the charts' figures for the year are the core's: what a wage buys is the linked
-        // wage since 20 November 2026 (docs/rules/measures.md)
+        // wage since 20 November 2026 (docs/rules/gauges.md)
         let plans = charts(r, k);
         let s = st.series.index["real_wage_linked"];
         let wage = iso::observer::annual(&st.series.data[s], y0, y) / iso::observer::annual(&st.series.data[s], y0, y0);

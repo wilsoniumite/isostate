@@ -1,5 +1,5 @@
 //! Each works reviewed in its own month (src/by_month.rs,
-//! docs/rules/works.md, "Each works in its own month"). These are guards on
+//! docs/rules/works.md, part K). These are guards on
 //! the land as it comes: they read no count from one island's history, only
 //! what the rule promises of every works (its month, the months of books and
 //! prices its review reads, about a twelfth of the works reviewed in each

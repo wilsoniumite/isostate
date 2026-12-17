@@ -442,7 +442,7 @@ pub fn update_roads(st: &mut State, C: &Content, P: &Params, year: i64) {
         }
         let quiet = st.road[c] > 0 && worn[c] < 0.2 * thr[st.road[c] as usize];
         st.road_quiet[c] = if quiet { st.road_quiet[c] + 1 } else { 0 };
-        // the lorry (docs/rules/lorry.md): from 1901 (`lorry.keep_from`), or from the
+        // the lorry (docs/rules/tasks.md, "The lorry"): from 1901 (`lorry.keep_from`), or from the
         // motor vehicle's find (`lorry.from_motor`), a made road or a turnpike is kept
         if st.road_quiet[c] >= 6 && !crate::lorry::kept(keeping, st.road[c]) {
             st.road[c] -= 1;
@@ -693,7 +693,7 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     st.wage_base = pairwise_sum(&w) / pairwise_sum(&pa).max(1.0);
     // longrun: the chain and the wage scale start here, at 1
     crate::longrun::start(&mut st, P, y0);
-    // linked (docs/rules/measures.md): the first link is the warm-up's last month, as the basket is
+    // linked (docs/rules/gauges.md): the first link is the warm-up's last month, as the basket is
     crate::linked::start(&mut st, &C, P);
     // ages (docs/rules/people.md): each town's schooling bought with the warm-up's incomes
     let y_start = st.y_ratio.clone();
@@ -792,7 +792,7 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // A money stock below nothing is no leak: the month's issue of new money
     // is a share of the money counted before the month's wages and dividends
     // reach the households, and in a month when those run to many times the
-    // money it is less than nothing (docs/rules/mines.md, "What worries me").
+    // money it is less than nothing (docs/rules/mines.md, "What must stay true").
     // An island in that state is past saving, so the run stops here and says
     // so, where the check below would allow a millionth of one unit and read
     // the purses' rounding as money lost.

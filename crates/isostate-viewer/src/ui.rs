@@ -2146,7 +2146,7 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     let rows: [(&str, &str, Fig, Fig); 7] = [
         ("pop", "People", &people, &short_count),
         ("real_wage", "What a wage buys (1750 = 1)", &plain, &plain),
-        // what is made, linked, a head (docs/rules/measures.md): only in a run that keeps it
+        // what is made, linked, a head (docs/rules/gauges.md): only in a run that keeps it
         ("made_linked", "What is made a head (1750 = 1)", &plain, &plain),
         ("urban_share", "Living in towns", &pct, &pct),
         ("rail_km", "Railway", &km, &short_count),

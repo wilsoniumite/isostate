@@ -48,7 +48,7 @@ pub fn came(st: &mut State, t: usize, way: u8) {
 ///
 /// Off, as it has been since the port: `discovery_rate * p^4 / (1 + p^4)`, a
 /// chance that is never quite nothing below the thresholds and half the rate
-/// at them. Under `tree.causes` (docs/rules/causes.md) the gate is hard: no
+/// at them. Under `tree.causes` (docs/rules/tree.md) the gate is hard: no
 /// chance at all below the thresholds, and `discovery_rate` (0.18 a year) at
 /// or above them, so the mean wait from the year they are met is 5.6 years.
 /// A progress that is not a number (no goods to wait on) is no chance.
@@ -112,7 +112,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         }
         // (medicine's three ideas, docs/rules/people.md, are sought as any other)
         let cure = crate::ages::is_cure(C, t);
-        // and the canal, an idea under step 4's first stage (docs/rules/causes.md):
+        // and the canal, an idea under step 4's first stage (docs/rules/tree.md):
         // sought only while canals may be dug, with draws of its own
         let canal = crate::canals::is_idea(C, t);
         if canal && !crate::canals::sought(P) {

@@ -46,7 +46,7 @@ pub struct Good {
     #[serde(default)]
     pub price: Option<f32>,
     /// When it begins, for a good the run does not have from the start
-    /// (docs/rules/goods.md); None for the others, and in every record made
+    /// (docs/rules/tree.md); None for the others, and in every record made
     /// before 26 November 2026. A good is listed from then (`begun`).
     #[serde(default)]
     pub begins: Option<Begins>,
@@ -1698,7 +1698,7 @@ pub fn made_by(r: &Replay, good: &str, t: usize) -> bool {
     first_made(r, good).is_some_and(|m| m <= t)
 }
 
-/// Whether good `g` has begun by month `t` of the run (docs/rules/goods.md): a
+/// Whether good `g` has begun by month `t` of the run (docs/rules/tree.md): a
 /// good of the start always has; one that comes with an idea once any of it is
 /// made, which is the first the record can tell of it (the header keeps the
 /// ideas' names, not the years they were found).

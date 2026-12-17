@@ -38,7 +38,7 @@ pub const OWNED_ROWS: [&str; 3] = ["viewer_owned_families", "viewer_owned_landlo
 /// The core's series of the chained wage (engel.rs).
 const CHAINED: &str = "real_wage_chained";
 /// The core's series of the linked wage and of what is made, linked (linked.rs,
-/// docs/rules/measures.md), which a run under the game's rules keeps since
+/// docs/rules/gauges.md), which a run under the game's rules keeps since
 /// 20 November 2026; the wage is read before the chained one where it is kept.
 const LINKED: &str = "real_wage_linked";
 const MADE: &str = "made_linked";

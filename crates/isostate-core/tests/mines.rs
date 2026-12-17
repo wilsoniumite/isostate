@@ -330,7 +330,7 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
     assert!(idle(&patient) > 0 && idle(&hasty) == 0, "{} standing idle against {}", idle(&patient), idle(&hasty));
     // none is taken as one: the review counts the year just ended before it
     // asks, and none read literally would give up the workings at work too
-    // (docs/rules/mines.md, "The numbers")
+    // (docs/rules/mines.md, "Its numbers")
     P.mines.idle_years = 0;
     let none = run(&P);
     assert_eq!((&none.state.mine_opened, &none.state.mine_left), (&hasty.state.mine_opened, &hasty.state.mine_left));

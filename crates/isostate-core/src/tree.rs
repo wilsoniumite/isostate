@@ -81,7 +81,7 @@ pub struct TreeParams {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub world: String,
     /// Ideas found by their causes, not by the calendar: step 4's first stage
-    /// (docs/rules/causes.md). No idea and no machine for tasks has a year
+    /// (docs/rules/tree.md). No idea and no machine for tasks has a year
     /// before which it cannot be found (the overlay's `found_after` and the
     /// uses' are not laid); each machine for tasks waits on an idea of its own
     /// and on nothing else, its thresholds moved onto that idea; the canal is
@@ -171,7 +171,7 @@ struct OverGood {
     stock_months: Option<f64>,
     opens_dear: Option<bool>,
     shop_when_known: Option<bool>,
-    /// When it begins (`Content::good_begins`, docs/rules/goods.md).
+    /// When it begins (`Content::good_begins`, docs/rules/tree.md).
     begins: Option<RawBegins>,
     stage: Option<u32>,
 }
@@ -253,7 +253,7 @@ struct OverMethod {
     /// The first year it may be found (`Content::tech_after`). Not laid under
     /// `tree.causes`.
     found_after: Option<i64>,
-    /// Laid only under `tree.causes` (docs/rules/causes.md): an idea that
+    /// Laid only under `tree.causes` (docs/rules/tree.md): an idea that
     /// stage brings, so that with the switch off the content is the content
     /// without it.
     causes: Option<bool>,
@@ -442,7 +442,7 @@ pub fn lay_world(base: &Content, over: &str, stage: u32, cures: bool, leave: &[S
 
 /// As [`lay_world`], with the ideas of medicine laid where the first of
 /// `(cures, causes)` says so and step 4's first stage where the second does
-/// (`TreeParams::causes`, docs/rules/causes.md): its own ideas laid, every
+/// (`TreeParams::causes`, docs/rules/tree.md): its own ideas laid, every
 /// year before which an idea may not be found (`found_after`) left unlaid, and
 /// the content marked so (`Content::causes`), so that the machines for tasks
 /// are read in its form; and step 4's stage 3 where the third does

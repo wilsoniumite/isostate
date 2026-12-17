@@ -1,4 +1,4 @@
-//! Entry's weighing made sparse (docs/rules/entry.md).
+//! Entry's weighing made sparse (docs/rules/works.md, "How it works").
 //!
 //! Each year every town weighs every method it knows for a new works
 //! (`firms::entry`). The full weighing draws the method's candidate sites,

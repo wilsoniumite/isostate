@@ -21,7 +21,7 @@ pub struct Content {
     pub end_year: i64,
     pub G: usize,
     /// When each good begins: `Begins::Start` for a good every run has from the
-    /// start (no `begins` in the file), or an idea (docs/rules/goods.md).
+    /// start (no `begins` in the file), or an idea (docs/rules/tree.md).
     pub good_begins: Vec<Begins>,
     /// Household goods that wait on discovery, by good and idea.
     pub shop_when_known: Vec<(usize, usize)>,
@@ -173,14 +173,14 @@ pub struct Content {
     /// The first year an invention may be found (the overlay's `found_after`;
     /// 0: any year). No number is drawn for it before then (`tech::discovery`).
     /// Nothing in the port's content says it, and nothing is laid under
-    /// `tree.causes` (docs/rules/causes.md).
+    /// `tree.causes` (docs/rules/tree.md).
     pub tech_after: Vec<i64>,
     /// The idea's thresholds are read a head (the overlay's `per_head`): what
     /// the island has made of each good since the start over its people at the
     /// year's end. Said only by the ideas of step 4's first stage, the office
     /// machines' three, whose thresholds were a head as uses.
     pub tech_per_head: Vec<bool>,
-    /// Laid under step 4's first stage (`tree.causes`, docs/rules/causes.md):
+    /// Laid under step 4's first stage (`tree.causes`, docs/rules/tree.md):
     /// no idea has a floor year, each machine for tasks waits on an idea of its
     /// own and on no thresholds of its own (`tasks::table_from`).
     pub causes: bool,
@@ -200,8 +200,8 @@ pub struct Content {
     /// while the people are played (`tree::content`, docs/rules/people.md).
     pub tech_medicine: Vec<[f64; 3]>,
     /// Square metres of ground a hand of the method's plant takes, as the books
-    /// reckon it (`works::land_take`, docs/rules/works.md, "The ground a works
-    /// takes"); 0 where the content does not say, and then `works.hands_per_cell`
+    /// reckon it (`works::land_take`, docs/rules/works.md,
+    /// part I); 0 where the content does not say, and then `works.hands_per_cell`
     /// fills a cell. Nothing in the port's content says it.
     pub m_ground: Vec<f64>,
     /// History's number for a method whose books still keep the old number
@@ -328,7 +328,7 @@ pub fn one_output_each(C: &Content) -> Result<(), String> {
     Ok(())
 }
 
-/// When a good begins (the content's `begins`, docs/rules/goods.md).
+/// When a good begins (the content's `begins`, docs/rules/tree.md).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Begins {
     /// Every run has it from the start: the goods with no `begins`.
@@ -359,7 +359,7 @@ impl Content {
     /// The sum of `f(g)` over the goods, in the goods' order, one term at a time
     /// (`util::sum_in_order`): a good that is nothing in the sum moves it not at
     /// all, so a good added later moves nothing while nothing of it is made,
-    /// bought or held (docs/rules/goods.md).
+    /// bought or held (docs/rules/tree.md).
     pub fn sum_goods(&self, f: impl Fn(usize) -> f64) -> f64 {
         crate::util::sum_in_order(self.G, f)
     }
@@ -534,7 +534,7 @@ pub(crate) struct RawGood {
     pub(crate) stock_months: Option<f64>,
     pub(crate) opens_dear: Option<bool>,
     pub(crate) shop_when_known: Option<bool>,
-    /// goods (docs/rules/goods.md): the name of an idea
+    /// goods (docs/rules/tree.md): the name of an idea
     #[serde(default)]
     pub(crate) begins: Option<RawBegins>,
 }
@@ -668,7 +668,7 @@ pub(crate) struct RawMethod {
     // medicine (docs/rules/people.md)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) medicine: Option<[f64; 3]>,
-    // works' ground (docs/rules/works.md, "The ground a works takes")
+    // works' ground (docs/rules/works.md, part I)
     pub(crate) ground: Option<f64>,
     pub(crate) ground_history: Option<f64>,
     pub(crate) site: Option<toml::Value>,
@@ -686,7 +686,7 @@ pub fn content_from_str(text: &str) -> Result<Content, String> {
 
 /// The flat tables from the file as written.
 pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
-    // goods and methods in the file's order (docs/rules/goods.md)
+    // goods and methods in the file's order (docs/rules/tree.md)
     let goods: Vec<&RawGood> = raw.meta.goods.iter().collect();
     let gname: Vec<String> = goods.iter().map(|g| g.name.clone()).collect();
     let gi: HashMap<String, usize> = gname.iter().enumerate().map(|(i, n)| (n.clone(), i)).collect();

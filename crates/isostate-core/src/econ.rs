@@ -351,7 +351,7 @@ pub fn money_total(st: &State) -> f64 {
         + pairwise_sum(&st.lord_income);
     // state (docs/rules/state.md): the treasury, nothing while the purse is off
     let total = if st.purse.treasury != 0.0 { total + st.purse.treasury } else { total };
-    // the lorry (docs/rules/lorry.md): the hauliers' tills
+    // the lorry (docs/rules/tasks.md, "The lorry"): the hauliers' tills
     let total = if st.tasks.cart_till.is_empty() { total } else { total + pairwise_sum(&st.tasks.cart_till) };
     if families::active(st) { total + families::cash_total(st) } else { total }
 }
@@ -683,7 +683,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // (half of it in the game, nothing at `harvest.foreseen` 0)
     harvest::foreseen(st, P, &mut Cc);
     let lam = st.ex_lam.clone();
-    // tasks (docs/rules/tasks.md, "On the land" and "The ceiling on yield"):
+    // tasks (docs/rules/tasks.md, "On the land"):
     // where machines hold part of a land sector's work, its units pay their
     // share for work to a mixture of hands and machine units, at the cost of
     // an hour's work `cL` in place of the wage. None, and the month as it
@@ -696,7 +696,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let far = crate::far::hiring(st, P, &ex, &et, &sec, &alpha, lt.as_ref(), NS);
     let far_of = |u: usize| far.as_ref().map_or(1.0, |h| h.far[u]);
     let hands_of = |u: usize| far.as_ref().map_or(1.0, |h| h.hands[u]);
-    // mines (docs/rules/mines.md, "G. At the size of the market"): a working
+    // mines (docs/rules/mines.md, "How it works", G): a working
     // raises only the share s of its make at full time that the merchants will
     // take, and wants the hands for that: s^(1/(1 - alpha)) of them, which is
     // its Cc times s^(alpha/(1 - alpha))
@@ -1163,7 +1163,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let (town, who) = rows();
         ledger.ask((Buyer::LandTasks, Trade::Plant), Line::new(town, who, Fold::EachRow, std::mem::take(&mut b.plant)));
     }
-    // the lorry (docs/rules/lorry.md): the carters' lorries ask for their oil with
+    // the lorry (docs/rules/tasks.md, "The lorry"): the carters' lorries ask for their oil with
     // the day's trade, and for their plant beside the works' orders, by town
     let mut cbuy = crate::tasks::cart_orders(st, C, P, &budgets);
     if let Some(b) = &mut cbuy {
@@ -1201,7 +1201,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     lap(&mut laps, Step::MonthAsks);
     // ---------------- what each market was asked, and the share it could give
-    // tree (docs/rules/tree.md, "Plant waits"): what the day's trade asked
+    // tree (docs/rules/tree.md): what the day's trade asked
     // (households, the works at work, the land), apart from the orders for
     // plant and for railways and canals. Only with the tree laid: without it
     // nothing that plant is built of is a works' daily input, and the rule
@@ -1502,7 +1502,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         merch[t] += hh_spend[t] + lord_spend[t];
         sales_value[t] += hh_spend[t] + lord_spend[t];
     }
-    // the lorry (docs/rules/lorry.md): the hauliers own their lorries and pay for
+    // the lorry (docs/rules/tasks.md, "The lorry"): the hauliers own their lorries and pay for
     // their oil and plant: under the hauliers' till out of the till their carting
     // is paid into, and without it out of the households' purse
     let cart_pay = ledger.paid(C, p, &LORRIES);
@@ -1910,7 +1910,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // state (docs/rules/state.md): the teachers paid, the rate on pay taken and
     // the pensions paid, between the treasury and the households' income
     crate::purse::month(st, P, &w, &pay_banked, &mut hh_inc);
-    // the lorry (docs/rules/lorry.md, "The lorry's bill"): the lorries' part of the
+    // the lorry (docs/rules/tasks.md, "The lorry's bill"): the lorries' part of the
     // month's carting pay goes into the hauliers' till, and what it need not keep
     // comes back out to the households
     crate::tasks::cart_till_close(st, P, cbuy.as_ref(), &mut hh_inc);

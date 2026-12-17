@@ -40,11 +40,11 @@
 //!   builders. A works of a method by history's number (part I) is held by
 //!   the ground it can get and pay for, not by `cell_limit`.
 //!
+//! - K. each works is reviewed in its own month (src/by_month.rs).
+//!
 //! Nothing here pays or charges anyone outside the purses `econ::money_total`
 //! counts: an order is paid from the works' cash, its backers' or its family's,
-//! as before, and the land a works grows onto is rented at the cell's rent that
-//! year. Switched off, every function below gives the port's number and the
-//! state's two tables stay empty.
+//! and the land a works grows onto is rented at the cell's rent that year.
 
 use serde::{Deserialize, Serialize};
 
@@ -854,8 +854,8 @@ pub fn first_sites(st: &State, i: usize, candidates: Vec<usize>, taken: &[usize]
 
 /// What works f keeps back from its dividend for the capacity it has on order:
 /// the goods still to come, at its town's prices as they stand. A works'
-/// capital goods arrive a quarter of what is left each month and are paid for
-/// as they arrive, so the money for an order (a family's extension, a new
+/// capital goods arrive a part of what is left each month (`pace::share`) and
+/// are paid for as they arrive, so the money for an order (a family's extension, a new
 /// works' founding money) sits in the works' cash for a year or two; without
 /// this the dividend, which pays out 0.4 a month of all the cash above four
 /// months of costs, sends it back to the owners while the plant is still to be

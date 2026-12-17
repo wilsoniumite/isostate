@@ -1,5 +1,5 @@
 //! A good added after today's moves nothing until it is made, bought or held
-//! (docs/rules/goods.md).
+//! (docs/rules/tree.md).
 //!
 //! Until 26 November 2026 a good that nothing made and nobody wanted moved a run
 //! from its first years: the families' typical good was the median over every

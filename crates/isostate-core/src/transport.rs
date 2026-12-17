@@ -236,7 +236,7 @@ pub fn build_graph(world: &World, road: &[u8], rail: &[u8], port_mask: &[bool], 
 }
 
 /// `build_graph` with a land square's cost by road level given:
-/// the lorry's year (`lorry::road_mult`, docs/rules/lorry.md) cheapens
+/// the lorry's year (`lorry::road_mult`, docs/rules/tasks.md, "The lorry") cheapens
 /// the squares where it runs. With `ROAD_MULT` it is `build_graph`.
 pub fn build_graph_with(world: &World, road: &[u8], rail: &[u8], port_mask: &[bool], cover: &[f64], road_mult: &[f64; 4]) -> Graph {
     build_graph_trains(world, road, rail, port_mask, cover, road_mult, None)

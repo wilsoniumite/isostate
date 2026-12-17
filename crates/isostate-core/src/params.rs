@@ -348,7 +348,7 @@ pub struct Params {
     /// A cost of living, the real wage on it and what is made, each linked
     /// every five years on the means of the five years before; the news's slump
     /// clock reads what is made (it only watches; see
-    /// docs/rules/measures.md).
+    /// docs/rules/gauges.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub linked: crate::linked::LinkedParams,
     /// Pay by class of task, reckoned from the hands the island plays with two
@@ -384,7 +384,7 @@ pub struct Params {
     pub who_works: crate::who_works::WhoWorksParams,
     /// The lorry's roads: its saving had by the road under it, and from 1901 no
     /// made road unmade for want of traffic (see
-    /// docs/rules/lorry.md, which has the lorry itself, a machine for tasks).
+    /// docs/rules/tasks.md, "The lorry", which has the lorry itself, a machine for tasks).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lorry: crate::lorry::LorryParams,
     /// Works that ask each month for a twelfth of the plant still to come, not

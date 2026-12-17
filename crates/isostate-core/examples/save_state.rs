@@ -556,7 +556,7 @@ macro_rules! state_parts {
                 uses: Default::default(),
                 // ground (docs/rules/ground.md): carried across as the menders are
                 ground: Default::default(),
-                // linked (docs/rules/measures.md): carried across as the menders are
+                // linked (docs/rules/gauges.md): carried across as the menders are
                 linked: Default::default(),
                 // joint (docs/rules/joint.md): carried across as the menders are
                 joint: Default::default(),

@@ -158,7 +158,7 @@ pub struct Use {
     pub on_works: bool,
     /// Used on each of the land's sectors, by its place in the content.
     pub on_sector: Vec<bool>,
-    /// Used by the carters (`on = ["carting"]`: the lorry, docs/rules/lorry.md).
+    /// Used by the carters (`on = ["carting"]`: the lorry, docs/rules/tasks.md, "The lorry").
     pub on_carting: bool,
     /// Goods bought once for one machine, and a month to keep it working.
     pub plant: Vec<(usize, f64)>,
@@ -219,7 +219,7 @@ impl Use {
         self.on_carting
     }
 
-    /// A use with no plant is rented (models, `docs/rules/computing.md`): its
+    /// A use with no plant is rented (models, `docs/rules/tasks.md`, "Office machines"): its
     /// whole cost is its run goods, bought each month. It has nothing to wait
     /// for, so what is meant is held from the first month; it orders nothing,
     /// adds nothing to a book, wears nothing (its `life` is not read), and may
@@ -463,7 +463,7 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             continue;
         };
         // the idea it waits on: not laid where the content lacks it, as a good of a later stage.
-        // Under step 4's first stage (`tree.causes`, docs/rules/causes.md) every use waits on
+        // Under step 4's first stage (`tree.causes`, docs/rules/tree.md) every use waits on
         // an idea: one with none named waits on the idea of its own name, which that stage lays
         let idea = match u.idea.as_ref().or(C.causes.then_some(&u.name)) {
             Some(n) => match (C.M..C.NT).find(|&t| &C.tech_name[t] == n) {
@@ -777,7 +777,7 @@ pub struct TasksYear {
     /// "The land's rungs"); nothing, and not written, while it is off.
     #[serde(skip_serializing_if = "is_nothing")]
     pub land_ceiling: f64,
-    /// The carting, once a lorry is found (docs/rules/lorry.md; nothing before):
+    /// The carting, once a lorry is found (docs/rules/tasks.md, "The lorry"; nothing before):
     /// its work a month (as by hand), the share of its hauling the lorries in
     /// place did and the share meant, the hands an hour of its work took (1 by
     /// hand), the cost of an hour of it over the wage (each town by its bill),
@@ -897,7 +897,7 @@ pub struct TasksState {
     /// would give it at the end of the year it was found, each town weighted
     /// by the work of the sectors it reaches (NaN until then).
     pub land_share_found: Vec<f64>,
-    // ---- the carters' lorries (docs/rules/lorry.md; empty until a use on the carting is found)
+    // ---- the carters' lorries (docs/rules/tasks.md, "The lorry"; empty until a use on the carting is found)
     /// By town: the share of each class of the carting's work the lorries would
     /// hold at this month's prices, the uses that would hold it, the share the
     /// town's carting means to hold (what its order for plant is sized to), and
@@ -1728,7 +1728,7 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
             s.land_target = vec![vec![[0.0; K]; NS]; T];
             s.land_parts = vec![vec![Default::default(); NS]; T];
         }
-        // the carters (the lorry, docs/rules/lorry.md): from the month a use on the carting is found
+        // the carters (the lorry, docs/rules/tasks.md, "The lorry"): from the month a use on the carting is found
         let carting = tb.uses.iter().enumerate().any(|(u, us)| us.on_carts(P) && s.found.get(u).is_some_and(|&y| y >= 0));
         if carting {
             fit_cart(st, C);
@@ -1914,7 +1914,7 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
     }
     // ---- the land: each town's sectors toward their targets, the plant worn
     let by_hand = if on { land_end_month(st, C, P, &mut acc, step) } else { None };
-    // ---- the carters' lorries likewise (docs/rules/lorry.md)
+    // ---- the carters' lorries likewise (docs/rules/tasks.md, "The lorry")
     if cart_on(st, P) {
         cart_end_month(st, C, P, &mut acc, step);
     }
@@ -2090,7 +2090,7 @@ fn life_of(C: &Content, f: usize, st: &State) -> f64 {
 // ---------------------------------------------------------------- the carters (the lorry)
 
 /// A use on the carting has been found and may act: the lorry
-/// (docs/rules/lorry.md). Until then the carters are the port's to the byte.
+/// (docs/rules/tasks.md, "The lorry"). Until then the carters are the port's to the byte.
 fn cart_on(st: &State, _P: &Params) -> bool {
     active(st) && !st.tasks.cart_auto.is_empty()
 }
@@ -2180,7 +2180,7 @@ pub struct CartBuy {
 /// `budgets` is what each town's households spend this month (rent and
 /// goods), set before this is asked.
 ///
-/// Under the hauliers' till (docs/rules/lorry.md, "The lorry's
+/// Under the hauliers' till (docs/rules/tasks.md, "The lorry's
 /// bill") each town's order is then cut to what its carting can pay at the
 /// month's prices: what the till holds, and what the town's households may put
 /// into it from their savings, the cash they will not spend this month, up to
@@ -2424,7 +2424,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         cart_kappa: if acc.cart[3] > 0.0 { acc.cart[4] / acc.cart[3] } else { 0.0 },
         cart_book: cart_book(st, C),
     });
-    // the lorry (docs/rules/lorry.md): the cost of an hour of the carting's work
+    // the lorry (docs/rules/tasks.md, "The lorry"): the cost of an hour of the carting's work
     // over the wage this year, which next year's cost graph reads
     if acc.cart[3] > 0.0 {
         st.tasks.cart_kappa = acc.cart[4] / acc.cart[3];

@@ -240,7 +240,7 @@ fn canal_knows(st: &State, t: usize) -> f64 {
 }
 
 /// The name of the canal's idea in the content under step 4's first stage
-/// (`tree.causes`, docs/rules/causes.md), where the canal is found as every
+/// (`tree.causes`, docs/rules/tree.md), where the canal is found as every
 /// idea is and not by a survey of its own.
 pub const IDEA: &str = "canal";
 
@@ -267,7 +267,7 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
         st.cn.know = vec![0.0; T];
     }
     let act: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
-    // step 4's first stage (docs/rules/causes.md): the canal is an idea of the
+    // step 4's first stage (docs/rules/tree.md): the canal is an idea of the
     // content, found by the one chance on its thresholds
     // (`tech::discovery`), and its year and town are read
     // here; the survey below is not made, and its numbers are not read. What
@@ -284,7 +284,7 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
     } else if st.cn.found.is_none() {
         let req: Vec<(usize, f64)> = [("coal", P.canals.discover_coal), ("stone", P.canals.discover_stone)]
             .into_iter()
-            // tree (docs/rules/tree.md, "In company with the canals"): with builders
+            // tree (docs/rules/tree.md): with builders
             // the island digs a third of the stone, and the stone asked for is cut to match
             .filter_map(|(name, x)| C.good_index.get(name).map(|&g| (g, (x * crate::tree::canal_clock(C, P, name)).max(1e-9))))
             .collect();

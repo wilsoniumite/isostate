@@ -430,7 +430,7 @@ pub fn prices(book: &Book, r: &Replay) -> Arc<Prices> {
 /// What becomes of a good in the list in a year.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Listed {
-    /// not begun: not listed (docs/rules/goods.md)
+    /// not begun: not listed (docs/rules/tree.md)
     No,
     /// begun, and never made: in the foot
     NoOutput,

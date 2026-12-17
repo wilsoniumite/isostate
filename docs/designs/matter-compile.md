@@ -121,11 +121,11 @@ A `[[technique]]` adds a method to an existing trade (the spinning mule to cloth
 
 ### A trade that starts with an invention
 
-A `[[trade]]` with `needs` starts unknown and is found once its last parent is known. Laundry soap (`trades/hard_soap.toml`) is the example; it adds one row to matter's menu (`soap::add`), and its pan and sources are in `crates/isostate-matter/data/soap.toml`. `wares = { value = 1.3, shop_when_known = true }` lets households buy it once it is known ([rules/goods.md](../rules/goods.md#when-households-can-order-a-new-good)). For how much soap a household wants, one source was read: a household budget of 1852 allowed three pence a week for soap for five people, 2.18% of the total with rent (Dubber 1997, page 168 of the PDF at https://radar.brookes.ac.uk/radar/file/e6330d00-0efd-0710-c9fe-92f7f2b2900e/1/dubber1997making.pdf).
+A `[[trade]]` with `needs` starts unknown and is found once its last parent is known. Laundry soap (`trades/hard_soap.toml`) is the example; it adds one row to matter's menu (`soap::add`), and its pan and sources are in `crates/isostate-matter/data/soap.toml`. `wares = { value = 1.3, shop_when_known = true }` lets households buy it once it is known ([rules/tree.md](../rules/tree.md)). For how much soap a household wants, one source was read: a household budget of 1852 allowed three pence a week for soap for five people, 2.18% of the total with rent (Dubber 1997, page 168 of the PDF at https://radar.brookes.ac.uk/radar/file/e6330d00-0efd-0710-c9fe-92f7f2b2900e/1/dubber1997making.pdf).
 
 ### Keeping the ingredients fixed
 
-`--fixed-inputs METHOD` writes the bill's quantities as they stand, and the core's rule for a works takes them at any size and skill ([rules/works.md](../rules/works.md#fixed-ingredients)). Heat, labour and plant keep their usual rules. The compile refuses it for a bill split by value, with dropped inputs, with `heat_as`, for a kept method or one with no material input.
+`--fixed-inputs METHOD` writes the bill's quantities as they stand, and the core's rule for a works takes them at any size and skill ([rules/works.md](../rules/works.md)). Heat, labour and plant keep their usual rules. The compile refuses it for a bill split by value, with dropped inputs, with `heat_as`, for a kept method or one with no material input.
 
 ### Trying a different bill for the same works
 

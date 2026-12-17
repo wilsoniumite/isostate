@@ -30,7 +30,7 @@
 //!   age as before, so a town on cheap ground still spreads in ribbons.
 //!
 //! The tramway is found here, on the island as a whole, as office computing
-//! is found (`docs/rules/computing.md`): in the first year the island has
+//! is found (`docs/rules/tasks.md`, "Office machines"): in the first year the island has
 //! made `tram_floor` electrical goods a head since 1750. (It had a year too,
 //! 1901, before which it was not found; the year never bound, and was taken
 //! out on 3 December 2026: docs/rules/years.md.)

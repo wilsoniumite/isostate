@@ -136,11 +136,11 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     crate::gauges::add_series(&mut reg, P, n_months);
     // woods (docs/rules/woods.md): the woods' cover and timber in months of the wage
     crate::woods::add_series(&mut reg, n_months);
-    // linked (docs/rules/measures.md): the cost of living, the wage and what is made, linked
+    // linked (docs/rules/gauges.md): the cost of living, the wage and what is made, linked
     crate::linked::add_series(&mut reg, P, n_months);
     // pay (docs/rules/pay.md): each class's pay, reckoned from 1900
     crate::pay::add_series(&mut reg, P, n_months);
-    // the lorry (docs/rules/lorry.md): the hauling done by lorry, while the lorry may be
+    // the lorry (docs/rules/tasks.md, "The lorry"): the hauling done by lorry, while the lorry may be
     // found (before the ages, whose series come after everyone's: tests/ages.rs)
     crate::lorry::add_series(&mut reg, P, n_months);
     // care (docs/rules/care.md): its hands, its part of the spending and its price
@@ -262,7 +262,7 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     crate::engel::record_month(st, C, &mut s, t, wage, &P_nat);
     // woods (docs/rules/woods.md): nothing while it does not record
     crate::woods::record_month(st, C, &mut s, t, wage, &P_nat);
-    // linked (docs/rules/measures.md): nothing while it is off
+    // linked (docs/rules/gauges.md): nothing while it is off
     crate::linked::record_month(st, C, P, &mut s, t, wage, &P_nat);
     // state (docs/rules/state.md): nothing while the purse is off
     crate::purse::record_month(st, P, &mut s, t, gdp);
@@ -270,7 +270,7 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     crate::who_works::record_month(st, P, &mut s, t);
     // the far cost (docs/rules/far-cost.md): nothing while it is off
     crate::far::record_month(st, P, &mut s, t);
-    // the lorry (docs/rules/lorry.md): nought until it is found
+    // the lorry (docs/rules/tasks.md, "The lorry"): nought until it is found
     crate::lorry::record_month(st, P, &mut s, t);
     // care (docs/rules/care.md): its hands, its part of the spending and its price
     crate::care::record_month(st, C, P, &mut s, t);
@@ -278,7 +278,7 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
 }
 
 /// The series the slump clock reads in place of real output (`gdp_real`): what
-/// is made, linked, under the game's rules (docs/rules/measures.md); None under
+/// is made, linked, under the game's rules (docs/rules/gauges.md); None under
 /// the port's, and in a run that does not keep it.
 pub fn clock_series(P: &Params, s: &Series) -> Option<&'static str> {
     (P.linked.enabled && s.index.contains_key("made_linked")).then_some("made_linked")
@@ -574,7 +574,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     }
 
     // ---- downturns, on two clocks
-    // linked (docs/rules/measures.md): under the game's rules the clock reads what is made,
+    // linked (docs/rules/gauges.md): under the game's rules the clock reads what is made,
     // linked, where the port's reads real output, which the price of timber moves after 1900
     let (clock, said_first, said) = match clock_series(P, &s) {
         Some(name) => (name, "What the region makes", "what is made"),

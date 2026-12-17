@@ -506,7 +506,7 @@ pub struct YearRec<'a> {
 /// starts at. The dense tables are reserved for the whole run
 /// when the books open and the rest grow by doubling, so putting a year away
 /// asks the allocator for nothing. That matters more than it looks: see "What
-/// they cost" in the page.
+/// must stay true" in the page.
 #[derive(Clone, Debug, Default)]
 pub struct Hist {
     /// Complete years kept.
@@ -1558,7 +1558,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     y.land_value = P.years_purchase * rents;
     y.land_value_families = P.years_purchase * fam_rents;
     y.money = Money {
-        // (the lorry, docs/rules/lorry.md: with the hauliers' tills, which are theirs)
+        // (the lorry, docs/rules/tasks.md, "The lorry": with the hauliers' tills, which are theirs)
         households: st.hh_cash.iter().sum::<f64>() + st.tasks.cart_till.iter().sum::<f64>(),
         landlords: st.lord_cash.iter().sum(),
         merchants: st.merch_cash.iter().sum(),

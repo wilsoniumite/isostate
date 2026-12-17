@@ -102,7 +102,7 @@ pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
             }
         }
     }
-    // the lorry (docs/rules/lorry.md): a land square cheaper where lorries run
+    // the lorry (docs/rules/tasks.md, "The lorry"): a land square cheaper where lorries run
     let mult = crate::lorry::road_mult(st, _P);
     // haulage (docs/rules/haulage.md): from 1901 the railway a layer of its own, with a station's charge
     let mut graph = crate::haulage::build_graph(st, _P, &port, &mult);

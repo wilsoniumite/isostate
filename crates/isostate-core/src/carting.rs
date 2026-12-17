@@ -76,7 +76,7 @@ pub fn take_carters(st: &mut State, C: &Content, P: &Params, supply: &mut [f64])
     if st.cart_bill.len() != T {
         st.cart_bill = vec![0.0; T];
     }
-    // the lorry (docs/rules/lorry.md): once one is found, an hour of the carting's
+    // the lorry (docs/rules/tasks.md, "The lorry"): once one is found, an hour of the carting's
     // work takes `cart_hands` hands and costs `cart_hands * wage + cart_cost`, and the
     // bill pays for the work at that cost; until then every penny is a carter's
     let lorries = crate::tasks::cart_hiring(st, C, P);
