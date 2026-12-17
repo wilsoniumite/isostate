@@ -1302,7 +1302,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // plant and for railways and canals. Only with the tree laid: without it
     // nothing that plant is built of is a works' daily input, and the rule
     // measured as no gain
-    let mut R_now = ledger.add_asks(P.tree.plant_waits && C.stage > 0);
+    let R_now = ledger.add_asks(P.tree.plant_waits && C.stage > 0);
     let mut fill = Mat::zeros(T, G);
     for t in 0..T {
         for g in 0..G {
@@ -1323,24 +1323,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     };
     // every line's got, at its trade's fill
     ledger.fill(fill, fill_plant);
-    if P.fuel.ration && P.fuel.fallback {
-        let market = crate::fuel::Market {
-            stock: &st.inv, price: &st.price, people: &st.pop, lords: &lord_pop,
-            q_hh: &q_hh, q_l: &q_l, ft: &ft, pin: &pin, heat: &h, plan: &q_des,
-        };
-        crate::fuel::substitute(C, P, market, &mut ledger, R_now.as_mut(), &mut share, &mut hshare, |i, fills| {
-            // A new fuel cannot replace a missing ingredient. The drive
-            // scales the result of this same constraint at execution.
-            goods_of[i].iter().copied()
-                .filter(|&g| a[(i, g)] > running.get(i).map_or(0.0, |r| r.of(g)))
-                .map(|g| fills[g]).fold(1.0, f64::min)
-        });
-    }
     // Keep the final requests for the families, district moves, mines and woods.
     if families::active(st) || P.people.enabled || P.mines.glut {
         st.requests = ledger.asked.clone();
     }
-    // Fuel substitution can change the allotment. Queue only the final deliveries.
+    // Queue only the final deliveries.
     if P.works.order_queue {
         crate::works::order_queue(st, C, P, ledger.works_orders_mut());
     }

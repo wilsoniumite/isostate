@@ -260,7 +260,7 @@ fn brewing_needs_a_drink_service_and_another_need_to_spend_on() {
 }
 
 #[test]
-fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices() {
+fn warmth_counts_only_delivered_fuel_at_sale_prices() {
     use isostate_core::ledger::{Buyer, Trade};
     let mut p = params(1751, false);
     p.wants.facts = true;
@@ -287,11 +287,9 @@ fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices(
     let (a, first) = month(&p);
     p.fuel.ration = true;
     let (b, primary) = month(&p);
-    p.fuel.fallback = true;
-    let (d, extra) = month(&p);
     let close = |u: f64, v: f64| assert!((u - v).abs() <= 1e-10 * u.abs().max(v.abs()).max(1.0), "{u} != {v}");
-    assert!(primary[(cold, wood)] > 0.0 && extra[(cold, wood)] > primary[(cold, wood)]);
-    for (year, got) in [(&a, &first), (&b, &primary), (&d, &extra)] {
+    assert!(primary[(cold, wood)] > 0.0);
+    for (year, got) in [(&a, &first), (&b, &primary)] {
         let (mut service, mut bill, mut short) = (0.0, 0.0, 0.0);
         for t in 0..sim.st.T_max {
             if !sim.st.town_active[t] { continue; }
@@ -307,7 +305,6 @@ fn warmth_counts_only_delivered_fuel_including_the_second_choice_at_sale_prices(
         close(year.warmth_asked, a.warmth_asked);
         assert!(year.warmth < year.warmth_asked);
     }
-    assert!(d.warmth > b.warmth && d.warmth_paid > b.warmth_paid);
 }
 
 // ---------------------------------------------------------------- room on two towns

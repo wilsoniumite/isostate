@@ -1140,9 +1140,10 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// [`retired`]). And `trade`, the whole table of merchants who keep their
 /// routes (`trade.routes`, a route that paid kept and grown) and who send a
 /// delivery on to a town left short (`trade.local_first`): the merchants of
-/// `agents.trade` make those choices. A name with a dot is a setting inside a rule's
-/// table.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "trade"];
+/// `agents.trade` make those choices. And `fuel.fallback`, a works short of
+/// one fuel seeking another in the same market (`fuel.ration` stays). A name
+/// with a dot is a setting inside a rule's table.
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "trade", "fuel.fallback"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.
@@ -1222,9 +1223,6 @@ impl Params {
     /// port's stock target and cap on shipments). Called by every reader in
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
-        if self.fuel.fallback && !self.fuel.ration {
-            return Err("params: fuel.fallback requires fuel.ration".into());
-        }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;

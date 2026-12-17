@@ -136,7 +136,7 @@ fn the_constants_are_the_values_the_settings_had() {
 /// refused, as any name that is not a setting is.
 #[test]
 fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
-    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "trade"]);
+    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad", "state.book_file", "trade", "fuel.fallback"]);
     let P = test_params();
     let mut old = serde_json::to_value(&P).unwrap();
     for key in params::FORGOTTEN {
@@ -197,8 +197,8 @@ fn an_old_params_file_that_names_railways_climb_still_reads() {
 /// The rules deleted on 17 December 2026, never switched on in a game: an old
 /// `params.json` names `canals.climb`, `canals.water`, the whole `roads` table
 /// the two railway switches `ways.rail_bank_price` and `ways.rail_route`
-/// and the merchants' `trade` table (`trade.routes`, `trade.local_first`),
-/// and still reads as the same file without them; typed today they are refused.
+/// the merchants' `trade` table (`trade.routes`, `trade.local_first`) and
+/// `fuel.fallback`, and still reads as the same file without them; typed today they are refused.
 #[test]
 fn an_old_params_file_that_names_the_rules_deleted_on_17_december_still_reads() {
     let P = test_params();
@@ -209,12 +209,13 @@ fn an_old_params_file_that_names_the_rules_deleted_on_17_december_still_reads() 
     old["ways"]["rail_bank_price"] = json!(false);
     old["ways"]["rail_route"] = json!(false);
     old["trade"] = json!({"routes": false, "local_first": false});
+    old["fuel"]["fallback"] = json!(false);
     let json = serde_json::to_string_pretty(&old).unwrap();
     assert_eq!(Params::from_json_str(&json).unwrap(), P, "params.json");
     assert_eq!(test_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
     let toml = format!("{}\n[roads]\nenabled = true\n[trade]\nroutes = true\n", toml::to_string(&P).unwrap());
     assert_eq!(Params::from_toml_str(&toml).unwrap(), P, "TOML");
-    for key in ["canals.climb", "canals.water", "roads.enabled", "ways.rail_bank_price", "ways.rail_route", "trade.routes", "trade.local_first"] {
+    for key in ["canals.climb", "canals.water", "roads.enabled", "ways.rail_bank_price", "ways.rail_route", "trade.routes", "trade.local_first", "fuel.fallback"] {
         assert!(params::set_field(&P, key, &json!(true)).is_err(), "--set {key}");
     }
 }
