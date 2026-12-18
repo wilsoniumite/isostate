@@ -433,7 +433,8 @@ fn spawn_panel(mut commands: Commands) {
         .with_children(|room| {
             room.spawn((
                 Node {
-                    max_height: Val::Percent(100.0),
+                    // (as tall as the panel's place, as the rail's pages are)
+                    height: Val::Percent(100.0),
                     padding: UiRect::all(Val::Px(16.0)),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(4.0),

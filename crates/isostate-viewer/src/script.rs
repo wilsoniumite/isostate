@@ -35,6 +35,10 @@
 //!     goto:YEAR       the clock to January of YEAR: at or behind the present
 //!                     as dragging the knob there does; ahead of it, in a
 //!                     game, a run on to that January (settle waits for it)
+//!     long            list every text on screen of more than twelve words,
+//!                     outside tooltips, the news, help and the cards that
+//!                     open and close a game (docs/designs/screens.md: a term
+//!                     and a number on a panel, sentences in tooltips)
 //!     print[:NOTE]    print the clock and its date, the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
@@ -165,6 +169,8 @@ enum Step {
     /// the clock to January of this year
     Goto(i32),
     Print(String),
+    /// every text on screen of more than twelve words, outside tooltips, news and help
+    Long,
     Scenery(String),
     Tab(Option<ui::Tab>),
     Pick(PickAt),
@@ -378,6 +384,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             },
             "goto" => Step::Goto(arg.trim().parse::<i32>().map_err(|_| format!("{part}: goto takes a year, as goto:1800"))?),
             "print" => Step::Print(arg.to_string()),
+            "long" => Step::Long,
             "scenery" => Step::Scenery(arg.to_string()),
             // a panel that is none of these is refused, and not taken for closing the panel
             "tab" if ui::Tab::parse(arg).is_some() || arg.eq_ignore_ascii_case("none") => Step::Tab(ui::Tab::parse(arg)),
@@ -524,6 +531,43 @@ fn root_z(world: &World, mut e: Entity) -> i32 {
         e = p.parent();
     }
     world.get::<GlobalZIndex>(e).map_or(0, |z| z.0)
+}
+
+/// More words than this in one text is a sentence, which belongs in a tooltip (`Step::Long`).
+const LONG_WORDS: usize = 12;
+
+/// Every text shown of more than `LONG_WORDS` words, outside tooltips, the news (its page and
+/// the toasts), the help, What's new and the backlog, and the cards over the whole screen (the
+/// welcome, the start page): what a panel says in sentences.
+fn long_texts(world: &mut World) -> Vec<String> {
+    let news = world.resource::<UiState>().tab == Some(ui::Tab::News);
+    let mut q = world.query::<(Entity, &Text)>();
+    let all: Vec<(Entity, String)> = q.iter(world).map(|(e, t)| (e, t.0.clone())).collect();
+    let mut out = Vec::new();
+    for (e, t) in all {
+        if t.split_whitespace().count() <= LONG_WORDS {
+            continue;
+        }
+        let mut at = Some(e);
+        let mut keep = true;
+        while let Some(a) = at {
+            let skip = !shown(world, a)
+                || world.get::<crate::tips::TipCard>(a).is_some()
+                || world.get::<ui::HelpCard>(a).is_some()
+                || world.get::<crate::ToastBox>(a).is_some()
+                || (news && world.get::<ui::PanelBody>(a).is_some())
+                || world.get::<GlobalZIndex>(a).is_some_and(|z| z.0 >= 20);
+            if skip {
+                keep = false;
+                break;
+            }
+            at = world.get::<ChildOf>(a).map(|c| c.parent());
+        }
+        if keep {
+            out.push(t);
+        }
+    }
+    out
 }
 
 fn shown(world: &World, e: Entity) -> bool {
@@ -707,11 +751,8 @@ fn print_state(world: &mut World, note: &str) {
         let made = world.get_resource::<crate::pick::Pits>().map_or(0.0, |p| p.took_ms);
         println!("script:   the pointer rests at {:.2},{:.2}, over {:?}; {}; the year's pits and works were listed for it in {made:.1} ms off the main thread", p.0, p.1, over, world.resource::<crate::cursor::HoverCost>().said());
     }
-    // a sandbox's tray as it is laid out, and the hand's ticks on the timeline
+    // the hand's ticks on the timeline
     if world.contains_resource::<crate::sandbox::Sandbox>() {
-        if let Some(line) = crate::sandbox::tray_measure(world) {
-            println!("script:   {line}");
-        }
         let ticks = crate::ui::hand_ticks(world);
         println!("script:   the timeline has {ticks} tick{} of the hand", if ticks == 1 { "" } else { "s" });
         if world.resource::<UiState>().tab == Some(ui::Tab::Rules) {
@@ -1168,6 +1209,13 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Print(note) => print_state(world, &note),
+            Step::Long => {
+                let long = long_texts(world);
+                println!("script: texts of more than {LONG_WORDS} words outside tooltips, news and help: {}", if long.is_empty() { "none".to_string() } else { long.len().to_string() });
+                for t in long {
+                    println!("script:   long: {t}");
+                }
+            }
             Step::Scenery(note) => {
                 let note = if note.is_empty() { String::new() } else { format!("[{note}] ") };
                 match crate::check_scenery(world) {

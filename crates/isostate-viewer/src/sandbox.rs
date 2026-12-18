@@ -1,47 +1,24 @@
-//! The sandbox, stage 1 (`docs/designs/sandbox.md` at v0.6.0, sections 4.2, 4.3 and
-//! 6.1): a game nobody plays a family in, changed by hand.
+//! The sandbox (`docs/designs/sandbox.md` at v0.6.0): a game nobody plays a
+//! family in, changed by hand.
 //!
-//! A tray of tools hangs under the clock: Look, which is no tool and is how
-//! the tray starts, then Money, People and Harvest. With a tool in hand a
-//! second card under the first holds its choices as rows of chips and one line
-//! that says what a click will now do. A click on the map with a tool in hand
-//! (the clock at the present, nothing else asked of the simulation) sends the
-//! edit to the simulation's thread as an order (`Cmd::ByHand`), and the line
-//! the edit wrote in the island's news comes back and goes up as a toast. A
-//! tool works on the town that was clicked, or on the town whose market the
-//! clicked square or works trades in. Escape puts the tool down.
+//! The tray of tools that hung under the clock is gone (docs/designs/screens.md,
+//! section 1): each edit stands on the page of the thing it changes
+//! (edit_here.rs), and a press sends it to the simulation's thread as an order
+//! (`Cmd::ByHand`) under the hand's guards (`may_act`: the clock at the present,
+//! nothing else asked of the simulation). The line the edit wrote in the news
+//! comes back and goes up as a toast (`answers`). Two edits still take a tool in
+//! hand, since they want a place on the map: Build a works, taken up from a
+//! square's page, lists what could stand there (`SiteInfo::hand`,
+//! `edits::works_offered`) under the square's note, with Build it here; and the
+//! ground's brush, taken up on the Deposits view, paints by drags (ground.rs).
+//! Escape puts either down.
 //!
-//! Under the tools, Run on: 1 year, 10 years or 25 years, played as fast as
-//! the simulation gives them and stopped at the January turn of the year
-//! asked for. It is To January (`game.follow`) armed again as each year comes.
-//! From stage 4 a press on the timeline ahead of the present, and a script's
-//! `goto:YEAR`, run on in the same way to the January of that year (`run_to`),
-//! and the tools' chips carry an icon before the word (`tool_chip`).
-//!
-//! From stage 6 two tools more. Idea (the lamp) offers the methods and
-//! techniques not yet found on the island, asked of the game's thread with
-//! the rules (`Cmd::Rules`, kept in `rulebook::Known`) when the tool is taken
-//! up, after each of its edits and as each year comes; a click finds the one
-//! chosen in the town clicked (`Edit::Discover`). Town (the market cross)
-//! orders a town on the square clicked, founded at the year's end
-//! (`Edit::FoundTown`), and is put down once the order is taken, since one
-//! founding waits for each year's end.
-//!
-//! From stage 7 (7b) Works (the works' icon), with one row: Build a works and
-//! Close a works. With Build a click on a square makes no edit: it takes the
-//! square (`Sandbox::site`), and the choices card lists what could stand on
-//! it as the game's thread tells it with its answer about the square
-//! (`SiteInfo::hand`, `edits::works_offered`): the methods allowed by their
-//! labels, the best expected return first, the cost and return of the one
-//! chosen, and Build it here, which sends `Edit::BuildWorks`. In the middle
-//! of a year it waits for the turn, with a stake on its square and a row with
-//! Take back in the Hand tab. With Close a click on a works sends
-//! `Edit::CloseWorks`, and the tool is put down after each use. The same row
-//! has Found a university and Close a university (the core's
-//! docs/rules/state.md, "The university"): a click on a square founds one in
-//! the town whose district it is (`Edit::FoundUniversity`), and a click in a
-//! town's district closes that town's (`Edit::CloseUniversity`); both wait for
-//! the year's turn, and the tool is put down after each.
+//! This file draws the hand's places: Run on on the clock's card (1, 10 or 25
+//! years, played as fast as the simulation gives them and stopped at the
+//! January turn of the year asked for; a press on the timeline ahead of the
+//! present and a script's `goto:YEAR` run on in the same way, `run_to`), the
+//! region's edits and Take back on the Edit page, the works offered on a
+//! square, and the brush.
 
 // see the note at the top of ui.rs
 #![allow(deprecated)]
@@ -54,11 +31,10 @@ use bevy::ui::FocusPolicy;
 
 use crate::ui::chip_button;
 use crate::game::Game;
-use crate::icons::{icon, Icons};
 use crate::live::{Cmd, Live};
 use crate::replay::Replay;
 use crate::rulebook::Known;
-use crate::ui::{text, BTN, INK, MUTED};
+use crate::ui::{text, INK, MUTED};
 use crate::{clock, Data, Pick, Picked, Timeline, Toasts, UiFont};
 
 /// The hand's ink, the blue-black of a pen (section 4.1).
@@ -87,19 +63,6 @@ pub enum Tool {
 impl Tool {
     const ALL: [Tool; 8] = [Tool::Look, Tool::Money, Tool::People, Tool::Harvest, Tool::Idea, Tool::Town, Tool::Works, Tool::Ground];
 
-    fn word(self) -> &'static str {
-        match self {
-            Tool::Look => "Look",
-            Tool::Money => "Money",
-            Tool::People => "People",
-            Tool::Harvest => "Harvest",
-            Tool::Idea => "Idea",
-            Tool::Town => "Town",
-            Tool::Works => "Works",
-            Tool::Ground => "Ground",
-        }
-    }
-
     /// The rows of choices, in the words of section 4.3: scripts click by them.
     /// (Idea's one row is the ideas not yet found, as the game's thread tells them.)
     fn rows(self) -> &'static [&'static [&'static str]] {
@@ -116,21 +79,6 @@ impl Tool {
 
     fn index(self) -> usize {
         Tool::ALL.iter().position(|&t| t == self).unwrap_or(0)
-    }
-
-    /// The icon before the word, and whether it is drawn in its own colours
-    /// (the coin keeps its gold) rather than in the chip's ink.
-    fn icon(self, icons: &Icons) -> (&Handle<Image>, bool) {
-        match self {
-            Tool::Look => (&icons.eye, false),
-            Tool::Money => (&icons.coin, true),
-            Tool::People => (&icons.people, false),
-            Tool::Harvest => (&icons.sheaf, false),
-            Tool::Idea => (&icons.lamp, false),
-            Tool::Town => (&icons.cross, false),
-            Tool::Works => (&icons.works, false),
-            Tool::Ground => (&icons.land, false),
-        }
     }
 }
 
@@ -210,9 +158,6 @@ const PEOPLE_FACTORS: [f64; 4] = [1.1, 1.5, 0.9, 0.5];
 const HARVEST_FACTORS: [f64; 3] = [0.9, 0.7, 1.1];
 
 /// How a size reads in the tool's line.
-const MONEY_WORDS: [&str; 5] = ["raised by a tenth", "raised by half", "doubled", "cut by a tenth", "halved"];
-const PEOPLE_WORDS: [&str; 4] = ["raised by a tenth", "raised by half", "cut by a tenth", "halved"];
-const HARVEST_WORDS: [&str; 3] = ["cut by a tenth", "cut by three tenths", "raised by a tenth"];
 
 /// The years Run on offers.
 const RUN_ON: [usize; 3] = [1, 10, 25];
@@ -344,6 +289,22 @@ impl Sandbox {
         true
     }
 
+    /// Build a works on `cell`, as a square's page asks (edit_here.rs): Works is taken up with
+    /// the square, and what may stand there is asked for.
+    pub fn build_on(&mut self, cell: usize) {
+        self.tool = Tool::Works;
+        self.choice[Tool::Works.index()][0] = 0;
+        if self.site != Some(cell) {
+            (self.site, self.offers) = (Some(cell), None);
+        }
+        self.version += 1;
+    }
+
+    /// A works is being chosen for a square.
+    pub fn building(&self) -> bool {
+        self.tool == Tool::Works && self.site.is_some()
+    }
+
     fn chosen(&self, tool: Tool, row: usize) -> usize {
         self.choice[tool.index()][row]
     }
@@ -447,6 +408,10 @@ impl Sandbox {
         let Some(site) = self.site else { return };
         if !matches!(what, Some(Pick::Place { cell, .. }) if cell == site) {
             (self.site, self.offers) = (None, None);
+            // (with the tray gone, Build a works is taken up from a square's page and put down with it)
+            if self.tool == Tool::Works {
+                self.tool = Tool::Look;
+            }
             self.version += 1;
         }
     }
@@ -489,12 +454,6 @@ impl Sandbox {
         Some(quote(&o.label, o.cost, o.ret, &when))
     }
 
-    /// The label of the idea chosen, while it is among those not yet found.
-    fn idea_label(&self) -> Option<&str> {
-        let name = self.idea.as_deref()?;
-        self.ideas.as_ref()?.iter().find(|(n, _)| n == name).map(|(_, label)| label.as_str())
-    }
-
     /// Keep the ideas not yet found, as the game's thread told them: the idea
     /// chosen is let go when it is no longer among them (found by hand or by the
     /// island), and the tray is drawn again when the list differs.
@@ -507,48 +466,8 @@ impl Sandbox {
             self.version += 1;
         }
     }
-
-    /// One line, in muted ink, that says what a click will now do.
-    fn hint(&self) -> String {
-        let c = self.choice[self.tool.index()];
-        match self.tool {
-            Tool::Look => String::new(),
-            Tool::Money => {
-                let whose = ["households'", "landlords'", "merchants'"][c[0]];
-                if c[1] == 1 {
-                    format!("Click anywhere in the region: the {whose} money in every town is {}.", MONEY_WORDS[c[2]])
-                } else {
-                    format!("Click a town, or anywhere in its district: the {whose} money there is {}.", MONEY_WORDS[c[2]])
-                }
-            }
-            Tool::People => {
-                let after = if PEOPLE_FACTORS[c[0]] > 1.0 { "Those who arrive come with nothing." } else { "Those who stay inherit what the others had." };
-                format!("Click a town, or anywhere in its district: its people are {}. {after}", PEOPLE_WORDS[c[0]])
-            }
-            Tool::Harvest => {
-                if c[0] == 1 {
-                    format!("Click anywhere in the region: the rest of this year's crop everywhere is {}.", HARVEST_WORDS[c[1]])
-                } else {
-                    format!("Click anywhere in a town's district: the rest of this year's crop there is {}.", HARVEST_WORDS[c[1]])
-                }
-            }
-            Tool::Idea => match (self.idea_label(), &self.ideas) {
-                (Some(label), _) => format!("Click a town, or anywhere in its district: {label} is found there, and spreads from it as any idea does."),
-                (None, Some(list)) if list.is_empty() => "Every method and technique has been found in the region: there is nothing left to find by hand.".to_string(),
-                _ => "Choose an idea, then click a town, or anywhere in its district: it is found there, and spreads from it as any idea does.".to_string(),
-            },
-            Tool::Town => "Click open land in a town's district: a town is founded there at the year's end, if the founding rule allows it there. A stake marks the square until then.".to_string(),
-            Tool::Works if c[0] == 1 => "Click a works: it is closed at the year's turn, and its cash goes to its owners. The tool is put down after.".to_string(),
-            Tool::Works if c[0] == 2 => "Click the land: a university is founded at the year's turn in the town whose district it is, paid for by the treasury. The tool is put down after.".to_string(),
-            Tool::Works if c[0] == 3 => "Click in a town's district: its university is closed at the year's turn. The tool is put down after.".to_string(),
-            Tool::Works => "Select a site to compare costs and expected returns.".to_string(),
-            Tool::Ground => crate::ground::hint(c[0], c[1], c[2] == 0),
-        }
-    }
 }
 
-/// The widest the tray's cards may be (section 4.3): wider than this, the chips wrap.
-const TRAY_WIDEST: f32 = 520.0;
 
 /// Where the tray is drawn.
 #[derive(Component)]
@@ -556,11 +475,15 @@ struct TrayRoot;
 /// Where Run on's chips are drawn: in the clock's card (ui.rs).
 #[derive(Component)]
 pub struct RunOnRoot;
-/// The tray's first card, the tools and Run on.
+/// Where a works is chosen for a square: under the square's note (main.rs).
 #[derive(Component)]
-struct TrayCard;
+pub struct ToolSlot;
+/// Where the ground's brush is: under the Deposits view's legend (overlay.rs).
 #[derive(Component)]
-struct ToolChip(Tool);
+pub struct BrushSlot;
+/// The brush taken up or put down.
+#[derive(Component)]
+struct BrushChip;
 #[derive(Component)]
 struct ChoiceChip {
     row: usize,
@@ -568,9 +491,6 @@ struct ChoiceChip {
 }
 #[derive(Component)]
 struct RunOnChip(usize);
-/// An idea's chip: its name (`Content::tech_name`); the chip carries its label.
-#[derive(Component)]
-struct IdeaChip(String);
 /// A method's chip in the Works tool's list: its name; the chip carries its label.
 #[derive(Component)]
 struct MethodChip(String);
@@ -578,26 +498,17 @@ struct MethodChip(String);
 #[derive(Component)]
 struct BuildHere;
 
-/// The People tool shows the Residents view while it is in hand, so the people a click changes
-/// can be seen as they stand (Lexi 33), and puts the view there was before back when it is put
-/// down. (Money and Harvest have no view of what they change.)
-fn tool_view(sb: Res<Sandbox>, mut ov: ResMut<crate::overlay::MapOverlay>, mut before: Local<Option<Option<crate::overlay::Overlay>>>) {
-    use crate::overlay::Overlay;
-    if sb.tool == Tool::People {
-        if before.is_none() {
-            *before = Some(ov.kind);
-            ov.set(Some(Overlay::Residents));
-        }
-    } else if let Some(kind) = before.take() {
-        if ov.kind == Some(Overlay::Residents) {
-            ov.set(kind);
-        }
+/// The ground's brush is on the Deposits view: it is put down when the view goes.
+fn tool_view(mut sb: ResMut<Sandbox>, ov: Res<crate::overlay::MapOverlay>) {
+    if sb.tool == Tool::Ground && ov.kind != Some(crate::overlay::Overlay::Deposits) {
+        sb.tool = Tool::Look;
+        sb.version += 1;
     }
 }
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, tool_view.run_if(resource_exists::<Sandbox>));
-    app.add_systems(PostStartup, setup.run_if(resource_exists::<Sandbox>)).add_systems(
+    app.add_systems(PostStartup, setup.after(crate::ui::setup_hud).run_if(resource_exists::<Sandbox>)).add_systems(
         Update,
         (
             tray_clicks,
@@ -629,9 +540,8 @@ fn setup(mut commands: Commands, slot: Query<Entity, With<crate::ui::TraySlot>>)
 /// The chips: a tool taken up or put down, a choice made, a run on begun or stopped.
 #[allow(clippy::too_many_arguments)]
 fn tray_clicks(
-    tools: Query<(&Interaction, &ToolChip), Changed<Interaction>>,
+    brush: Query<&Interaction, (Changed<Interaction>, With<BrushChip>)>,
     choices: Query<(&Interaction, &ChoiceChip), Changed<Interaction>>,
-    idea_chips: Query<(&Interaction, &IdeaChip), Changed<Interaction>>,
     method_chips: Query<(&Interaction, &MethodChip), Changed<Interaction>>,
     runs: Query<(&Interaction, &RunOnChip), Changed<Interaction>>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -641,19 +551,9 @@ fn tray_clicks(
     live: Res<Live>,
     time: Res<Time>,
 ) {
-    for (i, t) in &tools {
-        if *i == Interaction::Pressed {
-            if t.0 == Tool::Idea && sb.tool != Tool::Idea {
-                // taken up: the ideas are asked for afresh, and the row waits for them
-                (sb.ideas, sb.ideas_at) = (None, None);
-            }
-            if t.0 == Tool::Works && sb.tool != Tool::Works {
-                // taken up: no square is taken yet
-                (sb.site, sb.offers) = (None, None);
-            }
-            sb.tool = t.0;
-            sb.version += 1;
-        }
+    if brush.iter().any(|i| *i == Interaction::Pressed) {
+        sb.tool = if sb.tool == Tool::Ground { Tool::Look } else { Tool::Ground };
+        sb.version += 1;
     }
     for (i, c) in &method_chips {
         if *i == Interaction::Pressed {
@@ -665,12 +565,6 @@ fn tray_clicks(
         if *i == Interaction::Pressed {
             let tool = sb.tool.index();
             sb.choice[tool][c.row] = c.index;
-            sb.version += 1;
-        }
-    }
-    for (i, c) in &idea_chips {
-        if *i == Interaction::Pressed {
-            sb.idea = Some(c.0.clone());
             sb.version += 1;
         }
     }
@@ -993,34 +887,42 @@ fn run_on(mut sb: ResMut<Sandbox>, mut game: ResMut<Game>, mut tl: ResMut<Timeli
     }
 }
 
-/// The tray, drawn again when a tool or a choice changes, a run on begins or
-/// ends, or what there is to take back changes.
+/// The hand's places, drawn again when a choice changes, a run on begins or ends, what there is
+/// to take back changes, or a place is made afresh: Run on on the clock's card; the region's
+/// edits and Take back on the Edit page; the works that may stand on a square under its note;
+/// the brush under the Deposits view.
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
-fn draw_tray(mut commands: Commands, mut sb: ResMut<Sandbox>, font: Res<UiFont>, icons: Res<Icons>, live: Res<Live>, q: Query<(Entity, Option<&Children>), With<TrayRoot>>, runs: Query<(Entity, Option<&Children>), With<RunOnRoot>>, mut back: Local<Option<String>>) {
+fn draw_tray(
+    mut commands: Commands,
+    mut sb: ResMut<Sandbox>,
+    font: Res<UiFont>,
+    live: Res<Live>,
+    q: Query<(Entity, Option<&Children>), With<TrayRoot>>,
+    runs: Query<(Entity, Option<&Children>), With<RunOnRoot>>,
+    tools: Query<(Entity, Option<&Children>), With<ToolSlot>>,
+    brushes: Query<(Entity, Option<&Children>), With<BrushSlot>>,
+    fresh: Query<(), Or<(Added<ToolSlot>, Added<BrushSlot>, Added<TrayRoot>)>>,
+    mut back: Local<Option<String>>,
+) {
     let line = crate::take_back::tray_line(&live.standing);
-    if *back != line {
+    if *back != line || !fresh.is_empty() {
         *back = line;
         sb.version += 1;
     }
     if sb.drawn == Some(sb.version) {
         return;
     }
-    let Ok((root, children)) = q.single() else { return };
     sb.drawn = Some(sb.version);
-    if let Some(ch) = children {
-        for c in ch.iter() {
-            commands.entity(c).despawn();
-        }
-    }
-    let f = font.0.clone();
-    let sb = &*sb;
-    let back = back.clone();
-    // Run on, on the clock's card
-    if let Ok((runs, children)) = runs.single() {
+    let clear = |commands: &mut Commands, children: Option<&Children>| {
         for c in children.into_iter().flat_map(|c| c.iter()) {
             commands.entity(c).despawn();
         }
+    };
+    let f = font.0.clone();
+    let sb = &*sb;
+    // Run on, on the clock's card
+    for (runs, children) in &runs {
+        clear(&mut commands, children);
         commands.entity(runs).with_children(|row| {
             row.spawn(text(&f, "Run on", 12.5, MUTED));
             for n in RUN_ON {
@@ -1029,132 +931,65 @@ fn draw_tray(mut commands: Commands, mut sb: ResMut<Sandbox>, font: Res<UiFont>,
             }
         });
     }
-    commands.entity(root).with_children(|p| {
-        tray(p, &f, &icons, sb, back.as_deref());
-        if sb.tool != Tool::Look {
-            choices(p, &f, sb);
+    // the Edit page: the region's edits, and Take back
+    for (root, children) in &q {
+        clear(&mut commands, children);
+        commands.entity(root).with_children(|p| {
+            p.spawn(block()).with_children(|c| crate::edit_here::region(c, &f));
+            if let Some(line) = back.as_deref() {
+                p.spawn(block()).with_children(|c| {
+                    chip_row(c, |row| {
+                        chip_button(row, &f, crate::take_back::TRAY_CHIP, false, HAND_INK, crate::take_back::TakeBackChip);
+                    });
+                    c.spawn(text(&f, line, 11.5, MUTED));
+                });
+            }
+        });
+    }
+    // the works that may stand on the square taken
+    for (slot, children) in &tools {
+        clear(&mut commands, children);
+        if sb.building() {
+            commands.entity(slot).with_children(|c| works_offered(c, &f, sb));
         }
-    });
-}
-
-/// A block of the tray on the Edit page: a paler patch of the panel's paper.
-fn block() -> impl Bundle {
-    (
-        Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)), max_width: Val::Px(TRAY_WIDEST), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
-        BackgroundColor(crate::ui::PAPER_2),
-        Interaction::default(),
-        FocusPolicy::Block,
-    )
-}
-
-/// How many chips `width` pixels wide go in one row of a tray card at its widest.
-fn chips_a_row(width: f32) -> usize {
-    // the card's padding is 12 px a side and the chips stand 6 px apart
-    ((TRAY_WIDEST - 24.0 + 6.0) / (width + 6.0)).floor().max(0.0) as usize
-}
-
-/// The tray as it is laid out, for a script's `print`: the first card's width,
-/// each tool's chip, and how many chips of their mean width go in two rows.
-pub fn tray_measure(world: &mut World) -> Option<String> {
-    let mut q = world.query_filtered::<&ComputedNode, With<TrayCard>>();
-    let card = q.iter(world).next().map(|c| c.size().x * c.inverse_scale_factor)?;
-    let mut q = world.query::<(&ComputedNode, &ToolChip)>();
-    let mut chips: Vec<(usize, &str, f32)> = q.iter(world).map(|(c, t)| (t.0.index(), t.0.word(), c.size().x * c.inverse_scale_factor)).collect();
-    chips.sort_by_key(|c| c.0);
-    let mean = chips.iter().map(|c| c.2).sum::<f32>() / chips.len().max(1) as f32;
-    let each: Vec<String> = chips.iter().map(|c| format!("{} {:.0}", c.1, c.2)).collect();
-    Some(format!(
-        "the tray's card is {card:.0} px wide (at most {TRAY_WIDEST:.0}); the tools' chips {} px; chips of their mean width ({mean:.0} px) go {} to a row, {} in two rows",
-        each.join(", "),
-        chips_a_row(mean),
-        2 * chips_a_row(mean)
-    ))
+    }
+    // the brush, on the Deposits view
+    for (slot, children) in &brushes {
+        clear(&mut commands, children);
+        commands.entity(slot).with_children(|c| brush(c, &f, sb));
+    }
 }
 
 fn chip_row(p: &mut ChildSpawnerCommands, build: impl FnOnce(&mut ChildSpawnerCommands)) {
     p.spawn(Node { flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(4.0), ..default() }).with_children(build);
 }
 
-/// A tool's chip: its icon before its word, built as `crate::ui::chip_button`
-/// builds a chip, white on the hand's ink while the tool is in hand. The word
-/// is what a script clicks by.
-fn tool_chip(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &Icons, tool: Tool, on: bool) {
-    let mut e = p.spawn((
-        Node { padding: UiRect::new(Val::Px(7.0), Val::Px(9.0), Val::Px(3.0), Val::Px(3.0)), column_gap: Val::Px(4.0), align_items: AlignItems::Center, border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
-        BackgroundColor(if on { HAND_INK } else { BTN }),
+/// A block of the hand's on a page: a paler patch of the panel's paper.
+fn block() -> impl Bundle {
+    (
+        Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
+        BackgroundColor(crate::ui::PAPER_2),
         Interaction::default(),
         FocusPolicy::Block,
-        ToolChip(tool),
-    ));
-    if !on {
-        e.insert(crate::ui::Hoverable);
-    }
-    let (ic, own) = tool.icon(icons);
-    let ink = if on { Color::WHITE } else { INK };
-    e.with_children(|c| {
-        c.spawn(icon(ic, 16.0, if own { Color::WHITE } else { ink }));
-        c.spawn(text(f, tool.word(), 12.5, ink));
-    });
+    )
 }
 
-/// The first card: the tools, and Run on; while there is an edit to take
-/// back, Take back the last edit after Run on's chips, and a muted line under
-/// them saying where the island would go back to (take_back.rs).
-fn tray(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &Icons, sb: &Sandbox, back: Option<&str>) {
-    p.spawn((
-        block(),
-        TrayCard,
-    ))
-    .with_children(|c| {
-        chip_row(c, |row| {
-            for t in Tool::ALL {
-                tool_chip(row, f, icons, t, sb.tool == t);
-            }
-        });
-        if back.is_some() {
-            chip_row(c, |row| {
-                chip_button(row, f, crate::take_back::TRAY_CHIP, false, HAND_INK, crate::take_back::TakeBackChip);
-            });
-        }
-        if let Some(line) = back {
-            c.spawn(text(f, line, 11.5, MUTED));
-        }
-    });
-}
-
-/// The second card: the tool's choices, one chip inked in each row, and its line.
-fn choices(p: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
-    p.spawn(block())
-    .with_children(|c| {
-        if sb.tool == Tool::Idea {
-            // IDEAS-PLATE: the island's ideas as a timeline, with the hand on it (ideas_plate.rs)
-            chip_row(c, |row| {
-                chip_button(row, f, crate::ideas_plate::OPEN_CHIP, false, HAND_INK, crate::ideas_plate::OpenPlate);
-                row.spawn(text(f, "when each was found, and drag one to a year", 11.5, MUTED));
-            });
-            // one row of the ideas not yet found, by their labels, wrapping; "asking..." until they come
-            chip_row(c, |row| match &sb.ideas {
-                None => {
-                    row.spawn(text(f, "asking...", 12.5, MUTED));
-                }
-                Some(list) => {
-                    for (name, label) in list {
-                        chip_button(row, f, label, sb.idea.as_deref() == Some(name.as_str()), HAND_INK, IdeaChip(name.clone()));
+/// The brush on the Deposits view (GROUND-BRUSH, ground.rs): Brush takes it up; in hand, its
+/// kind, its size and whether it lays down or takes away, and a drag on the map paints.
+fn brush(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
+    let on = sb.tool == Tool::Ground;
+    let ch = sb.choice[Tool::Ground.index()];
+    let tip = crate::tips::Tip::new("Brush", crate::tips::TipBody { term: "Brush".into(), says: crate::words::glossary().pieces(&crate::ground::hint(ch[0], ch[1], ch[2] == 0), None), ..default() });
+    c.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), ..default() }, tip)).with_children(|c| {
+        chip_row(c, |row| chip_button(row, f, if on { "Put the brush down" } else { "Brush" }, on, HAND_INK, BrushChip));
+        if on {
+            for (r, words) in Tool::Ground.rows().iter().enumerate() {
+                chip_row(c, |row| {
+                    for (i, w) in words.iter().enumerate() {
+                        chip_button(row, f, w, sb.chosen(Tool::Ground, r) == i, HAND_INK, ChoiceChip { row: r, index: i });
                     }
-                }
-            });
-        }
-        for (r, words) in sb.tool.rows().iter().enumerate() {
-            chip_row(c, |row| {
-                for (i, w) in words.iter().enumerate() {
-                    chip_button(row, f, w, sb.chosen(sb.tool, r) == i, HAND_INK, ChoiceChip { row: r, index: i });
-                }
-            });
-        }
-        if sb.tool == Tool::Works && sb.chosen(Tool::Works, 0) == 0 && sb.site.is_some() {
-            works_offered(c, f, sb);
-        } else {
-            c.spawn(text(f, &sb.hint(), 12.5, MUTED));
+                });
+            }
         }
     });
 }
@@ -1358,8 +1193,6 @@ mod tests {
         assert_eq!(sb.click(None, Some(at(2950))), Err("Click in the district of the town whose university is to close."));
         assert_eq!(sb.click(Some(4), Some(Pick::Town(4))), Ok(Some(Edit::CloseUniversity { town: 4 })));
         assert_eq!(sb.tool, Tool::Look);
-        // the words scripts click by
-        assert_eq!(Tool::ALL.map(Tool::word), ["Look", "Money", "People", "Harvest", "Idea", "Town", "Works", "Ground"]);
         // the brush: its chips say the kind, the size and which way, and a click makes no edit
         sb.tool = Tool::Ground;
         sb.choice[Tool::Ground.index()] = [1, 2, 1];
@@ -1441,13 +1274,5 @@ mod tests {
         let over = Present { latest: 299, months: 0, last: 299 };
         let (mut sb, mut tl) = (Sandbox::default(), stopped_clock());
         assert!(!sb.run_to(&mut tl, over, 310, Some(10), 1.0));
-    }
-
-    #[test]
-    fn the_tray_holds_a_dozen_tools_in_two_rows() {
-        // the tools' chips with their icons were laid out 64 to 81 px wide, 74 on the mean
-        // (a scripted run's print): six of the mean to a row of the widest card, five of the widest
-        assert_eq!((chips_a_row(74.0), chips_a_row(81.0)), (6, 5));
-        assert_eq!(chips_a_row(500.0), 0);
     }
 }

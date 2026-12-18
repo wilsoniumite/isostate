@@ -34,6 +34,7 @@ mod conditions;
 mod course;
 mod cursor;
 mod diagnostics;
+mod edit_here;
 mod fields;
 mod frames;
 mod game;
@@ -1651,6 +1652,7 @@ fn main() {
         .add_plugins(layout::plugin)
         .add_plugins(trail::plugin)
         .add_plugins(town_page::plugin)
+        .add_plugins(edit_here::plugin)
         .add_plugins(game::plugin)
         .add_plugins(sandbox::plugin)
         .add_plugins(hand_tab::plugin)
@@ -3070,7 +3072,8 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
         .with_children(|room| {
             room.spawn((
                 Node {
-                    max_height: Val::Percent(100.0),
+                    // (as tall as the panel's place, as the rail's pages are)
+                    height: Val::Percent(100.0),
                     padding: UiRect::new(Val::Px(16.0), Val::Px(16.0 - ui::THUMB_ROOM), Val::Px(12.0), Val::Px(14.0)),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(4.0),
@@ -3098,11 +3101,16 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                 // under its long rows, where it was hard to find (Lexi 16)
                 p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() }, town_flow::MakingBlock));
                 ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(4.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, InspectBody, |p| {
-                    p.spawn((text(f, "", 14.0, MUTED), InspectText));
+                    // what the note says of the thing, as terms and figures (`inspect_panel`)
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, InspectText));
                     // a town's page, as terms, figures and bars (town_page.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), ..default() }, town_page::TownPage));
                     // a firm's card, as terms and numbers (firm_card.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), ..default() }, firm_card::FirmCard));
+                    // in a game at the present, the hand's edits of a works or a square, and the works
+                    // that may stand on the square (edit_here.rs, sandbox.rs)
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), ..default() }, edit_here::ThingEdits));
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), ..default() }, sandbox::ToolSlot));
                     // in a sandbox, what the simulation knows of the thing (inspector.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, inspector::InspectorBlock));
 
@@ -3871,14 +3879,17 @@ fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize) -> String {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn inspect_panel(
+    mut commands: Commands,
+    font: Res<UiFont>,
     picked: Res<Picked>,
     tl: Res<Timeline>,
     data: Res<Data>,
     ov: Res<overlay::MapOverlay>,
     months: Res<live::Months>,
     mut panel: Query<&mut Visibility, With<InspectPanel>>,
-    mut txt: Query<(&mut Text, &mut Node), (With<InspectText>, Without<InspectTitle>)>,
+    txt: Query<Entity, (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
     mut body: Query<&mut bevy::ui::ScrollPosition, With<InspectBody>>,
     mut last: Local<Option<(Option<Pick>, usize, Option<overlay::Overlay>, usize, Option<usize>, Option<overlay::trend::Span>)>>,
@@ -3898,32 +3909,32 @@ fn inspect_panel(
     for mut v in &mut panel {
         *v = if picked.what.is_some() { Visibility::Inherited } else { Visibility::Hidden };
     }
-    // a firm's card is its name here, and terms and numbers under it (firm_card.rs), the map view's line among them
-    if let Some(Pick::Firm(f)) = picked.what {
-        for mut t in &mut title {
-            t.0 = data.r.header.firms.get(f).map_or(String::new(), |x| x.name.clone());
-        }
-        for (mut t, mut n) in &mut txt {
-            t.0.clear();
-            n.display = Display::None;
-        }
-        return;
-    }
-    if let Some(w) = picked.what {
-        let mut s = describe(&data.r, &data.cen, w, k);
-        // with a map overlay on, what it says of the cell the thing stands on
+    let Some(w) = picked.what else { return };
+    // the title, and under it what the thing is, as terms and figures; a firm's figures are its
+    // card's (firm_card.rs) and a town's its page's (town_page.rs), with the map view's line among them
+    let mut s = describe(&data.r, &data.cen, w, k);
+    if !matches!(w, Pick::Firm(_)) {
         if let Some(line) = ov.said(&data.r, &months, k, pick_cell(&data.r, w)) {
-            s.push_str("\n\n");
+            s.push('\n');
             s.push_str(&line);
         }
-        let (head, body) = s.split_once('\n').unwrap_or((s.as_str(), ""));
-        for mut t in &mut title {
-            t.0 = head.to_string();
-        }
-        for (mut t, mut n) in &mut txt {
-            t.0 = body.to_string();
-            n.display = Display::Flex;
-        }
+    }
+    let (head, rest) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+    for mut t in &mut title {
+        t.0 = head.to_string();
+    }
+    let f = &font.0;
+    for e in &txt {
+        commands.entity(e).despawn_children().with_children(|p| {
+            for line in rest.lines().filter(|l| !l.trim().is_empty()) {
+                match line.split_once('\t') {
+                    Some((term, value)) => town_page::term(p, f, term, value),
+                    None => {
+                        p.spawn(text(f, line, 14.0, ui::MUTED));
+                    }
+                }
+            }
+        });
     }
 }
 

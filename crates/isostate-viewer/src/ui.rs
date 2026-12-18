@@ -33,10 +33,10 @@ pub const GOOD: Color = Color::srgb(0.27, 0.52, 0.30);
 /// The help card's lines (H): a sandbox's tools and Run on, renaming in a live game, and its foot.
 /// Escape puts a tool down and closes the inspection and the cards; the panels close by their
 /// number, and with nothing open Escape opens this card (`esc_card`).
-pub const HELP_SANDBOX: &str = "Choose a tool under the clock and set its options. Then click a town or the map. Esc puts the tool down.";
+pub const HELP_SANDBOX: &str = "Edits stand on the page of what they change. The whole region's are on the Edit page. The ground's brush is on the Deposits view.";
 pub const HELP_RUN_ON: &str = "Run on plays 1, 10 or 25 years and stops in January. Taking back an edit also undoes the time since it.";
 pub const HELP_RENAME: &str = "Click a town's name to rename it.";
-pub const HELP_FOOT: &str = "H opens or closes this card. Esc puts a tool down, or closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
+pub const HELP_FOOT: &str = "H opens or closes this card. Esc puts the brush down, or closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
 /// The foot of a recorded history, which has no tools.
 pub const HELP_FOOT_NO_TOOLS: &str = "H opens or closes this card. Esc closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
 
@@ -1959,13 +1959,23 @@ pub fn towns_by_size(r: &Replay, k: usize) -> Vec<(usize, f32)> {
     v
 }
 
+/// A small muted "How to read it" whose tooltip holds the sentences that explain a chart or a list
+/// (docs/designs/screens.md: a term and a number on a panel, sentences in tooltips).
+pub fn how_to_read(p: &mut ChildSpawnerCommands, f: &Handle<Font>, says: &str) {
+    let tip = crate::tips::Tip::new("How to read it", crate::tips::TipBody { term: "How to read it".to_string(), says: crate::words::glossary().pieces(says, None), ..default() });
+    p.spawn((text(f, "How to read it", 12.0, MUTED), tip));
+}
+
 /// Every town standing in the year on the clock, biggest first (Lexi 14: "an easily accessible
 /// list of towns, clicking on a town should bring up the info and highlight it, double clicking it
 /// should take you to it on the map").
 fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize) {
     let towns = towns_by_size(r, k);
     let year = r.y0 + k as i32;
-    p.spawn(text(f, &format!("{} towns in {year}, the biggest first. Click one to see it and light it on the map; click it again to go there.", towns.len()), 13.0, MUTED));
+    p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
+        row.spawn(text(f, &format!("{} towns \u{00b7} {year}", towns.len()), 13.0, MUTED));
+        how_to_read(row, f, "The biggest first. Click one to see it and light it on the map; click it again to go there.");
+    });
     for (rank, (t, people)) in towns.into_iter().enumerate() {
         let town = &r.header.towns[t];
         p.spawn((

@@ -3,9 +3,8 @@
 //! designer's notes of 19 and 20 November 2026 in `docs/BACKLOG.md`: "Can I
 //! see a tech timeline? Move things around in it?").
 //!
-//! The Idea tool's card in the tray has a chip, **The island's ideas as a
-//! timeline**, which opens the panel over the left of the map, where the
-//! Making panel stands; Close or Escape shuts it. One row for each idea of the
+//! The rail's Ideas (ui.rs) opens the panel in the wide place beside the
+//! rail, where the Making panel stands (layout.rs); Close or Escape shuts it. One row for each idea of the
 //! data the game plays (the tree's methods and techniques, those known in 1750
 //! among them, and the uses of the tasks rule), in groups as a town's card
 //! groups them, each group folded or opened by a click on its name; the years
@@ -70,13 +69,7 @@ use crate::sandbox::{Sandbox, Tool, HAND_INK};
 use crate::ui::{text, INK, MUTED, PAPER, RULE};
 use crate::{Data, Timeline, UiFont};
 
-/// The chip that opens the panel (the Idea tool's card, sandbox.rs).
-#[derive(Component)]
-pub struct OpenPlate;
-
-/// The chip's words, which a script's `click:` finds it by.
-pub const OPEN_CHIP: &str = "The region's ideas as a timeline";
-
+/// The panel's Close.
 #[derive(Component)]
 struct ClosePlate;
 
@@ -572,15 +565,12 @@ fn spawn_panel(mut commands: Commands) {
     ));
 }
 
-/// Open from the Idea tool's chip; shut with Close or Escape.
-fn open_close(open: Query<&Interaction, (Changed<Interaction>, With<OpenPlate>)>, close: Query<&Interaction, (Changed<Interaction>, With<ClosePlate>)>, keys: Res<ButtonInput<KeyCode>>, mut plate: ResMut<Plate>, mut ui: ResMut<crate::ui::UiState>, mut was: Local<bool>) {
+/// Open from the rail's Ideas; shut with Close, Escape or another of the rail's pages.
+fn open_close(close: Query<&Interaction, (Changed<Interaction>, With<ClosePlate>)>, keys: Res<ButtonInput<KeyCode>>, mut plate: ResMut<Plate>, mut ui: ResMut<crate::ui::UiState>, mut was: Local<bool>) {
     // the rail's Ideas opens it, and another of the rail's pages shuts it (ui.rs)
     let tab = ui.tab == Some(crate::ui::Tab::Ideas);
     if tab != *was {
         plate.open = tab;
-    }
-    if open.iter().any(|i| *i == Interaction::Pressed) {
-        plate.open = true;
     }
     if close.iter().any(|i| *i == Interaction::Pressed) || keys.just_pressed(KeyCode::Escape) {
         if plate.dropped.is_some() && !close.iter().any(|i| *i == Interaction::Pressed) {
@@ -892,7 +882,7 @@ fn summary_words(i: &IslandIdeas) -> String {
     let start = i.rows().filter(|r| r.at_start).count();
     let waiting = i.rows().filter(|r| r.found.is_none()).count();
     format!(
-        "{} ideas: {start} known in {}, {found} found since, {waiting} not yet found. A dot is a find, its band the spread from town to town; the red tick is our own history's year; a diamond and a rule in the hand's ink are the hand's. Drag a greyed idea's mark along its row to a year.",
+        "{} ideas: {start} known in {}, {found} found since, {waiting} not yet found.",
         i.rows().count(),
         i.from
     )
@@ -1210,7 +1200,7 @@ fn draw_foot(mut commands: Commands, font: Res<UiFont>, plate: Res<Plate>, q: Qu
                 }
             }
             None => {
-                foot.spawn(text(&f, "Rest the pointer on a row: what the idea is, what it opens, where and when it was found, which towns know it, and what it waits on.", 11.5, MUTED));
+                crate::ui::how_to_read(foot, &f, "A dot is a find, its band the spread from town to town; the red tick is our own history's year; a diamond and a rule in the hand's ink are the hand's. Drag a greyed idea's mark along its row to a year. Rest the pointer on a row: what the idea is, what it opens, where and when it was found, which towns know it, and what it waits on.");
             }
         }
     });

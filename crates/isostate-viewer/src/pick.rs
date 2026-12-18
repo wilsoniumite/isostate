@@ -344,91 +344,85 @@ fn bearing(dx: f32, dz: f32) -> &'static str {
     ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][((a + 22.5) / 45.0) as usize % 8]
 }
 
-/// Where a spot lies, in words: from its market town's market place, and from
-/// the island's north-west corner, in km.
+/// Where a spot lies, as a term and its figure: from its market town's market place
+/// ("Where\t6.0 km north of Ashby"), or from the region's north-west corner where no market reaches it.
 fn whereabouts(r: &Replay, cen: &[(f32, f32)], town: Option<usize>, x: f32, z: f32) -> String {
-    let corner = format!("{:.0} km east and {:.0} km south of the region's north-west corner", x * 2.0, z * 2.0);
     match town.and_then(|t| Some((r.header.towns.get(t)?, cen.get(r.header.towns[t].node)?))) {
         Some((t, &(mx, mz))) => {
             let d = (x - mx).hypot(z - mz) * 2.0;
             if d < 0.5 {
-                format!("At {}'s market place, {corner}.", t.name)
+                format!("Where\t{}'s market place", t.name)
             } else {
-                format!("{} km {} of {}'s market place, {corner}.", if d < 10.0 { format!("{d:.1}") } else { format!("{d:.0}") }, bearing(x - mx, z - mz), t.name)
+                format!("Where\t{} km {} of {}", if d < 10.0 { format!("{d:.1}") } else { format!("{d:.0}") }, bearing(x - mx, z - mz), t.name)
             }
         }
-        None => format!("{}{}.", corner[..1].to_uppercase(), &corner[1..]),
+        None => format!("Where\t{:.0} km E, {:.0} km S of the north-west corner", x * 2.0, z * 2.0),
     }
 }
 
-/// The land's uses at cell `c` in year `k`, as the record mixes them: "58%
-/// woodland and 42% pasture in 2049".
+/// The land's uses at cell `c` in year `k`, as the record mixes them: "60% farmland \u{b7} 40% woodland".
 fn uses(r: &Replay, k: usize, c: usize) -> String {
     let off = k * r.n + c;
     let (a, b, sh) = (r.mix_a[off] as usize, r.mix_b[off] as usize, r.mix_s[off] as f32 / 255.0);
-    let year = r.y0 + k as i32;
     if a == b {
-        format!("all {} in {year}", DISP_NAMES[a % 12])
+        format!("all {}", DISP_NAMES[a % 12])
     } else {
-        format!("{:.0}% {} and {:.0}% {} in {year}", sh * 100.0, DISP_NAMES[a % 12], (1.0 - sh) * 100.0, DISP_NAMES[b % 12])
+        format!("{:.0}% {} \u{00b7} {:.0}% {}", sh * 100.0, DISP_NAMES[a % 12], (1.0 - sh) * 100.0, DISP_NAMES[b % 12])
     }
 }
 
-/// What a click on open country shows: the country of its market town, and
-/// for the spot, "Round here": its uses and where it lies (all that the card
-/// of a square said, which was "Woodland near Oakbury", its two uses and its
-/// place from the north-west corner). The first line is the card's title.
+/// What a click on open country shows: its title, the market it trades at with that market's
+/// people, the land's uses, the workers on it and where it lies, each a term and its figure
+/// split by a tab. The first line is the title.
 pub fn describe_place(r: &Replay, cen: &[(f32, f32)], x: f32, z: f32, c: usize, k: usize) -> String {
-    let year = r.y0 + k as i32;
     let town = market_of(r, k, c);
     let mut s = match town {
         Some(t) => {
             let i = k * r.n_towns + t;
             let name = &r.header.towns[t].name;
             let (pop, urban) = (r.town_pop.get(i).copied().unwrap_or(0.0), r.town_urban.get(i).copied().unwrap_or(0.0));
-            format!("The country round {name}\nIt buys and sells at {name}'s market: {} people live in its market area, {} of them in the town, in {year}.", fmt_pop(pop), fmt_pop(urban))
+            format!("{name}'s market area\nMarket\t{name}\nMarket area\t{}\nTown\t{}", fmt_pop(pop), fmt_pop(urban))
         }
-        None => "Open country\nNo market reaches it.".to_string(),
+        None => "Open country\nMarket\tnone".to_string(),
     };
-    s.push_str(&format!("\n\nRound here: {}.", uses(r, k, c)));
+    s.push_str(&format!("\nLand, {}\t{}", r.y0 + k as i32, uses(r, k, c)));
     // the workers on its land, where the record keeps them (since 4 December 2026)
     if let Some(h) = r.holds.hands(k, r.n, c) {
-        s.push_str(&format!("\nWorkers on the land: {}.", fmt_workers(h)));
+        s.push_str(&format!("\nWorkers on the land\t{}", fmt_workers(h)));
     }
     s.push_str(&format!("\n{}", whereabouts(r, cen, town, x, z)));
     s
 }
 
-/// A count of workers that may be a share of one: "none", "0.016", "1.6", "38", "1,240".
+/// A count of workers on a square, which the record keeps as a share of one: whole people,
+/// or "under 1".
 fn fmt_workers(h: f32) -> String {
     match h {
         h if h <= 0.0 || !h.is_finite() => "none".to_string(),
-        h if h < 0.1 => format!("{h:.3}"),
-        h if h < 1.0 => format!("{h:.2}"),
-        h if h < 10.0 => format!("{h:.1}"),
-        h => fmt_pop(h),
+        h if h < 0.5 => "under 1".to_string(),
+        h => fmt_pop(h.round()),
     }
 }
 
-/// What a click on a pit shows: the working, its hands and what it raised,
-/// and where it lies.
+/// What a click on a pit shows: the working, its hands and what it raised, and where it lies,
+/// each a term and its figure.
 pub fn describe_pit(r: &Replay, cen: &[(f32, f32)], cell: usize, class: u8, k: usize) -> String {
     let year = r.y0 + k as i32;
     let (kind, good) = pit_words(r, class);
     let town = market_of(r, k, cell);
     let mut s = match town {
-        Some(t) => format!("{kind} near {}\n", r.header.towns[t].name),
-        None => format!("{kind}\n"),
+        Some(t) => format!("{kind} near {}", r.header.towns[t].name),
+        None => kind.clone(),
     };
     let working = r.workings.get(k).and_then(|list| list.iter().find(|w| w.cell as usize == cell && w.class == class && w.opened != 0));
     match working {
         Some(w) => {
-            s.push_str(&format!("Worked since {}, with {} hands in {year}.", w.opened, fmt_pop(w.hands)));
+            s.push_str(&format!("\nOpened\t{}\nWorkers, {year}\t{}", w.opened, fmt_pop(w.hands)));
             if w.out > 0.0 {
-                s.push_str(&format!("\nIt raised {} units of {good} that year, {} since it was opened.", fmt_pop(w.out), fmt_pop(w.heap)));
+                s.push_str(&format!("\nRaised, {year}\t{} {good}\nRaised to date\t{}", fmt_pop(w.out), fmt_pop(w.heap)));
             }
         }
-        None => s.push_str(&format!("No longer worked in {year}.")),
+        None => s.push_str(&format!("\nWorked\tno longer, {year}")),
     }
     let (x, z) = cen.get(cell).copied().unwrap_or(((cell % r.w) as f32 + 0.5, (cell / r.w) as f32 + 0.5));
     s.push_str(&format!("\n{}", whereabouts(r, cen, town, x, z)));
@@ -608,26 +602,31 @@ mod tests {
         let cen = centres(&r);
         let said = describe_place(&r, &cen, 5.5, 2.5, 2 * r.w + 5, 0);
         let (title, body) = said.split_once('\n').unwrap();
-        assert_eq!(title, "The country round Ashby");
-        assert!(body.contains("5,000 people live in its market area, 1,200 of them in the town, in 1750"), "{body}");
-        assert!(body.contains("Round here: 60% farmland and 40% woodland in 1750."), "{body}");
-        assert!(body.contains("6.0 km north of Ashby's market place, 11 km east and 5 km south of the region's north-west corner."), "{body}");
+        assert_eq!(title, "Ashby's market area");
+        assert!(body.contains("Market area\t5,000\nTown\t1,200"), "{body}");
+        assert!(body.contains("Land, 1750\t60% farmland \u{00b7} 40% woodland"), "{body}");
+        assert!(body.ends_with("Where\t6.0 km north of Ashby"), "{body}");
         for word in ["square", "cell"] {
             assert!(!said.contains(word), "{said}");
         }
         // a record without the land's workers (one made before 4 December 2026) says nothing of them
         assert!(!said.contains("Workers"), "{said}");
-        // one with them says how many, to two figures, or none
+        // one with them says how many, as whole people, or none
         let mut r = r;
         r.holds.hands = vec![0; r.ny * r.n];
         r.holds.hands[2 * r.w + 5] = isostate_core::record::hands_byte(1.6);
         let said = describe_place(&r, &cen, 5.5, 2.5, 2 * r.w + 5, 0);
-        assert!(said.contains("Round here: 60% farmland and 40% woodland in 1750.\nWorkers on the land: 1.6.\n6.0 km north"), "{said}");
-        assert!(describe_place(&r, &cen, 5.5, 3.5, 3 * r.w + 5, 0).contains("Workers on the land: none."));
-        assert_eq!([0.0156, 0.24, 38.4, 1240.0].map(fmt_workers), ["0.016", "0.24", "38", "1,240"]);
+        assert!(said.contains("40% woodland\nWorkers on the land\t2\nWhere"), "{said}");
+        assert!(describe_place(&r, &cen, 5.5, 3.5, 3 * r.w + 5, 0).contains("Workers on the land\tnone"));
+        assert_eq!([0.0156, 0.24, 0.6, 38.4, 1240.0].map(fmt_workers), ["under 1", "under 1", "1", "38", "1,240"]);
         assert_eq!(bearing(1.0, -1.0), "north-east");
         assert_eq!(bearing(-1.0, 0.1), "west");
-        assert!(describe_pit(&r, &cen, 2 * r.w + 5, world::QUARRY, 0).starts_with("Quarry near Ashby\nNo longer worked in 1750."));
+        assert!(describe_pit(&r, &cen, 2 * r.w + 5, world::QUARRY, 0).starts_with("Quarry near Ashby\nWorked\tno longer, 1750"));
+        // no line is a sentence: a term and its figure, each under twelve words
+        for line in said.lines().skip(1) {
+            let (term, value) = line.split_once('\t').expect("a term and its figure");
+            assert!(term.split_whitespace().count() + value.split_whitespace().count() <= 12, "{line}");
+        }
     }
 
     #[test]

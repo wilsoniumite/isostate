@@ -33,9 +33,12 @@ pub fn plugin(app: &mut App) {
     app.add_systems(Update, draw.after(crate::inspect_panel));
 }
 
-fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<Timeline>, data: Res<Data>, q: Query<Entity, With<TownPage>>, mut seen: Local<Option<(Option<Pick>, usize, usize)>>) {
+#[allow(clippy::too_many_arguments)]
+fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<Timeline>, data: Res<Data>, sandbox: Option<Res<crate::sandbox::Sandbox>>, q: Query<Entity, With<TownPage>>, mut seen: Local<Option<(Option<Pick>, usize, usize, bool)>>) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
-    let key = (picked.what, k, data.r.filled);
+    // in a game at the present the page ends with the hand's edits of the town (edit_here.rs)
+    let hand = sandbox.is_some() && crate::edit_here::at_present(&tl, &data);
+    let key = (picked.what, k, data.r.filled, hand);
     if *seen == Some(key) {
         return;
     }
@@ -45,7 +48,12 @@ fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<
     commands.entity(e).despawn_children();
     if let Some(Pick::Town(t)) = picked.what {
         if t < data.r.header.towns.len() {
-            commands.entity(e).with_children(|p| page(p, &f, &data.r, k, t));
+            commands.entity(e).with_children(|p| {
+                page(p, &f, &data.r, k, t);
+                if hand {
+                    crate::edit_here::town(p, &f, &data.r, &data.cen, t);
+                }
+            });
         }
     }
 }
@@ -53,8 +61,9 @@ fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<
 /// A term and its figure on one line, the term muted.
 pub fn term(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, value: &str) {
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
-        row.spawn((text(f, label, 14.0, MUTED), TextLayout::default().with_no_wrap()));
-        row.spawn((text(f, value, 14.0, INK), TextLayout::default().with_no_wrap()));
+        row.spawn((text(f, label, 14.0, MUTED), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
+        // (a long figure wraps under itself, at the right)
+        row.spawn((text(f, value, 14.0, INK), TextLayout::justify(Justify::Right), Node { flex_shrink: 1.0, ..default() }));
     });
 }
 

@@ -502,11 +502,11 @@ impl MapOverlay {
         match (now, self.trend_shown().and_then(|s| trend::trend_map(r, k, kind, self.which(kind), s))) {
             (Some(now), Some(m)) if c < r.n => {
                 let y0 = r.y0 + m.from as i32;
-                let whose = if m.by_town { market(r, k, c).map_or(String::new(), |t| format!(", {}'s", town_name(r, t))) } else { String::new() };
+                let whose = if m.by_town { market(r, k, c).map_or(String::new(), |t| format!(", {}", town_name(r, t))) } else { String::new() };
                 let change = match m.cells[c] {
-                    trend::Change::Rate(v) => format!(" Since {y0}{whose}: {} a year.", trend::rate_words(v)),
-                    trend::Change::New => format!(" Since {y0}{whose}: new, with nothing there in {y0}."),
-                    trend::Change::Gone => format!(" Since {y0}{whose}: gone, with something there in {y0} and nothing now."),
+                    trend::Change::Rate(v) => format!("\nSince {y0}{whose}\t{} a year", trend::rate_words(v)),
+                    trend::Change::New => format!("\nSince {y0}{whose}\tnew"),
+                    trend::Change::Gone => format!("\nSince {y0}{whose}\tgone"),
                     trend::Change::Nothing => String::new(),
                 };
                 Some(now + &change)
@@ -1661,8 +1661,9 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
     Wash { under, cells, legend, soft, lines }
 }
 
-/// What the overlay says of square `c` in year index `k`, as a sentence for the
-/// inspector. None where it has nothing to say (the sea, or no record).
+/// What the overlay says of square `c` in year index `k`, for the note of what was clicked: a
+/// term and its figure, split by a tab (`main::inspect_panel` draws it as a row), and a second
+/// row for the traffic's next way. None where it has nothing to say (the sea, or no record).
 pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: Option<&Month>) -> Option<String> {
     if c >= r.n || !land(r, c) {
         return None;
@@ -1672,50 +1673,48 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
     Some(match kind {
         Overlay::Rent => match rent_year(r, k, c)? {
             // the record's scale stops at its top step, which the middle of a town reaches
-            v if r.rent[k * r.n + c] == u8::MAX => format!("Rent here: {} a year or more.", about(v)),
-            v if v > 0.0 => format!("Rent here: about {} a year.", about(v)),
-            _ => "Rent here: nothing.".to_string(),
+            v if r.rent[k * r.n + c] == u8::MAX => format!("Rent\t{}+ a year", about(v)),
+            v if v > 0.0 => format!("Rent\t{} a year", about(v)),
+            _ => "Rent\tnone".to_string(),
         },
         Overlay::Areas => match town {
             Some(t) => {
                 let n = (0..r.n).filter(|&d| land(r, d) && market(r, k, d) == Some(t)).count();
-                format!("Market: it buys and sells at {}, one of {} squares that do.", town_name(r, t), n)
+                format!("Market\t{} \u{00b7} {n} squares", town_name(r, t))
             }
-            None => "Market: it trades in no town's market.".to_string(),
+            None => "Market\tnone".to_string(),
         },
         Overlay::Reach => match (reach_km(r, k, c), town) {
-            (Some(v), Some(t)) if v < 0.25 => format!("Way to market: {}'s market is here.", town_name(r, t)),
-            (Some(v), Some(t)) => format!("Way to market: {} is as far as {} km of flat open country.", town_name(r, t), if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }),
+            (Some(v), Some(t)) if v < 0.25 => format!("Way to market\t{}, here", town_name(r, t)),
+            (Some(v), Some(t)) => format!("Way to market\t{} km to {}", if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }, town_name(r, t)),
             _ if r.dist.is_empty() => return None,
-            _ => "Way to market: there is no way from here to any market.".to_string(),
+            _ => "Way to market\tnone".to_string(),
         },
         Overlay::Price => {
             let g = r.header.goods.get(good)?;
-            // the record holds a price, not whether any was sold at it, and a good may be
-            // one thing or many (coal, rails), so the sentence commits to neither
             let of = |t: usize| match month {
                 Some(m) => m.months.price(m.t, t, good).filter(|p| p.is_finite() && *p > 0.0),
                 None => price(r, k, t, good),
             };
-            let then = month.map_or(String::new(), |m| format!(" in {}", m.label));
+            let term = month.map_or_else(|| format!("Price of {}", g.label.to_lowercase()), |m| format!("Price of {}, {}", g.label.to_lowercase(), m.label));
             if !made(r, k, good, month) {
-                return Some(format!("Price: no {} has been made in the region yet.", g.label.to_lowercase()));
+                return Some(format!("{term}\tnot made yet"));
             }
             match town.map(|t| (t, of(t))) {
-                Some((t, Some(p))) => format!("Price: {} for {} at {}{then}, the market this square trades in.", coin(p), g.label.to_lowercase(), town_name(r, t)),
-                Some((t, None)) => format!("Price: {}'s market has no price for {} {}.", town_name(r, t), g.label.to_lowercase(), if month.is_some() { "this month" } else { "this year" }),
-                None => "Price: it trades in no town's market.".to_string(),
+                Some((t, Some(p))) => format!("{term}\t{} at {}", coin(p), town_name(r, t)),
+                Some((t, None)) => format!("{term}\tnone at {}", town_name(r, t)),
+                None => format!("{term}\tno market"),
             }
         }
         Overlay::Made => {
             let g = r.header.goods.get(good)?;
-            let label = g.label.to_lowercase();
+            let term = format!("Output of {}", g.label.to_lowercase());
             let m = made_map(r, k, good)?;
             match (m.by_land, town) {
-                (true, _) if m.cells[c] > 0.0 => format!("Output: about {} of {label} in the year{}.", amount(m.cells[c]), if m.from_workings { ", at the pit head" } else { "" }),
-                (true, Some(t)) => format!("Output: none of {label} here; {}'s was {} in all.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
-                (false, Some(t)) => format!("Output: {}'s was {} of {label} in the year.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
-                (_, None) => format!("Output: none of {label}, and it trades in no town's market."),
+                (true, _) if m.cells[c] > 0.0 => format!("{term}\t{}{}", amount(m.cells[c]), if m.from_workings { " at the pit head" } else { "" }),
+                (true, Some(t)) => format!("{term}\tnone here \u{00b7} {} {}", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
+                (false, Some(t)) => format!("{term}\t{} at {}", amount(m.towns.get(t).copied().unwrap_or(0.0)), town_name(r, t)),
+                (_, None) => format!("{term}\tnone"),
             }
         }
         Overlay::Wages => {
@@ -1725,8 +1724,8 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
             };
             match town.and_then(|t| of(t).map(|w| (t, w))) {
                 Some((t, w)) => match month {
-                    Some(m) => format!("Wages: a month's work paid {} at {} in {}.", coin(w), town_name(r, t), m.label),
-                    None => format!("Wages: a month's work pays {} at {}.", coin(w), town_name(r, t)),
+                    Some(m) => format!("Wage, {}\t{} a month at {}", m.label, coin(w), town_name(r, t)),
+                    None => format!("Wage\t{} a month at {}", coin(w), town_name(r, t)),
                 },
                 None => return None,
             }
@@ -1734,26 +1733,28 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
         // (task A)
         Overlay::Growth | Overlay::Residents if !r.kept() => return None,
         Overlay::Growth => match (r.joined(k, c), town) {
-            (Some(y), Some(t)) if y < r.y0 => format!("Town ground: part of {} since about {y}.", town_name(r, t)),
-            (Some(y), Some(t)) => format!("Town ground: it joined {} in {y}.", town_name(r, t)),
-            (Some(y), None) => format!("Town ground: since {y}."),
-            (None, _) => "Town ground: none here.".to_string(),
+            (Some(y), Some(t)) if y < r.y0 => format!("Town ground\t{} since about {y}", town_name(r, t)),
+            (Some(y), Some(t)) => format!("Town ground\t{} since {y}", town_name(r, t)),
+            (Some(y), None) => format!("Town ground\tsince {y}"),
+            (None, _) => "Town ground\tnone".to_string(),
         },
         Overlay::Residents => match r.joined(k, c) {
-            Some(_) => format!("Residents here: about {}.", ui::thousands(r.residents(k, c))),
-            None => "Residents here: none, as it is not town ground.".to_string(),
+            Some(_) => format!("Residents\tabout {}", ui::thousands(r.residents(k, c))),
+            None => "Residents\tnone".to_string(),
         },
         Overlay::Deposits => {
             let i = which.min(KINDS.len() - 1);
             let g = ground_map(r, k, i)?;
             let first = r.holds.field(KINDS[i].field).map(|f| f[c] as f32 / 255.0);
             let name = KINDS[i].label;
+            // (on the scale of the richest ground, from 0 to 1)
+            let pct = |v: f32| format!("{:.0}%", v * 100.0);
             match KINDS[i].word {
-                "timber" if g.standing => format!("{name}: {:.2} on the scale of the richest ground.", g.cells[c]),
-                "timber" => format!("{name}: it could carry {:.2}; this record does not keep what stands.", g.cells[c]),
-                _ if g.cells[c] <= 0.0 && first.is_none_or(|f| f <= 0.0) => format!("{name}: none."),
-                _ if g.worked[c] => format!("{name}: {:.2} now, of {:.2} when the game began; it has been worked.", g.cells[c], first.unwrap_or(0.0)),
-                _ => format!("{name}: {:.2}, on the scale of the richest ground.", g.cells[c]),
+                "timber" if g.standing => format!("{name}\t{} of the richest", pct(g.cells[c])),
+                "timber" => format!("{name}\tcould carry {} of the richest", pct(g.cells[c])),
+                _ if g.cells[c] <= 0.0 && first.is_none_or(|f| f <= 0.0) => format!("{name}\tnone"),
+                _ if g.worked[c] => format!("{name}\t{} of the richest, {} at the start, worked", pct(g.cells[c]), pct(first.unwrap_or(0.0))),
+                _ => format!("{name}\t{} of the richest", pct(g.cells[c])),
             }
         }
         Overlay::Traffic => {
@@ -1778,10 +1779,10 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
             ways.retain(|w| w.0 > 0.0);
             ways.sort_by(|a, b| b.0.total_cmp(&a.0));
             match ways.first() {
-                None => "Traffic: nothing was carried to or from this square.".to_string(),
+                None => "Traffic\tnone".to_string(),
                 Some(&(w, d, m)) => {
-                    let more = ways.get(1).map_or(String::new(), |&(w2, d2, m2)| format!("; the next, {}, {} {}", d2, amount(w2), words[m2 as usize & 3]));
-                    format!("Traffic: the busiest way from this square, to the {d}, carried {} {} in the year{more}.", amount(w), words[m as usize & 3])
+                    let more = ways.get(1).map_or(String::new(), |&(w2, d2, m2)| format!("\nNext way, {d2}\t{} {}", amount(w2), words[m2 as usize & 3]));
+                    format!("Busiest way, {d}\t{} {}{more}", amount(w), words[m as usize & 3])
                 }
             }
         }
@@ -2191,7 +2192,7 @@ fn legend_card(
             let on = Some(o) == kind;
             // a row for each view, a dot lit where it is the one shown; its legend opens under it
             let mut r = p.spawn((
-                Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+                Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
                 BackgroundColor(if on { ui::PAPER_2 } else { Color::NONE }),
                 Interaction::default(),
                 FocusPolicy::Block,
@@ -2210,7 +2211,7 @@ fn legend_card(
                     (Some(l), true) => l.title.clone(),
                     _ => o.chip().to_string(),
                 };
-                let mut t = row.spawn((text(&f, &title, 14.5, INK), Node { flex_shrink: 1.0, ..default() }));
+                let mut t = row.spawn((text(&f, &title, 14.0, INK), Node { flex_shrink: 1.0, ..default() }));
                 // what the view shows is said in its tooltip, not on the card
                 if let (Some(l), true) = (&legend, on) {
                     t.insert(crate::tips::Tip::new(&l.title, crate::tips::TipBody { term: l.title.clone(), says: crate::words::glossary().pieces(&l.note, None), ..default() }));
@@ -2302,6 +2303,10 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
                 });
             }
         });
+    }
+    if kind == Overlay::Deposits {
+        // in a game, the ground's brush (sandbox.rs draws it here)
+        p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, crate::sandbox::BrushSlot));
     }
     if let Some(range) = l.range {
         // how the ends are taken: three small chips, the one in use lit

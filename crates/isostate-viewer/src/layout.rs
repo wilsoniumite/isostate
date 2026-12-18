@@ -244,7 +244,8 @@ fn place(
                 m.max_height = Val::Auto;
             } else {
                 m.height = Val::Auto;
-                m.max_height = Val::Px(r.h);
+                // (the clock's place is as tall as the clock's card, which is measured from it: it is not held to it)
+                m.max_height = if p.slot == Slot::Clock { Val::Auto } else { Val::Px(r.h) };
             }
             m
         };
