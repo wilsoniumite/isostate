@@ -57,6 +57,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Roads cross rivers where the simulation has no ford or bridge.
 - Canals are dug and drawn only in the Traffic view.
 - On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for the road above, each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
+- A link is drawn across a river its course in the core never met, so the run holds no crossing for it and the map draws a ford by the river's width (`Crossed::Unbuilt`). Seen on the first-money branch: island 6 of the tests' land in 1800, link 892–939 at 28.32,18.41.
 - Fences are drawn twice along some fields, and shallow water looks like a swimming pool (Stella, 12 December).
 - Fields and farmsteads stand in marsh.
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.
