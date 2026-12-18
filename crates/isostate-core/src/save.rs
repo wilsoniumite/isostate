@@ -999,6 +999,9 @@ pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file:
         check: check(&game.sim),
         rules: rules_id(game.rules).fingerprint,
         auto,
+        settlers: game.begun.settlers,
+        ideas_by_sea: game.begun.ideas_by_sea,
+        experimental: game.begun.experimental,
     }
 }
 

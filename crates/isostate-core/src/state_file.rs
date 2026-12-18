@@ -916,6 +916,14 @@ pub struct Head {
     /// an autosave, one of the few kept, or a save the player made
     #[serde(default)]
     pub auto: bool,
+    /// the switches the game was begun with (`save::Switches`), where they
+    /// are not as the start has them
+    #[serde(default)]
+    pub settlers: Option<bool>,
+    #[serde(default)]
+    pub ideas_by_sea: Option<bool>,
+    #[serde(default)]
+    pub experimental: bool,
 }
 
 impl Head {
