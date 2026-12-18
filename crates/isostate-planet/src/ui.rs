@@ -83,7 +83,7 @@ fn button(node: Node) -> impl Bundle {
 
 /// The view's cards, each laid on the view's own camera `cam` (so that a
 /// host's cards stay on the host's); a guest's with Back and Choose this region.
-pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, guest: bool) {
+pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, guest: bool, watch: bool) {
     let at = |top: Option<f32>, left: Option<f32>, right: Option<f32>, bottom: Option<f32>| Node {
         position_type: PositionType::Absolute,
         top: top.map_or(Val::Auto, Val::Px),
@@ -98,7 +98,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
     // the planet's name and what is being done; a guest's Back beside the name
     commands.spawn((card(Node { max_width: Val::Px(560.0), ..at(Some(16.0), Some(16.0), None, None) }), on.clone())).with_children(|c| {
         c.spawn(Node { column_gap: Val::Px(14.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
-            if guest {
+            if guest && !watch {
                 r.spawn((button(Node::default()), Act::Back)).with_children(|b| {
                     b.spawn(text(f, "Back", 16.0, INK));
                 });
@@ -108,6 +108,10 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
         c.spawn((text(f, "", 15.0, MUTED), Status));
         c.spawn((text(f, "", 15.0, INK), About));
     });
+    // a watched view has nothing to press (`Ask::watch`)
+    if watch {
+        return;
+    }
     // the layers
     commands.spawn((card(at(Some(150.0), Some(16.0), None, None)), on.clone())).with_children(|c| {
         c.spawn(text(f, "Layers", 17.0, INK));

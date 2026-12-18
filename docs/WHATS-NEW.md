@@ -6,6 +6,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Ores come from the planet.** Every ore is dug where the planet laid it. A region with no copper goes without copper. Every coast makes its own salt. The map's Missing row names what the region lacks.
 
+**One window.** The menu and the game share one window now. While a game is made, you watch its planet being made. Leaving a game brings back the menu at once. The window no longer blinks out and back like a shy lighthouse.
+
 **Small shops are counted together.** Twenty smithies in a town are one row now, with a count of shops. The slowest year of a colony takes under 3 seconds where it took 7. The smiths did not notice.
 
 **One panel on the left.** A rail of pages sits on the left: Goods, People, Towns, Ideas, Money and News. Beside it opens one panel, with a trail at its head. The date and the speeds are top right, the map's views on the right. The tray of tools is gone: each edit sits on the page of what it changes.

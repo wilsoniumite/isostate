@@ -8,26 +8,18 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Ores from the planet | World | `ores-from-the-planet` | built; waits for the gate, [design](designs/goods.md) |
-| One window | One game | `one-window` | being built, [design](designs/front-door.md) |
+| Prices that ration | Economy | `prices-ration` | being built, [design](designs/market.md) |
+| Map views, 1 to 3 | Window | `map-views` | being built, [design](designs/map-views.md) |
 
 ## The order of work
 
 The next pieces, in the order they should start. Four builders at most, one for each line of the road.
 
-### 1. One window
+### 1. Map views
 
-[Design](designs/front-door.md), piece 1. Being built. With it goes the core's replay that is left (`save::load`, "drifted", refused orders): saves.md, "To finish", lists the files.
+[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces, the first the table of measures. Stella's words of 18 December are under Notes. One window has landed, so it can start.
 
-### 2. Ores from the planet
-
-[Design](designs/goods.md), piece 4. Every ore dug from its deposit.
-
-### 3. Map views
-
-[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces, the first the table of measures. Stella's words of 18 December are under Notes. After one window, since both reach the viewer's map.
-
-### 4. Prices that ration
+### 2. Prices that ration
 
 [Design](designs/market.md), pieces 2 and 3. Works' purses still dip below nothing until it is built.
 
@@ -36,14 +28,16 @@ The next pieces, in the order they should start. Four builders at most, one for 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
+- While a planet is made, its own title card and the Loading card say nearly the same thing, one at the top left and one at the foot (`loading.rs`). One of them goes.
+- Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
 - The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
 - A colony saved in 1900 opens in the window in about 30 seconds, where it should take five: the works of every cell are laid out on the map at once, on the window's thread (`scatter::place_new_firms`). Keep their ground in the save, or lay them out beside the window.
 - A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.
 - Works' purses still go below nothing in nearly every month, by up to 2% of the island's money: a works buys its inputs and pays its hands at prices that do not ration, and borrows only against its plant (`econ.rs`, `money::pay`). Goes with market, piece 3, prices that ration.
 - Plant a works orders is delivered after the month's other buyers have been served, and at the pace's share, so while bricks or tools are short its plant wears out faster than it arrives and the colony's wage halves in its first twenty years (`econ.rs`, `capacity_orders`; [goods-choices.md](designs/goods-choices.md), the wage).
-- Planet 2's colony goes hungry in 151 months to 1900 where main had 20, from April 1768, after money must be had before it is paid. Not traced: the purse probe with `PURSES_HUNGER` shows who. One planet proves nothing; read it beside planets 1 and 3.
 - A lender counts a merchants' stock up to 8 months of its sales, a number picked by hand at the glut brake's (`money.rs`, `SELLABLE_MONTHS`). What a stock will fetch should say it.
 - Quitting while a planet is made leaves its lock, and the next start waits up to ten minutes (`globeland/planet.rs`).
+- `globeland::made_anew` is no longer used since one window.
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
 - What's new sits over the news cards at the top right.
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).

@@ -341,18 +341,6 @@ impl Saver {
         }
     }
 
-    /// `claim`, waiting up to `patience` for another copy to let go: for a
-    /// game started by the one that is closing (New game).
-    pub fn claim_within(path: PathBuf, patience: std::time::Duration) -> Result<Saver, Held> {
-        let t0 = std::time::Instant::now();
-        loop {
-            match Saver::claim(path.clone()) {
-                Err(Held::ByAnother) if t0.elapsed() < patience => std::thread::sleep(std::time::Duration::from_millis(100)),
-                got => return got,
-            }
-        }
-    }
-
     /// Look at what is in the place again at the next write, as at the first:
     /// for a game taken back to before an edit (`Cmd::TakeBack`), whose next
     /// save holds fewer orders than the one there, which is set aside whole
@@ -1364,25 +1352,13 @@ mod tests {
         first.write(&save(1, 1750), true).unwrap();
         // a second copy is told so, and has written nothing
         assert_eq!(Saver::claim(path.clone()).err(), Some(Held::ByAnother));
-        assert_eq!(Saver::claim_within(path.clone(), std::time::Duration::from_millis(250)).err(), Some(Held::ByAnother));
         assert_eq!(files(path.parent().unwrap()), ["game.json", "game.json.lock"]);
         assert_eq!(read(&path).unwrap(), save(1, 1750));
         // a place beside it is another place
         assert!(Saver::claim(dir.join("deep").join("other.json")).is_ok());
-        // the first copy closes while a second waits for it (New game): the second gets the place
-        // (the first lets go a moment after the second has begun to wait; the second waits for that,
-        // and is given so long that only a fault, or a machine all but stopped, runs the wait out)
-        let closing = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(300));
-            drop(first);
-        });
-        // (only a place still held by another runs the wait out: any other refusal comes at once, and is wrong)
-        let second = match Saver::claim_within(path.clone(), patience(120.0)) {
-            Ok(s) => s,
-            Err(Held::ByAnother) => panic!("{}", gave_up(120.0, "for the place the first copy let go of")),
-            Err(e) => panic!("the place was refused, and not because the first copy held it: {e:?}"),
-        };
-        closing.join().unwrap();
+        // the first copy closes (its game left for the menu): the next gets the place
+        drop(first);
+        let second = Saver::claim(path.clone()).unwrap();
         assert!(second.locked());
         // the lock's file is left behind when a game ends, as a crash leaves it; it keeps nobody out
         drop(second);

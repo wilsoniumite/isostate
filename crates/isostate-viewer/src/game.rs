@@ -670,7 +670,7 @@ fn direct_resume(menu_load: bool, resumed: Option<&live::Resumed>) -> bool {
 /// it was opened from the menu with nothing to say: `direct_resume`). A new
 /// game opens on nothing: the region is there to look at.
 #[allow(clippy::too_many_arguments)]
-fn welcome(mut commands: Commands, data: Res<Data>, live: Res<Live>, font: Res<UiFont>, mut game: ResMut<Game>, shots: Option<Res<crate::ShotPlanArgs>>, mut toasts: ResMut<crate::Toasts>, time: Res<Time>) {
+fn welcome(mut commands: Commands, data: Res<Data>, live: Res<Live>, font: Res<UiFont>, mut game: ResMut<Game>, shots: Option<Res<crate::ShotPlanArgs>>, mut toasts: ResMut<crate::Toasts>, time: Res<Time>, begun: Res<Begun>) {
     // works ordered since the last year (in a game gone on with) keep their pegs
     game.pending = live.ordered.clone();
     // screenshots skip it unless asked for
@@ -682,7 +682,7 @@ fn welcome(mut commands: Commands, data: Res<Data>, live: Res<Live>, font: Res<U
         toasts.say("game", &unread_note(name), "The game", time.elapsed_secs());
     }
     let direct = shots.is_none() && live.kept && live.unread.is_none() && live.unsaved.is_none()
-        && direct_resume(crate::start_page::loaded_from_menu(), live.resumed.as_ref());
+        && direct_resume(begun.from_menu, live.resumed.as_ref());
     if direct {
         return;
     }
@@ -855,42 +855,30 @@ fn press_unattended(
     }
 }
 
-/// Start the program again on a new game, and leave this one. The game being
-/// left is already saved; the new one sets it aside when it is first saved.
+/// A new game begun in this window, and this one left: it is saved as it is
+/// (program.rs `end_playing`), and the new one sets it aside when it is first saved.
 fn new_game_clicks(
     q: Query<(&Interaction, &NewGameButton), Changed<Interaction>>,
     data: Res<Data>,
-    mut hint: Query<&mut Text, With<WelcomeHint>>,
-    mut exit: MessageWriter<AppExit>,
+    begun: Res<Begun>,
+    mut loading: ResMut<crate::loading::Loading>,
+    mut next: ResMut<NextState<crate::program::Program>>,
 ) {
     let Some(landfall) = q.iter().find(|(i, _)| **i == Interaction::Pressed).map(|(_, b)| b.0) else {
         return;
     };
     // on the island on the table: a save that was loaded may be of another than the arguments name
-    let args = crate::command_line();
-    let scripted = args.iter().any(|a| a == "--script");
-    let args = crate::saves::new_game_args(&args, data.r.header.meta.seed, landfall);
-    let button = "Begin again";
-    if scripted {
-        // a scripted run is one program from start to end: say what would be started, and stop
-        println!("script: {button} would start the program again with: {}", args.join(" "));
-        exit.write(AppExit::Success);
-        return;
-    }
-    // (this copy holds the place the game is kept in until it has closed: the new one is told to wait for it)
-    let started = crate::start_page::launch(&args, true);
-    match started {
-        Ok(_) => {
-            eprintln!("starting again on a new session");
-            exit.write(AppExit::Success);
-        }
-        Err(e) => {
-            eprintln!("a new game could not be started: {e}");
-            for mut t in &mut hint {
-                t.0 = "A new session could not be started from here. Close the game and start it again with --new.".to_string();
-            }
-        }
-    }
+    let args = crate::saves::new_game_args(&begun.args, data.r.header.meta.seed, landfall);
+    eprintln!("Begin again: a new game, {}", args.join(" "));
+    crate::loading::begin(&mut loading, &mut next, args, false);
+}
+
+/// The command line the game on the table was begun with, and whether the
+/// start page's list of saved games opened it (main.rs `install`).
+#[derive(Resource, Clone, Debug, Default)]
+pub struct Begun {
+    pub args: Vec<String>,
+    pub from_menu: bool,
 }
 
 /// Somebody is at the window: not a script, not pictures (what's new opens

@@ -6,7 +6,7 @@ Stella liked this sketch on 17 December 2026 ("I actually really liked all your 
 
 ## Today
 
-- Start game launches the same program again with arguments and closes the first (`start_page.rs`, `launch`). The game's way back to the menu does the same.
+- Menu, planet, Loading and game are states of one program in one window (`program.rs`). A state's end removes what it made. Piece 1 is built.
 - A planet is made by one call that hands back its film only at the end (`isostate-globe`, `plates.rs`, `make`: the frames are a local list). The page that makes a planet sends no frames and holds the lock the globe waits for.
 - The globe has nine layers, the plates' film, and a region picked by a click. Its settings are on another card, and nine of 25 are shown.
 - The only flat map is a thumbnail. Planets have no names: a hash, and the newest four are kept.

@@ -72,8 +72,7 @@ pub const WILD: usize = 1;
 
 /// The first marked version whose planets are of this `FORMAT`. A save
 /// written by an earlier version stood on a planet that this version makes
-/// anew, with other ground, other towns and other names (`made_anew`, and
-/// `Save::planet_anew`, which the card of a game gone on with reads). Raised
+/// anew, with other ground, other towns and other names (`made_anew`). Raised
 /// with `FORMAT`, to the version that will first carry the new format, when
 /// the new format's ground is other than the old's (3 left it at 0.5.0: its
 /// planets are 2's with more handed over).
@@ -120,7 +119,7 @@ pub struct GlobeParams {
     /// they were. Off, the planet is the one every game had until then, to
     /// the bit, under its old file's name; on, the settings differ, so the
     /// planet is another and is kept under a name of its own (`cache_path`).
-    /// A save made before keeps its own land (`save::Save::lowland`).
+    /// A save made before kept its own land.
     /// Written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
@@ -180,7 +179,7 @@ impl GlobeParams {
         *self == GlobeParams::default()
     }
 
-    /// The land's model, which a save keeps (`save::Save::model`): 1 the
+    /// The land's model, which a save's head keeps (`Head::land_model`): 1 the
     /// planet before the lowland, 2 the lowland (`arcshore`), 3 the lowland
     /// with the margins' shortening (`shorten`). The next change of the land
     /// is a number here, not another field of a save.

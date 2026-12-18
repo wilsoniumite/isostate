@@ -35,7 +35,7 @@ All picked by hand.
 - The choice of square reads only what is public: the surface, the logs, the cartage. Only the probe sees the seam (`survey_choices_see_reports_but_only_the_probe_sees_the_seam`).
 - No random number is drawn, no fee is paid, nothing is built.
 - The rule is fixed for a game (`AtStart::Whole`, `edits::fixed_by_game`). Off, `st.market_news` is None, merchants read the other town's current price, ideas read its current skill, and every square counts as proved; `market_news` is left out of the parameters' JSON.
-- A save of the present layout (`save::FORMAT`) must say `rules.market_news`, or `Save::sound` refuses it (`saved_opening_rule_survives_replay_and_a_second_save`).
+- A save keeps the rule and the news with the rest of the state (`state_file.rs`), and a game opened goes on with them (`saved_opening_rule_survives_a_save_and_a_second_save`).
 
 ## What is wrong with it
 

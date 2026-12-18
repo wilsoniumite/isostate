@@ -13,8 +13,10 @@
 //! The start page keeps its own (Lexi 130: "If the start menu is full screen
 //! when it closes open it in full screen the next time it opens"): F11 there
 //! too, and its window's state in `start-page-window.txt`, apart from the
-//! game's, so that a page left in a window and a game left in fullscreen each
-//! open as they were left. Its size, a choice on the page, is the page's.
+//! game's. Since the page and the game share one window (program.rs), the
+//! program opens as the one it opens on was last left, and the window is not
+//! changed as the program goes from one to the other: what it is left as is
+//! kept for whichever is on screen.
 //!
 //! In fullscreen the strip the window's title bar took is the game's (Lexi 77):
 //! the build at its left (version, branch and commit, Lexi 78), and a red × at its right that closes the game, as
@@ -113,19 +115,25 @@ struct QuitCard;
 #[derive(Component)]
 struct StayButton;
 
-/// For a game with somebody at its window.
-pub fn plugin(app: &mut App) {
-    app.insert_resource(Whose::Game)
-        .add_systems(PostStartup, (restore, spawn_strip))
-        .add_systems(Update, (toggle, remember, strip, ask_quit).chain())
-        // the card's keys before the Esc card and the note read them
-        .add_systems(PreUpdate, quit_keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys));
+/// For the program's one window, opened on `whose`: F11, and the window opened as that one was
+/// last left. As the program goes between the menu and the game the window stays as it is, and
+/// what it is left as is kept for the one on screen (`Whose` follows the state, program.rs).
+pub fn plugin(app: &mut App, whose: Whose) {
+    use crate::program::{AtMenu, Program};
+    app.insert_resource(whose)
+        .add_systems(PostStartup, restore)
+        .add_systems(Update, (toggle, remember).chain())
+        .add_systems(OnEnter(AtMenu), |mut w: ResMut<Whose>| *w = Whose::Page)
+        .add_systems(OnEnter(Program::Playing), |mut w: ResMut<Whose>| *w = Whose::Game);
 }
 
-/// For the start page's window: F11, and the page opened as it was last left (Lexi 130). The page
-/// has its own Quit at its foot, so no strip.
-pub fn page_plugin(app: &mut App) {
-    app.insert_resource(Whose::Page).add_systems(PostStartup, restore).add_systems(Update, (toggle, remember).chain());
+/// The game's part (main.rs `game_plugins`): in fullscreen, the strip with the build and the ×
+/// that asks before the game is left. The page has its own Quit at its foot, so no strip.
+pub fn game_plugin(app: &mut App) {
+    app.add_systems(PostStartup, spawn_strip)
+        .add_systems(Update, (strip, ask_quit).chain())
+        // the card's keys before the Esc card and the note read them
+        .add_systems(PreUpdate, quit_keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys));
 }
 
 fn spawn_strip(mut commands: Commands, font: Res<crate::UiFont>) {
