@@ -1047,7 +1047,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         .collect();
     let firms = (0..F).map(|f| {
         json!({
-            "name": st.f_name[f], "method": st.f_method[f], "cell": st.f_cell[f], "town": st.f_town[f],
+            "name": st.f_name[f], "method": st.method(f), "cell": st.f_cell[f], "town": st.f_town[f],
             "born": st.f_born[f], "died": if st.f_alive[f] { -1 } else { st.f_died[f] },
             "parent": st.f_parent[f], "reason": st.f_reason[f],
         })

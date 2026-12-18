@@ -84,7 +84,7 @@ pub fn same_method_counts(st: &State, C: &Content) -> SameCounts {
     let mut by_method: Vec<Vec<usize>> = vec![Vec::new(); C.M];
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            by_method[st.f_method[f]].push(st.f_cell[f]);
+            by_method[st.method(f)].push(st.f_cell[f]);
         }
     }
     let mut rows = vec![Vec::new(); C.M];
@@ -130,7 +130,7 @@ pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {
     let counts = same_method_counts(st, C);
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            let (m, c, t) = (st.f_method[f], st.f_cell[f], st.f_town[f]);
+            let (m, c, t) = (st.method(f), st.f_cell[f], st.f_town[f]);
             let k = st.know[(t, m)];
             let agglo = 1.0 + P.agglo_same * m::ln_1p((counts[(m, c)] - 1.0).max(0.0));
             st.f_prod[f] = A[m] * (0.5 + 0.5 * k) * agglo;
@@ -347,7 +347,8 @@ pub fn table_full_message(year: i64, places: usize) -> String {
 /// Optional tables open separately, some only after the warm-up.
 pub(crate) fn size_register(st: &mut State, n: usize) {
     st.f_alive.resize(n, false);
-    for v in [&mut st.f_method, &mut st.f_cell, &mut st.f_town] {
+    st.f_steps.resize(n, works::Steps::default());
+    for v in [&mut st.f_cell, &mut st.f_town] {
         v.resize(n, 0);
     }
     for v in [&mut st.f_born, &mut st.f_died, &mut st.f_loss_years, &mut st.f_parent] {
@@ -409,7 +410,7 @@ pub fn create_firm(
         size_register(st, st.F_count * 2);
     }
     st.f_alive[fid] = true;
-    st.f_method[fid] = m;
+    st.f_steps[fid] = works::Steps::one(m);
     st.f_cell[fid] = cell;
     st.f_town[fid] = i;
     st.f_K[fid] = 0.0;
@@ -560,7 +561,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
     let mut n_tm = Mat::zeros(st.T_max, C.M);
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            n_tm[(st.f_town[f], st.f_method[f])] += 1.0;
+            n_tm[(st.f_town[f], st.method(f))] += 1.0;
         }
     }
     // the sparse weighing (src/entry.rs), which proposes what the full one does
@@ -688,7 +689,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
     // the works a sister's growth may go to, read once for the whole pass
     let sisters = works::Sisters::new(st, C);
     for &fid in alive {
-        let (i, m) = (st.f_town[fid], st.f_method[fid]);
+        let (i, m) = (st.f_town[fid], st.method(fid));
         let K = st.f_K[fid];
         let unit_cap = C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]);
         // tasks (docs/rules/tasks.md): and the plant of the machines a unit
@@ -766,7 +767,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
 /// The branch staffing this works also staffs its sister of the same
 /// method and town. Only fixed recipes size the machines on the saved hands.
 fn fixed_branch_bonus(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
-    let m = st.f_method[f];
+    let m = st.method(f);
     if !C.m_fixed_inputs[m] {
         return 0.0;
     }
@@ -779,7 +780,7 @@ fn fixed_branch_bonus(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
 /// `fid`'s capacity takes at its town's target, at prices `pbar`; nothing
 /// while no machine would be held there.
 fn machines_a_unit(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) -> f64 {
-    let (i, m) = (st.f_town[fid], st.f_method[fid]);
+    let (i, m) = (st.f_town[fid], st.method(fid));
     let Some(adj) = crate::tasks::at_target(st, C, P, i, m) else { return 0.0 };
     let (_, _, mut l) = firm_coefficients(C, &[m], &[st.f_K[fid]], &[st.f_prod[fid]]);
     works::walk_to_work(st, P, &[st.f_cell[fid]], &mut l);
@@ -798,7 +799,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     if !families::may_spawn(st, C, parent) {
         return None; // a family works opens sister works only under a growing branch
     }
-    let (i, m) = (st.f_town[parent], st.f_method[parent]);
+    let (i, m) = (st.f_town[parent], st.method(parent));
     // TOWN-FLOW-HAND: no sister of a method turned off here by hand
     if crate::edits::forbidden(st, i, m) {
         return None;
@@ -918,7 +919,7 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
     st.f_alive[fid] = false;
     st.f_died[fid] = year;
     let c = st.f_cell[fid];
-    let m = st.f_method[fid];
+    let m = st.method(fid);
     let g = works::ground_mut(st, fid);
     *g = (*g - held).max(0.0);
     if works::leaves_derelict(C, P, m, st.f_K[fid]) && st.cell_K_share[c] < 0.05 && !st.urban[c] {

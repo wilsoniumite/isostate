@@ -1040,7 +1040,7 @@ fn close_works(sim: &mut Sim, works: usize) -> Result<(String, String, Option<us
             }
         }
     };
-    let what = C.method_label[st.f_method[works]].to_lowercase();
+    let what = C.method_label[st.method(works)].to_lowercase();
     let title = format!("By hand: {name} ({what}) at {}, in {place}'s district, closed; {went}", square_at(st, cell));
     let text = format!(
         "{name}, open since {born}, was closed by hand at the turn of {year}. It buys no more plant and gives up its ground. Nothing is booked by hand: its money goes where any closing works' money goes, and {went}."
@@ -1148,7 +1148,7 @@ pub fn tech_of_method(C: &Content, m: usize) -> Option<usize> {
 /// The works of town t that make good g, standing now: the smallest plant
 /// first, and of two alike the newer. "Close one" closes the first.
 pub fn kind_works(st: &State, C: &Content, t: usize, g: usize) -> Vec<usize> {
-    let mut ws: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && C.method_makes(st.f_method[f], g)).collect();
+    let mut ws: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && C.method_makes(st.method(f), g)).collect();
     ws.sort_by(|&a, &b| st.f_K[a].total_cmp(&st.f_K[b]).then(b.cmp(&a)));
     ws
 }
@@ -1169,7 +1169,7 @@ fn method_here(sim: &mut Sim, t: usize, method: &str, off: bool) -> Result<((Str
     let (label, place) = (C.method_label[m].clone(), st.town_name[t].clone());
     // the verbs agree with the label ("Offices were turned off")
     let (is, was) = (C.agree(m, "is", "are"), C.agree(m, "was", "were"));
-    let standing = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && st.f_method[f] == m).count();
+    let standing = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && st.method(f) == m).count();
     let k = st.by_hand.forbidden.iter().position(|&x| x == (t, m));
     if off {
         if k.is_some() {

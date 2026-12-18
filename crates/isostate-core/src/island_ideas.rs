@@ -243,7 +243,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
         let opens = if method {
             let good = lower(&C.good_label[C.method_out[k]]);
             let trade = families::Group::of_method(C, k).map_or(String::new(), |g| format!(", in {}", lower(g.label())));
-            let n = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_method[f] == k).count();
+            let n = (0..st.F_count).filter(|&f| st.f_alive[f] && st.method(f) == k).count();
             let stand = match n {
                 0 => "none stands in the region now".to_string(),
                 1 => "1 stands in the region now".to_string(),

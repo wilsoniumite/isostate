@@ -653,7 +653,7 @@ fn a_works_closed_by_hand_sends_its_cash_where_close_firm_does() {
     let (hh, lords, merch) = (st.hh_cash[i], st.lord_cash[i], st.merch_cash[i]);
     let family = owner.map(|k| st.families[k].cash);
     let (money, ledger) = (econ::money_total(st), st.by_hand.clone());
-    eprintln!("{} ({}), in {}: cash {cash:.0}, owner {owner:?}, shares {shares:?}", st.f_name[f], C.method_label[st.f_method[f]], st.town_name[i]);
+    eprintln!("{} ({}), in {}: cash {cash:.0}, owner {owner:?}, shares {shares:?}", st.f_name[f], C.method_label[st.method(f)], st.town_name[i]);
     assert_eq!(g.give(by_hand(Edit::CloseWorks { works: f })).unwrap(), save::Done::Done);
     let st = &g.sim.st;
     assert!(!st.f_alive[f]);
@@ -865,7 +865,7 @@ fn ten_works_by_hand() {
         println!(
             "{:<12} {:<26} {:>9.0} {:>7.0}%  {:<15} {:>8.1} {:>11}",
             st.town_name[t],
-            C.method_label[st.f_method[f]],
+            C.method_label[st.method(f)],
             cost,
             100.0 * roi,
             if st.f_alive[f] { "standing".to_string() } else { format!("closed {}", st.f_died[f]) },

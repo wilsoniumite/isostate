@@ -148,7 +148,7 @@ impl History {
             ("family cash", fingerprint(st.families.iter().map(|f| f.cash.to_bits()))),
             ("F_count", n as u64),
             ("f_alive", fingerprint(st.f_alive[..n].iter().map(|&x| x as u64))),
-            ("f_method", fingerprint(st.f_method[..n].iter().map(|&x| x as u64))),
+            ("f_method", fingerprint((0..n).map(|f| st.method(f) as u64))),
             ("f_cell", fingerprint(st.f_cell[..n].iter().map(|&x| x as u64))),
             ("f_K", bits(&st.f_K[..n])),
             ("f_cash", bits(&st.f_cash[..n])),

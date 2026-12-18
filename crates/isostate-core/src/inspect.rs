@@ -370,7 +370,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     here.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     g.row("standing", whole(here.len() as f64));
     for &(v, f) in here.iter().take(3) {
-        g.row(st.f_name[f].clone(), format!("{}, plant worth {}", C.method_label[st.f_method[f]], whole(v)));
+        g.row(st.f_name[f].clone(), format!("{}, plant worth {}", C.method_label[st.method(f)], whole(v)));
     }
     groups.push(g);
 
@@ -423,7 +423,7 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     if !st.f_alive[f] {
         return Err(format!("{} closed in {}.", st.f_name[f], st.f_died[f]));
     }
-    let (m, t, c) = (st.f_method[f], st.f_town[f], st.f_cell[f]);
+    let (m, t, c) = (st.method(f), st.f_town[f], st.f_cell[f]);
     let good = lower(&C.good_label[C.method_out[m]]);
     let W = st.world.W;
     let mut groups = Vec::new();
@@ -584,7 +584,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     }
     if st.firm_at[c] >= 0 && st.f_alive.get(st.firm_at[c] as usize) == Some(&true) {
         let f = st.firm_at[c] as usize;
-        g.row("works on it", format!("{}, {}", st.f_name[f], lower(&C.method_label[st.f_method[f]])));
+        g.row("works on it", format!("{}, {}", st.f_name[f], lower(&C.method_label[st.method(f)])));
     }
     groups.push(g);
 
@@ -1089,7 +1089,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             if !here {
                 return format!("Known here, it would open {what}.");
             }
-            let (here_n, all_n) = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_method[f] == k).fold((0, 0), |(h, a), f| (h + (st.f_town[f] == t) as usize, a + 1));
+            let (here_n, all_n) = (0..st.F_count).filter(|&f| st.f_alive[f] && st.method(f) == k).fold((0, 0), |(h, a), f| (h + (st.f_town[f] == t) as usize, a + 1));
             let stand = if here_n == 1 { "1 stands".to_string() } else { format!("{here_n} stand") };
             format!("It opens {what}: {stand} here now, of {all_n} in the region.")
         };

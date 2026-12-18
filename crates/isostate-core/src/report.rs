@@ -111,7 +111,7 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
     let pop = mean("pop");
     let mut made = vec![false; C.G];
     for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0) {
-        for &(g, _) in &C.method_outputs[st.f_method[f]] {
+        for &(g, _) in &C.method_outputs[st.method(f)] {
             made[g] = true;
         }
     }

@@ -200,7 +200,9 @@ pub struct State {
     // ---------------- firms
     pub F_count: usize,
     pub f_alive: Vec<bool>,
-    pub f_method: Vec<usize>,
+    /// The steps of each works (`works::Steps`); read its method and output
+    /// through `State::method` and `State::output`.
+    pub f_steps: Vec<crate::works::Steps>,
     pub f_cell: Vec<usize>,
     pub f_town: Vec<usize>,
     pub f_born: Vec<i64>,

@@ -637,7 +637,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
 
     // ---- first production by newly discovered methods
     for &fid in &st.new_firms_year {
-        let m = st.f_method[fid];
+        let m = st.method(fid);
         if C.tech_known[m] || ob.first_output.contains(&m) {
             continue;
         }

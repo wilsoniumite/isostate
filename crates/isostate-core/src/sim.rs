@@ -556,7 +556,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
 }
 
 pub fn notable_closures(st: &State, C: &Content, _P: &Params, closed: &[usize], year: i64, events: &mut Vec<Event>) {
-    let big: Vec<usize> = closed.iter().copied().filter(|&f| st.f_K[f] > 1.5 * C.m_K0[st.f_method[f]]).collect();
+    let big: Vec<usize> = closed.iter().copied().filter(|&f| st.f_K[f] > 1.5 * C.m_K0[st.method(f)]).collect();
     for &fid in big.iter().take(2) {
         let i = st.f_town[fid];
         let owner = families::owner_of_firm(st, fid);
@@ -571,7 +571,7 @@ pub fn notable_closures(st: &State, C: &Content, _P: &Params, closed: &[usize], 
             title,
             format!(
                 "The {} near {}, open since {}{}, can no longer cover its costs.",
-                C.method_label[st.f_method[fid]].to_lowercase(),
+                C.method_label[st.method(fid)].to_lowercase(),
                 st.town_name[i],
                 st.f_born[fid],
                 // chronicle: a works named after another town says why (nothing while it is off)

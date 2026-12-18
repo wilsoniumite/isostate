@@ -486,7 +486,7 @@ fn capacity_orders(st: &State, C: &Content, P: &Params) -> Line {
     let share = crate::pace::share(st, P);
     for (r, &i) in who.iter().enumerate() {
         let order = st.f_order.row(i);
-        let m = st.f_method[i];
+        let m = st.method(i);
         if crate::works::minimum(C, P, m) > 0.0 && st.f_K[i] == 0.0 {
             let bill = C.m_cap.row(m);
             for (x, &g) in ask.row_mut(r).iter_mut().zip(&goods) {
@@ -761,7 +761,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let fi: Vec<usize> = (0..st.F_count).filter(|&i| st.f_alive[i] && st.f_K[i] > 1e-9).collect();
     let NFI = fi.len();
     let ft: Vec<usize> = fi.iter().map(|&i| st.f_town[i]).collect();
-    let fm: Vec<usize> = fi.iter().map(|&i| st.f_method[i]).collect();
+    let fm: Vec<usize> = fi.iter().map(|&i| st.method(i)).collect();
     let fc: Vec<usize> = fi.iter().map(|&i| st.f_cell[i]).collect();
     let K: Vec<f64> = fi.iter().map(|&i| st.f_K[i]).collect();
     let fprod: Vec<f64> = fi.iter().map(|&i| st.f_prod[i]).collect();
@@ -1631,12 +1631,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             plant.who.iter().zip(&plant.town).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect()
         };
         for (r, &i) in plant.who.iter().enumerate() {
+            let m = st.method(i);
             let left = st.f_order.row_mut(i);
             for (j, &got) in plant.got.row(r).iter().enumerate() {
                 let g = plant.good(j);
                 left[g] = (left[g] - got).max(0.0);
             }
-            let m = st.f_method[i];
             let min = crate::works::minimum(C, P, m);
             let addK = if min > 0.0 && st.f_K[i] == 0.0 {
                 crate::works::first_ready(min, st.f_order_K[i], C.m_cap.row(m), left)
