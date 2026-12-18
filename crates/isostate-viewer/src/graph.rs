@@ -20,6 +20,13 @@
 //! Resting on a square also puts a tag by the pointer with the figures of the
 //! Colour and Contours rows there: "Coal £0.41 · Reach 12 km".
 //!
+//! The strip holds time too (map-views.md, "Time"): the year a change is
+//! counted since stands on it as a line (set with Shift and a click on the
+//! timeline), and a drag along it chooses a span, which Play plays at 2, 5 or
+//! 10 years a second, round and round. While a span plays the base is paper
+//! and no year's scenery is built, so no houses of one year stand under the
+//! figures of another; stopped, the year's scenery comes.
+//!
 //! The lines are painted into an image on the CPU (chart.rs `plot_strip`),
 //! again only when one of them changes; a town's 150 years are 150 reads.
 //! The region's line, a read of every square in every year, is kept until
@@ -48,6 +55,61 @@ const PLOT_H: f32 = 84.0;
 const HEAD_H: f32 = 22.0;
 /// How much room the strip takes over the timeline, the gap under it with it.
 const STRIP_H: f32 = HEAD_H + PLOT_H + 6.0;
+
+/// The speeds a span plays at, in years a second.
+pub const PLAY_SPEEDS: [f32; 3] = [2.0, 5.0, 10.0];
+
+/// A span of years chosen on the strip, and its playing.
+#[derive(Resource, Debug)]
+pub struct Play {
+    /// the span, as the indices of its first and last years
+    pub span: Option<(usize, usize)>,
+    /// years a second while it plays; None while it stands
+    pub rate: Option<f32>,
+    /// the speed chosen, in years a second (`PLAY_SPEEDS`)
+    pub speed: f32,
+    /// when it began to play, in seconds, and from which year
+    began: (f32, usize),
+    /// a drag along the strip, from this year
+    dragging: Option<usize>,
+    /// how many years it has shown while playing, for a script's `print`
+    pub shown: u64,
+}
+
+impl Default for Play {
+    fn default() -> Play {
+        Play { span: None, rate: None, speed: 10.0, began: (0.0, 0), dragging: None, shown: 0 }
+    }
+}
+
+impl Play {
+    pub fn playing(&self) -> bool {
+        self.rate.is_some() && self.span.is_some()
+    }
+
+    /// Stopped where it stands: the year's scenery comes.
+    pub fn stop(&mut self) {
+        if self.rate.is_some() {
+            self.rate = None;
+        }
+    }
+
+    /// Played from its first year, at its speed, from the moment `now`.
+    pub fn start(&mut self, now: f32) {
+        if let Some((a, _)) = self.span {
+            self.rate = Some(self.speed);
+            self.began = (now, a);
+        }
+    }
+
+    /// The year it shows at the moment `now`, round and round its span.
+    pub fn year_at(&self, now: f32) -> Option<usize> {
+        let ((a, b), rate) = (self.span?, self.rate?);
+        let len = b.saturating_sub(a) + 1;
+        let steps = ((now - self.began.0).max(0.0) * rate).floor() as usize;
+        Some(a + (self.began.1.saturating_sub(a) + steps) % len)
+    }
+}
 
 /// A place the graph follows.
 #[derive(Clone, Debug, PartialEq)]
@@ -222,6 +284,9 @@ pub const PIN_INKS: [[u8; 3]; PINS] = [[46, 96, 150], [58, 128, 82], [132, 70, 1
 const HELD_INK: [u8; 3] = [51, 43, 36];
 const HOVER_INK: [u8; 3] = [196, 132, 52];
 const REGION_INK: [u8; 3] = [120, 107, 92];
+/// The year a change is counted since, the diverging inks' red, and the span's band.
+const SINCE_INK: Color = Color::srgb(0.52, 0.22, 0.17);
+const SPAN_INK: Color = Color::srgba(0.45, 0.55, 0.62, 0.22);
 
 /// The lines of the strip: the region faintly, the pins, the held place and the place rested on.
 pub fn lines(g: &Graph, held: Option<Place>) -> Vec<Line> {
@@ -281,6 +346,21 @@ struct Strip;
 struct StripPlot;
 #[derive(Component)]
 struct StripYear;
+/// The year a change is counted since, a line on the strip.
+#[derive(Component)]
+struct StripSince;
+/// The span chosen, a band on the strip.
+#[derive(Component)]
+struct StripSpan;
+/// Play or stop the span.
+#[derive(Component, Clone, Copy)]
+pub struct PlayButton;
+/// A speed for the span, in years a second.
+#[derive(Component, Clone, Copy)]
+pub struct SpeedChip(pub u8);
+/// The span let go.
+#[derive(Component, Clone, Copy)]
+pub struct ClearSpan;
 #[derive(Component)]
 struct StripHead;
 #[derive(Component)]
@@ -308,7 +388,9 @@ struct AreaMesh(Handle<Mesh>);
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Graph>()
+        .init_resource::<Play>()
         .add_systems(Startup, setup)
+        .add_systems(Update, (span_input, play).chain().before(crate::overlay::paint))
         .add_systems(Update, (rest, area_input, buttons, paint, place_strip, tag, pin_marks, area_outline).chain().after(crate::overlay::paint));
 }
 
@@ -336,7 +418,10 @@ fn setup(mut commands: Commands, font: Res<UiFont>, mut meshes: ResMut<Assets<Me
                         c.spawn((text(&f, "", 11.0, MUTED), TextLayout::default().with_no_wrap(), StripHi));
                         c.spawn((text(&f, "", 11.0, MUTED), TextLayout::default().with_no_wrap(), StripLo));
                     });
-                row.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(0.0), height: Val::Px(PLOT_H), ..default() }, ImageNode::default(), StripPlot)).with_children(|p| {
+                row.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(0.0), height: Val::Px(PLOT_H), ..default() }, ImageNode::default(), Interaction::default(), RelativeCursorPosition::default(), StripPlot)).with_children(|p| {
+                    // the span chosen, under the lines' marks; the year counted since; the year on screen
+                    p.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(0.0), bottom: Val::Px(0.0), display: Display::None, ..default() }, BackgroundColor(SPAN_INK), StripSpan));
+                    p.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(0.0), bottom: Val::Px(0.0), width: Val::Px(2.0), display: Display::None, ..default() }, BackgroundColor(SINCE_INK), StripSince));
                     p.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(0.0), bottom: Val::Px(0.0), width: Val::Px(1.5), ..default() }, BackgroundColor(INK.with_alpha(0.55)), StripYear));
                 });
             });
@@ -355,6 +440,88 @@ fn setup(mut commands: Commands, font: Res<UiFont>, mut meshes: ResMut<Assets<Me
     let mat = materials.add(StandardMaterial { base_color: Color::WHITE, unlit: true, alpha_mode: AlphaMode::Blend, ..default() });
     commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(mat), bevy::light::NotShadowCaster));
     commands.insert_resource(AreaMesh(mesh));
+}
+
+/// A drag along the strip chooses a span of years; a press with no drag puts the clock on the
+/// year pressed. Play plays the span and stops it, a speed chip sets its pace, and the cross
+/// lets it go.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn span_input(
+    mut p: ResMut<Play>,
+    mut tl: ResMut<Timeline>,
+    data: Res<Data>,
+    time: Res<Time>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    plot: Query<(&Interaction, &RelativeCursorPosition), With<StripPlot>>,
+    plays: Query<&Interaction, (Changed<Interaction>, With<PlayButton>)>,
+    speeds: Query<(&Interaction, &SpeedChip), Changed<Interaction>>,
+    clears: Query<&Interaction, (Changed<Interaction>, With<ClearSpan>)>,
+) {
+    let now = time.elapsed_secs();
+    let latest = data.latest();
+    let year = |x: f32| crate::ui::timeline_year(x, last(&data)).min(latest);
+    for (i, rel) in &plot {
+        let Some(n) = rel.normalized else { continue };
+        if *i == Interaction::Pressed && mouse.just_pressed(MouseButton::Left) {
+            p.dragging = Some(year(n.x));
+        }
+        let Some(from) = p.dragging else { continue };
+        let to = year(n.x);
+        if mouse.pressed(MouseButton::Left) {
+            if to != from {
+                p.stop();
+                p.span = Some((from.min(to), from.max(to)));
+            }
+        } else {
+            p.dragging = None;
+            if to == from {
+                // a press with no drag: the clock to that year, as on the timeline
+                p.stop();
+                tl.playing = false;
+                tl.t = from as f32;
+            }
+        }
+    }
+    if plays.iter().any(|i| *i == Interaction::Pressed) {
+        if p.playing() {
+            p.stop();
+        } else {
+            p.start(now);
+        }
+    }
+    for (i, c) in &speeds {
+        if *i == Interaction::Pressed {
+            let held = p.year_at(now);
+            p.speed = PLAY_SPEEDS[c.0 as usize % PLAY_SPEEDS.len()];
+            // a span playing goes on from the year it shows, at the new pace
+            if let Some(k) = held {
+                p.rate = Some(p.speed);
+                p.began = (now, k);
+            }
+        }
+    }
+    if clears.iter().any(|i| *i == Interaction::Pressed) {
+        p.stop();
+        p.span = None;
+    }
+}
+
+/// A span playing puts the clock on its years in turn, round and round, with the base as paper
+/// (`MapOverlay::paper`); the clock started, or the view put away, stops it.
+fn play(mut p: ResMut<Play>, mut tl: ResMut<Timeline>, mut ov: ResMut<MapOverlay>, time: Res<Time>, data: Res<Data>) {
+    if p.playing() && (!ov.on() || tl.playing) {
+        p.stop();
+    }
+    let paper = p.playing();
+    if ov.paper != paper {
+        ov.paper = paper;
+    }
+    let Some(k) = p.year_at(time.elapsed_secs()) else { return };
+    let k = k.min(data.latest()) as f32;
+    if tl.t != k {
+        tl.t = k;
+        p.shown += 1;
+    }
 }
 
 /// The place under the pointer, drawn once it has rested there a quarter of a second.
@@ -466,8 +633,9 @@ fn paint(
     mut plot: Query<&mut ImageNode, With<StripPlot>>,
     head: Query<(Entity, Option<&Children>), With<StripHead>>,
     mut ends: (Query<&mut Text, (With<StripHi>, Without<StripLo>)>, Query<&mut Text, (With<StripLo>, Without<StripHi>)>),
-    mut drawn: Local<Option<(Vec<Line>, Option<M>, usize, usize, usize, f32, bool)>>,
+    mut drawn: Local<Option<(Vec<Line>, Option<M>, usize, usize, usize, f32, bool, (Option<(usize, usize)>, bool, u32))>>,
     mut height: ResMut<crate::layout::StripHeight>,
+    play: Res<Play>,
 ) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
     let Ok(mut node) = strip.single_mut() else { return };
@@ -507,7 +675,7 @@ fn paint(
         }
     }
     let region = g.region.as_ref().filter(|(k, _)| *k == rk).map(|(_, v)| v.clone());
-    let key = (want.clone(), Some(m), which, years, last, width, region.is_some());
+    let key = (want.clone(), Some(m), which, years, last, width, region.is_some(), (play.span, play.playing(), play.speed as u32));
     if drawn.as_ref() == Some(&key) {
         return;
     }
@@ -560,6 +728,19 @@ fn paint(
             }
             if g.pins.len() < PINS && held(&g, &picked).is_some_and(|p| !g.pins.contains(&p)) {
                 crate::ui::small_button(h, &f, "Pin", PinButton);
+            }
+            // the span dragged along the strip: its years, Play or Stop, its pace and a cross
+            if let Some((a, b)) = play.span {
+                h.spawn(Node { flex_grow: 1.0, ..default() });
+                let words = format!("{} to {}", r.y0 + a as i32, r.y0 + b as i32);
+                let says = "The years dragged along the strip. Play shows them in turn, round and round, on paper with no houses; Stop brings back the year's scenery.";
+                h.spawn((text(&f, &words, 12.0, INK), TextLayout::default().with_no_wrap(), Interaction::default(), crate::tips::Tip::new("Span", crate::tips::TipBody { term: "Span".into(), value: Some(words.clone()), says: crate::words::glossary().pieces(says, None), ..default() })));
+                crate::ui::small_button(h, &f, if play.playing() { "Stop" } else { "Play" }, PlayButton);
+                let accent = Color::srgb(0.55, 0.42, 0.30);
+                for (i, v) in PLAY_SPEEDS.iter().enumerate() {
+                    crate::ui::chip_button(h, &f, &format!("{v:.0}/s"), (play.speed - v).abs() < 0.01, accent, SpeedChip(i as u8));
+                }
+                crate::ui::small_button(h, &f, "\u{00d7}", ClearSpan);
             }
         });
     }
@@ -619,6 +800,9 @@ fn place_strip(
     mut strip: Query<&mut Node, (With<Strip>, Without<StripPlot>, Without<StripYear>)>,
     mut plot: Query<&mut Node, (With<StripPlot>, Without<Strip>, Without<StripYear>)>,
     mut year: Query<&mut Node, (With<StripYear>, Without<Strip>, Without<StripPlot>)>,
+    mut marks: Query<(&mut Node, Has<StripSince>), (Or<(With<StripSince>, With<StripSpan>)>, Without<Strip>, Without<StripPlot>, Without<StripYear>)>,
+    ov: Res<MapOverlay>,
+    play: Res<Play>,
 ) {
     let t = layout.rects.timeline;
     let Ok(mut s) = strip.single_mut() else { return };
@@ -640,6 +824,26 @@ fn place_strip(
     let last = last(&data).max(1) as f32;
     for mut y in &mut year {
         crate::ui::put(&mut y, |n| &mut n.left, Val::Percent((tl.t / last * 100.0).clamp(0.0, 100.0)));
+    }
+    let at = |k: usize| Val::Percent((k as f32 / last * 100.0).clamp(0.0, 100.0));
+    // the year a change is counted since, while the Colour row shows one since a year held
+    let since = ov.trend_shown().and_then(|s| match s.when {
+        crate::overlay::trend::When::Year(y) => Some(y),
+        crate::overlay::trend::When::Back(_) => None,
+    });
+    for (mut n, is_since) in &mut marks {
+        if is_since {
+            crate::ui::put(&mut n, |n| &mut n.display, if since.is_some() { Display::Flex } else { Display::None });
+            if let Some(y) = since {
+                crate::ui::put(&mut n, |n| &mut n.left, at(y));
+            }
+        } else {
+            crate::ui::put(&mut n, |n| &mut n.display, if play.span.is_some() { Display::Flex } else { Display::None });
+            if let Some((a, b)) = play.span {
+                crate::ui::put(&mut n, |n| &mut n.left, at(a));
+                crate::ui::put(&mut n, |n| &mut n.width, Val::Percent(((b - a) as f32 / last * 100.0).clamp(0.0, 100.0)));
+            }
+        }
     }
 }
 

@@ -37,16 +37,18 @@ The kitchens built on 16 December already work this way for food, with a cupboar
 
 Some liking for variety belongs in it: a family with two cheap foods eats both. One number for each need, in the data, with its source.
 
+Rest is a need too, and the same rule spends a household's hours: [hours.md](hours.md).
+
 ## Saving
 
-People save for old age, for a bad harvest and for their children, and more when interest is high. What they lend is what works borrow ([works.md](works.md), piece W4). Build the two together.
+People save for old age, for a bad harvest and for their children, and more when interest is high. What they lend is what works borrow ([rate.md](rate.md), piece R2). Build the two together.
 
 ## Pieces
 
 1. **Purses by group.** Wages, rents and profits go to those who earned them. Landlords become the people who own land. `families.rs` and its shares leave the core here.
 2. **One rule for every need,** tried on a bench of single households before it enters the game: poor, middling and rich, in a good year and a dear one.
 3. **The yearly table** of need and good by town and group, and the People screen ([screens.md](screens.md)).
-4. **Saving,** with W4.
+4. **Saving,** with the rate (rate.md, R2).
 
 ## Done when
 

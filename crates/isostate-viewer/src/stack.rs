@@ -15,8 +15,10 @@ pub enum Row {
     Contours,
     /// lines round areas
     Borders,
-    /// widths along the ways
+    /// widths along the ways, or arcs from town to town
     Flows,
+    /// symbols at the works and pits, sized by what they can make
+    Works,
     /// discs at towns, sized by a quantity
     Towns,
     /// the towns' names, with a figure under each
@@ -24,11 +26,13 @@ pub enum Row {
 }
 
 /// How many rows a stack has.
-pub const NROWS: usize = 6;
+pub const NROWS: usize = 7;
 
 impl Row {
     /// From the bottom, as they are drawn.
-    pub const ALL: [Row; NROWS] = [Row::Colour, Row::Contours, Row::Borders, Row::Flows, Row::Towns, Row::Labels];
+    pub const ALL: [Row; NROWS] = [Row::Colour, Row::Contours, Row::Borders, Row::Flows, Row::Works, Row::Towns, Row::Labels];
+    /// The rows of a stack kept before the Works row (18 December 2026), as its line names them.
+    pub const BEFORE_WORKS: [Row; 6] = [Row::Colour, Row::Contours, Row::Borders, Row::Flows, Row::Towns, Row::Labels];
 }
 
 /// The base under the rows: the diorama as it is, faded, or paper (the
@@ -128,7 +132,7 @@ const MARKET: Stack = Stack::PLAIN
     .with(Row::Labels, M::PRICE);
 
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 12] = [
+pub static READY: [Ready; 18] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
@@ -142,6 +146,14 @@ pub static READY: [Ready; 12] = [
     Ready { word: "workers", name: "Workers on the land", stack: colour(M::WORKERS), range: None },
     // (this year's spread: where the good is dear now, whatever the years before it did)
     Ready { word: "market", name: "A good's market", stack: MARKET, range: Some(Range::Year) },
+    // the numbers of a town's page, and totals as a rate of ground and of people (18 December)
+    Ready { word: "methods", name: "Methods known", stack: by_market(M::METHODS), range: None },
+    Ready { word: "density", name: "People per km\u{00b2}", stack: by_market(M::DENSITY), range: None },
+    Ready { word: "made_km2", name: "Output per km\u{00b2}", stack: by_market(M::MADE_KM2), range: None },
+    Ready { word: "made_head", name: "Output per head", stack: by_market(M::MADE_HEAD), range: None },
+    // a good's trade as arcs from seller to buyer over its prices, and the works and pits
+    Ready { word: "trade", name: "A good's trade", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Flows, M::TRADE), range: Some(Range::Year) },
+    Ready { word: "works", name: "Works and pits", stack: Stack::PLAIN.on(Base::Faded).with(Row::Works, M::WORKS), range: None },
 ];
 
 /// The ready stack a word names.

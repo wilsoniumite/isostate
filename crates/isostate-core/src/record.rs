@@ -303,8 +303,9 @@ pub struct Record {
     pub town_urban: Vec<f32>,
     pub town_wage: Vec<f32>,
     pub town_y: Vec<f32>,
-    /// `[(year * T + town) * G + good]`
-    pub town_price: Vec<f32>,
+    // (each town's prices are the books', `acct_goods`'s `price`, with the year's low and high:
+    // until 18 December 2026 the record kept them again here, a float for every town's place,
+    // good and year, `town_price`; docs/designs/map-views.md, "What must be kept")
     /// `[(year * T + town) * NT + tech]`
     pub town_know: Vec<u8>,
     /// Per year: the firms alive and their capacity.
@@ -407,7 +408,6 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         town_urban: vec![0.0; n_years * T],
         town_wage: vec![0.0; n_years * T],
         town_y: vec![0.0; n_years * T],
-        town_price: vec![0.0; n_years * T * C.G],
         town_know: vec![0; n_years * T * C.NT],
         firm_K: Vec::new(),
         projects: Vec::new(),
@@ -608,7 +608,7 @@ pub fn know_byte(x: f64) -> u8 {
 }
 
 pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize) {
-    let (N, T, G, NT) = (st.N, st.T_max, C.G, C.NT);
+    let (N, T, NT) = (st.N, st.T_max, C.NT);
     let base = k * N;
     // longrun: a record past 1900 takes the rent over the year's anchor
     let scale = rent_scale(rec.town_bytes, st, P);
@@ -652,11 +652,6 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
         rec.town_urban[k * T + t] = (if act { st.urban_pop[t] } else { 0.0 }) as f32;
         rec.town_wage[k * T + t] = st.wbar[t] as f32;
         rec.town_y[k * T + t] = st.y_ratio[t] as f32;
-        for g in 0..G {
-            // prices (docs/rules/prices.md): nought, none, for a good with no price
-            // in the town as the year ends
-            rec.town_price[(k * T + t) * G + g] = if crate::prices::has_price(st, t, g) { st.pbar[(t, g)] as f32 } else { 0.0 };
-        }
         for j in 0..NT {
             rec.town_know[(k * T + t) * NT + j] = know_byte(st.know[(t, j)]);
         }
@@ -962,7 +957,6 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     arrays.push(f32_array("town_urban", vec![n_years, T], &rec.town_urban));
     arrays.push(f32_array("town_wage", vec![n_years, T], &rec.town_wage));
     arrays.push(f32_array("town_y", vec![n_years, T], &rec.town_y));
-    arrays.push(f32_array("town_price", vec![n_years, T, C.G], &rec.town_price));
     arrays.push(u8_array("town_know", vec![n_years, T, C.NT], rec.town_know.clone()));
     // births' watchers by town (docs/rules/births.md), where the people are kept by age
     if rec.town_births.len() == n_years * T {

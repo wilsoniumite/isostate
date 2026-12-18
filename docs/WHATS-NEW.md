@@ -4,6 +4,12 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Trade drawn from seller to buyer.** A good's trade between towns shows as arcs, wide at the seller and narrow at the buyer. Coal leaves the cheap west for the east, where it costs more. Works and pits show as small squares in their goods' colours.
+
+**Every number goes to the map.** A town's page, a square's and a good's card show a small Map mark by each figure. A click paints that figure over the whole region. People per km² and output per head are new. The map finally answers the question every town asks: am I the only one?
+
+**The map plays its years.** Shift and a click on the timeline holds a year. The colours then show what changed since, as a rate a year or in pounds. Drag along the graph to choose years, and Play shows them, up to ten a second. A century and a half takes fifteen seconds, less than a kettle.
+
 **Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
 
 **Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.

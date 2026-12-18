@@ -817,7 +817,7 @@ pub fn rebuild_year(
     ta: Res<TrainAssets>,
     (mut rails, mut carts): (ResMut<Rails>, ResMut<crate::carts::Roads>),
     mut builds: ResMut<Builds>,
-    orbit: Res<Orbit>,
+    (orbit, play): (Res<Orbit>, Option<Res<crate::graph::Play>>),
     mut shown: ResMut<Shown>,
     mut hand: ResMut<handover::HandOver>,
     season: Res<SeasonClock>,
@@ -964,7 +964,10 @@ pub fn rebuild_year(
     // the queue to empty; the pieces take longer to go at thirty frames a second, and building
     // the next year meanwhile keeps the island up with the clock.) None is begun while the year
     // that came last is on its way into the run (`game::pump`).
-    if tl.built != Some(k) && builds.task.is_none() && hand.year() != Some(k) && data.arriving.is_none() {
+    // (while a span plays on the map no year is built: the base is paper, and the year's scenery
+    // comes when it stops: graph.rs `Play`)
+    let playing = play.is_some_and(|p| p.playing());
+    if tl.built != Some(k) && builds.task.is_none() && hand.year() != Some(k) && data.arriving.is_none() && !playing {
         let (r, g, slots, cen, lk) = (data.r.clone(), data.g.clone(), data.slots.clone(), data.cen.clone(), look.0.clone());
         let pieces = hand.in_pieces();
         let wild = canopies.wild.clone();
