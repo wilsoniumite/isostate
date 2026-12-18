@@ -42,16 +42,9 @@ pub struct Content {
     pub service_name: Vec<String>,
     pub service_label: Vec<String>,
     pub subsistence: Vec<f64>,
-    pub shares: Vec<f64>,
-    pub lord_shares: Vec<f64>,
-    /// engel: the marginal shares of households far above subsistence (`engel.rs`;
-    /// read only when that mechanism is on). `shares_rich` in the services table,
-    /// or the mechanism's own set for the needs it knows by name.
-    pub shares_rich: Vec<f64>,
-    /// engel: the richer set once the lean after 1900 is complete (`engel::rich_now`;
-    /// read only when the lean is on). `shares_lean` in the services table, or
-    /// `shares_rich` itself, which leans nowhere.
-    pub shares_lean: Vec<f64>,
+    /// How much each need's good counts in the one rule for every need
+    /// (`wants::choose`, docs/rules/wants.md): weights, not shares of a budget.
+    pub weights: Vec<f64>,
     /// (G, S): how much of each service one unit of each good provides.
     pub props: Mat,
     /// For each need, the goods that serve it and how much, in goods order.
@@ -554,10 +547,7 @@ pub(crate) struct RawServices {
     pub(crate) names: Vec<String>,
     pub(crate) labels: Vec<String>,
     pub(crate) subsistence: Vec<f64>,
-    pub(crate) shares: Vec<f64>,
-    pub(crate) lord_shares: Option<Vec<f64>>,
-    pub(crate) shares_rich: Option<Vec<f64>>,
-    pub(crate) shares_lean: Option<Vec<f64>>,
+    pub(crate) weights: Vec<f64>,
     // tree
     pub(crate) theta: Option<Vec<f64>>,
     pub(crate) props: BTreeMap<String, BTreeMap<String, f64>>,
@@ -706,37 +696,12 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
     }
 
-    // engel: the richer set must be a set of shares over the same needs, adding up to the same
-    let shares_rich = match &svc.shares_rich {
-        None => crate::engel::default_shares_rich(&sname, &svc.shares),
-        Some(rich) => {
-            let (want, got) = (svc.shares.iter().sum::<f64>(), rich.iter().sum::<f64>());
-            if rich.len() != S || rich.iter().any(|&v| !(v >= 0.0)) {
-                return Err(format!("content: shares_rich must be {S} shares, none negative (one for each need)"));
-            }
-            if (got - want).abs() > 1e-9 {
-                return Err(format!("content: shares_rich adds up to {got}, but shares adds up to {want}"));
-            }
-            rich.clone()
-        }
-    };
-    // engel's lean: the same, and the richer set where there is none
-    let shares_lean = match &svc.shares_lean {
-        None => shares_rich.clone(),
-        Some(lean) => {
-            let (want, got) = (svc.shares.iter().sum::<f64>(), lean.iter().sum::<f64>());
-            if lean.len() != S || lean.iter().any(|&v| !(v >= 0.0)) {
-                return Err(format!("content: shares_lean must be {S} shares, none negative (one for each need)"));
-            }
-            if (got - want).abs() > 1e-9 {
-                return Err(format!("content: shares_lean adds up to {got}, but shares adds up to {want}"));
-            }
-            lean.clone()
-        }
-    };
+    if svc.weights.len() != S || svc.weights.iter().any(|&v| !(v >= 0.0)) {
+        return Err(format!("content: weights must be {S} weights, none negative (one for each need)"));
+    }
 
     // each need's end, above its floor; and where
-    // any need has one, some need with no end keeps a share in every set
+    // any need has one, some need with no end keeps a weight
     let mut ends = vec![f64::INFINITY; S];
     if let Some(e) = &svc.ends {
         for (name, &v) in e {
@@ -749,13 +714,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
             ends[s] = v;
         }
     }
-    if ends.iter().any(|e| e.is_finite()) {
-        let lord = svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone());
-        for (what, set) in [("shares", &svc.shares), ("shares_rich", &shares_rich), ("shares_lean", &shares_lean), ("lord_shares", &lord)] {
-            if !(0..S).any(|s| !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
-                return Err(format!("content: every need with a share in {what} has an end, so its money would have nowhere to go"));
-            }
-        }
+    if ends.iter().any(|e| e.is_finite()) && !(0..S).any(|s| !ends[s].is_finite() && svc.weights[s] > 0.0) {
+        return Err("content: every need with a weight has an end, so the money past them would have nowhere to go".to_string());
     }
 
     let mut heat = vec![0.0; G];
@@ -864,10 +824,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         service_name: sname,
         service_label: svc.labels.clone(),
         subsistence: svc.subsistence.clone(),
-        shares: svc.shares.clone(),
-        lord_shares: svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone()),
-        shares_rich,
-        shares_lean,
+        weights: svc.weights.clone(),
         servers: (0..S).map(|s| (0..G).filter(|&g| props[(g, s)] > 0.0).map(|g| (g, props[(g, s)])).collect()).collect(),
         props,
         heat,

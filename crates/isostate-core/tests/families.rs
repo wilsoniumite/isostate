@@ -83,6 +83,9 @@ fn whole_plant_a_family_can_sell_an_unfinished_works_with_its_bill() {
     assert_eq!(st.inv, stock);
     assert!(rel(econ::money_total(st), money) < 1e-12);
     for due in [24.0, 12.0, 0.0] {
+        // (a town with 1e7 in its households' purse spends what it cannot get
+        // elsewhere on stone, before plant is served: the shelves are kept full)
+        st.inv[(t, stone)] = 1e12;
         let cash = st.f_cash[f] - 12.0 * st.price[(t, stone)];
         step_month(st, C, P);
         assert!(rel(st.f_cash[f], cash) < 1e-12);

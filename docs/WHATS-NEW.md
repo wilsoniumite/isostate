@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
+
 **Two years, one map.** Compare puts a line across the map with an older year's colours on its left. Drag it to see what changed. The Sheet lays twelve years side by side; click one to go there.
 
 **Arrows to far towns.** An arc to a town off the screen ends in an arrow with its name. Clicking a firm's mark opens its page. Nobody has to wonder where Bramheath went.
