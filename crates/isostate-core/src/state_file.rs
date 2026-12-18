@@ -46,8 +46,11 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// The layout of the file and of what is kept in it. A change to what a
 /// struct keeps changes the bytes; a file of another layout is not opened.
 /// (Layout 10 followed the save as a list of edits, whose last layout was 9;
-/// 11 keeps the debts between purses and which goods have a price.)
-pub const LAYOUT: u32 = 11;
+/// 11 keeps the debts between purses and which goods have a price; 12, on
+/// `contrib/lexperimental`, keeps what the land's living things read: the
+/// history and each cell's node of it, the planet's rock and what the waters
+/// do, docs/rules/land.md, "What the living things read".)
+pub const LAYOUT: u32 = 12;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -56,7 +59,7 @@ pub const LAYOUT: u32 = 11;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x8020_e0f0_9134_7fa7;
+pub const SHAPE: u64 = 0x1315_6283_3e82_cc05;
 
 // ---------------------------------------------------------------- writing and reading
 
