@@ -977,7 +977,9 @@ pub fn unpack_value<T: Keep>(blocks: &[Block]) -> Result<T, String> {
                 let job = jobs_rx.lock().unwrap().recv();
                 let Ok((i, back)) = job else { break };
                 let b = &blocks[i];
-                let raw = unpack(&b.packed, b.raw as usize).and_then(|raw| {
+                // (damaged either way: its packing no longer unpacks, or what it unpacks to is not
+                // what was written)
+                let raw = unpack(&b.packed, b.raw as usize).map_err(|_| format!("block {i} is damaged: it no longer unpacks")).and_then(|raw| {
                     if raw.len() != b.raw as usize || crc32fast::hash(&raw) != b.crc || fnv(&raw) != b.fnv {
                         Err(format!("block {i} is damaged: what it holds is not what was written"))
                     } else {

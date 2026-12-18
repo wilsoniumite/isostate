@@ -145,7 +145,7 @@ fn a_damaged_save_is_refused_and_says_so() {
     bytes[n - 100] ^= 0x55;
     std::fs::write(&path, &bytes).unwrap();
     let why = save::open_file(&path).err().expect("a damaged save is refused");
-    assert!(why.contains("damaged") || why.contains("unpack"), "{why}");
+    assert!(why.contains("is damaged"), "{why}");
     std::fs::write(&path, &bytes[..n / 2]).unwrap();
     assert!(save::open_file(&path).is_err());
     std::fs::write(&path, b"{\"format\": 9}").unwrap();
