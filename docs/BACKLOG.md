@@ -8,8 +8,10 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
+| One budget, cleared together | Economy | `one-budget` | being built, [design](designs/incomes.md) |
 | Map views, 7 to 9 | Window | `map-views-3` | being built, [design](designs/map-views.md) |
-| Crops from the climate; land by its rent | World | `crops-climate` | being built, [design](designs/goods.md) |
+| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
+| Who knows how | World | `who-knows-how` | being built, [design](designs/goods.md) |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
