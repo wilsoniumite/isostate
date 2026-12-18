@@ -6,27 +6,39 @@
 //! as in 2050: where its rows are made, again as the first year opens, and at
 //! every year's end, for the year to come:
 //!
-//! - **Children** under ten do not work. Of those aged ten to fourteen, those
-//!   still at school do not work, and the rest work at `child`. A child is at
-//!   school from five for the years its town gives it: what the families'
-//!   income buys (`ages::births::school_line`, the one line a cohort's schooling
-//!   is read on) or what the treasury pays for this year
-//!   (`purse`), whichever is more.
-//! - **The working ages**, fifteen to 64, work at `working`, less those still
-//!   at school past fifteen and the university's students.
-//! - **The old**, 65 and over, work at `old`. Those a pension reaches (over the
-//!   pension's age, while one is paid, as far as the programmes are paid in
-//!   full) leave work, all but `pensioned` of them. A pension's age set under
-//!   65 by hand reaches the working ages too.
+//! **A hand is a man's year of work.** Men, women and children work at
+//! history's rates by age and sex, and each counts as much of a hand as their
+//! pay is of a man's (`women_pay`, `child_pay`): a woman's year at half a man's
+//! pay is half a hand. Each group of age is half men and half women.
 //!
-//! One kind of household, and no separate rate for women.
+//! - **Children** under ten do not work. Of those aged ten to fourteen, those
+//!   still at school do not work; of the rest, `boys` of the boys and `girls`
+//!   of the girls work, at `child_pay`. A child is at school from five for the
+//!   years its town gives it: what the families' income buys
+//!   (`ages::births::school_line`, the one line a cohort's schooling is read
+//!   on) or what the treasury pays for this year (`purse`), whichever is more.
+//! - **The working ages**, fifteen to 64, less those still at school past
+//!   fifteen and the university's students: the men a full year (`men`), the
+//!   women the share of a year their stage of life gives (`women`: before
+//!   marriage, while the children are young, once they are older), at
+//!   `women_pay`.
+//! - **The old**, 65 and over: the men `old_men` of a year, the women
+//!   `old_women`. Those a pension reaches (over the pension's age, while one is
+//!   paid, as far as the programmes are paid in full) leave work, all but
+//!   `pensioned` of them. A pension's age set under 65 by hand reaches the
+//!   working ages too.
+//!
+//! The rates are those of the life cycle Horrell, Humphries and Weisdorf (2020)
+//! read for working families of 1260 to 1850, and the census of 1851 for the
+//! children; they are the same in 2050 until households choose their hours
+//! (docs/designs/hours.md, piece 2). docs/rules/hands.md has the sources.
 //!
 //! It is read in the labour supply (`econ::step_month`, [`supply`]) and in the
 //! two places that turn the works' hands into townsfolk (`towns::update_urban`
 //! and `land::update_urban`, [`hands`]). Every run keeps its people by age
 //! from its first month (`sim::init_before_firms`); only a bare state made by
 //! a test has no count, and its towns' hands are those of an old country, the
-//! stationary people at a bare living ([`old_country`], about one in two).
+//! stationary people at a bare living ([`old_country`], about 0.4 hands a head).
 
 use serde::{Deserialize, Serialize};
 
@@ -43,13 +55,23 @@ const YOUNG_ADULTS: std::ops::Range<usize> = 3..5;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WhoWorksParams {
-    /// Of those aged ten to fourteen and not at school, the share at work.
-    pub child: f64,
-    /// Of those aged fifteen to 64 and not at school or the university, the
-    /// share at work.
-    pub working: f64,
-    /// Of those 65 and over whom no pension reaches, the share at work.
-    pub old: f64,
+    /// A woman's pay over a man's, so the share of a hand a woman's year is.
+    pub women_pay: f64,
+    /// A child's pay over a man's.
+    pub child_pay: f64,
+    /// Of the boys aged ten to fourteen and not at school, the share at work.
+    pub boys: f64,
+    /// Of the girls aged ten to fourteen and not at school, the share at work.
+    pub girls: f64,
+    /// The share of a full year a man of fifteen to 64 works, when not at
+    /// school or the university.
+    pub men: f64,
+    /// The share of a full year a woman works: fifteen to 24, 25 to 44 and 45 to 64.
+    pub women: [f64; 3],
+    /// The share of a full year a man of 65 and over whom no pension reaches works.
+    pub old_men: f64,
+    /// The share of a full year a woman of 65 and over whom no pension reaches works.
+    pub old_women: f64,
     /// Of those a pension reaches, the share who work on.
     pub pensioned: f64,
 }
@@ -59,7 +81,44 @@ impl crate::params::Rule for WhoWorksParams {}
 impl Default for WhoWorksParams {
     /// The game's (docs/rules/hands.md, "Its numbers").
     fn default() -> WhoWorksParams {
-        WhoWorksParams { child: 0.25, working: 0.70, old: 0.55, pensioned: 0.08 }
+        WhoWorksParams {
+            women_pay: 0.5,
+            child_pay: 0.25,
+            boys: 0.42,
+            girls: 0.24,
+            men: 1.0,
+            women: [1.0, 1.0 / 6.0, 1.0 / 3.0],
+            old_men: 0.5,
+            old_women: 1.0 / 6.0,
+            pensioned: 0.08,
+        }
+    }
+}
+
+/// The first group of each of the women's three stages: 15, 25 and 45.
+const WOMEN_FROM: [usize; 3] = [3, 5, 9];
+
+impl WhoWorksParams {
+    /// The hands a head of a group of age `g` not at school, half of them men
+    /// and half women, each counted at their pay over a man's.
+    pub fn rate(&self, g: usize) -> f64 {
+        let (men, women, pay) = if g < CHILDREN {
+            return 0.0;
+        } else if g == CHILDREN {
+            (self.boys * self.child_pay, self.girls * self.child_pay, 1.0)
+        } else if g < OLD.start {
+            let stage = WOMEN_FROM.iter().rposition(|&from| g >= from).unwrap_or(0);
+            (self.men, self.women[stage], self.women_pay)
+        } else {
+            (self.old_men, self.old_women, self.women_pay)
+        };
+        0.5 * (men + pay * women)
+    }
+
+    /// The hands a head of those a pension reaches: `pensioned` of the men and
+    /// of the women, each at their pay.
+    pub fn pensioned_rate(&self) -> f64 {
+        0.5 * self.pensioned * (1.0 + self.women_pay)
     }
 }
 
@@ -91,7 +150,8 @@ pub struct WhoYear {
     pub at_school: f64,
     pub students: f64,
     pub pensioned: f64,
-    /// the working ages' people in work: what `working` multiplies
+    /// the working ages' people free to work: not at school, the university
+    /// or on a pension
     pub working_free: f64,
 }
 
@@ -173,17 +233,17 @@ pub fn count(wp: &WhoWorksParams, row: &[f64; GROUPS], years: f64, students: f64
         }
         // at school: each single year of age of the group, a fifth of it
         let schooled: f64 = (5 * g..5 * g + 5).map(|a| at_school(years, a)).sum::<f64>() * n / 5.0;
-        let (rate, mut free) = if g < CHILDREN {
-            (0.0, 0.0)
-        } else if g == CHILDREN {
-            c.at_school += schooled;
-            c.school += wp.child * schooled;
-            (wp.child, (n - schooled).max(0.0))
+        let rate = wp.rate(g);
+        let mut free = if g < CHILDREN {
+            0.0
         } else if g < OLD.start {
-            c.school += wp.working * schooled;
-            (wp.working, (n - schooled).max(0.0))
+            if g == CHILDREN {
+                c.at_school += schooled;
+            }
+            c.school += rate * schooled;
+            (n - schooled).max(0.0)
         } else {
-            (wp.old, n)
+            n
         };
         // the university's students, out of the youngest adults first
         if YOUNG_ADULTS.contains(&g) && students_left > 0.0 {
@@ -195,10 +255,10 @@ pub fn count(wp: &WhoWorksParams, row: &[f64; GROUPS], years: f64, students: f64
         }
         // those a pension reaches leave work, all but `pensioned` of them
         let covered = if reach > 0.0 { free * crate::purse::above(g, pension_age) * reach } else { 0.0 };
-        let work = rate * (free - covered) + wp.pensioned * covered;
+        let work = rate * (free - covered) + wp.pensioned_rate() * covered;
         if covered > 0.0 {
             c.pensioned += covered;
-            c.pension += (rate - wp.pensioned) * covered;
+            c.pension += (rate - wp.pensioned_rate()) * covered;
         }
         if WORKING.contains(&g) {
             c.working_free += free - covered;
@@ -211,7 +271,7 @@ pub fn count(wp: &WhoWorksParams, row: &[f64; GROUPS], years: f64, students: f64
 /// The hands a head of an old country: the stationary people at a bare
 /// living (`ages::bare_shape`, the shape the first people of both starts are
 /// made at), counted by [`count`] with the years of school a bare living
-/// buys, no university and no pension. About one in two, so the settlers'
+/// buys, no university and no pension. About 0.4 hands a head, so the settlers'
 /// pull reads like for like with the living abroad it was set against
 /// (`immigration::year`, docs/rules/immigration.md, "Like for like").
 pub fn old_country(P: &Params) -> f64 {
@@ -296,17 +356,17 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     set_counted(st, counted, row_y);
 }
 
-/// The rule's series, after the others: the share of the people in work, and
-/// by age; the people in work, and those at work. Nothing (nought) until the
+/// The rule's series, after the others: the hands a head (a man's year of work
+/// each), and by age; the hands, and those at work. Nothing (nought) until the
 /// count acts.
 pub fn add_series(reg: &mut Series, _P: &Params, n_months: usize) {
-    reg.add("work_share", "People in work, of all people", "people", "share", n_months);
-    reg.add("work_under15", "In work, of those under 15", "people", "share", n_months);
-    reg.add("work_15_24", "In work, of those 15 to 24", "people", "share", n_months);
-    reg.add("work_25_64", "In work, of those 25 to 64", "people", "share", n_months);
-    reg.add("work_over64", "In work, of those 65 and over", "people", "share", n_months);
-    reg.add("work_hands", "People in work", "people", "people", n_months);
-    reg.add("work_employed", "People at work", "people", "people", n_months);
+    reg.add("work_share", "Workers per person, in men's years", "people", "share", n_months);
+    reg.add("work_under15", "Workers per person, under 15", "people", "share", n_months);
+    reg.add("work_15_24", "Workers per person, 15 to 24", "people", "share", n_months);
+    reg.add("work_25_64", "Workers per person, 25 to 64", "people", "share", n_months);
+    reg.add("work_over64", "Workers per person, 65 and over", "people", "share", n_months);
+    reg.add("work_hands", "Workers, in men's years", "people", "people", n_months);
+    reg.add("work_employed", "At work, in men's years", "people", "people", n_months);
 }
 
 /// The month's figures (`observer::record_month`): nought until the rule acts,
@@ -358,11 +418,11 @@ mod tests {
         assert!((c.at_school - 100.0).abs() < 1e-12);
         // the fifteen-year-olds at school (a fifth of 15 to 19), then the students out of the rest
         let free_15_19 = 80.0 - 30.0;
-        assert!((c.at_work[3] - wp.working * free_15_19).abs() < 1e-9, "{}", c.at_work[3]);
+        assert!((c.at_work[3] - wp.rate(3) * free_15_19).abs() < 1e-9, "{}", c.at_work[3]);
         assert!((c.students - 30.0).abs() < 1e-12);
         // the old: all reached, `pensioned` of them at work
         for g in OLD {
-            assert!((c.at_work[g] - wp.pensioned * 100.0).abs() < 1e-9);
+            assert!((c.at_work[g] - wp.pensioned_rate() * 100.0).abs() < 1e-9);
         }
         // what each takes, added back, is what would work with none of them
         let none = count(&wp, &row, 0.0, 0.0, 0.0, 0.0);
@@ -375,10 +435,24 @@ mod tests {
         let wp = WhoWorksParams::game();
         let row = [100.0; GROUPS];
         let c = count(&wp, &row, 5.0, 0.0, 70.0, 1.0);
-        assert!((c.at_work[13] - wp.old * 100.0).abs() < 1e-9);
-        assert!((c.at_work[14] - wp.pensioned * 100.0).abs() < 1e-9);
+        assert!((c.at_work[13] - wp.rate(13) * 100.0).abs() < 1e-9);
+        assert!((c.at_work[14] - wp.pensioned_rate() * 100.0).abs() < 1e-9);
         let half = count(&wp, &row, 5.0, 0.0, 70.0, 0.5);
         assert!(half.at_work[14] > c.at_work[14] && half.pension < c.pension);
+    }
+
+    #[test]
+    fn a_hand_is_a_mans_year_and_each_counts_at_their_pay() {
+        let wp = WhoWorksParams::game();
+        // a man of 30 is a whole hand and his wife, one day a week at half his pay, a twelfth of one
+        assert!((wp.rate(6) - 0.5 * (1.0 + 0.5 / 6.0)).abs() < 1e-12);
+        // before marriage she works the year through; once the children are older, two days
+        assert!((wp.rate(3) - 0.75).abs() < 1e-12 && (wp.rate(10) - 0.5 * (1.0 + 0.5 / 3.0)).abs() < 1e-12);
+        // the children of ten to fourteen at a quarter of a man's pay, more boys than girls
+        assert!((wp.rate(2) - 0.5 * 0.25 * (0.42 + 0.24)).abs() < 1e-12);
+        // nobody under ten, and the old men half a year
+        assert_eq!(wp.rate(0) + wp.rate(1), 0.0);
+        assert!((wp.rate(16) - 0.5 * (0.5 + 0.5 / 6.0)).abs() < 1e-12);
     }
 
 }

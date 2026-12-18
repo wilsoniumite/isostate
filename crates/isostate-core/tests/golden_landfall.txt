@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the reckoning: the gauges read it (books) and the record keeps it
-# (run.bin); the economy and the news did not move
-1750-1775 economy  0xf7b8fe4c62a28107
-1750-1775 books    0x362d70ba28258b07
-1750-1775 news     0x40b7e1e7201a5470
-1750-1775 run.bin  0x37f5b6284e7921f4
+# Taken: who earns merged with the reckoning: the books and run.bin as the
+# reckoning reads and keeps them
+1750-1775 economy  0x69f9f1b58c671631
+1750-1775 books    0x62133aa8b203eeb7
+1750-1775 news     0x3ca7ed5c2dfb5b86
+1750-1775 run.bin  0xd151964d327a88e8

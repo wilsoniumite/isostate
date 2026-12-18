@@ -1,6 +1,6 @@
 # Money: new money issued on the true total
 
-Each month the island's money grows by a fixed share, paid to the households by head; it stands for coin and credit that grow with trade.
+Each month the island's money grows by a fixed share, paid to the hands and the owners as far as each holds money; it stands for coin and credit that grow with trade.
 
 ## How it works
 
@@ -8,7 +8,11 @@ Code: `crates/isostate-core/src/money.rs`, used in `econ::step_month` (econ.rs).
 
 1. At the top of `econ::step_month`, before anything moves, `money::month_base` counts the money as it stands (`econ::money_total`). Money only moves between purses within a month, so this is all of it.
 2. Under "dividends, common fund, issuance", after the works', the merchants' and the common fund's dividends have left their purses, the month's issue is `money::rate(P) / 12` times that count.
-3. The issue and the fund's dividend are added to each town's household income by its share of the island's people, and reach the households' cash with the month's pay.
+3. The issue goes to each town's hands and owners as far as each holds money (`money::shares`): a purse's part is what it holds above nothing over what all the hands' and owners' purses of the island hold. The hands' part reaches their cash with the month's pay, the owners' with their rents. Where nobody holds any, the hands have it by head. The common fund's dividend goes to each town's hands by its share of the island's people.
+
+### Who the new money reaches
+
+Until 18 December 2026 the new money was the hands' by head: about a twentieth of their pay, which a labourer of 1750 never had. The rule now is the one that moves nothing: every holder's money grows at the one rate, so the issue changes no group's share of the money and nobody's living but through prices. Claude's reasoning, not a source: with no bank and no rate there is nobody the money is lent to. In history new money came as notes and deposits lent to merchants and makers by the country banks and the Bank of England, and as coin minted from the trade's bullion (remembered, not opened); that is the rule to come with the rate ([designs/rate.md](../designs/rate.md)), when a bank lends it and its interest is paid.
 4. `st.issued` keeps the sum. Each recorded month `sim::check_money` holds the money to what the island began with (`st.money_start`, counted as the warm-up ends), plus what was issued, plus what the player's edits made or unmade (`st.by_hand.money`), within a millionth.
 
 The issue runs in the warm-up too, so the money of January 1750 is the purses the island starts with, grown at the rate.
@@ -56,7 +60,7 @@ Code: `money::pay`, `settle`, `write_off`, and `State::debts`.
 
 ## What is wrong with it
 
-New money appears from nowhere at a rate picked by hand, and is handed out by head. Nothing issues it, and no rate of interest prices what is lent.
+New money appears from nowhere at a rate picked by hand, and is handed to whoever holds money. Nothing issues it, and no rate of interest prices what is lent.
 
 Purses still go below nothing, but by little (`examples/purses.rs`, planets 3, 7 and 11 on both starts to 1900, 18 December 2026): the landlords in no month; the merchants in 10 to 104 months of 1812, at worst 1.5 per cent of the island's money (planet 11's landing, 1755); the works in nearly every month, at worst 1.6 per cent. Main had the merchants at 4 to 69 per cent and the works at 1.4 to 12. A works pays its hands and inputs before it is paid, and a works with next to no plant may borrow next to nothing, so a month's loss leaves it below nothing until the review closes it. Where the merchants' few months come from is not traced. Each wants the payer refused at the moment it pays, and a price that says what a glut is worth: the rationing price of [designs/market.md](../designs/market.md). Hands paid short are paid less than the wage they were hired at, which the labour market does not yet know.
 

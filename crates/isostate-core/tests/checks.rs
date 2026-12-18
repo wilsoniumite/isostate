@@ -121,7 +121,7 @@ fn the_books_do_not_read_a_value_that_is_not_a_number_as_balanced() {
     let mut hh_inc = vec![0.0; T];
     hh_inc[a_town(&s)] = f64::NAN;
     let zero = vec![0.0; T];
-    accounts::close_month(&mut s.st, &[], &[], &[], &zero, &hh_inc, &zero, &zero, &[], 0.0, 0.0, 1.0);
+    accounts::close_month(&mut s.st, &[], &[], &[], &zero, &hh_inc, &zero, &zero, &[], 0.0, &zero, &zero, 1.0);
     let (C, P) = (s.content.clone(), s.params.clone());
     accounts::close_year(&mut s.st, &C, &P, s.year);
     let y = s.st.acct.years.last().expect("the year's books");

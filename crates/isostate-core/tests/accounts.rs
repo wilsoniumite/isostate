@@ -163,7 +163,8 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         // the towns' tables add up to the island's account
         let near = |a: f64, b: f64| (a - b).abs() <= 1e-5 * b.abs() + 1e-3;
         let town = |name: &str| (0..T).map(|t| rec.towns[t * KT + tcol(name)] as f64).sum::<f64>();
-        let kinds = ["pay_works", "pay_land", "pay_projects", "cart_works", "cart_land", "cart_trade", "managers", "div_works", "div_merchants", "fund", "issue"];
+        // (the merchants' dividend is the owners', not the households': wants.md, "The groups")
+        let kinds = ["pay_works", "pay_land", "pay_projects", "cart_works", "cart_land", "cart_trade", "managers", "div_works", "fund", "issue"];
         let received: f64 = kinds.iter().map(|n| town(n)).sum();
         assert!(near(received, y.to_households), "{}: the towns' households received {received}, the island's {}", y.year, y.to_households);
         assert!(near(town("rent_land"), y.rent_farm + y.rent_pits) && near(town("rent_sites"), y.rent_sites) && near(town("rent_town"), y.rent_town));

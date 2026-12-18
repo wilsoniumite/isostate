@@ -2,11 +2,13 @@
 //! (`docs/rules/owners.md`).
 //!
 //! A works no family owns is paid for out of its town's pool, which is the
-//! households' and the landlords' money in proportion to what each offers
-//! (`firms::draw_pool_parts`), and each such works keeps its shares, `stake[f]`: the
-//! parts of it held by its town's households, its landlords, the savers' fund
-//! and the public, in that order. The last two stay at nothing in this step,
-//! and are kept so that nothing need be laid out again when their money comes.
+//! owners' money, what the landlords offer (`firms::draw_pool_parts`): the
+//! hands live on their wages and put nothing in, since 18 December 2026
+//! (docs/rules/wants.md, "The groups"). Each such works keeps its shares,
+//! `stake[f]`: the parts of it held by its town's households, its landlords,
+//! the savers' fund and the public, in that order. The households' part and
+//! the last two stay at nothing, and are kept so that nothing need be laid out
+//! again when saving comes with the rate (docs/designs/incomes.md, piece 4).
 //!
 //! - **Paying in.** Where money is drawn for a works (a new works in
 //!   `firms::entry`; `firms::back_firm` when no family owns it; a sister works,
@@ -23,8 +25,8 @@
 //!   households, the landlords' to the landlords, of the town it stands in.
 //! - **Shares never set.** A works whose shares are all nothing (the works of
 //!   the warm-up, and any that came by a path that pays through no pool)
-//!   takes its town's pool ratio, `invest_frac_hh * hh_cash :
-//!   invest_frac_lord * lord_cash`, the first time they are read.
+//!   takes its town's pool ratio, all the landlords', the first time they
+//!   are read.
 //! - **Families.** A family's works pay the family, and their shares are not
 //!   read. A works a family winds down to the town's savers
 //!   (`families::wind_down`) is then held as households and landlords paid
@@ -75,11 +77,10 @@ pub struct OwnersState {
     acc: [f64; 4],
 }
 
-/// A town's pool ratio: what its households and its landlords offer to new works.
-pub fn pool_ratio(st: &State, P: &Params, t: usize) -> [f64; 4] {
-    let hh = P.invest_frac_hh * st.hh_cash[t].max(0.0);
-    let lo = P.invest_frac_lord * st.lord_cash[t].max(0.0);
-    if hh + lo > 0.0 { [hh / (hh + lo), lo / (hh + lo), 0.0, 0.0] } else { [1.0, 0.0, 0.0, 0.0] }
+/// A town's pool ratio: who offers to new works. The owners alone
+/// (`firms::town_pool`), whatever they hold: the hands put nothing in.
+pub fn pool_ratio(_st: &State, _P: &Params, _t: usize) -> [f64; 4] {
+    [0.0, 1.0, 0.0, 0.0]
 }
 
 fn slot(st: &mut State, f: usize) -> &mut [f64; 4] {
