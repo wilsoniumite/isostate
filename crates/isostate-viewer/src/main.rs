@@ -3271,6 +3271,8 @@ fn toasts(
     font: Res<UiFont>,
     ui: Res<UiState>,
     sheet: Option<Res<shots::Sheet>>,
+    layout: Res<layout::Layout>,
+    mut over_wide: Local<bool>,
     mut boxq: Query<(Entity, Option<&Children>, &mut Visibility, &mut Node), With<ToastBox>>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
@@ -3307,6 +3309,10 @@ fn toasts(
     let before = st.shown.len();
     st.shown.retain(|t| now - t.since < toast_secs(&t.kind));
     changed |= st.shown.len() != before;
+    // over a wide card (a town's making, the ideas) only the answers to the hand stand, which may
+    // come of an edit made on it; the island's news waits in the News list
+    changed |= layout.wide_open != *over_wide;
+    *over_wide = layout.wide_open;
     if !changed {
         return;
     }
@@ -3318,8 +3324,9 @@ fn toasts(
     }
     let f = &font.0;
     let shown = st.shown.clone();
+    let only_hand = *over_wide;
     commands.entity(boxe).with_children(|p| {
-        for e in shown.iter().rev() {
+        for e in shown.iter().rev().filter(|e| !only_hand || matches!(e.kind.as_str(), "hand" | "orders_refused")) {
             let mut toast = p.spawn((
                 Node {
                     flex_direction: FlexDirection::Column,

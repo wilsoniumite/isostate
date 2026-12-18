@@ -201,6 +201,8 @@ pub const TOAST_Z: i32 = 15;
 #[derive(Resource, Default, Clone, Copy, Debug)]
 pub struct Layout {
     pub rects: Rects,
+    /// a wide card is open (the news over it is only the answers to the hand: main.rs's `toasts`)
+    pub wide_open: bool,
 }
 
 /// The panel's width, as the side panel asks for it (ui.rs): none while it is shut.
@@ -238,12 +240,13 @@ fn place(
     // the clock's card is as tall as what it holds (a sandbox's has Run on)
     let clock_h = clocks.iter().find(|(p, _)| p.slot == Slot::Clock).map_or(0.0, |(_, c)| c.size().y * c.inverse_scale_factor);
     let mut rects = Rects::of(size.x, size.y, top, clock_h, panel.0);
-    if wides.iter().any(|(p, v)| p.slot == Slot::Wide && *v != Visibility::Hidden) {
+    let wide_open = wides.iter().any(|(p, v)| p.slot == Slot::Wide && *v != Visibility::Hidden);
+    if wide_open {
         rects = rects.with_wide_open();
     }
     let moved = rects != layout.rects;
-    if moved {
-        *layout = Layout { rects };
+    if moved || wide_open != layout.wide_open {
+        *layout = Layout { rects, wide_open };
     }
     for (p, mut n) in &mut cards {
         if !moved && !p.is_added() && !p.is_changed() {
