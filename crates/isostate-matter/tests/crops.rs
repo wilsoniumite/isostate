@@ -61,6 +61,8 @@ fn a_hectare_keeps_seed_and_has_one_source_of_draught_or_engine_work() {
         let r = at(key);
         close(r.seed_kg_ha, 120.0);
         close(r.net_kg_ha, 1380.0);
+        // the field's work and the year's, which follows the crop (living::WHEAT_YEAR_H_T)
+        let hours = hours + isostate_matter::living::WHEAT_YEAR_H_T * 1.5;
         close(r.labour_h_ha, hours);
         close(r.plant_h_ha, hours * 0.2);
         close(r.draught_mj_ha, pulled);
@@ -251,7 +253,9 @@ fn one_field_and_one_order_with_the_extra_pasture_counted() {
     close(new.buys["machinery"], bill.units_ha() * b.wheat_ha);
     let hands_only = (a.labour_h / b.labour_h).powf(1.0 - 0.4032);
     assert!(1.0 + new.lift["farm"] < hands_only);
-    close(new.lift["farm"], 0.0419198648230832);
+    // 0.0419 before the year's work beyond the field joined the wheat rows (living::WHEAT_YEAR_H_T): the
+    // reaper saves the same hours of the field out of more hours in all
+    close(new.lift["farm"], 0.026415292195154816);
 }
 
 #[test]

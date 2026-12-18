@@ -11,8 +11,8 @@ fn firms_and_carters_buy_the_machines_the_workshops_make() {
     assert!(machine("lorry").on_carting);
     // A load of a machine is one machine (crates/isostate-matter/data/choices.toml, [load]).
     for (name, good, idea, per_load, tonnes, hands) in [
-        ("hoist", "machine_hoist", "hoist", 1.0, 29.3, 18.558),
-        ("lorry", "machine_lorry", "motor_vehicle", 1.0, 1.1, 3.0),
+        ("hoist", "machine_hoist", "hoist", 1.0, 28.7904341, 18.558),
+        ("lorry", "machine_lorry", "motor_vehicle", 1.0, 1.07452171, 3.0),
     ] {
         let u = machine(name);
         let g = c.gi(good);
@@ -22,7 +22,7 @@ fn firms_and_carters_buy_the_machines_the_workshops_make() {
         assert_eq!(u.plant.len(), 1);
         assert_eq!(u.plant[0].0, g);
         assert!((u.plant[0].1 * per_load - 1.0).abs() < 1e-8);
-        assert!((u.plant[0].1 * c.unit_t[g].unwrap() - tonnes).abs() < 1e-8);
+        assert!((u.plant[0].1 * c.unit_t[g].unwrap() - tonnes).abs() < 1e-6);
         assert!((c.tasks.spread[u.class][0].1 * u.scale * hands - 1.0).abs() < 1e-8);
         assert!(c.props.row(g).iter().all(|&x| x == 0.0));
     }

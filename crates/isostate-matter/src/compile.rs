@@ -1741,7 +1741,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             let units = if c.build_h > 0.0 { c.build_h / hours_a_unit } else { -c.build_h / kg_a_unit };
             if let Some(k) = c.capital.as_mut().filter(|_| units > 0.0 && units.is_finite()) {
                 *k.entry("building".into()).or_insert(0.0) += units;
-                c.bill_left.retain(|l| !l.contains("erection"));
+                for l in c.bill_left.iter_mut().filter(|l| l.contains("erection")) {
+                    l.push_str(" (its erection now counted as building work)");
+                }
                 c.bill.push_str(&format!(", erected as {} of building work", fmt(units)));
             }
         }

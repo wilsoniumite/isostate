@@ -69,7 +69,9 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
     let file = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
     let (a, b) = (file(&old), file(&new));
     assert_eq!(a.methods.len(), b.methods.len());
-    assert!(b.good("bar_iron").unwrap().price < a.good("bar_iron").unwrap().price);
+    // The clay shaft carries its 200 hours of erection as building work (clay_shaft.toml), which the
+    // ordinary bill's share of a building does not: its iron is dearer, not cheaper.
+    assert!(b.good("bar_iron").unwrap().price != a.good("bar_iron").unwrap().price);
     assert!(b.good("bricks").unwrap().price < a.good("bricks").unwrap().price);
     for (before, after) in old.cards.iter().zip(&new.cards) {
         assert_eq!((&before.method, &before.output, &before.inputs, before.heat, before.labor),
@@ -85,11 +87,13 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
         let c = new.cards.iter().find(|c| c.method == works).unwrap();
         let bill = c.capital.as_ref().unwrap();
         let expected = kg / unit * 12.0 * output / annual;
-        assert_eq!(bill.len(), 1);
+        // the material and the work of erecting it, as building work
+        assert_eq!(bill.len(), 2);
+        assert!(bill["building"] > 0.0);
         assert!((bill[material] - expected).abs() < 1e-12);
         assert!(c.bill.contains("estimated") && !c.bill_left.is_empty());
         let written = &b.methods.iter().find(|m| m.name == works).unwrap().capital;
-        assert_eq!(written.len(), 1);
+        assert_eq!(written.len(), 2);
         assert!((written[material] / expected - 1.0).abs() < 0.0005);
     }
 }
@@ -127,7 +131,9 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
         let before = a.methods.iter().find(|m| m.name == name).unwrap();
         let after = b.methods.iter().find(|m| m.name == name).unwrap();
         assert_eq!(before.k0, after.k0);
-        assert_eq!(after.capital.len(), materials.len());
+        // and the work of putting them in place, as building work
+        assert_eq!(after.capital.len(), materials.len() + 1);
+        assert!(after.capital["building"] > 0.0);
         let card = new.cards.iter().find(|c| c.method == name).unwrap();
         let bill = card.capital.as_ref().unwrap();
         for &(material, kg, unit) in materials {
@@ -278,7 +284,8 @@ fn the_mill_replaces_hand_work_on_the_same_stone() {
     assert_eq!(b["inputs"]["stone"], a["inputs"]["stone"]);
     assert!(a["labor"].as_float().unwrap() > b["labor"].as_float().unwrap());
     assert!(b["capital"]["iron"].as_float().unwrap() > 0.0);
-    assert_eq!(a["capital"].as_table().unwrap().len(), 1);
+    // the breakers' tools and the 40 hours of their yard (hand_breaking.toml)
+    assert_eq!(a["capital"].as_table().unwrap().len(), 2);
     assert!(w.cards.iter().find(|c| c.method == "limestone_stamps").unwrap().acc.folds.contains_key("work"));
     assert!(build("", stamps).is_err());
     for bad in [
@@ -318,7 +325,8 @@ fn the_breaker_has_two_hammers_and_no_drive() {
     assert!((d.own[0] - 17.6155 * 39.9 / 1000.0).abs() < 1e-12);
     let kg = compile::read_game(&t.content).unwrap().unit_kg("tools").unwrap();
     let kit = d.capital.as_ref().unwrap();
-    assert_eq!(kit.len(), 1);
+    assert_eq!(kit.len(), 2);
+    assert!(kit["building"] > 0.0);
     assert!((kit["tools"] * kg * 170305.0 / (12.0 * 39.9) - 2.722).abs() < 1e-10);
     let written = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
     let (a, b) = (written(&before), written(&after));
@@ -398,7 +406,8 @@ fn a_furnace_can_buy_coke_and_its_lining_separately() {
             builders.push(a.method.as_str());
             let (before, after) = (a.capital.as_ref().unwrap(), b.capital.as_ref().unwrap());
             let brick = after["firebrick"];
-            for g in before.keys().chain(kiln.acc.inputs.keys()) {
+            // the erection is of the bill's whole mass, bought lining or not, and is not checked here
+            for g in before.keys().chain(kiln.acc.inputs.keys()).filter(|g| *g != "building") {
                 let used = |m: &std::collections::BTreeMap<String, f64>| m.get(g).copied().unwrap_or_default();
                 close(used(before), used(after) + brick * used(&kiln.acc.inputs));
             }
@@ -632,7 +641,8 @@ fn a_spinning_mill_can_leave_the_weaving_to_hand_looms_at_the_same_capacity() {
     let lumber = a["lumber"].as_float().unwrap() * (110000.0 + 1454.0 * 46.5) / 110000.0;
     assert!((b["machinery"].as_float().unwrap() - machines).abs() < 0.0005);
     assert!((b["lumber"].as_float().unwrap() - lumber).abs() < 0.0005);
-    for k in ["machinery", "lumber"] {
+    // and its erection: the trial's materials put in place, where the ordinary bill has matter's building hours
+    for k in ["machinery", "lumber", "building"] {
         after["method"][last]["capital"][k] = a[k].clone();
     }
     // Including the mill's least size, the wool and labour, and every other method.

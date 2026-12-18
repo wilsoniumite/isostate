@@ -707,9 +707,8 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, b
     }
     // the row's other outputs: split off by value at the first decade's prices
     let pr = mx.prices_at(cache, year);
-    // a thing (a good with no atoms of its own) weighs what goes into it: its load's mass is its inputs', and
-    // what the fold dropped is refused below
-    let kg = if mx.kg(g) > 0.0 { kg } else { kg.map(|_| kg_in + kg_ground.min(1e300)) };
+    // a thing (a good with no atoms of its own) weighs what matter's row for it takes in materials (`row_mass`),
+    // by definition, so its mass is not checked against its fold; what the fold dropped is refused below
     let mut kg_out = kg.unwrap_or(0.0);
     let (mut v_other, mut others) = (0.0, Vec::new());
     for &(c, a) in &row.outs {
@@ -889,8 +888,11 @@ fn refuse(mx: &Matter, ch: &Choices, world: &Game, cards: &BTreeMap<usize, Good>
             }
         }
         // mass: what comes out weighs no more than what went in, with the air, the water and the ground
-        if c.kg.is_some() && c.kg_out > (c.kg_in + c.kg_ground) * (1.0 + ch.refuse.mass_slack) && c.land.is_none() {
+        if c.kg.is_some() && mx.kg(c.g) > 0.0 && c.kg_out > (c.kg_in + c.kg_ground) * (1.0 + ch.refuse.mass_slack) && c.land.is_none() {
             out.push(format!("{who}: makes mass: {:.2} kg out of {:.2} kg in and {:.2} kg dug", c.kg_out, c.kg_in, c.kg_ground));
+        }
+        if c.kg.is_some_and(|kg| !(kg.is_finite() && kg > 0.0 && kg < 1e7)) {
+            out.push(format!("{who}: weighs {:?} kg a load", c.kg));
         }
         // nothing of its recipe lost on the way
         let lost: Vec<&String> = c.acc.dropped.keys().filter(|k| !k.contains("a loop")).collect();
@@ -1064,6 +1066,8 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
         }
     }
     let content = ct;
+    // what the core will read must read
+    toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
 
     // ---- tasks.toml: the compile's, the meadow beside the pasture, the machines the export's works make
     let mut tasks = base.tasks.replace("names = [\"pasture\"]", "names = [\"pasture\", \"meadow\"]").replace("\"pasture\", \"forestry\"", "\"pasture\", \"meadow\", \"forestry\"")

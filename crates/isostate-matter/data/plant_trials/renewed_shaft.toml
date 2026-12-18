@@ -16,4 +16,6 @@ annual_kg = 260.0
 materials_kg = { clay = 70.0 }
 renewal_kg_per_kg = { clay = 14.0 }
 estimate = "Elba shaft, renewing the full clay mass per firing at 5 kg rough bloom counted as bar"
-left_out = "plinth, former, air supply, tools, erection and labour for repairs"
+# The same shaft's erection as clay_shaft.toml's (mended 18 December 2026, honest-goods).
+build_hours = 200.0
+left_out = "labour for repairs (the plinth, former, air supply, tools and erection are in build_hours, as clay_shaft.toml's)"
