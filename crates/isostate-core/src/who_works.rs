@@ -356,17 +356,17 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     set_counted(st, counted, row_y);
 }
 
-/// The rule's series, after the others: the share of the people in work, and
-/// by age; the people in work, and those at work. Nothing (nought) until the
+/// The rule's series, after the others: the hands a head (a man's year of work
+/// each), and by age; the hands, and those at work. Nothing (nought) until the
 /// count acts.
 pub fn add_series(reg: &mut Series, _P: &Params, n_months: usize) {
-    reg.add("work_share", "People in work, of all people", "people", "share", n_months);
-    reg.add("work_under15", "In work, of those under 15", "people", "share", n_months);
-    reg.add("work_15_24", "In work, of those 15 to 24", "people", "share", n_months);
-    reg.add("work_25_64", "In work, of those 25 to 64", "people", "share", n_months);
-    reg.add("work_over64", "In work, of those 65 and over", "people", "share", n_months);
-    reg.add("work_hands", "People in work", "people", "people", n_months);
-    reg.add("work_employed", "People at work", "people", "people", n_months);
+    reg.add("work_share", "Workers per person, in men's years", "people", "share", n_months);
+    reg.add("work_under15", "Workers per person, under 15", "people", "share", n_months);
+    reg.add("work_15_24", "Workers per person, 15 to 24", "people", "share", n_months);
+    reg.add("work_25_64", "Workers per person, 25 to 64", "people", "share", n_months);
+    reg.add("work_over64", "Workers per person, 65 and over", "people", "share", n_months);
+    reg.add("work_hands", "Workers, in men's years", "people", "people", n_months);
+    reg.add("work_employed", "At work, in men's years", "people", "people", n_months);
 }
 
 /// The month's figures (`observer::record_month`): nought until the rule acts,

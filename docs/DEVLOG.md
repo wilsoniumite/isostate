@@ -4,7 +4,35 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-18: honest goods, first money, saves, the layout, counted shops, ores from the planet, map views
+## 2026-12-18: honest goods, first money, saves, the layout, counted shops, ores from the planet, map views, who earns
+
+**Who earns.** A hand is a man's year of work now. Men, women and children work at history's rates by age and sex, each counted at their pay over a man's: men the year through to 65 and half of it after; women the year through until 25, then one day a week while the children are young and two once they are older (Horrell, Humphries and Weisdorf 2020, read), at half a man's pay (Humphries and Weisdorf 2016, Figure 7, read); boys of ten to fourteen at 42% and girls at 24% (the census of 1851, Kirby 2003, Table 1, read), at a quarter of a man's pay (Claude's reading of Horrell and Humphries 2018 beside Humphries and Weisdorf's Table A1). The fixed 0.70 of everyone aged 15 to 64 at a full wage is gone ([hands.md](rules/hands.md)). And each purse is paid what its group earned or owns ([wants.md](rules/wants.md), "The groups"): the works' pool is the owners' alone, so the hands hold no shares and have no dividends; the merchants' dividends are the owners', who keep the shops; the new money goes to the hands and the owners as far as each holds money, where it went to the hands by head ([money.md](rules/money.md)). Played on planets 1 to 3, settled, to 1900, at today's 135,000 people and at England's density, 915,000 (`examples/living.rs`); each figure the mean of the three; history beside it marked:
+
+| Ruler | Today's start, before | after | England's density, before | after | History |
+|---|---|---|---|---|---|
+| Living (the hands' budget a head over the bare floors), 1750 | 6.4 | 5.3 | 4.1 | 3.1 | about 1 to 2.5 (Humphries and Weisdorf 2016, Table A1; read) |
+| The same, 1800 | 9.1 | 6.7 | 4.7 | 4.1 | |
+| The same, 1850 | 13.1 | 8.7 | 7.6 | 5.7 | |
+| Hands a head, 1750 (men's years) | 0.49 | 0.40 | 0.49 | 0.40 | |
+| The hands' income over their pay, 1750 | 1.17 | 1.04 | 1.18 | 1.03 | 1: a labourer had no dividends |
+| The same, 1850 | 1.25 | 1.03 | 1.29 | 1.03 | |
+| A month's wage in grain, 1750 | 11.6 | 12.3 | 6.2 | 6.9 | 8 to 10 (remembered) |
+| Food's share of the hands' budget, 1790 | 10.0% | 15.0% | 21.5% | 29.3% | a half to seven tenths (remembered) |
+| The same, 1900 | 3.0% | 4.0% | 3.7% | 9.3% | a third to three fifths (remembered) |
+| Hands on the farms, 1750 | 13.2% | 14.8% | 22.4% | 25.0% | |
+| Hands on the land (farm, pasture, woods), 1750 | 27.5% | 28.7% | 41.0% | 42.0% | 43% of men in 1761 (Cambridge Group; read) |
+| The farms, 1850 | 5.5% | 6.2% | 12.7% | 14.0% | |
+| Deaths a thousand, 1750 | 19.3 | 21.0 | 24.8 | 28.9 | |
+| Life at birth, 1750 | 45 | 43 | 38 | 34 | |
+| Children a woman, 1900 | 2.55 | 2.97 | 3.65 | 4.11 | 3.3 to 3.7 (remembered) |
+| Years at school, 1900 | 7.6 | 6.5 | 5.4 | 4.3 | |
+| People, 1900 | 356,000 | 455,000 | 3.64 million | 2.67 million | a little over five times 1750's (remembered) |
+| Real wage, 1900 (1750 = 1) | 3.4 | 3.1 | 1.1 | 1.4 | 2.3 to 2.6 (remembered) |
+| Hungry months, three histories to 1900 | 133 | 66 | 284 | 272 | |
+| Goods made, 1900 | 104 | 107 | 108 | 109 | |
+| Slowest year, six played at once | 1.8 to 2.2 s | 2.4 to 2.9 s | 2.5 to 3.2 s | 3.1 to 5.3 s | aim under 3 |
+
+The living of 1750 at England's density falls from 4.1 to 3.1, by the two causes, and stays above history's 2.5. What is left is the wage itself: a man's month buys 6.9 rations of grain, about 7.4 bare floors, where Humphries and Weisdorf's man of 1750 bought 2.3 respectable baskets a year, and their basket's 234 kg of bread is about a ration a month before its meat, beer and the rest, so about 5 to 6 bare floors a month (Claude's reading). That is the farm's two faults, which do not quite cancel (the opening's "Piece 1, measured"). And the ruler is a family's, where the game's is a people's: a family of five with three children has about 1.25 men's years of work, a quarter of a hand a head, where a whole people, its unmarried young at work, has 0.4. With the wage of the sources the game's people would read about 2.3. Nothing was tuned to come nearer. People grow slower at England's density, 2.9 times by 1900 against 4.0 times, because the lower living raises the deaths (life at birth 34 against 38); on today's start the hungry months halve. The colony is no worse (the report, planets 1 to 3 to 1900): 299 hungry months against 318, 1.10 million people a planet in 1900 against 0.95, the same goods made; its real wage of 1900 is 0.6 of 1750's where it was 0.9. The slowest year rose at England's density on planet 3, one year of 1877 at 5.3 s where its neighbours take 2 to 3 s, untraced; played year by year beside the old rules, the old had such years too (4.7 s in 1881). On the tests' land, which starts below a bare living, the people of island 2 now fall from 130,000 to 53,000 by 1860 where they fell to 80,000 and grew back to 104,000, and none of its islands digs a canal, so the canals' tests play planet 7's settled start with the game's goods to 1800 (174 links). The works' squares test counts 175 works by 1800 where it held over 200, and the hand's test of a method turned off picks one the town already knows. The lorries' till is still the hands' as owner-drivers. In the game: Markets, Region, Who works, now in workers per person.
 
 **One budget.** A town's people are two groups by what they live on: the hands, on wages, and the owners, on rent, royalties and their dividends; the owners are now among the people and not 1% on top of them. Both spend by one rule for every need (docs/rules/wants.md): the floors first, the cheapest way, then each shilling where it does most good, food ending at 1.7 rations and drink at one load. Above its floor a need is bought in a mix whose width is its number for variety; food's, 2.0, is fitted to Allen and others' respectable basket of 1750 (2009). The five fifths, the meat and milk named in the kitchens, the drink limit, the landlords' diet and the lean of 1900 are gone, with the whole `engel` table. Each month a town's groups choose at the month's prices and the stock is shared; what a short good leaves stays in the purse. Two ways of spending it again were tried and dropped. Later rounds that spent it on what was still there doubled the colony's spending and its money wage, and no ore was dug. Leaving goods no town has off the households' lists took away the only call for a maker, and the settled start made 31 goods of 89 by 1775. The later rounds wait for the rate. On the bench a dear harvest cuts meat before bread. The rulers, the mean of planets 1 to 3 from both starts to 1900 unless named; every game figure was read off a run on 18 December, and the history beside it is marked:
 
