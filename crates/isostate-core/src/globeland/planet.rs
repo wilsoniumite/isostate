@@ -572,6 +572,18 @@ fn lay_flat(seed: u64, p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f6
     Ok(Area::from_flat(p, w, &f))
 }
 
+/// The grounds the region `a` of a worn planet holds and the key ones it lacks
+/// (`globeland::grounds_held`, `key_grounds_lacking`), as a game begun there
+/// under the game's rules would find them: the region laid flat and its land
+/// built, a second or two, for the planet's own view to say at the pick.
+pub fn grounds_of_region(seed: u64, p: &isostate_globe::Planet, w: &Worn, a: &isostate_globe::area::Area) -> (Vec<String>, Vec<&'static str>) {
+    let f = flat::hand_over(p, w, a, &Frame::CORE_GLOBE);
+    let area = Area::from_flat(p, w, &f);
+    let P = crate::params::default_params();
+    let world = super::build(&area, seed, P.W, P.H, P.n_towns, &P.land);
+    (super::grounds_held(&world), super::key_grounds_lacking(&world))
+}
+
 /// Lay the region `g` asks for (`GlobeParams::at`) flat on a planet already
 /// made and worn, and keep it, with the whole planet's views beside it, as
 /// `area` would have made and kept them: the planet's own view does this for

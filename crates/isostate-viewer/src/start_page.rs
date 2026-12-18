@@ -1185,6 +1185,9 @@ struct SaidText;
 /// planet, or how far the planet being made has gone.
 #[derive(Component)]
 struct PlanetLine;
+/// The region's key grounds under the map: those it lacks, or that it holds all six.
+#[derive(Component)]
+struct GroundsLine;
 /// A chip of the planet's views under the map, by its place in `island_map::PLANET_VIEWS`.
 #[derive(Component)]
 struct ViewChip(usize);
@@ -1307,7 +1310,7 @@ pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake).run_if(in_state(Program::Menu)))
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, map_click, draw, relist_saves).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, map_click, draw, relist_saves).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, grounds_take, planet_buttons, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
     globe::plugin(app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -1618,6 +1621,7 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
 /// What the tooltips of Reset, Area and Density say.
 pub const RESET_SAYS: &str = "Reset restores the default planet settings and clears the selected region. The planet number stays the same.";
 pub const AREA_SAYS: &str = "The area of dry land in the region. This excludes lakes and sea.";
+pub const GROUNDS_SAYS: &str = "The six grounds a start leans on: iron, coal, copper, salt, clay and limestone. Nothing comes from beyond the region. A good that needs a ground it lacks is never made here.";
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
 /// What the tooltips of the planet's views and of Make planet say.
 pub const PLANET_SAYS: &str = "The map shows height, climate or coal across the planet. Click or drag to choose a region. A selection over water moves to the nearest coast.";
@@ -1699,6 +1703,11 @@ fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Ima
                             p.spawn((ui::text(f, "\u{2026}", 16.0, INK), which));
                         });
                     }
+                });
+                // the key grounds the region lacks, a warning: the planet is as it was made (globeland::KEY_GROUNDS)
+                m.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Baseline, max_width: Val::Px(island_map::MAP_W as f32), ..default() }).with_children(|p| {
+                    p.spawn((ui::text(f, "Grounds", 13.5, MUTED), tip("Grounds", GROUNDS_SAYS)));
+                    p.spawn((ui::text(f, "\u{2026}", 14.0, INK), grounds_tip(&[], &[]), GroundsLine));
                 });
                 m.spawn((ui::text(f, "", 13.0, MUTED), Node { display: Display::None, max_width: Val::Px(island_map::MAP_W as f32), ..default() }, PlanetLine));
             });
@@ -2361,6 +2370,9 @@ struct MapState {
     place: Option<String>,
     /// whether the map on show is of a region made, not of its planet waiting for Make planet
     made: bool,
+    /// the grounds the region on show holds, and the key ones it lacks (`MapPicture::held`, `lacks`)
+    held: Vec<String>,
+    lacks: Vec<&'static str>,
 }
 
 /// Ask for the map of `ask` unless it is the one asked for last.
@@ -2470,6 +2482,8 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
         map.shown = Some((pic.turn, pic.whole));
         map.place = pic.place.clone();
         map.made = pic.made;
+        map.held = pic.held.clone();
+        map.lacks = pic.lacks.clone();
         for (mut t, which) in &mut numbers {
             let v = match which {
                 // (a region not made yet has no land to count)
@@ -2509,6 +2523,53 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
     for mut n in &mut node {
         if n.color.alpha() != alpha {
             n.color = Color::WHITE.with_alpha(alpha);
+        }
+    }
+}
+
+/// The colour of a key ground the region lacks: a warning, not a fault.
+const LACKING: Color = Color::srgb(0.70, 0.28, 0.10);
+
+/// The words of the Grounds line: the key grounds the region lacks, or that it holds them all.
+pub fn grounds_words(made: bool, lacks: &[&str]) -> String {
+    if !made {
+        return "\u{2026}".to_string();
+    }
+    if lacks.is_empty() {
+        return "all six key grounds".to_string();
+    }
+    lacks.iter().map(|g| format!("no {g}")).collect::<Vec<_>>().join(" \u{00b7} ")
+}
+
+/// The Grounds line's tooltip: what it means, and every ground the region holds.
+fn grounds_tip(held: &[String], lacks: &[&str]) -> crate::tips::Tip {
+    use crate::words::plain;
+    let g = crate::words::glossary();
+    let mut rows = Vec::new();
+    if !held.is_empty() {
+        rows.push((plain("Holds"), plain(held.join(", "))));
+    }
+    if !lacks.is_empty() {
+        rows.push((plain("Lacks"), plain(lacks.join(", "))));
+    }
+    crate::tips::Tip::new("Grounds", crate::tips::TipBody { term: "Grounds".to_string(), says: g.pieces(GROUNDS_SAYS, None), rows, ..default() })
+}
+
+/// The Grounds line follows the region on show.
+fn grounds_take(map: Res<MapState>, mut line: Query<(&mut Text, &mut TextColor, &mut crate::tips::Tip), With<GroundsLine>>) {
+    if !map.is_changed() {
+        return;
+    }
+    let made = map.made && map.shown.is_some_and(|(turn, _)| turn == map.turn);
+    let words = grounds_words(made, &map.lacks);
+    let colour = if made && !map.lacks.is_empty() { LACKING } else { INK };
+    for (mut t, mut c, mut tip) in &mut line {
+        if t.0 != words {
+            t.0 = words.clone();
+            *tip = if made { grounds_tip(&map.held, &map.lacks) } else { grounds_tip(&[], &[]) };
+        }
+        if c.0 != colour {
+            c.0 = colour;
         }
     }
 }
@@ -3084,7 +3145,7 @@ mod tests {
             .chain(&Field::DISPLAY)
             .chain(&isle)
             .map(|f| (f.label(), f.says()))
-            .chain([("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
+            .chain([("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Grounds", GROUNDS_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
             .collect();
         // each of the island's settings is a term of the glossary, its label the term's name or another spelling of it
         let g = crate::words::glossary();

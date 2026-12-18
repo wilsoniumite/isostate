@@ -352,6 +352,10 @@ pub(crate) fn texts(
             s.push('\n');
             s.push_str(f);
         }
+        if r.area.is_some() && view.has_whole() {
+            s.push('\n');
+            s.push_str(&r.grounds.lock().ok().and_then(|g| g.clone()).unwrap_or_else(|| "reading its grounds\u{2026}".to_string()));
+        }
         s
     });
     for mut t in &mut q.p7() {

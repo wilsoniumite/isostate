@@ -622,6 +622,26 @@ pub fn grounds_of(a: &Area) -> Vec<String> {
     out
 }
 
+/// The grounds a region cannot well start without, each with the word the
+/// pick of a start says it by: iron and coal for tools and fuel, copper for
+/// bronze and brass, salt to keep food, clay for firebrick and limestone for
+/// lime and flux. The planet stays as it is made: a region that lacks one is
+/// warned of where its start is chosen, as Dwarf Fortress warns of an
+/// embark, and no ore is ever put where the planet has none.
+pub const KEY_GROUNDS: [(&str, &str); 6] = [("iron", "iron"), ("coal", "coal"), ("copper", "copper"), ("salt", "salt and potash"), ("clay", "fireclay"), ("limestone", "limestone")];
+
+/// The grounds a world holds, as the mines will find them (`World::ores`,
+/// any square's field above nought), in the order of `data/deposits.toml`.
+pub fn grounds_held(world: &World) -> Vec<String> {
+    isostate_matter::crust::grounds().into_iter().filter(|g| world.ore_field(g).is_some_and(|f| f.iter().any(|&v| v > 0.0))).collect()
+}
+
+/// The key grounds a world lacks (`KEY_GROUNDS`), by their words.
+pub fn key_grounds_lacking(world: &World) -> Vec<&'static str> {
+    let held = grounds_held(world);
+    KEY_GROUNDS.iter().filter(|(_, g)| !held.iter().any(|h| h == g)).map(|(w, _)| *w).collect()
+}
+
 /// The world from a kept area.
 pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
     // (the water and the cells are in libm's maths, as the planet is, so that its land is the same everywhere)

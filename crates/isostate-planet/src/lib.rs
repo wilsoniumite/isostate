@@ -274,6 +274,19 @@ pub struct Region {
     pub area: Option<Frame>,
     /// What it holds, a few lines.
     pub facts: Vec<String>,
+    /// The key grounds it lacks, in a line, once read on a thread from the
+    /// planet in hand (`globeland::grounds_of_region`); None while it is
+    /// read, or where the planet is not in hand.
+    pub grounds: Arc<Mutex<Option<String>>>,
+}
+
+/// The line of a region's key grounds: those it lacks, a warning, or that it holds all six.
+pub fn grounds_line(lacks: &[&str]) -> String {
+    if lacks.is_empty() {
+        "holds all six key grounds: iron, coal, copper, salt, clay, limestone".to_string()
+    } else {
+        format!("lacks {}: goods that need it can never be made here", lacks.join(", "))
+    }
 }
 
 /// What the view shows.
@@ -301,6 +314,11 @@ pub struct View {
 }
 
 impl View {
+    /// Whether the planet itself is in hand, and not its globe alone: a region's grounds can be read from it.
+    pub fn has_whole(&self) -> bool {
+        self.whole.is_some()
+    }
+
     fn new() -> View {
         View {
             globe: None,
@@ -1133,7 +1151,18 @@ pub fn pick(view: &mut View, la: f64, lo: f64) {
     let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
     let area = globeland::chosen_by(&land, g.radius_km, (la, lo));
     let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec!["a region is 240 by 168 km, at least half land, with some sea".into()]);
-    view.region = Some(Region { asked: (la, lo), area, facts });
+    // the key grounds, read on a thread from the planet in hand: a region laid flat takes a second or two
+    let grounds: Arc<Mutex<Option<String>>> = Arc::default();
+    if let (Some(a), Some(whole)) = (area.clone(), view.whole.clone()) {
+        let (out, seed) = (grounds.clone(), g.seed);
+        let _ = std::thread::Builder::new().name("the region's grounds".into()).spawn(move || {
+            let (_, lacks) = globeland::grounds_of_region(seed, &whole.0, &whole.1, &a);
+            if let Ok(mut o) = out.lock() {
+                *o = Some(grounds_line(&lacks));
+            }
+        });
+    }
+    view.region = Some(Region { asked: (la, lo), area, facts, grounds });
     view.redo.lines = true;
 }
 
@@ -1475,7 +1504,7 @@ mod tests {
         let mut view = View::new();
         let g = tiny_globe();
         assert_eq!(picked_at(&view), None);
-        view.region = Some(Region { asked: (12.3, -40.0), area: Some(region_frame(&g, 12.34567, -40.00049)), facts: Vec::new() });
+        view.region = Some(Region { asked: (12.3, -40.0), area: Some(region_frame(&g, 12.34567, -40.00049)), facts: Vec::new(), grounds: Arc::default() });
         let at = picked_at(&view).expect("a region picked");
         assert_eq!(at, (12.346, -40.0));
         let args = Ask::new(7).game_args(Some(at));

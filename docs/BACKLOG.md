@@ -57,7 +57,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 
 **Next**
-- The region's grounds at the pick: where a start is chosen, each region shows the grounds it holds and the key ones it lacks (iron, coal, copper, salt, clay, limestone), and the planet's default start holds them all. After one window; the pick is in its flow.
 - Trade with a world outside the region: parked past 1.0. The region is an isolated state; an outside price would be a number nobody made.
 
 **On the map**
