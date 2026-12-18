@@ -29,6 +29,10 @@
 method = "charcoal_furnace"
 row = "blast furnace 9 m, charcoal, cold blast"
 annual_kg = 690912.0
-materials_kg = { stone = 1359208.0, bar_iron = 5284.0, bricks = 28000.0, clay = 7000.0 }
+# Mended 18 December 2026 (honest-goods): the stack alone left the furnace a return of 430 per cent a year on
+# its plant in 1750, which the export refuses. The blowing and casting houses the estimate left out are put back
+# as goods: a water wheel and a pair of great bellows of oak (6 t of lumber) and a casting house of poles and
+# boards (10 t of timber). Estimated, because no source opened gives them.
+materials_kg = { stone = 1359208.0, bar_iron = 5284.0, bricks = 28000.0, clay = 7000.0, lumber = 6000.0, timber = 10000.0 }
 estimate = "Overman with dry masonry, clay joints and all metal charged as wrought iron at equal weight"
-left_out = "blowing and casting house, cost of fitting wrought in place of cast plates, reconstruction"
+left_out = "the bellows' leather, the hours of erection, cost of fitting wrought in place of cast plates, reconstruction"

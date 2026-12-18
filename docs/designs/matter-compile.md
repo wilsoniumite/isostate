@@ -24,7 +24,7 @@ Three sources, as goods.md says. Only the first is a command in the repository.
 2. **6 goods from a trial beside it:** lump coke, firebrick, wrought iron (`bar_iron`), crushed limestone, calcium carbonate and laundry soap (`hard_soap`). Each is a file in `crates/isostate-matter/data/trades/` given to the compile with `--trades` (below, "Trials the compile can write").
 3. **264 goods from an export.** Every good named `m` and a number, the hay meadow and the methods named `craft_` and a number. `data/matter/markets.csv` records each one's matter key, row, method, matter units in a load, need and opening assumptions. The first recipe was the catalogue's cheapest available process in a sampled decade (`examples/catalogue.rs`); inputs with no market were folded into their buyers. The export's scripts were never in git; only the task shares have one, `python tools/market_tasks.py` (`--check` compares).
 
-So no command writes `data/matter/content.toml`. That is piece 1's job.
+So no command wrote `data/matter/content.toml` until 18 December 2026. Now `cargo run -p isostate-matter -- compile` (`src/export.rs`) writes every file of `data/matter/`: the compile's part as below, with the foundry's trades, plant trials and fixed bills named in `crates/isostate-matter/data/choices.toml`, then every further good from matter, named by matter's key, with its weight, plant bill and price from matter at the game's wage. The export refuses what is false (goods.md, piece 3); [goods-choices.md](goods-choices.md) lists every number chosen. The rest of this page describes the compile's part.
 
 ## What the compile writes today
 

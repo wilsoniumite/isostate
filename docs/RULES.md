@@ -14,7 +14,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 
 | Rule, file | Cause | Grade | Numbers picked by hand |
 |---|---|---|---|
-| Content laid: `tree`, tree.rs:849 | the Matter world: 315 goods, 307 methods, 8 sectors (data/matter/content.toml) | half | `GAME_STAGE` 6 (tree.rs:40); `canal_stone` 0.35 (tree.rs:113) |
+| Content laid: `tree`, tree.rs:849 | the Matter world: 221 goods, 242 methods, 8 sectors (data/matter/content.toml, written by `cargo run -p isostate-matter -- compile`) | half | `GAME_STAGE` 6 (tree.rs:40); `canal_stone` 0.35 (tree.rs:113); every number chosen for the goods themselves is listed in [designs/goods-choices.md](designs/goods-choices.md) |
 | Steel fixes, content.rs:1016-1059 | a converter costs what its steel can carry | made up | plant × 0.3, a steel rail worth 3 iron rails, five thresholds 2.8M/90k/3.3M/350k/150k; laid on stage 0, and the Matter world lays its own `bessemer` card over it |
 | Discovery, tech.rs:55-64 | making things leads to invention | half | once every threshold is met, `discovery_rate` 0.18 a year; Matter's 113 thresholds are "first estimates" (data/matter/README.md:154); know 0.25 in the finding town (tech.rs:199) |
 | Diffusion, tech.rs:226-247 | knowledge spreads by contact | half | `diffusion_rate` 0.3, `diffusion_dist` 35, weight 0.7 on contact |

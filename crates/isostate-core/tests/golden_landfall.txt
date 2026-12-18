@@ -11,10 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: lenders keep what they will spend; the land is paid the merchants'
-# share and its loss falls on its landlords, then its hands; makers expect
-# what they were paid; a crumb of a unit is no shortage
-1750-1775 economy  0x204bc6237d83b7e0
-1750-1775 books    0xd16b526a955c00d3
-1750-1775 news     0x7049da57924d1651
-1750-1775 run.bin  0xddd4e4447d3655da
+# Taken: merging honest-goods into first-money: matter's goods, the farm and
+# the mines of 1750, paid with money held
+1750-1775 economy  0xb1cdb5f01fe45ff2
+1750-1775 books    0xbf1e05ae09b0d327
+1750-1775 news     0x811e1ee0cc27f04f
+1750-1775 run.bin  0x19fbf0a27241468d
