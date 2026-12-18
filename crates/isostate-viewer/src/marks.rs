@@ -1,6 +1,7 @@
 //! What a map view's rows put at points of the map (docs/designs/map-views.md,
 //! "A view is a stack"): the Towns row's discs, white with an ink edge and as
-//! large in area as their figure, and the Contours row's labels, each its
+//! large in area as their figure, the Works row's small squares, in their
+//! goods group's colour, and the Contours row's labels, each its
 //! line's figure on a scrap of paper. The Labels row's figures are written
 //! into the towns' own name labels (main.rs `label_towns`).
 //!
@@ -58,6 +59,19 @@ fn make(mut commands: Commands, ov: Res<MapOverlay>, data: Res<Data>, font: Res<
             // (under the towns' names, which stand over their discs)
             GlobalZIndex(-2),
             At { p: ground(x, z), half: Vec2::splat(radius) },
+        ));
+    }
+    // the Works row's symbols: a small square at each square with works or pits
+    for &(c, half, rgb) in &ov.marks.works {
+        let Some(&(x, z)) = data.cen.get(c) else { continue };
+        let d = 2.0 * half;
+        commands.spawn((
+            Node { position_type: PositionType::Absolute, width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(1.0)), ..default() },
+            BackgroundColor(Color::srgba_u8(rgb[0], rgb[1], rgb[2], 230)),
+            BorderColor::all(INK.with_alpha(0.9)),
+            Visibility::Hidden,
+            GlobalZIndex(-4),
+            At { p: ground(x, z), half: Vec2::splat(half) },
         ));
     }
     for ((x, z), words) in &ov.marks.contours {

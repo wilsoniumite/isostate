@@ -239,8 +239,6 @@ pub struct LiveTowns {
     pub urban: Vec<f32>,
     /// The year's mean wage.
     pub wage: Vec<f32>,
-    /// The year's mean prices, `[town * G + good]`.
-    pub price: Vec<f32>,
     /// Knowledge of each tech, 0 to 255, `[town * NT + tech]`.
     pub know: Vec<u8>,
 }
@@ -550,7 +548,7 @@ impl LiveCursor {
 pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, events: &[Event]) -> LiveYear {
     let year = cursor.next_year;
     cursor.next_year += 1;
-    let (T, G, NT) = (st.T_max, C.G, C.NT);
+    let (T, NT) = (st.T_max, C.NT);
 
     // longrun: a game that runs past 1900 packs its towns and rent as a record past 1900 does
     let tb = record::TownBytes::of(C.end_year);
@@ -585,7 +583,6 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         pop: st.pop.iter().map(|&p| p as f32).collect(),
         urban: (0..T).map(|t| if st.town_active[t] { st.urban_pop[t] as f32 } else { 0.0 }).collect(),
         wage: st.wbar.iter().map(|&w| w as f32).collect(),
-        price: (0..T * G).map(|k| st.pbar.data[k] as f32).collect(),
         know: (0..T * NT).map(|k| record::know_byte(st.know.data[k])).collect(),
     };
 

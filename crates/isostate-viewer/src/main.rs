@@ -14,6 +14,7 @@
 #![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
 
 mod ages_chart;
+mod arcs;
 mod console;
 mod back;
 mod probe;
@@ -1882,6 +1883,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(marks::plugin)
         .add_plugins(graph::plugin)
         .add_plugins(traffic::plugin)
+        .add_plugins(arcs::plugin)
         .add_plugins(cursor::plugin)
         .add_plugins(pick::plugin)
         .add_plugins(boats::plugin)
@@ -1933,6 +1935,7 @@ fn game_resources(app: &mut App) {
     fresh::<naming::SaveName>(app);
     fresh::<search::Search>(app);
     fresh::<graph::Graph>(app);
+    fresh::<graph::Play>(app);
     fresh::<ground::Brush>(app);
     fresh::<cursor::ScriptPointer>(app);
     fresh::<cursor::HoverCost>(app);
@@ -4225,7 +4228,7 @@ fn inspect_panel(
     txt: Query<Entity, (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
     mut body: Query<&mut bevy::ui::ScrollPosition, With<InspectBody>>,
-    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Span>)>>,
+    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Since>)>>,
 ) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
     let key = (picked.what, k, ov.seen(), ov.month(), ov.trend_shown());
