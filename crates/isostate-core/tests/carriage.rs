@@ -44,10 +44,11 @@ fn in_hands_the_freight_is_the_hands_at_a_wage_on_both_starts() {
     // (landfall's from 0.027 until 14 December 2026: on planet 7 as libm's maths makes it the
     // colony's 1750 wage carts at 0.024, one and a half times the port's coin; the settled
     // island's from 0.012 until 15 December 2026: with the core's maths libm's, the same on
-    // every system, it carts at 0.01195)
-    // (landfall's from 0.021 until 18 December 2026: since the merchants pay for the
-    // colony's make no more than they have, its 1750 wage carts at 0.019)
-    for (start, first) in [("settled", (0.011, 0.018)), ("landfall", (0.017, 0.040))] {
+    // every system, it carts at 0.01195; landfall's from 0.021 until 18 December 2026, when
+    // the colony's merchants came to pay for its make no more than they hold and lend of
+    // what their town will not spend: its first wage is lower, and carts at 0.0208, which
+    // the band's own words, one and a half times the settled 0.012 and more, take in)
+    for (start, first) in [("settled", (0.011, 0.018)), ("landfall", (0.018, 0.040))] {
         let r = run_on(start, carriage::Wage::Town);
         let (st, P) = (&r.state, &r.params);
         let w = carriage::island_wage(st);

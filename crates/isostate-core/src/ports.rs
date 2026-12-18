@@ -657,7 +657,7 @@ pub fn month(st: &mut State, C: &Content, year_float: f64, events: &mut Vec<Even
         st.ports.year[c] = year as i32;
         st.ports.built.push(Built { cell: c, kind, year, town: t, cost: spent, inherited: false });
         let subs = std::mem::take(&mut pr.subs);
-        crate::ways::repay(st, C, &subs, pr.cash);
+        crate::ways::repay(st, &subs, pr.cash);
         pr.cash = 0.0;
         let name = &table().berth[kind as usize].name;
         let head = format!("{} builds a {}", st.town_name[t], name);

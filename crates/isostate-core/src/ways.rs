@@ -682,26 +682,19 @@ fn subscribe(st: &mut State, towns: &[usize], cost: f64) -> Option<(f64, Vec<(bo
 
 /// Share `amount`, what is left of a line's or a port's cash when it opens,
 /// among the subscribers in proportion to what each put in. A line orders no
-/// more than its cash will pay for ([`within_means`]), so nothing below nothing
-/// is ever left; were it, it would be a last call on the subscribers, each
-/// paying through `money::pay`, which takes no more than a purse holds.
-pub(crate) fn repay(st: &mut State, C: &Content, subs: &[(bool, usize, f64)], amount: f64) {
+/// more than its cash will pay for ([`within_means`], whose margin is wider
+/// than any rounding), so it never has less than nothing left, and nobody is
+/// called on for more (money, docs/rules/money.md: nobody pays with money they
+/// lack).
+pub(crate) fn repay(st: &mut State, subs: &[(bool, usize, f64)], amount: f64) {
+    debug_assert!(amount >= 0.0, "a line left {amount} when it opened: within_means let it order past its cash");
     let total: f64 = subs.iter().map(|s| s.2).sum();
-    if total <= 0.0 {
+    if total <= 0.0 || !(amount > 0.0) {
         return;
     }
     for &(lords, t, put) in subs {
-        let share = amount * put / total;
-        let who = if lords { crate::money::Holder::Landlords(t) } else { crate::money::Holder::Households(t) };
         let cash = if lords { &mut st.lord_cash } else { &mut st.hh_cash };
-        if share >= 0.0 {
-            cash[t] += share;
-        } else {
-            // what the purse cannot pay stays on it, below nothing, as the money must
-            let paid = crate::money::pay(st, C, who, -share);
-            let cash = if lords { &mut st.lord_cash } else { &mut st.hh_cash };
-            cash[t] -= -share - paid;
-        }
+        cash[t] += amount * put / total;
     }
 }
 
@@ -1163,7 +1156,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
             opened(st, &pr, year_float);
         }
         let subs = std::mem::take(&mut pr.subs);
-        repay(st, C, &subs, pr.cash);
+        repay(st, &subs, pr.cash);
         let spent = pr.paid_in - pr.cash;
         pr.cash = 0.0;
         book.lines.push(Line {

@@ -1472,7 +1472,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &
             }
         }
         let subs = std::mem::take(&mut pr.subs);
-        crate::ways::repay(st, C, &subs, pr.cash);
+        crate::ways::repay(st, &subs, pr.cash);
         pr.cash = 0.0;
         // a bridge where there was a ferry is news in its town
         if let Some((cell, span, still)) = ferried {

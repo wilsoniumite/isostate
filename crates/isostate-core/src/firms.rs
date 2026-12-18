@@ -886,10 +886,15 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
 
 pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64) {
     let i = st.f_town[fid];
-    // money (docs/rules/money.md): what it owes its lenders is struck out, and
-    // they lose it; then its cash is paid out, or what it lacks is a last loss
-    // on its town's merchants, who sold it its goods
-    crate::money::write_off(st, crate::money::Holder::Works(fid));
+    // money (docs/rules/money.md): its cash pays its lenders back first, all it
+    // owes or all it holds, and what it still owes is struck out, which they
+    // lose; then what is left of its cash is paid out to its owners, or what it
+    // lacks is a last loss on its town's merchants, who sold it its goods
+    let works = crate::money::Holder::Works(fid);
+    if st.f_cash[fid] > 0.0 {
+        crate::money::settle(st, C, P, works);
+    }
+    crate::money::write_off(st, works);
     let cash = st.f_cash[fid];
     if cash >= 0.0 {
         match families::owner_of_firm(st, fid) {
@@ -902,7 +907,7 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
         }
     } else {
         // what they cannot pay or borrow stays on their purse, below nothing
-        let paid = crate::money::pay(st, C, crate::money::Holder::Merchants(i), -cash);
+        let paid = crate::money::pay(st, C, P, crate::money::Holder::Merchants(i), -cash);
         st.merch_cash[i] += cash + paid;
     }
     let held = works::land_held(st, C, P, fid); // works: the land it gives up

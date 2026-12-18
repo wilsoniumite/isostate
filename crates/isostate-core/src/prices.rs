@@ -512,6 +512,16 @@ pub fn priced(st: &State, C: &Content) -> Vec<bool> {
     out
 }
 
+/// A quantity of a good smaller than this, in its own units, is a crumb, and
+/// the price rule reads it as nothing (docs/rules/prices.md, "A crumb is no
+/// shortage"): asked, sold, brought, held or aimed at. Under the logit of the
+/// households' choice every good with a price is asked for, and a good that
+/// stands dear is asked for in millionths of a unit; read as a share, a
+/// millionth asked against nothing brought is a full shortage, and the price
+/// climbed a step a month to its ceiling on it. Picked by hand: a hundredth of
+/// a unit, as the glut brake's crumb is a hundredth of a works' month.
+pub const UNIT_CRUMB: f64 = 0.01;
+
 /// How much of a method a town must know before it counts as known there: the
 /// same as entry asks before it proposes a works of it.
 pub const KNOWN: f64 = 0.02;
@@ -627,7 +637,15 @@ pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
             let best = if best.is_finite() { best } else { C.base_price[g] };
             {
                 // (within the long run's bounds, which every price keeps)
-                let best = best.clamp(crate::longrun::floor(st, P, C, g), crate::longrun::ceiling(st, P, C, g));
+                let hi = crate::longrun::ceiling(st, P, C, g);
+                let best = best.clamp(crate::longrun::floor(st, P, C, g), hi);
+                // the months of the year so far it had none stood at the ceiling in
+                // the year's sum of prices (`price_acc`, the year's mean `pbar`): they
+                // are counted at the price it opens at, so that the year's mean is no
+                // ceiling's either
+                if st.price_acc.data.len() == st.price.data.len() && hi > 0.0 {
+                    st.price_acc[(t, g)] *= best / hi;
+                }
                 st.price[(t, g)] = best;
                 if st.price_anchor.data.len() == st.price.data.len() {
                     st.price_anchor[(t, g)] = best;

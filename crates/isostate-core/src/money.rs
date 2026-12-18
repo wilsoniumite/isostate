@@ -143,6 +143,30 @@ pub fn limit(st: &State, C: &Content, h: Holder) -> f64 {
     }
 }
 
+/// What a lender would spend of its purse next month, by the households' and
+/// the landlords' own rule of spending (`econ::step_month`): its cash, or a
+/// share of its last month's income and of its cash, whichever is less.
+pub fn spends(st: &State, P: &Params, h: Holder) -> f64 {
+    let c = cash(st, h).max(0.0);
+    match h {
+        Holder::Households(t) => c.min(P.cons_income * st.hh_income_prev[t].max(0.0) + P.cons_wealth * c),
+        Holder::Landlords(t) => c.min(P.lord_cons_income * st.lord_income_prev[t].max(0.0) + P.lord_cons_wealth * c),
+        _ => c,
+    }
+}
+
+/// What a lender may lend: what it holds past what it would spend next month,
+/// and past a loss of this month's not yet taken from its purse (a landlord's
+/// share of a farm that fetched less than it cost).
+pub fn spare(st: &State, P: &Params, h: Holder) -> f64 {
+    let pending = match h {
+        Holder::Households(t) => st.hh_income[t].min(0.0),
+        Holder::Landlords(t) => st.lord_income[t].min(0.0),
+        _ => 0.0,
+    };
+    (cash(st, h).max(0.0) - spends(st, P, h) + pending).max(0.0)
+}
+
 /// The debts of `h`, as a range of `st.debts` (kept in order of borrower, then lender).
 fn range(st: &State, h: Holder) -> std::ops::Range<usize> {
     let a = st.debts.partition_point(|d| d.borrower < h);
@@ -161,26 +185,26 @@ pub fn net(st: &State, h: Holder) -> f64 {
 }
 
 /// The most `h` could pay now: its cash, and what it may still borrow.
-pub fn means(st: &State, C: &Content, h: Holder) -> f64 {
-    cash(st, h).max(0.0) + room(st, C, h)
+pub fn means(st: &State, C: &Content, P: &Params, h: Holder) -> f64 {
+    cash(st, h).max(0.0) + room(st, C, P, h)
 }
 
 /// What `h` may still borrow: what its lenders hold, as far as its limit allows.
-pub fn room(st: &State, C: &Content, h: Holder) -> f64 {
+pub fn room(st: &State, C: &Content, P: &Params, h: Holder) -> f64 {
     let Some(ls) = lenders(st, h) else { return 0.0 };
-    let held: f64 = ls.iter().map(|&l| cash(st, l).max(0.0)).sum();
+    let held: f64 = ls.iter().map(|&l| spare(st, P, l)).sum();
     held.min((limit(st, C, h) - owed(st, h)).max(0.0))
 }
 
 /// Borrow up to `amount` for `h`, of its lenders in proportion to what each
 /// holds, and book each loan. Returns what was lent.
-fn borrow(st: &mut State, C: &Content, h: Holder, amount: f64) -> f64 {
+fn borrow(st: &mut State, C: &Content, P: &Params, h: Holder, amount: f64) -> f64 {
     let Some(ls) = lenders(st, h) else { return 0.0 };
-    let amount = amount.min(room(st, C, h));
+    let amount = amount.min(room(st, C, P, h));
     if !(amount > 0.0) {
         return 0.0;
     }
-    let held: Vec<f64> = ls.iter().map(|&l| cash(st, l).max(0.0)).collect();
+    let held: Vec<f64> = ls.iter().map(|&l| spare(st, P, l)).collect();
     let all: f64 = held.iter().sum();
     // the purse as it should stand: nothing, to the last digit, for one that lacked
     let target = cash(st, h) + amount;
@@ -210,13 +234,22 @@ fn book(st: &mut State, borrower: Holder, lender: Holder, amount: f64) {
 /// Take `amount` out of `h`'s purse: what it holds, and the rest borrowed if
 /// it may borrow. Returns what was paid, which is all of `amount` or less; the
 /// caller credits the payee with that and no more.
-pub fn pay(st: &mut State, C: &Content, h: Holder, amount: f64) -> f64 {
+pub fn pay(st: &mut State, C: &Content, P: &Params, h: Holder, amount: f64) -> f64 {
     if !(amount > 0.0) {
         return 0.0;
     }
     let have = cash(st, h).max(0.0);
     if have < amount {
-        borrow(st, C, h, amount - have);
+        borrow(st, C, P, h, amount - have);
+    }
+    take(st, h, amount)
+}
+
+/// Take `amount` out of `h`'s purse as far as it holds it, and no further:
+/// [`pay`] for a purse that may not borrow. Returns what was taken.
+pub fn take(st: &mut State, h: Holder, amount: f64) -> f64 {
+    if !(amount > 0.0) {
+        return 0.0;
     }
     let paid = amount.min(cash(st, h).max(0.0));
     *purse(st, h) -= paid;
@@ -227,10 +260,10 @@ pub fn pay(st: &mut State, C: &Content, h: Holder, amount: f64) -> f64 {
 /// below nothing borrows what it lacks (as far as it may), and a purse in
 /// debt pays back what it can, to each lender in proportion to what it is
 /// owed. Returns what it still lacks: nothing unless its lenders refused.
-pub fn settle(st: &mut State, C: &Content, h: Holder) -> f64 {
+pub fn settle(st: &mut State, C: &Content, P: &Params, h: Holder) -> f64 {
     let c = cash(st, h);
     if c < 0.0 {
-        borrow(st, C, h, -c);
+        borrow(st, C, P, h, -c);
         return (-cash(st, h)).max(0.0);
     }
     let r = range(st, h);

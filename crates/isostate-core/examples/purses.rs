@@ -104,6 +104,7 @@ fn one(seed: u64, start: &str, end: i64) -> String {
     let mut shown = 0;
     sim.st.watch_merchants = std::env::var_os("PURSES_WHY").is_some();
     let mut stopped = None;
+    let mut yearly = String::new();
     'run: while sim.year <= sim.end_year {
         for month in 0..12 {
             if let Err(e) = sim::run_month(&mut sim, month) {
@@ -168,11 +169,19 @@ fn one(seed: u64, start: &str, end: i64) -> String {
                         eprintln!(
                             "  grain at {} ({}): stock {:.1}, asked {:.1}, arrived {:.1}, sent {:.1}; price {:.3} (base {:.3}); wage {:.3}; merchants' cash {:.1}, owe {:.1}, may borrow {:.1}; households' cash {:.1}, landlords' {:.1}; people {:.0}",
                             t, st.town_name[t], g.stock, g.asked, g.arrived, g.sent, st.price[(t, grain)], C.base_price[grain], st.wage[t],
-                            st.merch_cash[t], isostate_core::money::owed(st, h), isostate_core::money::room(st, C, h), st.hh_cash[t], st.lord_cash[t], st.pop[t]
+                            st.merch_cash[t], isostate_core::money::owed(st, h), isostate_core::money::room(st, C, &sim.params, h), st.hh_cash[t], st.lord_cash[t], st.pop[t]
                         );
                     }
                 }
             }
+        }
+        if sim.year % 50 == 0 {
+            let st = &sim.st;
+            let people: f64 = st.pop.iter().sum();
+            let works = (0..st.f_alive.len()).filter(|&f| st.f_alive[f]).count();
+            let (mc, mo): (f64, f64) = (st.merch_cash.iter().sum(), isostate_core::money::merchants_owe(st).iter().sum());
+            let money = st.money_now.max(f64::MIN_POSITIVE);
+            yearly += &format!("  {}: people {:.0}, works {}, merchants' cash {:.1}%, owe {:.1}%, landlords' {:.1}%, households' {:.1}%\n", sim.year, people, works, 100.0 * mc / money, 100.0 * mo / money, 100.0 * st.lord_cash.iter().sum::<f64>() / money, 100.0 * st.hh_cash.iter().sum::<f64>() / money);
         }
         sim::end_year(&mut sim);
     }
@@ -184,5 +193,6 @@ fn one(seed: u64, start: &str, end: i64) -> String {
     }
     out += &format!("  booked debts at their most: merchants {:.3}%, works {:.3}% of the money\n", 100.0 * owe[0], 100.0 * owe[1]);
     out += &format!("  first hungry month: {}\n", hungry.unwrap_or_else(|| "none".into()));
+    out += &yearly;
     out
 }
