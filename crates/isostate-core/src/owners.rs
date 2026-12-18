@@ -235,3 +235,5 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     st.owners.years.push(OwnersYear { year, book: book_by, div: [a[0], a[1], a[2]], lords_income: a[3] });
 }
 
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(OwnersState { stake, years, worst, acc });

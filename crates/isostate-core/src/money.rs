@@ -316,3 +316,6 @@ pub fn merchants_owe(st: &State) -> Vec<f64> {
     }
     out
 }
+
+crate::state_file::keep!(Debt { borrower, lender, owed });
+crate::state_file::keep_variants!(Holder { Households(t), Landlords(t), Merchants(t), Works(f) });

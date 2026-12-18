@@ -748,3 +748,6 @@ pub fn quant_table(b: &RailBook) -> (Vec<f32>, Vec<f32>) {
 pub fn lines_table(b: &RailBook) -> Vec<f32> {
     b.lines.iter().flat_map(|l| [l.year as f32, l.new_cells as f32, l.paid, l.links.len() as f32]).collect()
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(RailBook { point, pointed, level, courses, made, lines, new_points, new_courses, log, told, sought, steeper, again, states, refused, wider, secs });
