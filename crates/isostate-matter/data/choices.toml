@@ -161,7 +161,7 @@ keys = ["prod:inv:slide_rule", "prod:inv:stage_coach", "prod:inv:hand_press", "p
 [[pick]]
 need = "table"
 why = "a richer food than grain: households take milk and meat in place of part of the ration (data/matter/README.md, Farm bills)"
-keys = ["nat:milk", "nat:meat", "prod:food:kept"]
+keys = ["nat:milk", "nat:meat", "prod:food:kept", "nat:fish"]
 
 [[pick]]
 need = "works"
@@ -188,6 +188,48 @@ square = "a hay meadow"
 district = "hay meadows"
 why = "Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed."
 
+# The fibres grow on land, each where its year fits it (data/crop_climate.toml; goods.md, piece 5): a field
+# of each crop is worked by a sector of its own, which competes for the ground with the farm's grain, the
+# grazing and the hay. Each takes matter's row at the yield of a field before fertiliser was bought, from
+# memory and unchecked against a source (goods-choices.md, "Crops"): cotton lint about 200 kg a hectare, as
+# the American South's of the 1870s; flax fibre 0.6 t and hemp fibre 1 t. A is measured on the farm's 1750,
+# whose field the crops' fields share the soil, slope and silt of.
+[[land]]
+key = "mat:cotton"
+sector = "cotton"
+row = "cotton at 0.2 t a hectare by plough and sickle"
+measured = "farm"
+field = "cotton"
+class = "farm"
+label = "Cotton field"
+square = "a cotton field"
+district = "cotton fields"
+why = "Cotton grows where the year is hot for five months and neither dry nor sodden (FAO's EcoCrop, data/crop_climate.toml); its lint is picked by hand."
+
+[[land]]
+key = "mat:flax"
+sector = "flax"
+row = "flax at 0.6 t a hectare by plough and sickle"
+measured = "farm"
+field = "flax"
+class = "farm"
+label = "Flax field"
+square = "a flax field"
+district = "flax fields"
+why = "Flax grows where three months are cool to warm and the year is not wet (FAO's EcoCrop, data/crop_climate.toml); it is pulled, retted and scutched on the farm."
+
+[[land]]
+key = "mat:hemp"
+sector = "hemp"
+row = "hemp at 1 t a hectare by plough and sickle"
+measured = "farm"
+field = "hemp"
+class = "farm"
+label = "Hemp field"
+square = "a hemp field"
+district = "hemp fields"
+why = "Hemp grows where three months are mild to warm (FAO's EcoCrop, data/crop_climate.toml); its fibre is retted and broken on the farm."
+
 [[land]]
 key = "cp:Chloride:Na"
 sector = "saltern"
@@ -200,6 +242,22 @@ label = "Saltern"
 square = "a saltern"
 district = "salterns"
 why = "Salt was boiled or dried where the brine rose or the sea came in, at the wiches of Cheshire and the salterns of every coast: carted to a town as brine, two loads of water would have gone with each load of salt."
+
+# Fish are caught from boats off a shore or a bank, as a mine digs its deposit (goods.md, piece 5): a landing
+# leases the water within its reach, and what the water holds is drawn down by the catch and grows back
+# (the core's fish.rs), so the catch of a water fished too hard falls the year after.
+[[land]]
+key = "nat:fish"
+sector = "fishery"
+row = "catch fish from boats off a shore or a bank"
+measured = "ironmine"
+field = "fish"
+class = "ironmine"
+mine = true
+label = "Fishery"
+square = "a fishing landing"
+district = "fisheries"
+why = "Fish are caught from boats within a day's row or sail of a shore or a bank, and the water holds only so many: the sea's shallows, the lakes and the rivers (fish.rs)."
 
 # ------------------------------------------------------------------------------------------------ the ground
 # Every site a card digs or tills, and the field it lies in. A deposit's field is its ground, written on its
@@ -215,6 +273,7 @@ forest = "wood"
 wind = "land"
 "salt pans" = "sea"
 whales = "sea"
+"fishing grounds" = "sea"
 
 # ------------------------------------------------------------------------------------------------ labels
 # A good's label where matter's own name of it reads badly on a panel: the labels the first export chose by
@@ -231,6 +290,7 @@ crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = "Broken cobalt o
 crushed_limestone_ore_typical = "Broken limestone"  # crushed:349
 crushed_bedded_barite_ore_rich_50_m = "Broken barite"  # crushed:369
 el_s = "Sulphur"  # el:S
+fish = "Fish"  # nat:fish
 cpd_h2so4 = "Sulphuric acid"  # cpd:H2SO4
 cp_chloride_na = "Salt"  # cp:Chloride:Na
 cpd_hcl = "Hydrochloric acid"  # cpd:HCl
@@ -283,9 +343,11 @@ quote = { shelter = 0.06, implements = 0.8, comfort = 3.3, wares = 1.3, clothing
 ration_mcal = 49.232
 
 # The food in a load of each richer food, Mcal (data/matter/README.md, Farm bills): fresh meat 2.5 Mcal a kg,
-# milk 0.65, preserved meat 48 Mcal a load from 19.2 kg of meat and 5.76 kg of salt.
+# milk 0.65, preserved meat 48 Mcal a load from 19.2 kg of meat and 5.76 kg of salt; fresh whole fish 0.7, three
+# fifths of it eaten at about 1.2 Mcal a kg (lean and oily fish together, an estimate).
 [food]
 "nat:meat" = 45.25
+"nat:fish" = 12.67
 "nat:milk" = 11.765
 "prod:food:kept" = 48.0
 

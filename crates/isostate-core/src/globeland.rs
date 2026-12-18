@@ -376,32 +376,34 @@ pub fn island_season() -> Season {
     season(ISLAND_LAT_DEG, &ISLAND_TEMP_C, &ISLAND_RAIN_MM, EARTH_TILT_DEG)
 }
 
-/// A year's growth of plants from the water they use and give back, g of dry
-/// matter a square metre: Lieth and Box's Thornthwaite Memorial model (1972),
-/// `3000 (1 - exp(-0.0009695 (E - 20)))` with E the water used, mm. It reads
-/// warmth and water together, since a month's evaporation is its warmth and
-/// what it uses of it is its rain; where the year is warm and dry it gives
-/// less than Lieth's Miami model, which reads the year's rain alone.
-pub fn growth(used_mm: f64) -> f64 {
-    3000.0 * (1.0 - m::exp(-0.0009695 * (used_mm - 20.0))).max(0.0)
+/// How well a place's year fits each crop of the table (`isostate_matter::crop_climate`, FAO's EcoCrop
+/// read crop by crop), 0 to 1, in the table's order: its twelve months' mean temperature and rain, and the
+/// share of it a river floods (the Nile's valley), which waters a year too dry.
+pub fn crop_fits(temp_c: &[f32; 12], rain_mm: &[f32; 12], river: f64) -> Vec<f64> {
+    isostate_matter::crop_climate::crops().iter().map(|c| c.fit(temp_c, rain_mm, river)).collect()
 }
 
-/// How much of the corn's need for warmth a year meets: none below 600
-/// degree-days over 5 °C, all from 1,100, smoothly between. Barley and oats,
-/// the hardiest corn, want about 1,000 to ripen; England's year has 1,750.
-pub fn ripens(growing_dd: f64) -> f64 {
-    crate::landform::smoothstep(600.0, 1100.0, growing_dd)
+/// How well England's own year (`ISLAND_TEMP_C`, `ISLAND_RAIN_MM`) fits wheat: the grain a square gives is
+/// read against it, so that a square with England's year keeps England's corn land.
+pub fn england_wheat_fit() -> f64 {
+    isostate_matter::crop_climate::crop("wheat").expect("the crops' table has wheat").fit(&ISLAND_TEMP_C, &ISLAND_RAIN_MM, 0.0)
 }
 
-/// How a cell of a piece of a globe is read for its corn, against the island:
-/// its year's growth over the island's year's, times how far its corn
-/// ripens. `river` is the share of the cell that a river's water reaches (its
-/// flood plain), where the plants use all the water the warmth would take up,
-/// whatever the rain (the Nile's valley). 1 for the island's own year.
-pub fn corn_climate(s: &Season, river: f64) -> f64 {
-    let used = s.used_mm as f64 + river.clamp(0.0, 1.0) * (s.evaporation_mm - s.used_mm).max(0.0) as f64;
-    growth(used) / growth(island_season().used_mm as f64) * ripens(s.growing_dd as f64)
+/// The grain a place's year gives against England's, and the cereal that gives it (its place in the
+/// table), from its crops' fits (`crop_fits`): the best of the cereals, each yielding as much grain as
+/// wheat where its year fits it as well (data/crop_climate.toml). None where no cereal grows. Cut off at
+/// `CORN_BEST` where the land reads it.
+pub fn grain_climate(fits: &[f64]) -> (f64, Option<usize>) {
+    let crops = isostate_matter::crop_climate::crops();
+    let best = (0..crops.len()).filter(|&i| crops[i].good == GRAIN && fits[i] > 0.0).max_by(|&a, &b| fits[a].total_cmp(&fits[b]).then(b.cmp(&a)));
+    match best {
+        Some(i) => (fits[i] / england_wheat_fit(), Some(i)),
+        None => (0.0, None),
+    }
 }
+
+/// The good every cereal of the table yields.
+pub const GRAIN: &str = "grain";
 
 /// The tree line: trees stand where the warmest month's mean reaches 10 °C
 /// (smoothly from 9 to 11), and where the year is not arid (none under a
@@ -451,7 +453,7 @@ pub const HILL_SLOPE: f64 = 0.05;
 /// globe (above), kept for the probe that sets the two side by side.
 pub const HILL_RELIEF_M: f64 = 50.0;
 
-/// The best a year can do for corn, against England's (`corn_climate` is cut
+/// The best a year can do for corn, against England's (`grain_climate` is cut
 /// off here where the land reads it, landcells.rs). The year's growth in the
 /// wet tropics is up to twice England's, and until stage 5c2 it was held back
 /// only by the field's own limit of 1, so that steep or poor tropical ground

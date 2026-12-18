@@ -577,6 +577,9 @@ pub struct State {
     /// of the last review (a working it opened is being sunk).
     pub mine_crew_each: Vec<f64>,
     pub mine_year: i64,
+    /// FISH (docs/rules/fish.md): the share of its unfished stock each
+    /// square's water holds (`fish.rs`); empty until the first year's catch.
+    pub fish_stock: Vec<f64>,
     // ---------------- canals (docs/rules/canals.md; all empty while `P.canals` is off)
     /// 1 where a cell has a canal open.
     pub canal: Vec<u8>,

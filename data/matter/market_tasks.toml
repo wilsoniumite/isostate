@@ -253,8 +253,9 @@ name = "make_mat_reinforced_concrete"
 tasks = [0.3890, 0.3800, 0.1310, 0.1000, 0.0000]
 methods = ["make_mat_reinforced_concrete"]
 
-# make_mat_hemp kept as written (keyed)
-# make_mat_cotton kept as written (keyed)
+# mat_flax grown on land (sector flax)
+# mat_hemp grown on land (sector hemp)
+# mat_cotton grown on land (sector cotton)
 [[kind]]
 name = "make_mat_leather"
 tasks = [0.0289, 0.9650, 0.0061, 0.0000, 0.0000]
@@ -311,6 +312,7 @@ tasks = [0.0297, 0.9603, 0.0100, 0.0000, 0.0000]
 methods = ["make_mat_ndfeb"]
 
 # grass grown on land (sector meadow)
+# fish grown on land (sector fishery)
 [[kind]]
 name = "make_beeswax"
 tasks = [0.5500, 0.3000, 0.0000, 0.1500, 0.0000]

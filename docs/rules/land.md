@@ -8,7 +8,7 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 **The ground and water** (`globeland::build`). The planet's sea is sea only where it reaches the map's edge; a closed pocket becomes a lake that spills or stands lower by its water balance (`Mended::of`). The coast's floor is laid as a wave-built shelf (`shelf`, `lake_shelf`). Then `landwater::draw_water` traces every stream as a line, wobbles and meanders it (`meander`, Howard and Knutson 1984), marks flood plain and marsh (`wet_ground`) and cuts the ground to the water. `to_the_edge` carries rivers to the map's edge; `to_the_sea` brings each river mouth down to sea level.
 
-**Cells** (`landcells::make_world_in`). Half a cell dry is land; enclosed water is a lake cell (water to the economy) or an inlet (land). Tideways carry a river's flow to the sea, making `estuary`, `navigable` and `coast` cells. Terrain, corn land, grass and woods are read from each cell's year (`globeland::season`, `corn_climate`, `trees_grow`, `terrain`); stone and clay from the rock; the grounds the mines dig (coal, iron, copper, the salts and the rest of `data/deposits.toml`'s grounds) are laid by matter's crust from the planet as the region is handed over (`isostate_matter::crust::region`, kept in the region's file), each node read at sixteen points of the worn planet as the globe reads its own riches, within a working's reach (300 m, a well's 2,000 m); each ground is a field a square (`World::ores`) and is kept node by node for prospecting (`prospect::Deposits`). The outer ring is wild frontier: woods only. First towns: `pick_sites` (fertile country, water, coast, estuary heads, confluences, lake outlets, gaps).
+**Cells** (`landcells::make_world_in`). Half a cell dry is land; enclosed water is a lake cell (water to the economy) or an inlet (land). Tideways carry a river's flow to the sea, making `estuary`, `navigable` and `coast` cells. Terrain, grass and woods are read from each cell's year (`globeland::season`, `trees_grow`, `terrain`), and each crop's field from how well the year fits it (below, "Crops from the climate"); the fish from the water by each shore and bank ([fish.md](fish.md)); stone and clay from the rock; the grounds the mines dig (coal, iron, copper, the salts and the rest of `data/deposits.toml`'s grounds) are laid by matter's crust from the planet as the region is handed over (`isostate_matter::crust::region`, kept in the region's file), each node read at sixteen points of the worn planet as the globe reads its own riches, within a working's reach (300 m, a well's 2,000 m); each ground is a field a square (`World::ores`) and is kept node by node for prospecting (`prospect::Deposits`). The outer ring is wild frontier: woods only. First towns: `pick_sites` (fertile country, water, coast, estuary heads, confluences, lake outlets, gaps).
 
 ### What a way reads of the height
 
@@ -36,14 +36,20 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 | `h_ref` | 1,500 m | 1 in `h` | by hand |
 | `MOUNTAIN_RELIEF_M`, `MOUNTAIN_SLOPE` | 260 m, 0.2 | mountains; also warmest month < 10 °C | by hand |
 | `HILL_SLOPE` | 0.05 | hills; where carting costs 1.7× | haulage on 1750 roads |
-| `growth` | 3000(1 − e^(−0.0009695(E−20))) g/m² | corn against England's year | Lieth and Box 1972 |
-| `ripens` | 600 to 1,100 degree-days | corn ripens | barley and oats |
+| the crops' needs | each crop's warmth, rain, killing frost and season | crop fields | FAO's EcoCrop, row by row (`crates/isostate-matter/data/crop_climate.toml`) |
+| `NIGHT_BELOW_MEAN_C` | 5 °C | a month's nights, for the killing frost | by hand: half a usual day's swing |
 | `trees_grow` | 9 to 11 °C; wetness 0.2 to 0.65 | tree line, aridity | Thornthwaite |
 | `CORN_BEST` | 1 | no year better than England's | by hand |
 | `COAL_SCALE`, `IRON_SCALE` | 2, 4; cut 0.18, 0.15 | grade to field: coal's for coal, iron's for every other ground (the only ore measured against the island) | by hand |
 | shelf | A 0.10 sand, 0.063 silt; 10 m closure | coast floor | Dean's profile |
 | `SITES_APART` | 17 cells | first towns apart | by hand |
 | `land_theta`, `land_adjust`, `land_fixed_cost` | 3, 0.2, 0.15 | land market | by hand |
+
+## Crops from the climate
+
+Goods.md, piece 5. Each crop of `crates/isostate-matter/data/crop_climate.toml` has what it asks of a year, read row by row from FAO's EcoCrop: the mean warmth of its growing season (none at or below TMIN, the best from TOPMN to TOPMX, none at or above TMAX), the year's rain the same way, the killing temperature where the database gives one, and the length of its quickest variety's season (GMIN). `isostate_matter::crop_climate::Crop::fit` reads a place's twelve months against it as DIVA-GIS's EcoCrop does: for each month a run of GMIN months could start in, the run's warmth is its worst month's, a run with a month whose nights (the mean less 5 °C) fall below the killing temperature fits nothing, and the crop fits as the lesser of the best run's warmth and the year's rain. A square's flood plain (its river's share) is watered to the crop's best where the year is too dry. The crop's field on a square is its fit times what every crop asks of the ground: level, neither sodden nor marsh, on a kindly soil or the plain's silt (`landcells::make_world_in`, `World::crops`).
+
+The farm's grain is the best of the cereals (wheat, barley, oats, rye, maize, rice, sorghum, pearl millet) against England's own year for wheat (`globeland::grain_climate`), so that a square with England's year keeps England's corn land, held at `CORN_BEST`. Cotton, flax and hemp are each a land sector of their own on their crop's field, bidding for the ground beside the grain, the grazing and the hay (`land::sector_bids`); none is written to grow anywhere, so cotton in a hot region and wheat in a cool one come from the fits. A sector whose field is a crop tills (`Content::tilled`): the weather, husbandry and the farm's machines are its. A region where no square's year fits a crop does not make it (`mines::makeable`, `prices::priced`), and the Deposits view names it under Missing.
 
 ## What must stay true
 
@@ -61,7 +67,9 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 
 ## What is wrong with it
 
-- Crops, ores and the region's size are World work in [ROADMAP.md](../ROADMAP.md): "Ores from the planet", "Crops from the climate, and fish", "regions half as long again" ([regions](../designs/regions.md)). Corn is one crop read against England's year.
+- The region's size is World work in [ROADMAP.md](../ROADMAP.md): "regions half as long again" ([regions](../designs/regions.md)).
+- Every cereal yields as much grain as wheat where its year fits it as well: no source opened gave maize's, rice's or the millets' yields before 1900 beside wheat's. Rice's far heavier work an acre is not counted.
+- The potato, the crops of the table's other goods (sugar, tea, tobacco, the vine) and the orchards are not in the table.
 - Rivers are drawn 2.5 times too wide, and the core's meanders are laid on the planet's courses; [water-ground.md](../designs/water-ground.md).
 - The land market's logit width and speed are picked by hand: ROADMAP "Prices that ration".
 - The tests' land is cut at today's cell size; when regions grow, it keeps its own size and needs no cutting again unless the cell does.

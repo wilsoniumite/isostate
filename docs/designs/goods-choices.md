@@ -85,6 +85,26 @@ Landfall's real wage in 1800 was 0.42, 0.07 and 0.04 of 1750's on planets 1 to 3
 
 After, landfall's real wage in 1800 is 0.50, 0.84 and 0.38. What is left lies outside the goods, in first-money's files, named and not touched: plant ordered is delivered behind the month's other buyers and at the pace's share (`econ.rs`, `capacity_orders`), so that while bricks are short a works' plant wears out faster than its orders arrive and the nominal wage halves in the colony's first twenty years on every planet; and on planet 3 every hand loom of the harbour town closed within two years about 1768 (`firms.rs`), cloth then cost 38 times the wage, and the looms came back slowly for want of tools (the smithy's tools at 85 times the wage).
 
+## Crops (18 December 2026, piece 5)
+
+What each crop asks of a year is FAO's EcoCrop, row by row, with its EcoPort code (`crates/isostate-matter/data/crop_climate.toml`, read from the OpenCLIM project's copy of the database): its season's warmth, its year's rain, its killing frost and its quickest variety's season. Not chosen. What is chosen:
+
+| Number | Value | Why |
+|---|---|---|
+| the run of months | the quickest variety's season (GMIN), where DIVA-GIS takes the mean of the quickest and the slowest | the farmer sows the variety his season allows; read on the mean, wheat would ripen nowhere north of 50°, nor in England, which grew 20.8 bushels an acre of it in 1768-71 (Clark 2002, table 9, after Turner and others 2001) |
+| `NIGHT_BELOW_MEAN_C` | 5 °C | the planet gives a month's mean only: a month's nights for the killing frost, half a usual day's swing of 10 °C |
+| each cereal's grain | wheat's, where its year fits it as well | matter's grain is wheat's; no source opened gave maize's, rice's or the millets' yields before 1900 beside wheat's |
+| hemp's row | EcoCrop's *Cannabis sativa* ssp. *indica* (4127) | the database has no other hemp; fibre hemp is the same species |
+| cotton's yield | matter's row at 0.2 t of lint a hectare | about the American South's of the 1870s, from memory and unchecked |
+| flax's and hemp's yields | matter's rows at 0.6 and 1 t of fibre a hectare | from memory and unchecked |
+| the fibres' A | the farm's measured 1750 (`[measured.farm]`) | their fields share the farm's soil, slope and silt |
+
+Until this piece, corn was one crop read against England's year (Lieth and Box's growth from the water used, ripening from 600 to 1,100 degree-days), and cotton and hemp were made by works with no land at all; flax was folded into the cloth it made.
+
+## Fish (18 December 2026, piece 5)
+
+Matter's row "catch fish from boats off a shore or a bank" (`living.rs`): fresh whole fish, three quarters water, a fifth protein, a twentieth fat, 0.3 hours a kilogram landed (a crew of four landing about 30 t in a year of 2,500 hours each). A load is worth 12.67 Mcal at the table (0.7 Mcal a kilogram of whole fish). The water's numbers are in [rules/fish.md](../rules/fish.md). Every one is an estimate; none was read from a source. The fishery's A is the iron mine's measured 1750, as every mine's is.
+
 ## Where it stands (18 December 2026, after the metals, the usual size and the wage)
 
 The whole-game test on planet 7: landfall 91 of 102 goods by 1800, the settled start 94 of 111 by 1775 (before these mends 70 of 100 and 92 of 110; main 152 of 185 and 159 of 197). The golden hashes move, as they must with new content: refreshed at the end, after merging origin/main, with `ISOSTATE_GOLDEN_WRITE`.

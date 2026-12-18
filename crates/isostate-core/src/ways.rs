@@ -1432,29 +1432,41 @@ mod tests {
         let (st, railway) = island();
         let (P, C) = (default_params(), default_content());
         let canal = crate::canals::way(&st, &C, &P);
-        // a canal between the first two towns that have a way round the mountains
+        // a canal between the first two towns that have a way round the mountains and that the
+        // water does not join more cheaply already (since the crops from the climate, 18 December
+        // 2026, the first two such towns of the tests' land are)
         let route = build_graph(&st.world, &vec![false; st.N], &canal.build);
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
+        let towns: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
+        let base = tr::distances(&st.graph, &towns);
+        let laid_on = |path: &[usize]| {
+            let mut laid = vec![false; st.N];
+            for &c in path {
+                laid[c] = true;
+            }
+            laid
+        };
         let mut path = Vec::new();
         'pairs: for &a in &act {
             for &b in &act {
                 let (na, nb) = (st.town_node[a], st.town_node[b]);
                 let paths = tr::dijkstra(&route, &[(na, 0.0)], Some(nb));
                 if a < b && paths.dist[nb] < 1e5 {
-                    path = tr::path_cells(&paths.pred, na, nb);
-                    break 'pairs;
+                    let p = tr::path_cells(&paths.pred, na, nb);
+                    let mut g = st.graph.clone();
+                    lay_line(&mut g, &st.world, &canal, &laid_on(&p), &p, &p);
+                    let fresh = tr::distances(&g, &towns);
+                    if (0..st.N).any(|c| fresh[c].is_finite() && fresh[c] < base[c]) {
+                        path = p;
+                        break 'pairs;
+                    }
                 }
             }
         }
         assert!(path.len() > 6, "two towns can be joined by canal");
         assert!(path.iter().all(|&c| st.world.terrain[c] != MOUNTAINS), "no canal over the mountains");
-        let towns: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
         let mut g = st.graph.clone();
-        let base = tr::distances(&g, &towns);
-        let mut laid = vec![false; st.N];
-        for &c in &path {
-            laid[c] = true;
-        }
+        let laid = laid_on(&path);
         let same = |quick: &[f64], fresh: &[f64]| {
             (0..st.N).all(|c| if fresh[c].is_finite() { (quick[c] - fresh[c]).abs() <= 1e-9 * fresh[c].max(1.0) } else { !quick[c].is_finite() })
         };

@@ -719,16 +719,17 @@ mod tests {
 
     #[test]
     fn carts_keep_to_their_roads_and_their_bridges() {
-        // island 6 on the tests' land, played to 1900, with the tree's overlay at stage 1: of
-        // seeds 1 to 12 the one whose carts cross the most bridges (9 and 6; island 7's cross
-        // none). (The case was found on the island maker's island 7, and until 17 December 2026
+        // island 3 on the tests' land, played to 1900, with the tree's overlay at stage 1: of
+        // seeds 1 to 12 the one whose carts cross the most bridges in both cases (6 and 6; island
+        // 7's cross none; island 6 crossed 9 and 6 until each crop had its field, 18 December
+        // 2026, and 1 and 7 after). (The case was found on the island maker's island 7, and until 17 December 2026
         // played on the old island, where a cart in 1900 rode a bridge with a wheel 0.013 in the
         // air: a fault of the carts' drawing, which that land alone showed.)
         // The case is played twice: with every road drawn, as it was found (`network::ALL_IN_TEST`),
         // and with the roads the carts wore (`network::drawn_links`), on which there are fewer
         // main roads and so fewer rounds; the tests' land is a quarter of a region, and has fewer
         // than the island had (4 to 6 a year, where the island had 10 or more)
-        let r = crate::live::played_at_stage(6, 150, 1).expect("the game starts");
+        let r = crate::live::played_at_stage(3, 150, 1).expect("the game starts");
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
         for all in [true, false] {

@@ -621,6 +621,9 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
     world.forest_pot = vec![0.0; N];
     world.rock = vec![0.0; N];
     world.clay = vec![0.0; N];
+    // the crops (goods.md, piece 5): a field for each crop of the table, in its order
+    let crop_keys: Vec<String> = isostate_matter::crop_climate::crops().iter().map(|c| c.key.clone()).collect();
+    world.crops = crop_keys.iter().map(|k| crate::world::CropField { crop: k.clone(), field: vec![0.0; N] }).collect();
     // (the grounds the mines dig are the planet's, laid by `globeland::build`)
     let rich = P.riches;
     for c in 0..N {
@@ -640,13 +643,19 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         let s = &seasons[c];
         let wet_rain = s.wetness as f64 * crate::globeland::island_season().evaporation_mm as f64;
         let warm = s.warmest_c as f64;
-        // corn: the year's growth against the island's, and how far the
-        // corn ripens (the flood plain watered by its river); sodden as the island's
-        // (no year better for corn than England's: `globeland::CORN_BEST`)
-        let grow = crate::globeland::corn_climate(s, fp).min(crate::globeland::CORN_BEST);
+        // the crops (goods.md, piece 5): how well the square's year fits each crop of the table
+        // (FAO's EcoCrop, the flood plain watered by its river), times the ground every crop asks for,
+        // level, neither sodden nor marsh, on a kindly soil or the plain's silt. The farm's grain is the
+        // best of the cereals against England's wheat (no year better for corn than England's:
+        // `globeland::CORN_BEST`), so that a square with England's year keeps England's corn land
+        let fits = crate::globeland::crop_fits(&months.temp_c[c], &months.rain_mm[c], fp);
+        let grow = crate::globeland::grain_climate(&fits).0.min(crate::globeland::CORN_BEST);
         let sodden = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, wet_rain);
-        let f = (0.06 + 0.82 * grow * level * sodden * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
-        world.fertility[c] = f.clamp(0.0, 1.0);
+        let ground = |fit: f64| ((0.06 + 0.82 * level * sodden * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * fit * (1.0 - 0.6 * ma)).clamp(0.0, 1.0);
+        world.fertility[c] = ground(grow);
+        for (k, fit) in fits.iter().enumerate() {
+            world.crops[k].field[c] = ground(*fit);
+        }
         // grass: the island's cool uplands and bare tops read by the
         // warmest month, at England's 6.5 °C a km from its 16.1 °C July
         // (50 to 280 m is 15.8 to 14.3 °C, 420 to 800 m is 13.4 to 10.9 °C); none in a desert
@@ -674,6 +683,9 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
     world.river = river;
     world.navigable = navigable;
     world.coast = coast;
+    // the fish the water by each land square holds (docs/rules/fish.md)
+    let open_sea: Vec<bool> = (0..N).map(|c| !world.land[c] && !lake[c]).collect();
+    world.fish = crate::fish::field(W, H, &world.land, &open_sea, &lake, &lf.discharge, &world.river);
     world.jitter = jitter;
 
     // town sites: where towns really grew

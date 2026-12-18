@@ -237,6 +237,8 @@ pub mod principles;
 pub mod materials;
 pub mod living;
 pub mod crops;
+// what each crop asks of a year (goods.md, piece 5): read by the region's land
+pub mod crop_climate;
 pub mod machines;
 pub mod templates;
 pub mod cover;

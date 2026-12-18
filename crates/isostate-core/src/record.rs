@@ -822,7 +822,8 @@ pub(crate) fn today() -> String {
 pub const STATIC_FIELDS: [&str; 7] = ["fertility", "ore", "coal", "rock", "clay", "pasture", "forest_pot"];
 
 /// The fields a record keeps: `STATIC_FIELDS` ("ore" is iron), then every
-/// other ground the region holds (`World::ores`), by its name.
+/// other ground the region holds (`World::ores`), by its name, then each crop's
+/// and the fish's that the land has (`world::land_fields_kept`).
 pub fn field_names(world: &World) -> Vec<String> {
     let mut out: Vec<String> = STATIC_FIELDS.iter().map(|f| f.to_string()).collect();
     for o in &world.ores {
@@ -830,6 +831,7 @@ pub fn field_names(world: &World) -> Vec<String> {
             out.push(o.ground.clone());
         }
     }
+    out.extend(crate::world::land_fields_kept().into_iter().filter(|f| world.field(f).is_some_and(|v| v.len() == world.W * world.H)));
     out
 }
 

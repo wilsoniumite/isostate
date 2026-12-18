@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: ores from the planet (goods.md, piece 4): every ore dug by a mine on
-# its ground, salterns on the salt ground, the soil's ores folded into crops
-1750-1775 economy  0x137e5e798e8d9b3a
-1750-1775 books    0x98ae6f0da8c759b3
-1750-1775 news     0x1d8289447708151d
-1750-1775 run.bin  0x85ca16cb3a5730d4
+# Taken: crops from the climate and fish: a field for each crop, cotton, flax
+# and hemp on land, fish caught from boats
+1750-1775 economy  0xc83db3d624ea5267
+1750-1775 books    0x98bc7d20b23b357f
+1750-1775 news     0x6b6a4361cf685534
+1750-1775 run.bin  0x382d09d76c90ed73

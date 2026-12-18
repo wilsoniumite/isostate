@@ -86,6 +86,8 @@ pub fn write(c: &mut Ctx) {
     let farm = c.b.m.add_site("farmland", None, "ha a year");
     let forest = c.b.m.add_site("forest", None, "ha a year");
     let whales = c.b.m.add_site("whales", Some(5.0e7), "kg of oil a year");
+    // the fish of the sea's shallows, the lakes and the rivers, caught from boats off a shore or a bank
+    let fishing = c.b.m.add_site("fishing grounds", None, "kg of fish a year");
     let water = c.need("water");
     let work = c.need("work");
     // the air's carbon dioxide, for plants only (the chemistry's rows never see it)
@@ -252,6 +254,13 @@ pub fn write(c: &mut Ctx) {
             c.nature_with("forest", format!("grow, fell and mill-saw {s}"), vec![(work, 100.0)], vec![(g, rho)], h(3.0 + 4.0), vec![(forest, 1.0 / m3_ha)], req(&["steam_engine"]));
         }
     }
+    // fish, caught by lines and nets from small boats within a day's row or sail of the shore: fresh and
+    // whole, three quarters water, a fifth protein and a little fat (the round values of white and oily
+    // fish together, stated), 0.3 hours a kilogram landed (a crew of four landing about 30 t in a year of
+    // 2,500 hours each, stated: an estimate, no source opened). What the water holds bounds the catch, in
+    // the game's land (fish.rs in the core), not here
+    let fish = nat(c, "fish", "fish (fresh, whole)", &[("H2O", 0.76), ("C5H9NO2", 0.19), ("C57H110O6", 0.05)]);
+    c.nature("farm", "catch fish from boats off a shore or a bank".into(), vec![(fish, 1.0)], h(0.3), vec![(fishing, 1.0)], Req::default());
     // whale oil, beeswax and ice, gathered
     let oil = nat(c, "whale_oil", "whale oil", &[("C57H110O6", 1.0)]);
     c.nature("farm", "hunt whales for their oil".into(), vec![(oil, 1.0)], h(1.5), vec![(whales, 1.0)], Req::default());

@@ -64,6 +64,12 @@ fn land_hash(w: &World) -> u64 {
     for field in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore_or_zero("iron"), &w.ore_or_zero("coal"), &w.jitter, &w.forest0] {
         h.f64s(field);
     }
+    // the crops' fields and the fish (goods.md, piece 5)
+    for c in &w.crops {
+        h.bytes(c.crop.as_bytes());
+        h.f64s(&c.field);
+    }
+    h.f64s(&w.fish);
     w.town_sites.iter().for_each(|&c| h.word(c as u64));
     if let Some(lf) = &w.landform {
         h.word(lf.fine as u64);
@@ -101,8 +107,8 @@ fn land_of(seed: u64) -> World {
     sim::init_state(&P, &test_content()).0.world
 }
 
-/// Taken on 17 December 2026, the day the island maker left the core.
-const FROZEN: u64 = 0x592d9e9c035239a3;
+/// Taken on 18 December 2026, when each crop and the fish got a field of their own.
+const FROZEN: u64 = 0xef62dc058459b91d;
 
 #[test]
 fn the_tests_land_has_not_moved() {

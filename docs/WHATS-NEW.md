@@ -4,6 +4,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Crops grow where the weather suits them.** Each square grows the cereal its year fits best, from wheat to rice and millet. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
+
+**Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
+
 **Ores come from the planet.** Every ore is dug where the planet laid it. A region with no copper goes without copper. Every coast makes its own salt. The map's Missing row names what the region lacks.
 
 **One window.** The menu and the game share one window now. While a game is made, you watch its planet being made. Leaving a game brings back the menu at once. The window no longer blinks out and back like a shy lighthouse.

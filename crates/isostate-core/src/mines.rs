@@ -226,8 +226,10 @@ pub fn surface_bids(C: &Content, mut bids: Mat) -> Mat {
 /// The books of the months since the last review: what each working had in
 /// hands, what it raised and what it paid in royalty; and what was raised goes
 /// against the cells it came from.
-fn close_books(st: &mut State) {
+fn close_books(st: &mut State, C: &Content) {
     let (R, N) = (st.mine_sectors.len(), st.N);
+    // fish (docs/rules/fish.md): the year's catch off each square's water
+    let mut caught: Option<(Vec<f64>, f64)> = None;
     let months = st.mine_months.max(1) as f64;
     for r in 0..R {
         for c in 0..N {
@@ -236,12 +238,22 @@ fn close_books(st: &mut State) {
             st.mine_royalty[(r, c)] = st.mine_acc[(2 * R + r, c)];
             st.mine_heap[r * N + c] += st.mine_out[(r, c)];
         }
+        let s = st.mine_sectors[r];
+        let fishing = C.sector_field[s] == crate::world::FISH;
         for c in 0..N {
             let h = st.mine_head[r * N + c];
             if h >= 0 {
-                st.mine_dug[(r, c)] += st.mine_out[(r, h as usize)] * st.mine_share[(r, c)];
+                let out = st.mine_out[(r, h as usize)] * st.mine_share[(r, c)];
+                st.mine_dug[(r, c)] += out;
+                if fishing {
+                    caught.get_or_insert_with(|| (vec![0.0; N], C.unit_t[C.sector_good[s]].unwrap_or(0.0181))).0[c] += out;
+                }
             }
         }
+    }
+    if C.sector_field.iter().any(|f| f == crate::world::FISH) {
+        let (catch, unit_t) = caught.unwrap_or_else(|| (vec![0.0; N], 0.0181));
+        crate::fish::year(st, &catch, unit_t);
     }
     st.mine_acc.fill(0.0);
     st.mine_months = 0;
@@ -386,7 +398,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
     let worth = m.open_at.max(0.0);
     let (R, T) = (st.mine_sectors.len(), st.T_max);
     let (H, W) = (st.world.H, st.world.W);
-    close_books(st);
+    close_books(st, C);
     let offs = offsets(m.reach);
     // a town founded this year has no year's wage or prices yet (FAMILIES.md,
     // "Surprises"): its workings are reckoned at this month's, or the country's
@@ -405,8 +417,16 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         let outs = &C.sector_outputs[s];
         // (a field the world does not make is refused when the game is made)
         let Some(field) = st.world.field(&C.sector_field[s]) else { continue };
+        let fishing = C.sector_field[s] == crate::world::FISH;
         let fx: Vec<f64> = (0..N)
-            .map(|c| if st.world.land[c] && st.market_news.as_ref().is_none_or(|n| n.proved(r, c)) && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
+            .map(|c| {
+                if !(st.world.land[c] && st.market_news.as_ref().is_none_or(|n| n.proved(r, c)) && field[c] > 0.0) {
+                    return 0.0;
+                }
+                // fish (docs/rules/fish.md): what the water holds now, in place of the deposit's wearing
+                let rich = if fishing { crate::fish::rich(st, c, field[c]) } else { worn(P, field[c], st.mine_dug[(r, c)]) };
+                m::powf(rich, 1.0 / a)
+            })
             .collect();
         let hx: Vec<f64> = offs.iter().map(|o| m::powf(1.0 / (1.0 + m.haul * o.2), 1.0 / a)).collect();
         // what a pit head would pay: the port's bid for land (`land::sector_bids`),
@@ -960,10 +980,18 @@ pub fn makeable(world: Option<&crate::world::World>, C: &Content) -> Vec<bool> {
     makeable_where(C, &|field: &str| world.is_none_or(|w| holds(w, field)))
 }
 
-/// Whether the region holds any of the ground `field` names (a sector's
-/// field that is no ground, as farmland, always).
+/// Whether the region holds any of the ground `field` names, any square whose
+/// year a crop of its own fits (cotton, flax, hemp), or any water with fish
+/// (a sector's other fields, as the farm's grain, always).
 fn holds(w: &crate::world::World, field: &str) -> bool {
-    !crate::world::is_ground(field) || w.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0))
+    let any = |f: Option<&[f64]>| f.is_some_and(|f| f.iter().any(|&v| v > 0.0));
+    if crate::world::is_ground(field) {
+        any(w.ore_field(field))
+    } else if crate::world::is_crop(field) || field == crate::world::FISH {
+        any(w.field(field))
+    } else {
+        true
+    }
 }
 
 /// The grounds the region lacks that stop a good it could otherwise make
@@ -973,7 +1001,14 @@ fn holds(w: &crate::world::World, field: &str) -> bool {
 pub fn missing(world: &crate::world::World, C: &Content) -> Vec<(String, Vec<usize>)> {
     let here = makeable(Some(world), C);
     let mut out = Vec::new();
-    for ground in isostate_matter::crust::grounds() {
+    // the grounds, then the crops of their own and the fish the sectors work
+    let mut grounds = isostate_matter::crust::grounds();
+    for f in &C.sector_field {
+        if (crate::world::is_crop(f) || f == crate::world::FISH) && !grounds.contains(f) {
+            grounds.push(f.clone());
+        }
+    }
+    for ground in grounds {
         if holds(world, &ground) {
             continue;
         }

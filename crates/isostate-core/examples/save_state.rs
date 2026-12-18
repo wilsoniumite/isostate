@@ -47,7 +47,7 @@ use isostate_core::canals::{CanalState, CanalYear, Link};
 use isostate_core::chronicle::{ChronicleState, Why};
 use isostate_core::engel::EngelState;
 use isostate_core::landcells::Landform;
-use isostate_core::world::OreField;
+use isostate_core::world::{CropField, OreField};
 use isostate_core::firms::SameCounts;
 use isostate_core::mat::{FirmOrders, Mat};
 use isostate_core::mines::Working;
@@ -353,8 +353,9 @@ bin_struct!(RailOpened { year, a, b, km });
 bin_struct!(Why { test, series, value, threshold, baseline, note });
 bin_struct!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
 bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_town, firm_labor_by_town, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
-bin_struct!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ores, jitter, town_sites, forest0, landform });
+bin_struct!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ores, crops, fish, jitter, town_sites, forest0, landform });
 bin_struct!(OreField { ground, field });
+bin_struct!(CropField { crop, field });
 bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling, river });
 bin_struct!(SeriesMeta { label, group, unit });
 bin_struct!(ObserverState { cross_state, milestones, last_alarm, peak, in_slump, slump_start, trough, first_output, base, groups, crossings });
@@ -681,6 +682,7 @@ state_parts! {
     mine_sectors: "mines", mine_opened: "mines", mine_left: "mines", mine_idle: "mines", mine_head: "mines", mine_heap: "mines",
     mine_districts: "mines", mine_dug: "mines", mine_share: "mines", mine_promise: "mines", mine_rich: "mines", mine_surface: "mines",
     mine_hands: "mines", mine_out: "mines", mine_royalty: "mines", mine_acc: "mines", mine_months: "mines", mine_wages: "mines", mine_crew_each: "mines", mine_year: "mines",
+    fish_stock: "mines",
     canal: "canals",
 }
 
