@@ -102,6 +102,12 @@ pub(crate) fn strip_years(ny: usize) -> Replay {
     // Ashby grows 30 grain, Brill 12; Brill raises 5 coal
     r.holds.made_towns = 2;
     r.holds.made = (0..ny).flat_map(|_| [30.0, 0.0, 12.0, 5.0]).collect();
+    // what each costs to make there: grain made at home, coal brought to Ashby from Brill
+    // (docs/rules/reckoning.md; a source's code is 1 + the methods + the sectors + the town)
+    r.holds.reckoned = (0..ny).flat_map(|_| [0.9, 1.1, 1.2, 0.7]).collect();
+    r.holds.reckoned_parts = (0..ny).flat_map(|_| [140, 60, 0, 55, 90, 50, 20, 95, 150, 50, 0, 55, 120, 80, 30, 25]).collect();
+    r.holds.reckoned_from = (0..ny).flat_map(|_| [1, 4, 1, 2]).collect();
+    assert_eq!(crate::overlay::measure::cost_from(&r, 4), "brought from Brill");
     r.workings = (0..ny).map(|_| vec![replay::Working { cell: 3, class: 8, opened: 1750, hands: 4.0, out: 5.0, heap: 20.0, surface: 0.01 }]).collect();
     // traffic: carts from the third square to Ashby's, by cart, and from Brill's to the third, by rail
     let mut goods = vec![0u8; 4 * 4];
@@ -262,7 +268,7 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration"]);
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "cost", "gap"]);
     // (a good's trade and its routes lie over its prices: their stacks' first row is the Colour's)
     for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE && m != M::ROUTES) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
@@ -296,8 +302,9 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
     let words = |q: &str| search_hits(&r, q, None).iter().map(|h| hit_words(&r, h)).collect::<Vec<_>>();
     assert_eq!(words("rent"), ["Rent"]);
     assert_eq!(words("work land"), ["Workers on the land"]);
-    assert_eq!(words("price coal"), ["Prices \u{00b7} Coal"]);
-    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal", "Routes \u{00b7} Coal"]);
+    // (the price over its cost is found by its price too)
+    assert_eq!(words("price coal"), ["Prices \u{00b7} Coal", "Price over cost \u{00b7} Coal"]);
+    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal", "Routes \u{00b7} Coal", "Cost to make \u{00b7} Coal"]);
     assert!(words("").is_empty() && words("gin").is_empty());
     // an answer puts its measure on the map: the ready stack whose first measure it is
     let mut ov = MapOverlay::new(None, 0);
@@ -547,7 +554,7 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     // the change shows on every Colour with a figure at a square or a town: the five with a Trend
     // of their own, and the way to market and the workers on the land
     for kind in M::all() {
-        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS | M::METHODS | M::DENSITY | M::MADE_KM2 | M::MADE_HEAD), "{kind:?}");
+        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS | M::METHODS | M::DENSITY | M::MADE_KM2 | M::MADE_HEAD | M::COST | M::GAP), "{kind:?}");
     }
     // a year held, and the change in the measure's own unit, on the command line
     let c = parse("wages+since1755+unit", &r).unwrap();

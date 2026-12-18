@@ -4,7 +4,7 @@
 
 ## At a glance
 
-- **Rules running: 39 of the 44** that `params::RULES` lists (params.rs:551), on the settled start. Off: `frontier`, `immigration`, `joint`, `carriage`; `start` is the choice of start, not a rule. Of the 39, 8 only watch or keep records and move nothing: `chronicle`, `accounts`, `gauges`, `linked`, `pay`, `traffic`, `squares`, `rail_course` (`ways`). About fifteen more mechanisms run with no table of their own, on the plain fields at the top of `Params`; they have rows below.
+- **Rules running: 40 of the 45** that `params::RULES` lists (params.rs:551), on the settled start. Off: `frontier`, `immigration`, `joint`, `carriage`; `start` is the choice of start, not a rule. Of the 40, 9 only watch or keep records and move nothing: `chronicle`, `accounts`, `gauges`, `reckoning`, `linked`, `pay`, `traffic`, `squares`, `rail_course` (`ways`). About fifteen more mechanisms run with no table of their own, on the plain fields at the top of `Params`; they have rows below.
 - **Numbers picked by hand: about 362** (365 on 17 December; `who_works` lost three on 18 December). Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
 - **Calendar years that change behaviour: 12 places on the settled start, 13 on the landing.** Counted as each place in rule code or rule data where the year of the calendar, not a cause, decides what happens: nine single years (1792 and 1877 count as one rule), two dated tables, and one trend by the year. The list is at the foot of the page.
 
@@ -132,7 +132,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 
 ## Rules that only watch
 
-`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
+`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such, read through `reckoning`), `reckoning` (what each good costs to make or bring in each town; 12% on plant, `hurdle`, and two numbers of its own, `SETTLED` and `PASSES`, picked by hand), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
 
 ## Switches that may be off in a new game
 

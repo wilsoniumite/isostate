@@ -6,6 +6,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The great families have left.** No game began with them, and now they are gone for good. The map's Great families' land view went with them. Every works is held by the people who paid for it. The families left no forwarding address.
 
+**What a thing costs to make.** Each year the game works out what each good costs each town to make, or to bring in. It splits that into hours of work, ground, waiting and carriage. A good's card shows it as Cost, and two maps show how far the price sits from it. In 1800 machinery sells for over thirty times what it costs to make, and no millwright has noticed.
+
 **Who earns.** Wives, daughters and children of ten work now, each at their own pay. A woman earns half a man's year, a child a quarter. Workers live on their pay, and the profits of works and shops go to the owners. Workers no longer find dividends in their pockets, and were never sure where those came from.
 
 **One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.

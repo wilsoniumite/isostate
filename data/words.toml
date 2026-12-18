@@ -71,6 +71,11 @@ also = ["prices"]
 see = ["market_town", "transport"]
 wiki = ["Price"]
 
+[term.cost_to_make]
+name = "Cost to make"
+says = "What a unit costs a town to make the least costly way, or to bring from another town. It is worked out each year from wages, rent, carriage and 12% a year on equipment. A price above it draws new firms, and a price below it closes them."
+see = ["price", "equipment", "ground_rent", "transport"]
+
 [term.margin]
 name = "Margin"
 says = "Price minus the cost of materials, heat and labour, for one unit. Ground rent is paid out of the margin."

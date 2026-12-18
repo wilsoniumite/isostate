@@ -1724,6 +1724,19 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
         let of = |c: usize| (0..slots * ng).map(|i| year[i * kg + c]).collect::<Vec<f32>>();
         (made, price, sent, received) = (of(col("made")), of(col("price")), of(col("sent")), of(col("received")));
     }
+    // the reckoning of the same year, laid out as the books' table: what each good cost to make or
+    // bring in each town, its four parts as shares and where it came from (the core's `reckoning.rs`)
+    let (mut reckoned, mut reckoned_parts, mut reckoned_from) = (Vec::new(), Vec::new(), Vec::new());
+    if let Some(y) = iso::reckoning::last(st).filter(|y| !made.is_empty() && y.price.len() == made.len()) {
+        reckoned = y.price.iter().map(|&p| p as f32).collect();
+        reckoned_parts = (0..y.price.len())
+            .flat_map(|k| {
+                let p = y.price[k];
+                (0..4).map(move |j| if p.is_finite() && p > 0.0 { ((y.parts[k * 4 + j] / p).clamp(0.0, 1.0) * 255.0).round() as u8 } else { 0 })
+            })
+            .collect();
+        reckoned_from = y.from.iter().map(|&c| c as i32).collect();
+    }
     // the timber standing, on the fields' scale
     let cover = if st.cover.len() == n { iso::record::field_bytes(&st.cover) } else { Vec::new() };
     // how much of each worked deposit's richness the hands still meet (mines.rs, E)
@@ -1752,7 +1765,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     }
     // the year's flows between towns, for the Trade measure's arcs
     let flows = if st.acct.on && h.n > 0 { st.acct.year(h.n - 1).map(|y| crate::arcs::flows_of(y.trade)).unwrap_or_default() } else { Vec::new() };
-    replay::HoldsYear { made, price, sent, received, flows, cover, left, now }
+    replay::HoldsYear { made, price, sent, received, reckoned, reckoned_parts, reckoned_from, flows, cover, left, now }
 }
 
 /// Add news to the run's list, each item with its place in the simulation's list.

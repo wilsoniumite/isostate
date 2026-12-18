@@ -89,7 +89,8 @@
 //!                     the note's line (key:N opens it, key:Enter keeps the
 //!                     note, key:Escape drops it, key:Backspace takes a letter
 //!                     back: note.rs); settle waits for the note's picture
-//!     card:GROUP      open a goods group or a good by name, or card:back or card:close
+//!     card:GROUP      open a goods group or a good by name, or card:back or card:close;
+//!                     card:good:NAME the good alone where a group has its name (grain)
 //!     point:NAME      on a goods card, hover over a row or a method by label
 //!     point:NAME      in a sandbox's Making panel (town_flow.rs), rest the
 //!                     pointer on the box whose name starts so, or on the
@@ -131,7 +132,8 @@
 //!     chip:NAME       click a ready stack on the map's column: rent, areas,
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
-//!                     made_head, trade, works, routes, or plain (and pill, the
+//!                     made_head, trade, works, routes, migration, owners, cost,
+//!                     gap, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -543,7 +545,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill")),
             "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
             "search" => Step::Search(Some(arg.to_string())),
             "base" => Step::Base(match arg {
@@ -2187,8 +2189,8 @@ mod tests {
         assert_eq!(parse("key:Nope").err().unwrap(), "key:Nope: no key called Nope");
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");

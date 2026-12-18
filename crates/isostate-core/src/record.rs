@@ -1071,6 +1071,29 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         arrays.push(u8_array("use_rungs", vec![n_years, T, nu], rec.use_rungs.clone()));
         arrays.push(f32_array("use_quality", vec![n_years, T, nu], &rec.use_quality));
     }
+    // the reckoning (docs/rules/reckoning.md): each year's reckoned price of each good in
+    // each town (NaN for none), its four parts as shares 0 to 255, and where it comes from
+    // (`reckoning::Source::code`), laid over the record's years
+    let rk = &st.reckoning;
+    if !lite && rk.on && rk.years() > 0 && rk.towns == T && rk.goods == C.G {
+        let G = C.G;
+        let (mut price, mut shares, mut from) = (vec![f32::NAN; n_years * T * G], vec![0u8; n_years * T * G * 4], vec![0i32; n_years * T * G]);
+        for k in 0..rk.years() {
+            let Ok(at) = usize::try_from(rk.first + k as i64 - y0) else { continue };
+            if at >= n_years {
+                continue;
+            }
+            let (a, b) = (k * T * G, at * T * G);
+            price[b..b + T * G].copy_from_slice(&rk.prices[a..a + T * G]);
+            shares[b * 4..(b + T * G) * 4].copy_from_slice(&rk.shares[a * 4..(a + T * G) * 4]);
+            for i in 0..T * G {
+                from[b + i] = rk.from[a + i] as i32;
+            }
+        }
+        arrays.push(f32_array("reckoned", vec![n_years, T, G], &price));
+        arrays.push(u8_array("reckoned_parts", vec![n_years, T, G, 4], shares));
+        arrays.push(i32_array("reckoned_from", vec![n_years, T, G], &from));
+    }
     // how each idea came (`tech::WAYS`, the names in `meta.tech_ways`), in every record since 10 December 2026
     if st.tech_way.len() == C.NT {
         arrays.push(u8_array("tech_way", vec![C.NT], st.tech_way.clone()));

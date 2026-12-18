@@ -675,13 +675,18 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
         let held = replay::monthly(&a.r, name, 0, 48);
         let there = st.series.get(name);
         for t in 0..36 {
-            assert!(held[t].is_finite(), "{name} has no figure in month {t}");
-            assert_eq!(held[t].to_bits(), (there[t] as f32).to_bits(), "{name} in month {t}");
+            // (what is inside machinery has no figure while no town can make it: the reckoning
+            // finds no way, docs/rules/gauges.md)
+            let unmade = name.ends_with("_in_machinery") && there[t].is_nan();
+            assert!(held[t].is_finite() || unmade && held[t].is_nan(), "{name} has no figure in month {t}");
+            if !unmade {
+                assert_eq!(held[t].to_bits(), (there[t] as f32).to_bits(), "{name} in month {t}");
+            }
         }
         assert!(held[36..].iter().all(|v| v.is_nan()) && there[36..48].iter().all(|v| v.is_nan()), "{name}: the year in progress has no figure yet");
         // (a gauge can read the same two years running, new work at nothing before anything is found,
         // and so can the years of school, two on an island too poor to buy more)
-        assert!(held[..12].windows(2).all(|w| w[0] == w[1]) && (held[11] != held[12] || name.starts_with("gauge_") || name.starts_with("ages_")), "{name}: a year's figure, the same in its twelve months");
+        assert!(held[..12].windows(2).all(|w| w[0].to_bits() == w[1].to_bits()) && (held[11] != held[12] || name.starts_with("gauge_") || name.starts_with("ages_")), "{name}: a year's figure, the same in its twelve months");
     }
     // which is the island's account of the year, and what a chart by the year shows
     let shares: Vec<f32> = st.acct.years.iter().map(|y| y.share_work as f32).collect();
