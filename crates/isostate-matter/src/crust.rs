@@ -986,6 +986,17 @@ pub fn region(p: &Planet, w: &Worn, f: &isostate_globe::flat::Flat) -> RegionCru
     read.par_sort_unstable();
     read.dedup();
     let readings: Vec<Vec<(u8, f32, f32, bool)>> = read.par_iter().map(|&c| read_point(p, w, &strat, &sea_km, &types, c as usize)).collect();
+    // the sea at the shore: every dry node beside the sea has the sea's water at hand, which pans along
+    // the shore boil or dry for salt (most coasts made their own salt so in the 1700s), however far the
+    // planet's rules lay rock salt or a brine
+    let sea_water = all.iter().position(|t| t.name == "sea water").map(|i| i as u8);
+    let shore = |k: usize| {
+        let (x, y) = (k % f.fw, k / f.fw);
+        !f.sea[k] && [(-1i64, 0i64), (1, 0), (0, -1), (0, 1)].iter().any(|&(dx, dy)| {
+            let (nx, ny) = (x as i64 + dx, y as i64 + dy);
+            nx >= 0 && ny >= 0 && (nx as usize) < f.fw && (ny as usize) < f.fh && f.sea[ny as usize * f.fw + nx as usize]
+        })
+    };
     // the placers' source, node by node
     let gi = Rich::ALL.iter().position(|&r| r == Rich::Gold).unwrap();
     let ti = Rich::ALL.iter().position(|&r| r == Rich::Tin).unwrap();
@@ -1029,6 +1040,9 @@ pub fn region(p: &Planet, w: &Worn, f: &isostate_globe::flat::Flat) -> RegionCru
                         acc.push(NodeDeposit { ty: ty as u8, x, top_m: 0.0, shown: x });
                     }
                 }
+            }
+            if let Some(ty) = sea_water.filter(|_| shore(k)) {
+                acc.push(NodeDeposit { ty, x: 1.0, top_m: 0.0, shown: 1.0 });
             }
             acc.sort_by_key(|a| a.ty);
             acc

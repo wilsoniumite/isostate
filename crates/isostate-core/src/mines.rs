@@ -955,13 +955,15 @@ pub fn snapshot(rec: &mut Record, st: &State, k: usize) {
 /// ground, `World::ores`), and what some method makes whose every input and
 /// every good of its plant the region can make, with a fuel it can make where
 /// it burns one. Every other good the region goes without, since the game has
-/// no trade beyond it.
-pub fn makeable(world: &crate::world::World, C: &Content) -> Vec<bool> {
+/// no trade beyond it. With no world, as though every ground were held.
+pub fn makeable(world: Option<&crate::world::World>, C: &Content) -> Vec<bool> {
     let mut can = vec![false; C.G];
     for (s, outs) in C.sector_outputs.iter().enumerate() {
         let field = &C.sector_field[s];
-        if crate::world::is_ground(field) && !world.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0)) {
-            continue;
+        if let Some(world) = world.filter(|_| crate::world::is_ground(field)) {
+            if !world.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0)) {
+                continue;
+            }
         }
         for &(g, _) in outs {
             can[g] = true;

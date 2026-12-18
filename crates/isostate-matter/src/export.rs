@@ -494,7 +494,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
         let &(r, year) = first.get(&g)?;
         let row = &mx.hm.rows[r];
         let ty = row.sites.iter().find_map(|(s, _)| deposit_of(&mx.hm.sites[*s].name))?;
-        if ty.ground == "sea" {
+        if ty.method == "sea" {
             return None;
         }
         let what = ty.name.as_str();

@@ -135,9 +135,13 @@ fn whole_game(landfall: bool) {
         "{start}: the game saved in {SAVED} and opened again is not the same game at the end of {SAME} as the one never closed"
     );
 
-    // makers: of the goods begun by the last year, the share made in it
+    // makers: of the goods begun by the last year, the share made in it; a good the region cannot make
+    // for want of a ground (its ore's, or an input's ore's, which the planet laid none of here: goods.md,
+    // piece 4) is not counted, as the region goes without it, while one that cannot be made for any other
+    // reason still is
     let c = &game.sim.content;
-    let begun: Vec<usize> = (0..c.G).filter(|&g| c.good_begun(g, LAST, &game.sim.st.tech_year)).collect();
+    let (anywhere, here) = (isostate_core::mines::makeable(None, c), isostate_core::mines::makeable(Some(&game.sim.st.world), c));
+    let begun: Vec<usize> = (0..c.G).filter(|&g| c.good_begun(g, LAST, &game.sim.st.tech_year) && !(anywhere[g] && !here[g])).collect();
     let made: Vec<usize> =
         begun.iter().copied().filter(|&g| series.get(&format!("out_{}", c.good_name[g]))[months - 12..months].iter().any(|&q| q > 0.0)).collect();
     let share = made.len() as f64 / begun.len() as f64;

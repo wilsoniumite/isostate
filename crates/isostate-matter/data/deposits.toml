@@ -9,8 +9,9 @@
 #               types are a ground of their own; a ground holds several where the ore one card of matter's digs
 #               (folded from the cheapest of them) stands in for the others of the same metal won the same way:
 #               copper, iron, coal, gold, tin, tungsten, nickel, lead and zinc, uranium, and salt and potash
-#               (rock salt and a brine pumped from below, as Cheshire's salt was won both ways; matter's common
-#               salt is the lithium brine's). Peat, oil shale and the placers are grounds of their own, since
+#               (rock salt, a brine pumped from below and the sea at the shore, as Cheshire's salt was won from
+#               the rock and the brine and most coasts boiled their own; matter's common salt is the lithium
+#               brine's, laid on every shore as the sea's water by `crust::region`). Peat, oil shale and the placers are grounds of their own, since
 #               their working is not a pit's (a choice)
 #   share       the share of that element's crustal mass, within the type's depth range, that sits in deposits
 #               of the type (the endowment rule below); a stated estimate for each type
@@ -688,7 +689,7 @@ src = "~G"
 [[deposit]]
 read = "~"
 name = "sea water"
-ground = "sea"
+ground = "salt and potash"
 method = "sea"
 depth_m = [0, 0]
 tonnage_mt = 1.0e9
