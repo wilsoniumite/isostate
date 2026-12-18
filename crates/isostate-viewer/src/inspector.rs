@@ -348,7 +348,7 @@ fn block(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Ima
         Shown::Told { told: Ok(told), lines } => {
             rule(p);
             // the rows of the ground under a spot or a pit are of the country round it
-            let head = if round_here { format!("Round here, as it stands, {}", told.as_of) } else { format!("As it stands, {}", told.as_of) };
+            let head = if round_here { format!("Round here \u{b7} {}", told.as_of) } else { format!("As it stands \u{b7} {}", told.as_of) };
             p.spawn(text(f, &head, 15.5, INK));
             for g in &told.groups {
                 group(p, f, &g.name, &g.rows);
@@ -421,7 +421,7 @@ fn small_lines(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asse
             chart::spawn_painted(col, f, images, &c, pl, &figure, &figure);
         }
         if !l.ticks.is_empty() {
-            col.spawn(text(f, "A tick in the hand's ink marks a month the hand touched this town or the whole region.", 11.5, MUTED));
+            crate::ui::badge(col, f, "Ticks: the hand", "A tick in the hand's ink marks a month the hand touched this town or the whole region.");
         }
     });
 }

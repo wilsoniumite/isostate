@@ -902,7 +902,7 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, ideas: Option<&IslandIde
                 }
             }
             if !present {
-                col.spawn(text(f, "The clock is looking back: the panel is of the present, and the hand works only there.", 11.5, MUTED));
+                crate::ui::badge(col, f, "Past year", "The clock is looking back: the panel is of the present, and the hand works only there.");
             }
         });
         // every group folded to its name at once, or opened again: the whole panel is long (Lexi 6)

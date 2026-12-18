@@ -541,8 +541,20 @@ const LONG_WORDS: usize = 12;
 /// welcome, the start page): what a panel says in sentences.
 fn long_texts(world: &mut World) -> Vec<String> {
     let news = world.resource::<UiState>().tab == Some(ui::Tab::News);
-    let mut q = world.query::<(Entity, &Text)>();
-    let all: Vec<(Entity, String)> = q.iter(world).map(|(e, t)| (e, t.0.clone())).collect();
+    // a text's words are its own and its spans' (a line drawn in pieces of ink, as `ui::money_line` draws one)
+    let mut q = world.query::<(Entity, &Text, Option<&Children>)>();
+    let spans: Vec<(Entity, String, Vec<Entity>)> = q.iter(world).map(|(e, t, c)| (e, t.0.clone(), c.map_or(Vec::new(), |c| c.iter().collect()))).collect();
+    let all: Vec<(Entity, String)> = spans
+        .into_iter()
+        .map(|(e, mut t, kids)| {
+            for k in kids {
+                if let Some(sp) = world.get::<TextSpan>(k) {
+                    t.push_str(&sp.0);
+                }
+            }
+            (e, t)
+        })
+        .collect();
     let mut out = Vec::new();
     for (e, t) in all {
         if t.split_whitespace().count() <= LONG_WORDS {
