@@ -3321,7 +3321,7 @@ mod tests {
             assert_eq!(crate::words::label_fault(&setting_words(i, SETTINGS[i].most)), None);
         }
         assert_eq!(saves::island_words(&Island::parse("ore=2,woods=0.5,people=270000").unwrap()), ["ore \u{00d7}2", "woodland \u{00d7}0.5", "population 270,000"]);
-        assert_eq!(saves::sentence(isostate_core::save::EARLIER_LAND), "Made by an earlier version on a land this version no longer makes.");
+        assert_eq!(saves::sentence("made by an earlier version on a land this version no longer makes"), "Made by an earlier version on a land this version no longer makes.");
         for (name, text) in says {
             assert_eq!(crate::words::label_fault(name), None);
             let s = crate::words::sentences(text);

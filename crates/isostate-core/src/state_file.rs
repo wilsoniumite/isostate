@@ -1069,7 +1069,7 @@ pub struct Head {
     pub shape: String,
     /// the fingerprint of the run (`save::check`)
     pub check: String,
-    /// the rules' fingerprint (`save::rules_id`)
+    /// the rules' fingerprint (`save::rules_fingerprint`)
     pub rules: String,
     /// an autosave, one of the few kept, or a save the player made
     #[serde(default)]

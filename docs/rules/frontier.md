@@ -38,7 +38,7 @@ Behind `births`: colonies with land to spare grew 2.5 to 3 per cent a year by th
 - **"Left" is read from the land's use, never from its hands.** Most cells that lose their hands become streets, works or farms worked by machines; few go wild.
 - **The lift is weighed by the farm families' share.** Without it, births stayed lifted into the twenty-first century in towns of works and shops round thinly farmed country.
 - **`tests/births.rs`** writes the lift into its formula as `1 + births * lifted`. Change both together.
-- **Nothing is saved.** A save is played again (`save.rs`), so the memory of land taken is made again on loading.
+- **Kept in a save.** A save is the whole state (`state_file.rs`), the memory of land taken with it.
 - **It stays off on the settled start.** That start carries no claims, so about half its land would count as free in 1750.
 
 ## What is wrong with it

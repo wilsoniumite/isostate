@@ -32,8 +32,7 @@
 //! settings of the island maker's own land (`hills`, the island's `rain` and
 //! `wander`, `lakes`) went with it on 17 December 2026: a save that names one
 //! still reads (`Island::old`), and a record or a save that says `"globe":
-//! false` stood on that island, and such a save is refused
-//! (`save::Save::refused`).
+//! false` stood on that island, which no game opens now.
 
 use std::collections::BTreeMap;
 
@@ -129,7 +128,7 @@ pub struct Island {
     /// Not a setting: what a record or a save says of its land. None on a
     /// piece of a globe, the game's one land; `Some(false)` in a record or a
     /// save of the island maker's land, which an earlier version wrote, and
-    /// such a save is refused (`save::Save::refused`). Nothing can ask for
+    /// no game opens such a save now. Nothing can ask for
     /// it: `parse` has no such word and `set` lays no land. (A record written
     /// between stages 5b and 5c2 of the globe says `"globe": true`.)
     #[serde(skip_serializing_if = "Option::is_none")]
