@@ -842,3 +842,9 @@ mod tests {
         assert!((cohort_years(&st) - 11.0).abs() < 1e-12);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Month { tax, schools, pensions, teachers, pensioners, base, university });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(YearSums { tax, schools, pensions, base, base_schools, university, teachers, teachers_want, pensioners, pupils, hands, months, short_months, town_before, town_net });

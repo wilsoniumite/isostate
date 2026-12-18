@@ -124,6 +124,8 @@ pub fn plugin(app: &mut App) {
         .add_systems(Startup, setup_marks.run_if(resource_exists::<Live>))
         .add_systems(PostStartup, welcome.run_if(resource_exists::<Live>))
         .add_systems(Update, (press_unattended, new_game_clicks, close_welcome).chain())
+        // a small picture of the window, for the saves to carry
+        .add_systems(Update, crate::live::take_picture.run_if(resource_exists::<Live>))
         .add_systems(
             Update,
             (
@@ -687,7 +689,7 @@ fn welcome(mut commands: Commands, data: Res<Data>, live: Res<Live>, font: Res<U
     if let Some(back) = &live.resumed {
         game.welcoming = true;
         let over = data.r.filled >= data.r.ny;
-        let edits = back.orders + back.refused > 0 || !live.standing.waiting.is_empty();
+        let edits = back.orders > 0 || !live.standing.waiting.is_empty();
         // (its name: the one given it, or the island's)
         let seed = data.r.header.meta.seed;
         let name = crate::saves::save_name(crate::saves::name_given(&crate::saves::folder(), live.started).as_deref(), seed);
@@ -711,40 +713,11 @@ fn goes_with_others(k: &KeyCode) -> bool {
     matches!(k, AltLeft | AltRight | ControlLeft | ControlRight | ShiftLeft | ShiftRight | SuperLeft | SuperRight | PrintScreen | CapsLock | NumLock | ScrollLock)
 }
 
-/// What a save that could not be played again as it was is owed in words:
-/// that it is an earlier one than the last, that its planet was made anew by
-/// this version, how many edits were refused, and that the region stands
-/// differently.
+/// What a save that was not the last is owed in words: that it is an earlier
+/// one than the last, which could not be read. (A save opens as the game it
+/// was, so there is nothing else to say of it.)
 pub fn resumed_note(back: &live::Resumed) -> Option<String> {
-    let all = back.orders + back.refused;
-    let earlier = (back.passed_over > 0).then(|| format!("The last save could not be read, so this is an earlier one, from {}.", back.year));
-    let which = |n: usize| match (n, all) {
-        (_, 1) => "Your one edit".to_string(),
-        (n, all) if n == all => format!("All {} of your edits", crate::ui::number_word(all)),
-        (n, all) => format!("{} of your {} edits", crate::ui::capitalised(&crate::ui::number_word(n)), crate::ui::number_word(all)),
-    };
-    let rules = match (&back.anew, back.refused, back.drifted) {
-        // a save of 0.4: its planet is made anew, so its ground, its towns and their names are new
-        // (`Save::planet_anew`), and the years cannot have played out as they did
-        (Some(anew), refused, _) => {
-            let mut v = vec![format!("Saved by version {}. This version makes its planet anew.", anew.version), "The region, its towns and their names are new.".to_string()];
-            if refused > 0 {
-                // (the file that still holds those orders is set aside before this game is saved in its place: `Saver::write`)
-                v.push(format!("{} could not be made again. The save as it was is set aside whole.", which(refused)));
-            }
-            Some(v.join(" "))
-        }
-        (None, 0, false) => None,
-        (None, 0, true) => Some("The rules have changed since this game was saved, so the years have played out a little differently.".to_string()),
-        (None, n, _) => {
-            // (the file that still holds those orders is set aside before this game is saved in its place: `Saver::write`)
-            Some(format!("The rules have changed since this game was saved. {} could not be made again, so some things stand differently. The save as it was is kept.", which(n)))
-        }
-    };
-    match (earlier, rules) {
-        (Some(a), Some(b)) => Some(format!("{a} {b}")),
-        (a, b) => a.or(b),
-    }
+    (back.passed_over > 0).then(|| format!("The last save could not be read, so this is an earlier one, from {}.", back.year))
 }
 
 /// What the card of a game gone on with says of how it began, where its
@@ -956,18 +929,13 @@ mod tests {
     #[test]
     fn only_a_clean_menu_load_skips_the_welcome() {
         let back = live::Resumed {
-            year: 1790, month: 5, orders: 2, refused: 0, drifted: false, passed_over: 0, by_hand: 1,
+            year: 1790, month: 5, orders: 2, passed_over: 0, by_hand: 1,
             landfall: true, switches: Default::default(), island: Default::default(), anew: None, same_land: true,
         };
         assert!(direct_resume(true, Some(&back)));
         assert!(!direct_resume(false, Some(&back)));
         assert!(!direct_resume(true, None));
-        for warning in [
-            live::Resumed { refused: 1, ..back.clone() },
-            live::Resumed { drifted: true, ..back.clone() },
-            live::Resumed { passed_over: 1, ..back.clone() },
-            live::Resumed { anew: Some(live::Anew { version: "0.4.2".into() }), ..back },
-        ] {
+        for warning in [live::Resumed { passed_over: 1, ..back }] {
             assert!(!direct_resume(true, Some(&warning)));
         }
     }

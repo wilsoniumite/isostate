@@ -26,7 +26,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use isostate_core::save::{FORMAT, Save};
 
 /// How long a wait may go on, in seconds: `secs` times `ISOSTATE_TEST_PATIENCE`
 /// if that is set. (On 12 November a whole century that takes 45 s alone was
@@ -44,6 +43,11 @@ fn timed_out(secs: f32, what: &str, said: &str) -> ! {
 }
 
 /// A folder of this test's own, empty.
+/// The head of a saved game (state_file.rs), which says its year, its edits and its check.
+fn head(p: &Path) -> isostate_core::state_file::Head {
+    isostate_core::state_file::read_head(p).unwrap_or_else(|e| panic!("{e}")).0
+}
+
 fn scratch(name: &str) -> PathBuf {
     let root = std::env::var_os("ISOSTATE_TEST_DIR").filter(|v| !v.is_empty()).map_or_else(std::env::temp_dir, PathBuf::from);
     let dir = root.join(format!("isostate-guard-{name}-{}", std::process::id()));
@@ -192,11 +196,11 @@ fn refused(ran: &Ran, code: i32, begins: &str, ends: &str) -> String {
 /// The planet's own session, as a game played two years, made by the
 /// program and saved where the session is kept.
 fn a_played_game(saves: &Path) -> (PathBuf, Vec<u8>) {
-    let file = sessions(saves).join("island-7.json");
+    let file = sessions(saves).join("island-7.isosave");
     let made = game(saves, &["--new", "--advance", "2", "--save", &text(&file), "--describe", "30,30"]);
     assert_eq!(made.code, Some(0), "{}", made.err);
-    let played = Save::from_text(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    assert!(played.year == 1752 && played.families == 0, "{played:?}");
+    let played = head(&file);
+    assert!(played.year == 1752, "{played:?}");
     let bytes = std::fs::read(&file).unwrap();
     (file, bytes)
 }
@@ -244,14 +248,15 @@ fn an_option_that_is_wrong_is_refused_in_one_sentence() {
 fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     let dir = scratch("files");
     let saves = dir.join("saves");
-    let good = dir.join("good.json");
+    let good = dir.join("good.isosave");
     let made = game(&saves, &["--new", "--save", &text(&good), "--describe", "30,30"]);
     assert_eq!(made.code, Some(0), "{}", made.err);
-    let whole = std::fs::read_to_string(&good).unwrap();
-    let layout = format!("\"format\": {FORMAT},");
-    assert!(whole.contains("\"year\": 1750,") && whole.contains("\"families\": 0,") && whole.contains(&layout), "{whole}");
+    let whole = std::fs::read(&good).unwrap();
+    assert!(whole.starts_with(isostate_core::state_file::MAGIC), "a saved game begins with its mark");
     let what_to_do = "; name another saved game after --load, or leave --load out to play the planet's own";
-    let try_file = |name: &str, contents: Option<String>| {
+    // each refused in one sentence that names the file, before anything is played, and the file
+    // left as it was
+    let try_file = |name: &str, contents: Option<Vec<u8>>| {
         let file = dir.join(name);
         if let Some(c) = &contents {
             std::fs::write(&file, c).unwrap();
@@ -259,73 +264,55 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
         let ran = game(&saves, &["--load", &text(&file), "--advance", "150", "--describe", "30,30"]);
         let said = refused(&ran, 1, &format!("the game could not start: {}: ", file.display()), what_to_do);
         if let Some(c) = &contents {
-            assert_eq!(&std::fs::read_to_string(&file).unwrap(), c, "the file that was refused was changed");
+            assert_eq!(&std::fs::read(&file).unwrap(), c, "the file that was refused was changed");
         }
         said
     };
-    // a save doctored to the year 5000 was once accepted and announced as 3,251 years to play
-    let said = try_file("year-5000.json", Some(whole.replace("\"year\": 1750,", "\"year\": 5000,")));
-    // (a new game is played to 2050 and its save says so, so its years are 1750 to 2050)
-    assert!(whole.contains("\"to\": 2050,"), "{whole}");
-    assert!(said.contains("not a saved game the game wrote: it says the game had reached the year 5000, and the game's years are 1750 to 2050"), "{said}");
-    let said = try_file("year-1066.json", Some(whole.replace("\"year\": 1750,", "\"year\": 1066,")));
-    assert!(said.contains("the year 1066"), "{said}");
-    // a number of families no game has
-    let said = try_file("families.json", Some(whole.replace("\"families\": 0,", "\"families\": 5000,")));
-    assert!(said.contains("it names 5000 families, and a game has from 0 to 30 families, not 5000"), "{said}");
-    let said = try_file("month.json", Some(whole.replace("\"month\": 0,", "\"month\": 40,")));
-    assert!(said.contains("it says 40 months of a year had been played"), "{said}");
-    // a save cut short, something that is no save, a later layout, no file at all
-    let said = try_file("half.json", Some(whole[..whole.len() / 2].to_string()));
-    assert!(said.contains("not a saved game: "), "{said}");
-    let said = try_file("notes.json", Some("{\"shopping\": [\"eggs\"]}".to_string()));
-    assert!(said.contains("not a saved game: it does not say which layout it is in"), "{said}");
-    let later = FORMAT + 1;
-    let said = try_file("later.json", Some(whole.replace(&layout, &format!("\"format\": {later},"))));
-    assert!(said.contains(&format!("saved by a later version of the game (layout {later}; this one reads up to {FORMAT})")), "{said}");
-    try_file("not-there.json", None);
-    let said = try_file("empty.json", Some(String::new()));
-    assert!(said.contains("not a saved game: "), "{said}");
-    // a folder, and a file that is no text at all: said in the game's words, not the system's
-    std::fs::create_dir_all(dir.join("folder.json")).unwrap();
-    let said = try_file("folder.json", None);
+    // a save cut short, an empty file, something that is no save, a picture, no file at all
+    let said = try_file("half.isosave", Some(whole[..whole.len() / 2].to_vec()));
+    assert!(said.contains("it was cut short"), "{said}");
+    let said = try_file("empty.isosave", Some(Vec::new()));
+    assert!(said.contains("not a saved game: the file is too short"), "{said}");
+    let said = try_file("notes.isosave", Some(b"{\"shopping\": [\"eggs\"]}".to_vec()));
+    assert!(said.contains("not a saved game of this kind"), "{said}");
+    let said = try_file("picture.isosave", Some(vec![0x89, b'P', b'N', b'G', 0xff, 0xfe, 0x00, 0x01]));
+    assert!(said.contains("not a saved game of this kind"), "{said}");
+    let said = try_file("not-there.isosave", None);
+    assert!(said.contains("not-there.isosave: there is no such file;"), "{said}");
+    // a later layout, and an earlier one
+    let layout = isostate_core::state_file::LAYOUT;
+    let with_layout = |n: u32| {
+        let mut b = whole.clone();
+        b[8..12].copy_from_slice(&n.to_le_bytes());
+        b
+    };
+    let said = try_file("later.isosave", Some(with_layout(layout + 1)));
+    assert!(said.contains(&format!("saved by a later version of the game (layout {}; this one reads layout {layout})", layout + 1)), "{said}");
+    let said = try_file("earlier.isosave", Some(with_layout(layout - 1)));
+    assert!(said.contains(&format!("saved by an earlier version of the game in layout {}, which this one does not open", layout - 1)), "{said}");
+    // a folder: said in the game's words, not the system's
+    std::fs::create_dir_all(dir.join("folder.isosave")).unwrap();
+    let said = try_file("folder.isosave", None);
     assert!(said.contains("not a saved game: it is a folder, and a saved game is a file in one"), "{said}");
-    std::fs::write(dir.join("picture.json"), [0x89, b'P', b'N', b'G', 0xff, 0xfe, 0x00, 0x01]).unwrap();
-    let said = try_file("picture.json", None);
-    assert!(said.contains("not a saved game: it is not a file of text"), "{said}");
-    // edits that name what is not on the island (a square, a town, a works, an idea nobody knows) are
-    // refused one at a time, each said, and the rest of the game is played
-    let wild = dir.join("wild.json");
-    let orders = r#""orders": [
-    {"year":1750,"kind":"by_hand","edit":{"what":"people","town":4000,"factor":1.1}},
-    {"year":1750,"kind":"by_hand","edit":{"what":"people","town":18446744073709551615,"factor":1.1}},
-    {"year":1750,"kind":"by_hand","edit":{"what":"found_town","cell":99999999}},
-    {"year":1750,"kind":"by_hand","edit":{"what":"build_works","method":"a works nobody knows","cell":18446744073709551615}},
-    {"year":1750,"kind":"by_hand","edit":{"what":"build_works","method":"a works nobody knows","cell":0}},
-    {"year":1750,"kind":"by_hand","edit":{"what":"close_works","works":18446744073709551615}},
-    {"year":1750,"kind":"by_hand","edit":{"what":"rename_town","town":12345,"name":"Nowhere"}},
-    {"year":1750,"kind":"by_hand","edit":{"what":"discover","tech":"a thing nobody knows","town":0}},
-    {"year":-40,"kind":"by_hand","edit":{"what":"people","town":18446744073709551615,"factor":1.1}},
-    {"year":1890,"kind":"by_hand","edit":{"what":"people","town":1,"factor":1.1}}
-  ]"#;
-    assert!(whole.contains("\"orders\": []"), "{whole}");
-    std::fs::write(&wild, whole.replace("\"orders\": []", orders)).unwrap();
-    let back = game(&saves, &["--load", &text(&wild), "--describe", "30,30"]);
-    assert_eq!(back.code, Some(0), "{}", back.err);
-    assert_eq!(back.err.matches("could not be made again").count(), 10, "{}", back.err);
-    assert!(back.err.contains("back at the end of 1750") && back.err.contains("after the save's last year"), "{}", back.err);
-    // gone on with and kept in its own place, the game has none of those edits in it: the file that has
-    // is set aside whole before the game is saved over it, and the terminal says so
-    let as_it_was = std::fs::read_to_string(&wild).unwrap();
-    let kept = game(&saves, &["--load", &text(&wild), "--save", &text(&wild), "--describe", "30,30"]);
-    assert_eq!(kept.code, Some(0), "{}", kept.err);
-    assert!(kept.err.contains("the save as it was, with every edit in it, is not written over: where this game is kept in its place, the file is first set aside whole (.previous.json)"), "{}", kept.err);
-    assert_eq!(std::fs::read_to_string(dir.join("wild.previous.json")).unwrap(), as_it_was, "the file with every edit in it was written over");
-    assert!(Save::from_text(&std::fs::read_to_string(&wild).unwrap()).unwrap().orders.is_empty());
-    // and the save as the game wrote it is gone on with
+    // a save whose head reads but one of whose blocks is damaged: refused in one sentence once
+    // the block is read, with nothing played, and the file left as it was
+    let damaged = dir.join("damaged.isosave");
+    let mut bytes = whole.clone();
+    let n = bytes.len();
+    bytes[n - 100] ^= 0x55;
+    std::fs::write(&damaged, &bytes).unwrap();
+    let ran = game(&saves, &["--load", &text(&damaged), "--advance", "150", "--describe", "30,30"]);
+    assert_eq!(ran.code, Some(1), "{}", ran.err);
+    let last = ran.said().last().copied().unwrap_or_default().to_string();
+    assert!(last.starts_with(&format!("the game could not start: {} cannot be opened (", damaged.display())) && last.contains("is damaged"), "{last}");
+    assert_eq!(last.matches(". ").count(), 0, "one sentence: {last}");
+    assert!(!ran.err.contains("playing ") && !ran.err.contains("back at "), "something was played: {}", ran.err);
+    assert_eq!(std::fs::read(&damaged).unwrap(), bytes, "the file that was refused was changed");
+    // and the save as the game wrote it is gone on with, and left as it was
     let back = game(&saves, &["--load", &text(&good), "--describe", "30,30"]);
     assert_eq!(back.code, Some(0), "{}", back.err);
-    assert!(back.err.contains("going on with the") && back.err.contains("back at the end of 1750"), "{}", back.err);
+    assert!(back.err.contains("going on with the") && back.err.contains("back at the end of"), "{}", back.err);
+    assert_eq!(std::fs::read(&good).unwrap(), whole, "a game gone on with and not kept was written over");
     assert!(!saves.exists(), "a run that only describes a square made the folder for saved games");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -342,17 +329,17 @@ fn a_place_to_save_in_that_cannot_be_written_is_refused_before_anything_is_playe
     refused(&ran, 1, &format!("the game could not start: a game cannot be kept in {}, because nothing can be written in {} (", inside.display(), notes.display()), "): name a file in a folder that can be written");
     // somebody's file is not written over, and a folder is not a file
     let ran = game(&saves, &["--new", "--save", &text(&notes), "--describe", "30,30"]);
-    refused(&ran, 1, &format!("the game could not start: {}: not a saved game: ", notes.display()), ", and --save writes only where nothing is or over a saved game it can read: name another file");
+    refused(&ran, 1, &format!("the game could not start: {}: not a saved game", notes.display()), ", and --save writes only where nothing is or over a saved game it can read: name another file");
     let ran = game(&saves, &["--new", "--save", &text(&dir), "--describe", "30,30"]);
     refused(&ran, 1, &format!("the game could not start: {} is a folder", dir.display()), "and --save needs the name of a file: name one inside it");
     assert_eq!(std::fs::read_to_string(&notes).unwrap(), "somebody's notes");
     assert_eq!(files(&dir), ["notes.txt", "said"], "a refused start left something behind");
     // a free place in a folder still to be made is taken, and written at once
-    let free = dir.join("new").join("game.json");
+    let free = dir.join("new").join("game.isosave");
     let ran = game(&saves, &["--new", "--save", &text(&free), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
-    assert_eq!(files(&dir.join("new")), ["game.json", "game.json.lock"]);
-    assert_eq!(Save::from_text(&std::fs::read_to_string(&free).unwrap()).unwrap().year, 1750);
+    assert_eq!(files(&dir.join("new")), ["game.isosave", "game.isosave.lock"]);
+    assert_eq!(head(&free).year, 1750);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -363,7 +350,7 @@ fn a_second_copy_is_refused_and_a_copy_that_crashed_keeps_nobody_out() {
     let saves = dir.join("saves");
     let (file, _) = a_played_game(&saves);
     let beside = files(&sessions(&saves));
-    assert_eq!(beside, ["island-7.json", "island-7.json.lock"]);
+    assert_eq!(beside, ["island-7.isosave", "island-7.isosave.lock"]);
 
     // the first copy: it keeps its game in the planet's session, and is busy for half a minute
     // playing a century and a half before it would open
@@ -382,7 +369,7 @@ fn a_second_copy_is_refused_and_a_copy_that_crashed_keeps_nobody_out() {
     let played = std::fs::read(&file).unwrap();
     // a second copy that would keep its game in the same place, however it is started
     let second = "the game could not start: another copy of the game is open and is keeping its game in ";
-    let what_to_do = "island-7.json: play on in that window, or close it and start this one again (--save FILE keeps a second game in a file of its own)";
+    let what_to_do = "island-7.isosave: play on in that window, or close it and start this one again (--save FILE keeps a second game in a file of its own)";
     for args in [&["--keep", "--describe", "30,30"][..], &["--new", "--keep", "--describe", "30,30"], &["--load", &text(&file), "--keep", "--describe", "30,30"], &["--keep", "--script", "print"]] {
         let ran = game(&saves, args);
         refused(&ran, 1, second, what_to_do);
@@ -402,7 +389,7 @@ fn a_second_copy_is_refused_and_a_copy_that_crashed_keeps_nobody_out() {
         "the first copy had played its 150 years and ended before the checks above were done, so they showed nothing: the test was outrun, which is not a wrong answer"
     );
     first.crash();
-    assert!(sessions(&saves).join("island-7.json.lock").exists());
+    assert!(sessions(&saves).join("island-7.isosave.lock").exists());
     let ran = game(&saves, &["--keep", "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "after a crash the next copy was kept out: {}", ran.err);
     assert!(ran.err.contains("the session is kept in "), "{}", ran.err);
@@ -412,45 +399,20 @@ fn a_second_copy_is_refused_and_a_copy_that_crashed_keeps_nobody_out() {
 }
 
 #[test]
-fn earlier_worlds_are_refused_before_replay() {
-    let dir = scratch("earlier-world");
-    let saves = dir.join("saves");
-    let (file, _) = a_played_game(&saves);
-    let whole = std::fs::read_to_string(&file).unwrap();
-    // (layout 6 is 0.6.0's; 7 and 8 were the development build's, whose games had great families)
-    for layout in [6, 7, 8] {
-        let mut earlier = Save::from_text(&whole).unwrap();
-        earlier.format = layout;
-        earlier.rules.market_news = layout >= 7;
-        let old = dir.join(format!("earlier-{layout}.json"));
-        let text_before = earlier.to_text();
-        std::fs::write(&old, &text_before).unwrap();
-        let again = dir.join("again.json");
-        let ran = game(&saves, &["--load", &text(&old), "--save", &text(&again), "--describe", "30,30"]);
-        assert_ne!(ran.code, Some(0), "{}", ran.err);
-        let said = if layout == 6 { "0.6.0" } else { "an earlier development build" };
-        assert!(ran.err.contains(said) && !ran.err.contains("playing 3 years again"), "{}", ran.err);
-        assert!(!again.exists());
-        assert_eq!(std::fs::read_to_string(&old).unwrap(), text_before);
-    }
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn a_game_begun_where_another_is_kept_says_what_becomes_of_that_one() {
     let dir = scratch("said-aside");
     let saves = dir.join("saves");
     // a session with an edit by hand in it: the households' money doubled before the first year, and two years played
-    let file = sessions(&saves).join("island-7.json");
+    let file = sessions(&saves).join("island-7.isosave");
     std::fs::create_dir_all(sessions(&saves)).unwrap();
     let mut g = isostate_core::save::Game::begin_with(isostate_core::params::Rules::Game, 7, 0, 1_000, 2050, false, Default::default(), &Default::default()).unwrap();
     let money = isostate_core::edits::Edit::Money { purse: isostate_core::edits::Purse::Households, town: None, factor: 2.0 };
     g.give(isostate_core::save::Order::ByHand { edit: money }).unwrap();
     g.year().unwrap();
     g.year().unwrap();
-    std::fs::write(&file, g.save(0).to_text()).unwrap();
+    isostate_core::save::write_file(&file, &g, "Planet 7", true, None, 0, &Default::default()).unwrap();
     let played = std::fs::read(&file).unwrap();
-    let previous = sessions(&saves).join("island-7.previous.json");
+    let previous = sessions(&saves).join("island-7.previous.isosave");
     // a new game in the played one's place: said before anything is written, and then done
     let ran = game(&saves, &["--new", "--save", &text(&file), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
@@ -459,13 +421,13 @@ fn a_game_begun_where_another_is_kept_says_what_becomes_of_that_one() {
     assert_eq!(said[told], format!("another session is kept there, which had reached 1751 with 1 edit by hand: it is not written over, but set aside whole as {} (--load FILE goes on with it)", previous.display()));
     assert!(said.iter().position(|l| l.starts_with("saved in 1750: ")).is_some_and(|saved| saved > told), "{}", ran.err);
     assert_eq!(std::fs::read(&previous).unwrap(), played);
-    assert_eq!(Save::from_text(&std::fs::read_to_string(&file).unwrap()).unwrap().year, 1750);
+    assert_eq!(head(&file).year, 1750);
     // a new game over that one, in which nothing was done by hand: it is written over, and that is said too
     let ran = game(&saves, &["--new", "--save", &text(&file), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     assert!(ran.err.contains("another session is kept there, which had reached 1750: nothing was done by hand in it, so it is written over, and the same planet makes it again"), "{}", ran.err);
     assert_eq!(std::fs::read(&previous).unwrap(), played, "the played game set aside was moved by a game with no edits");
-    assert!(!sessions(&saves).join("island-7.previous.2.json").exists());
+    assert!(!sessions(&saves).join("island-7.previous.2.isosave").exists());
     // and the game that is there, gone on with, has nothing of the kind said of it
     let ran = game(&saves, &["--load", &text(&file), "--save", &text(&file), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
@@ -474,9 +436,8 @@ fn a_game_begun_where_another_is_kept_says_what_becomes_of_that_one() {
     let ran = game(&saves, &["--load", &text(&previous), "--save", &text(&file), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     assert!(ran.err.contains("back at the end of 1751") && ran.err.contains("nothing was done by hand in it, so it is written over"), "{}", ran.err);
-    let back = Save::from_text(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    let was = Save::from_text(&String::from_utf8_lossy(&played)).unwrap();
-    assert_eq!((back.year, &back.orders, &back.check, back.started), (was.year, &was.orders, &was.check, was.started));
+    let (back, was) = (head(&file), head(&previous));
+    assert_eq!((back.year, back.edits, &back.check, back.started), (was.year, was.edits, &was.check, was.started));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -514,7 +475,8 @@ fn runs_that_take_pictures_leave_the_played_game_alone() {
 fn new_game_hands_the_place_over_to_the_copy_it_starts() {
     let dir = scratch("handed-over");
     let saves = dir.join("saves");
-    let (file, played) = a_played_game(&saves);
+    let (file, _) = a_played_game(&saves);
+    let was = head(&file);
     let picture = dir.join("new-game.png");
     // the played game is gone on with and kept as the island's own, so this copy holds its place; the
     // opening card's New game is pressed (ISOSTATE_WELCOME=new: nobody is at the pointer), which starts
@@ -537,7 +499,7 @@ fn new_game_hands_the_place_over_to_the_copy_it_starts() {
     }
     assert!(new_copy(&said()).contains("a new game on planet 7"), "{}", said());
     // it takes its picture and ends, and lets go of the place in its turn (a lock that is held cannot be read)
-    let lock = sessions(&saves).join("island-7.json.lock");
+    let lock = sessions(&saves).join("island-7.isosave.lock");
     while !picture.exists() || std::fs::read(&lock).is_err() {
         if t0.elapsed().as_secs_f32() > patience(1800.0) {
             timed_out(patience(1800.0), "for the new game to take its picture and end", &said());
@@ -545,10 +507,9 @@ fn new_game_hands_the_place_over_to_the_copy_it_starts() {
         std::thread::sleep(Duration::from_millis(200));
     }
     // a new session is written at once; nothing was done by hand in the played one, so it is written over
-    let now = Save::from_text(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    let was = Save::from_text(&String::from_utf8_lossy(&played)).unwrap();
+    let now = head(&file);
     assert!(now.year == 1750 && now.started != was.started, "{now:?}");
-    assert_eq!(files(&sessions(&saves)), ["island-7.json", "island-7.json.lock"]);
+    assert_eq!(files(&sessions(&saves)), ["island-7.isosave", "island-7.isosave.lock"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -557,21 +518,21 @@ fn new_game_hands_the_place_over_to_the_copy_it_starts() {
 fn a_game_killed_a_dozen_times_as_it_plays_is_gone_on_with_each_time() {
     let dir = scratch("killed");
     let saves = dir.join("saves");
-    let file = sessions(&saves).join("island-7.json");
-    let read = |p: &Path| Save::from_text(&std::fs::read_to_string(p).map_err(|e| e.to_string())?);
+    let file = sessions(&saves).join("island-7.isosave");
+    let read = |p: &Path| isostate_core::state_file::read_head(p).map(|h| h.0);
     let clear = "key:Escape;key:Escape;key:Escape;key:Escape";
     // the first copy begins the game; every copy then runs the clock at its fastest until it is killed
     // where it stands
     let begin = format!("{clear};click:Fastest;run:900");
     let go_on = format!("{clear};click:Fastest;run:900");
-    let mut last: Option<Save> = None;
+    let mut last: Option<isostate_core::state_file::Head> = None;
     for round in 0..12u64 {
         let copy = start(&saves, &["--keep", "--script", if round == 0 { &begin } else { &go_on }]);
         // it is playing when its save has moved on from where the last copy left it
         let t0 = Instant::now();
         loop {
             let now = read(&file).ok();
-            if now.as_ref().is_some_and(|now| last.as_ref().is_none_or(|l| (now.year, now.orders.len()) > (l.year, l.orders.len()))) {
+            if now.as_ref().is_some_and(|now| last.as_ref().is_none_or(|l| (now.year, now.edits) > (l.year, l.edits))) {
                 break;
             }
             let said = copy.said_so_far();
@@ -593,27 +554,26 @@ fn a_game_killed_a_dozen_times_as_it_plays_is_gone_on_with_each_time() {
         let now = read(&file).unwrap_or_else(|e| panic!("round {round}: there is no latest save ({e})"));
         if let Some(l) = &last {
             assert_eq!(now.started, l.started, "round {round}: another game is in its place");
-            assert!((now.year, now.month) >= (l.year, l.month) && now.orders.len() >= l.orders.len(), "round {round}: the game went back, from {} {} with {} orders to {} {} with {}", l.year, l.month, l.orders.len(), now.year, now.month, now.orders.len());
+            assert!((now.year, now.month) >= (l.year, l.month) && now.edits >= l.edits, "round {round}: the game went back, from {} {} with {} edits to {} {} with {}", l.year, l.month, l.edits, now.year, now.month, now.edits);
         }
         for name in files(&sessions(&saves)) {
-            let known = ["island-7.json", "island-7.1.json", "island-7.2.json", "island-7.3.json", "island-7.json.lock", "island-7.writing.json", "island-7.1.copying.json"];
+            let known = ["island-7.isosave", "island-7.1.isosave", "island-7.2.isosave", "island-7.3.isosave", "island-7.isosave.lock", "island-7.writing.isosave", "island-7.1.copying.isosave"];
             assert!(known.contains(&name.as_str()), "round {round}: {name} is among the saved games");
-            if name.ends_with(".json") && !name.contains("writing") && !name.contains("copying") {
+            if name.ends_with(".isosave") && !name.contains("writing") && !name.contains("copying") {
                 let year = read(&sessions(&saves).join(&name)).unwrap_or_else(|e| panic!("round {round}: {name} is not whole ({e})"));
                 assert_eq!(year.started, now.started);
             }
         }
         last = Some(now);
     }
-    // a dozen copies on, the game is some years in, and what is left loads to the island as it was
+    // a dozen copies on, the game is some years in, and what is left opens as the island it was
     // saved, to the last digit
     let last = last.unwrap();
     assert!(last.year >= 1755, "the game got no further than {}", last.year);
-    let again = dir.join("again.json");
+    let again = dir.join("again.isosave");
     let ran = game(&saves, &["--load", &text(&file), "--save", &text(&again), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
-    assert!(!ran.err.contains("does not stand quite as it was saved") && !ran.err.contains("could not be made again"), "{}", ran.err);
     let back = read(&again).unwrap();
-    assert_eq!((back.year, back.month, &back.check, &back.orders, &back.waiting), (last.year, last.month, &last.check, &last.orders, &last.waiting));
+    assert_eq!((back.year, back.month, &back.check, back.edits, &back.mark), (last.year, last.month, &last.check, last.edits, &last.mark));
     let _ = std::fs::remove_dir_all(&dir);
 }

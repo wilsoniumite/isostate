@@ -2687,3 +2687,12 @@ mod tests {
         }
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(TasksState { found, quality, town_quality, cost, share, target, f_auto, f_mach, f_held, f_plant, f_order, f_fill, f_factor, f_run_fill, parts, land_target, land_parts, land_auto, land_held, land_plant, land_fill, land_run_fill, land_work, land_share_found, cart_target, cart_parts, cart_auto, cart_held, cart_plant, cart_fill, cart_run_fill, cart_work, cart_hands, cart_cost, cart_paid_run, cart_paid_plant, cart_till, cart_split, cart_kappa, years, acc });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Acc { months, work, held, aim, hands, minders, target, water, gap, wear, town_work, town_held, town_wage, land_work, land_held, land_aim, land_hands, land_minders, carters, land_return, run_used, use_run, use_one, farm, land_ceiling, cart });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Use { name, class, from, reach, on_works, on_sector, on_carting, plant, run, minders, life, pace, cap, rungs, found_after, target, plural, discover, discover_per_head, scale, replaces, idea, needs });

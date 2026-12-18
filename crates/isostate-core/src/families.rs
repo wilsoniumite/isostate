@@ -2209,3 +2209,11 @@ fn wind_down(st: &mut State, C: &Content, P: &Params, k: usize, g: Group, t: usi
     st.f_owner[f] = -1;
     events.extend(news_at(P, k, None, year, format!("The {surname} family sells {}", st.f_name[f]), format!("Sold to investors at {} for {got:.0}.", st.town_name[t]), t));
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep_enum!(Group { Iron, Textiles, CoalMining, Engineering, Building, Estates });
+crate::state_file::keep_enum!(Strategy { Player, Landed, Industrial });
+crate::state_file::keep_enum!(Stance { Grow, Hold, WindDown });
+crate::state_file::keep_variants!(Post { Child, Learning { path, until }, Manager { group }, Head, Unposted });
+crate::state_file::keep_variants!(Path { Apprentice { group, town }, University });
+crate::state_file::keep_variants!(Choice { Trade { group }, Apprentice { group, town }, University, Head { member } });

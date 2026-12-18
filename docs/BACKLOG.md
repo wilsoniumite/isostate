@@ -8,34 +8,32 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Saves that keep the world | One game | `saves-keep-the-world` | being built, [design](designs/saves.md) |
+| One window | One game | none yet | ready to start, [design](designs/front-door.md) |
+| Works hold steps, shops are counted | Economy | `works-steps` | being built, [design](designs/works.md) |
+| Ores from the planet | World | `ores-from-the-planet` | being built, [design](designs/goods.md) |
 | The layout | Window | `layout` | built; waits for one window and Stella's yes on pictures |
 
 ## The order of work
 
 The next pieces, in the order they should start. Four builders at most, one for each line of the road.
 
-### 1. Saves that keep the world
+### 1. One window
 
-[Design](designs/saves.md). Nothing long can be played, or judged, without it.
+[Design](designs/front-door.md), piece 1. It touches the viewer's start and end, so it goes before the new layout. Saves has landed. With it goes the core's replay that is left (`save::load`, "drifted", refused orders): saves.md, "To finish", lists the files.
 
-### 2. One window
-
-[Design](designs/front-door.md), piece 1. It touches the viewer's start and end, so it goes before the new layout. Starts when saves has landed.
-
-### 3. The layout
+### 2. The layout
 
 [Design](designs/screens.md), 1. Built on its branch. Lands after one window. Then the kit and the goods screen.
 
-### 4. Works hold steps, shops are counted
+### 3. Works hold steps, shops are counted
 
 [Design](designs/works.md), W1 and W2. The big one for speed.
 
-### 5. Ores from the planet
+### 4. Ores from the planet
 
 [Design](designs/goods.md), piece 4. Every ore dug from its deposit.
 
-### 6. Prices that ration
+### 5. Prices that ration
 
 [Design](designs/market.md), pieces 2 and 3. Works' purses still dip below nothing until it is built.
 
@@ -44,6 +42,8 @@ The next pieces, in the order they should start. Four builders at most, one for 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
+- A colony saved in 1900 opens in the window in about 30 seconds, where it should take five: the works of every cell are laid out on the map at once, on the window's thread (`scatter::place_new_firms`). Keep their ground in the save, or lay them out beside the window.
+- A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.
 - Works' purses still go below nothing in nearly every month, by up to 2% of the island's money: a works buys its inputs and pays its hands at prices that do not ration, and borrows only against its plant (`econ.rs`, `money::pay`). Goes with market, piece 3, prices that ration.
 - Plant a works orders is delivered after the month's other buyers have been served, and at the pace's share, so while bricks or tools are short its plant wears out faster than it arrives and the colony's wage halves in its first twenty years (`econ.rs`, `capacity_orders`; [goods-choices.md](designs/goods-choices.md), the wage).
 - Planet 2's colony goes hungry in 151 months to 1900 where main had 20, from April 1768, after money must be had before it is paid. Not traced: the purse probe with `PURSES_HUNGER` shows who. One planet proves nothing; read it beside planets 1 and 3.
@@ -72,7 +72,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Stray bands on walls from the kit's `Side::with`.
 
 **On the screen**
-- Delete and copy a saved game.
 - The note line (N) has no cursor and no undo.
 - "Island" where the game means region.
 - The game running behind the main menu.

@@ -1065,3 +1065,18 @@ pub fn tech_index(c: &Content, name: &str) -> usize {
 pub fn method_index(c: &Content, name: &str) -> usize {
     c.method_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("unknown method {name:?}"))
 }
+
+// kept in a saved game (state_file.rs): a good's start as 0, or 1 and its idea
+impl crate::state_file::Keep for Begins {
+    fn put(&self, w: &mut crate::state_file::Writer) {
+        let k: Option<usize> = match self {
+            Begins::Start => None,
+            Begins::Idea(i) => Some(*i),
+        };
+        crate::state_file::Keep::put(&k, w);
+    }
+    fn get(r: &mut crate::state_file::Reader) -> Result<Self, String> {
+        let k: Option<usize> = crate::state_file::Keep::get(r)?;
+        Ok(k.map_or(Begins::Start, Begins::Idea))
+    }
+}

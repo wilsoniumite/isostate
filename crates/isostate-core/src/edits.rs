@@ -1598,3 +1598,7 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
     };
     Ok(((title, text, near), mid))
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep_variants!(Idea { Tech(i), Use(i) });
+crate::state_file::keep_enum!(PinWhen { In, NotBefore });

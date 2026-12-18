@@ -1845,3 +1845,6 @@ mod tests {
         assert_eq!(makers(5, 5, "bricks"), "all of them makers of bricks");
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Change { place, town, from, overtook });

@@ -277,3 +277,21 @@ impl MarketNews {
 
 #[cfg(test)]
 mod tests;
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(MarketNews { towns, month, routes, received, posted, surveys });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Edition { prices, skills, surveys });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Sample { tests, hits });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Surveys { rocks, tested, minerals, local });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Route { sent, arrived, meetings });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Mineral { sector_row, coal, public });

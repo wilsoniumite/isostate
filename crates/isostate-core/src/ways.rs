@@ -1547,3 +1547,6 @@ mod tests {
         assert_eq!((canal.wages, railway.wages), (P.canals.wages, 0.3));
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Line { start, opened, serves, a, b, target, new_cells, km, cost, roi, spent });
