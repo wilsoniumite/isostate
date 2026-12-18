@@ -4,6 +4,12 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.
+
+**Migration you can read.** Each pair of towns shows one arc, who left minus who came back. Only the largest are drawn. Each town wears a ring, green where it gained and rust where it lost. The map no longer looks like a plate of spaghetti.
+
+**Quicker to come back.** Quit while a planet is made, and the next start no longer waits ten minutes. The Loading shows one card, not two.
+
 **Two years, one map.** Compare puts a line across the map with an older year's colours on its left. Drag it to see what changed. The Sheet lays twelve years side by side; click one to go there.
 
 **Arrows to far towns.** An arc to a town off the screen ends in an arrow with its name. Clicking a firm's mark opens its page. Nobody has to wonder where Bramheath went.
