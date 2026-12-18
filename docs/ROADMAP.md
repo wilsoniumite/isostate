@@ -28,14 +28,14 @@ Four lines of work that can go side by side. Within a line, in this order.
 - [ ] The People screen (when incomes are real)
 
 **World** · [goods](designs/goods.md), [regions](designs/regions.md)
-- [ ] Honest goods: one command, real names, what is false refused
+- [x] Honest goods: one command, real names, what is false refused
 - [ ] Ores from the planet, and every ore dug from its deposit
 - [ ] Crops from the climate, and fish
 - [ ] Who knows how: one number for all ideas
 - [ ] Towns by cause, then regions half as long again
 
 **Economy** · [works](designs/works.md), [prices](designs/market.md), [incomes](designs/incomes.md)
-- [ ] No price without a maker; nobody pays with money they lack
+- [x] No price without a maker; nobody pays with money they lack
 - [ ] W1 and W2: works hold steps, shops are counted
 - [ ] Prices that ration
 - [ ] W3 and W4: plant at its real size, savings and one rate of interest
