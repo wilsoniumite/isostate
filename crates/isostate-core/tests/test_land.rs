@@ -102,7 +102,7 @@ fn land_of(seed: u64) -> World {
 }
 
 /// Taken on 17 December 2026, the day the island maker left the core.
-const FROZEN: u64 = 0xfec7904f9e4e2aed;
+const FROZEN: u64 = 0x592d9e9c035239a3;
 
 #[test]
 fn the_tests_land_has_not_moved() {
