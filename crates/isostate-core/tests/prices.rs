@@ -126,7 +126,7 @@ fn a_new_town_takes_its_mother_towns_anchors() {
     assert!((0..G).all(|g| st.price_anchor[(n, g)] == st.price_anchor[(0, g)]));
     for g in 0..G {
         let net = st.pexp[(0, g)] - isostate_core::longrun::freight(&st, &P) * C.weight[g] * st.dcatch[site];
-        assert_eq!(st.pexp[(n, g)], net.max(P.price_floor * C.base_price[g]), "{}", C.good_name[g]);
+        assert_eq!(st.pexp[(n, g)], net.max(isostate_core::longrun::floor(&st, &P, &C, g)), "{}", C.good_name[g]);
         assert!(st.pexp[(n, g)] > 0.0);
     }
     let coal = C.gi("coal");

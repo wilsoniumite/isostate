@@ -1006,7 +1006,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             let r = &ml[(t * NS + s) * ML..][..ML];
             let (out, hands, cart) = (r[0], r[1], r[2]);
             // (joint, docs/rules/joint.md: of what the merchants took)
-            let value = crate::joint::sector_revenue(st, C, s, t, p) * out * m.paid.get(t).copied().unwrap_or(1.0);
+            let value = crate::joint::sector_revenue(st, C, s, t, p) * out;
+            // (money.md: what the merchants paid for it, where they could not pay all)
+            let paid = value * m.paid.get(t).copied().unwrap_or(1.0);
             let wages = m.w[t] * hands;
             let mut inputs = 0.0;
             for (c, &g) in land_goods.iter().enumerate() {
@@ -1023,7 +1025,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                     }
                 }
             }
-            let rent = value * (1.0 - spread) - cart - wages - inputs;
+            let rent = paid * (1.0 - spread) - cart - wages - inputs;
             let l = &mut a.land[(t * NS + s) * KL..][..KL];
             l[L_OUT] += out;
             l[L_VALUE] += value;

@@ -12,7 +12,8 @@
 //! which some purse of that kind stood below nothing, the first such month, and
 //! the worst month's sum of what they lacked as a share of the island's money.
 //! Then the most the merchants and the works owed on the debts `money::pay` booked, and the
-//! first month and town in which a group ate under the famine line.
+//! first month in which a group ate under the famine line (with `PURSES_HUNGER` set, who went
+//! short where, and that town's grain and purses).
 
 #![allow(non_snake_case)]
 use isostate_core::report;
@@ -153,6 +154,24 @@ fn one(seed: u64, start: &str, end: i64) -> String {
             owe[1] = owe[1].max(ow / money);
             if hungry.is_none() && st.engel.meals.month.hungry > 0.0 {
                 hungry = Some(format!("{}-{:02}", sim.year, month + 1));
+                if std::env::var_os("PURSES_HUNGER").is_some() {
+                    // the first hungry month: who went short where, and the town's grain and merchants
+                    let C = &sim.content;
+                    let grain = C.gi("grain");
+                    let m = &st.engel.meals.month;
+                    for s in m.short.iter().take(6) {
+                        eprintln!("  short: town {} ({}), fifth {}, {:.0} people, opening {:.3}, ordered {:.3}, delivered {:.3}, eaten {:.3}", s.town, st.town_name[s.town], s.budget, s.people, s.opening, s.ordered, s.delivered, s.eaten);
+                    }
+                    for g in &m.grain {
+                        let t = g.town;
+                        let h = Holder::Merchants(t);
+                        eprintln!(
+                            "  grain at {} ({}): stock {:.1}, asked {:.1}, arrived {:.1}, sent {:.1}; price {:.3} (base {:.3}); wage {:.3}; merchants' cash {:.1}, owe {:.1}, may borrow {:.1}; households' cash {:.1}, landlords' {:.1}; people {:.0}",
+                            t, st.town_name[t], g.stock, g.asked, g.arrived, g.sent, st.price[(t, grain)], C.base_price[grain], st.wage[t],
+                            st.merch_cash[t], isostate_core::money::owed(st, h), isostate_core::money::room(st, C, h), st.hh_cash[t], st.lord_cash[t], st.pop[t]
+                        );
+                    }
+                }
             }
         }
         sim::end_year(&mut sim);
