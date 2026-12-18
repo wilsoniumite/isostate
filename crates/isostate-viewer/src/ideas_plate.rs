@@ -726,7 +726,7 @@ fn draw(
     tl: Res<Timeline>,
     data: Res<Data>,
     live: Res<Live>,
-    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    cameras: Query<&Camera, With<crate::MainCam>>,
     mut plate: ResMut<Plate>,
     mut images: ResMut<Assets<Image>>,
     mut q: Query<(Entity, &mut Visibility, Option<&Children>), With<PlatePanel>>,
@@ -736,7 +736,8 @@ fn draw(
     mut drawn: Local<Option<(Vec<(String, u8)>, u32, bool)>>,
     mut shown: Local<Option<IslandIdeas>>,
 ) {
-    let win = windows.single().map(|w| Vec2::new(w.width(), w.height())).unwrap_or(Vec2::new(1600.0, 1000.0));
+    // (the camera knows the size of a scripted picture too, which has no window)
+    let win = cameras.single().ok().and_then(Camera::logical_viewport_size).unwrap_or(Vec2::new(1600.0, 1000.0));
     let present = at_present(&tl, &data, &live);
     let came = (answers.version, plate.open, win.x as u32, plate.folds, present);
     if *seen == Some(came) {

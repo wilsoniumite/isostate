@@ -205,14 +205,20 @@ pub fn plugin(app: &mut App) {
 /// Work the places out again when anything they come from has changed, and put each card in its own.
 fn place(
     windows: Query<&Window, With<PrimaryWindow>>,
+    cams: Query<&Camera>,
     panel: Res<PanelWidth>,
     mut layout: ResMut<Layout>,
     clocks: Query<(&Place, &ComputedNode)>,
     mut cards: Query<(Ref<Place>, &mut Node)>,
 ) {
-    let Ok(win) = windows.single() else { return };
-    let size = Vec2::new(win.width(), win.height());
-    let top = if win.mode != WindowMode::Windowed { crate::window_memory::STRIP } else { 0.0 };
+    // the window's size; with none (pictures taken without one), the picture's, which the cameras draw
+    let (size, top) = match windows.single() {
+        Ok(win) => (Vec2::new(win.width(), win.height()), if win.mode != WindowMode::Windowed { crate::window_memory::STRIP } else { 0.0 }),
+        Err(_) => match cams.iter().filter_map(|c| c.logical_viewport_size()).max_by(|a, b| (a.x * a.y).total_cmp(&(b.x * b.y))) {
+            Some(s) => (s, 0.0),
+            None => return,
+        },
+    };
     // the clock's card is as tall as what it holds (a sandbox's has Run on)
     let clock_h = clocks.iter().find(|(p, _)| p.slot == Slot::Clock).map_or(0.0, |(_, c)| c.size().y * c.inverse_scale_factor);
     let rects = Rects::of(size.x, size.y, top, clock_h, panel.0);
