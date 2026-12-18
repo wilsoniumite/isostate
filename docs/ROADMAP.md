@@ -22,7 +22,7 @@ So that everything after it is built once.
 Four lines of work that can go side by side. Within a line, in this order.
 
 **Window** · [design](designs/screens.md)
-- [ ] The layout: rail and panel on the left, time and layers on the right, the tray gone
+- [x] The layout: rail and panel on the left, time and layers on the right, the tray gone
 - [ ] The kit and the goods screen
 - [ ] The map as layers
 - [ ] The People screen (when incomes are real)
