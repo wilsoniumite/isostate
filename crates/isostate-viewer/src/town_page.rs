@@ -58,10 +58,21 @@ fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<
     }
 }
 
-/// A term and its figure on one line, the term muted.
+/// A term and its figure on one line, the term muted. Where a measure gives the figure
+/// (`measure::sends_term`), resting on the line shows a map mark after the term, which sends it
+/// to the map.
 pub fn term(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, value: &str) {
-    p.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+    let sends = crate::overlay::measure::sends_term(label);
+    let mut line = p.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(10.0), ..default() });
+    if sends {
+        line.insert((Interaction::default(), crate::overlay::MarkRow));
+    }
+    line.with_children(|row| {
         row.spawn((text(f, label, 14.0, MUTED), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
+        if sends {
+            crate::overlay::map_mark(row, f, crate::overlay::Sends::Term(label.to_string()));
+            row.spawn(Node { flex_grow: 1.0, ..default() });
+        }
         // (a long figure wraps under itself, at the right)
         row.spawn((text(f, value, 14.0, INK), TextLayout::justify(Justify::Right), Node { flex_shrink: 1.0, ..default() }));
     });
@@ -104,8 +115,10 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t:
         term(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)));
     });
     if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
-        p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."))).with_children(|row| {
+        p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."), crate::overlay::MarkRow)).with_children(|row| {
             row.spawn((text(f, "Methods", 14.0, MUTED), TextLayout::default().with_no_wrap()));
+            crate::overlay::map_mark(row, f, crate::overlay::Sends::Measure(crate::overlay::M::METHODS, None));
+            row.spawn(Node { flex_grow: 1.0, ..default() });
             row.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|r| {
                 bar(r, 110.0, here as f32 / all.max(1) as f32, INK.with_alpha(0.6));
                 r.spawn((text(f, &format!("{here}/{all}"), 14.0, INK), TextLayout::default().with_no_wrap()));

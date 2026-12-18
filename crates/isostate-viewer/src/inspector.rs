@@ -371,9 +371,18 @@ pub fn group(p: &mut ChildSpawnerCommands, f: &Handle<Font>, name: &str, rows: &
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|col| {
         col.spawn(text(f, name, 13.5, INK));
         for (n, v) in rows {
-            col.spawn(Node { column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+            // (a row a measure gives shows its map mark when the pointer rests on it)
+            let sends = crate::overlay::measure::sends_term(n);
+            let mut line = col.spawn(Node { column_gap: Val::Px(10.0), ..default() });
+            if sends {
+                line.insert(crate::overlay::MarkRow);
+            }
+            line.with_children(|row| {
                 row.spawn((text(f, n, 12.5, MUTED), Node { width: Val::Px(NAME_W), flex_shrink: 0.0, ..default() }));
                 row.spawn((text(f, v, 12.5, INK), Node { flex_grow: 1.0, flex_shrink: 1.0, flex_basis: Val::Px(0.0), ..default() }));
+                if sends {
+                    crate::overlay::map_mark(row, f, crate::overlay::Sends::Term(n.clone()));
+                }
             });
         }
     });

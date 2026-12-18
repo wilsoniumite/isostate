@@ -8,20 +8,27 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Prices that ration | Economy | `prices-ration` | being built, [design](designs/market.md) |
-| Map views, 1 to 3 | Window | `map-views` | built, to land, [design](designs/map-views.md) |
+| One budget, cleared together | Economy | `one-budget` | being built, [design](designs/incomes.md) |
+| Map views, 7 to 9 | Window | `map-views-3` | being built, [design](designs/map-views.md) |
+| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
+| Who knows how | World | `who-knows-how` | being built, [design](designs/goods.md) |
+| Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
 
 The next pieces, in the order they should start. Four builders at most, one for each line of the road.
 
-### 1. Map views
+### 1. One budget, cleared together
 
-[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces. Stella's words of 18 December are under Notes. Pieces 1 to 3 are built on `map-views`: the measures, the stacks, the graph on the timeline. Piece 4, Time, is next. Left from 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic give it no line, having no figure at a town or a square (`graph::follows`); contours through figures that step at squares' edges run straight along them.
+[incomes.md](designs/incomes.md), pieces 1 and 2, and [market.md](designs/market.md), "What it needs first", 1 and 2. Purses by group; one rule for every need on a bench of single households; then a town's markets cleared together with the households' choice, within one budget, a few rounds a month. Built on main under the old price step, which keeps the island alive while the households learn to choose at the price.
 
-### 2. Prices that ration
+### 2. The land plans on its season, and the rate (R1)
 
-[Design](designs/market.md), pieces 2 and 3. Works' purses still dip below nothing until it is built.
+market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1. Then prices that ration comes back from its branch.
+
+### 3. Map views, 7 to 9
+
+Routes of a good, migration and owners, compare: being built. Pieces 1 to 6 are on main.
 
 ## Small pieces
 

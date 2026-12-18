@@ -1035,7 +1035,7 @@ fn good_line(p: &mut ChildSpawnerCommands, cx: &Ctx, gd: usize, depth: u8) {
                 parts.push(format!("unit {kg:.0} kg"));
             }
             let ng = r.header.goods.len();
-            let mut seen: Vec<(f32, usize)> = (0..r.n_towns).filter_map(|t| r.town_price.get((cx.k * r.n_towns + t) * ng + i).copied().filter(|p| p.is_finite() && *p > 0.0).map(|p| (p, t))).collect();
+            let mut seen: Vec<(f32, usize)> = (0..r.n_towns).filter_map(|t| r.holds.price(cx.k, t, *i, ng).map(|p| (p, t))).collect();
             seen.sort_by(|a, b| a.0.total_cmp(&b.0));
             let town = |t: usize| r.header.towns.get(t).map_or(String::new(), |x| x.name.clone());
             if let (Some(lo), Some(hi)) = (seen.first(), seen.last()) {

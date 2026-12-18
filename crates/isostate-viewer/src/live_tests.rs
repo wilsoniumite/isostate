@@ -1296,6 +1296,40 @@ fn a_games_traffic_and_trade_between_towns_are_its_recordings() {
 }
 
 #[test]
+fn a_goods_arcs_add_up_to_each_towns_sent_and_received_in_the_books() {
+    // The Trade measure's arcs (arcs.rs) are the books' flows between towns: for each good and
+    // year, a town's arcs out sum to what its books say it sent, its arcs in to what it received;
+    // a game watched and its recording hold the same flows. Island 7 under the game's rules,
+    // played to 1770.
+    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut board = Board::new(&game.sim);
+    while game.last_year() < 1770 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let r = &board.r;
+    let (k, ng) = ((game.last_year() - s.content.start_year) as usize, r.header.goods.len());
+    let mut checked = 0;
+    for j in k.saturating_sub(5)..=k {
+        assert_eq!(r.holds.flows[j], rec.holds.flows[j], "year {j}: the flows the game handed over and those recorded");
+        for g in 0..ng {
+            let sums = crate::arcs::sums(r, j, g);
+            for (t, &(out, got)) in sums.iter().enumerate() {
+                let Some((sent, received)) = r.holds.sent(j, t, g, ng) else { continue };
+                let close = |a: f64, b: f32| (a - b as f64).abs() <= 1e-3 * (b as f64).abs().max(1.0);
+                assert!(close(out, sent) && close(got, received), "year {j}, {}, town {t}: arcs {out} out and {got} in, the books {sent} and {received}", r.header.goods[g].name);
+                checked += (sent > 0.0) as usize;
+            }
+        }
+    }
+    assert!(checked > 100, "only {checked} towns' goods were sent anywhere");
+}
+
+#[test]
 fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // The roads the carts wore (`network::drawn_links`), measured on a recorded run:
     // island 7 under the game's rules, which keep the traffic, played forty years and

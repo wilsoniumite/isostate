@@ -60,6 +60,8 @@ The answers drive every choice:
 - **A works at its yearly review** takes the best move open to it: more of a step it has, the step before, the step after, a use for its waste, or closing a step and buying instead.
 - **A discovery** changes the sums the year it arrives in town, so what is best changes with what is known.
 
+**One reckoning.** The same sum is made in two other places. The prices rule being built holds a stock's worth to what the cheapest maker would ask, and the gauges follow every good through its whole chain once a year ([rules/gauges.md](../rules/gauges.md)). Make it in one place, with the rate in it, and show it on the goods screen: what a good costs to make here, in hours, ground, waiting and carriage, beside what it sells for.
+
 ## What ought to come out
 
 Rulers for reading a run. None is a target, and no number is to be moved to reach one.
@@ -88,13 +90,13 @@ Each piece ends in something to look at, and replaces what it makes pointless in
 | W1 | **Steps and sites.** A works holds a list of steps. Every list has one entry. The 124 reads of a works' method and 59 of its one output go through two functions. | Both starts play the same to the byte |
 | W2 | **Shops are counted.** Number, capacity, money and skill for each town and step; opening and closing as a flow. | The counted and the one-by-one trade agree; the colony's slowest year takes under 3 seconds |
 | W3 | **Plant at its real size.** Bills, least size and life from matter. A large works takes months or years to build and is paid for as it rises. | No return over 100% lasts five years; a power station takes years |
-| W4 | **Savings and interest.** Households and owners save for a reason; one rate clears what is saved against what is borrowed; merchants and works borrow within a limit. | The 12%, the tripling, the fixed shares invested and the year's room are deleted; no purse goes below nothing |
+| W4 | **Savings and interest.** A piece of its own since 18 December 2026, built before W3: [rate.md](rate.md). | As rate.md says |
 | W5 | **One roof.** Several steps on a site, the yard before the market, heat kept. | A works with three steps balances its books and is cheaper than three works by exactly what it saves |
 | W6 | **Make or buy.** The yearly sum, founding with a chain, adding and closing steps. | The four rulers above are read on eight planets and written down, whatever they say |
 | W7 | **Several goods from one run, and tips.** `joint.enabled` is built and tried; its rules come on here if Honest goods has not turned them on before. | A coke oven's tar goes from tip to market when its use is found |
 | W8 | **The site drawn from its steps,** and the works' card as a small flow. | A picture of one works with five steps that Stella likes |
 
-W1 comes first. W2 gives the speed that bigger regions wait for, so it comes next. W8 can be built beside W2 to W4, on made-up lists of steps. W3 to W6 are one line of work for one builder after another.
+W1 comes first. W2 gives the speed that bigger regions wait for, so it comes next. W8 can be built beside W2 and W3, on made-up lists of steps. W3, W5 and W6 are one line of work for one builder after another. W3 waits for two things: the rate (rate.md, R1), since plant is paid for as it rises, and a region peopled as its land feeds ([regions.md](regions.md), towns by cause), since a plant at its real size wants a market of its size.
 
 ## Measured
 

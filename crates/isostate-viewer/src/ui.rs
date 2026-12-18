@@ -1411,7 +1411,10 @@ pub fn timeline_year(x: f32, last: usize) -> usize {
 /// A press on the timeline puts the clock at the year pressed. In a sandbox a
 /// press ahead of the present runs on to the January of that year
 /// (`Sandbox::run_to`), and one while a run on is under way moves its year;
-/// elsewhere the clock goes no further than the present.
+/// elsewhere the clock goes no further than the present. While a map view is
+/// on, Shift and a click holds the year a change is counted since instead
+/// (map-views.md, "Time"), and leaves the clock where it is.
+#[allow(clippy::too_many_arguments)]
 fn timeline_drag(
     mut tl: ResMut<Timeline>,
     data: Res<Data>,
@@ -1419,13 +1422,26 @@ fn timeline_drag(
     mut sandbox: Option<ResMut<crate::sandbox::Sandbox>>,
     live: Option<Res<crate::live::Live>>,
     time: Res<Time>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut ov: ResMut<crate::overlay::MapOverlay>,
+    mut playing: ResMut<crate::graph::Play>,
 ) {
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
     for (i, rel) in &q {
         if *i != Interaction::Pressed {
             continue;
         }
         if let Some(n) = rel.normalized {
             let k = timeline_year(n.x, timeline_last(&data));
+            if shift && ov.on() {
+                if mouse.just_pressed(MouseButton::Left) {
+                    ov.set_since(Some(k.min(data.latest())));
+                }
+                continue;
+            }
+            // a press on the timeline stops a span playing, and the year's scenery comes
+            playing.stop();
             if let (Some(sb), Some(live)) = (sandbox.as_mut(), live.as_ref()) {
                 if k > data.latest() {
                     sb.run_to(&mut tl, crate::sandbox::Present::of(&data, live), k, None, time.elapsed_secs());
