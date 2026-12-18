@@ -38,6 +38,8 @@ Before any of it: log for twenty years which of today's limits refused each cand
 
 Then take the dates out: a town's reach from the cost of the daily journey, its density from how high it can build and what its ground costs, where its people live from where the work is.
 
+How many people there are in 1750, and how much of the land they hold, is a page of its own since 18 December 2026: [opening.md](opening.md).
+
 ## Order
 
 1. Shops are counted ([works.md](works.md), W2). The squares themselves cost little. The shops do: the colony's slowest year takes 24.5 seconds today, and a map with more people on it would multiply that.

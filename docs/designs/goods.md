@@ -16,6 +16,8 @@ The 300 goods came from three places: 30 from matter's own compile, 6 from a tri
 
 Two things make them rich. The opening is the farm's (`[[sector]] farm` in `data/matter/content.toml`: alpha 0.4644, A 280.2), whose hours came from matter. The climb comes after the first railway of 1842: in forty years a machine falls to a twenty-fourth of its price and grain to a quarter, while the boosts that machines and tools give a farm are numbers picked by hand (`machines.rs`). The second part was seen and not traced. `isostate-core report` prints all of these figures.
 
+A third reading, of 18 December: the land is empty, at five people to a square kilometre, and a farm's hands feed so many because they are so few ([opening.md](opening.md)). It is to be tried before the farm's numbers are changed.
+
 ## What a good is
 
 **A good is something that changes hands and can leave the yard.** Steps in between belong to the works that does them ([works.md](works.md)). That gives about 250 today, and the number follows from matter.
