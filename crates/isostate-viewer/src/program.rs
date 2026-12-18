@@ -213,6 +213,7 @@ fn ours(name: &str) -> bool {
 /// resources, but not the window, the monitors, Bevy's own resources, or what
 /// lasts for the run (`Lasting`).
 fn sweep(world: &mut World, since: Tick, what: &str) {
+    let before = crate::diagnostics::in_use();
     let now = world.change_tick();
     let window = world.component_id::<Window>();
     let monitor = world.component_id::<bevy::window::Monitor>();
@@ -254,7 +255,7 @@ fn sweep(world: &mut World, since: Tick, what: &str) {
     world.insert_resource(crate::tips::Tips::default());
     if std::env::var_os("ISOSTATE_SWEEP").is_some() {
         let names: Vec<String> = resources.iter().filter_map(|id| world.components().get_info(*id).map(|i| i.name().to_string().rsplit("::").next().unwrap_or_default().to_string())).collect();
-        eprintln!("{what} ended: {} things it made swept away, and {} resources: {}", gone.len(), resources.len(), names.join(", "));
+        eprintln!("{what} ended: {} things it made swept away, and {} resources: {}; {} MB in use before, {} MB after", gone.len(), resources.len(), names.join(", "), before >> 20, crate::diagnostics::in_use() >> 20);
     }
 }
 

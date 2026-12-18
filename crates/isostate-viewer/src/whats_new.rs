@@ -490,13 +490,10 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
                     ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(2.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, CardBody, |list| version_rows(list, f));
                 });
         });
-    // the chip on the screen a game starts from, at the top right under the tabs, hidden until there is something new
+    // the chip on the screen a game starts from, at the map's top left (layout.rs), hidden until there is something new
     commands
-        .spawn((crate::window_memory::HudTop::default(),
+        .spawn((crate::layout::Place::fit(crate::layout::Slot::MapHead),
             ui::card(Node {
-                position_type: PositionType::Absolute,
-                right: Val::Px(14.0),
-                top: Val::Px(86.0),
                 padding: UiRect::new(Val::Px(12.0), Val::Px(8.0), Val::Px(6.0), Val::Px(6.0)),
                 align_items: AlignItems::Center,
                 column_gap: Val::Px(8.0),

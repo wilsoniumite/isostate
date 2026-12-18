@@ -35,6 +35,10 @@
 //!     goto:YEAR       the clock to January of YEAR: at or behind the present
 //!                     as dragging the knob there does; ahead of it, in a
 //!                     game, a run on to that January (settle waits for it)
+//!     long            list every text on screen of more than twelve words,
+//!                     outside tooltips, the news, help and the cards that
+//!                     open and close a game (docs/designs/screens.md: a term
+//!                     and a number on a panel, sentences in tooltips)
 //!     print[:NOTE]    print the clock and its date, the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
@@ -182,6 +186,8 @@ enum Step {
     /// the clock to January of this year
     Goto(i32),
     Print(String),
+    /// every text on screen of more than twelve words, outside tooltips, news and help
+    Long,
     Scenery(String),
     Tab(Option<ui::Tab>),
     Pick(PickAt),
@@ -385,6 +391,8 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "4" => KeyCode::Digit4,
         "5" => KeyCode::Digit5,
         "6" => KeyCode::Digit6,
+        "7" => KeyCode::Digit7,
+        "8" => KeyCode::Digit8,
         "a" => KeyCode::KeyA,
         "d" => KeyCode::KeyD,
         "e" => KeyCode::KeyE,
@@ -433,6 +441,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             },
             "goto" => Step::Goto(arg.trim().parse::<i32>().map_err(|_| format!("{part}: goto takes a year, as goto:1800"))?),
             "print" => Step::Print(arg.to_string()),
+            "long" => Step::Long,
             "scenery" => Step::Scenery(arg.to_string()),
             // a panel that is none of these is refused, and not taken for closing the panel
             "tab" if ui::Tab::parse(arg).is_some() || arg.eq_ignore_ascii_case("none") => Step::Tab(ui::Tab::parse(arg)),
@@ -594,6 +603,64 @@ fn root_z(world: &World, mut e: Entity) -> i32 {
         e = p.parent();
     }
     world.get::<GlobalZIndex>(e).map_or(0, |z| z.0)
+}
+
+/// More words than this in one text is a sentence, which belongs in a tooltip (`Step::Long`).
+const LONG_WORDS: usize = 12;
+
+/// Every text shown of more than `LONG_WORDS` words, outside tooltips, the news (its page, the
+/// Edit page's list of what the hand did, and the toasts), the help, What's new and the backlog, and the cards over the whole screen (the
+/// welcome, the start page): what a panel says in sentences.
+fn long_texts(world: &mut World) -> Vec<String> {
+    // the news, and the Edit page's list of what the hand did, which is the island's news of the hand
+    let news = matches!(world.resource::<UiState>().tab, Some(ui::Tab::News) | Some(ui::Tab::Hand));
+    // a text's words are its own and its spans' (a line drawn in pieces of ink, as `ui::money_line` draws one)
+    let mut q = world.query::<(Entity, &Text, Option<&Children>)>();
+    let spans: Vec<(Entity, String, Vec<Entity>)> = q.iter(world).map(|(e, t, c)| (e, t.0.clone(), c.map_or(Vec::new(), |c| c.iter().collect()))).collect();
+    let all: Vec<(Entity, String)> = spans
+        .into_iter()
+        .map(|(e, mut t, kids)| {
+            for k in kids {
+                if let Some(sp) = world.get::<TextSpan>(k) {
+                    t.push_str(&sp.0);
+                }
+            }
+            (e, t)
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (e, t) in all {
+        if t.split_whitespace().count() <= LONG_WORDS {
+            continue;
+        }
+        let mut at = Some(e);
+        let mut keep = true;
+        // the layer of the card it is on, said with it so that it can be found
+        let mut layer = None;
+        while let Some(a) = at {
+            if layer.is_none() {
+                layer = world.get::<GlobalZIndex>(a).map(|z| z.0);
+            }
+            let skip = !shown(world, a)
+                || world.get::<crate::tips::TipCard>(a).is_some()
+                || world.get::<ui::HelpCard>(a).is_some()
+                || world.get::<crate::ToastBox>(a).is_some()
+                || (news && world.get::<ui::PanelBody>(a).is_some())
+                || world.get::<GlobalZIndex>(a).is_some_and(|z| z.0 >= 20);
+            if skip {
+                keep = false;
+                break;
+            }
+            at = world.get::<ChildOf>(a).map(|c| c.parent());
+        }
+        if keep {
+            out.push(match layer {
+                Some(z) => format!("[layer {z}] {t}"),
+                None => t,
+            });
+        }
+    }
+    out
 }
 
 fn shown(world: &World, e: Entity) -> bool {
@@ -777,11 +844,8 @@ fn print_state(world: &mut World, note: &str) {
         let made = world.get_resource::<crate::pick::Pits>().map_or(0.0, |p| p.took_ms);
         println!("script:   the pointer rests at {:.2},{:.2}, over {:?}; {}; the year's pits and works were listed for it in {made:.1} ms off the main thread", p.0, p.1, over, world.resource::<crate::cursor::HoverCost>().said());
     }
-    // a sandbox's tray as it is laid out, and the hand's ticks on the timeline
+    // the hand's ticks on the timeline
     if world.contains_resource::<crate::sandbox::Sandbox>() {
-        if let Some(line) = crate::sandbox::tray_measure(world) {
-            println!("script:   {line}");
-        }
         let ticks = crate::ui::hand_ticks(world);
         println!("script:   the timeline has {ticks} tick{} of the hand", if ticks == 1 { "" } else { "s" });
         if world.resource::<UiState>().tab == Some(ui::Tab::Rules) {
@@ -1125,6 +1189,23 @@ fn mb(b: Option<u64>) -> String {
 /// What the world holds: its entities, and the meshes, pictures and materials in hand.
 fn held(world: &World) -> String {
     let n = |len: Option<usize>| len.map_or("?".to_string(), |l| l.to_string());
+    if std::env::var_os("ISOSTATE_SWEEP").is_some() {
+        eprintln!(
+            "assets: ground {} built {} trees {} fonts {} atlases {} archetypes {} tables {} components {}",
+            n(world.get_resource::<Assets<crate::terrain::GroundMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<crate::built::BuiltMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<crate::tree_fade::TreeMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<Font>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<TextureAtlasLayout>>().map(|a| a.len())),
+            world.archetypes().len(),
+            world.storages().tables.len(),
+            world.components().len()
+        );
+        for (n, b, at) in crate::diagnostics::big_in_use().into_iter().take(8) {
+            eprintln!("big: {n} pieces, {} KB: {at}", b >> 10);
+        }
+        eprintln!("in use by size: {:?}", crate::diagnostics::in_use_by_size().iter().map(|(p, b)| (*p, *b >> 10)).collect::<Vec<_>>());
+    }
     let r = *RENDER_HELD.lock().unwrap_or_else(|e| e.into_inner());
     let gpu = r.4.map_or(String::new(), |(reserved, used)| format!("; graphics memory {} kept, {} in use", mb(Some(reserved)), mb(Some(used))));
     format!(
@@ -1366,6 +1447,13 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Print(note) => print_state(world, &note),
+            Step::Long => {
+                let long = long_texts(world);
+                println!("script: texts of more than {LONG_WORDS} words outside tooltips, news and help: {}", if long.is_empty() { "none".to_string() } else { long.len().to_string() });
+                for t in long {
+                    println!("script:   long: {t}");
+                }
+            }
             Step::Scenery(note) => {
                 let note = if note.is_empty() { String::new() } else { format!("[{note}] ") };
                 match crate::check_scenery(world) {

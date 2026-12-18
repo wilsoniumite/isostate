@@ -335,7 +335,7 @@ fn block(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Ima
         Shown::OnCard => {}
         Shown::Past => {
             rule(p);
-            p.spawn(text(f, PAST, 13.0, MUTED));
+            crate::ui::badge(p, f, "Past year", PAST);
         }
         Shown::Asking => {
             rule(p);
@@ -348,7 +348,7 @@ fn block(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Ima
         Shown::Told { told: Ok(told), lines } => {
             rule(p);
             // the rows of the ground under a spot or a pit are of the country round it
-            let head = if round_here { format!("Round here, as it stands, {}", told.as_of) } else { format!("As it stands, {}", told.as_of) };
+            let head = if round_here { format!("Round here \u{b7} {}", told.as_of) } else { format!("As it stands \u{b7} {}", told.as_of) };
             p.spawn(text(f, &head, 15.5, INK));
             for g in &told.groups {
                 group(p, f, &g.name, &g.rows);
@@ -358,8 +358,10 @@ fn block(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Ima
             }
         }
     }
+    // the last edit's line is the core's sentence: a term here, the line in its tooltip
     if let Some(line) = edit {
-        p.spawn((text(f, line, 12.5, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), ..default() }));
+        let tip = crate::tips::Tip::new("Last edit", crate::tips::TipBody { term: "Last edit".into(), says: crate::words::plain(line.to_string()), ..default() });
+        p.spawn((text(f, "Last edit", 12.5, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), ..default() }, tip));
     }
 }
 
@@ -421,7 +423,7 @@ fn small_lines(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asse
             chart::spawn_painted(col, f, images, &c, pl, &figure, &figure);
         }
         if !l.ticks.is_empty() {
-            col.spawn(text(f, "A tick in the hand's ink marks a month the hand touched this town or the whole region.", 11.5, MUTED));
+            crate::ui::badge(col, f, "Ticks: the hand", "A tick in the hand's ink marks a month the hand touched this town or the whole region.");
         }
     });
 }

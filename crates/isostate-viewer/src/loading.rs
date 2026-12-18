@@ -183,10 +183,14 @@ fn start(mut loading: ResMut<Loading>, view: Option<Res<isostate_planet::View>>,
             say("Saving the last game", 0.0);
             let _ = h.join();
         }
+        let at = crate::diagnostics::in_use();
         let args = crate::parse(&asked.args)?;
         let mut p = crate::prepare(&args, None).map_err(|s| s.said.unwrap_or_else(|| "nothing to play".to_string()))?;
         p.from_menu = asked.from_menu;
         p.args = asked.args;
+        if std::env::var_os("ISOSTATE_SWEEP").is_some() {
+            eprintln!("the game is made: {} MB in use before, {} MB after", at >> 20, crate::diagnostics::in_use() >> 20);
+        }
         Ok(p)
     }));
 }

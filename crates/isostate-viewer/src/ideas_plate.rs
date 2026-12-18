@@ -3,9 +3,8 @@
 //! designer's notes of 19 and 20 November 2026 in `docs/BACKLOG.md`: "Can I
 //! see a tech timeline? Move things around in it?").
 //!
-//! The Idea tool's card in the tray has a chip, **The island's ideas as a
-//! timeline**, which opens the panel over the left of the map, where the
-//! Making panel stands; Close or Escape shuts it. One row for each idea of the
+//! The rail's Ideas (ui.rs) opens the panel in the wide place beside the
+//! rail, where the Making panel stands (layout.rs); Close or Escape shuts it. One row for each idea of the
 //! data the game plays (the tree's methods and techniques, those known in 1750
 //! among them, and the uses of the tasks rule), in groups as a town's card
 //! groups them, each group folded or opened by a click on its name; the years
@@ -70,13 +69,7 @@ use crate::sandbox::{Sandbox, Tool, HAND_INK};
 use crate::ui::{text, INK, MUTED, PAPER, RULE};
 use crate::{Data, Timeline, UiFont};
 
-/// The chip that opens the panel (the Idea tool's card, sandbox.rs).
-#[derive(Component)]
-pub struct OpenPlate;
-
-/// The chip's words, which a script's `click:` finds it by.
-pub const OPEN_CHIP: &str = "The region's ideas as a timeline";
-
+/// The panel's Close.
 #[derive(Component)]
 struct ClosePlate;
 
@@ -182,17 +175,13 @@ pub const LABEL_W: f32 = 250.0;
 /// The chart's margins at each end.
 const SIDE: f32 = 10.0;
 /// The panel's place: where the Making panel stands (town_flow.rs).
-const PANEL_LEFT: f32 = 14.0;
-const PANEL_TOP: f32 = 86.0;
-const PANEL_RIGHT: f32 = 14.0 + 380.0 + 12.0;
-const PANEL_BOTTOM: f32 = 70.0;
 const PAD: f32 = 16.0;
 /// The foot's height.
 const FOOT_H: f32 = 128.0;
 
 /// The chart's width for a window of this size.
 fn chart_w(win: Vec2) -> f32 {
-    (win.x - PANEL_LEFT - PANEL_RIGHT - 2.0 * PAD - LABEL_W - 14.0).max(360.0)
+    (crate::layout::wide(win).x - 2.0 * PAD - LABEL_W - 14.0).max(360.0)
 }
 
 // ---------------------------------------------------------------- the layout
@@ -556,13 +545,9 @@ fn image(w: usize, h: usize, px: Vec<u8>) -> Image {
 // ---------------------------------------------------------------- the systems
 
 fn spawn_panel(mut commands: Commands) {
-    commands.spawn((crate::window_memory::HudTop::default(),
+    commands.spawn((
+        crate::layout::Place::fill(crate::layout::Slot::Wide),
         Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(PANEL_LEFT),
-            top: Val::Px(PANEL_TOP),
-            right: Val::Px(PANEL_RIGHT),
-            bottom: Val::Px(PANEL_BOTTOM),
             padding: UiRect::all(Val::Px(PAD)),
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(4.0),
@@ -580,10 +565,12 @@ fn spawn_panel(mut commands: Commands) {
     ));
 }
 
-/// Open from the Idea tool's chip; shut with Close or Escape.
-fn open_close(open: Query<&Interaction, (Changed<Interaction>, With<OpenPlate>)>, close: Query<&Interaction, (Changed<Interaction>, With<ClosePlate>)>, keys: Res<ButtonInput<KeyCode>>, mut plate: ResMut<Plate>) {
-    if open.iter().any(|i| *i == Interaction::Pressed) {
-        plate.open = true;
+/// Open from the rail's Ideas; shut with Close, Escape or another of the rail's pages.
+fn open_close(close: Query<&Interaction, (Changed<Interaction>, With<ClosePlate>)>, keys: Res<ButtonInput<KeyCode>>, mut plate: ResMut<Plate>, mut ui: ResMut<crate::ui::UiState>, mut was: Local<bool>) {
+    // the rail's Ideas opens it, and another of the rail's pages shuts it (ui.rs)
+    let tab = ui.tab == Some(crate::ui::Tab::Ideas);
+    if tab != *was {
+        plate.open = tab;
     }
     if close.iter().any(|i| *i == Interaction::Pressed) || keys.just_pressed(KeyCode::Escape) {
         if plate.dropped.is_some() && !close.iter().any(|i| *i == Interaction::Pressed) {
@@ -595,6 +582,12 @@ fn open_close(open: Query<&Interaction, (Changed<Interaction>, With<OpenPlate>)>
             (plate.drag, plate.dropped) = (None, None);
         }
     }
+    // and the rail follows the plate, opened or shut by its own chips, keys or a script
+    let want = if plate.open { Some(crate::ui::Tab::Ideas) } else if tab { None } else { ui.tab };
+    if ui.tab != want {
+        ui.tab = want;
+    }
+    *was = ui.tab == Some(crate::ui::Tab::Ideas);
 }
 
 /// A script's step for the panel: `open`, `shut`, `fold:GROUP`, `unfold:GROUP`,
@@ -723,7 +716,7 @@ fn draw(
     tl: Res<Timeline>,
     data: Res<Data>,
     live: Res<Live>,
-    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    cameras: Query<&Camera, With<crate::MainCam>>,
     mut plate: ResMut<Plate>,
     mut images: ResMut<Assets<Image>>,
     mut q: Query<(Entity, &mut Visibility, Option<&Children>), With<PlatePanel>>,
@@ -733,7 +726,8 @@ fn draw(
     mut drawn: Local<Option<(Vec<(String, u8)>, u32, bool)>>,
     mut shown: Local<Option<IslandIdeas>>,
 ) {
-    let win = windows.single().map(|w| Vec2::new(w.width(), w.height())).unwrap_or(Vec2::new(1600.0, 1000.0));
+    // (the camera knows the size of a scripted picture too, which has no window)
+    let win = cameras.single().ok().and_then(Camera::logical_viewport_size).unwrap_or(Vec2::new(1600.0, 1000.0));
     let present = at_present(&tl, &data, &live);
     let came = (answers.version, plate.open, win.x as u32, plate.folds, present);
     if *seen == Some(came) {
@@ -888,7 +882,7 @@ fn summary_words(i: &IslandIdeas) -> String {
     let start = i.rows().filter(|r| r.at_start).count();
     let waiting = i.rows().filter(|r| r.found.is_none()).count();
     format!(
-        "{} ideas: {start} known in {}, {found} found since, {waiting} not yet found. A dot is a find, its band the spread from town to town; the red tick is our own history's year; a diamond and a rule in the hand's ink are the hand's. Drag a greyed idea's mark along its row to a year.",
+        "{} ideas: {start} in {}, {found} found since, {waiting} still to find",
         i.rows().count(),
         i.from
     )
@@ -908,7 +902,7 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, ideas: Option<&IslandIde
                 }
             }
             if !present {
-                col.spawn(text(f, "The clock is looking back: the panel is of the present, and the hand works only there.", 11.5, MUTED));
+                crate::ui::badge(col, f, "Past year", "The clock is looking back: the panel is of the present, and the hand works only there.");
             }
         });
         // every group folded to its name at once, or opened again: the whole panel is long (Lexi 6)
@@ -1206,7 +1200,7 @@ fn draw_foot(mut commands: Commands, font: Res<UiFont>, plate: Res<Plate>, q: Qu
                 }
             }
             None => {
-                foot.spawn(text(&f, "Rest the pointer on a row: what the idea is, what it opens, where and when it was found, which towns know it, and what it waits on.", 11.5, MUTED));
+                crate::ui::how_to_read(foot, &f, "A dot is a find, its band the spread from town to town; the red tick is our own history's year; a diamond and a rule in the hand's ink are the hand's. Drag a greyed idea's mark along its row to a year. Rest the pointer on a row: what the idea is, what it opens, where and when it was found, which towns know it, and what it waits on.");
             }
         }
     });

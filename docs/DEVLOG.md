@@ -4,7 +4,7 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-18: honest goods, first money, saves
+## 2026-12-18: honest goods, first money, saves, the layout
 
 **Goods from one command.** `cargo run -p isostate-matter -- compile` writes every file of `data/matter`, and a test fails when the files differ from what it writes. Goods are named by matter's keys (meat, el_cu, machine_hoist) and no longer by row numbers. Every number a person chose for the goods is listed, with its reason, in [goods-choices.md](designs/goods-choices.md).
 
@@ -21,6 +21,8 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 **One window.** The menu, the planet, the loading and the game are states of one program, and the window stays open between them. A game is made on a thread while the window shows its planet being made, and a bar. Leaving a game saves it behind the menu, which is up at once. The second program, its handed-on arguments and the Copy command button are gone. Ten rounds of menu, game and menu in one run hold their memory (a script, `rounds:10`, checks it). In the game: the main menu, Start game; and in the game, Help, Start page.
 
 ## 2026-12-17: one game
+
+**The layout.** A rail of pages on the left (Goods, People, Towns, Ideas, Money, News, and Edit and Rules at its foot) and one panel beside it, with a trail at its head such as Region, Bramham, coal. A click on a town, a works or a good opens it in that panel, in place of the three cards that piled up on the right. The date and the speeds sit top right, the map's views and their legend in a column on the right, 22% of the window. The tray of tools is gone: people, money and a university are edited on the town's page, a works closed on its own, the ground's brush on the Deposits view. Panels show terms, numbers and bars; their sentences moved into tooltips ([screens.md](designs/screens.md), 1). Stella of the pictures: "I think the layout change is definitely an improvement."
 
 **The 300-goods game is the main line.** Stella: "Yeah, make it the main line." Version 0.6.0 keeps the 30-goods game under its tag. In the game: the main menu, Start game.
 
