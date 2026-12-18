@@ -122,10 +122,10 @@ pub fn plugin(app: &mut App) {
 
 /// The thing a click at `cursor` takes, if any, what it is and where it is drawn: the nearest on
 /// the screen whose middle lies within `REACH` pixels of the pointer, or within its own length on
-/// the screen, whichever is more. `fov` is the camera's field of view up and down, in radians.
-pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, fov: f32, cursor: Vec2, things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a InheritedVisibility, &'a Followable)>) -> Option<(Entity, Kind, Vec3)> {
+/// the screen, whichever is more.
+pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, proj: &Projection, cursor: Vec2, things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a InheritedVisibility, &'a Followable)>) -> Option<(Entity, Kind, Vec3)> {
     let eye = cam_t.translation();
-    let px_per_cell = 1.0 / crate::tree_fade::pixel_per_cell(fov, cam.logical_viewport_size().map_or(1000.0, |s| s.y));
+    let px_per_cell = 1.0 / crate::tree_fade::pixel_of(cam, proj);
     things
         .filter(|(_, _, v, _)| v.get())
         .filter_map(|(e, t, _, f)| {
@@ -208,11 +208,7 @@ pub fn click(
     }
     let Some(cursor) = windows.single().ok().and_then(|w| w.cursor_position()) else { return };
     let Ok((cam, cam_t, proj)) = cams.single() else { return };
-    let fov = match proj {
-        Projection::Perspective(p) => p.fov,
-        _ => 30f32.to_radians(),
-    };
-    let Some((e, what, at)) = under(cam, cam_t, fov, cursor, things.iter()) else { return };
+    let Some((e, what, at)) = under(cam, cam_t, proj, cursor, things.iter()) else { return };
     if following.on != Some(e) {
         if let Some(t) = toasts.as_mut() {
             let name = called.get(e).map_or(what.word(), |c| c.0);

@@ -2039,18 +2039,15 @@ fn install(world: &mut World) {
 /// the rate it was held to (pace.rs), the clock's date and speed, how far off the camera stands,
 /// and the window.
 fn diagnose(pace: Option<Res<pace::Pace>>, tl: Option<Res<Timeline>>, data: Option<Res<Data>>, orbit: Option<Res<Orbit>>, windows: Query<&Window, With<bevy::window::PrimaryWindow>>) {
-    let clock = match (&tl, &data) {
-        (Some(tl), Some(d)) => {
-            let speed = clock::SPEEDS.iter().find(|s| s.rate == tl.speed).map_or(format!("{} years a second", tl.speed), |s| s.name.to_string());
-            format!("{}, {}", clock::month_year(clock::date(d.r.y0, tl.t)), if tl.playing { speed.as_str() } else { "stopped" })
-        }
-        _ => "no clock".to_string(),
-    };
-    let window = windows.single().map_or("no window".to_string(), |w| {
-        let how = if w.mode == bevy::window::WindowMode::Windowed { "in a window" } else { "full screen" };
-        format!("{} by {} {how}, {}", w.physical_width(), w.physical_height(), if w.focused { "in front" } else { "behind" })
+    let sample = diagnostics::Sample { paused_ms: pace.as_ref().map_or(0.0, |p| p.paused_ms), held_to: pace.as_ref().and_then(|p| p.now), camera: orbit.map_or(0.0, |o| o.dist) };
+    diagnostics::frame(sample, || {
+        let clock = match (&tl, &data) {
+            (Some(tl), Some(d)) => format!("{}, {}", clock::month_year(clock::date(d.r.y0, tl.t)), if tl.playing { clock::speed_said(tl.speed) } else { "stopped".to_string() }),
+            _ => "no clock".to_string(),
+        };
+        let window = windows.single().map_or("no window".to_string(), |w| format!("{}, {}", diagnostics::window_said(w), if w.focused { "in front" } else { "behind" }));
+        (clock, window)
     });
-    diagnostics::frame(diagnostics::Sample { paused_ms: pace.as_ref().map_or(0.0, |p| p.paused_ms), held_to: pace.as_ref().and_then(|p| p.now), clock, camera: orbit.map_or(0.0, |o| o.dist), window });
 }
 
 /// What a note typed at the window says of the game it was typed in, and

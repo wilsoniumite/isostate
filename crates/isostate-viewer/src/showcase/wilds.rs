@@ -311,8 +311,8 @@ pub struct Grown {
 /// (what.rs): where it stands on the ground, how tall it stands and how far round it it reaches in
 /// each band of its height, in cells (`Shape`, at its size); which of the catalogue's plants it
 /// is, and the one it stands under where it is of the woods' floor; how much colder its spot is
-/// than the place's months (sites.rs `cold_at`), for its flowers' weeks; and the year its leaves
-/// go by.
+/// than the place's months (sites.rs `cold_at`), for its flowers' weeks, none where it is drawn
+/// without them (a game's land's); and the year its leaves go by.
 #[derive(Clone, Copy, Debug)]
 pub struct Stood {
     pub at: Vec3,
@@ -320,7 +320,7 @@ pub struct Stood {
     pub round: [f32; BANDS],
     pub which: u16,
     pub under: Option<u16>,
-    pub cold: f32,
+    pub cold: Option<f32>,
     pub year: Goes,
 }
 
@@ -375,7 +375,8 @@ pub const BLOSSOM_COLD: f32 = 0.5;
 #[allow(clippy::too_many_arguments)]
 pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, pan: &dyn Fn(f32, f32) -> f32, ground: &dyn Fn(f32, f32) -> f32, cold: &dyn Fn(f32, f32, Site) -> f32) -> Grown {
     let mut model = Model::default();
-    let shapes: Vec<Shape> = cat.plants.iter().map(|p| shape(p.form, pal)).collect();
+    // (each plant's shape the first time it is drawn here: a place draws few of the catalogue's)
+    let mut shapes: Vec<Option<Shape>> = vec![None; cat.plants.len()];
     let mut thicket = Thicket::over(w.lo, w.hi);
     let (mut counts, mut under) = (vec![0; cat.plants.len()], vec![0; cat.plants.len()]);
     let mut sites = [0; 6];
@@ -404,6 +405,7 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
         // it goes by by another (`year_by`); the tree it stands under, for the woods' floor's
         let mut draw = |which: usize, at: Vec2, by: [i32; 4], year_by: i32, over: Option<usize>| {
             let p = &cat.plants[which];
+            let shape = *shapes[which].get_or_insert_with(|| shape(p.form, pal));
             let (one, mut kept) = stand_of(p, |k| slot.coin(k), by);
             let (Vec2 { x, y: z }, Plant { size, turn, .. }) = (at, one);
             let y = ground(x, z);
@@ -421,7 +423,7 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
                 None if p.form.sheds() && !kept => Goes::Place,
                 None => Goes::Kept,
             };
-            stood.push(Stood { at: Vec3::new(x, y, z), high: shapes[which].high * size, round: shapes[which].round.map(|r| r * size), which: which as u16, under: over.map(|o| o as u16), cold, year: goes });
+            stood.push(shape.stood(Vec3::new(x, y, z), size, which, over, Some(cold), goes));
             let gold = match year {
                 Some(y) => {
                     // (its limbs and its leaves with the rest of that year's; its evergreen parts
@@ -450,7 +452,7 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
                     thicket.add_roost(Roost { at, y: y + perch.high * size, out: perch.stem * size, facing: turn + gap });
                 }
             }
-            thicket.add(at, shapes[which].reach * size);
+            thicket.add(at, shape.reach * size);
         };
         draw(which, slot.at, DRAWN_BY, YEAR_BY[0], None);
         counts[which] += 1;
@@ -561,6 +563,7 @@ pub fn land_km2(sites: &[usize; 6]) -> [f32; 6] {
 pub const BODY_HIGH: f32 = 0.035;
 
 /// How a plant (at size 1) stands, read off its model (`shape`).
+#[derive(Clone, Copy, Debug)]
 pub struct Shape {
     /// how far round it its parts reach that are below an animal's back (`BODY_HIGH`): a spruce's
     /// skirt of boughs, a Scots pine's bare trunk, a birch's trunk and the lowest of its crown.
@@ -571,6 +574,15 @@ pub struct Shape {
     /// flowers and its fruit with the rest (for a click to say what it is: what.rs)
     pub high: f32,
     pub round: [f32; BANDS],
+}
+
+impl Shape {
+    /// One of the catalogue's plants (`which`) as it is drawn at a spot (`Stood`), at its size: the
+    /// one it stands under, its spot's cold (none where it is drawn without its flowers) and the
+    /// year its leaves go by.
+    pub fn stood(&self, at: Vec3, size: f32, which: usize, under: Option<usize>, cold: Option<f32>, year: Goes) -> Stood {
+        Stood { at, high: self.high * size, round: self.round.map(|r| r * size), which: which as u16, under: under.map(|u| u as u16), cold, year }
+    }
 }
 
 /// How many bands of its height a plant's reach round it is kept in (`Shape::round`), from its
@@ -1217,13 +1229,6 @@ mod tests {
         }
     }
 
-    /// What the land grows: every kind of ground, fresh the most but not the most part of it, and
-    /// of Örnsköldsvik's months the spruce the most and the Scots pine near it (Skogsstyrelsen
-    /// counts them near even on the High Coast), the birch the most of the rest, the juniper on
-    /// the rock, the grey alder on the shores and the dwarf shrubs on the mire, and none of another
-    /// land's trees (the oak wants a longer summer, the larch a harder winter). The aspen and the
-    /// rowan would be fewer than one in twenty of what grows on every kind of ground, and are left
-    /// out (`living::RARE`); and the land is as thickly grown as with them.
     /// Each plant drawn is kept where it stands, for a click to name it (what.rs), and a click on
     /// one from above, or from the side through its crown, names it.
     #[test]
@@ -1273,6 +1278,13 @@ mod tests {
         assert!(from_above >= 17 && from_side >= 5, "{from_above} from above, {from_side} from the side, of 20");
     }
 
+    /// What the land grows: every kind of ground, fresh the most but not the most part of it, and
+    /// of Örnsköldsvik's months the spruce the most and the Scots pine near it (Skogsstyrelsen
+    /// counts them near even on the High Coast), the birch the most of the rest, the juniper on
+    /// the rock, the grey alder on the shores and the dwarf shrubs on the mire, and none of another
+    /// land's trees (the oak wants a longer summer, the larch a harder winter). The aspen and the
+    /// rowan would be fewer than one in twenty of what grows on every kind of ground, and are left
+    /// out (`living::RARE`); and the land is as thickly grown as with them.
     #[test]
     fn ornskoldsvik_grows_its_trees_by_its_ground() {
         let look = crate::look::Look::standard();
