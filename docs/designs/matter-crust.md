@@ -9,7 +9,20 @@ All of it is in `crates/isostate-matter`, which the game does not run. The crate
 
 ## What the core receives today
 
-The core does not depend on `isostate-matter`. Its land comes from the globe alone
+Since 18 December 2026 (goods.md, piece 4) the core depends on matter for its deposits. As a region is
+handed over, `crust::region` lays every rule under each 500 m node, read at the sixteen points the globe
+reads its riches at (`Flat::read_points`), each point the column of the worn planet's own cell under it:
+for each type laid within a working's reach (`crust::reach_m`: the globe's `NEAR_M`, a well's `DRILL_M`),
+the greatest intensity at the point, its depth below the ground and whether it shows; a node keeps their
+mean, the least depth and the share that shows, as the globe keeps coal and iron. Placers are laid on the
+nodes from the gold and tin the rivers bring down. The region's file keeps them (`Area::deposits`,
+`FORMAT` 4). The core folds the types into the grounds of `deposits.toml` (`globeland::build`): a field
+for each ground (`World::ores`) and each ground node by node (`prospect::Deposits`). Coal and iron come
+out as before, since the crust's coal and iron are the globe's grades.
+
+What follows is how it stood before.
+
+The core did not depend on `isostate-matter`. Its land came from the globe alone
 (`crates/isostate-core/src/globeland.rs`, `globeland/planet.rs`):
 
 - `isostate_globe::flat::hand_over` reads, for each 500 m node of the played region, the globe's nine
@@ -187,8 +200,10 @@ proposal, untested.
 
 ## What is left
 
-- Piece 4 of [goods.md](goods.md): run the rules at hand-over, keep a list of kinds with depth and
-  richness for each node, and dig every ore from a mine on its deposit.
+- Piece 4 of [goods.md](goods.md) is built (above). Left of it: a deposit's tonnage (only its intensity
+  reaches the mines), the grade of a ground's ore by its type (one card stands in for all the types of a
+  ground), and the bulk rocks (limestone, sand, fireclay), which the quarry and the clay pit still read
+  from the surface rock.
 - Helium: the gas field is 0.3 per cent helium, so its fields hold up to twice the crust's helium on
   some planets. A typical field's 0.05 per cent would mend it.
 - Oolitic ironstone's share was never read. Its range was widened to 500 m, so it holds 2.5 times

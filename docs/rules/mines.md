@@ -2,7 +2,9 @@
 
 A quarry, clay pit, iron mine or colliery is a pit head on one square with the lease of the deposit round it: what is scarce is the deposit, not the acres on top.
 
-A sector whose card says `digs = true` works a deposit (`mines::is_extractive`). The code is `crates/isostate-core/src/mines.rs`, run yearly from `land::update_land_use` and monthly from `econ::step_month`.
+A sector whose card says `digs = true` works a deposit (`mines::is_extractive`).
+
+**Every ore is dug by a mine on its deposit** (goods.md, piece 4, since 18 December 2026). Matter's export never folds an ore into the works that buys it: each ore it meets is a good of its own, made by a sector of its own (`mine_<type>`, `digs` and `mine` on its card) whose field is the ore's ground in `data/deposits.toml` ("copper", "lead and zinc", "phosphate", ...). The ground's field is laid from the region's planet by matter's crust (`World::ores`), so a region with no copper in reach has no copper mine, and its copper works have no ore to buy: copper is made where ore can be had, and nowhere without it. The game has no trade beyond the region, so what the region lacks it goes without. The iron mine and the colliery are the tree's own, on the grounds "iron" (a card's `ore`) and "coal". A ground holds the deposit types one mine works alike (all the copper types for one copper ore): the card's recipe is that of the type matter found cheapest, standing in for the rest. The code is `crates/isostate-core/src/mines.rs`, run yearly from `land::update_land_use` and monthly from `econ::step_month`.
 
 ## How it works
 

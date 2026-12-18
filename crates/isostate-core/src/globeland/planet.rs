@@ -21,6 +21,7 @@ use std::sync::Mutex;
 
 use isostate_globe::flat::{self, Flat, Frame};
 use isostate_globe::{Settings, Worn, m};
+pub use isostate_matter::crust::NodeDeposit;
 
 use super::GlobeParams;
 
@@ -41,7 +42,13 @@ use super::GlobeParams;
 /// `coal_shown`; prospecting's stage 1, docs/designs/prospecting.md). The
 /// planet and its ground are as they were, to the bit: only what is handed
 /// over grew, so `FORMAT_SINCE` stays where it was.
-pub const FORMAT: u32 = 3;
+///
+/// 4 (18 December 2026): an `Area` carries, in place of coal and iron, every
+/// deposit matter's crust lays under each node (`deposits`, goods.md, piece 4),
+/// read from the planet as the region is handed over. The planet and its
+/// ground are as they were: every kept region is made once more from its
+/// planet, which the new number in its name asks for.
+pub const FORMAT: u32 = 4;
 
 // ------------------------------------------------------------------ what is kept
 
@@ -103,18 +110,17 @@ pub struct Area {
     pub ice_m: Vec<f32>,
     /// The core's seven rocks (`landform::ROCK_*`), 255 under the sea.
     pub rock: Vec<u8>,
-    /// Coal and iron within 300 m, 0 to 255 as the planet's columns grade them.
-    pub coal: Vec<f32>,
-    pub iron: Vec<f32>,
-    /// Coal's and iron's depth below the ground to the top of the first layer
-    /// holding them within 300 m, m, the least over the node's points that
-    /// hold any (infinite where none does); and the part of `coal` and `iron`
-    /// that shows at the surface, 0 to theirs (`Flat::top_m`, `Flat::shown`;
-    /// prospecting's stage 1, `prospect::Deposits`).
-    pub coal_top_m: Vec<f32>,
-    pub iron_top_m: Vec<f32>,
-    pub coal_shown: Vec<f32>,
-    pub iron_shown: Vec<f32>,
+    /// The deposit types matter's crust lays (`isostate_matter::crust::deposit_types`),
+    /// by name and with the ground the game digs each as, in the order `deposits`
+    /// numbers them when the region was made.
+    pub kinds: Vec<(String, String)>,
+    /// Node k's deposits are `deposits[dep_first[k]..dep_first[k + 1]]`: each a
+    /// type of `kinds` with its intensity within a working's reach (0 to 1, as
+    /// the planet's columns grade coal and iron over 255), its depth below the
+    /// ground to its top and the part of it that shows
+    /// (`isostate_matter::crust::region`; prospecting's `prospect::Deposits`).
+    pub dep_first: Vec<u32>,
+    pub deposits: Vec<NodeDeposit>,
     /// Where each node's water goes, or `NONE` (`end` says why: a closed lake
     /// or basin, the frontier).
     pub rcv: Vec<u32>,
@@ -193,10 +199,9 @@ impl Area {
             let (lat, lon) = (m::asin(q[2].clamp(-1.0, 1.0)), m::atan2(q[1], q[0]));
             outline.push((((lon.to_degrees() + 180.0) / 360.0) as f32, ((90.0 - lat.to_degrees()) / 180.0) as f32));
         }
-        let coal = f.riches.iter().map(|r| r[0]).collect();
-        let iron = f.riches.iter().map(|r| r[1]).collect();
-        let (coal_top_m, iron_top_m) = (f.top_m.iter().map(|r| r[0]).collect(), f.top_m.iter().map(|r| r[1]).collect());
-        let (coal_shown, iron_shown) = (f.shown.iter().map(|r| r[0]).collect(), f.shown.iter().map(|r| r[1]).collect());
+        // the deposits, laid from the planet in hand (goods.md, piece 4)
+        let crust = isostate_matter::crust::region(p, w, f);
+        let kinds = isostate_matter::crust::deposit_types().iter().map(|t| (t.name.clone(), t.ground.clone())).collect();
         Area {
             w: cw,
             h: ch,
@@ -206,12 +211,9 @@ impl Area {
             laid_m: f.laid_m.clone(),
             ice_m: f.ice_m.clone(),
             rock: f.core_rock.clone(),
-            coal,
-            iron,
-            coal_top_m,
-            iron_top_m,
-            coal_shown,
-            iron_shown,
+            kinds,
+            dep_first: crust.first,
+            deposits: crust.list,
             rcv: f.rcv.clone(),
             end: f.end.clone(),
             order: f.order.clone(),
@@ -251,6 +253,10 @@ impl Area {
     }
     pub fn fh(&self) -> usize {
         self.h * self.fine
+    }
+    /// Node k's deposits.
+    pub fn deposits_at(&self, k: usize) -> &[NodeDeposit] {
+        &self.deposits[self.dep_first[k] as usize..self.dep_first[k + 1] as usize]
     }
 }
 
@@ -986,12 +992,16 @@ pub fn to_bytes(a: &Area) -> Vec<u8> {
     o.f32s(&a.laid_m);
     o.f32s(&a.ice_m);
     o.bytes(&a.rock);
-    o.f32s(&a.coal);
-    o.f32s(&a.iron);
-    o.f32s(&a.coal_top_m);
-    o.f32s(&a.iron_top_m);
-    o.f32s(&a.coal_shown);
-    o.f32s(&a.iron_shown);
+    o.u64(a.kinds.len() as u64);
+    for (name, ground) in &a.kinds {
+        o.text(name);
+        o.text(ground);
+    }
+    o.u32s(&a.dep_first);
+    o.bytes(&a.deposits.iter().map(|d| d.ty).collect::<Vec<u8>>());
+    o.f32s(&a.deposits.iter().map(|d| d.x).collect::<Vec<f32>>());
+    o.f32s(&a.deposits.iter().map(|d| d.top_m).collect::<Vec<f32>>());
+    o.f32s(&a.deposits.iter().map(|d| d.shown).collect::<Vec<f32>>());
     o.u32s(&a.rcv);
     o.bytes(&a.end);
     o.u32s(&a.order);
@@ -1044,8 +1054,21 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     let sea = i.bytes()?.into_iter().map(|b| b != 0).collect();
     let (ground_m, laid_m, ice_m) = (i.f32s()?, i.f32s()?, i.f32s()?);
     let rock = i.bytes()?;
-    let (coal, iron) = (i.f32s()?, i.f32s()?);
-    let (coal_top_m, iron_top_m, coal_shown, iron_shown) = (i.f32s()?, i.f32s()?, i.f32s()?, i.f32s()?);
+    let nk = i.u64()? as usize;
+    let mut kinds = Vec::new();
+    for _ in 0..nk.min(10_000) {
+        let (name, kept) = (i.text()?, i.text()?);
+        // a type's ground is the table's of today (data/deposits.toml), so that grounds gathered
+        // otherwise need no planet made again; the kept one where the table no longer has the type
+        let ground = isostate_matter::crust::deposit_types().iter().find(|t| t.name == name).map_or(kept, |t| t.ground.clone());
+        kinds.push((name, ground));
+    }
+    let dep_first = i.u32s()?;
+    let (ty, x, top_m, shown) = (i.bytes()?, i.f32s()?, i.f32s()?, i.f32s()?);
+    if [x.len(), top_m.len(), shown.len()].iter().any(|&l| l != ty.len()) || dep_first.last().is_none_or(|&l| l as usize != ty.len()) {
+        return None;
+    }
+    let deposits = (0..ty.len()).map(|j| NodeDeposit { ty: ty[j], x: x[j], top_m: top_m[j], shown: shown[j] }).collect();
     let rcv = i.u32s()?;
     let end = i.bytes()?;
     let order = i.u32s()?;
@@ -1081,12 +1104,9 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         laid_m,
         ice_m,
         rock,
-        coal,
-        iron,
-        coal_top_m,
-        iron_top_m,
-        coal_shown,
-        iron_shown,
+        kinds,
+        dep_first,
+        deposits,
         rcv,
         end,
         order,
@@ -1109,7 +1129,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     };
     // every array the length its grid says
     let (n, cells) = (a.fw() * a.fh(), w * h);
-    let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.coal.len(), a.iron.len(), a.coal_top_m.len(), a.iron_top_m.len(), a.coal_shown.len(), a.iron_shown.len(), a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
+    let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.dep_first.len() - 1, a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
     let cells_ok = [a.months.temp_c.len(), a.months.rain_mm.len(), a.months.runoff_mm.len(), a.months.koppen.len(), a.months.lat_deg.len()].iter().all(|&l| l == cells);
     (nodes_ok && cells_ok && a.map_rgb.len() == map_w * map_h * 3).then_some(a)
 }

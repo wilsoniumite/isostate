@@ -168,7 +168,7 @@ pub struct Kind {
 /// and hard to tell from the clay beside it), clay in terracotta, stone in slate
 /// grey, timber in pine (a blue-green, not the fields' green), the soil in umber
 /// and the grazing in straw.
-pub const KINDS: [Kind; 7] = [
+pub const KINDS: [Kind; 55] = [
     Kind { word: "coal", label: "Coal", field: "coal", stops: [0xf0eee9, 0xcfc9c0, 0x9d958c, 0x64605c, 0x2e2c2c] },
     Kind { word: "ore", label: "Iron ore", field: "ore", stops: [0xf3e6ea, 0xdcb2c0, 0xb5758d, 0x864462, 0x522540] },
     Kind { word: "clay", label: "Clay", field: "clay", stops: [0xf6ebe3, 0xecc7b0, 0xd99c7c, 0xb86f50, 0x834633] },
@@ -176,7 +176,64 @@ pub const KINDS: [Kind; 7] = [
     Kind { word: "timber", label: "Standing timber", field: "cover", stops: [0xebf0ea, 0xc3d7cf, 0x8fb5aa, 0x5a8a80, 0x2f5c56] },
     Kind { word: "soil", label: "Soil", field: "fertility", stops: [0xf4ecd8, 0xe2cfa2, 0xc7a56a, 0x9b773f, 0x664a24] },
     Kind { word: "grazing", label: "Grazing", field: "pasture", stops: [0xf3f0dc, 0xe2ddae, 0xc7bf79, 0xa19a4f, 0x6d6a33] },
+    // every other ground the mines dig (goods.md, piece 4), by data/deposits.toml's grounds in their
+    // order, each from paper to the colour of its family on matter's maps (`crust::FAMILIES`) and down
+    // to its shade; a region shows those it holds (`kind_held`)
+    Kind { word: "copper", label: "Copper", field: "copper", stops: [0xf2f0ea, 0xf0c8a3, 0xeda05b, 0xeb7d1e, 0x763e0f] },
+    Kind { word: "copper and zinc", label: "Copper and zinc", field: "copper and zinc", stops: [0xf2f0ea, 0xb9c2d4, 0x8195bd, 0x506eaa, 0x283755] },
+    Kind { word: "copper and cobalt", label: "Copper and cobalt", field: "copper and cobalt", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "titaniferous magnetite", label: "Titaniferous magnetite", field: "titaniferous magnetite", stops: [0xf2f0ea, 0xd8b2a3, 0xbe755d, 0xa84020, 0x542010] },
+    Kind { word: "nickel", label: "Nickel", field: "nickel", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "platinum", label: "Platinum", field: "platinum", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "chromite", label: "Chromite", field: "chromite", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "bauxite", label: "Bauxite", field: "bauxite", stops: [0xf2f0ea, 0xeeb8cd, 0xea80af, 0xe65096, 0x73284b] },
+    Kind { word: "gold placer", label: "Gold placer", field: "gold placer", stops: [0xf2f0ea, 0xf3e6a6, 0xf4db62, 0xf5d228, 0x7a6914] },
+    Kind { word: "tin placer", label: "Tin placer", field: "tin placer", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "heavy mineral sands", label: "Heavy mineral sands", field: "heavy mineral sands", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "tin", label: "Tin", field: "tin", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "tungsten", label: "Tungsten", field: "tungsten", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "lead and zinc", label: "Lead and zinc", field: "lead and zinc", stops: [0xf2f0ea, 0xb9c2d4, 0x8195bd, 0x506eaa, 0x283755] },
+    Kind { word: "zinc oxide", label: "Zinc oxide", field: "zinc oxide", stops: [0xf2f0ea, 0xb9c2d4, 0x8195bd, 0x506eaa, 0x283755] },
+    Kind { word: "silver", label: "Silver", field: "silver", stops: [0xf2f0ea, 0xf3e6a6, 0xf4db62, 0xf5d228, 0x7a6914] },
+    Kind { word: "gold", label: "Gold", field: "gold", stops: [0xf2f0ea, 0xf3e6a6, 0xf4db62, 0xf5d228, 0x7a6914] },
+    Kind { word: "cobalt arsenide", label: "Cobalt arsenide", field: "cobalt arsenide", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "mercury", label: "Mercury", field: "mercury", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "antimony", label: "Antimony", field: "antimony", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "molybdenum", label: "Molybdenum", field: "molybdenum", stops: [0xf2f0ea, 0xf0c8a3, 0xeda05b, 0xeb7d1e, 0x763e0f] },
+    Kind { word: "pegmatite", label: "Pegmatite", field: "pegmatite", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "carbonatite", label: "Carbonatite", field: "carbonatite", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "rare-earth clay", label: "Rare-earth clay", field: "rare-earth clay", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "uranium", label: "Uranium", field: "uranium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "phosphate", label: "Phosphate", field: "phosphate", stops: [0xf2f0ea, 0xd2e2b1, 0xb2d477, 0x96c846, 0x4b6423] },
+    Kind { word: "salt and potash", label: "Salt and potash", field: "salt and potash", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "lithium brine", label: "Lithium brine", field: "lithium brine", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "nitrate", label: "Nitrate", field: "nitrate", stops: [0xf2f0ea, 0xd2e2b1, 0xb2d477, 0x96c846, 0x4b6423] },
+    Kind { word: "borates", label: "Borates", field: "borates", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "peat", label: "Peat", field: "peat", stops: [0xf2f0ea, 0xa6a5a1, 0x5a5a58, 0x191919, 0x0c0c0c] },
+    Kind { word: "oil shale", label: "Oil shale", field: "oil shale", stops: [0xf2f0ea, 0xa4c2b1, 0x579577, 0x146e46, 0x0a3723] },
+    Kind { word: "oil", label: "Oil", field: "oil", stops: [0xf2f0ea, 0xa4c2b1, 0x579577, 0x146e46, 0x0a3723] },
+    Kind { word: "gas", label: "Gas", field: "gas", stops: [0xf2f0ea, 0xa4c2b1, 0x579577, 0x146e46, 0x0a3723] },
+    Kind { word: "limestone", label: "Limestone", field: "limestone", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "dolomite", label: "Dolomite", field: "dolomite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "sand", label: "Sand", field: "sand", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "fireclay", label: "Fireclay", field: "fireclay", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "fluorspar", label: "Fluorspar", field: "fluorspar", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "barite", label: "Barite", field: "barite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "magnesite", label: "Magnesite", field: "magnesite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "gypsum", label: "Gypsum", field: "gypsum", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "sulfur", label: "Sulfur", field: "sulfur", stops: [0xf2f0ea, 0xd2e2b1, 0xb2d477, 0x96c846, 0x4b6423] },
+    Kind { word: "graphite", label: "Graphite", field: "graphite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "cryolite", label: "Cryolite", field: "cryolite", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "celestine", label: "Celestine", field: "celestine", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "beryllium", label: "Beryllium", field: "beryllium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "scandium", label: "Scandium", field: "scandium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
 ];
+
+/// Whether the record holds kind `i` of the ground: the first seven always (the land's own fields, and
+/// coal and iron ore, none where the region has none), a ground of the mines where the region holds it.
+pub fn kind_held(r: &Replay, i: usize) -> bool {
+    i < 7 || KINDS.get(i).is_some_and(|k| r.holds.field(k.field).is_some())
+}
 
 fn find_kind(t: &str) -> Option<usize> {
     KINDS.iter().position(|k| k.word.eq_ignore_ascii_case(t) || k.label.eq_ignore_ascii_case(t) || k.field.eq_ignore_ascii_case(t))
@@ -1139,6 +1196,15 @@ pub struct Legend {
     /// where the view's figures can lie by ratio or evenly (`switches_scale`):
     /// Some(true) by ratio, Some(false) evenly
     pub ratio: Option<bool>,
+    /// the Deposits view's "Missing": each ground the region lacks that stops
+    /// a good, and the goods it stops (`Holds::missing`)
+    pub missing: Vec<(String, Vec<String>)>,
+}
+
+/// A legend of the Deposits view, with the grounds the region lacks below it.
+fn with_missing(mut l: Legend, r: &Replay) -> Legend {
+    l.missing = r.holds.missing.clone();
+    l
 }
 
 pub struct Wash {
@@ -1251,7 +1317,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
     let region = |c: usize| market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
     let mut put = |c: usize, col: [u8; 3]| cells[c * 4..c * 4 + 4].copy_from_slice(&[col[0], col[1], col[2], region(c)]);
     let lands = (0..r.n).filter(|&c| land(r, c));
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
+    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new() };
     // the scale the range gives; a view with no figures at all says so before it is wanted
     let scale = scaling.ends.map(|e| Scale::of(e, scaling.log));
     let words = |sc: &Scale, stops: &[u32; 5], pinned_word: Option<&str>| -> (Vec<[u8; 3]>, Vec<(f32, String)>, String, String, String) {
@@ -1260,7 +1326,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
     };
     let legend = |title: String, note: String, stops: &[u32; 5], sc: &Scale, pinned_word: Option<&str>| {
         let (ramp, ticks, low, high, ends) = words(sc, stops, pinned_word);
-        Legend { title, note, ramp, ticks, low, high, ends, range: Some(scaling.range), keys: Vec::new(), movers: None, ratio: kind.switches_scale().then_some(scaling.log) }
+        Legend { title, note, ramp, ticks, low, high, ends, range: Some(scaling.range), keys: Vec::new(), movers: None, ratio: kind.switches_scale().then_some(scaling.log), missing: Vec::new() }
     };
     match kind {
         Overlay::Rent => {
@@ -1453,13 +1519,13 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 for c in lands {
                     put(c, rgb(BLANK));
                 }
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not hold what the ground holds.".into()), soft: 0.5, lines: false };
+                return Wash { under: Vec::new(), cells, legend: with_missing(none(title, "This record does not hold what the ground holds.".into()), r), soft: 0.5, lines: false };
             };
             let Some(sc) = scale else {
                 for c in lands {
                     put(c, rgb(BLANK));
                 }
-                return Wash { under: Vec::new(), cells, legend: none(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), soft: 0.5, lines: false };
+                return Wash { under: Vec::new(), cells, legend: with_missing(none(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), r), soft: 0.5, lines: false };
             };
             let is_deposit = replay::DEPOSIT_FIELDS.contains(&kd.field);
             for c in lands {
@@ -1483,7 +1549,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 },
                 _ => String::new(),
             };
-            Wash { under: Vec::new(), cells, legend: legend(title, note, &kd.stops, &sc, Some("none")), soft: 0.5, lines: is_deposit }
+            Wash { under: Vec::new(), cells, legend: with_missing(legend(title, note, &kd.stops, &sc, Some("none")), r), soft: 0.5, lines: is_deposit }
         }
         Overlay::Traffic => {
             // the land as plain paper, so that the ribbons laid over it (`traffic.rs`) read
@@ -1590,7 +1656,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         Overlay::Residents => (0.06, false),
         _ => (0.06, true),
     };
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
+    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new() };
     let blank = |cells: &mut Vec<u8>| {
         for c in (0..r.n).filter(|&c| land(r, c)) {
             let b = rgb(BLANK);
@@ -1657,6 +1723,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         keys,
         movers: Some(trend::movers(r, &m)),
         ratio: None,
+        missing: Vec::new(),
     };
     Wash { under, cells, legend, soft, lines }
 }
@@ -1981,7 +2048,14 @@ fn input(
     }
     if turn != 0 {
         if ov.kind == Some(Overlay::Deposits) {
-            ov.deposit = (ov.deposit as i32 + turn).rem_euclid(KINDS.len() as i32) as usize;
+            // a kind the record holds none of is stepped over (a region holds a few of the grounds)
+            let n = KINDS.len() as i32;
+            for _ in 0..n {
+                ov.deposit = (ov.deposit as i32 + turn).rem_euclid(n) as usize;
+                if kind_held(&data.r, ov.deposit) {
+                    break;
+                }
+            }
         } else {
             let n = data.r.header.goods.len() as i32;
             // a good that has not begun by the year on the clock is stepped over (docs/rules/tree.md)
@@ -2335,6 +2409,18 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
             for (c, words) in &l.keys {
                 row.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
                 row.spawn((text(f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(8.0)), ..default() }));
+            }
+        });
+    }
+    if !l.missing.is_empty() {
+        // the grounds the region lacks: each a term, its tooltip the goods it stops
+        p.spawn(Node { width: Val::Px(card_w), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(2.0), margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
+            row.spawn(text(f, "Missing", 12.0, MUTED));
+            for (ground, stops) in &l.missing {
+                let term = ground.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(ground.chars().skip(1)).collect());
+                let says = format!("The region holds no {ground} within a working's reach, so it goes without {}.", stops.join(", ").to_lowercase());
+                let body = crate::tips::TipBody { term: term.clone(), says: crate::words::plain(says), small: true, ..default() };
+                row.spawn((text(f, &term, 12.5, INK), Interaction::default(), crate::tips::Tip::new(format!("missing {ground}"), body)));
             }
         });
     }

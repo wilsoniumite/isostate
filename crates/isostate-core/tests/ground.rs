@@ -92,7 +92,7 @@ fn coal_taken_from_under_the_first_citys_pits_leaves_them_idle_until_the_rule_gi
     let ev = g.sim.events.last().unwrap();
     eprintln!("{}\n  {}", ev.title, ev.text);
     assert!(ev.title.starts_with("By hand: coal taken away from ") && ev.text.contains("raise nothing more"), "{}", ev.text);
-    assert!(heads.iter().all(|&c| g.sim.st.world.coal[c] == 0.0));
+    assert!(heads.iter().all(|&c| g.sim.st.world.ore_at("coal", c) == 0.0));
     // nothing is closed by the hand
     assert_eq!(pits_on(&g, &heads).len(), heads.len());
     let why = g.clone().give(by_hand(Edit::Ground { kind: Ground::Coal, lay: false, size, squares: heads.clone() })).unwrap_err();

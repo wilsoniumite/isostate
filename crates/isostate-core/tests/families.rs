@@ -386,7 +386,9 @@ fn live_api_reports_every_year_once() {
     let stat = live_static(&s.st, &s.content);
     let N = stat.W * stat.H;
     assert!(stat.elev.len() == N && stat.terrain.len() == N && stat.river.len() == N && stat.down.len() == N);
-    assert!(stat.fields.len() == 7 && stat.fields.iter().all(|f| f.len() == N));
+    // (the seven fields of every land, then each other ground the region holds)
+    let first: Vec<&str> = stat.field_names.iter().take(7).map(|s| s.as_str()).collect();
+    assert!(first == isostate_core::record::STATIC_FIELDS && stat.fields.len() == stat.field_names.len() && stat.fields.iter().all(|f| f.len() == N));
     assert_eq!(stat.series.len(), s.st.series.names.len());
     // (six groups and nine layers under the port's rules until 3 December 2026; the tree's trades add groups)
     assert!(stat.groups.len() >= 6 && stat.layers.len() >= 9 && stat.methods.len() == s.content.M);

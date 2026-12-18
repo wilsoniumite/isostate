@@ -20,7 +20,7 @@ members = ["mat_natural_rubber", "mat_synthetic_rubber", "mat_pvc", "mat_polyeth
 name = "matter_salts_and_acids"
 label = "Salts and acids"
 section = "chemicals"
-members = ["cpd_h2so4", "cp_chloride_na", "cpd_hcl", "cpd_nano3", "cpd_hf", "cpd_c2h6", "calcium_carbonate"]
+members = ["cpd_h2so4", "cp_chloride_na", "cpd_hcl", "cpd_hf", "cpd_c2h6", "calcium_carbonate"]
 
 [[goods_group]]
 name = "matter_livestock_and_food"
@@ -104,7 +104,7 @@ members = ["furnace_1200", "furnace_1400", "furnace_1600", "die_soft", "edge_woo
 name = "matter_ores_and_deposits"
 label = "Ores and deposits"
 section = "metals"
-members = ["ore_lithium_brine_ore_rich_50_m"]
+members = ["ore_native_copper_in_basalt_ore_rich_50_m", "ore_nickel_laterite_ore_rich", "ore_layered_intrusion_chromite_and_platinum_reef_ore_rich_50_m", "ore_podiform_chromite_ore_rich_50_m", "ore_bauxite_ore_rich", "ore_lode_tin_ore_rich_50_m", "ore_tungsten_skarn_ore_rich_50_m", "ore_lead_and_zinc_in_limestone_ore_rich_50_m", "ore_sedimentary_exhalative_lead_zinc_and_silver_ore_rich_50_m", "ore_zinc_oxide_ore_ore_rich", "ore_epithermal_gold_and_silver_ore_rich_50_m", "ore_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m", "ore_antimony_vein_ore_rich_50_m", "ore_rare_metal_pegmatite_ore_rich_50_m", "ore_carbonatite_ore_rich_50_m", "ore_ion_adsorption_clay_ore_rich", "ore_lithium_brine_ore_rich_50_m", "ore_nitrate_caliche_ore_rich", "ore_oil_field_ore_rich_60_m", "ore_fluorspar_vein_ore_rich_50_m", "ore_bedded_barite_ore_rich_50_m", "ore_magnesite_ore_rich_50_m", "ore_gypsum_bed_ore_lean", "ore_native_sulfur_in_salt_domes_ore_rich_300_m", "ore_cryolite_pegmatite_ore_rich"]
 
 [[goods_group]]
 name = "matter_refined_metals"

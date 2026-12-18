@@ -6,16 +6,32 @@ name = "make_el_c"
 tasks = [0.3515, 0.5148, 0.0537, 0.0800, 0.0000]
 methods = ["make_el_c"]
 
-[[kind]]
-name = "make_ore_lithium_brine_ore_rich_50_m"
-tasks = [0.0000, 0.9200, 0.0000, 0.0800, 0.0000]
-methods = ["make_ore_lithium_brine_ore_rich_50_m"]
-
-[[kind]]
-name = "make_ore_natural_gas_field_ore_rich_54_m"
-tasks = [0.0000, 0.9200, 0.0000, 0.0800, 0.0000]
-methods = ["make_ore_natural_gas_field_ore_rich_54_m"]
-
+# ore_native_copper_in_basalt_ore_rich_50_m grown on land (sector mine_native_copper_in_basalt)
+# ore_nickel_laterite_ore_rich grown on land (sector mine_nickel_laterite)
+# ore_layered_intrusion_chromite_and_platinum_reef_ore_rich_50_m grown on land (sector mine_layered_intrusion_chromite_and_platinum_reef)
+# ore_podiform_chromite_ore_rich_50_m grown on land (sector mine_podiform_chromite)
+# ore_bauxite_ore_rich grown on land (sector mine_bauxite)
+# ore_lode_tin_ore_rich_50_m grown on land (sector mine_lode_tin)
+# ore_tungsten_skarn_ore_rich_50_m grown on land (sector mine_tungsten_skarn)
+# ore_lead_and_zinc_in_limestone_ore_rich_50_m grown on land (sector mine_lead_and_zinc_in_limestone)
+# ore_sedimentary_exhalative_lead_zinc_and_silver_ore_rich_50_m grown on land (sector mine_sedimentary_exhalative_lead_zinc_and_silver)
+# ore_zinc_oxide_ore_ore_rich grown on land (sector mine_zinc_oxide_ore)
+# ore_epithermal_gold_and_silver_ore_rich_50_m grown on land (sector mine_epithermal_gold_and_silver)
+# ore_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m grown on land (sector mine_cobalt_nickel_arsenide_and_silver_veins)
+# ore_antimony_vein_ore_rich_50_m grown on land (sector mine_antimony_vein)
+# ore_rare_metal_pegmatite_ore_rich_50_m grown on land (sector mine_rare_metal_pegmatite)
+# ore_carbonatite_ore_rich_50_m grown on land (sector mine_carbonatite)
+# ore_ion_adsorption_clay_ore_rich grown on land (sector mine_ion_adsorption_clay)
+# ore_lithium_brine_ore_rich_50_m grown on land (sector mine_lithium_brine)
+# ore_nitrate_caliche_ore_rich grown on land (sector mine_nitrate_caliche)
+# ore_oil_field_ore_rich_60_m grown on land (sector mine_oil_field)
+# ore_natural_gas_field_ore_rich_54_m grown on land (sector mine_natural_gas_field)
+# ore_fluorspar_vein_ore_rich_50_m grown on land (sector mine_fluorspar_vein)
+# ore_bedded_barite_ore_rich_50_m grown on land (sector mine_bedded_barite)
+# ore_magnesite_ore_rich_50_m grown on land (sector mine_magnesite)
+# ore_gypsum_bed_ore_lean grown on land (sector mine_gypsum_bed)
+# ore_native_sulfur_in_salt_domes_ore_rich_300_m grown on land (sector mine_native_sulfur_in_salt_domes)
+# ore_cryolite_pegmatite_ore_rich grown on land (sector mine_cryolite_pegmatite)
 [[kind]]
 name = "make_crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m"
 tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
@@ -51,11 +67,7 @@ name = "make_cpd_h2so4"
 tasks = [0.0000, 0.9207, 0.0793, 0.0000, 0.0000]
 methods = ["make_cpd_h2so4"]
 
-[[kind]]
-name = "make_cp_chloride_na"
-tasks = [0.4191, 0.4398, 0.1411, 0.0000, 0.0000]
-methods = ["make_cp_chloride_na"]
-
+# cp_chloride_na grown on land (sector saltern)
 [[kind]]
 name = "make_cpd_hcl"
 tasks = [0.1444, 0.7749, 0.0807, 0.0000, 0.0000]
@@ -70,11 +82,6 @@ methods = ["make_el_cl"]
 name = "make_cp_oxide_ca"
 tasks = [0.3687, 0.5757, 0.0288, 0.0268, 0.0000]
 methods = ["make_cp_oxide_ca"]
-
-[[kind]]
-name = "make_cpd_nano3"
-tasks = [0.0586, 0.9281, 0.0133, 0.0000, 0.0000]
-methods = ["make_cpd_nano3"]
 
 [[kind]]
 name = "make_cpd_hf"
