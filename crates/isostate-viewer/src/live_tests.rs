@@ -940,13 +940,9 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
     // (the thread hands the year over and then writes it)
     let written = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| s.year == 1753));
     assert!(written, "{}", saves::gave_up(120.0, "the first copy's year was to be saved"));
-    // a copy started by one that is closing (New game) waits for it to let go
-    let closing = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(400));
-        drop(first);
-    });
-    let next = Table::open(&Opening { seed: 7, restarted: true, ..default() });
-    closing.join().unwrap();
+    // the game left (for the menu, or a new game) lets go of the place, and the next goes on with it
+    drop(first);
+    let next = Table::open(&Opening { seed: 7, ..default() });
     assert_eq!(next.live.resumed.as_ref().map(|r| r.year), Some(1753));
     drop(next);
     // back to the game of 1752, for what follows

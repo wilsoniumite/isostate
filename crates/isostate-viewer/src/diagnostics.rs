@@ -91,15 +91,15 @@ impl Out {
     }
 }
 
-/// Begins the log for this window (`what` it is: "the start page", "a game"), where this run keeps
-/// one: in the file of the sitting the program that started this one kept (`ISOSTATE_LOG_FILE`,
-/// which `hand_on` gives it), or in a new one. From here on standard error is copied into it.
+/// Begins the log for this window (`what` it opens on: "the start page", "a game"), where this run
+/// keeps one, in a new file; the menu and the games played from it are one sitting, in one
+/// program and one log. From here on standard error is copied into it.
 pub fn begin(what: &str) {
     if LOG.get().is_some() || !wanted(|name| std::env::var(name).ok()) {
         return;
     }
     let now = crate::saves::now();
-    let Some(path) = std::env::var_os("ISOSTATE_LOG_FILE").filter(|v| !v.is_empty()).map(PathBuf::from).or_else(|| new_file(now)) else { return };
+    let Some(path) = new_file(now) else { return };
     let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) else { return };
     let written = file.metadata().map_or(0, |m| m.len());
     let Some((from, console)) = os::divert() else { return };
@@ -323,16 +323,6 @@ pub fn lately() -> Option<String> {
     Some(format!("the last {:.0} seconds: {} frames, {:.1} a second, median {:.1} ms, longest {:.1} ms", took, ms.len(), ms.len() as f32 / took, ms[(ms.len() - 1) / 2], ms[ms.len() - 1]))
 }
 
-/// Has a copy of this program that this one starts go on with the same sitting's log: it writes on
-/// in the same file, and to the standard error this one had before its log took it. (Given this
-/// one's, what it wrote would go nowhere once this one has closed, and the copy would stop on the
-/// first line.)
-pub fn hand_on(c: &mut std::process::Command) {
-    if let Some(log) = LOG.get().filter(|l| !l.ended.load(std::sync::atomic::Ordering::Relaxed)) {
-        c.env("ISOSTATE_LOG_FILE", &log.path).stderr(log.console.for_child());
-    }
-}
-
 /// What a game's frame was, for the log's line a minute (main.rs `diagnose` fills it each frame).
 pub struct Sample {
     /// how long the pause before the frame was, held back by the pace (pace.rs `paused_ms`), in
@@ -536,7 +526,6 @@ mod os {
                 return None;
             }
             let was = dup(2);
-            // (none of them is handed to the programs this one starts: `for_child` says what is)
             for fd in [fds[0], fds[1], was] {
                 if fd >= 0 {
                     fcntl(fd, F_SETFD, FD_CLOEXEC);
@@ -572,17 +561,6 @@ mod os {
                 };
             }
         }
-
-        pub fn for_child(&self) -> std::process::Stdio {
-            self.0.as_ref().and_then(|f| f.try_clone().ok()).map_or(std::process::Stdio::null(), std::process::Stdio::from)
-        }
-    }
-
-    /// How much memory the program holds (Linux: its resident set; macOS: not asked).
-    pub fn memory() -> Option<u64> {
-        let status = std::fs::read_to_string("/proc/self/status").ok()?;
-        let kb: u64 = status.lines().find_map(|l| l.strip_prefix("VmRSS:"))?.trim().strip_suffix("kB")?.trim().parse().ok()?;
-        Some(kb * 1024)
     }
 }
 
@@ -593,7 +571,7 @@ mod os {
     //! console is written to as a console, in UTF-16, so that what is not ASCII reads right.
     use std::fs::File;
     use std::io::Write;
-    use std::os::windows::io::{BorrowedHandle, FromRawHandle};
+    use std::os::windows::io::FromRawHandle;
 
     type Handle = *mut core::ffi::c_void;
     const STD_ERROR_HANDLE: u32 = -12i32 as u32;
@@ -678,14 +656,6 @@ mod os {
             unsafe { SetStdHandle(STD_ERROR_HANDLE, self.was as Handle) };
         }
 
-        pub fn for_child(&self) -> std::process::Stdio {
-            if self.was == 0 {
-                return std::process::Stdio::null();
-            }
-            // SAFETY: the handle is open for as long as the program runs; the child is given a copy
-            let copy = unsafe { BorrowedHandle::borrow_raw(self.was as Handle) }.try_clone_to_owned();
-            copy.map_or(std::process::Stdio::null(), std::process::Stdio::from)
-        }
     }
 
     // (the handle is a number the process keeps; it is the same from every thread)
@@ -699,6 +669,24 @@ mod os {
         // SAFETY: the counters' own size is given, and the process is this one
         (unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) } != 0).then_some(c.working_set as u64)
     }
+
+    /// How much memory the program has taken for itself (its private bytes), which the system
+    /// does not trim as it may a working set.
+    pub fn taken() -> Option<u64> {
+        let mut c: Counters = unsafe { std::mem::zeroed() };
+        c.cb = std::mem::size_of::<Counters>() as u32;
+        // SAFETY: as in `memory`
+        (unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) } != 0).then_some(c.pagefile as u64)
+    }
+}
+
+/// How much memory the program holds, and has taken for itself (on Windows its private bytes;
+/// elsewhere the same resident set), in bytes: for a scripted run's `memory` step (script.rs).
+pub fn memory() -> (Option<u64>, Option<u64>) {
+    #[cfg(windows)]
+    return (os::memory(), os::taken());
+    #[cfg(not(windows))]
+    return (os::memory(), os::memory());
 }
 
 #[cfg(test)]

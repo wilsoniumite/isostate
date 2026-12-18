@@ -69,7 +69,6 @@ fn game(dir: &Path, args: &[&str], vars: &[(&str, &str)]) -> Ran {
         .args(args)
         // never the player's own folder
         .env("ISOSTATE_SAVES", dir.join("saves"))
-        .env_remove("ISOSTATE_RESTARTED")
         .env_remove("ISOSTATE_WELCOME")
         .stdin(Stdio::null())
         .stdout(std::fs::File::create(&out).unwrap())

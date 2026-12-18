@@ -51,6 +51,7 @@ mod inspector;
 mod island_map;
 mod lab;
 mod live;
+mod loading;
 mod living;
 mod sites;
 mod look;
@@ -63,6 +64,7 @@ mod note;
 mod overlay;
 mod pick;
 mod plan;
+mod program;
 mod ranges;
 mod rails;
 mod replay;
@@ -130,6 +132,8 @@ use year::mesh_sum;
 // ------------------------------------------------------------------ command line
 
 struct Args {
+    /// the command line as it was given, for Begin again (game.rs)
+    line: Vec<String>,
     run: String,
     year: Option<i32>,
     shot: Option<String>,
@@ -523,6 +527,7 @@ fn named(opt: &str, s: String, what: &str) -> Result<String, String> {
 /// A value that cannot be read is refused in the same way.
 fn parse(v: &[String]) -> Result<Args, String> {
     let mut a = Args {
+        line: v.to_vec(),
         run: "runs/landlords/run.bin".into(),
         year: None,
         shot: None,
@@ -870,7 +875,6 @@ fn opening(a: &Args) -> live::Opening {
         shots: pictures || (a.script.is_some() && std::env::var_os("ISOSTATE_SAVES").is_none_or(|v| v.is_empty())),
         // and, like a run that takes pictures, it writes no game unless --save names the place
         unattended: pictures || a.script.is_some(),
-        restarted: std::env::var_os("ISOSTATE_RESTARTED").is_some_and(|v| !v.is_empty()),
         keep: a.keep,
         landfall: a.landfall,
         switches: a.switches,
@@ -1221,14 +1225,14 @@ fn main() {
             std::process::exit(2);
         }
     }
-    // nothing on the command line: the start page, which starts the program again with what is chosen
+    // nothing on the command line: the start page, in the window the game will be played in
     match start_page::asked() {
         Ok(Some(asked)) => {
             // (its window, where somebody is at it, begins the sitting's log: diagnostics.rs)
-            if matches!(asked.mode, start_page::Mode::Window { .. }) {
+            if matches!(asked.mode, start_page::Mode::Window) {
                 diagnostics::begin("the start page");
             }
-            std::process::exit(diagnostics::end(start_page::run(asked, t_start)))
+            std::process::exit(diagnostics::end(run(Start::Page(asked, t_start))))
         }
         Ok(None) => {}
         Err(e) => {
@@ -1237,8 +1241,6 @@ fn main() {
         }
     }
     let args = parse_args();
-    // (before any ground is made: everything is laid on the heights it was made at)
-    newland::set_relief(args.relief);
     if let Some((a, b, diff)) = &args.compare {
         // no island and no window: two pictures, compared as numbers
         let read = |p: &str| shots::load_rgba(std::path::Path::new(p));
@@ -1288,19 +1290,13 @@ fn main() {
         std::process::exit(if same { 0 } else { 1 });
     }
     // the look first, so a slip in a look file is told at once
-    // (the showcase reads a look.toml beside the game, if there is one, so a colour can be tried)
-    let look_file = args.look_file.clone().or_else(|| if args.showcase { showcase::look_file() } else { None });
-    let look = match &look_file {
-        _ if args.xray || look_file.is_some() => match Look::with(look_file.as_deref(), args.xray) {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!("{e}");
-                std::process::exit(1);
-            }
-        },
-        _ => Look::standard(),
+    let look = match look_of(&args) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
     };
-    let look = Arc::new(look);
     if let Some(dir) = args.census.clone() {
         // no window: games played to their end, and what their scenery builds counted
         let seeds = if args.fresh { vec![args.seed] } else { census::SEEDS.to_vec() };
@@ -1317,6 +1313,101 @@ fn main() {
         let code = lab::run(lab::LabArgs { sheet, out: args.out.clone(), size: args.size, season: args.season, tilt: args.lab_tilt, loupe: args.loupe, turn: args.lab_turn }, look);
         std::process::exit(code);
     }
+    // a run somebody is at keeps the sitting's log from here (diagnostics.rs): not the tools above,
+    // nor a run that takes pictures or runs a script, nor the showcase's lists
+    if !nobody_at_it(&args) && !args.places && !args.list {
+        diagnostics::begin(if args.showcase { "the showcase" } else if args.new { "a game" } else { "a recorded run" });
+    }
+    // the game made before the program's window opens, as the command line asks for it; the start
+    // page makes its games in the window, as the program's Loading (loading.rs)
+    let game = match prepare(&args, Some(look)) {
+        Ok(g) => g,
+        Err(stop) => std::process::exit(diagnostics::end(stop.code)),
+    };
+    // a measuring tool asked for by an environment variable, on the game as it opens (frames.rs)
+    frames::chunk_tool(&game.data, &game.look);
+    std::process::exit(diagnostics::end(run(Start::Game(Box::new(game)))))
+}
+
+/// The look a game is drawn in: the standard one, or with a look file laid over it, or the x-ray's.
+/// (The showcase reads a look.toml beside the game, if there is one, so a colour can be tried.)
+fn look_of(args: &Args) -> Result<Arc<Look>, String> {
+    let look_file = args.look_file.clone().or_else(|| if args.showcase { showcase::look_file() } else { None });
+    let look = if args.xray || look_file.is_some() { Look::with(look_file.as_deref(), args.xray)? } else { Look::standard() };
+    Ok(Arc::new(look))
+}
+
+/// Why a game was not made: what the program ends with, and what the start
+/// page says (None for a tool that did its work and stopped, which said so).
+#[derive(Debug)]
+struct Stopped {
+    code: i32,
+    said: Option<String>,
+}
+
+impl Stopped {
+    fn because(code: i32, why: impl Into<String>) -> Stopped {
+        let why = why.into();
+        eprintln!("{why}");
+        Stopped { code, said: Some(why) }
+    }
+
+    fn done() -> Stopped {
+        Stopped { code: 0, said: None }
+    }
+}
+
+/// A game made and ready to be shown: everything the program's window needs
+/// to put it on screen as it begins (`install`). Made before the window
+/// opens for a game the command line asks for, and on a thread of its own
+/// while the window shows the Loading (loading.rs) for one begun on the page.
+pub struct Prepared {
+    data: Data,
+    live: Option<live::Live>,
+    showing: Option<showcase::stage::Showcase>,
+    look: Arc<Look>,
+    orbit: Orbit,
+    picked: Picked,
+    timeline: Timeline,
+    season0: SeasonClock,
+    forced: Option<f32>,
+    tilt: bool,
+    ground_debug: bool,
+    overlay: overlay::MapOverlay,
+    about: note::About,
+    sandbox: bool,
+    /// the water held still (`--time`), and for a strip from its first moment
+    water: Option<f32>,
+    handover: handover::Pace,
+    /// the pictures a run nobody is at takes, and the sheet of the standard shots
+    shots: Option<ShotPlanArgs>,
+    sheet: Option<shots::Sheet>,
+    /// the command line the game was begun with, for Begin again (game.rs)
+    args: Vec<String>,
+    /// opened from the start page's list of saved games (game.rs `welcome`)
+    pub from_menu: bool,
+    // what the program's window is made of, for a game the command line asks for
+    headless: bool,
+    size: (u32, u32),
+    fps: Option<pace::Cap>,
+    measure: bool,
+    script: Option<String>,
+    crop: Option<Crop>,
+    bare: bool,
+}
+
+/// The game's command line read, and the game made, laid out and ready to be
+/// shown. Every step that stopped the program before the window opened says
+/// so in `Stopped`; the tools that print what they find and stop
+/// (`--describe`, `--probe`, `--class-map`, the showcase's lists, the
+/// measuring tools of newland.rs and the rest) do their work here.
+fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
+    let look = match look {
+        Some(l) => l,
+        None => look_of(args).map_err(|e| Stopped::because(1, e))?,
+    };
+    // (before any ground is made: everything is laid on the heights it was made at)
+    newland::set_relief(args.relief);
     // a map view whose good a game will not have is refused before its island is made: the
     // goods are the rules' own (those of a saved game, or the game's for a new one). A recorded
     // run's goods are known once it is read, which is quick, and are checked then.
@@ -1325,14 +1416,10 @@ fn main() {
         // (with the production tree laid as the rules lay it: town gas and beer are the tree's goods)
         let c = isostate_core::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
         let goods: Vec<replay::Good> = c.good_name.iter().zip(&c.good_label).map(|(name, label)| replay::Good { name: name.clone(), label: label.clone(), weight: None, price: None, begins: None }).collect();
-        refuse_map_views(&args, |w| overlay::complaint_among(w, &goods));
-    }
-    // a run somebody is at keeps the sitting's log from here (diagnostics.rs): not the tools above,
-    // nor a run that takes pictures or runs a script, nor the showcase's lists
-    if !nobody_at_it(&args) && !args.places && !args.list {
-        diagnostics::begin(if args.showcase { "the showcase" } else if args.new { "a game" } else { "a recorded run" });
+        refuse_map_views(args, |w| overlay::complaint_among(w, &goods)).map_err(|e| Stopped::because(2, e))?;
     }
     let t0 = std::time::Instant::now();
+    loading::say("Beginning", 0.05);
     let mut showing = None;
     let (r, live) = if args.showcase {
         let (map, from) = showcase::map();
@@ -1351,18 +1438,14 @@ fn main() {
         showing = Some(show);
         (r, None)
     } else if args.new {
-        let opening = opening(&args);
+        let opening = opening(args);
         // a check may write a session, but never among the player's own saved games
         if let Some(why) = opening.keep_refused(std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty())) {
-            eprintln!("the game could not start: {why}");
-            std::process::exit(diagnostics::end(1));
+            return Err(Stopped::because(1, format!("the game could not start: {why}")));
         }
         match live::start(&opening) {
             Ok((r, l)) => (r, Some(l)),
-            Err(e) => {
-                eprintln!("the game could not start: {e}");
-                std::process::exit(diagnostics::end(1));
-            }
+            Err(e) => return Err(Stopped::because(1, format!("the game could not start: {e}"))),
         }
     } else {
         if args.save.is_some() {
@@ -1371,15 +1454,13 @@ fn main() {
         match replay::load(&args.run) {
             Ok(r) => (r, None),
             Err(e) => {
-                eprintln!("{e}");
                 // how to make a run is the answer to a file that is not there, not to one that is damaged
-                if !std::path::Path::new(&args.run).exists() {
-                    eprintln!("Make a run first, for example:\n  cargo run --release -p isostate-core -- run --seed 7 --out runs/rust7\nor start a new game with --new");
-                }
-                std::process::exit(diagnostics::end(1));
+                let how = if !std::path::Path::new(&args.run).exists() { "\nMake a run first, for example:\n  cargo run --release -p isostate-core -- run --seed 7 --out runs/rust7\nor start a new game with --new" } else { "" };
+                return Err(Stopped::because(1, format!("{e}{how}")));
             }
         }
     };
+    loading::say("Laying the ground", 0.75);
     // the relief is the new land's: the old kind of island is drawn as it always was
     if r.land.is_none() {
         newland::set_relief(1.0);
@@ -1392,9 +1473,10 @@ fn main() {
         // the report of the real places asks for nothing more of the ground than that
         if args.places {
             print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look.palette, &g));
-            std::process::exit(0);
+            return Err(Stopped::done());
         }
     }
+    loading::say("Finding places for the scenery", 0.85);
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {
         // nothing of the island's own grows on the fair's plinths
@@ -1408,12 +1490,12 @@ fn main() {
         if args.list {
             println!("Everything at the showcase, from {}; where, in cells (x across, z down): its middle, and its size", show.from);
             print!("{}", showcase::find::list(&show.found));
-            std::process::exit(0);
+            return Err(Stopped::done());
         }
     }
     // a measuring tool asked for by an environment variable (newland.rs, plan.rs, rails.rs) does its work, and that is all
     if newland::maybe_report(&r, &g, &cen) || newland::water_measure::maybe(&r, &g, &slots, &cen) || rivers::maybe_report(&r, &g.rivers) || scatter::measure(&r, &g, &slots, &cen) {
-        std::process::exit(0);
+        return Err(Stopped::done());
     }
     eprintln!("prepared {} in {:.1}s", if args.new { "the game" } else { args.run.as_str() }, t0.elapsed().as_secs_f32());
 
@@ -1426,7 +1508,7 @@ fn main() {
     }
     // a recorded run's map views, now its goods are known (a game's were checked before its island
     // was made, and are checked again against the goods it has)
-    refuse_map_views(&args, |w| overlay::complaint(w, &r));
+    refuse_map_views(args, |w| overlay::complaint(w, &r)).map_err(|e| Stopped::because(2, e))?;
     let latest = r.filled.clamp(1, r.ny) - 1;
     let k0 = match args.year {
         Some(y) => ((y - r.y0).max(0) as usize).min(latest),
@@ -1446,12 +1528,12 @@ fn main() {
             }
             None => println!("nothing there"),
         }
-        return;
+        return Err(Stopped::done());
     }
-    if let Some(p) = args.probe {
+    if let Some(p) = args.probe.clone() {
         // what is drawn where, as text, then stop
         println!("{}", probe::run(p, &r, &g));
-        return;
+        return Err(Stopped::done());
     }
     // the island's land, for the opening view
     let (mut x0, mut z0, mut x1, mut z1) = (f32::MAX, f32::MAX, 0f32, 0f32);
@@ -1470,20 +1552,22 @@ fn main() {
     // the showcase opens over the fair's first districts
     let fair_view = showing.as_ref().and_then(|s| s.fair.districts.first()).map(|d| ((d.lo.x + d.hi.x) * 0.5 + 3.0, d.hi.y + 1.0));
     // --town: the camera on a town of the game, found by its name, as the island named it
-    let town_at = args.town.as_ref().map(|words| match town_named(&r.header.towns, words) {
-        Some(i) => {
-            let t = &r.header.towns[i];
-            let (x, z) = cen[t.node];
-            let when = if t.founded > r.y0 { format!(", founded in {}", t.founded) } else { String::new() };
-            eprintln!("--town: {}{when}, at {x:.1},{z:.1}", t.name);
-            (x, z + 1.0)
-        }
-        None => {
-            let some: Vec<&str> = r.header.towns.iter().take(12).map(|t| t.name.as_str()).collect();
-            eprintln!("--town: no town of this game is called {words:?}; its towns include {}", some.join(", "));
-            std::process::exit(diagnostics::end(1));
-        }
-    });
+    let town_at = match args.town.as_ref() {
+        None => None,
+        Some(words) => match town_named(&r.header.towns, words) {
+            Some(i) => {
+                let t = &r.header.towns[i];
+                let (x, z) = cen[t.node];
+                let when = if t.founded > r.y0 { format!(", founded in {}", t.founded) } else { String::new() };
+                eprintln!("--town: {}{when}, at {x:.1},{z:.1}", t.name);
+                Some((x, z + 1.0))
+            }
+            None => {
+                let some: Vec<&str> = r.header.towns.iter().take(12).map(|t| t.name.as_str()).collect();
+                return Err(Stopped::because(1, format!("--town: no town of this game is called {words:?}; its towns include {}", some.join(", "))));
+            }
+        },
+    };
     // --go: the camera on a thing at the showcase, found by its name
     let went = match (&args.go, &showing) {
         (Some(words), Some(show)) => match showcase::find::find(&show.found, words) {
@@ -1491,10 +1575,7 @@ fn main() {
                 eprintln!("--go: {}", showcase::find::full_name(&show.found, i));
                 Some(showcase::find::camera_on(&show.found[i]))
             }
-            None => {
-                eprintln!("--go: nothing at the showcase is called {words:?}; --showcase --list lists everything there");
-                std::process::exit(diagnostics::end(1));
-            }
+            None => return Err(Stopped::because(1, format!("--go: nothing at the showcase is called {words:?}; --showcase --list lists everything there"))),
         },
         _ => None,
     };
@@ -1519,7 +1600,6 @@ fn main() {
     let t0 = if args.year.is_none() && k0 == latest { clock::at(k0, months.min(11)) } else { k0 as f32 };
     // a game starts at a month a second; a recorded history, which is watched and not played, at a year a second
     let speed0 = if live.is_some() { clock::START_SPEED } else { clock::SPEEDS[3].rate };
-    let mut app = App::new();
     let mut views = args.views.clone();
     if let Some(path) = args.shot.clone() {
         views.insert(0, ShotSpec { path, year: args.year, look: args.at, yaw: args.yaw, pitch: args.pitch, dist: args.dist, season: None, card: None, tab: None, overlay: None, markets: None });
@@ -1528,8 +1608,7 @@ fn main() {
     for v in &views {
         if let Some(parent) = std::path::Path::new(&v.path).parent().filter(|p| !p.as_os_str().is_empty()) {
             if let Err(e) = std::fs::create_dir_all(parent) {
-                eprintln!("cannot make {}: {e}", parent.display());
-                std::process::exit(1);
+                return Err(Stopped::because(1, format!("cannot make {}: {e}", parent.display())));
             }
         }
     }
@@ -1538,14 +1617,13 @@ fn main() {
         for v in &views {
             write_class_map(&r, &g, v, args.size, look_at, dist);
         }
-        return;
+        return Err(Stopped::done());
     }
     // the standard shots: the views in the order of their years, so the years are stepped through once
     let mut sheet = None;
     if let Some(dir) = &args.shots {
         if let Err(e) = std::fs::create_dir_all(dir) {
-            eprintln!("cannot make {dir}: {e}");
-            std::process::exit(1);
+            return Err(Stopped::because(1, format!("cannot make {dir}: {e}")));
         }
         // (a game's pictures near its first town)
         let seat = live.as_ref().and_then(|_| (!r.header.towns.is_empty()).then_some(0));
@@ -1578,25 +1656,93 @@ fn main() {
         });
     }
     let headless = !views.is_empty() || args.script.is_some();
-    app.insert_resource(game::Attended(!headless));
     // what a note typed at the window says of the game (note.rs)
-    let about = note_about(&args, &r, live.is_some(), headless, showing.as_ref().map(|s| s.from.as_str()));
+    let about = note_about(args, &r, live.is_some(), headless, showing.as_ref().map(|s| s.from.as_str()));
     // a game opens in the season of its date; pictures, a recorded run, and a game opened where
     // the bar shows a year and no month (on a year gone by, or with its last year played) in high summer
     let dated0 = live.is_some() && views.is_empty() && k0 == latest && r.filled < r.ny;
     let season0 = if dated0 { SeasonClock { phase: t0.fract(), follows: true, coarse: false } } else { SeasonClock::default() };
+    let mut start_overlay = overlay::MapOverlay::new(None, 0);
+    if let Some(c) = args.overlay.as_deref().and_then(|w| overlay::parse(w, &r)) {
+        start_overlay.choose(&c);
+    }
+    // a year's meshes go to the renderer under a budget (handover.rs); where the run is there
+    // to take stills the whole year goes at once, as it always did, so the pictures are the same
+    let stills = args.script.is_none() && headless;
+    // (a picture waits for what it needs, its year's scenery and the renderer's shaders, and then
+    // some frames for it to settle (take_shot); for the shaders no longer than this, which a busy
+    // machine taking the standard shots has been given more of (`--wait` says how long))
+    let shots = (args.script.is_none() && headless).then(|| {
+        let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
+        ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), pan: args.pan, crop: args.crop }
+    });
+    Ok(Prepared {
+        data: Data { r: Arc::new(r), g: Arc::new(g), slots: Arc::new(slots), cen: Arc::new(cen), live: live.is_some(), arriving: None },
+        live,
+        showing,
+        tilt: args.tilt && look.tilt_shift.on,
+        look,
+        orbit,
+        picked,
+        timeline: Timeline { t: t0, built: None, playing: false, speed: speed0 },
+        season0,
+        forced: args.season,
+        ground_debug: args.ground_debug,
+        overlay: start_overlay,
+        about,
+        sandbox: args.sandbox,
+        // the water held still (--time), and for a strip from its first moment
+        // (a panning strip leaves the water moving, unless --time holds it)
+        water: args.time.or(args.strip.filter(|_| args.pan.is_none()).map(|_| 0.0)),
+        handover: if stills { handover::Pace::Whole } else { handover::Pace::from_env() },
+        shots,
+        sheet,
+        args: args.line.clone(),
+        from_menu: false,
+        headless,
+        size: args.size,
+        fps: args.fps,
+        measure: args.measure,
+        script: args.script.clone(),
+        crop: args.crop,
+        bare: args.bare,
+    })
+}
+
+/// How the program begins: on the start page, or on a game made from its command line.
+enum Start {
+    Page(start_page::Asked, std::time::Instant),
+    Game(Box<Prepared>),
+}
+
+/// The program's one window (or none, for pictures and scripts) and every
+/// state it goes through, run to its end; what it ends with.
+fn run(start: Start) -> i32 {
+    let mut app = App::new();
+    let (headless, size, fps, measure) = match &start {
+        Start::Page(asked, _) => {
+            let picture = matches!(asked.mode, start_page::Mode::Picture(_));
+            (picture, start_page::window_size(asked), None, false)
+        }
+        Start::Game(g) => (g.headless, g.size, g.fps, g.measure),
+    };
     if headless {
+        // (a timing of the page runs its frames as fast as they come, so that a frame's time is its work)
+        let wait = match &start {
+            Start::Page(start_page::Asked { mode: start_page::Mode::Picture(p), .. }, _) if p.time => std::time::Duration::ZERO,
+            _ => std::time::Duration::from_secs_f64(1.0 / 30.0),
+        };
         app.add_plugins(
             DefaultPlugins
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
                 .disable::<WinitPlugin>(),
         )
-        .add_plugins(ScheduleRunnerPlugin::run_loop(std::time::Duration::from_secs_f64(1.0 / 30.0)));
+        .add_plugins(ScheduleRunnerPlugin::run_loop(wait));
     } else {
         app.add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: build_line(),
-                resolution: WindowResolution::new(args.size.0, args.size.1),
+                resolution: WindowResolution::new(size.0, size.1),
                 // the narrowest window the panels are laid out for: under 1280 the bar across the top has
                 // no room for its tabs, and under 720 the side panel and a decision's options grow short
                 resize_constraints: bevy::window::WindowResizeConstraints { min_width: MIN_WINDOW.0, min_height: MIN_WINDOW.1, ..default() },
@@ -1604,52 +1750,90 @@ fn main() {
             }),
             ..default()
         }));
-        // F11, and the window opened as it was last left (window_memory.rs; Lexi 59)
-        app.add_plugins(window_memory::plugin);
+        // F11, and the window opened as it was last left (window_memory.rs; Lexi 59 and 130)
+        window_memory::plugin(&mut app, if matches!(start, Start::Page(..)) { window_memory::Whose::Page } else { window_memory::Whose::Game });
         // the game's icon on the window's title bar and in Alt+Tab, on Windows (window_icon.rs)
         app.add_plugins(window_icon::plugin);
     }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
     // (a measure is of the frames as fast as they come: no cap, and nobody's hand to wait for)
-    pace::plugin(&mut app, args.fps, !headless && !args.measure);
-    // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
-    app.add_plugins(season_hold::plugin);
+    pace::plugin(&mut app, fps, !headless && !measure);
     // the frame's systems one after another, which is cheaper for so many small ones (pace.rs)
     pace::in_turn(&mut app);
-    app.add_systems(Update, tell_pace.after(advance_time));
+    // the materials the game draws in, made once for the program
     terrain::register(&mut app);
-    // the water held still (--time), and for a strip from its first moment
-    // (a panning strip leaves the water moving, unless --time holds it)
-    app.insert_resource(terrain::WaterClock(args.time.or(args.strip.filter(|_| args.pan.is_none()).map(|_| 0.0))));
     built::register(&mut app);
     tree_fade::register(&mut app);
-    let mut start_overlay = overlay::MapOverlay::new(None, 0);
-    if let Some(c) = args.overlay.as_deref().and_then(|w| overlay::parse(w, &r)) {
-        start_overlay.choose(&c);
+    app.insert_resource(game::Attended(!headless));
+    // a run that takes pictures watches the renderer's pipelines: it waits for them, and ends
+    // with 1 where one could not be made
+    let (script, crop) = match &start {
+        Start::Game(g) => (g.script.clone(), g.crop),
+        Start::Page(..) => (None, None),
+    };
+    let watching = (headless || script.is_some()).then(|| PipelinesWaiting::watch(&mut app));
+    // the cards the start page and the game share: What's new, the backlog, the tooltips; and
+    // what they are written in and say of where notes go, which each state sets its own of
+    let font = app.world_mut().resource_mut::<Assets<Font>>().add(Font::from_bytes(FREDOKA.to_vec()));
+    app.insert_resource(UiFont(font));
+    app.insert_resource(note::About { island: "the start page".into(), settings: "none: no game is open".into(), anew: None, kept_in: "nothing is kept from the page".into(), folder: Ok(saves::notes()) });
+    app.add_plugins(whats_new::plugin).add_plugins(backlog_seen::plugin).add_plugins(tips::plugin);
+    // the states, the start page, the globe and the loading between them
+    program::plugin(&mut app, if matches!(start, Start::Page(..)) { program::Program::Menu } else { program::Program::Loading });
+    let (asked, t0) = match &start {
+        Start::Page(a, t0) => (Some(a.clone()), *t0),
+        Start::Game(_) => (None, std::time::Instant::now()),
+    };
+    start_page::plugin(&mut app, asked, t0);
+    loading::plugin(&mut app);
+    // the game itself: its systems run only while it is played (program.rs)
+    let (bare, measure_plan) = match &start {
+        Start::Game(g) => (g.bare, g.measure.then(|| frames::measure_plan_of(&g.data, g.showing.is_some()))),
+        Start::Page(..) => (false, None),
+    };
+    program::game_part(&mut app, |app| game_plugins(app, script.is_some(), measure_plan, bare));
+    game_resources(&mut app);
+    let unsorted = program::unsorted(&app);
+    if !unsorted.is_empty() {
+        panic!("the game's plugins made resources that are neither made fresh nor kept for the run (main.rs `game_resources`): {}", unsorted.join(", "));
     }
-    app.insert_resource(start_overlay);
-    app.insert_resource(ClearColor(look.sky.background.color()))
-        .insert_resource(GlobalAmbientLight { color: look.sky.light.color(), brightness: look.sky.brightness, ..default() })
-        .insert_resource(Data { r: Arc::new(r), g: Arc::new(g), slots: Arc::new(slots), cen: Arc::new(cen), live: live.is_some(), arriving: None })
-        .init_resource::<Builds>()
-        .init_resource::<Shown>()
-        .insert_resource(Timeline { t: t0, built: None, playing: false, speed: speed0 })
-        .insert_resource(orbit)
-        .insert_resource(Tilt(args.tilt && look.tilt_shift.on))
-        .insert_resource(TheLook(look))
-        .insert_resource(ForcedSeason(args.season))
-        .insert_resource(season0)
-        .init_resource::<live::Months>()
-        .insert_resource(GroundDebug(args.ground_debug))
-        .init_resource::<Toasts>()
-        .insert_resource(picked)
-        .init_resource::<Rails>()
-        .add_plugins(ui::plugin)
+    app.add_systems(OnEnter(program::Program::Playing), install.in_set(program::GameBegins));
+    app.add_systems(OnExit(program::Program::Playing), leave_game.before(program::GameEnds));
+    if let Start::Game(g) = start {
+        app.world_mut().resource_mut::<loading::Begin>().0 = Some(g);
+    }
+    if let Some(s) = &script {
+        if let Err(e) = script::add(&mut app, s, size, crop) {
+            eprintln!("--script: {e}");
+            return 2;
+        }
+    }
+    if diagnostics::kept() {
+        app.add_systems(Last, diagnose);
+    }
+    let exit = app.run();
+    match watching {
+        Some(w) => w.verdict(exit),
+        None => match exit {
+            AppExit::Success => 0,
+            AppExit::Error(n) => n.get() as i32,
+        },
+    }
+}
+
+/// The game's plugins and systems, added inside `program::game_part`: they
+/// run only while a game is played, and what they do at startup is done as
+/// each game begins.
+fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bare: bool) {
+    // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
+    app.add_plugins(season_hold::plugin);
+    app.add_systems(Update, tell_pace.after(advance_time));
+    terrain::plugin(app);
+    app.add_plugins(ui::plugin)
         .add_plugins(game::plugin)
         .add_plugins(sandbox::plugin)
         .add_plugins(hand_tab::plugin)
         .add_plugins(inspector::plugin)
-        .add_plugins(tips::plugin)
         .add_plugins(firm_card::plugin)
         .add_plugins(town_ideas::plugin)
         .add_plugins(town_flow::plugin)
@@ -1666,80 +1850,133 @@ fn main() {
         .add_plugins(boats::plugin)
         .add_plugins(carts::plugin)
         .add_plugins(note::plugin)
-        .add_plugins(backlog_seen::plugin)
-        .add_plugins(whats_new::plugin)
         .add_plugins(start_page::game_plugin)
-        .insert_resource(about)
+        .add_plugins(window_memory::game_plugin)
         .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain());
-    year_systems(&mut app);
+    year_systems(app);
     // the seasons' clock is read by the ground, the trees, the sun and the date alike
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));
     // which of the trees' meshes show is settled in one place, by the season and the map view together
     app.add_systems(Update, show_trees.after(seasons));
     // and the ground is told what of them it paints far off, where they have gone (canopy.rs)
-    app.init_resource::<canopy::Years>().init_resource::<canopy::Kept>();
     app.add_systems(Update, (canopy::compose, canopy::tell_ground).chain().after(seasons));
     // an edit taken back: what came after it is forgotten in the frame its answer is read, before the
     // year's scenery is looked at and before the square or the panels are asked about again
     app.add_systems(Update, back::taken_back.after(game::pump).before(rebuild_year).before(game::ask_site).run_if(resource_exists::<live::Live>));
-    if let Some(l) = live {
-        app.insert_resource(l);
-        // a game changed by hand: the tray of tools
-        if args.sandbox {
-            app.insert_resource(sandbox::Sandbox::default());
-        }
-    }
-    if let Some(show) = showing {
-        app.insert_resource(show);
-        app.add_plugins(showcase::stage::plugin);
-    }
-    if args.ground_debug {
-        app.add_systems(Update, hide_all_but_ground.after(rebuild_year));
-    }
-    // a year's meshes go to the renderer under a budget (handover.rs); where the run is there
-    // to take stills the whole year goes at once, as it always did, so the pictures are the same
-    let stills = args.script.is_none() && headless;
-    app.insert_resource(handover::HandOver::new(if stills { handover::Pace::Whole } else { handover::Pace::from_env() }));
-    // (a run that takes pictures watches the renderer's pipelines: it waits for them, and ends
-    // with 1 where one could not be made)
-    let mut watching = None;
-    if let Some(s) = &args.script {
-        if let Err(e) = script::add(&mut app, s, args.size, args.crop) {
-            eprintln!("--script: {e}");
-            std::process::exit(2);
-        }
-        watching = Some(PipelinesWaiting::watch(&mut app));
-        // a sandbox's inspector prints each new answer the simulation gives it
-        app.insert_resource(inspector::Answers::printing());
-    } else if headless {
-        // a picture waits for what it needs, its year's scenery and the renderer's shaders, and then
-        // some frames for it to settle (take_shot); for the shaders no longer than this, which a busy
-        // machine taking the standard shots has been given more of (`--wait` says how long)
-        let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
-        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), pan: args.pan, crop: args.crop });
-        app.add_systems(Update, take_shot.after(toasts));
-        watching = Some(PipelinesWaiting::watch(&mut app));
-    }
-    if let Some(sheet) = sheet {
-        // the standard shots must come out the same every run: nothing moves while they are taken
-        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::ZERO));
-        app.insert_resource(sheet);
-    }
+    // the showcase, where it is what is shown
+    app.add_plugins(showcase::stage::plugin);
+    app.add_systems(Update, hide_all_but_ground.after(rebuild_year).run_if(|d: Option<Res<GroundDebug>>| d.is_some_and(|d| d.0)));
+    // a picture of each view, where the game is there to take pictures
+    app.add_systems(Update, take_shot.after(toasts).run_if(resource_exists::<ShotPlan>));
     // the frame recorder (frames.rs): asked for by ISOSTATE_FRAMES, and kept as a meter with
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
-    frames::add(&mut app, args.script.is_some() || timing(), args.measure);
-    bare::add(&mut app, args.bare);
-    if diagnostics::kept() {
-        app.add_systems(Last, diagnose);
+    frames::add(app, scripted || timing(), measure_plan);
+    bare::add(app, bare);
+}
+
+/// What the game's plugins make as they are added: each made again when a
+/// game ends, or kept for the whole run (program.rs). A plugin that makes
+/// another must say which here, or the program stops as it starts.
+fn game_resources(app: &mut App) {
+    use program::{fresh, keep};
+    fresh::<ui::UiState>(app);
+    fresh::<game::Game>(app);
+    fresh::<game::CardOpen>(app);
+    fresh::<hand_tab::Pending>(app);
+    fresh::<hand_tab::TakingBack>(app);
+    fresh::<inspector::Answers>(app);
+    fresh::<town_ideas::Chosen>(app);
+    fresh::<town_flow::Flow>(app);
+    fresh::<goods_card::Ready>(app);
+    fresh::<ideas_plate::Plate>(app);
+    fresh::<rulebook::Known>(app);
+    fresh::<take_back::Undo>(app);
+    fresh::<naming::Naming>(app);
+    fresh::<naming::Outgoing>(app);
+    fresh::<naming::SaveName>(app);
+    fresh::<ground::Brush>(app);
+    fresh::<cursor::ScriptPointer>(app);
+    fresh::<cursor::HoverCost>(app);
+    fresh::<cursor::Hovered>(app);
+    fresh::<pick::Pits>(app);
+    fresh::<carts::Roads>(app);
+    fresh::<note::NoteLine>(app);
+    fresh::<follow::Following>(app);
+    fresh::<terrain::WaterClock>(app);
+    fresh::<season_hold::SeasonHold>(app);
+    fresh::<showcase::stage::Levels>(app);
+    fresh::<showcase::roam::Roaming>(app);
+    fresh::<bare::Hidden>(app);
+    // the frame recorder's strip and plan, and whether the interface is drawn, are the run's
+    keep::<frames::Strip>(app);
+    keep::<frames::Plan>(app);
+    keep::<frames::Recorder>(app);
+    keep::<bare::Bare>(app);
+}
+
+/// The game left: its simulation finishes the month it was asked for and saves the game on a
+/// thread of its own (`live::Live`'s drop), so that the menu comes up at once; a game begun next
+/// waits for it (loading.rs `Loading::leaving`).
+fn leave_game(world: &mut World) {
+    if let Some(live) = world.remove_resource::<live::Live>() {
+        let handle = std::thread::Builder::new().name("the game left".into()).spawn(move || drop(live)).ok();
+        let mut loading = world.resource_mut::<loading::Loading>();
+        loading::let_go(&mut loading);
+        loading.leaving = handle;
     }
-    let exit = app.run();
-    if let Some(w) = watching {
-        std::process::exit(w.verdict(exit));
+}
+
+/// The game made (`Prepared`) put in the world as it begins, before its plugins' startup.
+fn install(world: &mut World) {
+    let Some(p) = world.resource_mut::<loading::Begin>().0.take() else {
+        panic!("the game began with nothing made for it");
+    };
+    let p = *p;
+    world.insert_resource(terrain::WaterClock(p.water));
+    world.insert_resource(p.overlay);
+    world.insert_resource(ClearColor(p.look.sky.background.color()));
+    world.insert_resource(GlobalAmbientLight { color: p.look.sky.light.color(), brightness: p.look.sky.brightness, ..default() });
+    world.insert_resource(p.data);
+    world.insert_resource(Builds::default());
+    world.insert_resource(Shown::default());
+    world.insert_resource(p.timeline);
+    world.insert_resource(p.orbit);
+    world.insert_resource(Tilt(p.tilt));
+    world.insert_resource(TheLook(p.look));
+    world.insert_resource(ForcedSeason(p.forced));
+    world.insert_resource(p.season0);
+    world.insert_resource(live::Months::default());
+    world.insert_resource(GroundDebug(p.ground_debug));
+    world.insert_resource(Toasts::default());
+    world.insert_resource(p.picked);
+    world.insert_resource(Rails::default());
+    world.insert_resource(p.about);
+    world.insert_resource(canopy::Years::default());
+    world.insert_resource(canopy::Kept::default());
+    world.insert_resource(handover::HandOver::new(p.handover));
+    world.insert_resource(game::Begun { args: p.args, from_menu: p.from_menu });
+    if let Some(l) = p.live {
+        world.insert_resource(l);
+        // a game changed by hand: the tray of tools
+        if p.sandbox {
+            world.insert_resource(sandbox::Sandbox::default());
+        }
     }
-    diagnostics::end(match exit {
-        AppExit::Success => 0,
-        AppExit::Error(n) => n.get() as i32,
-    });
+    if let Some(show) = p.showing {
+        world.insert_resource(show);
+    }
+    if let Some(s) = p.shots {
+        world.insert_resource(s);
+    }
+    if let Some(sheet) = p.sheet {
+        // the standard shots must come out the same every run: nothing moves while they are taken
+        world.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::ZERO));
+        world.insert_resource(sheet);
+    }
+    if world.contains_resource::<script::Script>() {
+        // a sandbox's inspector prints each new answer the simulation gives it
+        world.insert_resource(inspector::Answers::printing());
+    }
 }
 
 /// A game's frame, for the sitting's log (diagnostics.rs): how long the pause before it was and
@@ -1877,12 +2114,12 @@ fn timing() -> bool {
     *ON.get_or_init(|| std::env::var_os("ISOSTATE_TIMING").is_some())
 }
 
-/// Stop on a map view that cannot be shown, saying which option it came from,
+/// Refuse a map view that cannot be shown, saying which option it came from,
 /// so that a mistyped picture is not taken of the plain map. A word that is no
 /// map view at all was refused with the options; whether a good is one the run
 /// has is for `complaint` to say, given the run's goods. The good a view's
 /// Markets panel opens on (open:GOOD) is asked about as its price.
-fn refuse_map_views(args: &Args, complaint: impl Fn(&str) -> Option<String>) {
+fn refuse_map_views(args: &Args, complaint: impl Fn(&str) -> Option<String>) -> Result<(), String> {
     let opened = |w: &String| {
         let lower = w.to_ascii_lowercase();
         let end = if lower.ends_with(":months") { w.len() - ":months".len() } else { w.len() };
@@ -1894,10 +2131,10 @@ fn refuse_map_views(args: &Args, complaint: impl Fn(&str) -> Option<String>) {
         .chain(args.views.iter().filter_map(|v| v.markets.as_ref().and_then(opened).map(|w| ("--view", w))));
     for (opt, w) in words {
         if let Some(why) = complaint(&w) {
-            eprintln!("{opt}: {why}");
-            std::process::exit(2);
+            return Err(format!("{opt}: {why}"));
         }
     }
+    Ok(())
 }
 
 #[derive(Resource)]

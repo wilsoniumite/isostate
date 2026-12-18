@@ -384,10 +384,13 @@ pub fn register(app: &mut App) {
     embedded_asset!(app, "terrain.wesl");
     embedded_asset!(app, "sea.wesl");
     app.add_plugins(MaterialPlugin::<GroundMaterial>::default())
-        .add_plugins(MaterialPlugin::<SeaMaterial>::default())
-        .init_resource::<WaterClock>()
-        .add_systems(Startup, spawn_sea)
-        .add_systems(Update, (show_year, hold_the_water));
+        .add_plugins(MaterialPlugin::<SeaMaterial>::default());
+}
+
+/// The ground's and the sea's systems, for the game (main.rs `game_plugins`): the materials are
+/// the program's (`register`), the sea and its clock the game's.
+pub fn plugin(app: &mut App) {
+    app.init_resource::<WaterClock>().add_systems(Startup, spawn_sea).add_systems(Update, (show_year, hold_the_water));
 }
 
 /// The clock the water moves by: the game's, or a moment it is held at, in seconds (`--time`, and
