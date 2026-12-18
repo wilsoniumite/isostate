@@ -4,6 +4,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Two years, one map.** Compare puts a line across the map with an older year's colours on its left. Drag it to see what changed. The Sheet lays twelve years side by side; click one to go there.
+
+**Arrows to far towns.** An arc to a town off the screen ends in an arrow with its name. Clicking a firm's mark opens its page. Nobody has to wonder where Bramheath went.
+
 **Migration on the map.** Arcs show who moved from town to town each year, wide where they left. Settlers' arcs come in from the sea to the harbour they landed at. A new colony looks like a very popular ferry.
 
 **A good's routes.** The map draws the ways a good went by in a year. It leaves its fields and pits for market, then goes on from town to town. Marks move along them the way it went. Grain runs into Melbeck down every lane, and the carters finally get some credit.

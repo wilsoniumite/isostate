@@ -78,7 +78,7 @@ fn strip() -> Replay {
 /// holds and what each town made: grain grown on farmland (the second square
 /// twice as fertile as the third, which is half farmland), coal raised at a
 /// working on the last square, and the coal under the two land squares of Ashby.
-fn strip_years(ny: usize) -> Replay {
+pub(crate) fn strip_years(ny: usize) -> Replay {
     let mut r = strip();
     let per_year = |v: &Vec<u8>| -> Vec<u8> { (0..ny).flat_map(|_| v.iter().copied()).collect() };
     r.ny = ny;

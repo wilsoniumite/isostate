@@ -137,6 +137,22 @@ pub fn lay(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, good: us
     lay_arcs(g, arcs, near, WIDE)
 }
 
+/// The towns at the ends of the trade's arcs drawn in year `k`, with what each carries and the
+/// points it joins, for the arrows to towns off the screen (edges.rs).
+pub fn reached(r: &Replay, cen: &[(f32, f32)], k: usize, good: usize) -> Vec<crate::edges::Reaches> {
+    drawn(arcs(r, k, good)).into_iter().filter_map(|(a, b, q)| Some(crate::edges::Reaches { from: Some(a), to: b, q, p0: town_at(r, cen, a)?, p1: town_at(r, cen, b)? })).collect()
+}
+
+/// The same for the migration's arcs: between towns, and from the sea to a port.
+pub fn reached_moves(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<crate::edges::Reaches> {
+    let all = moves(r, k);
+    let mut between = drawn(all.iter().filter_map(|&(a, b, q)| Some((a?, b, q))).collect());
+    between.drain(..between.len().saturating_sub(PEOPLE_MOST));
+    let mut out: Vec<crate::edges::Reaches> = between.into_iter().filter_map(|(a, b, q)| Some(crate::edges::Reaches { from: Some(a), to: b, q, p0: town_at(r, cen, a)?, p1: town_at(r, cen, b)? })).collect();
+    out.extend(all.iter().filter(|m| m.0.is_none()).filter_map(|&(_, b, q)| Some(crate::edges::Reaches { from: None, to: b, q, p0: offshore(r, cen, b)?, p1: town_at(r, cen, b)? })));
+    out
+}
+
 /// A town's square on the map.
 fn town_at(r: &Replay, cen: &[(f32, f32)], t: usize) -> Option<Vec2> {
     r.header.towns.get(t).and_then(|tw| cen.get(tw.node)).map(|&(x, z)| Vec2::new(x, z))
@@ -249,13 +265,26 @@ fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials
 /// The arcs laid again when the year, the good, the run or the camera's step changes, while the
 /// Flows row holds the trade; hidden otherwise. A year's arcs are a few hundred at most, laid
 /// here in well under a millisecond.
-fn draw(ov: Res<MapOverlay>, tl: Res<crate::Timeline>, data: Res<Data>, orbit: Res<crate::Orbit>, mut meshes: ResMut<Assets<Mesh>>, mut q: Query<(&Mesh3d, &mut Visibility), With<Arcs>>, mut drawn: Local<Option<(usize, usize, usize, i32)>>) {
+#[allow(clippy::too_many_arguments)]
+fn draw(
+    ov: Res<MapOverlay>,
+    tl: Res<crate::Timeline>,
+    data: Res<Data>,
+    orbit: Res<crate::Orbit>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut q: Query<(&Mesh3d, &mut Visibility), With<Arcs>>,
+    mut drawn: Local<Option<(usize, usize, usize, i32)>>,
+    mut reach: ResMut<crate::edges::Reach>,
+) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
     let Ok((mesh, mut vis)) = q.single_mut() else { return };
     let flows = ov.stack.get(Row::Flows);
     if flows != Some(M::TRADE) && flows != Some(M::MIGRATION) {
         vis.set_if_neq(Visibility::Hidden);
         *drawn = None;
+        if !reach.0.is_empty() {
+            reach.0.clear();
+        }
         return;
     }
     let r = &data.r;
@@ -268,6 +297,7 @@ fn draw(ov: Res<MapOverlay>, tl: Res<crate::Timeline>, data: Res<Data>, orbit: R
         if let Some(mut m) = meshes.get_mut(&mesh.0) {
             *m = meshkit::into_mesh(if flows == Some(M::TRADE) { lay(r, &data.g, &data.cen, k, ov.good, near) } else { lay_moves(r, &data.g, &data.cen, k, near) });
         }
+        reach.0 = if flows == Some(M::TRADE) { reached(r, &data.cen, k, ov.good) } else { reached_moves(r, &data.cen, k) };
     }
     vis.set_if_neq(Visibility::Inherited);
 }
