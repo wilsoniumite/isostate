@@ -307,10 +307,12 @@ impl Cleared {
 /// budget each. In the first round every group chooses at the month's prices
 /// with its whole budget, and each good's stock is shared over all who asked
 /// of it at one share, as the market always shared it. A group then holds what
-/// it got and the money it did not spend, and chooses again with that money
-/// among the goods still on the shelves; so a short loaf sends its shilling to
-/// the next food, and past food to the next need, not to the merchant's till.
-/// The rounds end when one moves almost no money, or after `ROUNDS`. Plant is
+/// it got, and the money it set aside for a need and could not spend buys that
+/// need's goods still on the shelves; so a short loaf sends its shilling to the
+/// next food. Money set aside for a need whose goods are all gone stays in the
+/// purse and does not go to the next need: spent on other needs, it doubled
+/// the households' spending in a new colony, where most shelves are bare, and
+/// with it the money wage (planet 7's landfall, 1751 to 1785). The rounds end when one moves almost no money, or after `ROUNDS`. Plant is
 /// served from what the day's trade leaves when it waits, else with the first
 /// round. Prices do not move here.
 pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<(usize, f64)>]) -> Cleared {
@@ -327,8 +329,10 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
         fill_plant: vec![1.0; G],
         rounds: 0,
     };
-    let mut cash: Vec<f64> = buyers.iter().map(|b| b.money.max(0.0)).collect();
+    let cash: Vec<f64> = buyers.iter().map(|b| b.money.max(0.0)).collect();
     let all_money: f64 = cash.iter().sum();
+    // each group's money set aside for each need and not yet spent
+    let mut aside = vec![vec![0.0; S]; K];
     let mut left: Vec<f64> = mk.stock.iter().map(|&v| v.max(0.0)).collect();
     let mut price = mk.price.to_vec();
     let (mut low, mut more) = (vec![0.0; S], vec![0.0; S]);
@@ -343,13 +347,25 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
             if !(b.heads > 0.0 && cash[k] > 0.0) {
                 continue;
             }
-            choose(cash[k] / b.heads, needs, b.weights, &shop, &out.had[k], &mut low, &mut more);
+            if round == 0 {
+                choose(cash[k] / b.heads, needs, b.weights, &shop, &out.had[k], &mut low, &mut more);
+            } else {
+                // a need's own money, on its goods still there, in the need's mix
+                for s in 0..S {
+                    low[s] = 0.0;
+                    let u = shop.unit[s];
+                    more[s] = if aside[k][s] > 0.0 && u.is_finite() && u > 0.0 { aside[k][s] / b.heads / u } else { 0.0 };
+                }
+            }
             goods_of(&shop, &low, &more, &mut each);
             for &(s, g, q, per) in &each {
                 let a = q * b.heads;
                 if a > 0.0 {
                     asked[g] += a;
                     parts[k].push((s, g, a, per));
+                    if round == 0 {
+                        aside[k][s] += a * price[g];
+                    }
                 }
             }
         }
@@ -383,10 +399,10 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
                 out.got[k][g] += got;
                 let cost = got * price[g];
                 out.spend[k][s] += cost;
+                aside[k][s] = (aside[k][s] - cost).max(0.0);
                 paid += cost;
                 out.had[k][s] += got * per / b.heads;
             }
-            cash[k] = (cash[k] - paid).max(0.0);
             moved += paid;
         }
         out.rounds = round + 1;

@@ -194,10 +194,14 @@ fn a_loaf_that_is_not_there_sends_its_shilling_to_the_next_food_first() {
     // the shelves are emptied of bread and no more is sold than there was
     assert!((total(&short, BREAD) - 0.5 * want).abs() < 1e-9 * want);
     assert!(short.rounds > 1);
-    // the hands' shilling goes to meat, and to cloth only after
+    // the hands' shilling for bread goes to meat, and none of it to cloth
     let meat = short.got[0][MEAT] - plenty.got[0][MEAT];
     let cloth = short.got[0][CLOTH] - plenty.got[0][CLOTH];
-    assert!(meat > 0.0 && meat * price[MEAT] > cloth.max(0.0) * price[CLOTH], "meat {meat}, cloth {cloth}");
+    assert!(meat > 0.0 && cloth.abs() < 1e-9 * plenty.got[0][CLOTH], "meat {meat}, cloth {cloth}");
+    // with no food at all on the shelves, the food money is held, not spent on cloth
+    let bare = town(&price, &[0.0, 0.0, 1e9]);
+    assert!((bare.got[0][CLOTH] - plenty.got[0][CLOTH]).abs() < 1e-9 * plenty.got[0][CLOTH]);
+    assert!(bare.spend[0].iter().sum::<f64>() < 0.9 * 180.0);
     // nobody spends more than it holds, and what is spent is what the goods cost
     for (k, money) in [(0, 180.0), (1, 200.0)] {
         let spent: f64 = short.spend[k].iter().sum();
