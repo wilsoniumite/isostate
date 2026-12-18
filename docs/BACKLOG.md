@@ -8,7 +8,6 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| One budget, cleared together | Economy | `one-budget` | being built, [design](designs/incomes.md) |
 | The window's small pieces | Window | `window-small` | being built: grounds at the pick, a 1900 save opening fast, cards that overlap, migration that reads |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
 | Who knows how | World | `who-knows-how` | parked: waits for one budget ([goods.md](designs/goods.md), "Who knows how, parked") |
@@ -21,7 +20,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 1. One budget, cleared together
 
-[incomes.md](designs/incomes.md), pieces 1 and 2, and [market.md](designs/market.md), "What it needs first", 1 and 2. Purses by group; one rule for every need on a bench of single households; then a town's markets cleared together with the households' choice, within one budget, a few rounds a month. Built on main under the old price step, which keeps the island alive while the households learn to choose at the price.
+[incomes.md](designs/incomes.md), pieces 1 and 2, and [market.md](designs/market.md), "What it needs first", 1 and 2. Purses by group; one rule for every need on a bench of single households; then a town's market cleared with the households' choice, within one budget, in one round. Built under the old price step, which keeps the island alive while the households learn to choose at the price. Built on its branch and waiting for the gate; the later rounds of the clearing wait for the rate (2 below).
 
 ### 2. The land plans on its season, and the rate (R1)
 
