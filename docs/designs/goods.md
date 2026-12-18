@@ -33,6 +33,12 @@ Two things make them rich. The opening is the farm's (`[[sector]] farm` in `data
 
 Pieces 1 to 3 are one line of work. Piece 4 can be built beside them, and then 5. Piece 6 needs 2.
 
+## Crops, parked
+
+Piece 5 was built on the branch `crops-climate` on 18 December 2026 in three rounds, and parked there. Built and sound: eleven crops from FAO EcoCrop read against the planet's own months; the cereal sown is the one whose fit times its price (Clark's prices of 1750-69) is highest, so England's own year comes out mostly wheat; cotton, flax and hemp grow on land; fish are caught from boats with a stock that grows back (North Sea catch, FishBase's rate for cod, a herring buss of 1614). Then land was rationed by its rent, von Thünen's rule: a bench shows the rings, and yields per acre in 1750 came to 16-20 bushels against Clark's 20.8, where the old rule gave 2.
+
+In the game the people starve: hungry months in 1900 rose from about 20 to 500 a start. The cause has the same shape as the one that parked prices that ration ([market.md](market.md), "What it needs first"): the land plans on what was asked last month, a dear month asks less, so less is sown and grain stays dear. The land wants a year's ask, from households who choose at the price within one budget. So the branch waits for "one budget, cleared together" and for the land's season, then comes back. Also on it: a hand-picked `POOREST` share that leaves near-barren squares out, which must go when it returns, and the fish view, which should paint the water a landing fishes rather than the shore square.
+
 ## Done when
 
 A run of both starts has no steel without iron ore from a mine, no town making copper without copper in reach, no typewriter in 1800, and a page lists every number in the content that a person chose.
