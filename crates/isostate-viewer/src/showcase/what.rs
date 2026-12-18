@@ -13,24 +13,39 @@
 //! flower or in fruit, if it is drawn with them; the tree it stands under, where it is of the
 //! woods' floor; and its place (`plant_words`). Of an animal: a male, a female or a young one,
 //! where the drawing tells them apart; what it is doing; whether it is at its place the year
-//! round or only in a part of it; and its place (`animal_words`).
+//! round or only in a part of it; and its place (`animal_words`). Of a flower of the ground, where
+//! a click on the ground falls in one of its drifts (`bed_at`): until when it is in flower, where
+//! it grows of the woods and the open ground, and its place (`flower_words`). The words are
+//! given their place and what it is called, so that a game's land, whose places have no names,
+//! says them too.
 //!
 //! A plant is found along the pointer's ray (`Stands::under`): each is taken as a stack of upright
 //! cylinders, one to each band of its height, each as wide as the plant reaches in it (wilds.rs
 //! `Stood`: a spruce wide at its foot and narrow at its top), and the nearest along the ray of
 //! those it passes through is named; where it passes through none, the one it passes nearest on
 //! the screen within `REACH` pixels, a small plant far off being hard to click on; none beyond
-//! the ground the ray meets, which hides them.
+//! the ground the ray meets, which hides them. A flower is found where the click meets the
+//! ground: of the place there, on the kind of ground there, each of its flowers out as far as it
+//! carpets that ground in its weeks, and in its drifts where the ground's shader draws them, by
+//! the same noises (`drift`).
 
 use bevy::prelude::*;
 
 use super::roam::Seen;
 use super::wilds::{Goes, Stood, BANDS};
-use crate::living::{Catalogue, Leafing};
+use crate::fields::smoothstep;
+use crate::living::{Blooms, Catalogue, Flower, Grows, Leafing, Place, Site};
+use crate::world::{over_on, vnoise, Ground};
 
 /// How near the pointer a plant must pass on the screen, in logical pixels from its edge, for a
 /// click that falls on no plant to name it.
 pub const REACH: f32 = 8.0;
+
+/// The ground's shader's flowers' drifts (terrain.wesl `flower_drifts`, held to it by
+/// shader_twin.rs): the most of the ground a flower carpets, in the heart of its weeks
+/// (`FLOWER_DRIFTS`), and how many of its drifts there are to a cell across.
+pub const FLOWER_DRIFTS: f32 = 0.2;
+pub const DRIFTS_ACROSS: f32 = 3.1;
 
 /// Every real place's plants as they are drawn (`Kept`).
 #[derive(Resource, Default)]
@@ -48,11 +63,25 @@ pub struct Kept {
 }
 
 /// What was clicked at the real places (`stage::Showcase::named`): one of a place's plants, by its
-/// place among `Stands`' and among that place's; or one of the animals, as it is drawn (roam.rs).
+/// place among `Stands`' and among that place's; one of the animals, as it is drawn (roam.rs); or
+/// one of a place's flowers, in its drift (`Bed`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clicked {
     Plant(usize, usize),
     Animal(Entity),
+    Flower(Bed),
+}
+
+/// One of a place's flowers where a click fell in its drift (`bed_at`): the place, by its place
+/// among the field's (`conditions::Field::places`); the flower, by its place in the catalogue; the
+/// kind of ground the click fell on; and how much colder that spot is than the place's months, in
+/// tenths of a degree (sites.rs `cold_at`), for its weeks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bed {
+    pub place: u32,
+    pub flower: u16,
+    pub site: Site,
+    pub cold: i16,
 }
 
 /// What the card says of what was clicked: its name, which stands out (stage.rs), and the rest.
@@ -83,8 +112,9 @@ impl Stands {
     /// those it passes through, or the one it passes nearest on the screen within `REACH`
     /// pixels; none of those further along it than `ground`, where it meets the ground. `px` is
     /// how wide a pixel is a cell from the eye (tree_fade.rs `pixel_per_cell`). By its place here
-    /// (`Clicked::Plant`).
-    pub fn under(&self, o: Vec3, d: Vec3, ground: f32, px: f32) -> Option<(usize, usize)> {
+    /// (`Clicked::Plant`), and whether the ray passes through it (a flower the ray meets on the
+    /// ground is named before one it only passes by: `names`).
+    pub fn under(&self, o: Vec3, d: Vec3, ground: f32, px: f32) -> Option<(usize, usize, bool)> {
         let mut through: Option<(f32, (usize, usize))> = None;
         let mut near: Option<(f32, (usize, usize))> = None;
         for (k, kept) in self.0.iter().enumerate() {
@@ -111,7 +141,7 @@ impl Stands {
                 }
             }
         }
-        through.or(near).map(|(_, at)| at)
+        through.map(|(_, (k, i))| (k, i, true)).or(near.map(|(_, (k, i))| (k, i, false)))
     }
 }
 
@@ -169,6 +199,57 @@ fn pass(o: Vec3, d: Vec3, s: &Stood) -> (f32, f32) {
     (t, (rel - flat * t).length())
 }
 
+/// How far a place's `f`th flower (`Catalogue::flowers_of`) covers a spot (in cells), 0 to 1, where
+/// it is out on `out` of the ground there (its share of the kinds of ground in its weeks), as the
+/// ground's shader draws its drifts up close (terrain.wesl `flower_drifts`): over half in one of
+/// its drifts, the noise over the line of its share, and none out of them.
+pub fn drift(p: Vec2, f: usize, out: f32) -> f32 {
+    let (fine, speck) = (vnoise(p.x * 9.0, p.y * 9.0, 183), vnoise(p.x * 23.0, p.y * 23.0, 187));
+    let q = (p + 0.06 * Vec2::new(fine, speck)) * DRIFTS_ACROSS;
+    let line = over_on(FLOWER_DRIFTS * out);
+    smoothstep(line - 0.01, line + 0.01, vnoise(q.x, q.y, 191 + 20 * f as i32))
+}
+
+/// How far a flower has the water to grow in on a kind of ground at a phase of the year, as the
+/// ground's shader lets it carpet the ground (terrain.wesl `conditions_ground`): one that goes by
+/// the warmth as far as the ground has it (`Place::water_on`), one that goes by the rains wholly.
+fn water(place: &Place, f: &Flower, site: Site, phase: f32) -> f32 {
+    match f.blooms {
+        Blooms::Warmth(_) => place.water_on(site, phase),
+        _ => 1.0,
+    }
+}
+
+/// The flower whose drift a click on the ground at a spot (in cells) falls in at a phase of the
+/// year, if any: of the place there (`conditions::Field::place_at`), on the kind of ground there
+/// (sites.rs `site_at`), each of its flowers (`Catalogue::flowers_of`) out as far as it carpets
+/// that ground (`Catalogue::covering`) with the water to grow in, in its weeks on land as cold as
+/// the spot, on the woods' floor alone or the open ground alone as far as the spot is that
+/// (`sites::SiteGrid::floor_at`), as the ground's shader lays them (terrain.wesl
+/// `conditions_ground`, there by the shares of the kinds of ground round the spot, here by the one
+/// it is); and of two whose drifts meet there, the one drawn over the other, the later.
+pub fn bed_at(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32) -> Option<Bed> {
+    let k = g.conditions.place_at(x, z)?;
+    let place = &g.conditions.places[k];
+    let site = crate::sites::site_at(g, x, z, place.waters())?;
+    let cold = crate::sites::cold_at(g, x, z, Some(site), place.station());
+    let covering = cat.covering(place);
+    let floor = g.sites.floor_at(x, z);
+    let flowers = cat.flowers_of(place);
+    let (_, &(f, _)) = flowers.iter().enumerate().rev().find(|(i, (f, _))| {
+        let lies = match f.grows_in {
+            Grows::InWoods => floor[0],
+            Grows::InOpen => floor[1],
+            Grows::Anywhere => 1.0,
+        };
+        let share = (lies * covering[site.index()].flowers[*i] * water(place, f, site, phase)).min(1.0);
+        let out = share * place.shows(f.blooms, phase, cold);
+        out > 0.0 && drift(Vec2::new(x, z), *i, out) >= 0.5
+    })?;
+    let flower = cat.flowers.iter().position(|c| std::ptr::eq(c, f))?;
+    Some(Bed { place: k as u32, flower: flower as u16, site, cold: (cold * 10.0).round() as i16 })
+}
+
 /// A name as the card writes it: each word with a capital but the small ones that join them, as
 /// Lexi writes them ("Scots Pine"): the catalogue's "silver maple and box-elder", Silver Maple and
 /// Box-elder.
@@ -219,20 +300,20 @@ fn weeks(out: impl Fn(f32) -> bool, phase: f32) -> Option<Option<(f32, f32)>> {
     Some(Some((at(from), at(end - 1))))
 }
 
-/// What the card says of one of a real place's plants (`Stood`) at a phase of the year: its name;
-/// where its leaves are in their year (the place's, or one of its own: `Goes`), or that it is
-/// green the year round; its flowers or its fruit, out now or when they will be (by its spot's
+/// What the card says of one of a place's plants (`Stood`) at a phase of the year: its name;
+/// where its leaves are in their year (the place's, or one of its own, `years`: `Goes`), or that it
+/// is green the year round; its flowers or its fruit, out now or when they will be (by its spot's
 /// cold, as `stage::wild_blossom` shows them); the tree it stands under, where it is of the
-/// woods' floor; and its place.
-pub fn plant_words(cat: &Catalogue, kept: &Kept, s: &Stood, phase: f32) -> Words {
-    let (p, place) = (&cat.plants[s.which as usize], &cat.places[kept.place]);
+/// woods' floor; and its place, `at`, where it has a name.
+pub fn plant_words(cat: &Catalogue, place: &Place, years: &[Leafing], s: &Stood, phase: f32, at: Option<&str>) -> Words {
+    let p = &cat.plants[s.which as usize];
     let mut about = Vec::new();
     // its leaves, by the year they go by: the island's own where the place has none
     let year = match s.year {
         Goes::Place if place.ever_in_leaf() => None,
         Goes::Kept => None,
         Goes::Place => Some(place.leafing()),
-        Goes::Own(k) => Some(kept.years.get(k as usize).copied()),
+        Goes::Own(k) => Some(years.get(k as usize).copied()),
     };
     about.push(match year {
         None => "Green the year round".to_string(),
@@ -260,16 +341,41 @@ pub fn plant_words(cat: &Catalogue, kept: &Kept, s: &Stood, phase: f32) -> Words
     if let Some(t) = s.under {
         about.push(format!("Of the woods' floor, under the {}", cat.plants[t as usize].name));
     }
-    about.push(format!("At {}", place.name));
+    about.extend(at.map(|at| format!("At {at}")));
     Words { name: title(&p.name), about: about.join("\n") }
+}
+
+/// What the card says of one of a place's flowers where a click fell in its drift (`Bed`) at a
+/// phase of the year: its name; until when it is in flower on the ground it was clicked on, or,
+/// gone over since, when it will be again; where it grows, of the woods' floor and the open
+/// ground; and its place, `at`, where it has a name.
+pub fn flower_words(cat: &Catalogue, place: &Place, bed: Bed, phase: f32, at: Option<&str>) -> Words {
+    let f = &cat.flowers[bed.flower as usize];
+    let cold = bed.cold as f32 / 10.0;
+    let out = |ph: f32| place.shows(f.blooms, ph, cold) * water(place, f, bed.site, ph) >= 0.5;
+    let mut about = Vec::new();
+    match weeks(out, phase) {
+        Some(None) => about.push("In flower the year round".to_string()),
+        Some(Some((_, to))) if out(phase) => about.push(format!("In flower until {}", date(to))),
+        Some(Some((from, to))) => about.push(format!("In flower from {} to {}", date(from), date(to))),
+        None => {}
+    }
+    match f.grows_in {
+        Grows::InWoods => about.push("On the woods' floor".to_string()),
+        Grows::InOpen => about.push("On the open ground".to_string()),
+        Grows::Anywhere => {}
+    }
+    about.extend(at.map(|at| format!("At {at}")));
+    Words { name: title(&f.name), about: about.join("\n") }
 }
 
 /// What the card says of one of a real place's animals (`roam::Seen`): its name; a male, a female
 /// or a young one, where the drawing tells them apart (a buck's antlers, a boar's tusks; not a
 /// stag in winter, his antlers shed), and what it is doing; whether it is at its place the year
-/// round, or only in its summer, its winter or the like (`Place::seasons`); and its place.
-pub fn animal_words(cat: &Catalogue, seen: &Seen) -> Words {
-    let (a, place, b) = (&cat.animals[seen.b.kind], &cat.places[seen.place], &seen.b);
+/// round, or only in its summer, its winter or the like (`Place::seasons`, of its `place`); and its
+/// place, `at`, where it has a name.
+pub fn animal_words(cat: &Catalogue, place: &Place, seen: &Seen, at: Option<&str>) -> Words {
+    let (a, b) = (&cat.animals[seen.b.kind], &seen.b);
     // (the grown are drawn at 0.9 of their size or more, the young at less: wilds.rs `animals`)
     let who = if a.young.is_some() && b.size < 0.9 {
         Some("a young one")
@@ -291,15 +397,17 @@ pub fn animal_words(cat: &Catalogue, seen: &Seen) -> Words {
         }
         _ => "Here the year round".to_string(),
     };
-    Words { name: title(&a.name), about: [doing, here, format!("At {}", place.name)].join("\n") }
+    let about: Vec<String> = [doing, here].into_iter().chain(at.map(|at| format!("At {at}"))).collect();
+    Words { name: title(&a.name), about: about.join("\n") }
 }
 
 /// What a click says at the real places (`stage::Showcase::named`): of the plant under the pointer
-/// (`Stands::under`), putting the game's own note on the spot away as a click at the fair does; or
-/// of the animal it follows (follow.rs, whose click comes first and leaves nothing on the ground
-/// picked), for as long as it is followed; nothing where it falls on neither, or at the fair
-/// (`stage::picks`, just before this, says what is there). Its words are said again as the season
-/// shown moves and the animal goes about.
+/// (`Stands::under`), or else of the flower whose drift it falls in on the ground (`bed_at`),
+/// putting the game's own note on the spot away as a click at the fair does; or of the animal it
+/// follows (follow.rs, whose click comes first and leaves nothing on the ground picked), for as
+/// long as it is followed; nothing where it falls on none of them, or at the fair (`stage::picks`,
+/// just before this, says what is there). Its words are said again as the season shown moves and
+/// the animal goes about.
 #[allow(clippy::too_many_arguments)]
 pub fn names(
     mut picked: ResMut<crate::Picked>,
@@ -313,6 +421,7 @@ pub fn names(
     mut last: Local<(u32, Option<Entity>)>,
 ) {
     let cat = Catalogue::standard();
+    let phase = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     // the animal followed, if it is one of a real place's
     let animal = following.on.filter(|&e| roaming.seen(e).is_some()).map(Clicked::Animal);
     if following.on != last.1 {
@@ -341,21 +450,37 @@ pub fn names(
                 let px = crate::tree_fade::pixel_per_cell(fov, cam.logical_viewport_size().map_or(1000.0, |s| s.y));
                 let o = cam_t.translation();
                 let to = Vec3::new(x, crate::world::height_at(&data.g, x, z).max(0.0), z) - o;
-                stands.under(o, to.normalize_or_zero(), to.length(), px).map(|(k, i)| Clicked::Plant(k, i))
+                stands.under(o, to.normalize_or_zero(), to.length(), px)
             })();
-            if plant.is_some() {
+            // a flower's drift on the ground there, where the ray passes through no plant: before
+            // one it only passes by
+            let flower = if plant.is_none_or(|p| !p.2) && show.selected.is_none() { bed_at(&data.g, cat, x, z, phase).map(Clicked::Flower) } else { None };
+            let plant = plant.map(|(k, i, through)| (Clicked::Plant(k, i), through));
+            let clicked = match (plant, flower) {
+                _ if show.selected.is_some() => None,
+                (Some((p, true)), _) => Some(p),
+                (_, Some(f)) => Some(f),
+                (Some((p, false)), None) => Some(p),
+                (None, None) => animal,
+            };
+            if matches!(clicked, Some(Clicked::Plant(..) | Clicked::Flower(_))) {
                 picked.what = None;
             }
-            let clicked = if show.selected.is_some() { None } else { plant.or(animal) };
             show.named = clicked.map(|c| (c, Words { name: String::new(), about: String::new() }));
         }
     }
     // its words, at the season shown now
     let Some((clicked, said)) = &show.named else { return };
-    let phase = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let words = match *clicked {
-        Clicked::Plant(k, i) => stands.get(k, i).map(|(kept, s)| plant_words(cat, kept, s, phase)),
-        Clicked::Animal(e) => roaming.seen(e).map(|seen| animal_words(cat, &seen)),
+        Clicked::Plant(k, i) => stands.get(k, i).map(|(kept, s)| {
+            let place = &cat.places[kept.place];
+            plant_words(cat, place, &kept.years, s, phase, Some(&place.name))
+        }),
+        Clicked::Animal(e) => roaming.seen(e).map(|seen| {
+            let place = &cat.places[seen.place];
+            animal_words(cat, place, &seen, Some(&place.name))
+        }),
+        Clicked::Flower(bed) => data.g.conditions.places.get(bed.place as usize).map(|place| flower_words(cat, place, bed, phase, Some(&place.name))),
     };
     match words {
         Some(w) if w != *said => show.named.as_mut().unwrap().1 = w,
@@ -403,8 +528,8 @@ mod tests {
         let k = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap() as u16;
         let place = cat.places.iter().position(|p| p.name == place).unwrap();
         let s = Stood { at: Vec3::ZERO, high: 0.1, round: [0.03; BANDS], which: k(plant), under: under.map(k), cold: 0.0, year };
-        let kept = Kept { place, years: Vec::new(), lo: Vec3::ZERO, hi: Vec3::ONE, stood: vec![s] };
-        plant_words(cat, &kept, &kept.stood[0], phase)
+        let place = &cat.places[place];
+        plant_words(cat, place, &[], &s, phase, Some(&place.name))
     }
 
     #[test]
@@ -431,7 +556,7 @@ mod tests {
         let kind = cat.animals.iter().position(|a| a.name == "roe deer").unwrap();
         let place = cat.places.iter().position(|p| p.name == "Örnsköldsvik").unwrap();
         let b = super::super::wilds::Beast { kind, form: cat.animals[kind].form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: true, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
-        let seen = |b: super::super::wilds::Beast, lean: Option<bool>, year_round: bool, now: super::super::roam::Now| animal_words(cat, &Seen { b, place, lean, year_round, now });
+        let seen = |b: super::super::wilds::Beast, lean: Option<bool>, year_round: bool, now: super::super::roam::Now| animal_words(cat, &cat.places[place], &Seen { b, place, lean, year_round, now }, Some("Örnsköldsvik"));
         use super::super::roam::Now;
         let buck = seen(b, Some(false), true, Now::Feeding);
         assert_eq!((buck.name.as_str(), buck.about.as_str()), ("Roe Deer", "A male, feeding\nHere the year round\nAt Örnsköldsvik"));
@@ -442,6 +567,63 @@ mod tests {
         // only in a part of the year
         assert!(seen(b, Some(true), false, Now::Feeding).about.contains("\nHere in winter, gone in summer\n"));
         assert!(seen(b, Some(false), false, Now::Feeding).about.contains("\nHere in summer, gone in winter\n"));
+        // on a land whose places have no names (a game's), no place is said
+        let unnamed = animal_words(cat, &cat.places[place], &Seen { b, place, lean: Some(false), year_round: true, now: Now::Feeding }, None);
+        assert_eq!(unnamed.about, "A male, feeding\nHere the year round");
+    }
+
+    /// The showcase's standard map's ground, laid as the showcase lays it (`showcase::lay_ground`):
+    /// made the first time a test asks (some three seconds).
+    fn laid() -> &'static Ground {
+        static MADE: std::sync::OnceLock<Ground> = std::sync::OnceLock::new();
+        MADE.get_or_init(|| {
+            let look = crate::look::Look::standard();
+            let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+            let fair = super::super::fair::plan(&m, &look.palette);
+            let r = super::super::replay(&m, &fair);
+            let mut g = crate::world::build_ground(&r);
+            super::super::lay_ground(&fair, &mut g, &r);
+            g
+        })
+    }
+
+    /// A real place's flowers named where a click falls in their drifts: at Coalbrookdale in the
+    /// middle of May, of the spots of its land, those in a drift of one of its flowers out then,
+    /// as many as its drifts cover there, each said with its weeks, its ground and its place; and
+    /// none at Örnsköldsvik in the middle of January.
+    #[test]
+    fn a_click_on_a_flower_s_drift_names_it() {
+        use crate::living::middle_of;
+        let (g, cat) = (laid(), Catalogue::standard());
+        let spots = |name: &str| -> Vec<Vec2> {
+            let k = g.conditions.places.iter().position(|p| p.name == name).unwrap();
+            (0..g.w * g.h)
+                .filter(|&c| g.conditions.place_at((c % g.w) as f32 + 0.5, (c / g.w) as f32 + 0.5) == Some(k))
+                .flat_map(|c| (0..16).map(move |t| Vec2::new((c % g.w) as f32 + (t % 4) as f32 / 4.0 + 0.125, (c / g.w) as f32 + (t / 4) as f32 / 4.0 + 0.125)))
+                .collect()
+        };
+        let may = middle_of(4);
+        let coal = spots("Coalbrookdale");
+        let beds: Vec<(Vec2, Bed)> = coal.iter().filter_map(|&p| bed_at(g, cat, p.x, p.y, may).map(|b| (p, b))).collect();
+        let place = &g.conditions.places[beds.first().expect("some of Coalbrookdale's flowers are named in May").1.place as usize];
+        let its: Vec<&str> = cat.flowers_of(place).iter().map(|(f, _)| f.name.as_str()).collect();
+        // (a flower's drifts cover at the most FLOWER_DRIFTS of the ground it carpets)
+        let share = beds.len() as f32 / coal.len() as f32;
+        assert!(share > 0.01 && share <= its.len() as f32 * FLOWER_DRIFTS, "{share} of Coalbrookdale's land named");
+        for &(p, b) in &beds {
+            let f = &cat.flowers[b.flower as usize];
+            assert!(its.contains(&f.name.as_str()), "{} is not one of Coalbrookdale's flowers", f.name);
+            let words = flower_words(cat, place, b, may, Some(&place.name));
+            assert_eq!(words.name, title(&f.name));
+            assert!(words.about.starts_with("In flower") && words.about.ends_with("\nAt Coalbrookdale"), "{} at {p}: {}", f.name, words.about);
+        }
+        let names: std::collections::BTreeSet<&str> = beds.iter().map(|(_, b)| cat.flowers[b.flower as usize].name.as_str()).collect();
+        // (and where, for a picture: the spots named, by the middle of the most named about them)
+        let thick = |p: Vec2| beds.iter().filter(|(q, _)| q.distance(p) < 0.2).count();
+        let most = beds.iter().map(|(p, _)| *p).max_by_key(|&p| thick(p)).unwrap();
+        eprintln!("Coalbrookdale's flowers named in May: {names:?}, on {share:.3} of its land, the most of them about {most}");
+        let orn = spots("Örnsköldsvik");
+        assert!(orn.iter().all(|p| bed_at(g, cat, p.x, p.y, middle_of(0)).is_none()), "a flower is named at Örnsköldsvik in January");
     }
 
     /// A tree, a herb in front of it to one side and a herb behind it, seen from the side and
@@ -457,7 +639,7 @@ mod tests {
             let d = (at - eye).normalize();
             // (the ground, level at nought)
             let ground = if d.y < 0.0 { -eye.y / d.y } else { f32::INFINITY };
-            stands.under(eye, d, ground, px).map(|(_, i)| i)
+            stands.under(eye, d, ground, px).map(|(_, i, _)| i)
         };
         let side = Vec3::new(-3.0, 0.05, 0.0);
         // the tree's crown
@@ -471,6 +653,9 @@ mod tests {
         assert_eq!(from(above, Vec3::new(0.2, 0.0, 0.0)), Some(2));
         let off = 0.004 + 3.0 * px * 3.0;
         assert_eq!(from(above, Vec3::new(0.2, 0.0, off)), Some(2));
+        // (passed by and not through, so that a flower on the ground there comes first)
+        let through = |eye: Vec3, at: Vec3| stands.under(eye, (at - eye).normalize(), f32::INFINITY, px).map(|(_, _, t)| t);
+        assert_eq!((through(above, Vec3::new(0.2, 0.0, 0.0)), through(above, Vec3::new(0.2, 0.0, off))), (Some(true), Some(false)));
         // and twenty pixels off it: none, the ground is clicked
         let off = 0.004 + 20.0 * px * 3.0;
         assert_eq!(from(above, Vec3::new(0.2, 0.0, off)), None);

@@ -125,6 +125,14 @@ impl Field {
         let (k, toned) = self.cells.get(z as usize * self.w + x as usize).copied().flatten()?;
         Some((&self.places[k], toned))
     }
+
+    /// The place at a spot of the map (in cells), by its place in `places`.
+    pub fn place_at(&self, x: f32, z: f32) -> Option<usize> {
+        if x < 0.0 || z < 0.0 || x >= self.w as f32 || z >= self.h as f32 {
+            return None;
+        }
+        self.cells.get(z as usize * self.w + x as usize).copied().flatten().map(|(k, _)| k)
+    }
 }
 
 /// A place's layers, as every cell of its conditions has them (but the first number, how far the

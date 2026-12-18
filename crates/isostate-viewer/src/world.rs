@@ -67,6 +67,14 @@ pub fn vnoise(x: f32, y: f32, s: i32) -> f32 {
     (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2.0 - 1.0
 }
 
+/// What a value noise (`vnoise`, from -1 to 1) is over on `area` of the ground, from none of it
+/// to all, as the ground's shader has it (terrain.wesl `over_on`, held to it by shader_twin.rs):
+/// where the noise is over this, it covers that share.
+pub fn over_on(area: f32) -> f32 {
+    let a = area.clamp(0.0, 1.0);
+    1.0 - 1.35 * a.sqrt() + 0.13 * a - 0.45 * a * a
+}
+
 /// The warp that turns square cells into organic shapes: the class at a spot is
 /// decided by the cell its parcel's point falls in after this warp.
 pub fn warp_raw(fx: f32, fy: f32) -> (f32, f32) {

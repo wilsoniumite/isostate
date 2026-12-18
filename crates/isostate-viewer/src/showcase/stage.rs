@@ -846,7 +846,7 @@ fn season(show: Res<Showcase>, look: Res<TheLook>, mut sm: ResMut<crate::SeasonM
 }
 
 /// What the card says when nothing is clicked.
-const HINT: &str = "Click a thing at the fair, or a plant or an animal of the real places, to see what it is. L shows and hides the labels.";
+const HINT: &str = "Click a thing at the fair, or a plant, a flower or an animal of the real places, to see what it is. L shows and hides the labels.";
 
 /// A click at the fair says what was clicked (and puts the game's own note away); elsewhere the
 /// game's note says what it would.
