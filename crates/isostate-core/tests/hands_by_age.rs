@@ -3,7 +3,7 @@
 //! warm-up, by the same rule in 1750 as in 2050, and the first count of both
 //! starts is an old country's, the stationary people at a bare living.
 //!
-//! The runs are played on island 7 under the game's rules with six families.
+//! The runs are played on island 7 under the game's rules.
 //! They lean on no island's history beyond its first year.
 #![allow(non_snake_case)]
 
@@ -12,7 +12,6 @@ use isostate_core::*;
 fn params(start: &str, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, start).unwrap();
     P

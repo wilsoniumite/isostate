@@ -29,12 +29,11 @@ fn idea(C: &Content, name: &str) -> usize {
     C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name}"))
 }
 
-/// January 1750 under the game's rules (island 3, six families), the
+/// January 1750 under the game's rules (island 3), the
 /// switch as given, and the first active town.
 fn at_start(rungs: bool) -> (Sim, usize) {
     let mut P = test_params();
     P.seed = 3;
-    P.n_families = 6;
     P.end_year = Some(1760);
     P.machines.rungs = rungs;
     let s = sim::start(&P, test_content());

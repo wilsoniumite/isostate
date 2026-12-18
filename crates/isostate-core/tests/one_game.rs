@@ -31,7 +31,7 @@ fn firms_and_carters_buy_the_machines_the_workshops_make() {
 #[test]
 fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
     use isostate_core::{edits::{self, Edit}, sim, tasks::HAUL};
-    let mut island = Game::begin(Rules::Game, 7, 6, 123, 1900, false, Switches::default())?.sim;
+    let mut island = Game::begin(Rules::Game, 7, 123, 1900, false, Switches::default())?.sim;
     let town = (0..island.st.T_max).max_by(|&a, &b| island.st.pop[a].total_cmp(&island.st.pop[b])).unwrap();
     for tech in ["hoist", "motor_vehicle", "make_mat_natural_rubber", "make_machine_hoist", "make_machine_lorry"] {
         edits::carry_out(&mut island, &Edit::Discover { tech: tech.into(), town })?;
@@ -72,7 +72,7 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
 #[test]
 fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> Result<(), String> {
     for landfall in [false, true] {
-        let mut game = Game::begin(Rules::Game, 7, 6, 123, 1900, landfall, Switches::default())?;
+        let mut game = Game::begin(Rules::Game, 7, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
         assert_eq!((c.G, c.M), (244, 238));
@@ -116,7 +116,7 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
         // Even a very rich landlord cannot eat or brew an unlimited
-        // quantity. The family's purchases pass through this budget too.
+        // quantity.
         let grain = c.gi("grain");
         let beer = c.gi("beer");
         let table = c.service_name.iter().position(|n| n == "table").unwrap();
@@ -147,8 +147,6 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
             }
             let n = st.f_alive.len();
             assert!(n > st.F_count);
-            assert_eq!(st.f_owner.len(), n);
-            assert_eq!(st.f_paid.len(), n);
             assert_eq!(st.works_lease.len(), n);
             assert_eq!(st.bm.f_month.len(), n);
             assert_eq!(st.bm.f_held.len(), n);
@@ -176,13 +174,13 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
             let bought = |g: usize| {
                 let at = (t * n_goods + g) * fields.len();
                 let paid = |name| rec.goods[at + fields.iter().position(|&s| s == name).unwrap()] as f64;
-                paid("landlords") + paid("families")
+                paid("landlords")
             };
             let used = bought(grain) + bought(beer);
             assert!(bought(beer) <= beer_limit * people * 1.000001 + 1e-6);
             assert!(used <= grain_limit * people * 1.000001 + 1e-6, "town {t}: {used} grain and beer for {people} person months");
         }
-        for (i, paid) in [year.spend_households, year.spend_landlords + year.spend_families].into_iter().enumerate() {
+        for (i, paid) in [year.spend_households, year.spend_landlords].into_iter().enumerate() {
             let needs = rec.needs.chunks_exact(2).map(|row| row[i] as f64).sum::<f64>();
             assert!((needs - paid).abs() <= 1e-5 * paid.abs() + 1e-3, "column {i} needs {needs}, paid {paid}");
         }

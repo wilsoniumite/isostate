@@ -145,6 +145,8 @@ Counting moves the islands 11, 7 and 2 per cent further than a change that means
 
 Slowest year: **7.02 s before (1960), 2.89 and 2.91 s after** (2000 and 1937), under the aim of 3 s by a hair. The whole 251 years: 734 s of processor time before, 344 after. People and works are the last year of each span; the people differ because the two are different histories, not because counting moved them (see the test).
 
+Measured again on 19 December 2026, when the great families left the core (no game the viewer begins had any, and a game without them is the same game to the bit): the same colony, landfall, 1750 to 2000, by `report --seeds 7 --start landfall --end-year 2000`. Slowest year **3.64 s of processor (1963)**, 1.56 s a year in 1900-1924, 3.21 in 1950-1974, 350 s for the 251 years; 2.30 million people and 42,044 works (shops counted one by one) in 2000. It is another history from the table's, after who earns and the day's other pieces, and it was timed once on a machine shared with other builds, not a quiet one.
+
 What the time still goes on: before, the slowest year cost about 205 microseconds of processor for each works open; after, about 270 for each record. Part of a year does not scale with the works at all (the households, the land, the year's end), and is now a larger share of it. Counting by town and step alone would leave about a third as many records again; it was not done, for the reasons above.
 
 **The report**, `report --seeds 1-3 --start both --end-year 1900`, its 1900 row (people, real wage, output a head, towns, works, slowest year of processor time). "Works" counts shops after.

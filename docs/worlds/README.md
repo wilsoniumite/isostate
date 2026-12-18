@@ -24,7 +24,7 @@ A folder `data/worlds/NAME/` with a `params.toml` laid over the game's rules
 (`--params`), and the files that names. Run from the repository's root:
 
 ```bash
-isostate-core sweep --seeds gate --rules game --families 6 --end-year 2050 \
+isostate-core sweep --seeds gate --rules game --end-year 2050 \
     --params data/worlds/still/params.toml --out runs/worlds/still --compare runs/game
 ```
 

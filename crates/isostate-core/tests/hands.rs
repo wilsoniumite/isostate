@@ -7,10 +7,9 @@
 use isostate_core::*;
 
 /// The game's rules on island 3, to the end of `end_year`.
-fn params(n_families: usize, end_year: i64) -> Params {
+fn params(end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = 3;
-    P.n_families = n_families;
     P.end_year = Some(end_year);
     P
 }
@@ -36,7 +35,7 @@ fn largest_town(st: &State) -> usize {
 fn a_town_short_of_hands_shares_out_the_hands_it_has() {
     // the largest town loses four fifths of its people overnight: the hands its
     // employers carry from last month are far more than it has, at any wage
-    let mut on = started(&params(0, 1750));
+    let mut on = started(&params(1750));
     let t = largest_town(&on.st);
     on.st.pop[t] *= 0.2;
     let prev_w = on.st.wage[t];
@@ -59,7 +58,7 @@ fn a_town_short_of_hands_shares_out_the_hands_it_has() {
 fn a_town_with_no_hands_left_hires_nobody() {
     // the carters take every hand the largest town has: let them have all of
     // them (`max_share` 1) and give the town a carting bill nobody could meet
-    let mut on = started(&params(0, 1750));
+    let mut on = started(&params(1750));
     let t = largest_town(&on.st);
     on.params.carting.max_share = 1.0;
     on.st.cart_bill[t] = 1e12;
@@ -86,7 +85,7 @@ fn a_town_with_no_hands_left_hires_nobody() {
 
 #[test]
 fn rationed_runs_conserve_money_and_are_deterministic() {
-    let P = params(6, 1755);
+    let P = params(1755);
     let run = || sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let (a, b) = (run(), run());
     let st = &a.state;

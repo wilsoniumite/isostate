@@ -1,5 +1,4 @@
-//! The sandbox (`docs/designs/sandbox.md` at v0.6.0): a game nobody plays a
-//! family in, changed by hand.
+//! The sandbox (`docs/designs/sandbox.md` at v0.6.0): a game changed by hand.
 //!
 //! The tray of tools that hung under the clock is gone (docs/designs/screens.md,
 //! section 1): each edit stands on the page of the thing it changes
@@ -1215,7 +1214,7 @@ mod tests {
     fn sums(capital_cost: f64, expected_return: f64) -> isostate_core::SiteSums {
         isostate_core::SiteSums {
             town: 0, K: 1.0, gate_price: 0.0, inputs: Vec::new(), input_cost: 0.0, heat: 0.0, heat_price: 0.0, heat_cost: 0.0, labor: 0.0, wage: 0.0, labor_cost: 0.0,
-            margin: 0.0, rent_bid: 0.0, capital_cost, expected_return, bonus: 0.0, agglo: 0.0, output: 0.0, town_demand: 0.0, town_output: 0.0, market_share: 0.0, price_ratio: 0.0,
+            margin: 0.0, rent_bid: 0.0, capital_cost, expected_return, agglo: 0.0, output: 0.0, town_demand: 0.0, town_output: 0.0, market_share: 0.0, price_ratio: 0.0,
         }
     }
 

@@ -18,7 +18,6 @@ fn params(care_on: bool) -> Params {
     let mut P = test_params();
     isostate_core::params::test_land_on(&mut P);
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(TO);
     P.accounts.enabled = true;
     P.care = CareParams { enabled: care_on, ..CareParams::game() };

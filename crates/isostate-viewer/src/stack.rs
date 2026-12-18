@@ -132,7 +132,7 @@ const MARKET: Stack = Stack::PLAIN
     .with(Row::Labels, M::PRICE);
 
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 21] = [
+pub static READY: [Ready; 20] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
@@ -158,8 +158,6 @@ pub static READY: [Ready; 21] = [
     Ready { word: "routes", name: "A good's routes", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Flows, M::ROUTES).with(Row::Towns, M::PEOPLE), range: Some(Range::Year) },
     // who moved from town to town, and who came by sea, with the towns by their people
     Ready { word: "migration", name: "Migration", stack: Stack::PLAIN.on(Base::Faded).with(Row::Flows, M::MIGRATION).with(Row::Towns, M::PEOPLE), range: None },
-    // the land of the great families, ruled round
-    Ready { word: "owners", name: "Great families' land", stack: Stack::PLAIN.on(Base::Faded).with(Row::Borders, M::OWNERS), range: None },
 ];
 
 /// The ready stack a word names.

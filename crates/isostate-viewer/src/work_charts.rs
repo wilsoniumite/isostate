@@ -31,9 +31,9 @@ use crate::ui::{text, CHEAPER, DEARER, GOOD, INK, MUTED};
 /// and land together: hauling, tending, clerking and judging (`tasks::CLASSES`
 /// in order). Presence has none: no machine may take it.
 pub const MACHINE_ROWS: [&str; 4] = ["viewer_machine_haul", "viewer_machine_tend", "viewer_machine_clerk", "viewer_machine_judge"];
-/// The viewer's rows of each holder's part of the works' book: the families,
-/// the landlords and the households (`OwnersYear::book` in order).
-pub const OWNED_ROWS: [&str; 3] = ["viewer_owned_families", "viewer_owned_landlords", "viewer_owned_households"];
+/// The viewer's rows of each holder's part of the works' book: the landlords
+/// and the households (`OwnersYear::book` in order).
+pub const OWNED_ROWS: [&str; 2] = ["viewer_owned_landlords", "viewer_owned_households"];
 
 /// The core's series of the chained wage (engel.rs).
 const CHAINED: &str = "real_wage_chained";
@@ -199,7 +199,7 @@ impl Plan {
 
 /// The colours of a chart's lines, in order: the chart's ink, then the warm,
 /// the cool and the green of the interface. Never the accent, which is the
-/// hand's ink in a sandbox and a family's colour in the family game.
+/// hand's ink.
 fn colours() -> [[u8; 3]; 4] {
     let u8s = |c: Color| {
         let a = c.to_srgba().to_u8_array();
@@ -277,7 +277,7 @@ pub fn charts(r: &Replay, k: usize) -> Vec<Plan> {
     out.push(Plan {
         title: "Who owns the works, by their worth",
         tag: "works held",
-        lines: OWNED_ROWS.iter().zip([("the families", "families"), ("landlords", "landlords"), ("households", "households")]).enumerate().map(|(i, (name, (words, short)))| line(words, short, c[i], y(name))).collect(),
+        lines: OWNED_ROWS.iter().zip([("landlords", "landlords"), ("households", "households")]).enumerate().map(|(i, (name, (words, short)))| line(words, short, c[i], y(name))).collect(),
         unit: Unit::Share,
         from_zero: true,
         notes: Vec::new(),
@@ -583,9 +583,9 @@ mod tests {
         // the land's hauling: 6 of work, 3 by machine, in one sector
         t.land_work = vec![[6.0, 0.0, 0.0, 0.0, 0.0]];
         t.land_held = vec![[3.0, 0.0, 0.0, 0.0, 0.0]];
-        let o = OwnersYear { book: [2.0, 1.0, 1.0], ..Default::default() };
+        let o = OwnersYear { book: [3.0, 1.0], ..Default::default() };
         take(&mut r, 1, Some(&t), Some(&o));
-        assert_eq!(r.series_names.len(), 1 + 4 + 3);
+        assert_eq!(r.series_names.len(), 1 + 4 + 2);
         assert_eq!(r.series.len(), r.series_names.len() * r.series_len);
         // the core's row is untouched, and is still first
         assert_eq!(r.series_names[0], "pop");
@@ -595,15 +595,15 @@ mod tests {
         assert!(haul[12..24].iter().all(|&v| v == ((1.0 + 3.0) / (10.0 + 6.0)) as f32));
         assert_eq!(replay::annual(&r, "viewer_machine_tend", 1), Some(0.0));
         assert_eq!(replay::annual(&r, "viewer_machine_clerk", 1), None, "a class with no work has no figure");
-        assert_eq!(replay::annual(&r, "viewer_owned_families", 1), Some(0.5));
+        assert_eq!(replay::annual(&r, "viewer_owned_landlords", 1), Some(0.75));
         // a second year adds no row, and writes its own months only
         take(&mut r, 2, Some(&t), None);
-        assert_eq!(r.series_names.len(), 8);
+        assert_eq!(r.series_names.len(), 7);
         assert_eq!(replay::annual(&r, "viewer_machine_haul", 2), Some(0.25));
-        assert_eq!(replay::annual(&r, "viewer_owned_families", 2), None);
+        assert_eq!(replay::annual(&r, "viewer_owned_landlords", 2), None);
         // a year past the run's end is left alone
         take(&mut r, 3, Some(&t), Some(&o));
-        assert_eq!(r.series.len(), 8 * 36);
+        assert_eq!(r.series.len(), 7 * 36);
     }
 
     /// Two hundred and one years, 1750 to 1950, of every series the charts read,
@@ -624,7 +624,6 @@ mod tests {
             "viewer_machine_tend",
             "viewer_machine_clerk",
             "viewer_machine_judge",
-            "viewer_owned_families",
             "viewer_owned_landlords",
             "viewer_owned_households",
         ];
@@ -632,8 +631,8 @@ mod tests {
             "real_wage_chained" => 2.0 + y as f32 * 0.04,
             "viewer_machine_haul" => if y >= 153 { 0.25 } else { 0.0 },
             "viewer_machine_tend" | "viewer_machine_clerk" | "viewer_machine_judge" => 0.0,
-            "viewer_owned_families" => 0.5,
-            "viewer_owned_landlords" | "viewer_owned_households" => 0.25,
+            "viewer_owned_landlords" => 0.75,
+            "viewer_owned_households" => 0.25,
             _ => 0.75,
         })
     }
@@ -645,7 +644,7 @@ mod tests {
         let years: Vec<&str> = lines.iter().map(|l| &l[6..10]).collect();
         assert_eq!(years, ["1750", "1800", "1850", "1900", "1950", "1910"]);
         // the wage over its own 1750: (2 + 200 * 0.04) / 2 = 5 in 1950
-        assert!(lines[4].starts_with("work: 1950 | wage 5.0000 | wages: of income 0.7500, less wear 0.7500, of spending 0.7500 | by machine: hauling 0.2500, tending 0.0000, clerking 0.0000, judging 0.0000 | to owners: works 0.7500, land 0.7500, merchants 0.7500 | works held: families 0.5000, landlords 0.2500, households 0.2500 | a wage buys: made 0.7500, the land's 0.7500, both 0.7500"), "{}", lines[4]);
+        assert!(lines[4].starts_with("work: 1950 | wage 5.0000 | wages: of income 0.7500, less wear 0.7500, of spending 0.7500 | by machine: hauling 0.2500, tending 0.0000, clerking 0.0000, judging 0.0000 | to owners: works 0.7500, land 0.7500, merchants 0.7500 | works held: landlords 0.7500, households 0.2500 | a wage buys: made 0.7500, the land's 0.7500, both 0.7500"), "{}", lines[4]);
         assert!(lines[3].contains("by machine: hauling 0.0000,"), "{}", lines[3]);
         // and the figures are the very vectors the charts draw
         let plans = charts(&r, 160);

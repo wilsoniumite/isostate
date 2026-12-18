@@ -5,7 +5,7 @@
 //! a save made before that day, played again with such orders refused and
 //! counted; a save no longer plays its orders again.)
 //!
-//! Played on island 7 under the game's rules with six families, a year. The
+//! Played on island 7 under the game's rules, a year. The
 //! test leans on no island's history.
 #![allow(non_snake_case)]
 
@@ -15,7 +15,7 @@ use serde_json::json;
 
 #[test]
 fn an_order_setting_a_deleted_setting_is_refused_and_changes_nothing() {
-    let mut a = Game::small(7, 6, 0);
+    let mut a = Game::small(7, 0);
     a.year().unwrap();
     // the settings that went: the share of the people in work, the transition's
     // switch, who works' switch, year and seam, the switch of the people played

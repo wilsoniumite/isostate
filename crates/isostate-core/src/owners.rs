@@ -1,7 +1,7 @@
 //! Who is paid for what they put up into a works
 //! (`docs/rules/owners.md`).
 //!
-//! A works no family owns is paid for out of its town's pool, which is the
+//! A works is paid for out of its town's pool, which is the
 //! owners' money, what the landlords offer (`firms::draw_pool_parts`): the
 //! hands live on their wages and put nothing in, since 18 December 2026
 //! (docs/rules/wants.md, "The groups"). Each such works keeps its shares,
@@ -11,10 +11,10 @@
 //! again when saving comes with the rate (docs/designs/incomes.md, piece 4).
 //!
 //! - **Paying in.** Where money is drawn for a works (a new works in
-//!   `firms::entry`; `firms::back_firm` when no family owns it; a sister works,
+//!   `firms::entry`; a standing works in `firms::back_firm`; a sister works,
 //!   paid for partly from its parent's cash and partly from the pool, in
 //!   `firms::spawn_sister` and `works::extend_sister`), the shares move. With
-//!   `B` the works' book before the money comes in (`families::works_value`
+//!   `B` the works' book before the money comes in (`works_value`
 //!   plus its cash above nothing) and `x_h` what holder `h` paid,
 //!   `share_h = (share_h * B + x_h) / (B + sum x)`. A new works' shares are
 //!   what each paid over the whole; a sister's part paid from its parent's
@@ -27,17 +27,12 @@
 //!   the warm-up, and any that came by a path that pays through no pool)
 //!   takes its town's pool ratio, all the landlords', the first time they
 //!   are read.
-//! - **Families.** A family's works pay the family, and their shares are not
-//!   read. A works a family winds down to the town's savers
-//!   (`families::wind_down`) is then held as households and landlords paid
-//!   for it.
 //!
 //! A railway's subscription earns no share.
 
 use serde::Serialize;
 
 use crate::content::Content;
-use crate::families;
 use crate::params::Params;
 use crate::state::State;
 
@@ -52,11 +47,11 @@ pub const HOLDERS: [&str; 4] = ["households", "landlords", "savers", "public"];
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct OwnersYear {
     pub year: i64,
-    /// The book of every works standing at the year's end
-    /// (`families::works_value`), held by families, landlords and households.
-    pub book: [f64; 3],
-    /// The year's dividends of all works, paid to families, landlords and households.
-    pub div: [f64; 3],
+    /// The book of every works standing at the year's end (`works_value`),
+    /// held by landlords and households.
+    pub book: [f64; 2],
+    /// The year's dividends of all works, paid to landlords and households.
+    pub div: [f64; 2],
     /// What the landlords received in the year: rents and dividends.
     pub lords_income: f64,
 }
@@ -66,15 +61,15 @@ pub struct OwnersYear {
 pub struct OwnersState {
     /// Each works' shares, by its place in the works' table: households,
     /// landlords, the savers' fund, the public. All nothing until first read
-    /// or paid into; a family's works are never read.
+    /// or paid into.
     pub stake: Vec<[f64; 4]>,
     /// Every year's holdings and dividends.
     pub years: Vec<OwnersYear>,
     /// The largest gap from one of any works' shares, over the run.
     pub worst: f64,
-    /// The year so far: dividends to families, landlords and households, and
-    /// the landlords' whole income.
-    acc: [f64; 4],
+    /// The year so far: dividends to landlords and households, and the
+    /// landlords' whole income.
+    acc: [f64; 3],
 }
 
 /// A town's pool ratio: who offers to new works. The owners alone
@@ -115,9 +110,22 @@ pub fn peek(st: &State, P: &Params, f: usize) -> [f64; 4] {
     }
 }
 
+/// Capital-goods cost of one unit of capacity of method m in town i, at
+/// today's prices (`firms::site_prices`).
+pub fn unit_capital_cost(st: &State, C: &Content, m: usize, i: usize) -> f64 {
+    let p = crate::firms::site_prices(st);
+    C.sum_goods(|g| C.m_cap[(m, g)] * p[(i, g)])
+}
+
+/// A works at depreciated capital cost: its capacity, built and on order, at
+/// today's capital-goods prices. This is also its book value.
+pub fn works_value(st: &State, C: &Content, f: usize) -> f64 {
+    (st.f_K[f] + st.f_order_K[f]) * unit_capital_cost(st, C, st.method(f), st.f_town[f])
+}
+
 /// A works' book: its capacity, built and on order, at today's prices, and its cash above nothing.
 pub fn book(st: &State, C: &Content, f: usize) -> f64 {
-    families::works_value(st, C, f) + st.f_cash[f].max(0.0)
+    works_value(st, C, f) + st.f_cash[f].max(0.0)
 }
 
 /// Holder by holder, `x` is paid into works `f`, before the money reaches its
@@ -132,7 +140,7 @@ pub fn paid_in(st: &mut State, C: &Content, P: &Params, f: usize, x: [f64; 4]) {
     *slot(st, f) = std::array::from_fn(|h| (s[h] * b + x[h]) / (b + paid));
 }
 
-/// A works founded, or bought from a family, with `x` paid by each holder:
+/// A works founded with `x` paid by each holder:
 /// its shares are what each paid over the whole. Left unset if nobody paid.
 pub fn founded(st: &mut State, f: usize, x: [f64; 4]) {
     let paid: f64 = x.iter().sum();
@@ -162,20 +170,15 @@ pub fn pay_out(st: &mut State, P: &Params, f: usize, amount: f64) {
     pay_by(st, st.f_town[f], &s, amount);
 }
 
-/// The month's dividends (`econ::step_month`), after the families have taken
-/// theirs out of `div` (which then holds nothing for their works): for each
-/// works no family holds, the landlords' part is taken out of `div`, so that
-/// what is left is the households', and is given back town by town, to be
-/// paid to the landlords with the month's rents (`credit`). `all` is what the
-/// works paid before the families took theirs.
-pub fn dividends(st: &mut State, P: &Params, fi: &[usize], div: &mut [f64], all: f64) -> Vec<f64> {
+/// The month's dividends (`econ::step_month`): for each works, the
+/// landlords' part is taken out of `div`, so that what is left is the
+/// households', and is given back town by town, to be paid to the landlords
+/// with the month's rents (`credit`).
+pub fn dividends(st: &mut State, P: &Params, fi: &[usize], div: &mut [f64]) -> Vec<f64> {
     let mut lords = vec![0.0; st.T_max];
     let (mut to_lords, mut to_hh) = (0.0, 0.0);
     for (k, &f) in fi.iter().enumerate() {
-        if families::owner_of_firm(st, f).is_some() {
-            continue;
-        }
-        // every works no family holds has its shares set by now
+        // every works has its shares set by now
         let s = shares(st, P, f);
         let l = lords_part(&s, div[k]);
         div[k] -= l;
@@ -184,16 +187,15 @@ pub fn dividends(st: &mut State, P: &Params, fi: &[usize], div: &mut [f64], all:
         to_hh += div[k];
     }
     let a = &mut st.owners.acc;
-    a[0] += all - to_lords - to_hh;
-    a[1] += to_lords;
-    a[2] += to_hh;
+    a[0] += to_lords;
+    a[1] += to_hh;
     lords
 }
 
 /// The start of the played years (`sim::start_from`, after the warm-up): what
 /// the warm-up paid is not counted in 1750's sums. The shares it set stand.
 pub fn start(st: &mut State) {
-    st.owners.acc = [0.0; 4];
+    st.owners.acc = [0.0; 3];
 }
 
 /// The landlords' dividends of the month into their income, beside the month's
@@ -205,35 +207,31 @@ pub fn credit(st: &mut State, lords: &[f64]) {
     for (t, &l) in lords.iter().enumerate() {
         st.lord_income[t] += l;
     }
-    st.owners.acc[3] += st.lord_income.iter().sum::<f64>();
+    st.owners.acc[2] += st.lord_income.iter().sum::<f64>();
 }
 
 /// The year's end (`sim::end_year`): who holds the works' book, what they were
 /// paid, and how far any works' shares stand from one.
 pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
-    let mut book_by = [0.0; 3];
+    let mut book_by = [0.0; 2];
     let mut worst = st.owners.worst;
     for f in 0..st.F_count {
         if !st.f_alive[f] {
             continue;
         }
-        let v = families::works_value(st, C, f);
-        if families::owner_of_firm(st, f).is_some() {
-            book_by[0] += v;
-            continue;
-        }
+        let v = works_value(st, C, f);
         let s = peek(st, P, f);
         let all: f64 = s.iter().sum();
         if st.owners.stake.get(f).is_some_and(|s| !unset(s)) {
             worst = worst.max((all - 1.0).abs());
         }
         let l = lords_part(&s, v);
-        book_by[1] += l;
-        book_by[2] += v - l;
+        book_by[0] += l;
+        book_by[1] += v - l;
     }
     let a = std::mem::take(&mut st.owners.acc);
     st.owners.worst = worst;
-    st.owners.years.push(OwnersYear { year, book: book_by, div: [a[0], a[1], a[2]], lords_income: a[3] });
+    st.owners.years.push(OwnersYear { year, book: book_by, div: [a[0], a[1]], lords_income: a[2] });
 }
 
 // kept in a saved game (state_file.rs)

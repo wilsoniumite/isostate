@@ -1,6 +1,6 @@
 //! What the simulation knows of a thing (`inspect::tell`, docs/designs/sandbox.md at v0.6.0
-//! section 6.2): on island 7, played as the viewer plays a game (the game's rules,
-//! six families), at the turn into 1760 and five months into 1790, every town
+//! section 6.2): on island 7, played as the viewer plays a game (the game's
+//! rules), at the turn into 1760 and five months into 1790, every town
 //! that stands, forty works and two hundred squares are told without a figure
 //! that is empty, NaN or infinite; a town's people and its three purses read as
 //! the state's own figures put through the same function; and a thing that is
@@ -141,7 +141,7 @@ fn check(sim: &Sim, as_of: &str) {
 
 #[test]
 fn every_thing_is_told_and_what_is_not_there_is_refused() {
-    let mut g = Game::small(7, 6, 0);
+    let mut g = Game::small(7, 0);
     while g.sim.year < 1760 {
         g.year().unwrap();
         g.turn();
@@ -164,7 +164,7 @@ fn every_thing_is_told_and_what_is_not_there_is_refused() {
 #[test]
 fn telling_changes_nothing() {
     // two games alike; one is told of everything every year, and both stand the same after
-    let (mut a, mut b) = (Game::small(7, 6, 0), Game::small(7, 6, 0));
+    let (mut a, mut b) = (Game::small(7, 0), Game::small(7, 0));
     for _ in 0..12 {
         let st = &a.sim.st;
         for t in 0..st.town_name.len() {
@@ -225,11 +225,11 @@ fn ideas_sound(g: &Game, learnt: &Learnt) {
 
 #[test]
 fn a_towns_ideas_are_every_idea_in_one_of_three_states_and_one_found_by_hand_is_known_there() {
-    // island 7, six families, the game's rules as `Game::new` sets them (the
+    // island 7, the game's rules as `Game::new` sets them (the
     // tree's overlay and the tasks rule give the ideas); nothing here leans on
     // which ideas the island finds when: each is checked against the state's
     // own knowledge as it stands, in 1790 and in 1821
-    let mut g = Game::small(7, 6, 0);
+    let mut g = Game::small(7, 0);
     let mut learnt = Learnt::default();
     while g.sim.year < 1821 {
         g.year().unwrap();
@@ -267,11 +267,11 @@ fn a_towns_ideas_are_every_idea_in_one_of_three_states_and_one_found_by_hand_is_
 
 #[test]
 fn the_island_tells_what_the_hand_has_done() {
-    // island 7, six families, the game's rules as `Game::new` sets them; the
+    // island 7, the game's rules as `Game::new` sets them; the
     // ledger is kept under every rule, so nothing here leans on which rules are
     // on or on what becomes of the island: whatever its money and its towns,
     // the rows must read the ledger's own figures
-    let mut g = Game::small(7, 6, 0);
+    let mut g = Game::small(7, 0);
     while g.sim.year < 1760 {
         g.year().unwrap();
         g.turn();

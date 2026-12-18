@@ -1715,7 +1715,7 @@ fn crest_number_size(number: &str) -> f32 {
 pub fn island_figures(r: &Replay, k: usize) -> [String; 2] {
     let people = replay::annual(r, "pop", k).unwrap_or(0.0);
     let works = replay::annual(r, "firms", k).unwrap_or(0.0);
-    // bare numbers beside their icons, as the family's card has them
+    // bare numbers beside their icons
     [crate::fmt_pop(people), thousands(works.round())]
 }
 
@@ -1891,7 +1891,6 @@ pub fn kind_colour(kind: &str) -> Color {
         "alarm" | "famine" | "dearth" => Color::srgb(0.70, 0.25, 0.22),
         "harvest" => Color::srgb(0.62, 0.56, 0.24),
         "town" | "region" => Color::srgb(0.55, 0.40, 0.23),
-        "family" => Color::srgb(0.62, 0.30, 0.45),
         "emigration" => Color::srgb(0.30, 0.34, 0.56),
         // what the hand did in a sandbox, in its ink
         "hand" => crate::sandbox::HAND_INK,
@@ -1924,7 +1923,6 @@ pub fn kind_label(kind: &str) -> &'static str {
         "town" => "New town",
         "region" => "Town and country",
         "closure" => "Closure",
-        "family" => "Families",
         "emigration" => "Emigration",
         "state" => "The state",
         "hand" => "By hand",
@@ -2292,7 +2290,7 @@ impl MonthSpan {
 }
 
 /// A good's history, under its row: its price in ink and how much of it is
-/// made in the family's colour, each with a scale of its own.
+/// made in the accent's colour, each with a scale of its own.
 #[allow(clippy::too_many_arguments)]
 fn good_chart(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, by_month: Option<usize>, name: &str, accent: Color) {
     let span = by_month.map(|m| MonthSpan::of(r, m));

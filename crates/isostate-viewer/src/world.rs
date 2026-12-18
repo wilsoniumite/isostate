@@ -2168,7 +2168,6 @@ pub(crate) mod tests {
             series: Vec::new(),
             series_len: 0,
             filled: 1,
-            owner: Vec::new(),
             built: Vec::new(),
             res: Vec::new(),
             works: Vec::new(),

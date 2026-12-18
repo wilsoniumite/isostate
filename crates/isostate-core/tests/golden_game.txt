@@ -1,5 +1,5 @@
 # The game's golden hashes (tests/golden_game.rs): planet 7 under
-# default_params(), no great families, the settled start.
+# default_params(), the settled start.
 #
 # A checksum, nothing more: it says whether two machines play the same game.
 # 64-bit FNV-1a of a run from 1750 to the end of 1775:
@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: who earns: a hand is a man's year, men, women and children at their
-# own pay; the works' pool and the merchants' dividends the owners', the new
-# money as money is held; the work series named in workers per person
+# Taken: The great families left the core (incomes.md, piece 1): the books
+# lost their families' and managers' columns and the run file the squares'
+# owners. The economy and the news are the same to the bit.
 1750-1775 economy  0xf67fac9fbbf39a3b
-1750-1775 books    0x9e91455d0bf2c0f3
+1750-1775 books    0x9363cc8abf370b02
 1750-1775 news     0xfadf4c1e745c759f
-1750-1775 run.bin  0x47ef22f6fa62a95d
+1750-1775 run.bin  0x45903ffd0a0d1524

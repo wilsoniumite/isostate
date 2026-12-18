@@ -10,7 +10,7 @@ A sector whose card says `digs = true` works a deposit (`mines::is_extractive`).
 
 **A. The deposit is the fixed factor.** A working holds the lease of every square within `reach` of its pit head that no working had before (`Year::lease`), and nobody sinks inside another's lease. A square d away counts for `1 / (1 + haul * d)`. Each square is worked as `A * f * L^(1 - alpha)`; with hands spread so the last raises the same everywhere, this sums to one unit with `F = (sum of (f * haul)^(1/alpha))^alpha` (`mine_rich`, read by `unit_field`).
 
-**B. The royalty** is the sale less the merchant's spread, carting, machines and wages. `royalty_cells` splits it over the lease's squares by share, the last taking the remainder, and `econ::pay_cell_rents` pays it as rent: to a family owning the square, else the town's landlords or, under the commons, the fund. It can be negative. A fund in debt pays no dividend until rents clear it (`commons::fund_to_share`).
+**B. The royalty** is the sale less the merchant's spread, carting, machines and wages. `royalty_cells` splits it over the lease's squares by share, the last taking the remainder, and `econ::pay_cell_rents` pays it as rent: to the town's landlords or, under the commons, the fund. It can be negative. A fund in debt pays no dividend until rents clear it (`commons::fund_to_share`).
 
 **C. Sinking.** A newly opened working has `sink` extra hands for twelve months who raise nothing: taken from the town's supply (`take_crews`, at most a tenth of it), paid the town's wage on the working's bill (`pay_crews`), counted as its hands (`add_crews`). It raises from its first month.
 

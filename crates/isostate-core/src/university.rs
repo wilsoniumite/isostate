@@ -194,7 +194,7 @@ pub fn choose_seat(st: &mut State, year: i64) {
 
 /// The square a university of town `t` stands on: the nearest to the town's
 /// centre (within three squares each way) that is of its district, on which a
-/// works could be built (`families::buildable`) and that has no water beside it
+/// works could be built (`firms::buildable`) and that has no water beside it
 /// or through it (the sea or a lake beside it, a tideway or a lake in it), the
 /// ground that is not yet the town's first, as a college takes a field at the
 /// town's edge, and then the least built on by works; failing all, the centre.
@@ -221,7 +221,7 @@ fn site(st: &State, t: usize) -> usize {
                 continue;
             }
             let c = (y * W + x) as usize;
-            if crate::families::buildable(st, c) != Ok(t) || wet(c) {
+            if crate::firms::buildable(st, c) != Ok(t) || wet(c) {
                 continue;
             }
             // ground not yet the town's first, as a college takes a field at the town's edge

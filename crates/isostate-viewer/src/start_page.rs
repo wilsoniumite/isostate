@@ -943,7 +943,7 @@ pub struct Page {
     pub naming: Option<(usize, String)>,
     /// the arguments to start the program with, once chosen
     go: Option<Vec<String>>,
-    /// Begin was pressed with a game of the same island and families saved where the new one
+    /// Begin was pressed with a game of the same island saved where the new one
     /// would be kept: the saved one, by its place in `saves`, while the page asks (Lexi 85)
     pub confirm: Option<usize>,
     /// when the program started, for saying how long the page took
@@ -1888,7 +1888,7 @@ fn presses(mut page: ResMut<Page>, q: Query<(&Interaction, &Press), Changed<Inte
 
 /// Put in the saved game's name being typed, if any: kept by when its game began (`saves::names_in`),
 /// and the list read again. Nothing typed leaves the name as it was; its own name typed again (the
-/// family's, or the island's) lets it follow its own again.
+/// island's) lets it follow its own again.
 fn name_in(page: &mut Page) {
     let Some((i, typed)) = page.naming.take() else { return };
     let typed = typed.trim().to_string();
@@ -2964,7 +2964,7 @@ mod tests {
         // development build's names before 0.7.0
         std::fs::create_dir_all(dir.join("sandbox")).unwrap();
         std::fs::create_dir_all(dir.join("trials")).unwrap();
-        let game = isostate_core::save::Game::small(11, 0, 0);
+        let game = isostate_core::save::Game::small(11, 0);
         let text = isostate_core::save::file_of(&game, "Planet 11", false, None, 0, &Default::default()).1;
         for name in ["island-11.isosave", "sandbox/island-11.isosave", "sandbox/island-11.1.isosave", "sandbox/island-11.previous.isosave", "sandbox/island-11-families-4.isosave", "notes.isosave"] {
             std::fs::write(dir.join(name), &text).unwrap();

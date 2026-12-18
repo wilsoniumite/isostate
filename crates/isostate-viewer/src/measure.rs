@@ -40,7 +40,6 @@ impl M {
     pub const WORKS: M = M(18);
     pub const ROUTES: M = M(19);
     pub const MIGRATION: M = M(20);
-    pub const OWNERS: M = M(21);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -191,7 +190,7 @@ pub struct Measure {
 /// (the people of the town itself, the methods known), and the totals as a
 /// rate of ground or of people, which the Colour row can wash (people and
 /// output per km², output per head).
-pub static MEASURES: [Measure; 22] = [
+pub static MEASURES: [Measure; 21] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -679,35 +678,6 @@ pub static MEASURES: [Measure; 22] = [
         paint: paint_migration,
         said: said_migration,
         tick: |v| ui::thousands(v),
-        trend: None,
-    },
-    Measure {
-        word: "owners",
-        at: None,
-        rows: &[Row::Borders],
-        grid: None,
-        town: None,
-        term: "Great families' land",
-        of: Of::Square,
-        unit: "",
-        total: false,
-        takes: Takes::Nothing,
-        spec: None,
-        range: Range::Year,
-        money: false,
-        towns: false,
-        monthly: false,
-        sample: |_, _, _| None,
-        paint: |x| {
-            let title = format!("Great families' land in {}", x.year());
-            let note = if x.r.owner.is_empty() { "No great family holds land in this game.".to_string() } else { "Lines round the land each great family holds.".to_string() };
-            wash_of(land_paper(x), Vec::new(), no_scale(title, note), 0.5, false)
-        },
-        said: |r, k, c, _, _| {
-            let o = *r.owner.get(k * r.n + c)?;
-            Some(if o >= 0 { format!("Held by\tgreat family {}", o + 1) } else { "Held by\tno great family".to_string() })
-        },
-        tick: |_| String::new(),
         trend: None,
     },
 ];

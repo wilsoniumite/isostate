@@ -331,7 +331,6 @@ impl Fixture {
             c.parts.transport += a.parts.transport * m;
             c.parts.wages += a.parts.wages * m;
             c.parts.rent += a.parts.rent * m;
-            c.parts.managers += a.parts.managers * m;
             c.parts.profit += a.parts.profit * m;
             c.parts.merchants += a.parts.merchants * m;
         }
@@ -881,7 +880,7 @@ fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, gro
             (cx.book.key.groups[gr].label.clone(), tip, Some(Set::Group(gr)))
         }
         Who::Buyer(Buyer::Households) => {
-            let rows = ["Households", "Landlords", "Families"].iter().zip(c.households).map(|(&name, v)| row(name, money(v))).collect();
+            let rows = ["Households", "Landlords"].iter().zip(c.households).map(|(&name, v)| row(name, money(v))).collect();
             ("Households".into(), Some(TipBody { term: "Households".into(), value: Some(money(value)), rows, small: true, ..default() }), None)
         }
         Who::Buyer(Buyer::Land) => ("Farms and pits".into(), None, None),
@@ -976,7 +975,6 @@ fn breakdown(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card) {
         ("Transport", a.transport, [162, 119, 87]),
         ("Wages", a.wages, [92, 146, 115]),
         ("Rent", a.rent, [140, 111, 158]),
-        ("Managers", a.managers, [165, 135, 164]),
         ("Profit", a.profit, [204, 148, 66]),
         ("Merchants' cut", a.merchants, [167, 88, 65]),
         ("Timber cleared", c.cleared, [130, 102, 79]),

@@ -5,17 +5,16 @@
 //! The settled island is what every run had before: none of the three is on
 //! under the game's rules, and the word "settled" changes nothing. Landfall is
 //! the same island with one town in a corner. The runs here are played under
-//! the game's rules with `--start landfall` (six families), with each rule
+//! the game's rules with `--start landfall`, with each rule
 //! named by its switch where a case depends on it.
 #![allow(non_snake_case)]
 
 use isostate_core::*;
 
-/// The game's rules with six families on island `seed` to `end_year`, at landfall.
+/// The game's rules on island `seed` to `end_year`, at landfall.
 fn landfall_params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, "landfall").unwrap();
     P

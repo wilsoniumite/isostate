@@ -2399,7 +2399,7 @@ mod tests {
         // and then the next of 3, 11 and 2 until one has a road its carts did not wear.)
         let mut streets_seen = 0;
         for island in [7, 3, 11, 2] {
-            let mut game = isostate_core::save::Game::small(island, 0, 0);
+            let mut game = isostate_core::save::Game::small(island, 0);
             assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
             for _ in 0..151 {
                 game.year().unwrap();

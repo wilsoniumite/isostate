@@ -239,7 +239,7 @@ fn params_round_trip_and_overrides() {
     // the fields params.json leaves out while they are at their defaults come through an
     // override whether they are at their defaults or not
     let mut f = g.clone();
-    (f.n_families, f.family_bonus, f.end_year) = (6, 0.5, Some(1800));
+    (f.years_purchase, f.end_year) = (30.0, Some(1800));
     let t = f.with_toml_overrides("hurdle = 0.2\n").unwrap();
     f.hurdle = 0.2;
     assert_eq!(t, f);

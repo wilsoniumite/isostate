@@ -10,11 +10,10 @@
 use isostate_core::gauges::{self, SERIES};
 use isostate_core::*;
 
-fn params(rules: Rules, seed: u64, families: usize, end_year: i64, gauges_on: bool) -> Params {
+fn params(rules: Rules, seed: u64, end_year: i64, gauges_on: bool) -> Params {
     let mut P = rules.params();
     isostate_core::params::small(&mut P);
     P.seed = seed;
-    P.n_families = families;
     P.end_year = Some(end_year);
     P.accounts.enabled = true;
     P.gauges.enabled = gauges_on;
@@ -51,7 +50,7 @@ fn switched_off_nothing_is_kept() {
 
 #[test]
 fn without_the_books_the_gauges_do_nothing() {
-    let mut P = params(Rules::Game, 7, 0, 1752, true);
+    let mut P = params(Rules::Game, 7, 1752, true);
     P.accounts.enabled = false;
     let r = run(Rules::Game, &P);
     assert!(!r.state.gauges.on && r.state.gauges.years.is_empty());
@@ -60,7 +59,7 @@ fn without_the_books_the_gauges_do_nothing() {
 
 #[test]
 fn the_gauges_go_into_the_run_file_the_facts_and_the_live_view() {
-    let r = run(Rules::Game, &params(Rules::Game, 7, 6, 1760, true));
+    let r = run(Rules::Game, &params(Rules::Game, 7, 1760, true));
     let h = header(&record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "x", false));
     assert_eq!(h["gauges"]["years"].as_array().unwrap().len(), 11);
     // each series holds the year's figure in all twelve of its months

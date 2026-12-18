@@ -18,7 +18,7 @@ reads either, and neither draws a random number.
 3. **The cost system**, good by good, island-wide. On the land a sector's
    value is wages and carting (work), rent, the merchants' spread (`rest`) and
    its inputs, shared among the goods the land bought by what each cost. In
-   works a method's value is wages, carting in and out and managers (work),
+   works a method's value is wages and carting in and out (work),
    site rent, materials and fuel split by the books' `uses`, and profit. The
    plant worn out (capacity times `depreciation` times the method's `m_cap`
    bundle at the town's prices) is taken out of profit and counted as goods
@@ -36,8 +36,7 @@ reads either, and neither draws a random number.
    land sector makes) and all. These are `gauge_fork_*`.
 7. Hours worked in works over hours by each good's hand method (`hand_methods`:
    of the methods known in the first year, the one with the most work a
-   unit); hands in methods found within `NEW_WORK_YEARS`; services spoiled;
-   the families' shares of the works and of the land.
+   unit); hands in methods found within `NEW_WORK_YEARS`; services spoiled.
 8. The machines for tasks are plant too: `tasks::book_of` adds their book and
    their wear, and `tasks::land_return_of` splits the land's rent into the
    machines' return and the ground's part.

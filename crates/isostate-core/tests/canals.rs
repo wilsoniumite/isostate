@@ -195,15 +195,14 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
     assert!(months > 20 && lumps > 0, "{lumps} of {months} town-months saw the canals' wage bill halve or double");
 }
 
-/// The game as it is played: every mechanism on and six families.
+/// The game as it is played: every mechanism on.
 #[test]
-fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
+fn in_company_canals_are_dug_and_money_is_conserved() {
     // (planet 7's settled start, as above: how many canals are dug is one history's number.
     // Until 17 December 2026 this was the island maker's island 7 to 1800, where fifty years
     // dug 2 canals of 12 links; then island 3 of the tests' land, until the earners of
     // 18 December, after which none of the tests' islands digs one)
-    let mut P = params(true);
-    P.n_families = 6;
+    let P = params(true);
     let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);

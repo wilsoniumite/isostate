@@ -3,15 +3,14 @@
 //! (`live_year`). `record` keeps the same data for a whole
 //! run, and the encodings are the same as in `run.bin`. A viewer whose clock
 //! shows months may also ask after each month for the little that the months
-//! change (`live_month`: the series, the towns' prices and wages, the
-//! families' cash, a railway opened).
+//! change (`live_month`: the series, the towns' prices and wages, a railway
+//! opened).
 //!
 //! The intended loop, in the thread that owns the `Sim`:
 //!
 //! ```no_run
 //! use isostate_core::{default_content, default_params, live, sim};
-//! let mut P = default_params();
-//! P.n_families = 6;
+//! let P = default_params();
 //! let mut s = sim::start(&P, default_content());
 //! let stat = live::live_static(&s.st, &s.content);
 //! let mut cursor = live::LiveCursor::new(&s.content);
@@ -26,7 +25,7 @@
 use serde::Serialize;
 
 use crate::content::Content;
-use crate::families::{self, FamilyReport, Group};
+use crate::trades::Trade;
 use crate::observer::annual;
 use crate::params::Params;
 use crate::record::{self, DISP, LAYERS, ProjectSnap};
@@ -48,8 +47,8 @@ pub struct LiveMethod {
     pub out: usize,
     /// Capacity of a full-size works.
     pub K0: f64,
-    /// The industry group a family member can manage it in (None for shops and trades).
-    pub group: Option<Group>,
+    /// The trade it belongs to (None for shops and services).
+    pub group: Option<Trade>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -112,7 +111,7 @@ pub struct LiveStatic {
     pub layers: Vec<String>,
     /// The monthly series whose annual means `LiveYear::series` holds, in that order.
     pub series: Vec<LiveSeries>,
-    /// The industry groups, in `Group::index` order.
+    /// The trades, in `Trade::index` order.
     pub groups: Vec<LiveGroup>,
     /// land: the fine grid, the rivers' lines, the lakes and the water's cell
     /// fields of an island the mechanism made (None on the port's island).
@@ -151,7 +150,7 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
                 label: C.method_label[m].clone(),
                 out: C.method_out[m],
                 K0: C.m_K0[m],
-                group: Group::of_method(C, m),
+                group: Trade::of_method(C, m),
             })
             .collect(),
         techs: (0..C.NT)
@@ -169,7 +168,7 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
             .zip(&st.series.meta)
             .map(|(n, m)| LiveSeries { name: n.clone(), label: m.label.clone(), group: m.group.clone(), unit: m.unit.clone() })
             .collect(),
-        groups: Group::ALL.iter().map(|g| LiveGroup { name: g.name().to_string(), label: g.label().to_string() }).collect(),
+        groups: Trade::ALL.iter().map(|g| LiveGroup { name: g.name().to_string(), label: g.label().to_string() }).collect(),
         land: w.landform.clone(),
     }
 }
@@ -254,9 +253,7 @@ pub struct LiveFirm {
     pub born: i64,
     /// The firm it was a sister works of.
     pub parent: Option<usize>,
-    /// The owning family (None: anonymous small capital).
-    pub owner: Option<usize>,
-    /// The numbers that justified it (`Reason::kind` is "old", "new", "expansion" or "family").
+    /// The numbers that justified it (`Reason::kind` is "old", "new", "expansion" or "hand").
     pub reason: Reason,
     /// The year it closed, for one that closed before it was told of (in the
     /// year it was founded, or before the game began): it is in no year's
@@ -299,10 +296,6 @@ pub struct LiveYear {
     pub rekept: Vec<(usize, bool)>,
     /// The year's mean of every monthly series, in `LiveStatic::series` order.
     pub series: Vec<f64>,
-    /// Every family's report (empty without families).
-    pub families: Vec<FamilyReport>,
-    /// Owning family of every cell, -1 for none (empty without families).
-    pub cell_owner: Vec<i16>,
     /// harvest: each town's harvest this year against an average year, by town
     /// slot (1.0 is average; empty unless the mechanism is on), and the country's.
     pub harvest_town: Vec<f32>,
@@ -415,7 +408,7 @@ pub struct LiveTraffic {
 
 /// One finished month: what the economy changes month by month, kept small
 /// (a few hundred numbers), for a viewer whose clock shows months. The map,
-/// the works, the families' reports and most of the news are the year's
+/// the works and most of the news are the year's
 /// (`LiveYear`).
 #[derive(Clone, Debug, Serialize)]
 pub struct LiveMonth {
@@ -432,8 +425,6 @@ pub struct LiveMonth {
     pub wage: Vec<f32>,
     /// The month's prices, `[town * G + good]`.
     pub price: Vec<f32>,
-    /// Every family's cash at the month's end (empty without families).
-    pub cash: Vec<f64>,
     /// News since the previous call (`live_month` or `live_year`): what the
     /// months themselves make, which is a railway opened.
     pub events: Vec<Event>,
@@ -449,7 +440,7 @@ pub fn month_series(st: &State, t: usize) -> Vec<f64> {
 /// with `t` the month's place in the series, which is `Sim::t - 1` then; the
 /// year's last month may be left to `live_year`, which sends the news either way.
 /// December taken after its year has ended (as `save::Game::month` leaves it)
-/// carries the wages, prices and cash December ended at, which the books kept
+/// carries the wages and prices December ended at, which the books kept
 /// (`accounts::month_end`); without the books, those January opens at.
 pub fn live_month(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, events: &[Event], t: usize) -> LiveMonth {
     let (T, G) = (st.T_max, C.G);
@@ -461,18 +452,17 @@ pub fn live_month(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, 
     cursor.events = events.len();
     // accounts: a month whose year has closed (December, which a game takes once its year has
     // ended) is told as it ended, from the books, and not as the next January opens: districts
-    // that changed market at the year's end took their prices with them, towns were founded, and
-    // the families bought and built. Without the books it is the island as it stands.
-    let (wage, price, cash) = match crate::accounts::month_end(st, t).filter(|_| t / 12 < st.acct.hist.n) {
-        Some(end) => (end.wage, end.price, end.cash),
+    // that changed market at the year's end took their prices with them, and towns were founded.
+    // Without the books it is the island as it stands.
+    let (wage, price) = match crate::accounts::month_end(st, t).filter(|_| t / 12 < st.acct.hist.n) {
+        Some(end) => (end.wage, end.price),
         None => (
             (0..T).map(|i| if st.town_active[i] { st.wage[i] as f32 } else { 0.0 }).collect(),
             // prices (docs/rules/prices.md): none for a good that has none in the town
             (0..T * G).map(|k| if crate::prices::has_price(st, k / G, k % G) { st.price.data[k] as f32 } else { f32::NAN }).collect(),
-            st.families.iter().map(|f| f.cash).collect(),
         ),
     };
-    LiveMonth { year: C.start_year + (t / 12) as i64, month: t % 12, index: t, series: month_series(st, t), wage, price, cash, events: new_events }
+    LiveMonth { year: C.start_year + (t / 12) as i64, month: t % 12, index: t, series: month_series(st, t), wage, price, events: new_events }
 }
 
 /// The months the books hold (`accounts::month_ends`: the last complete year's
@@ -494,7 +484,6 @@ pub fn months_kept(st: &State, C: &Content) -> Vec<LiveMonth> {
                 series: month_series(st, t),
                 wage: end.wage,
                 price: end.price,
-                cash: end.cash,
                 events: Vec::new(),
             })
         })
@@ -607,7 +596,6 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
             town: st.f_town[f],
             born: st.f_born[f],
             parent: (st.f_parent[f] >= 0).then_some(st.f_parent[f] as usize),
-            owner: families::owner_of_firm(st, f),
             reason: st.f_reason[f].clone(),
             died: (!st.f_alive[f]).then_some(st.f_died[f]),
         })
@@ -659,8 +647,6 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         events: new_events,
         rekept,
         series: st.series.data.iter().map(|d| annual(d, C.start_year, year)).collect(),
-        families: (0..st.families.len()).map(|k| families::family_report(st, C, P, k).expect("family exists")).collect(),
-        cell_owner: st.cell_owner.iter().map(|&o| o as i16).collect(),
         harvest_town: st.harvest_town.iter().map(|&v| v as f32).collect(),
         harvest: (!st.harvest_town.is_empty()).then_some(st.harvest_year as f32),
         workings: crate::mines::workings(st),

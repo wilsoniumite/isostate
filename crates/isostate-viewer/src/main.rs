@@ -809,7 +809,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
     }
     // the island's settings are tried on the start asked for now, before an island is made for a range no game can have
     if !a.island.plain() {
-        let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed, 0);
+        let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed);
         if a.landfall {
             isostate_core::landfall::landfall(&mut p);
         }
@@ -4745,7 +4745,7 @@ mod tests {
     }
 
     fn news(year: f32, weight: f32, title: &str) -> replay::Event {
-        replay::Event { year, kind: "family".into(), weight, title: title.into(), text: String::new(), cell: None, family: None, kept: None, seq: 0 }
+        replay::Event { year, kind: "town".into(), weight, title: title.into(), text: String::new(), cell: None, kept: None, seq: 0 }
     }
 
     #[test]

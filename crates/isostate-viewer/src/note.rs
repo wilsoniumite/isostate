@@ -55,7 +55,7 @@ const PICTURE_PATIENCE: u32 = 90;
 /// played: set once, in `main`.
 #[derive(Resource, Clone, Debug, PartialEq)]
 pub struct About {
-    /// "Planet 7 with 6 families, under the game's rules, on the new land"
+    /// "Planet 7, under the game's rules, on the new land"
     pub island: String,
     /// how the island was made, in words: "from landfall, no settlers, rain=600, played to 1950"
     pub settings: String,
@@ -83,7 +83,7 @@ pub const COMMIT: &str = env!("ISOSTATE_COMMIT");
 /// and the time it was kept.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
-    /// "a sandbox", "the family game", "a recorded run"
+    /// "a sandbox", "a recorded run"
     pub game: String,
     /// the date on the clock, "March 1791", and the year the map is of
     pub date: String,
@@ -1172,10 +1172,10 @@ mod tests {
 
     fn a_note(words: &str) -> Note {
         let about = About {
-            island: "Planet 7 with 6 families, under the game's rules, on the new land".into(),
+            island: "Planet 7, under the game's rules, on the new land".into(),
             settings: "from landfall, no settlers, rain=600,lakes=0, played to 1950".into(),
-            anew: Some(("--new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950".into(), 1750)),
-            kept_in: "kept in sandbox/island-7-families-6.json".into(),
+            anew: Some(("--new --sandbox --seed 7 --landfall --settlers off --island rain=600,lakes=0 --to 1950".into(), 1750)),
+            kept_in: "kept in sandbox/island-7.json".into(),
             folder: Ok(PathBuf::from("notes")),
         };
         Note { words: words.into(), place: a_place(), about, name: "2026-11-26-03".into(), number: 3, when: "2026-11-26 05:41 UTC".into(), picture: true, asked: true }
@@ -1189,8 +1189,8 @@ mod tests {
         assert_eq!(text.lines().next(), Some(format!("words: {words}").as_str()));
         for field in [
             "kept: 2026-11-26 05:41 UTC, the third note of the day",
-            "island: Planet 7 with 6 families",
-            "game: a sandbox, kept in sandbox/island-7-families-6.json",
+            "island: Planet 7",
+            "game: a sandbox, kept in sandbox/island-7.json",
             "clock: March 1791 (the map is of 1790), running at Brisk",
             "season: 0.215, spring: the clock's date's",
             "camera: looking at 31.500, 29.250",
@@ -1208,7 +1208,7 @@ mod tests {
             "stand here again: --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
             "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,0.215,price:coal",
             "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950",
-            "the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
+            "the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
         ] {
             assert!(text.lines().any(|l| l.starts_with(field)), "no line starting {field:?} in\n{text}");
         }

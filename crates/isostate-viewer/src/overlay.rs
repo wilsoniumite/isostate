@@ -2445,17 +2445,11 @@ pub(crate) fn paint(
     // the Borders row: each square's market is its region, and the regions are ruled round; with
     // nothing under them the lines alone are drawn over the ground as it is
     let tint = if w.is_some() { 1.0 } else { 0.0 };
-    // (or each square's great family, nought where none holds it: owners.rs's land ruled round)
-    let ruled = stack.get(Row::Borders);
-    let borders = ruled == Some(M::AREAS) || ruled == Some(M::OWNERS);
+    let borders = stack.get(Row::Borders) == Some(M::AREAS);
     if borders {
         let w = w.get_or_insert_with(|| Wash { cells: vec![0u8; r.n * 4], under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.06, lines: true });
         for c in (0..r.n).filter(|&c| land(r, c)) {
-            w.cells[c * 4 + 3] = if ruled == Some(M::OWNERS) {
-                r.owner.get(k * r.n + c).map_or(0, |&o| if o >= 0 { (o as u8).saturating_add(1).min(254) } else { 0 })
-            } else {
-                market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8)
-            };
+            w.cells[c * 4 + 3] = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
         }
         w.lines = true;
     }

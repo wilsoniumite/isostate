@@ -53,7 +53,6 @@ mod eighth_sector;
 mod engel;
 mod entry_sparse;
 mod experimental;
-mod families;
 mod far_cost;
 mod fuel;
 mod gauges;

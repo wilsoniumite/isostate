@@ -29,9 +29,8 @@ fn run_to(P: &Params, year: i64) -> Sim {
 }
 
 #[test]
-fn twenty_years_with_families_conserve_money() {
-    let mut P = params(5, 1770, PriceParams::game());
-    P.n_families = 6;
+fn twenty_years_conserve_money() {
+    let P = params(5, 1770, PriceParams::game());
     run(&P);
 }
 
@@ -229,9 +228,8 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
     // (the harsh one had a floor of a tenth of capacity until the floor became a
     // constant, nothing, in stage 5 of the pass over the rules)
     let harsh = PriceParams { glut_months: 1.0, glut_stop_months: 2.5, ..PriceParams::game() };
-    for (pp, families) in [(harsh, 0), (PriceParams::game(), 0), (PriceParams::game(), 6)] {
-        let mut P = params(11, 1760, pp);
-        P.n_families = families;
+    for pp in [harsh, PriceParams::game()] {
+        let P = params(11, 1760, pp);
         let mut s = run_to(&P, 1753);
         let C = s.content.clone();
         let (mut biting, mut months) = (0, 0);
@@ -259,7 +257,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
             s.year += 1;
         }
         assert_eq!(months, 36);
-        if families == 0 && P.prices.glut_months < 2.0 {
+        if P.prices.glut_months < 2.0 {
             assert!(biting > 100, "the harsh brake bit only {biting} works-months: the check saw too little");
         }
     }

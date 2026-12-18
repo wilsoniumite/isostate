@@ -19,7 +19,6 @@ fn checked(start: &str, end_year: i64) -> entry::Counts {
     let mut P = test_params();
     landfall::set_start(&mut P, start).unwrap();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     entry::set_check(true);
     let _ = entry::take_counts();

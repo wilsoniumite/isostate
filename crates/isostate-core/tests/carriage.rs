@@ -4,7 +4,7 @@
 //! (`carriage.wage`); the railway's station charge needs no year. It is off
 //! in the game. These tests hold what it reckons, and that an island with it
 //! on runs. The runs are island 7 under the
-//! game's rules with six families, each switch set by name.
+//! game's rules, each switch set by name.
 #![allow(non_snake_case)]
 
 use isostate_core::*;
@@ -32,7 +32,6 @@ fn run_on(start: &str, wage: carriage::Wage) -> sim::RunResult {
     let mut P = test_params();
     landfall::set_start(&mut P, start).unwrap();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(1754);
     P.carriage.in_hands = true;
     P.carriage.wage = wage;

@@ -608,7 +608,7 @@ fn take_place(o: &Opening, seed: u64) -> Result<(Option<Saver>, Option<String>),
 /// it, handed to `each` after every year (the census, census.rs).
 pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), String> {
     let rules = iso::params::Rules::Game;
-    let mut game = Game::under_to(rules, seed, 0, 0, iso::save::LATEST_YEAR)?;
+    let mut game = Game::under_to(rules, seed, 0, iso::save::LATEST_YEAR)?;
     let mut board = Board::new(&game.sim);
     while !game.over() {
         game.year()?;
@@ -620,7 +620,7 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
 }
 
 /// For a test that holds one island's history: a new game of island `seed`
-/// on the tests' land and the small content (`Game::small`, six families),
+/// on the tests' land and the small content (`Game::small`),
 /// with `tree.stage` set as given, its first year and `advance` more, as
 /// `start` fills the board of a new game (as `ISOSTATE_NO_BOOKS` does, the
 /// game's own simulation is started again on the changed rules).
@@ -628,7 +628,7 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
 /// island, which went with the island maker.)
 #[cfg(test)]
 pub(crate) fn played_at_stage(seed: u64, advance: usize, stage: u32) -> Result<Replay, String> {
-    let mut game = Game::small(seed, 6, 0);
+    let mut game = Game::small(seed, 0);
     let mut params = game.sim.params.clone();
     params.tree.stage = stage;
     game.sim = iso::sim::start(&params, iso::tree::test_content());
@@ -664,7 +664,7 @@ impl Played {
     /// says 1900 for the game's rules, a game begun with nothing asked).
     pub fn to_within(seed: u64, year: i64, months: usize, last: i64) -> Played {
         let rules = iso::params::Rules::Game;
-        let mut game = Game::under_to(rules, seed, 0, 0, last).expect("a game to its last year");
+        let mut game = Game::under_to(rules, seed, 0, last).expect("a game to its last year");
         let mut board = Board::new(&game.sim);
         while game.last_year() + 1 < year {
             game.year().expect("a year");
@@ -1080,7 +1080,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
                 switches: game.begun,
                 island: game.island(),
                 anew: None,
-                same_land: iso::save::params(game.rules, head.planet, 0).land.globe.model() == head.land_model,
+                same_land: iso::save::params(game.rules, head.planet).land.globe.model() == head.land_model,
             });
             game
         }
@@ -1097,9 +1097,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
             // the land is a piece of a globe (docs/rules/land.md); landfall (docs/rules/landfall.md)
             // is one town in a corner of it; the start's two switches are as asked (`Game::begin`);
             // and the island's settings are as asked (`--island`)
-            // (with no great families: land and works belong to landlords and households)
             crate::loading::say("Beginning the game: the land and its first families", 0.08);
-            let mut game = Game::begin_with(rules, o.seed, 0, saves::now(), to, o.landfall, o.switches, &o.island)?;
+            let mut game = Game::begin_with(rules, o.seed, saves::now(), to, o.landfall, o.switches, &o.island)?;
             // For measuring what the books of account cost a game (docs/rules/accounts.md):
             // the same game without them. They only watch, so it is the same island
             // month for month, and a save of it is one the game with books goes on with.
@@ -1656,7 +1655,6 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         series: vec![f32::NAN; stat.series.len() * series_len],
         series_len,
         filled: 0,
-        owner: Vec::new(),
         // made on the first year that brings them (`apply_year`)
         built: Vec::new(),
         res: Vec::new(),
@@ -1768,7 +1766,6 @@ fn add_news(r: &mut Replay, events: &[iso::Event]) {
             title: e.title.clone(),
             text: e.text.clone(),
             cell: e.cell.map(|c| c as i64),
-            family: e.family,
             kept: e.kept,
             seq: sent + j,
         });
@@ -2002,7 +1999,6 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             // closed before it was told of (in the year it was founded, or before the game began)
             died: f.died.map_or(-1, |d| d as i32),
             reason: serde_json::to_value(&f.reason).ok(),
-            owner: f.owner,
         });
     }
     replay::add_capacities(r, k, &y.firm_K);
@@ -2065,14 +2061,6 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     // ports (the core's docs/rules/ports.md): every berth as the year ends
     if !y.ports.is_empty() {
         r.header.ports = y.ports.clone();
-    }
-    if !y.cell_owner.is_empty() {
-        if r.owner.is_empty() {
-            r.owner = vec![-1; ny * n];
-        }
-        for (c, &o) in y.cell_owner.iter().take(n).enumerate() {
-            r.owner[k * n + c] = o.clamp(-1, 127) as i8;
-        }
     }
     r.filled = r.filled.max(k + 1);
 }

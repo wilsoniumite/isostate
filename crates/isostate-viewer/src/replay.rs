@@ -115,9 +115,6 @@ pub struct Firm {
     /// the sums that made its founders build here (see firms.reason_record)
     #[serde(default)]
     pub reason: Option<serde_json::Value>,
-    /// the family that owns it, in a game with families
-    #[serde(default)]
-    pub owner: Option<usize>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -134,9 +131,6 @@ pub struct Event {
     /// A live game fills it (live.rs).
     #[serde(default)]
     pub cell: Option<i64>,
-    /// the family the news is about
-    #[serde(default)]
-    pub family: Option<usize>,
     /// chronicle: whether a history of the decade would keep this item (absent
     /// in a run made without the chronicle)
     #[serde(default)]
@@ -296,8 +290,6 @@ pub struct Replay {
     pub series_len: usize,
     /// years with data so far: all of them for a recorded run, a growing number in a live game
     pub filled: usize,
-    /// owning family of every cell by year, `[year, cell]`, -1 for none (empty without families)
-    pub owner: Vec<i8>,
     /// Town ground that is kept (docs/rules/towns.md), `[year, cell]`; all three
     /// are empty in a run whose towns do not keep their ground (an older record,
     /// or the towns' or the ground's rule off).
@@ -1527,27 +1519,6 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                 .collect();
         }
     }
-    // owners (the core's record.rs `owner_log`): each year's squares whose great family changed,
-    // laid out year by year as a game hands the whole map over
-    let mut owner: Vec<i8> = Vec::new();
-    if has("owner_first") && has("owner_key") {
-        let (first, key) = (i32s("owner_first")?, i32s("owner_key")?);
-        let rows = key.len() / 2;
-        if first.len() == ny + 1 {
-            let n = w * h;
-            let mut now = vec![-1i8; n];
-            owner = vec![-1; ny * n];
-            for k in 0..ny {
-                let (a, b) = (first[k].max(0) as usize, (first[k + 1].max(0) as usize).min(rows));
-                for i in a..b {
-                    if let Some(o) = now.get_mut(key[i * 2].max(0) as usize) {
-                        *o = key[i * 2 + 1].clamp(-1, 127) as i8;
-                    }
-                }
-                owner[k * n..(k + 1) * n].copy_from_slice(&now);
-            }
-        }
-    }
     let mut r = Replay {
         traffic,
         builds,
@@ -1585,7 +1556,6 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         series_names,
         header,
         filled: ny,
-        owner,
         built,
         res,
         works,
@@ -1615,7 +1585,7 @@ pub struct UniRecord {
 
 /// Whether works `f` is a university standing as a works (`stand_universities`).
 pub fn is_university(r: &Replay, f: usize) -> bool {
-    r.header.firms.get(f).is_some_and(|x| x.owner.is_none() && x.reason.is_none() && x.name.starts_with("The University of") && r.header.methods.get(x.method).is_some_and(|m| m.name == "offices"))
+    r.header.firms.get(f).is_some_and(|x| x.reason.is_none() && x.name.starts_with("The University of") && r.header.methods.get(x.method).is_some_and(|m| m.name == "offices"))
 }
 
 /// How many universities stand at the end of the run's works.
@@ -1687,7 +1657,6 @@ pub fn stand_universities(r: &mut Replay, unis: &[UniRecord], upto: usize) {
             born: u.founded,
             died: u.closed.unwrap_or(-1),
             reason: None,
-            owner: None,
         });
     }
 }
@@ -1749,7 +1718,7 @@ pub(crate) fn cut_capacities(r: &mut Replay, kept: usize) {
 
 /// Capacity of firm `f` in year index `k` (0 when it does not exist that year).
 pub fn firm_k(r: &Replay, f: usize, k: usize) -> f32 {
-    // a works founded this year in a live game is in the family's books
+    // a works founded this year in a live game is in the books
     // before it is in the run: it does not exist yet, rather than stopping the game
     let (Some(&first), Some(&len), Some(&off)) = (r.firm_first.get(f), r.firm_len.get(f), r.firm_off.get(f)) else { return 0.0 };
     let k = k as i32;
@@ -1862,7 +1831,7 @@ mod tests {
     fn live_capacities_keep_only_years_alive_and_undo_restores_the_packed_rows() {
         let mut r = made_up(7, 1, 1, vec![1], vec![1], vec![0], vec![-1], &[0], None);
         r.ny = 301;
-        let firm = Firm { name: String::new(), method: 0, cell: 0, town: 0, born: 1750, died: -1, reason: None, owner: None };
+        let firm = Firm { name: String::new(), method: 0, cell: 0, town: 0, born: 1750, died: -1, reason: None };
         // The middle works never stood at a year's end. The next one
         // started at zero and acquired capacity in its second year.
         r.header.firms.resize(3, firm.clone());
@@ -2276,7 +2245,7 @@ mod tests {
 
     #[test]
     fn a_works_not_yet_in_the_run_has_no_size() {
-        // the family's books name a works the moment it is founded; the run has it from the next year
+        // the books name a works the moment it is founded; the run has it from the next year
         let r = parse("tiny.bin", &tiny_run()).unwrap();
         assert_eq!(firm_k(&r, 1, 0), 0.0);
         assert_eq!(firm_k(&r, 0, 7), 0.0);
@@ -2500,7 +2469,6 @@ pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, r
         series: Vec::new(),
         series_len: 0,
         filled: 1,
-        owner: Vec::new(),
         built: Vec::new(),
         res: Vec::new(),
         works: Vec::new(),

@@ -7,7 +7,7 @@
 //! given the same edits as a dated list, come back the same to the last digit;
 //! and asking the making changes nothing.
 //!
-//! Every case is played on island 7 under the game's rules with six families
+//! Every case is played on island 7 under the game's rules
 //! (`Game::new`), and compares a game with a copy of itself. They lean on the
 //! works rule, which sizes a works by hand and says whether a square has
 //! room, and on the books (`accounts.enabled`), which the making is drawn
@@ -26,7 +26,7 @@ fn by_hand(edit: Edit) -> Order {
 
 /// Island 7 played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::small(7, 6, 1_000);
+    let mut g = Game::small(7, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();

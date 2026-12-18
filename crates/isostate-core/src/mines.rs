@@ -388,8 +388,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
     let (H, W) = (st.world.H, st.world.W);
     close_books(st);
     let offs = offsets(m.reach);
-    // a town founded this year has no year's wage or prices yet (FAMILIES.md,
-    // "Surprises"): its workings are reckoned at this month's, or the country's
+    // a town founded this year has no year's wage or prices yet: its workings are reckoned at this month's, or the country's
     let known: Vec<f64> = (0..T).filter(|&t| st.town_active[t] && wbar[t] > 0.0).map(|t| wbar[t]).collect();
     let w_mean = if known.is_empty() { 0.0 } else { known.iter().sum::<f64>() / known.len() as f64 };
     // a working opened by this review is sunk over the twelve months that follow
