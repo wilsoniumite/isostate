@@ -1,5 +1,5 @@
 //! One ordinary game, including the first mid-year save on either start.
-use isostate_core::{params::Rules, save::{self, Game, Save, Switches}};
+use isostate_core::{params::Rules, save::{self, Game, Switches}};
 
 #[test]
 fn firms_and_carters_buy_the_machines_the_workshops_make() {
@@ -70,7 +70,7 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
 }
 
 #[test]
-fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> {
+fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> Result<(), String> {
     for landfall in [false, true] {
         let mut game = Game::begin(Rules::Game, 7, 6, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
@@ -183,17 +183,11 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
             let needs = rec.needs.chunks_exact(2).map(|row| row[i] as f64).sum::<f64>();
             assert!((needs - paid).abs() <= 1e-5 * paid.abs() + 1e-3, "column {i} needs {needs}, paid {paid}");
         }
-        let written = game.save(124);
-        assert_eq!(written.format, save::FORMAT);
-        let mut earlier = written.clone();
-        earlier.format = 6;
-        assert!(earlier.params().is_err() && save::load(&earlier, |_| {}).is_err());
-        let saved = Save::from_text(&written.to_text())?;
-        let mut resumed = save::load(&saved, |_| {})?;
-        assert!(!resumed.drifted && resumed.refused.is_empty());
+        let mut resumed = crate::again::opened(&game);
+        assert_eq!(save::head(&resumed, "", false, 124), save::head(&game, "", false, 124));
         game.month()?;
-        resumed.game.month()?;
-        assert_eq!(game.save(125).to_text(), resumed.game.save(125).to_text());
+        resumed.month()?;
+        assert_eq!(save::head(&resumed, "", false, 125), save::head(&game, "", false, 125));
     }
     Ok(())
 }

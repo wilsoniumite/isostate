@@ -124,7 +124,6 @@ fn start_told(saves: &Path, args: &[&str], welcome: Option<&str>) -> Started {
         .args(args)
         // never the player's own folder
         .env("ISOSTATE_SAVES", saves)
-        .env_remove("ISOSTATE_RESTARTED")
         .env_remove("ISOSTATE_HELP")
         .stdin(Stdio::null())
         .stdout(std::fs::File::create(&out).unwrap())

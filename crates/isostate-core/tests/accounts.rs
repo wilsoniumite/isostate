@@ -281,17 +281,17 @@ fn the_books_follow_what_a_player_does_between_years() {
 }
 
 #[test]
-fn a_loaded_game_has_its_books_again() {
-    // a save is the player's edits; loading plays the years over, books and all
+fn a_game_opened_has_its_books_again() {
+    // a save is the whole game, books and all
     let mut g = save::Game::small(3, 6, 0);
     for _ in 0..3 {
         g.year().unwrap();
     }
     g.give(money()).expect("the money is made");
     g.year().unwrap();
-    let again = save::load_on_test_land(&g.save(0), |_| {}).unwrap();
-    assert!(!again.drifted && again.refused.is_empty());
-    let (was, now) = (&g.sim.st.acct, &again.game.sim.st.acct);
+    let again = crate::again::opened(&g);
+    assert_eq!(save::check(&again.sim), save::check(&g.sim));
+    let (was, now) = (&g.sim.st.acct, &again.sim.st.acct);
     assert_eq!(was.years.len(), 4);
     assert_eq!(was.years, now.years);
     assert_eq!(was.hist.goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), now.hist.goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
@@ -338,7 +338,7 @@ fn same_books(a: &sim::Sim, b: &sim::Sim, when: &str) {
 fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
     // A game played a month at a time and saved in June, with money made by
     // hand at the last turn, the harvest cut in June and a works waiting for
-    // the year's turn. Loaded, it has the books it had; and stepped on by the
+    // the year's turn. Opened, it has the books it had; and stepped on by the
     // month, through the turn where what waited is carried out and well
     // into the year after the next, its books are those of the game that was
     // never left: the sums the books were running in June came back too.
@@ -353,12 +353,11 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
     }
     assert_eq!(g.give(a_works(&g)), Ok(save::Done::Waits));
     assert_eq!(g.give(by_hand(edits::Edit::Harvest { town: None, factor: 0.9 })), Ok(save::Done::Done));
-    let saved = save::Save::from_text(&g.save(0).to_text()).unwrap();
-    assert_eq!((saved.year, saved.month, saved.orders.len(), saved.waiting.len()), (1751, 5, 2, 1));
+    assert_eq!((g.last_year(), g.month, g.orders.len(), g.waiting.len()), (1751, 5, 2, 1));
 
-    let again = save::load_on_test_land(&saved, |_| {}).unwrap();
-    assert!(!again.drifted && again.refused.is_empty());
-    let mut h = again.game;
+    let mut h = crate::again::opened(&g);
+    assert_eq!(save::check(&h.sim), save::check(&g.sim));
+    assert_eq!((h.orders.len(), h.waiting.len()), (2, 1));
     same_books(&g.sim, &h.sim, "in June 1752");
     // of the year in progress the books say nothing yet, in either: the last
     // year they have is 1751, and their series have no figure for a month of 1752
@@ -442,12 +441,12 @@ fn same_month(sent: &LiveMonth, kept: &LiveMonth, own: &[usize], when: &str) {
 fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     // The game's thread sends every month as it is played (`live_month`), and
     // a viewer keeps each town's prices and wages by the month from them for
-    // its price and wage maps. A game gone on with from a save plays its months
-    // over before there is a viewer to send them to; the books have kept the
+    // its price and wage maps. A game gone on with from a save was played
+    // before there was a viewer to send them to; the books have kept the
     // last complete year's and the open year's, and `live::months_kept` hands
     // them out. Here they are the months a played game sent, to the last bit:
     // after every month of three years, from the game as it is played; and from
-    // the same game saved in June and loaded, at a turn and loaded, and loaded
+    // the same game saved in June and opened, at a turn and opened, and opened
     // twice. December too: a game sends it once the year has ended, and it is
     // told as it ended, not as the next January opens.
     let mut g = save::Game::small(3, 6, 0);
@@ -456,11 +455,7 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     let own: Vec<usize> = (0..stat.series.len()).filter(|&i| accounts::own_series(&stat.series[i].name)).collect();
     let mut cursor = live::LiveCursor::new(&C);
     let mut sent: Vec<LiveMonth> = Vec::new();
-    let again = |g: &save::Game| {
-        let loaded = save::load_on_test_land(&save::Save::from_text(&g.save(0).to_text()).unwrap(), |_| {}).unwrap();
-        assert!(!loaded.drifted && loaded.refused.is_empty(), "{:?}", loaded.refused);
-        loaded.game
-    };
+    let again = |g: &save::Game| crate::again::opened(g);
     let mut at_turn = None;
     // Decembers whose close the year's end moved, in prices or wages, and in the families' cash
     let (mut moved, mut spent) = (0, 0);
@@ -493,22 +488,22 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     assert_eq!((g.last_year(), g.month), (1751, 5));
     // (both Decembers would have been told otherwise as January opened: so the books' close is what was sent)
     assert_eq!((moved, spent), (2, 2), "Decembers whose prices or wages, and whose cash, the year's end moved");
-    // a game that is loaded in June has 1751's twelve months and 1752's five, and so has the game that was played
+    // a game opened in June has 1751's twelve months and 1752's five, and so has the game that was played
     let in_june = again(&g);
     let twice = again(&in_june);
     let kept = live::months_kept(&in_june.sim.st, &C);
     assert_eq!(kept.iter().map(|m| m.index).collect::<Vec<_>>(), (12..29).collect::<Vec<_>>());
-    for (how, other) in [("played", &g), ("loaded twice", &twice)] {
+    for (how, other) in [("played", &g), ("opened twice", &twice)] {
         assert_eq!(format!("{:?}", live::months_kept(&other.sim.st, &C)), format!("{kept:?}"), "{how}");
     }
     for m in kept.iter().filter(|m| m.month != 11) {
-        same_month(&sent[m.index], m, &own, "loaded in June");
+        same_month(&sent[m.index], m, &own, "opened in June");
     }
-    // one loaded at the turn of 1752, before the money was made, has 1751's twelve
+    // one opened at the turn of 1752, before the money was made, has 1751's twelve
     let kept = live::months_kept(&at_turn.unwrap().sim.st, &C);
     assert_eq!(kept.iter().map(|m| m.index).collect::<Vec<_>>(), (12..24).collect::<Vec<_>>());
     for m in kept.iter().filter(|m| m.month != 11) {
-        same_month(&sent[m.index], m, &own, "loaded at a turn");
+        same_month(&sent[m.index], m, &own, "opened at a turn");
     }
     // without the books there is nothing to hand out
     let mut s = sim::start(&params(Rules::Game, 3, 6, 1751, false), test_content());
@@ -600,7 +595,7 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
 fn the_books_do_not_change_what_a_save_is_checked_by() {
     // the fingerprint a save carries is of the island's history, which the
     // books only read: with them or without, a year and three months in, it is
-    // the same, so a game saved before there were books is not said to have drifted
+    // the same, so a run with the books and the same run without them have one history
     let stand = |books: bool| {
         let mut s = sim::start(&params(Rules::Game, 7, 6, 1752, books), test_content());
         sim::run_year(&mut s).unwrap();

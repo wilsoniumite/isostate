@@ -94,7 +94,7 @@ struct Plinth(isostate_gen::sheets::Land);
 
 /// What each block is drawn at, and what is being made for it.
 #[derive(Resource, Default)]
-struct Levels {
+pub(crate) struct Levels {
     shown: Vec<Option<Detail>>,
     making: Vec<Option<(Detail, Task<Model>)>>,
     /// when the levels were last looked at, seconds
@@ -124,9 +124,10 @@ const MAKING_AT_ONCE: usize = 6;
 pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .init_resource::<super::roam::Roaming>()
-        .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
-        .add_systems(PostUpdate, hide_game_parts);
+        // (in a game that is the showcase: the program plays games too, program.rs)
+        .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud).run_if(resource_exists::<Showcase>))
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain().run_if(resource_exists::<Showcase>))
+        .add_systems(PostUpdate, hide_game_parts.run_if(resource_exists::<Showcase>));
 }
 
 /// The height of the ground at a spot of the map, as drawn.
@@ -696,7 +697,7 @@ fn card_clicks(
     tours: Query<&Interaction, (Changed<Interaction>, With<TourButton>)>,
     reloads: Query<&Interaction, (Changed<Interaction>, With<ReloadButton>)>,
     folds: Query<&Interaction, (Changed<Interaction>, With<FoldButton>)>,
-    mut exit: MessageWriter<AppExit>,
+    mut again: Again,
 ) {
     if folds.iter().any(|i| *i == Interaction::Pressed) {
         show.folded = !show.folded;
@@ -724,7 +725,7 @@ fn card_clicks(
         }
     }
     if reloads.iter().any(|i| *i == Interaction::Pressed) {
-        reload(&show, &orbit, &mut exit);
+        reload(&show, &orbit, &mut again);
     }
 }
 
@@ -784,18 +785,25 @@ fn season_bar(mut show: ResMut<Showcase>, bar: Query<(&Interaction, &bevy::ui::R
     }
 }
 
-fn keys(keys: Res<ButtonInput<KeyCode>>, mut show: ResMut<Showcase>, orbit: Res<Orbit>, mut exit: MessageWriter<AppExit>) {
+fn keys(keys: Res<ButtonInput<KeyCode>>, mut show: ResMut<Showcase>, orbit: Res<Orbit>, mut again: Again) {
     // (a note being typed takes the keys before this sees them: note.rs)
     if keys.just_pressed(KeyCode::KeyL) {
         show.labels = !show.labels;
     }
     if keys.just_pressed(KeyCode::F5) {
-        reload(&show, &orbit, &mut exit);
+        reload(&show, &orbit, &mut again);
     }
 }
 
 /// The showcase opened again where the camera stands, reading the map and the look afresh.
-fn reload(show: &Showcase, orbit: &Orbit, exit: &mut MessageWriter<AppExit>) {
+/// What opening the showcase again takes: the Loading's (loading.rs).
+#[derive(bevy::ecs::system::SystemParam)]
+struct Again<'w> {
+    loading: ResMut<'w, crate::loading::Loading>,
+    next: ResMut<'w, NextState<crate::program::Program>>,
+}
+
+fn reload(show: &Showcase, orbit: &Orbit, again: &mut Again) {
     let mut args: Vec<String> = vec!["--showcase".into(), "--season".into(), format!("{:.3}", show.season)];
     args.extend(["--at".into(), format!("{:.3},{:.3}", orbit.target.x, orbit.target.z)]);
     args.extend(["--dist".into(), format!("{:.3}", orbit.dist)]);
@@ -804,17 +812,8 @@ fn reload(show: &Showcase, orbit: &Orbit, exit: &mut MessageWriter<AppExit>) {
     if let Some(look) = super::look_file() {
         args.extend(["--look".into(), look]);
     }
-    if crate::command_line().iter().any(|a| a == "--script") {
-        println!("script: F5 would open the showcase again with: {}", args.join(" "));
-        return;
-    }
-    match crate::start_page::launch(&args, true) {
-        Ok(_) => {
-            eprintln!("opening the showcase again");
-            exit.write(AppExit::Success);
-        }
-        Err(e) => eprintln!("the showcase could not be opened again: {e}"),
-    }
+    eprintln!("opening the showcase again: {}", args.join(" "));
+    crate::loading::begin(&mut again.loading, &mut again.next, args, false);
 }
 
 /// The season shown: the island's materials and trees follow it (`SeasonMats::forced`), and the

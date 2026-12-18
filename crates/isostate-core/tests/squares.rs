@@ -307,20 +307,19 @@ fn the_log_reads_back_what_was_written() {
 }
 
 #[test]
-fn a_save_plays_again_with_its_squares_and_a_record_without_them_keeps_none() {
-    // a game under the game's rules, three years, saved and played again
+fn a_save_opens_with_its_squares_and_a_record_without_them_keeps_none() {
+    // a game under the game's rules, three years, saved and opened
     let mut g = save::Game::small(4, 6, 0);
     assert!(g.sim.params.squares.enabled);
     for _ in 0..3 {
         g.year().unwrap();
         g.turn();
     }
-    let text = g.save(0).to_text();
-    let again = save::load_on_test_land(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!again.drifted && again.refused.is_empty());
-    let (a, b) = (&g.sim.st.sq, &again.game.sim.st.sq);
+    let again = crate::again::opened(&g);
+    assert_eq!(save::check(&again.sim), save::check(&g.sim));
+    let (a, b) = (&g.sim.st.sq, &again.sim.st.sq);
     assert!(a.told == 3 && b.told == 3 && !a.whole().is_empty());
-    assert!(a.whole() == b.whole() && g.sim.rec.squares == again.game.sim.rec.squares, "the save's squares came out otherwise");
+    assert!(a.whole() == b.whole() && g.sim.rec.squares == again.sim.rec.squares, "the save's squares came out otherwise");
     // a run with the squares off keeps none, and its record says nothing of them
     // (until 3 December 2026, the port's run)
     let mut P = test_params();

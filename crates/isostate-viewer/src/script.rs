@@ -110,6 +110,22 @@
 //!                     the last (ground.rs); it says what the frames' work
 //!                     was meanwhile, as `sample` does
 //!
+//! and for the one window (program.rs), with no clock:
+//!
+//!     menu            leave the game for the start page, as its Start page
+//!                     button does, and wait until the page is up and the
+//!                     game's save is written
+//!     again           begin the game again, with the command line it was
+//!                     begun with, and wait until it is on screen and settled
+//!     begin:WORDS     begin the game these words would begin on the command
+//!                     line (begin:--new --seed 12); settle waits for it
+//!     film            after begin:, wait in the Loading until the planet's
+//!                     film is on screen behind it (loading.rs)
+//!     memory[:NOTE]   say how much memory the program holds and has taken
+//!     rounds:N        menu, again and memory, N times over; the memory taken
+//!                     after the last round must be within a tenth of what it
+//!                     was after the second, or the run stops with 1
+//!
 //! and for the map views and the Markets panel:
 //!
 //!     chip:NAME       click a chip of the legend card: rent, areas, reach,
@@ -152,6 +168,7 @@ use crate::game::Game;
 use crate::live::Live;
 use crate::overlay::{GoodStep, MapOverlay, Overlay, OverlayChip};
 use crate::ui::{self, GoodRow, MarketsChip, MarketsShow, UiState};
+use crate::program::Program;
 use crate::{world, Data, MainCam, Orbit, Picked, Timeline};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -226,6 +243,13 @@ enum Step {
     Type(String),
     /// the pointer rests on a piece of the interface by its words, or none, or a middle click (tips.rs)
     Tip(String),
+    /// to the start page, and back into the game, and the memory said (program.rs)
+    Menu,
+    Again,
+    Begin(Vec<String>),
+    Film,
+    Memory(String),
+    Rounds(u32),
 }
 
 /// What a `pick` step clicks: a spot on the map, or a town or works by its name (pick.rs).
@@ -300,7 +324,40 @@ pub struct Script {
     written: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// where the camera stood and the way it looked in the frame before (`settle`)
     eye_was: Option<(Vec3, Vec3)>,
+    /// the rounds to the menu and back: how far through each (`rounds`), and the memory taken after each
+    round: Round,
 }
+
+/// Where a round to the menu and back has got (`menu`, `again`, `rounds`).
+#[derive(Default)]
+struct Round {
+    /// rounds done, and rounds asked for
+    done: u32,
+    of: u32,
+    stage: Stage,
+    /// frames in this stage: the only clock the rounds keep (a stage that never ends stops the run)
+    frames: u32,
+    /// the memory taken after each round, bytes
+    taken: Vec<u64>,
+    /// the game's command line, for `again`
+    args: Vec<String>,
+    /// frames since the program was where the stage asked for
+    at_there: u32,
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
+enum Stage {
+    #[default]
+    Idle,
+    /// asked for the menu, waiting for it
+    ToMenu,
+    /// asked for the game, waiting for it to be on screen and settled
+    ToGame,
+}
+
+/// The most frames a round's stage may take before the run stops: many times what any machine
+/// needs for a game to be made and settled, and so a hang, not a slow machine.
+const ROUND_FRAMES: u32 = 60_000;
 
 /// How far the camera may move from one frame to the next and still be at rest (`settle`), as a
 /// share of its distance from the middle of the view, and how far it may turn, in radians: a
@@ -468,6 +525,15 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 Some((name, word)) if !name.is_empty() && !word.is_empty() => Step::Rule(name.to_string(), word.to_string()),
                 _ => return Err(format!("{part}: rule takes a name and a chip's word, as rule:money.growth=None")),
             },
+            "menu" => Step::Menu,
+            "again" => Step::Again,
+            "begin" if !arg.trim().is_empty() => Step::Begin(arg.split_whitespace().map(String::from).collect()),
+            "film" => Step::Film,
+            "memory" => Step::Memory(arg.to_string()),
+            "rounds" => match arg.trim().parse::<u32>() {
+                Ok(n) if n >= 3 => Step::Rounds(n),
+                _ => return Err(format!("{part}: rounds takes how many, three or more, as rounds:10")),
+            },
             _ => return Err(format!("{part}: not a step (see the top of script.rs)")),
         });
     }
@@ -489,12 +555,18 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if steps.iter().any(|s| matches!(s, Step::Scenery(_))) {
         crate::PRINT_YEAR_MESHES.store(true, std::sync::atomic::Ordering::Relaxed);
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None })
-        .add_systems(PostStartup, move |mut commands: Commands, mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>, cams: Query<Entity, With<MainCam>>| {
+    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render.add_systems(bevy::render::Render, render_held.in_set(bevy::render::RenderSystems::Cleanup));
+    }
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default() })
+        .add_systems(PostStartup, move |mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
             img.texture_descriptor.usage |= TextureUsages::COPY_SRC;
             sc.image = images.add(img);
+        })
+        // (each camera the page, the Loading and the game make draws into it, as each is made)
+        .add_systems(Update, |mut commands: Commands, sc: Res<Script>, cams: Query<Entity, Added<MainCam>>| {
             for cam in &cams {
                 commands.entity(cam).insert(RenderTarget::Image(sc.image.clone().into()));
             }
@@ -1065,6 +1137,146 @@ fn fail(why: &str) -> ! {
     std::process::exit(1);
 }
 
+impl Script {
+    /// The picture the script's cameras draw into, with no window.
+    pub fn image(&self) -> Handle<Image> {
+        self.image.clone()
+    }
+}
+
+/// What the render world held at its last frame: its entities, meshes, pictures and meshes'
+/// places in its buffers (`held`).
+static RENDER_HELD: std::sync::Mutex<(u32, usize, usize, usize, Option<(u64, u64)>)> = std::sync::Mutex::new((0, 0, 0, 0, None));
+
+fn render_held(world: &mut World) {
+    use bevy::render::render_asset::RenderAssets;
+    let meshes = world.get_resource::<RenderAssets<bevy::render::mesh::RenderMesh>>().map_or(0, |a| a.iter().count());
+    let images = world.get_resource::<RenderAssets<bevy::render::texture::GpuImage>>().map_or(0, |a| a.iter().count());
+    let places = world.get_resource::<bevy::render::mesh::allocator::MeshAllocator>().map_or(0, |a| a.index_allocation_count());
+    // (the graphics memory the program has, and of it what is in use, where the driver says)
+    let report = world.get_resource::<bevy::render::renderer::RenderDevice>().and_then(|d| d.wgpu_device().generate_allocator_report());
+    let gpu = report.as_ref().map(|r| (r.total_reserved_bytes, r.total_allocated_bytes));
+    if let Some(r) = report.filter(|_| std::env::var_os("ISOSTATE_GPU_BLOCKS").is_some() && WANT_BLOCKS.swap(false, std::sync::atomic::Ordering::Relaxed)) {
+        let mut names: std::collections::BTreeMap<&str, usize> = Default::default();
+        for a in &r.allocations {
+            *names.entry(a.name.as_str()).or_default() += 1;
+        }
+        eprintln!("gpu allocations by name: {names:?}");
+        let views: Vec<String> = world.query::<&bevy::render::view::ExtractedView>().iter(world).map(|v| format!("{:?}", v.retained_view_entity)).collect();
+        eprintln!("views drawn: {}", views.join(", "));
+        use bevy::render::render_phase::ViewBinnedRenderPhases;
+        let o = world.get_resource::<ViewBinnedRenderPhases<bevy::core_pipeline::core_3d::Opaque3d>>().map(|p| p.keys().map(|k| format!("{k:?}")).collect::<Vec<_>>());
+        let s = world.get_resource::<ViewBinnedRenderPhases<bevy::pbr::Shadow>>().map(|p| p.keys().map(|k| format!("{k:?}")).collect::<Vec<_>>());
+        let pre = world.get_resource::<ViewBinnedRenderPhases<bevy::core_pipeline::prepass::Opaque3dPrepass>>().map(|p| p.len());
+        eprintln!("opaque phases: {o:?}; shadow phases: {s:?}; prepass phases {pre:?}");
+        for (i, b) in r.blocks.iter().enumerate() {
+            let a = &r.allocations[b.allocations.clone()];
+            let used: u64 = a.iter().map(|a| a.size).sum();
+            let names: Vec<String> = a.iter().take(6).map(|a| format!("{} {} KB", a.name, a.size / 1024)).collect();
+            eprintln!("gpu block {i}: {} MB, {} allocations, {} MB used: {}", b.size >> 20, a.len(), used >> 20, names.join("; "));
+        }
+    }
+    *RENDER_HELD.lock().unwrap_or_else(|e| e.into_inner()) = (world.entities().count_spawned(), meshes, images, places, gpu);
+}
+
+static WANT_BLOCKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Megabytes, or "?" where the system was not asked.
+fn mb(b: Option<u64>) -> String {
+    b.map_or("?".to_string(), |b| format!("{:.0} MB", b as f64 / 1_048_576.0))
+}
+
+/// What the world holds: its entities, and the meshes, pictures and materials in hand.
+fn held(world: &World) -> String {
+    let n = |len: Option<usize>| len.map_or("?".to_string(), |l| l.to_string());
+    if std::env::var_os("ISOSTATE_SWEEP").is_some() {
+        eprintln!(
+            "assets: ground {} built {} trees {} fonts {} atlases {} archetypes {} tables {} components {}",
+            n(world.get_resource::<Assets<crate::terrain::GroundMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<crate::built::BuiltMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<crate::tree_fade::TreeMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<Font>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<TextureAtlasLayout>>().map(|a| a.len())),
+            world.archetypes().len(),
+            world.storages().tables.len(),
+            world.components().len()
+        );
+        for (n, b, at) in crate::diagnostics::big_in_use().into_iter().take(8) {
+            eprintln!("big: {n} pieces, {} KB: {at}", b >> 10);
+        }
+        eprintln!("in use by size: {:?}", crate::diagnostics::in_use_by_size().iter().map(|(p, b)| (*p, *b >> 10)).collect::<Vec<_>>());
+    }
+    let r = *RENDER_HELD.lock().unwrap_or_else(|e| e.into_inner());
+    let gpu = r.4.map_or(String::new(), |(reserved, used)| format!("; graphics memory {} kept, {} in use", mb(Some(reserved)), mb(Some(used))));
+    format!(
+        "{} in the program's own use; {} entities, {} meshes, {} pictures, {} materials; drawn, {} entities, {} meshes ({} of them indexed), {} pictures",
+        mb(Some(crate::diagnostics::in_use())),
+        world.entities().count_spawned(),
+        n(world.get_resource::<Assets<Mesh>>().map(|a| a.len())),
+        n(world.get_resource::<Assets<Image>>().map(|a| a.len())),
+        n(world.get_resource::<Assets<StandardMaterial>>().map(|a| a.len())),
+        r.0,
+        r.1,
+        r.3,
+        r.2
+    ) + &gpu
+}
+
+/// Whether the program stands at the start page, with nothing left of the game being saved.
+fn round_at_menu(world: &World) -> bool {
+    let menu = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Menu);
+    menu && world.get_resource::<crate::loading::Loading>().is_some_and(|l| l.leaving.is_none())
+}
+
+/// Whether the game is on screen and settled: its year's scenery shown, no shader waited for.
+fn round_in_game(world: &World) -> bool {
+    let playing = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Playing);
+    playing
+        && world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0)
+        && match (world.get_resource::<Timeline>(), world.get_resource::<Data>()) {
+            (Some(tl), Some(d)) => crate::scenery_ready(tl, d),
+            _ => false,
+        }
+}
+
+/// A round's stage: asked for at its first frame, and done once the program is there (a few
+/// frames on, so that what was left has gone). The game's command line is kept from the first.
+fn round_step(world: &mut World, sc: &mut Script, to: Stage) -> bool {
+    if sc.round.stage != to {
+        sc.round.stage = to;
+        sc.round.frames = 0;
+        if let Some(b) = world.get_resource::<crate::game::Begun>() {
+            sc.round.args = b.args.clone();
+        }
+        let args = sc.round.args.clone();
+        world.resource_scope(|world, mut loading: Mut<crate::loading::Loading>| {
+            let mut next = world.resource_mut::<NextState<Program>>();
+            match to {
+                Stage::ToMenu => next.set(Program::Menu),
+                _ => crate::loading::begin(&mut loading, &mut next, args, false),
+            }
+        });
+        return false;
+    }
+    sc.round.frames += 1;
+    if sc.round.frames > ROUND_FRAMES {
+        fail(&format!("{} did not come in {ROUND_FRAMES} frames", if to == Stage::ToMenu { "the start page" } else { "the game" }));
+    }
+    let there = if to == Stage::ToMenu { round_at_menu(world) } else { round_in_game(world) };
+    // (counted from when it is there: the frames after that let what was left go)
+    if !there {
+        sc.round.frames = sc.round.frames.min(ROUND_FRAMES - 1);
+        return false;
+    }
+    sc.round.at_there += 1;
+    if sc.round.at_there < 30 {
+        return false;
+    }
+    sc.round.at_there = 0;
+    sc.round.stage = Stage::Idle;
+    true
+}
+
 fn run(world: &mut World) {
     let Some(mut sc) = world.remove_resource::<Script>() else { return };
     step(world, &mut sc);
@@ -1104,6 +1316,11 @@ fn step(world: &mut World, sc: &mut Script) {
             sc.closing = Some(8);
             return;
         };
+        // a step of the game waits for the game: the program opens on its Loading (program.rs)
+        let in_game = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Playing);
+        if !in_game && !matches!(st, Step::Menu | Step::Again | Step::Begin(_) | Step::Film | Step::Memory(_) | Step::Rounds(_) | Step::Wait(_) | Step::Frames(_) | Step::Shot(_)) {
+            return;
+        }
         // a step that takes time comes back here every frame until it is done
         let mut done = true;
         let mut frame = false;
@@ -1280,6 +1497,65 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Hover(at) => {
                 world.resource_mut::<crate::cursor::ScriptPointer>().0 = at;
                 frame = true;
+            }
+            Step::Menu | Step::Again => {
+                let to = if st == Step::Menu { Stage::ToMenu } else { Stage::ToGame };
+                done = round_step(world, sc, to);
+            }
+            Step::Begin(args) => {
+                // (asked for, and not waited for: film, or settle, waits)
+                world.resource_scope(|world, mut loading: Mut<crate::loading::Loading>| {
+                    let mut next = world.resource_mut::<NextState<Program>>();
+                    crate::loading::begin(&mut loading, &mut next, args, false);
+                });
+                frame = true;
+            }
+            Step::Film => {
+                let film = world.get_resource::<isostate_planet::View>().is_some_and(|v| v.film.is_some());
+                let playing = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Playing);
+                sc.frames += 1;
+                if sc.frames > ROUND_FRAMES {
+                    fail("the planet's film did not come in the Loading");
+                }
+                done = (film && sc.frames > 60) || playing;
+                if done {
+                    sc.frames = 0;
+                    println!("script: film: {}", if film { "the planet's film is behind the Loading" } else { "the game began before any film" });
+                }
+            }
+            Step::Memory(note) => {
+                WANT_BLOCKS.store(true, std::sync::atomic::Ordering::Relaxed);
+                let (held, taken) = crate::diagnostics::memory();
+                println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
+            }
+            Step::Rounds(n) => {
+                if !sc.begun {
+                    sc.begun = true;
+                    sc.round.done = 0;
+                    sc.round.of = n;
+                    sc.round.taken.clear();
+                }
+                // menu, then the game again, then the memory: a round
+                let to = if sc.round.stage == Stage::ToGame || (sc.round.stage == Stage::Idle && round_at_menu(world)) { Stage::ToGame } else { Stage::ToMenu };
+                if round_step(world, sc, to) {
+                    if to == Stage::ToMenu {
+                        // (the memory once the game is left and its save written, the page up)
+                        let (held, taken) = crate::diagnostics::memory();
+                        sc.round.done += 1;
+                        sc.round.taken.push(taken.unwrap_or(0));
+                        println!("script: round {} of {}: memory at the menu {} held, {} taken; {}", sc.round.done, sc.round.of, mb(held), mb(taken), self::held(world));
+                    }
+                }
+                done = sc.round.done >= sc.round.of && sc.round.stage == Stage::Idle;
+                if done {
+                    let taken = &sc.round.taken;
+                    let (second, last) = (taken[1] as f64, taken[taken.len() - 1] as f64);
+                    let change = (last - second) / second.max(1.0);
+                    println!("script: rounds: the memory taken after round {} is {:+.1}% of what it was after the second ({} against {})", taken.len(), 100.0 * change, mb(Some(last as u64)), mb(Some(second as u64)));
+                    if change.abs() > 0.1 {
+                        fail(&format!("rounds: after {} rounds to the menu and back the memory taken moved {:+.1}% from the second round's, more than a tenth", taken.len(), 100.0 * change));
+                    }
+                }
             }
             // the pointer on a piece of the interface, by its words (tips.rs)
             Step::Tip(words) => {

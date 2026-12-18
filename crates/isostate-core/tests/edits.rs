@@ -1,19 +1,23 @@
 //! Edits by hand (docs/designs/sandbox.md at v0.6.0, section 6.1).
 //! An edit is one more order in a game's log, carried out between two months:
-//! a session with edits saved and loaded comes back the same to the last digit;
+//! a session with edits given again on the same land is the same to the last
+//! digit, and one saved in the middle of a year opens as it was left;
 //! money made by hand is booked where the money check reads it; a failed
 //! harvest is that year's harvest and draws nothing; a refused edit leaves no
 //! trace; and an edit is written in the log as the design says.
 //!
 //! Every case is played on island 7 under the game's rules with six families.
-//! They compare a game with itself (saved and loaded, or copied and edited), so
+//! They compare a game with itself (given again, saved and opened, or copied
+//! and edited), so
 //! they do not lean on the island's history beyond the rules each one names:
 //! (c) needs the harvest rule (`harvest.enabled`), and asserts that it is on.
 #![allow(non_snake_case)]
 
 use isostate_core::econ;
 use isostate_core::edits::{self, Dated, Edit, Purse};
-use isostate_core::save::{self, Game, Given, Order, Save};
+use isostate_core::save::{self, Game, Given, Order};
+
+use crate::again::{given, opened};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
     g.sim.st.series.data.iter().map(|d| d.iter().map(|x| x.to_bits()).collect()).collect()
@@ -50,9 +54,10 @@ fn drift(g: &Game) -> f64 {
 }
 
 #[test]
-fn a_session_with_edits_saved_and_loaded_is_the_same_to_the_last_digit() {
+fn a_session_with_edits_given_again_is_the_same_to_the_last_digit() {
     // (a) eight years, a Money edit at a turn, a People and a Harvest five
-    // months into the year, two years more; saved to text and loaded
+    // months into the year, two years more; the same orders given again on
+    // the same land
     let mut a = played(8);
     assert_eq!(a.last_year(), 1757);
     let towns = biggest_towns(&a);
@@ -88,12 +93,9 @@ fn a_session_with_edits_saved_and_loaded_is_the_same_to_the_last_digit() {
     assert_eq!(a.last_year(), 1760);
     assert!(drift(&a) < 1e-6);
 
-    let text = a.save(2_000).to_text();
+    let text = serde_json::to_string(&a.orders).unwrap();
     assert!(text.contains(r#""kind":"by_hand","edit":{"what":"people""#), "{text}");
-    let b = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!b.drifted, "a session with edits loads without drift");
-    assert!(b.refused.is_empty(), "{:?}", b.refused);
-    let mut b = b.game;
+    let mut b = given(Game::small(7, 6, 1_000), &a);
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
     assert_eq!(series_bits(&b), series_bits(&a));
     assert_eq!(b.orders, a.orders);
@@ -263,9 +265,9 @@ fn open_ground(g: &Game) -> usize {
 }
 
 #[test]
-fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
+fn the_new_edits_given_again_are_the_same_to_the_last_digit() {
     // as (a): an idea found at a turn, a rule set and a town ordered five
-    // months into the year, played on, saved to text and loaded. Played under
+    // months into the year, played on, and given again. Played under
     // the game's rules
     let mut a = played(8);
     let town = biggest_towns(&a)[0];
@@ -285,14 +287,12 @@ fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
         a.year().unwrap();
         a.turn();
     }
-    let text = a.save(2_000).to_text();
+    let text = serde_json::to_string(&a.orders).unwrap();
     for what in ["discover", "rule", "found_town"] {
         assert!(text.contains(&format!(r#""kind":"by_hand","edit":{{"what":"{what}""#)), "{what}: {text}");
     }
-    let b = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!b.drifted, "a session with the new edits loads without drift");
-    assert!(b.refused.is_empty(), "{:?}", b.refused);
-    let mut b = b.game;
+    let mut b = given(Game::small(7, 6, 1_000), &a);
+    assert_eq!(b.orders, a.orders);
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
     assert_eq!(series_bits(&b), series_bits(&a));
     assert_eq!(b.sim.params, a.sim.params);
@@ -593,12 +593,10 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert_eq!(g.give(order.clone()).unwrap(), save::Done::Waits);
     assert_eq!(g.waiting, vec![order.clone()]);
     assert_eq!((g.sim.st.F_count, &g.sim.st.by_hand, &g.orders, g.sim.events.len()), (works, &ledger, &log, news), "nothing is done yet");
-    // saved in the middle of the year, and loaded
-    let text = g.save(2_000).to_text();
-    let mid = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!mid.drifted && mid.refused.is_empty(), "{:?}", mid.refused);
-    assert_eq!(save::check(&mid.game.sim), save::check(&g.sim));
-    assert_eq!(mid.game.waiting, g.waiting);
+    // saved in the middle of the year, and opened
+    let mid = opened(&g);
+    assert_eq!(save::check(&mid.sim), save::check(&g.sim));
+    assert_eq!(mid.waiting, g.waiting);
     // nothing changes to December: it is not word to the family
     // (works are founded in their own months, src/by_month.rs, so the count of
     // works moves; the hand's ledger does not)
@@ -607,11 +605,9 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     }
     assert_eq!(g.waiting, vec![order.clone()], "it waits past December for the turn");
     assert_eq!(g.sim.st.by_hand, ledger);
-    // saved at the turn before it is carried out, and loaded
-    let text = g.save(3_000).to_text();
-    let mut turn = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!turn.drifted && turn.refused.is_empty(), "{:?}", turn.refused);
-    assert_eq!(turn.game.waiting, g.waiting);
+    // saved at the turn before it is carried out, and opened
+    let mut turn = opened(&g);
+    assert_eq!(turn.waiting, g.waiting);
     let outcomes = g.turn();
     eprintln!("{outcomes:?}");
     assert_eq!(outcomes.len(), 1);
@@ -626,16 +622,15 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     assert!(ev.kind == "hand" && (ev.year - (1791.0 + 0.5 / 12.0)).abs() < 1e-9, "{} at {}", ev.title, ev.year);
     eprintln!("{}", ev.title);
     // the save at the turn does the same when it is carried on
-    turn.game.turn();
-    assert_eq!(save::check(&turn.game.sim), save::check(&g.sim));
-    assert_eq!(turn.game.orders, g.orders);
-    // and saved after it, loaded, played on: the same
+    turn.turn();
+    assert_eq!(save::check(&turn.sim), save::check(&g.sim));
+    assert_eq!(turn.orders, g.orders);
+    // and a year after it, the same orders given again on the same land: the same
     g.year().unwrap();
     g.turn();
-    let after = save::load_on_test_land(&Save::from_text(&g.save(4_000).to_text()).unwrap(), |_| {}).unwrap();
-    assert!(!after.drifted && after.refused.is_empty(), "{:?}", after.refused);
-    assert_eq!(save::check(&after.game.sim), save::check(&g.sim));
-    assert_eq!(series_bits(&after.game), series_bits(&g));
+    let after = given(Game::small(7, 6, 1_000), &g);
+    assert_eq!(save::check(&after.sim), save::check(&g.sim));
+    assert_eq!(series_bits(&after), series_bits(&g));
     assert!(drift(&g) < 1e-6);
 }
 
