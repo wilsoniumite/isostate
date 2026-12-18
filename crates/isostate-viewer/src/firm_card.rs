@@ -230,7 +230,7 @@ pub fn town_tip(r: &Replay, t: usize, k: usize) -> Option<TipBody> {
 pub fn good_tip(r: &Replay, g: usize, k: usize) -> Option<TipBody> {
     let label = r.header.goods.get(g)?.label.clone();
     let ng = r.header.goods.len();
-    let mut seen: Vec<(f32, usize)> = (0..r.n_towns).filter_map(|t| r.town_price.get((k * r.n_towns + t) * ng + g).copied().filter(|p| p.is_finite() && *p > 0.0).map(|p| (p, t))).collect();
+    let mut seen: Vec<(f32, usize)> = (0..r.n_towns).filter_map(|t| r.holds.price(k, t, g, ng).map(|p| (p, t))).collect();
     seen.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut rows = Vec::new();
     let name = |t: usize| r.header.towns.get(t).map_or(String::new(), |x| x.name.clone());

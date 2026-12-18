@@ -708,10 +708,19 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
     p.spawn((Node { column_gap: Val::Px(12.0), ..line() }, BackgroundColor(PAPER_2))).with_children(|h| {
         h.spawn(Node { width: Val::Px(4.0), align_self: AlignSelf::Stretch, ..default() }).insert(BackgroundColor(colour));
         h.spawn(column()).with_children(|info| {
-            let item = |p: &mut ChildSpawnerCommands, name: &str, value: &str, change: Option<f64>, more: &str, tip: Option<TipBody>| {
+            // (a good's price and output are each town's too: their map marks send them to the map)
+            let good = match set {
+                Set::Good(g) => Some(g),
+                Set::Group(_) => None,
+            };
+            let item = |p: &mut ChildSpawnerCommands, name: &str, value: &str, change: Option<f64>, more: &str, tip: Option<TipBody>, sends: Option<crate::overlay::M>| {
                 let mut e = p.spawn((line(), Interaction::default()));
                 if let Some(tip) = tip {
                     e.insert(Tip::new(name, tip));
+                }
+                let sends = sends.zip(good);
+                if sends.is_some() {
+                    e.insert(crate::overlay::MarkRow);
                 }
                 e.with_children(|r| {
                     r.spawn((text(f, name, 14.0, MUTED), Node { width: Val::Px(54.0), ..default() }));
@@ -727,6 +736,9 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                     if !more.is_empty() {
                         r.spawn(text(f, more, 12.5, MUTED));
                     }
+                    if let Some((m, g)) = sends {
+                        crate::overlay::map_mark(r, f, crate::overlay::Sends::Measure(m, Some(g)));
+                    }
                 });
             };
             let price = goods_list::price_change(cx, chain);
@@ -734,10 +746,10 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                 Set::Good(g) if chain.begins().is_some_and(|k| k <= cx.k) => cx.prices.price[g].get(cx.k).filter(|v| v.is_finite()).map(|v| crate::overlay::coin(*v as f32)),
                 _ => None,
             };
-            item(info, "Price", amount.as_deref().unwrap_or(if price.is_some() { "" } else { "–" }), price, "", tips.0);
-            item(info, "Output", &money_short(c.head.output), growth, if growth.is_some() { "at constant prices" } else { "" }, tips.1);
+            item(info, "Price", amount.as_deref().unwrap_or(if price.is_some() { "" } else { "–" }), price, "", tips.0, Some(crate::overlay::M::PRICE));
+            item(info, "Output", &money_short(c.head.output), growth, if growth.is_some() { "at constant prices" } else { "" }, tips.1, Some(crate::overlay::M::MADE));
             let detail = worst.filter(|_| c.goods.len() > 1).map_or(String::new(), |(&g, row)| format!("{}  {}", cx.book.labels[g], unmet_head(row)));
-            item(info, "Unmet", &unmet_head(&c.head), None, &detail, tips.2);
+            item(info, "Unmet", &unmet_head(&c.head), None, &detail, tips.2, None);
         });
         let series: Vec<f32> = (0..=cx.k)
             .map(|k| {

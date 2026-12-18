@@ -1,21 +1,23 @@
-//! The Trend switch of the map views: a view coloured by how its figure has
-//! changed over the last 5, 10 or 30 years, as a rate in per cent a year, and
-//! the towns that rose and fell fastest by it.
+//! Change on the map views: a view coloured by how its figure has changed
+//! since a year, as a rate in per cent a year or in the measure's own unit,
+//! and the towns that rose and fell fastest by it (docs/designs/map-views.md,
+//! "Time"). The year counted since is set two ways: so many years back from
+//! the clock (5, 10 or 30, the chips that were the Trend, which move with the
+//! clock), or a year held, set with Shift and a click on the timeline.
 //!
 //! This file is the reckoning alone, kept apart from the painting: what each
-//! square and each town held at the span's two ends (`figures`), the rate
-//! between them (`rate`, `trend_map`), where the scale's ends stand in a year
+//! square and each town held at the two ends (`figures`), the change between
+//! them (`rate`, `trend_map`), where the scale's ends stand in a year
 //! (`trend_ends`) and the movers (`movers`). `overlay::trend_wash` paints it,
-//! one tint to a square. The map views are to be painted otherwise before
-//! long; whatever paints them then can take `TrendMap` and `movers` as they are.
+//! one tint to a square.
 //!
 //! Where the years come from. A recorded run holds every year it played, and
 //! a live game every year since 1750 in the same arrays (`live::apply_year`
 //! writes each year as it closes; a game gone on with from a save plays its
-//! years again), so the span's first year is held whenever the clock is past
-//! it. A trend is of whole years: the months a live game keeps of its prices
-//! and wages (`live::Months`) are not used. Before the span's first year can
-//! be had (1760 for ten years) the view says so and paints nothing.
+//! years again), so the year counted since is held whenever the clock is past
+//! it. A change is of whole years: the months a live game keeps of its prices
+//! and wages (`live::Months`) are not used. Before the year counted since can
+//! be had (1760 for ten years back) the view says so and paints nothing.
 
 use super::*;
 
@@ -61,14 +63,71 @@ impl Span {
     }
 }
 
-/// The trend's setting as a word after a view (`+trend10`, `+trendoff`):
-/// Some(None) for off, None if the word is not one.
-pub fn parse_word(w: &str) -> Option<Option<Span>> {
+/// The year a change is counted since: so many years back from the clock,
+/// moving with it, or a year held (as an index from the run's first).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum When {
+    Back(Span),
+    Year(usize),
+}
+
+/// A change shown on the map: since when, and whether in per cent a year or in
+/// the measure's own unit (`own`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub struct Since {
+    pub when: When,
+    pub own: bool,
+}
+
+impl From<Span> for Since {
+    fn from(s: Span) -> Since {
+        Since { when: When::Back(s), own: false }
+    }
+}
+
+impl Since {
+    /// Since a year held, in per cent a year.
+    pub fn year(k: usize) -> Since {
+        Since { when: When::Year(k), own: false }
+    }
+
+    /// The year counted from, for the clock at year `k`: None where it is not
+    /// before the clock's (too near the run's start, or a year held at or after
+    /// the clock's).
+    pub fn first(self, k: usize) -> Option<usize> {
+        match self.when {
+            When::Back(s) => k.checked_sub(s.years()),
+            When::Year(y) => (y < k).then_some(y),
+        }
+    }
+
+    /// The chip it is, if it is one of the three that move with the clock.
+    pub fn span(self) -> Option<Span> {
+        match self.when {
+            When::Back(s) => Some(s),
+            When::Year(_) => None,
+        }
+    }
+
+    /// The same, in the other unit.
+    pub fn in_own(self, own: bool) -> Since {
+        Since { own, ..self }
+    }
+}
+
+/// The change's setting as a word after a view (`+trend10`, `+trendoff`,
+/// `+since1820` for a year held, of a run that begins in `y0`): Some(None)
+/// for off, None if the word is not one.
+pub fn parse_word(w: &str, y0: i32) -> Option<Option<Since>> {
+    if let Some(y) = w.strip_prefix("since") {
+        let y: i32 = y.trim().parse().ok()?;
+        return (y >= y0).then(|| Some(Since::year((y - y0) as usize)));
+    }
     let rest = w.strip_prefix("trend")?;
     if rest == "off" {
         return Some(None);
     }
-    Span::parse(rest).map(Some)
+    Span::parse(rest).map(|s| Some(s.into()))
 }
 
 /// Whether a measure has a trend: those that colour by an amount that can
@@ -79,6 +138,54 @@ pub fn parse_word(w: &str) -> Option<Option<Span>> {
 /// say why).
 pub fn trends(kind: M) -> bool {
     kind.trends()
+}
+
+/// What a measure's change is called and how it lies: its own Trend where
+/// the table gives one, or else, for a measure with a figure at each square
+/// or town that can be washed in colour (reach, workers on the land), the
+/// figure itself over the land.
+pub struct How {
+    pub what: String,
+    pub lead: String,
+    pub soft: f32,
+    pub lie: crate::overlay::measure::TrendLie,
+}
+
+pub fn how(kind: M, label: &str, year: i32, y0: i32, by_town: bool) -> How {
+    match kind.row().trend.as_ref() {
+        Some(t) => How { what: (t.what)(label), lead: (t.lead)(label, year, y0, by_town), soft: t.soft, lie: t.lie },
+        None => How {
+            what: kind.row().term.to_string(),
+            lead: format!("{} at each square in {year} against {y0}", kind.row().term),
+            soft: 0.5,
+            lie: crate::overlay::measure::TrendLie::Land,
+        },
+    }
+}
+
+/// A measure's figures in year `k` where the table gives it no Trend of its own: each square's
+/// (`at`), else each town's (`town`).
+fn plain_figures(r: &Replay, k: usize, kind: M, which: usize) -> Option<Figures> {
+    let row = kind.row();
+    if let Some(at) = row.at {
+        let cells: Vec<Option<f32>> = (0..r.n).map(|c| if land(r, c) { at(r, k, which, c) } else { None }).collect();
+        return cells.iter().any(|v| v.is_some()).then(|| Figures { cells, towns: vec![None; r.header.towns.len()], on_town_ground: false });
+    }
+    let town = row.town?;
+    let towns: Vec<Option<f32>> = (0..r.header.towns.len()).map(|t| town(r, k, which, t)).collect();
+    Some(Figures { cells: Vec::new(), towns, on_town_ground: false })
+}
+
+/// The change from `a` to `b` in the measure's own unit: the difference, or new or gone where
+/// there was nothing at one end.
+pub fn diff(a: Option<f32>, b: Option<f32>) -> Change {
+    let some = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0);
+    match (some(a), some(b)) {
+        (Some(a), Some(b)) => Change::Rate(b - a),
+        (None, Some(_)) => Change::New,
+        (Some(_), None) => Change::Gone,
+        (None, None) => Change::Nothing,
+    }
 }
 
 /// Under this, the scale's ends never stand: a calm island, whose figures
@@ -146,14 +253,18 @@ pub fn figures(r: &Replay, k: usize, kind: M, which: usize) -> Option<Figures> {
     if k >= r.filled.min(r.ny) {
         return None;
     }
-    (kind.row().trend.as_ref()?.figures)(r, k, which)
+    match kind.row().trend.as_ref() {
+        Some(t) => (t.figures)(r, k, which),
+        None if trends(kind) => plain_figures(r, k, kind, which),
+        None => None,
+    }
 }
 
 /// What became of each square and each town of a view over the span to year `k`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TrendMap {
-    pub span: Span,
-    /// the span's first year, as an index
+    pub since: Since,
+    /// the year counted since, as an index
     pub from: usize,
     /// a change for every square: its own where the view goes square by
     /// square, else its market town's (a good of the works: on the town's own
@@ -164,18 +275,21 @@ pub struct TrendMap {
     pub by_town: bool,
 }
 
-/// The trend of a view over `span` to year `k`. None before the span's first
-/// year is held, or where the view has no trend or shows nothing in year `k`.
-pub fn trend_map(r: &Replay, k: usize, kind: M, which: usize, span: Span) -> Option<TrendMap> {
+/// The change of a view to year `k` since a year. None before the year
+/// counted since is held, or where the view has no change or shows nothing in
+/// year `k`.
+pub fn trend_map(r: &Replay, k: usize, kind: M, which: usize, since: impl Into<Since>) -> Option<TrendMap> {
+    let since = since.into();
     if !trends(kind) {
         return None;
     }
-    let from = k.checked_sub(span.years())?;
+    let from = since.first(k)?;
     let now = figures(r, k, kind, which)?;
     // a good not made at the span's start has no figures then: every town's making of it is new
     let then = figures(r, from, kind, which).unwrap_or(Figures { cells: vec![None; now.cells.len()], towns: vec![None; now.towns.len()], on_town_ground: now.on_town_ground });
-    let n = span.years();
-    let towns: Vec<Change> = (0..now.towns.len()).map(|t| rate(then.towns.get(t).copied().flatten(), now.towns[t], n)).collect();
+    let n = k - from;
+    let change = |a: Option<f32>, b: Option<f32>| if since.own { diff(a, b) } else { rate(a, b, n) };
+    let towns: Vec<Change> = (0..now.towns.len()).map(|t| change(then.towns.get(t).copied().flatten(), now.towns[t])).collect();
     let by_town = now.cells.is_empty();
     let mut cells = vec![Change::Nothing; r.n];
     if by_town {
@@ -190,10 +304,10 @@ pub fn trend_map(r: &Replay, k: usize, kind: M, which: usize, span: Span) -> Opt
         }
     } else {
         for c in (0..r.n).filter(|&c| land(r, c)) {
-            cells[c] = rate(then.cells.get(c).copied().flatten(), now.cells[c], n);
+            cells[c] = change(then.cells.get(c).copied().flatten(), now.cells[c]);
         }
     }
-    Some(TrendMap { span, from, cells, towns, by_town })
+    Some(TrendMap { since, from, cells, towns, by_town })
 }
 
 impl TrendMap {
@@ -214,11 +328,14 @@ impl TrendMap {
 /// Year `k`'s own ends of a view's trend: even about nought, each as far out
 /// as the rate the twentieth part of the squares or towns lie beyond on either
 /// side together (`ranges::trimmed`), never nearer than `LEAST_END`.
-pub fn trend_ends(r: &Replay, k: usize, kind: M, which: usize, span: Span) -> Option<Ends> {
-    let m = trend_map(r, k, kind, which, span)?;
+pub fn trend_ends(r: &Replay, k: usize, kind: M, which: usize, since: impl Into<Since>) -> Option<Ends> {
+    let since = since.into();
+    let m = trend_map(r, k, kind, which, since)?;
     let mut size: Vec<f32> = m.rates().into_iter().map(f32::abs).collect();
     size.sort_by(f32::total_cmp);
-    let b = ranges::trimmed(&size).map_or(LEAST_END, |(_, hi)| hi.max(LEAST_END));
+    // (in a measure's own unit there is no calm to keep pale: the ends stand where the changes do)
+    let least = if since.own { 1e-6 } else { LEAST_END };
+    let b = ranges::trimmed(&size).map_or(least, |(_, hi)| hi.max(least));
     Some(Ends { lo: -b, hi: b })
 }
 
