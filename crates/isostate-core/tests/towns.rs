@@ -56,23 +56,22 @@ fn the_sums_of_kept_ground() {
     assert_eq!(towns::room_beside_works(&on, 0.0), 1.0);
     assert!((towns::room_beside_works(&on, 1.0) - tp.works_room).abs() < 1e-12);
     assert!((towns::room_beside_works(&on, 0.5) - (1.0 - 0.5 * (1.0 - tp.works_room))).abs() < 1e-12);
-    // open land: one use bidding alone pays its bid on the share the land rule gives it
+    // open land: the use that bids most has it and pays its bid, the land rule's rent
     let mut bids = Mat::zeros(C.NS, 2);
-    assert_eq!(towns::open_rent(&on, &bids, 0.0, 0), 0.0, "nobody bids, nobody pays");
+    assert_eq!(towns::open_rent(&bids, 0.0, 0), 0.0, "nobody bids, nobody pays");
     bids[(0, 0)] = 100.0;
-    assert!((towns::open_rent(&on, &bids, 0.0, 0) - 100.0).abs() < 1e-9);
-    let shared = towns::open_rent(&on, &bids, 100.0, 0);
-    assert!((shared - 50.0).abs() < 1e-9, "wild land bidding as much takes half and pays nothing: {shared}");
-    bids[(1, 0)] = 100.0;
-    assert!((towns::open_rent(&on, &bids, 0.0, 0) - 100.0).abs() < 1e-9, "two uses at the same bid pay it between them");
-    assert_eq!(towns::open_rent(&on, &bids, 0.0, 1), 0.0);
+    assert!((towns::open_rent(&bids, 0.0, 0) - 100.0).abs() < 1e-9);
+    assert_eq!(towns::open_rent(&bids, 100.0, 0), 0.0, "where the wild bids as much, it stays wild and pays nothing");
+    bids[(1, 0)] = 60.0;
+    assert!((towns::open_rent(&bids, 0.0, 0) - 100.0).abs() < 1e-9, "the higher bid has the land");
+    assert_eq!(towns::open_rent(&bids, 0.0, 1), 0.0);
     // under the plough: the farm, the pasture and the wood bid, the pits do not
     let plough = towns::plough_uses(&C);
     assert_eq!(plough.iter().map(|&s| C.sector_name[s].as_str()).collect::<Vec<_>>(), ["farm", "pasture", "forestry"]);
     let coal = C.sector_name.iter().position(|n| n == "coalmine").unwrap();
     bids[(coal, 0)] = 1e6;
-    assert!(towns::open_rent(&on, &bids, 0.0, 0) > 1e5, "open land is let to the pit");
-    assert!((towns::plough_rent(&on, &bids, 0.0, 0, &plough) - 100.0).abs() < 1e-9, "the plough's rent is not the pit's");
+    assert!(towns::open_rent(&bids, 0.0, 0) > 1e5, "open land is let to the pit");
+    assert!((towns::plough_rent(&bids, 0.0, 0, &plough) - 100.0).abs() < 1e-9, "the plough's rent is not the pit's");
 }
 
 #[test]
@@ -108,7 +107,7 @@ fn a_town_cell_pays_at_least_the_ploughs_rent() {
     // good farm land is: the cell pays what the plough would, and the town's bill is that much more
     dear = bids.clone();
     dear[(farm, c)] = 1e7;
-    let floor = towns::plough_rent(&P, &dear, wild, c, &plough);
+    let floor = towns::plough_rent(&dear, wild, c, &plough);
     assert!(floor > 100.0 * plain.town_ground_rent[c]);
     let rich = after(&dear, 1.0);
     assert_eq!(rich.town_ground_rent[c], floor, "a works' yard there displaces the plough");

@@ -692,9 +692,13 @@ pub fn export(root: &Path) -> Result<Export, String> {
         } else {
             c.acc.rent / (c.acc.rent + h)
         };
-        let a = HOURS_A_MONTH * m.l_over_lam.powf(alpha) / (h * m.f * m.mult);
+        // A at the row's own hands a square where it names its hectares (compile::hands_a_square), else at the
+        // game's measured 1750; the field and the multiplier are the measured 1750's either way
+        let hands = compile::hands_a_square(&c.acc, h).map(|d| sig(d, 4));
+        let a = HOURS_A_MONTH * hands.unwrap_or(m.l_over_lam).powf(alpha) / (h * m.f * m.mult);
+        let hands = hands.ok_or(m.l_over_lam);
         fixed.insert(c.name.clone(), h / HOURS_A_MONTH * hand.chosen.wage / (1.0 - alpha));
-        sectors.push((l.clone(), c.name.clone(), alpha, a, h, c.acc.rent));
+        sectors.push((l.clone(), c.name.clone(), alpha, a, h, c.acc.rent, hands));
         world.sectors.push(GSector { name: l.sector.clone(), good: c.name.clone(), alpha, a });
     }
     let (prices, by) = compile::recursion(&world, &fixed, rule);
@@ -1116,7 +1120,7 @@ fn opening_return(m: &GMethod, p: &BTreeMap<String, f64>, rule: Rule, world: &Ga
 
 #[allow(clippy::too_many_arguments)]
 fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Good>, prices: &BTreeMap<String, f64>, by: &BTreeMap<String, String>,
-    sectors: &[(LandGood, String, f64, f64, f64, f64)], need: &BTreeMap<usize, String>) -> Result<Vec<(String, String)>, String> {
+    sectors: &[(LandGood, String, f64, f64, f64, f64, Result<f64, f64>)], need: &BTreeMap<usize, String>) -> Result<Vec<(String, String)>, String> {
     let names: BTreeMap<usize, &Good> = cards.iter().map(|(&g, c)| (g, c)).collect();
     let fmt = |x: f64| format!("{}", sig(x, 9));
     let table = |m: &BTreeMap<String, f64>| format!("{{ {} }}", m.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| format!("{k} = {}", fmt(*v))).collect::<Vec<_>>().join(", "));
@@ -1197,10 +1201,15 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
         let _ = writeln!(ct, "{k} = {v}");
     }
     ct.push_str(&tail);
-    for (l, good, alpha, a, h, rent) in sectors {
-        let _ = writeln!(ct, "\n# {}: matter's {:?}; {:.4} hours a load, rent {:.4} hours; A from the game's measured 1750 on {} (hand.toml). {}", l.sector, l.row, h, rent, l.measured, l.why);
+    for (l, good, alpha, a, h, rent, hands) in sectors {
+        let at = match hands {
+            Ok(d) => format!("the row's own hectares, {} hands a square, with the field and multiplier of the game's measured 1750 on {}", fmt(*d), l.measured),
+            Err(_) => format!("the game's measured 1750 on {}", l.measured),
+        };
+        let _ = writeln!(ct, "\n# {}: matter's {:?}; {:.4} hours a load, rent {:.4} hours; A at {at} (hand.toml). {}", l.sector, l.row, h, rent, l.why);
         let _ = writeln!(ct, "[[sector]]\nname = {:?}\nlabel = {:?}\ngood = {good:?}\nalpha = {}\nA = {}\nfield = {:?}\nclass = {:?}\nsquare = {:?}\ndistrict = {:?}",
             l.sector, l.label, fmt(*alpha), sig(*a, 5), l.field, l.class, l.square, l.district);
+        let _ = writeln!(ct, "hands = {}", fmt(*hands.as_ref().unwrap_or_else(|d| d)));
         if l.mine {
             let _ = writeln!(ct, "digs = true\nmine = true");
         }

@@ -224,17 +224,17 @@ fn params_round_trip_and_overrides() {
     let P = test_params();
     let json = serde_json::to_string(&P).unwrap();
     assert_eq!(Params::from_json_str(&json).unwrap(), P);
-    let q = Params::from_toml_str("seed = 3\nland_theta = 2.5\nrent_regime = \"commons\"\nend_year = 1800\n").unwrap();
-    assert_eq!((q.seed, q.land_theta, q.end_year), (3, 2.5, Some(1800)));
+    let q = Params::from_toml_str("seed = 3\nland_fixed_cost = 0.25\nrent_regime = \"commons\"\nend_year = 1800\n").unwrap();
+    assert_eq!((q.seed, q.land_fixed_cost, q.end_year), (3, 0.25, Some(1800)));
     assert_eq!(q.rent_regime, isostate_core::RentRegime::Commons);
     assert_eq!(q.hurdle, P.hurdle, "fields left out keep their defaults");
-    assert!(Params::from_toml_str("land_thetaa = 2.5").is_err(), "a misspelt field is an error");
+    assert!(Params::from_toml_str("land_fixed_costt = 0.25").is_err(), "a misspelt field is an error");
     let r = P.with_json_overrides(r#"{"seed": 11, "price_floor": 0.1}"#).unwrap();
     assert_eq!((r.seed, r.price_floor), (11, 0.1));
     // the same on top of the game's rules, from TOML
     let g = isostate_core::test_params();
     let t = g.with_toml_overrides("seed = 5\nhurdle = 0.2\n").unwrap();
-    assert_eq!((t.seed, t.hurdle, t.land_theta), (5, 0.2, g.land_theta));
+    assert_eq!((t.seed, t.hurdle, t.land_fixed_cost), (5, 0.2, g.land_fixed_cost));
     assert!(g.with_toml_overrides("hurdel = 0.2").is_err());
     // the fields params.json leaves out while they are at their defaults come through an
     // override whether they are at their defaults or not

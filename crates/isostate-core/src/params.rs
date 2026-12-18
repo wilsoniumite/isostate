@@ -184,8 +184,6 @@ pub struct Params {
     pub farm_mach_boost: f64,
     pub farm_mach_input: f64,
     // land market
-    pub land_theta: f64,
-    pub land_adjust: f64,
     pub land_fixed_cost: f64,
     pub expect_rate: f64,
     // forests
@@ -798,8 +796,6 @@ pub fn default_params() -> Params {
         farm_mach_boost: 0.8,
         farm_mach_input: 0.0004,
         // land market
-        land_theta: 3.0,
-        land_adjust: 0.2,
         land_fixed_cost: 0.15,
         expect_rate: 0.3,
         // forests
@@ -1060,6 +1056,11 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// the state that were on in every game (the port's rail planner with
 /// `railways.enabled`, and its two numbers `rail_max_projects` and
 /// `spur_min_flow`). A name with a dot is a setting inside a rule's table.
+/// On 18 December 2026 `land_theta` and `land_adjust` went: the land market
+/// shared a square among the sectors by their bids to the third root and moved
+/// a fifth of the way there a year; a square now goes to the sector that pays
+/// most for it, each taking the land its planned make needs, at the sowing
+/// (`land::ration`).
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
@@ -1077,6 +1078,7 @@ pub const FORGOTTEN: &[&str] = &[
     // the island maker's, gone on 17 December 2026 with its switches: there is one land; and the
     // railway's course, laid in every game since (its switch was off only on the island maker's land)
     "ways",
+    "land_theta", "land_adjust",
     "land.enabled", "land.globe.enabled", "land.fine", "land.land_fraction", "land.relief", "land.coarse_steps", "land.fine_steps", "land.erodibility", "land.deposition", "land.creep", "land.max_slope", "land.upland_lakes", "land.lowland_lake", "land.rain", "land.lakes",
 ];
 

@@ -141,33 +141,20 @@ pub fn room_beside_works(P: &Params, ks: f64) -> f64 {
     1.0 - (1.0 - P.towns.works_room.clamp(0.0, 1.0)) * ks.clamp(0.0, 1.0)
 }
 
-/// What a whole clear cell would pay if it were shared out among `uses` (rows of
-/// `bids`) in proportion to bid^(1/theta), as `land::update_land_use` shares it,
-/// the wild share paying nothing.
-fn shared_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize, uses: &[usize]) -> f64 {
-    let log = |b: f64| if b > 0.0 { m::ln(b.max(1e-12)) / P.land_theta } else { f64::NEG_INFINITY };
-    let mut mx = log(wild_bid);
-    for &s in uses {
-        mx = mx.max(log(bids[(s, c)]));
-    }
-    if !mx.is_finite() {
-        return 0.0;
-    }
-    let mut zsum = m::exp(log(wild_bid) - mx);
-    let mut rent = 0.0;
-    for &s in uses {
-        let z = m::exp(log(bids[(s, c)]) - mx);
-        zsum += z;
-        rent += z * bids[(s, c)];
-    }
-    rent / zsum.max(1e-12)
+/// What a whole clear cell would pay to the highest bidder among `uses` (rows
+/// of `bids`, each a use's rent at what is asked of it, `land::ration`), as
+/// `land::update_land_use` gives it: nothing where none pays more than the
+/// wild's bid, for it would stay wild.
+fn shared_rent(bids: &Mat, wild_bid: f64, c: usize, uses: &[usize]) -> f64 {
+    let best = uses.iter().map(|&s| bids[(s, c)]).fold(f64::NEG_INFINITY, f64::max);
+    if best > wild_bid { best } else { 0.0 }
 }
 
 /// What a whole clear cell would pay as open land, every use bidding for it,
 /// pits and quarries too: the rent of the open cell beside it.
-pub fn open_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize) -> f64 {
+pub fn open_rent(bids: &Mat, wild_bid: f64, c: usize) -> f64 {
     let all: Vec<usize> = (0..bids.rows).collect();
-    shared_rent(P, bids, wild_bid, c, &all)
+    shared_rent(bids, wild_bid, c, &all)
 }
 
 /// The land uses of the plough: farm, pasture and woodland.
@@ -180,8 +167,8 @@ pub fn plough_uses(C: &Content) -> Vec<usize> {
 /// town is not what its houses displaced, and a pit's bid swings with the price
 /// of what it digs; held to that, a town on a coalfield paid half its wages in
 /// rent in a dear year, and a hamlet founded on one several times its wages.
-pub fn plough_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize, plough: &[usize]) -> f64 {
-    shared_rent(P, bids, wild_bid, c, plough)
+pub fn plough_rent(bids: &Mat, wild_bid: f64, c: usize, plough: &[usize]) -> f64 {
+    shared_rent(bids, wild_bid, c, plough)
 }
 
 // ---------------------------------------------------------------- the year
@@ -379,7 +366,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
             stack.push(c);
             // ground: the square is built whole where the town's rent for it outbids the plough
             if let Some(bid) = square_bid {
-                filled[c] = bid * room_beside_works(P, ks[c]) >= P.ground.outbid * plough_rent(P, bids, wild_bid, c, &plough);
+                filled[c] = bid * room_beside_works(P, ks[c]) >= P.ground.outbid * plough_rent(bids, wild_bid, c, &plough);
             }
             total += room_of(&st.town_built, &filled, c);
             added += 1;
@@ -440,7 +427,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
             let per_head = P.urban_rent_rate * wbar[i] * (1.0 - st.dist[(i, c)] / fringe).max(0.0);
             // what the cell would pay if houses stood on all of it
             let houses = clear[j] * per_room * per_head;
-            let floor = if wbar[i] > 0.0 { plough_rent(P, bids, wild_bid, c, &plough) } else { 0.0 };
+            let floor = if wbar[i] > 0.0 { plough_rent(bids, wild_bid, c, &plough) } else { 0.0 };
             st.town_room[c] = rooms[j];
             // a works' yard displaces the houses or the plough, whichever pays more
             st.town_ground_rent[c] = houses.max(floor);
@@ -510,7 +497,7 @@ pub fn price_ground(st: &mut State, P: &Params, wbar: &[f64]) {
         } else if st.cell_K_share[c] >= 0.6 && st.world.land[c] && st.catch[c] >= 0 {
             let w = wbar[st.catch[c] as usize];
             if w > 0.0 {
-                st.land_rent_only[c] = open_rent(P, &st.bids, P.land_fixed_cost * w, c);
+                st.land_rent_only[c] = open_rent(&st.bids, P.land_fixed_cost * w, c);
             }
         }
     }

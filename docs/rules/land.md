@@ -20,7 +20,15 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 ### The land market (land.rs)
 
-Each year `sector_bids` prices the monthly rent each land sector could pay on each cell; `update_land_use` shares a cell by bid^(1/`land_theta`) against the wild's bid (`land_fixed_cost` × the town's wage) and moves the shares `land_adjust` of the way there. Clearing gives timber ([woods.md](woods.md)). Town ground: [towns.md](towns.md).
+Land is rationed by its rent, as von Thünen's is. Once a year, at the sowing, each square goes to the sector that pays most for it, and each sector takes the land its planned make needs (`update_land_use`, `ration`).
+
+1. **What a square gives** (`sector_terms`). A sector whose card names the hands a square of its row (`hands`, matter's `hands_a_square`: the units a square of 400 hectares gives a month at the farmland a unit of the row takes with its folds, times the row's hours a unit) works a square by those hands, and its runs there are `A f D^(1 - alpha)`, at the square's field and the town's husbandry, tools and machines. Its A is set at that density, so a field gives what the row's hectares give: the farm 69.6 hands a square, the meadow 34.3, the pasture 104, the flax 51.7, the hemp 58.4, the cotton 35.7. A card that names none (the port's) works a square by the hands that pay best at the year's prices, no more than its town has.
+2. **What it can pay** (`Terms::rent`). A run's price at the town less its carting to market and its inputs, times the runs, less the bill for the work: `npr y - bill`.
+3. **What is asked** (`asks`). Each town's market area feeds its own buyers: a sector asks for the runs its town's buyers asked for last month, whether or not they got it (`State::requests`). The shelves are not counted, for a harvest is laid up once a year. A sector that digs asks for no surface (its workings are given theirs, [mines.md](mines.md)).
+4. **Who has which square** (`ration`, in each town's market area, `ration_towns`). Each sector's price a run is raised or lowered by `mu` until the squares where it pays most, `(npr + mu) y - bill`, give what is asked: the bids at those prices set where what is asked of the land equals its area. The squares a sector pays most for by the widest margin are its first; its last square is shared with the next bidder; what no sector pays more for than the wild's bid (`land_fixed_cost` × the town's wage) stays wild. A square that gives a sector under a hundredth of what its best square in the market gives is no field of its (`POOREST`), or a sector asked for more than its land can give would raise its price without end. Two sectors on a line of squares from a town give von Thünen's rings, the one dearer to cart nearest the town (`two_sectors_on_a_line_from_a_town_give_von_thunens_rings`). The rent a square pays and the map shows is what it earns at the year's prices, `npr y - bill` and never below nothing: `mu` says which squares a sector takes, and the market's prices, which move with what the fields bring in, pay for them.
+5. **The sowing.** A field is sown for a year: the land changes its use once a year, whole, and its hands go with it. A square a sector kept keeps its hands, as many more or fewer as its share changed; a square new to it is worked by as many a square as its land in the town had.
+
+Before anyone has asked for anything (the first allocation), each square goes to the sector that bids most for it. Clearing gives timber ([woods.md](woods.md)). Town ground pays at least what the plough would, the highest bid of the farm, the pasture and the wood on its square ([towns.md](towns.md)).
 
 ## Its numbers
 
@@ -43,7 +51,10 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 | `COAL_SCALE`, `IRON_SCALE` | 2, 4; cut 0.18, 0.15 | grade to field: coal's for coal, iron's for every other ground (the only ore measured against the island) | by hand |
 | shelf | A 0.10 sand, 0.063 silt; 10 m closure | coast floor | Dean's profile |
 | `SITES_APART` | 17 cells | first towns apart | by hand |
-| `land_theta`, `land_adjust`, `land_fixed_cost` | 3, 0.2, 0.15 | land market | by hand |
+| `land_fixed_cost` | 0.15 of a month's wage | the wild's bid: the margin of cultivation | by hand |
+| a sector's `hands` | from its row's hectares | the hands a square, the density its A is set at | matter's rows (`hands_a_square`); the forest and the pits at the game's measured 1750 (hand.toml) |
+| `ROUNDS` | 60 | the land market's rounds a year; it settles in a few | by hand |
+| `POOREST` | 0.01 | the least a square gives a sector, against its market's best, to be its field | by hand |
 
 ## Crops from the climate
 
@@ -71,5 +82,7 @@ The farm's grain is the cereal that brings most (wheat, barley, oats, rye, maize
 - Every cereal yields as much grain as wheat where its year fits it as well: no source opened gave maize's, rice's or the millets' yields before 1900 beside wheat's. Rice's far heavier work an acre is not counted.
 - The potato, the crops of the table's other goods (sugar, tea, tobacco, the vine) and the orchards are not in the table.
 - Rivers are drawn 2.5 times too wide, and the core's meanders are laid on the planet's courses; [water-ground.md](../designs/water-ground.md).
-- The land market's logit width and speed are picked by hand: ROADMAP "Prices that ration".
+- A town's land feeds its own buyers: the market does not plan for what another town will buy of it, and the merchants carry what is over.
+- What is asked is one month's asking, December's: a good asked for by the season would be planned short or long.
+- The forest's density is the game's own measured 1750, not a row's: matter's "cut wood" counts the hectares felled, not those grown.
 - The tests' land is cut at today's cell size; when regions grow, it keeps its own size and needs no cutting again unless the cell does.

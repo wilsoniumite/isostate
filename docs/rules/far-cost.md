@@ -36,7 +36,7 @@ Everything else is read: the content's weights, prices, props and widths, `carri
 - Where machines hold part of a land sector's work the hiring factor is fixed at last month's wage, so that the month's search for the wage keeps one sum for each town and sector. The power in `hiring` is kept by unit (`util::Kept`); taking it fresh each month was sixty million powers in a run to 2050.
 - The town's log-sum is the same for every square of the town and is kept through the year's reckoning; working it out again on each square cost a fifth of the rule's time.
 - The content's weights for building work (12), services and care are cargo weights for the cart bill. A journey must never read them: at 12 building work was a fifth to a half of `c` near the towns.
-- It thins far squares; it does not empty them. The land rule gives every bidder a share by `bid^(1/3)`, so a bid cut to half keeps four fifths of its share. An edge to the settled land needs a cost the first hand must pay before earning anything.
+- It moves the edge of the settled land in by the cost of the hands' journey: the land rule gives a square to the highest bid, so a far square whose bid the journey cuts below the next use's goes to that use or stays wild.
 
 ## What is wrong with it
 

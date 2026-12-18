@@ -49,7 +49,8 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// 11 keeps the debts between purses and which goods have a price; 12 a
 /// works' steps for its method, and the shops a counted works stands for; 13
 /// every ground the region holds in place of coal and ore, goods.md, piece 4;
-/// 14 a field for each crop and the fish the water holds, piece 5.)
+/// 14 a field for each crop, the fish the water holds and the hands a square
+/// each land sector is worked by, piece 5.)
 pub const LAYOUT: u32 = 14;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
@@ -1318,7 +1319,7 @@ keep!(ChronicleState { kinds, reached, branch_opened, branch_extended, city_pass
 use crate::city::CityState;
 keep!(CityState { hands_was, scale });
 use crate::content::Content;
-keep!(Content { start_year, end_year, G, good_begins, shop_when_known, good_name, good_label, good_color, good_index, weight, base_price, unit_t, no_mass, S, service_name, service_label, subsistence, shares, lord_shares, shares_rich, shares_lean, props, servers, heat, fuel_goods, NS, sector_name, sector_label, sector_good, sector_outputs, sector_alpha, sector_A, sector_field, sector_mine, sector_digs, sector_class, sector_square, sector_district, sector_trade, M, method_name, method_label, method_out, method_outputs, m_in, m_heat, m_labor, m_cap, m_K0, m_min_capacity, m_A0, m_Q0, m_b, NT, tech_name, tech_label, tech_kind, tech_known, tech_plural, tech_disc, tech_headline, tech_story, stage, decay, stock0, traded, stock_months, opens_dear, theta, ends, method_group, method_seed, tech_target, tech_after, tech_per_head, causes, tech_needs, rungs, tech_medicine, m_ground, m_ground_history, m_water_kw, m_fixed_inputs, tasks, improvements, improvement_lines, land_goods, land_learns_on, land_rungs, land_machines, news_groups, news_crossings, goods_sections, goods_groups });
+keep!(Content { start_year, end_year, G, good_begins, shop_when_known, good_name, good_label, good_color, good_index, weight, base_price, unit_t, no_mass, S, service_name, service_label, subsistence, shares, lord_shares, shares_rich, shares_lean, props, servers, heat, fuel_goods, NS, sector_name, sector_label, sector_good, sector_outputs, sector_alpha, sector_A, sector_hands, sector_field, sector_mine, sector_digs, sector_class, sector_square, sector_district, sector_trade, M, method_name, method_label, method_out, method_outputs, m_in, m_heat, m_labor, m_cap, m_K0, m_min_capacity, m_A0, m_Q0, m_b, NT, tech_name, tech_label, tech_kind, tech_known, tech_plural, tech_disc, tech_headline, tech_story, stage, decay, stock0, traded, stock_months, opens_dear, theta, ends, method_group, method_seed, tech_target, tech_after, tech_per_head, causes, tech_needs, rungs, tech_medicine, m_ground, m_ground_history, m_water_kw, m_fixed_inputs, tasks, improvements, improvement_lines, land_goods, land_learns_on, land_rungs, land_machines, news_groups, news_crossings, goods_sections, goods_groups });
 use crate::crossings::CrossingState;
 keep!(CrossingState { table, built, traffic, works, bridges, begun });
 use crate::engel::EngelState;

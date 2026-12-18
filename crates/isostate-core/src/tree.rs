@@ -210,6 +210,7 @@ struct OverSector {
     alpha: Option<f64>,
     #[serde(rename = "A")]
     a: Option<f64>,
+    hands: Option<f64>,
     field: Option<String>,
     class: Option<String>,
     digs: Option<bool>,
@@ -397,6 +398,7 @@ fn raw_of(C: &Content) -> RawContent {
                 good: C.good_name[C.sector_good[s]].clone(),
                 alpha: C.sector_alpha[s],
                 a: C.sector_A[s],
+                hands: (C.sector_hands[s] > 0.0).then_some(C.sector_hands[s]),
                 field: C.sector_field[s].clone(),
                 class: crate::record::DISP[C.sector_class[s] as usize].to_string(),
                 digs: C.sector_digs[s],
@@ -667,6 +669,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.field = o.field.clone().unwrap_or(std::mem::take(&mut r.field));
                 r.alpha = o.alpha.unwrap_or(r.alpha);
                 r.a = o.a.unwrap_or(r.a);
+                r.hands = o.hands.or(r.hands);
                 r.class = o.class.clone().unwrap_or(std::mem::take(&mut r.class));
                 r.digs = o.digs.unwrap_or(r.digs);
                 r.mine = o.mine.unwrap_or(r.mine);
@@ -680,6 +683,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 good: o.good.clone().ok_or_else(|| missing("sector", &o.name, "good"))?,
                 alpha: o.alpha.ok_or_else(|| missing("sector", &o.name, "alpha"))?,
                 a: o.a.ok_or_else(|| missing("sector", &o.name, "A"))?,
+                hands: o.hands,
                 field: o.field.clone().ok_or_else(|| missing("sector", &o.name, "field"))?,
                 class: o.class.clone().ok_or_else(|| missing("sector", &o.name, "class"))?,
                 digs: o.digs.unwrap_or(false),

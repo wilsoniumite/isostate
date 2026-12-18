@@ -124,7 +124,7 @@
 //! of base. The brake falls on each output, and what the merchants refuse is thrown away at the
 //! works, neither stocked nor a cause of short time. A full site goes to the works that bid most (its
 //! surplus a unit of site at the month's prices), in that order, with no logit; its rent moves at the
-//! core's speed for the land (`land_adjust`, 0.2 a month) toward the surplus a unit of site of the
+//! core's old speed for the land (`land_adjust`, 0.2, gone on 18 December 2026) toward the surplus a unit of site of the
 //! last works served while the works ask for more of the site than it holds, and toward nought
 //! otherwise. It is never set against an importer.
 //!
@@ -405,8 +405,8 @@ pub const TARGET_MARGIN: f64 = 0.03;
 pub const BAND: f64 = 0.04;
 /// `depreciation`, params.rs :838: the wear of a year.
 pub const WEAR: f64 = 0.04;
-/// `land_adjust`, params.rs :853: the share of the way the land's use moves a month, the speed arm
-/// B's rent moves at.
+/// The core's `land_adjust` until 18 December 2026 (the land now changes its use whole at the
+/// sowing): the share of the way the land's use moved, the speed arm B's rent moves at.
 pub const LAND_ADJUST: f64 = 0.2;
 /// `expect_rate`, params.rs :855.
 pub const EXPECT_RATE: f64 = 0.3;

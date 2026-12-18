@@ -50,7 +50,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Money issue: `money`, money.rs:45 | new money | made up | 1.75% a year |
 | Paying and lending: `money::pay`, money.rs | nobody pays with money they lack | half | lenders the town's landlords and households, at no interest; a merchants' stock counted to `SELLABLE_MONTHS` 8 of its sales |
 | Common fund, commons.rs, econ.rs:1893 | rent shared by head | made up | pays 0.9 a month of what it holds, nothing while in debt |
-| Land market, land.rs | land goes to the highest rent | half | logit `land_theta` 3, `land_adjust` 0.2 a year, `land_fixed_cost` 0.15 |
+| Land market, land.rs | each square to the highest rent, each sector taking the land its town asks for at its row's yield, once a year at the sowing (von Thünen) | yes | `land_fixed_cost` 0.15 (the wild's bid) |
 | Pace of plant orders: `pace`, pace.rs | plant comes in over a year | half | one twelfth a month (`months` 12); the warm-up's quarter (`QUARTER_SHARE` 0.25) |
 
 ## Works and investment

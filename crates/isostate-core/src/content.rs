@@ -73,6 +73,11 @@ pub struct Content {
     pub sector_outputs: Vec<Outputs>,
     pub sector_alpha: Vec<f64>,
     pub sector_A: Vec<f64>,
+    /// The hands a whole square of the sector is worked by, the density its
+    /// `A` was set at: its row's own hectares where the row names them
+    /// (`hands` on its card), else 0, and the square is worked by the hands
+    /// that pay best at the year's prices (`land::sector_terms`).
+    pub sector_hands: Vec<f64>,
     pub sector_field: Vec<String>,
     /// The sector's pits go below ground: pumps and wagonways serve them, and
     /// no town spreads over their ground (`mine` on its card).
@@ -575,6 +580,9 @@ pub(crate) struct RawSector {
     pub(crate) alpha: f64,
     #[serde(rename = "A")]
     pub(crate) a: f64,
+    /// The hands a whole square is worked by (`Content::sector_hands`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) hands: Option<f64>,
     pub(crate) field: String,
     /// How the map draws it: a name of `record::DISP`.
     pub(crate) class: String,
@@ -880,6 +888,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         sector_outputs: Vec::new(),
         sector_alpha: sectors.iter().map(|s| s.alpha).collect(),
         sector_A: sectors.iter().map(|s| s.a).collect(),
+        sector_hands: sectors.iter().map(|s| s.hands.unwrap_or(0.0)).collect(),
         sector_field: sectors.iter().map(|s| s.field.clone()).collect(),
         sector_mine: sectors.iter().map(|s| s.mine).collect(),
         sector_digs: sectors.iter().map(|s| s.digs).collect(),
