@@ -34,13 +34,16 @@ Four lines of work that can go side by side. Within a line, in this order.
 - [ ] Who knows how: one number for all ideas
 - [ ] Towns by cause, then regions half as long again
 
-**Economy** · [works](designs/works.md), [prices](designs/market.md), [incomes](designs/incomes.md)
+**Economy** · [works](designs/works.md), [prices](designs/market.md), [the rate](designs/rate.md), [incomes](designs/incomes.md), [hours](designs/hours.md)
 - [x] No price without a maker; nobody pays with money they lack
 - [x] W1 and W2: works hold steps, shops are counted
 - [ ] Prices that ration
-- [ ] W3 and W4: plant at its real size, savings and one rate of interest
-- [ ] Incomes from work and property, one rule for every need
-- [ ] W5 and W6: several steps under one roof, make or buy
+- [ ] The rate, R1: one price for waiting, on the loans there are
+- [ ] Incomes from work and property, one rule for every need, rest among them; saving with a reason (R2); hours chosen (hours, 1 and 2)
+- [ ] The bank, and what ground is worth (R3 to R5)
+- [ ] W3: plant at its real size, once the towns of 1750 are peopled as the land feeds (World, towns by cause)
+- [ ] Work for oneself: free land and the house (hours, 3 to 5)
+- [ ] W5 and W6: several steps under one roof, make or buy, on one reckoning of what a good costs
 
 **Front door** · [design](designs/front-door.md)
 - [ ] The plates move while the planet is made
