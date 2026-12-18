@@ -166,3 +166,7 @@ Each lands alone, and the game is whole after each.
 - One colour for two quantities, on a square key.
 
 The slice stays in [screens.md](screens.md), section 4.
+
+## Left, once all nine were built
+
+From 7 to 9: the great families' land shows in no game begun today, which has no great families; the sheet lays its twelve years on a scale of their own, not the legend's; the swipe compares the Colour row alone, the other rows staying the clock's year's; the district goods' routes are laid by the Output view's spread, so a crop's paths from its fields are as rough as that spread; migration in a late year is a bundle of long straight arcs (being mended on `window-small`). From 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic give it no line, having no figure at a town or a square (`graph::follows`); contours through figures that step at squares' edges run straight along them.
