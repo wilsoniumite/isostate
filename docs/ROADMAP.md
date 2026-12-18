@@ -14,8 +14,8 @@ So that everything after it is built once.
 
 - [x] **The 300-goods game is the main line.** 0.6.0 is the record of the old one.
 - [x] **The clear-out, the short gate, the short docs.**
-- [ ] **Saves that keep the world** · [design](designs/saves.md) · **start here**
-- [ ] **One window** · [design](designs/front-door.md), piece 1
+- [x] **Saves that keep the world** · [design](designs/saves.md)
+- [ ] **One window** · [design](designs/front-door.md), piece 1 · **start here**
 
 ## 2. Before the big play
 

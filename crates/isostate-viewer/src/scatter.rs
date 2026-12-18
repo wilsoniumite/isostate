@@ -433,6 +433,7 @@ fn highest_under(g: &Ground, (x, z, yaw): (f32, f32, f32), (w, d): (f32, f32)) -
 }
 
 /// Ground set aside for a works: the box round its yard, and the years it stands.
+#[derive(Clone, Copy)]
 struct Lot {
     x: f32,
     z: f32,
@@ -440,6 +441,104 @@ struct Lot {
     hz: f32,
     from: usize,
     to: usize,
+}
+
+/// The ground set aside in a cell, in buckets by where each lot's middle
+/// is, so that the lots near a point are found without looking at all of
+/// them: a town's cell has had thousands of works by 1900, and a game opened
+/// from a save lays every one of them out at once. It holds the lots' places
+/// in the cell's list (`lay_out`'s `lots`), and grows with it. What it finds
+/// is what looking at every lot finds, to the bit.
+struct LotGrid {
+    x0: f32,
+    z0: f32,
+    side: f32,
+    n: usize,
+    buckets: Vec<Vec<u32>>,
+    /// the lots by the buckets their ground reaches into: those that meet a box
+    cover: Vec<Vec<u32>>,
+    /// the largest half side of any lot
+    half: f32,
+}
+
+impl LotGrid {
+    /// A grid over cell (cx, cy), for about `works` lots.
+    fn new(cx: f32, cy: f32, works: usize) -> LotGrid {
+        // (about four lots to a bucket, and never more buckets than 64 a side)
+        let n = ((works as f32 / 4.0).sqrt().ceil() as usize).clamp(1, 64);
+        LotGrid { x0: cx, z0: cy, side: 1.0 / n as f32, n, buckets: vec![Vec::new(); n * n], cover: vec![Vec::new(); n * n], half: 0.0 }
+    }
+
+    fn bucket(&self, x: f32, z: f32) -> (usize, usize) {
+        let at = |v: f32, o: f32| (((v - o) / self.side).floor().max(0.0) as usize).min(self.n - 1);
+        (at(x, self.x0), at(z, self.z0))
+    }
+
+    /// The lot at place `i` in the cell's list.
+    fn add(&mut self, i: usize, l: &Lot) {
+        let (bx, bz) = self.bucket(l.x, l.z);
+        self.buckets[bz * self.n + bx].push(i as u32);
+        self.half = self.half.max(l.hx).max(l.hz);
+        let (a, b) = (self.bucket(l.x - l.hx, l.z - l.hz), self.bucket(l.x + l.hx, l.z + l.hz));
+        for jz in a.1..=b.1 {
+            for jx in a.0..=b.0 {
+                self.cover[jz * self.n + jx].push(i as u32);
+            }
+        }
+    }
+
+    /// Every lot whose middle is within `reach` of (x, z) along x and along z, and some further,
+    /// each once.
+    fn middles(&self, x: f32, z: f32, reach: f32) -> impl Iterator<Item = usize> + '_ {
+        let (a, b) = (self.bucket(x - reach, z - reach), self.bucket(x + reach, z + reach));
+        (a.1..=b.1).flat_map(move |jz| (a.0..=b.0).flat_map(move |jx| self.buckets[jz * self.n + jx].iter().map(|&i| i as usize)))
+    }
+
+    /// Every lot whose ground meets the box of half sides (hx, hz) at (x, z), and some that
+    /// do not, some more than once: those whose ground reaches into a bucket the box does.
+    fn around(&self, x: f32, z: f32, hx: f32, hz: f32) -> impl Iterator<Item = usize> + '_ {
+        let (a, b) = (self.bucket(x - hx, z - hz), self.bucket(x + hx, z + hz));
+        (a.1..=b.1).flat_map(move |jz| (a.0..=b.0).flat_map(move |jx| self.cover[jz * self.n + jx].iter().map(|&i| i as usize)))
+    }
+
+    /// The least of `dist` over every lot, where `dist` of a lot is never less than `least` of
+    /// how far its middle is from (x, z) along x or along z: the buckets are looked at ring by
+    /// ring outwards from the point's own, until no lot further out could come nearer. (A
+    /// point and the middles of the lots are in the cell: a lot outside it would be counted
+    /// in the bucket at the cell's edge, and might be passed over.)
+    fn least(&self, lots: &[Lot], x: f32, z: f32, dist: impl Fn(usize, &Lot) -> f32, least: impl Fn(f32) -> f32) -> f32 {
+        let mut best = f32::MAX;
+        let (bx, bz) = self.bucket(x, z);
+        for k in 0..self.n {
+            // (a lot in ring k or further out is at least k - 1 buckets' sides away along x or
+            // z, the point being anywhere in its own bucket)
+            if best <= least(k.saturating_sub(1) as f32 * self.side) {
+                break;
+            }
+            let (lo_x, hi_x, lo_z, hi_z) = (bx as isize - k as isize, bx + k, bz as isize - k as isize, bz + k);
+            for jz in lo_z.max(0) as usize..=hi_z.min(self.n - 1) {
+                for jx in lo_x.max(0) as usize..=hi_x.min(self.n - 1) {
+                    // the ring only: the buckets inside it were looked at before
+                    if jx as isize != lo_x && jx != hi_x && jz as isize != lo_z && jz != hi_z {
+                        continue;
+                    }
+                    for &i in &self.buckets[jz * self.n + jx] {
+                        best = best.min(dist(i as usize, &lots[i as usize]));
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// Whether any lot for which `counts` says so meets the box of half sides (hx, hz) at (x,
+    /// z), `apart` kept between them.
+    fn meets(&self, lots: &[Lot], x: f32, z: f32, hx: f32, hz: f32, apart: f32, counts: impl Fn(usize, &Lot) -> bool) -> bool {
+        self.around(x, z, hx + apart, hz + apart).any(|i| {
+            let l = &lots[i];
+            (l.x - x).abs() < l.hx + hx + apart && (l.z - z).abs() < l.hz + hz + apart && counts(i, l)
+        })
+    }
 }
 
 /// How a works stands when its cell is laid out: with no ground yet; with
@@ -464,7 +563,7 @@ enum Held {
 /// but what has to. A cell laid out for the first time has nothing to keep,
 /// so a recorded run is laid out as it always was.
 #[allow(clippy::too_many_arguments)]
-fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[Track], yards: &[towns::Churchyard], cell: usize, firms: &[usize], lives: &[(usize, usize, f32)], rungs: &[i32], held: &[Held], slots: &mut Slots) -> (usize, usize) {
+fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[Track], yards: &[towns::Churchyard], cell: usize, firms: &[usize], lives: &[(usize, usize, f32)], rungs: &[i32], held: &[Held], slots: &mut CellGround) -> (usize, usize) {
     let (cx, cy) = ((cell % r.w) as f32, (cell / r.w) as f32);
     // the churchyards that reach into this cell, or near it
     let yards: Vec<&towns::Churchyard> = yards.iter().filter(|y| y.meets_box(cx + 0.5, cy + 0.5, 0.55, 0.55)).collect();
@@ -497,11 +596,18 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
     // the year the line that runs through a point of the map was laid there
     let rail_year = |x: f32, z: f32| railed_at((z.floor().max(0.0) as usize).min(r.h - 1) * r.w + (x.floor().max(0.0) as usize).min(r.w - 1)).map(|k| r.y0 + k as i32);
     let process: Vec<site::Process> = firms.iter().map(|&f| process_of(&r.header, r.header.firms[f].method)).collect();
-    let process_of = |f: usize| &process[firms.iter().position(|&o| o == f).unwrap()];
-    // one works makes what another uses
+    // (each works' place in the cell's list, looked up and not searched for: a cell of a town in
+    // 1900 has had thousands of works, and a game opened lays all of them out at once)
+    let place: std::collections::HashMap<usize, usize> = firms.iter().enumerate().map(|(i, &f)| (f, i)).collect();
+    let process_of = |f: usize| &process[place[&f]];
+    // one works makes what another uses (asked of their ways of working, once for each two)
+    let chain_of = std::cell::RefCell::new(std::collections::HashMap::<(usize, usize), bool>::new());
     let chained = |a: usize, b: usize| {
-        let (pa, pb) = (process_of(a), process_of(b));
-        pb.inputs.iter().any(|(good, _)| good.name == pa.output.name) || pa.inputs.iter().any(|(good, _)| good.name == pb.output.name)
+        let key = (r.header.firms[a].method, r.header.firms[b].method);
+        *chain_of.borrow_mut().entry(key).or_insert_with(|| {
+            let (pa, pb) = (process_of(a), process_of(b));
+            pb.inputs.iter().any(|(good, _)| good.name == pa.output.name) || pa.inputs.iter().any(|(good, _)| good.name == pb.output.name)
+        })
     };
     let mut placed: Vec<usize> = Vec::new();
     // where the land is nearly all shore, river or road, the smallest works make do with less:
@@ -525,6 +631,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
     };
     let mut tight: Option<Vec<(f32, f32, f32)>> = None;
     let mut lots: Vec<Lot> = Vec::new();
+    let mut grid = LotGrid::new(cx, cy, firms.len());
     let (mut squeezed, mut homeless) = (0, 0);
     let quarter_of = |yaw: f32| (yaw / std::f32::consts::FRAC_PI_2).round() as i32;
     // the works that keep their ground: it is set aside before any other is found a spot
@@ -534,6 +641,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         let (w, d) = (x1 - x0, z1 - z0);
         let (hx, hz) = if quarter_of(yaw) % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
         lots.push(Lot { x, z, hx, hz, from, to });
+        grid.add(lots.len() - 1, &lots[lots.len() - 1]);
         placed.push(f);
         // (what its sides face is looked at again, since the railway may have come by it; its
         // outline is not, and if a road has come to press on a corner the plot stays as it was)
@@ -552,14 +660,21 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         let heavy = p.inputs.iter().any(|(good, _)| good.weight >= 1.5) || p.output.weight >= 1.2;
         let wheel = stream && wheeled(f);
         let by_rail = heavy && railed.map_or(false, |k| k <= from);
+        // the ground set aside for the works that stand in any of its years: the only ones it can
+        // meet (gathered once, and not looked for again at every spot and size it is tried at)
+        // the works it can meet: those that stand in any of its years
+        let theirs = |l: &Lot| from < l.to && l.from < to;
         // (a works already there that makes what this one uses, or uses what it makes, draws it nearer)
-        let pull: Vec<f32> = placed.iter().map(|&o| if chained(f, o) { 0.6 } else { 1.0 }).collect();
+        let pull = |i: usize| if chained(f, placed[i]) { 0.6 } else { 1.0 };
+        let half = grid.half;
         // the spots in the order it likes them: by what it was founded for, and by the works already there
         let mut order: Vec<(f32, usize)> = (0..spots.len())
             .map(|i| {
                 let (s, n) = (&spots[i], near[i]);
                 let drawn = if wheel { water[i].max(0.05) } else if by_rail { n.1.min(1.0) } else { n.0.min(1.0) };
-                let by = lots.iter().zip(&pull).filter(|(l, _)| from < l.to && l.from < to).map(|(l, &pull)| (((l.x - s.0).abs() - l.hx).max(0.0).hypot(((l.z - s.1).abs() - l.hz).max(0.0))) * pull).fold(f32::MAX, f32::min);
+                // (the box's distance, never less than the middle's along x or z less the largest half
+                // side, and drawn nearer by a pull of 0.6 at the most)
+                let by = grid.least(&lots, s.0, s.1, |i, l| if theirs(l) { (((l.x - s.0).abs() - l.hx).max(0.0).hypot(((l.z - s.1).abs() - l.hz).max(0.0))) * pull(i) } else { f32::MAX }, |d| 0.6 * (d - half).max(0.0));
                 // the fire trades and the mills keep out past the edge of the town: it is the
                 // town's own trades that stand among its houses
                 let in_town = if matches!(kind, Kind::HandLoom | Kind::Smithy | Kind::Millwright | Kind::Shops) { 0.0 } else { town.map_or(0.0, |(tx, tz)| (0.34 - (tx - s.0).hypot(tz - s.1)).max(0.0) * 2.5) };
@@ -577,14 +692,15 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         };
         let own = works::rung_size(rungs[f], firm_phase(f));
         // does a yard with these half sizes fit at this spot?
-        let fits = |x: f32, z: f32, hx: f32, hz: f32, lots: &[Lot], room: Room| -> bool {
+        let fits = |x: f32, z: f32, hx: f32, hz: f32, grid: &LotGrid, lots: &[Lot], room: Room| -> bool {
             let strict = room == Room::Proper;
             let edge = if strict { 0.04 } else { 0.01 };
             if x - hx < cx + edge || x + hx > cx + 1.0 - edge || z - hz < cy + edge || z + hz > cy + 1.0 - edge {
                 return false;
             }
             let apart = if room == Room::Any { 0.004 } else { 0.012 };
-            if lots.iter().any(|l| (l.x - x).abs() < l.hx + hx + apart && (l.z - z).abs() < l.hz + hz + apart && from < l.to && l.from < to) {
+            // (the lots of the works that stand in any of its years)
+            if grid.meets(lots, x, z, hx, hz, apart, |_, l| theirs(l)) {
                 return false;
             }
             if let Some((tx, tz)) = town {
@@ -644,7 +760,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             // above the tide and on any slope, only a works that was found its ground so: one that
             // was given ground fit for a yard is not let grow over a steep bank or to the water's edge)
             let first = slots.firm_room.get(f).copied().unwrap_or(Room::Proper).max(Room::Tight);
-            match [Room::Proper, Room::Tight, Room::Any].into_iter().filter(|&room| room <= first).find(|&room| fits(x, z, hx, hz, &lots, room)) {
+            match [Room::Proper, Room::Tight, Room::Any].into_iter().filter(|&room| room <= first).find(|&room| fits(x, z, hx, hz, &grid, &lots, room)) {
                 Some(room) => {
                     (found, given) = (Some((x, z, q)), room);
                     true
@@ -670,7 +786,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
                     let q0 = *faces[i].get_or_insert_with(|| facing(x, z));
                     for q in [q0, q0 + 1] {
                         let (hx, hz) = if q % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
-                        if fits(x, z, hx, hz, &lots, Room::Proper) {
+                        if fits(x, z, hx, hz, &grid, &lots, Room::Proper) {
                             found = Some((x, z, q));
                             break 'search;
                         }
@@ -690,7 +806,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
                 for q in [quarter, quarter + 1] {
                     let (hx, hz) = if q % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
                     for &(x, z, _) in tight.iter() {
-                        if fits(x, z, hx, hz, &lots, room) {
+                        if fits(x, z, hx, hz, &grid, &lots, room) {
                             (found, given) = (Some((x, z, q)), room);
                             break 'tight;
                         }
@@ -714,8 +830,8 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             let (hx, hz) = if quarter % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
             let ashore = |s: &&(f32, f32, f32)| [(-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)].iter().all(|&(dx, dz)| world::height_at(g, s.0 + dx, s.1 + dz) >= 0.004) && !yards.iter().any(|y| from < y.to && y.from < to && y.meets_box(s.0, s.1, hx, hz));
             let off_the_line = |s: &&(f32, f32, f32)| !ways.iter().any(|&(wx, wz, _, at_least)| at_least > 0.0 && (wx - s.0).abs() < hx + at_least && (wz - s.1).abs() < hz + at_least);
-            let apart = |s: &(f32, f32, f32)| lots.iter().filter(|l| from < l.to && l.from < to).map(|l| (l.x - s.0).hypot(l.z - s.1)).fold(f32::MAX, f32::min);
-            let furthest = |spots: Vec<&(f32, f32, f32)>| spots.into_iter().rev().max_by(|a, b| apart(a).total_cmp(&apart(b))).map(|s| (s.0, s.1));
+            let apart = |s: &(f32, f32, f32)| grid.least(&lots, s.0, s.1, |_, l| if theirs(l) { (l.x - s.0).hypot(l.z - s.1) } else { f32::MAX }, |d| d);
+            let furthest = |spots: Vec<&(f32, f32, f32)>| spots.into_iter().rev().map(|s| (apart(s), s)).max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, s)| (s.0, s.1));
             let at = furthest(tight.iter().filter(ashore).filter(off_the_line).collect()).or_else(|| furthest(tight.iter().filter(ashore).collect())).or_else(|| furthest(tight.iter().collect())).unwrap_or((cx + 0.5, cy + 0.5));
             (at.0, at.1, quarter)
         });
@@ -733,22 +849,32 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         slots.firm_level[f] = level;
         slots.firm_plot[f] = plot_of(g, ways, tracks, &rail_year, (x, z, slots.firm_pos[f].2), (w, d), slots.firm_water[f], level);
         lots.push(Lot { x, z, hx, hz, from, to });
+        grid.add(lots.len() - 1, &lots[lots.len() - 1]);
         placed.push(f);
     }
+    // (whether one works makes what the other uses, asked of their ways of working once for each two)
+    let mut fed = std::collections::HashMap::<(usize, usize), bool>::new();
+    let mut feeds = |a: usize, b: usize| *fed.entry((r.header.firms[a].method, r.header.firms[b].method)).or_insert_with(|| process_of(b).inputs.iter().any(|(good, _)| good.name == process_of(a).output.name));
     // the works that stand together: where one makes what its neighbour uses and their plots
     // lie side by side, each has the other over its wall from the year both stand
     for (i, &a) in placed.iter().enumerate() {
-        for (j, &b) in placed.iter().enumerate() {
-            let (la, lb) = (&lots[i], &lots[j]);
-            if i == j || !(la.from < lb.to && lb.from < la.to) || !process_of(b).inputs.iter().any(|(good, _)| good.name == process_of(a).output.name) {
-                continue;
-            }
+        // (only the lots near enough to lie side by side, a lane's width apart, are looked at; in
+        // the order of the list, as looking at them all would)
+        let la = &lots[i];
+        let mut beside: Vec<usize> = grid
+            .middles(la.x, la.z, la.hx.max(la.hz) + grid.half + 0.05)
+            .filter(|&j| {
+                let lb = &lots[j];
+                let (gx, gz) = ((lb.x - la.x).abs() - la.hx - lb.hx, (lb.z - la.z).abs() - la.hz - lb.hz);
+                // side by side: a lane's width apart one way, and overlapping the other
+                i != j && ((gx < 0.05 && gz < -0.02) || (gz < 0.05 && gx < -0.02)) && la.from < lb.to && lb.from < la.to && feeds(a, placed[j])
+            })
+            .collect();
+        beside.sort_unstable();
+        for j in beside {
+            let b = placed[j];
+            let lb = &lots[j];
             let (dx, dz) = (lb.x - la.x, lb.z - la.z);
-            let (gx, gz) = (dx.abs() - la.hx - lb.hx, dz.abs() - la.hz - lb.hz);
-            // side by side: a lane's width apart one way, and overlapping the other
-            if !((gx < 0.05 && gz < -0.02) || (gz < 0.05 && gx < -0.02)) {
-                continue;
-            }
             let since = r.y0 + la.from.max(lb.from) as i32;
             for (f, edge, to) in [(a, Edge::Feeds, (dx, dz)), (b, Edge::Fed, (-dx, -dz))] {
                 // in the works' own frame
@@ -780,7 +906,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             let (ox, oz) = (mid.0 + (to.0 - mid.0) * t, mid.1 + (to.1 - mid.1) * t);
             let (mx, mz) = (px + ox * cos + oz * sin, pz - ox * sin + oz * cos);
             let wet = world::water_dist(g, mx, mz) < 0.008 || world::height_at(g, mx, mz) < Room::Any.dry();
-            wet || lots.iter().enumerate().any(|(j, l)| j != i && lots[i].from < l.to && l.from < lots[i].to && (l.x - mx).abs() < l.hx + 0.006 && (l.z - mz).abs() < l.hz + 0.006)
+            wet || grid.meets(&lots, mx, mz, 0.0, 0.0, 0.006, |j, l| j != i && lots[i].from < l.to && l.from < lots[i].to)
         });
         if crossed {
             let plot = &mut slots.firm_plot[f];
@@ -1176,6 +1302,71 @@ impl Slots {
     }
 }
 
+/// One field of the slots' works (`Slots::firm_pos` and the rest) for the
+/// works of one cell only, looked up by the works' number as the whole list
+/// is: so that the cells can be laid out side by side, each with its own.
+struct Local<T> {
+    at: std::sync::Arc<std::collections::HashMap<usize, usize>>,
+    v: Vec<T>,
+}
+
+impl<T> Local<T> {
+    fn get(&self, f: usize) -> Option<&T> {
+        self.at.get(&f).and_then(|&i| self.v.get(i))
+    }
+}
+
+impl<T> std::ops::Index<usize> for Local<T> {
+    type Output = T;
+    fn index(&self, f: usize) -> &T {
+        &self.v[self.at[&f]]
+    }
+}
+
+impl<T> std::ops::IndexMut<usize> for Local<T> {
+    fn index_mut(&mut self, f: usize) -> &mut T {
+        &mut self.v[self.at[&f]]
+    }
+}
+
+/// The ground of the works of one cell, taken out of the slots to be laid out
+/// (`lay_out`) and put back after.
+struct CellGround {
+    firms: Vec<usize>,
+    firm_pos: Local<(f32, f32, f32)>,
+    firm_cap: Local<f32>,
+    firm_water: Local<bool>,
+    firm_plot: Local<Plot>,
+    firm_level: Local<f32>,
+    firm_room: Local<Room>,
+}
+
+impl CellGround {
+    fn of(slots: &Slots, firms: &[usize]) -> CellGround {
+        let at = std::sync::Arc::new(firms.iter().enumerate().map(|(i, &f)| (f, i)).collect::<std::collections::HashMap<usize, usize>>());
+        fn take<T: Clone>(at: &std::sync::Arc<std::collections::HashMap<usize, usize>>, all: &[T], firms: &[usize]) -> Local<T> {
+            Local { at: at.clone(), v: firms.iter().map(|&f| all[f].clone()).collect() }
+        }
+        CellGround {
+            firms: firms.to_vec(),
+            firm_pos: take(&at, &slots.firm_pos, firms),
+            firm_cap: take(&at, &slots.firm_cap, firms),
+            firm_water: take(&at, &slots.firm_water, firms),
+            firm_plot: take(&at, &slots.firm_plot, firms),
+            firm_level: take(&at, &slots.firm_level, firms),
+            firm_room: take(&at, &slots.firm_room, firms),
+        }
+    }
+
+    fn put_back(self, slots: &mut Slots) {
+        let CellGround { firms, firm_pos, firm_cap, firm_water, firm_plot, firm_level, firm_room } = self;
+        for (i, ((((pos, cap), water), plot), (level, room))) in firm_pos.v.into_iter().zip(firm_cap.v).zip(firm_water.v).zip(firm_plot.v).zip(firm_level.v.into_iter().zip(firm_room.v)).enumerate() {
+            let f = firms[i];
+            (slots.firm_pos[f], slots.firm_cap[f], slots.firm_water[f], slots.firm_plot[f], slots.firm_level[f], slots.firm_room[f]) = (pos, cap, water, plot, level, room);
+        }
+    }
+}
+
 /// The rung of a works' place in the slots that has not been laid out yet
 /// (`Slots::shift_after`): it is new to `place_new_firms`.
 const UNLAID: i32 = i32::MIN;
@@ -1232,9 +1423,22 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
     let (mut squeezed, mut homeless) = (0, 0);
     let stood: Vec<(f32, f32, f32)> = slots.firm_pos.clone();
     world::timed("works' lay-out", || {
-        for (cell, mut firms) in by_cell {
-            firms.sort_by_key(|&f| (r.header.firms[f].born, f));
-            let (a, b) = lay_out(r, g, &cen, ways.get(&cell).map_or(&[][..], |v| v), &tracks, &yards, cell, &firms, &lives, &rungs, &held, slots);
+        // each cell is laid out on its own, so the cells are laid out side by side, each with its
+        // works' ground taken out of the slots and put back after: a game opened from a save lays
+        // out every works there ever was at once (the same ground as one by one, in any order)
+        use rayon::prelude::*;
+        let cells: Vec<(usize, Vec<usize>)> = by_cell.into_iter().collect();
+        let laid: Vec<(CellGround, usize, usize)> = cells
+            .into_par_iter()
+            .map(|(cell, mut firms)| {
+                firms.sort_by_key(|&f| (r.header.firms[f].born, f));
+                let mut own = CellGround::of(slots, &firms);
+                let (a, b) = lay_out(r, g, &cen, ways.get(&cell).map_or(&[][..], |v| v), &tracks, &yards, cell, &firms, &lives, &rungs, &held, &mut own);
+                (own, a, b)
+            })
+            .collect();
+        for (own, a, b) in laid {
+            own.put_back(slots);
             squeezed += a;
             homeless += b;
         }

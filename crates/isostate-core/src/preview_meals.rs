@@ -670,3 +670,6 @@ mod tests {
         assert!((m.month.milk[4] - 0.5).abs() < 1e-10);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Meals { pantry, by_food, peak_dearth, month });

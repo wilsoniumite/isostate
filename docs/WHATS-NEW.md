@@ -4,6 +4,12 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Saves that keep the world.** A saved game opens at its month without playing its years again. Load game shows each save's date, people and picture, and can copy or delete it. Saves from before this version no longer open. They had a good run.
+
+**Honest goods.** A farm hand of 1750 feeds what one fed then. People are no longer rich from the first month, and the settled start keeps its people. Mines are timber, a horse and a pump until concrete is found. A good nobody can make shows no price.
+
+**Nobody pays with money they lack.** Merchants and makers borrow from their town's landlords and households, and pay them back first. A town whose merchants cannot pay goes without its grain, and you will see it.
+
 **Three hundred goods.** The region can make about 300 goods, from ore and timber to the telephone. Follow any of them in Markets, under Goods. Many prices are still wrong. In one test, somebody opened a stainless steel works in 1796.
 
 **A main menu.** Start game, Continue, Generate planet, Load game, Settings and Credits. Edit physics comes later.

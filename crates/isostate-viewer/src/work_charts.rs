@@ -69,7 +69,7 @@ pub fn take_year(r: &mut Replay, y: &LiveYear) {
 }
 
 /// `take_year` on its parts: the year's place in the run and its two records.
-fn take(r: &mut Replay, k: usize, tasks: Option<&TasksYear>, owners: Option<&OwnersYear>) {
+pub fn take(r: &mut Replay, k: usize, tasks: Option<&TasksYear>, owners: Option<&OwnersYear>) {
     if k >= r.ny {
         return;
     }

@@ -2220,3 +2220,9 @@ pub fn header(st: &State) -> Option<Value> {
         "island": serde_json::to_value(&b.years).expect("the island's account serialises"),
     }))
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Books { on, start_year, dims, cur, stock, mk, ml, mgoods, digs, div, fund_open, m_rents, m_fam_rents, years, hist, last_months, last_works_in, last_wages, last_cash, seconds });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Acc { goods, land, methods, towns, needs, trade, uses, keep_works, works, works_in, months, wages, cash, month, fam, rent_sector, fund_in, lords_in, lords_div, hh_in, fund_div, issue, state_pay, state_pensions, state_tax, income_err });
