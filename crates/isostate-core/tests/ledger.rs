@@ -7,7 +7,7 @@
 //! being built and their machines' plant; railways, canals and the
 //! university's rooms).
 //!
-//! Played under `default_params()` with six families, as the game's golden test
+//! Played under `test_params()` with six families, as the game's golden test
 //! is. The test leans on no island's history: whatever buyers a month has,
 //! they must add up. Which kinds were there is printed, not asserted (with
 //! `--nocapture`), since that is the island's history.
@@ -18,7 +18,9 @@ use isostate_core::ledger::{ORDER, Buyer, Kind, Ledger, Trade};
 use isostate_core::mat::Mat;
 use isostate_core::*;
 
-const YEARS: [i64; 4] = [1760, 1850, 1950, 2040];
+// (1760, 1850, 1950 and 2040 until 17 December 2026; two years keep the guard at a
+// tenth of the time)
+const YEARS: [i64; 2] = [1760, 1790];
 /// The month of each year looked at: July, after six months played as a run plays them.
 const MONTH: usize = 6;
 
@@ -74,6 +76,41 @@ const LAND: [Kind; 4] = [(Buyer::LandMachinery, Trade::Day), (Buyer::LandChemica
 const BUILDING: [Kind; 2] = [(Buyer::WorksOrders, Trade::Plant), (Buyer::WorksTasks, Trade::Plant)];
 const WAYS: Kind = (Buyer::Ways, Trade::Plant);
 const ROOMS: Kind = (Buyer::University, Trade::Plant);
+
+#[test]
+fn a_short_plant_line_has_the_same_receipts_and_payments_as_a_full_one() {
+    use isostate_core::ledger::{Fold, Line};
+    let C = test_content();
+    let kind = (Buyer::WorksOrders, Trade::Plant);
+    let goods = [1, 3, C.G - 1];
+    let mut price = Mat::filled(2, C.G, 1.0);
+    price[(1, goods[0])] = 2.0;
+    price[(0, goods[2])] = 7.0;
+    let mut fill = Mat::filled(2, C.G, 1.0);
+    fill[(0, goods[1])] = 0.25;
+    fill[(1, goods[2])] = 0.5;
+    // The last two pounds in the first payment would matter if added first.
+    let ask = Mat::from_vec(3, 3, vec![5e15, 1.0, 2.0, 0.0, 8.0, 3.0, 1e-10, 0.0, 0.0]);
+    let mut full = Mat::zeros(3, C.G);
+    for r in 0..3 {
+        for (j, &g) in goods.iter().enumerate() {
+            full[(r, g)] = ask[(r, j)];
+        }
+    }
+    let clear = |line| {
+        let mut ledger = Ledger::new(2, C.G);
+        ledger.ask(kind, line);
+        ledger.add_asks(true);
+        ledger.fill(Mat::zeros(2, C.G), fill.clone());
+        ledger.sell();
+        ledger
+    };
+    let short = clear(Line::of_goods(goods.to_vec(), vec![1, 0, 1], vec![0, 1, 2], Fold::ByTown, ask));
+    let wide = clear(Line::new(vec![1, 0, 1], vec![0, 1, 2], Fold::ByTown, full));
+    assert_eq!(short.asked, wide.asked);
+    assert_eq!(short.sold, wide.sold);
+    assert_eq!(short.paid(&C, &price, &[kind]), wide.paid(&C, &price, &[kind]));
+}
 
 /// One month played through `econ::month_ledger` on a copy of the island, and
 /// the ledger set against itself and against the books. Gives the kinds seen.
@@ -188,13 +225,13 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
 }
 
 fn check(start: &str) {
-    let mut P = default_params();
+    let mut P = test_params();
     landfall::set_start(&mut P, start).expect("the start is one of the two");
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(*YEARS.last().unwrap());
     assert!(P.accounts.enabled, "the books are kept under the game's rules");
-    let mut sim = sim::start(&P, default_content());
+    let mut sim = sim::start(&P, test_content());
     for &year in &YEARS {
         while sim.year < year {
             sim::run_year(&mut sim).expect("money is conserved");

@@ -1,4 +1,4 @@
-//! The hand hours by class (docs/designs/matter-tasks.md): the rates well formed; every row at work at any
+//! The hand hours by class (docs/designs/matter-labour.md, "Each row's hours by class"): the rates well formed; every row at work at any
 //! decade of the run or any of the six steps has a kind and a split, with no NaN and no class below nought;
 //! presence never in a machine's reach; with `p.era.hand` off the year's menu is the menu itself; a keyed
 //! row's classes sum to its written labour; with `p.era.hand` on, atoms and books still balance. Every test

@@ -54,7 +54,7 @@ pub fn pairwise_sum_by(n: usize, f: impl Fn(usize) -> f64) -> f64 {
 
 /// The sum of `f(i)` for i in 0..n, added in order, one term at a time: the one
 /// order every sum over the goods and the methods is taken in since 3 December
-/// 2026 (`Content::sum_goods`, docs/rules/goods.md). A term that is nothing
+/// 2026 (`Content::sum_goods`, docs/rules/tree.md). A term that is nothing
 /// leaves the sum as it was, wherever it stands, so a good or a method that
 /// nothing makes, buys or holds moves no sum.
 pub fn sum_in_order(n: usize, f: impl Fn(usize) -> f64) -> f64 {
@@ -71,7 +71,7 @@ pub fn sum_in_order(n: usize, f: impl Fn(usize) -> f64) -> f64 {
 /// the last bit. No sum of the core takes it since 3 December 2026; it is kept for
 /// `tests/new_good.rs`, which shows why it was needed.
 ///
-/// Why (docs/rules/goods.md): the pairwise sum keeps eight partial sums while
+/// Why (docs/rules/tree.md): the pairwise sum keeps eight partial sums while
 /// it has whole rows of eight terms and adds the rest one by one, so the place of
 /// a term decides which others it is rounded with. With one more term the rows
 /// can change (29 goods are three rows and five more, 32 are four rows), and

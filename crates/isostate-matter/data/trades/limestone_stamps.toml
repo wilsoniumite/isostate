@@ -1,0 +1,15 @@
+# Follow hand breaking by a powered mill. Use with crushed_limestone,
+# the hand_breaking bill and --fixed-inputs on both methods.
+# This is a trial. The island may learn to use a battery of five stamps
+# as the island approaches one full year's output of the mill by hand.
+# 11,370 loads a month * 12. The chance rises with the quantity made.
+# A multiple of the opening output would fail if no stone was
+# broken in the warm-up.
+[[technique]]
+method = "limestone_stamps"
+works = "Limestone stamp mill"
+good = "crushed_limestone"
+group = "building"
+row = "crush limestone ore, rich"
+needs = ["limestone_crusher"]
+loads = 136440.0

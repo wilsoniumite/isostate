@@ -1,7 +1,7 @@
-//! What each planet's played area covers (docs/designs/globe.md, "Stage 5c2"):
+//! What each planet's played area covers (docs/designs/globe.md at the tag v0.6.0, "Stage 5c2"):
 //! one line a planet, for choosing the areas the gate's sweeps play.
 //!
-//!     cargo run --profile work -p isostate-core --example globe_areas -- SEEDS [--island] [--coal]
+//!     cargo run --profile work -p isostate-core --example globe_areas -- SEEDS [--coal]
 //!
 //! SEEDS is `3`, `1-8` or `1,4,9`. Each planet is read from where it is kept
 //! (`globeland::cache_dir`), or made and kept (a minute). The line, tab between
@@ -19,15 +19,13 @@
 //! tenth, mm).
 //!
 //! `--knobs NAME=VALUE,...` makes each planet with those of the globe's knobs.
-//! `--island` prints instead the island of each number: its corn land, summed
-//! the same way (the mean of islands 1 to 8 is `ISLAND_CORN_LAND`), and its coal.
 //! `--coal` prints, beside each planet's line, how its coal is graded: the
 //! planet's grade of each coal cell (a cell's mean over its dry nodes, 0 to 1)
 //! by tenths of the cells, the share of them the scale holds at the field's
-//! most, and the same of the island's field.
+//! most.
 #![allow(non_snake_case)]
 use isostate_core::globeland;
-use isostate_core::params::{default_params, test_island};
+use isostate_core::params::default_params;
 use isostate_core::world::{HILLS, MOUNTAINS, World};
 
 fn seeds(s: &str) -> Vec<u64> {
@@ -59,22 +57,7 @@ fn coal_line(name: &str, w: &World) {
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let list = seeds(a.first().map_or("1-8", String::as_str));
-    let (island, coal) = (a.iter().any(|s| s == "--island"), a.iter().any(|s| s == "--coal"));
-    if island {
-        let I = test_island();
-        let mut sum = 0.0;
-        for &seed in &list {
-            let w = isostate_core::landcells::generate_land(seed, I.W, I.H, I.n_towns, &I.land);
-            let corn = globeland::corn_land(&w);
-            sum += corn;
-            println!("island {seed}\tland {}\tcorn land {corn:.1}\tmean fertility {:.3}", w.land.iter().filter(|&&l| l).count(), corn / w.land.iter().filter(|&&l| l).count().max(1) as f64);
-            if coal {
-                coal_line("island", &w);
-            }
-        }
-        println!("mean corn land {:.1}", sum / list.len().max(1) as f64);
-        return;
-    }
+    let coal = a.iter().any(|s| s == "--coal");
     println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %\tlakes km2\tlargest lake km2");
     // `--knobs NAME=VALUE,...`: the globe's knobs for every planet asked for (island.rs)
     let knobs = a.iter().position(|s| s == "--knobs").and_then(|i| a.get(i + 1)).cloned();

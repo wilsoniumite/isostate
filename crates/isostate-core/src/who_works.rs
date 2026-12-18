@@ -1,5 +1,5 @@
 //! Who works, by age: school, the university and the pension take hands out of
-//! work. `docs/rules/who-works.md` is the longer account.
+//! work. `docs/rules/hands.md`, "Who works, by age", is the account.
 //!
 //! A town's hands for hire are counted from its people by single years of age
 //! (`ages.rs`), from the first month of the warm-up, by the same rule in 1750
@@ -23,17 +23,16 @@
 //!
 //! It is read in the labour supply (`econ::step_month`, [`supply`]) and in the
 //! two places that turn the works' hands into townsfolk (`towns::update_urban`
-//! and the port's `land::update_urban`, [`hands`]). With the game's people off
-//! no ages are kept, and a town's hands are those of an old country, the
+//! and `land::update_urban`, [`hands`]). Every run keeps its people by age
+//! from its first month (`sim::init_before_firms`); only a bare state made by
+//! a test has no count, and its towns' hands are those of an old country, the
 //! stationary people at a bare living ([`old_country`], about one in two).
 
 use serde::{Deserialize, Serialize};
 
 use crate::ages::{GROUPS, OLD, WORKING};
-use crate::facts::Kind;
 use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The group of ten to fourteen, the only children who work.
@@ -58,7 +57,7 @@ pub struct WhoWorksParams {
 impl crate::params::Rule for WhoWorksParams {}
 
 impl Default for WhoWorksParams {
-    /// The game's (docs/rules/who-works.md, "Its numbers").
+    /// The game's (docs/rules/hands.md, "Its numbers").
     fn default() -> WhoWorksParams {
         WhoWorksParams { child: 0.25, working: 0.70, old: 0.55, pensioned: 0.08 }
     }
@@ -108,14 +107,9 @@ pub struct WhoState {
     pub years: Vec<WhoYear>,
 }
 
-/// Whether the hands are counted by age: the people kept by age.
-fn on(P: &Params) -> bool {
-    crate::ages::played(P)
-}
-
 /// Whether the count acts this year: each town's share is set.
-pub fn acting(st: &State, P: &Params) -> bool {
-    on(P) && !st.who_works.share.is_empty()
+pub fn acting(st: &State, _P: &Params) -> bool {
+    !st.who_works.share.is_empty()
 }
 
 /// Town `t`'s share of its people in work this year (the island's for a town
@@ -288,11 +282,8 @@ fn set_counted(st: &mut State, counted: Vec<f64>, row_y: WhoYear) {
 /// first year opens (`sim::start_from`, after `ages::start`, `year` the
 /// start's), each time for the months to come. The years kept begin again
 /// with the second, so that the first year the facts read is the run's own.
-/// Nothing while no ages are kept.
+/// The ages are made just before (`ages::make`), a row for every town.
 pub fn start(st: &mut State, P: &Params, year: i64) {
-    if !on(P) || st.ages.len() != st.T_max {
-        return;
-    }
     let (counted, row_y) = count_towns(st, P, year);
     st.who_works.years.clear();
     set_counted(st, counted, row_y);
@@ -300,11 +291,7 @@ pub fn start(st: &mut State, P: &Params, year: i64) {
 
 /// At a year's end (`sim::end_year`, after the purse has set next year's laws
 /// and the university its students): each town counted for the year to come.
-/// Nothing while no ages are kept.
 pub fn close_year(st: &mut State, P: &Params, year: i64) {
-    if !on(P) || st.ages.len() != st.T_max {
-        return;
-    }
     let (counted, row_y) = count_towns(st, P, year + 1);
     set_counted(st, counted, row_y);
 }
@@ -312,10 +299,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
 /// The rule's series, after the others: the share of the people in work, and
 /// by age; the people in work, and those at work. Nothing (nought) until the
 /// count acts.
-pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
-    if !on(P) {
-        return;
-    }
+pub fn add_series(reg: &mut Series, _P: &Params, n_months: usize) {
     reg.add("work_share", "People in work, of all people", "people", "share", n_months);
     reg.add("work_under15", "In work, of those under 15", "people", "share", n_months);
     reg.add("work_15_24", "In work, of those 15 to 24", "people", "share", n_months);
@@ -329,7 +313,7 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
 /// and none in a run begun with the game's people off, which made no series
 /// for them (thrown on later, the hands are counted but not recorded).
 pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize) {
-    if !on(P) || !s.index.contains_key("work_share") {
+    if !s.index.contains_key("work_share") {
         return;
     }
     let names = ["work_share", "work_under15", "work_15_24", "work_25_64", "work_over64", "work_hands", "work_employed"];
@@ -355,41 +339,6 @@ pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize) {
     }
     s.set("work_hands", t, hands);
     s.set("work_employed", t, st.month_stats.employment.iter().sum());
-}
-
-/// The years the facts are read at, with the run's last.
-pub const MARKS: [i64; 8] = [1800, 1850, 1900, 1925, 1950, 1975, 2000, 2025];
-
-/// The facts (docs/rules/who-works.md), under "Work and wages": at `MARKS`
-/// inside the run and its last year, the share of all people in work
-/// (`work_share_Y`), and of each age (`work_under15_Y`, `work_15_24_Y`,
-/// `work_25_64_Y`, `work_over64_Y`); and
-/// the hands school, the university and the pension take out of work
-/// (`work_cost_school_Y`, `_university_Y`, `_pension_Y`, people). Nothing in a
-/// run without the rule.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let ys = &r.state.who_works.years;
-    let mut out = Vec::new();
-    if !on(&r.params) || ys.is_empty() {
-        return out;
-    }
-    let (y0, y1) = (ys[0].year, ys[ys.len() - 1].year.min(r.content.start_year + r.rec.n_years as i64 - 1));
-    let at = |y: i64| ys.iter().find(|v| v.year == y);
-    let mut marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y >= y0 && y < y1).collect();
-    marks.push(y1);
-    let share = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    for y in marks {
-        let v = at(y);
-        let f = |g: &dyn Fn(&WhoYear) -> f64| v.map_or(f64::NAN, g);
-        out.push((format!("work_share_{y}"), Kind::Share, f(&|v| share(v.hands, v.people))));
-        for (k, name) in ["under15", "15_24", "25_64", "over64"].iter().enumerate() {
-            out.push((format!("work_{name}_{y}"), Kind::Share, f(&|v| share(v.at_work[k], v.of_age[k]))));
-        }
-        out.push((format!("work_cost_school_{y}"), Kind::Count, f(&|v| v.cost_school)));
-        out.push((format!("work_cost_university_{y}"), Kind::Count, f(&|v| v.cost_university)));
-        out.push((format!("work_cost_pension_{y}"), Kind::Count, f(&|v| v.cost_pension)));
-    }
-    out
 }
 
 #[cfg(test)]

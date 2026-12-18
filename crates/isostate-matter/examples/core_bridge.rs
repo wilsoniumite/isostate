@@ -1,6 +1,6 @@
 //! Stage 4, the bridge: the game's sixteen goods of `data/content.toml` and their
 //! methods, set beside what matter makes of the same things at the know-how of
-//! 1750 and of 1900 (docs/designs/matter-core.md, "The bridge").
+//! 1750 and of 1900 (docs/designs/matter-core.md at v0.6.0, "The bridge").
 //!
 //!   cargo run --profile work -p isostate-matter --example core_bridge -- [--out DIR]
 //!   cargo test --profile work -p isostate-matter --test core_bridge -- --nocapture
@@ -21,7 +21,7 @@
 //! two, and the ratio of matter's hours to the game's, are written to `--out` as
 //! CSV, markdown and a picture.
 //!
-//! **The era's switches** (docs/designs/matter-mended.md). Each step's prices are read through era's entry,
+//! **The era's switches** (docs/designs/matter-mended.md at v0.6.0). Each step's prices are read through era's entry,
 //! `era::step_prices`, so `--set p.era.*` reaches the bridge: with every switch off that is
 //! `principles::prices` itself, to the bit. With carting on, coal, iron ore, stone and clay are priced at the
 //! works (matter-carting's lead is in their mine rows), and the table says so. Machinery is matter-machines'
@@ -34,7 +34,7 @@
 //! weighs its `weight` times grain's (a unit of iron 18.1 kg, of ore 32.7 kg, of
 //! coal 29 kg, of cloth 5.4 kg). Until then this bridge took a unit to weigh its
 //! `weight` in tonnes, as stage 2s took it for haulage (`haul.rs`), and its table on
-//! docs/designs/matter-core.md is at those units; the column "a unit that would
+//! docs/designs/matter-core.md at v0.6.0 is at those units; the column "a unit that would
 //! agree" does not depend on the unit chosen. A hand-month is 208 hours (26 days of 8, `haul::HOURS_A_MONTH`). The game's land
 //! goods (grain, wool, timber, stone, clay, iron ore, coal) come from Cobb-Douglas
 //! sectors with no recipe: their hours a unit are the labour's share of the base

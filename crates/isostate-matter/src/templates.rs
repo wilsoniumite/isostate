@@ -769,7 +769,7 @@ fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
 /// 700 m is where Earth's rock is warmer than a man can work in at full pace and cooler than the wall.
 pub const TUNNEL_COVER: [f64; 8] = [50.0, 200.0, 500.0, 700.0, 1000.0, 2000.0, 3000.0, 5000.0];
 
-/// Tunnels by their cover (docs/designs/matter-cover.md), `tunnel:<rock>:<bore>:<len>:<cover>`, beside the
+/// Tunnels by their cover (docs/designs/matter-cover.md at v0.6.0), `tunnel:<rock>:<bore>:<len>:<cover>`, beside the
 /// tunnels above, which stand for shafts from 200 m and are kept as written. Each way of digging is written two
 /// ways: by shafts, one at each kilometre, sunk to the cover (the row needs a shaft that deep: `Req.depth_m`,
 /// `Dug::Shaft`, which the era's reach decides under `p.era.reach`), the heading's spoil hoisted from the cover

@@ -1,0 +1,51 @@
+# Prices that ration
+
+## Today
+
+A price drifts. It moves by how far the shelves are from two months of sales, at most about 12% a month, between a floor and a ceiling of 40 times its usual level. Merchants send away at most 30% of a stock in a month, answer a margin with a fixed 0.6, and stop buying between four and eight months of stock. None of these is a cause.
+
+Garwick, Landfall, planet 7, August 1784: 699 loads of grain for sale, 2,922 asked for, 1,087 people short of food, and the price so low that merchants shipped 98 loads out. The price was not allowed to say what everybody in town knew.
+
+## One question
+
+A merchant holds sacks. For each one: **sell it here now, keep it, or send it somewhere else?** Whichever is worth most sets the price.
+
+- **Here now** is what buyers will pay for one more when this much is on sale.
+- **Keep it** is the price expected next month, less what spoils, the room it takes, and interest.
+- **Somewhere else** is the last price heard from there, less the cart and the interest while it travels.
+
+So a month in one town goes:
+1. Buyers say what they want at last month's price, and how much less they would take if it were dearer. The wants already hold that ([incomes.md](incomes.md)).
+2. The price is set where what is wanted equals what merchants would rather sell than keep or send.
+3. Buyers are served at that price.
+4. What is made comes in, and what is worth sending goes.
+
+A shortage of bread then makes bread dear at once, the poor eat less, and grain turns round and comes back to Garwick by itself. A good that cannot be kept, such as a haircut, has only "here now". A good nobody can make has no price at all.
+
+## What goes
+
+`price_speed`, `price_flow`, the markup, the 12% step, the ceiling and the floor, the glut months, the two months' stock, `trade_cap`, `trade_k`, the 6% and 3% margins (a merchant's own hands and capital instead), the rule for what a town accepts, and the smoothed "expected price". The wage search keeps its bracket only as a way to search.
+
+## What comes with it
+
+- **A purse cannot go below nothing** except by borrowing, at interest, up to what the stock is worth. One function pays, and it refuses.
+- **Freight is hands at the wage.** `carriage.in_hands` is built and has never been on. It also ends the rule that freight changes in 1900.
+- **News travels at the speed of the road.** Every letter takes one month today.
+- **Gas, electricity and building work** can reach the next town where a pipe, a wire or a crew can.
+- **The harvest comes in at harvest.** Farms bring grain in every month now. Once prices ration and merchants store, one harvest a year can fill the barns, and the price can climb until the next.
+
+## Pieces
+
+1. No price without a maker; one function that pays. Small, and first.
+2. The rationing price on a bench: one town, a few goods, then a shortage, a glut, a rumour. Written as tests.
+3. The same in the game, the old rule deleted.
+4. Sending goods until it no longer pays, freight in hands, news by road.
+5. The harvest at harvest.
+
+## Rulers
+
+- Gregory King's old observation: a harvest a tenth short raises the price by about three tenths, and half short by several times.
+- Grain prices in two towns differ by about what the cart costs.
+- After harvest, grain gets dearer month by month by about the cost of storing it and the interest on it.
+
+Each needs its source opened before it is written beside a number.

@@ -1,41 +1,16 @@
-//! Each works reviewed in its own month (`firms.by_month`, src/by_month.rs,
-//! docs/rules/works.md, "Each works in its own month"): off under the game's
-//! rules. These are guards on the land as it comes: they read no count from
-//! one island's history, only what the rule promises of every works (its
-//! month, the months of books and prices its review reads, about a twelfth of
-//! the works reviewed in each month, none at the year's end), on both starts.
-//! That off is the game to the bit is held by the game's golden test
-//! (tests/golden_game.rs), on both starts' files.
+//! Each works reviewed in its own month (src/by_month.rs,
+//! docs/rules/works.md, part K). These are guards on
+//! the land as it comes: they read no count from one island's history, only
+//! what the rule promises of every works (its month, the months of books and
+//! prices its review reads, about a twelfth of the works reviewed in each
+//! month, none at the year's end), on both starts.
 #![allow(non_snake_case)]
 
-use isostate_core::firms::FirmsParams;
 use isostate_core::mat::Mat;
 use isostate_core::sim;
 use isostate_core::*;
 
-#[test]
-fn the_switch_is_off_under_the_game_and_unwritten_when_off() {
-    assert_eq!(default_params().firms, FirmsParams::default());
-    assert!(!FirmsParams::default().by_month);
-    assert!(serde_json::to_value(default_params()).unwrap().get("firms").is_none());
-    let mut on = default_params();
-    on.firms.by_month = true;
-    assert!(serde_json::to_value(on).unwrap().get("firms").is_some());
-    // off, the run keeps nothing of it
-    let mut P = save::params(Rules::Game, 3, 0);
-    P.end_year = Some(1750);
-    let mut s = sim::start(&P, Rules::Game.content());
-    sim::run_year(&mut s).expect("money is conserved every month");
-    assert!(s.st.bm.f_month.is_empty() && s.st.bm.f_held.is_empty() && s.st.bm.price_ring.is_empty());
-    assert!(s.st.bm.room.rows == 0, "off, the room is the year's tally");
-    // off, every works standing was reviewed at the year's end (its books set
-    // back to nothing), or founded there with none
-    let st = &s.st;
-    assert!((0..st.F_count).filter(|&f| st.f_alive[f]).all(|f| st.f_profit_acc[f] == 0.0), "a works kept its books over the year's end");
-    assert_eq!(pace::first_year(&P), P.pace.from, "off, pace acts from its year");
-}
-
-/// One island under the game's rules with six families and the switch on, on
+/// One island under the game's rules with six families, on
 /// `start`, played month by month to 1752. Every works is reviewed in its own
 /// month and in no other: in 1750 the works of 1750 on the months they held
 /// since the warm-up (their month and one), and from 1751 every works on
@@ -44,11 +19,10 @@ fn the_switch_is_off_under_the_game_and_unwritten_when_off() {
 /// standing that are due in each month from January to November of 1751 and
 /// 1752 (December has the works founded at the year's turn besides).
 fn reviewed_in_their_months(seed: u64, start: &str) -> Vec<f64> {
-    let mut P = save::params(Rules::Game, seed, 6);
+    let mut P = save::small_params(seed, 6);
     landfall::set_start(&mut P, start).unwrap();
     P.end_year = Some(1752);
-    P.firms.by_month = true;
-    let mut s = sim::start(&P, Rules::Game.content());
+    let mut s = sim::start(&P, test_content());
     let y0 = s.year;
     // the works of 1750 take their place in the table modulo 12
     for f in 0..s.st.F_count {
@@ -128,10 +102,9 @@ fn at_landfall_too_each_works_is_reviewed_in_its_month() {
 /// order, so the mean a review reads is the year's mean to the last digit.
 #[test]
 fn in_december_the_ring_is_the_years_mean() {
-    let mut P = save::params(Rules::Game, 5, 0);
+    let mut P = save::small_params(5, 0);
     P.end_year = Some(1751);
-    P.firms.by_month = true;
-    let mut s = sim::start(&P, Rules::Game.content());
+    let mut s = sim::start(&P, test_content());
     for month in 0..12 {
         sim::run_month(&mut s, month).expect("money is conserved every month");
     }
@@ -143,7 +116,7 @@ fn in_december_the_ring_is_the_years_mean() {
     assert!(w == wa, "the ring's wages are not the year's");
 }
 
-/// Island 5 under the game's rules with six families and the switch on, played
+/// Island 5 under the game's rules with six families, played
 /// month by month to 1752. After every month's close, the prices and wages a
 /// review reads (the ring's mean) are each town's last twelve months, the
 /// month just played among them, added January first, to the last digit; in
@@ -151,10 +124,9 @@ fn in_december_the_ring_is_the_years_mean() {
 /// at a year's end are left out: their ring is their first year, by design.
 #[test]
 fn a_review_reads_the_last_twelve_months_prices_and_wages() {
-    let mut P = save::params(Rules::Game, 5, 6);
+    let mut P = save::small_params(5, 6);
     P.end_year = Some(1752);
-    P.firms.by_month = true;
-    let mut s = sim::start(&P, Rules::Game.content());
+    let mut s = sim::start(&P, test_content());
     let towns: Vec<usize> = (0..s.st.T_max).filter(|&i| s.st.town_active[i]).collect();
     let G = s.st.price.cols;
     // the twelve slots as the test keeps them: the warm-up's year until a month is played
@@ -186,16 +158,15 @@ fn a_review_reads_the_last_twelve_months_prices_and_wages() {
     assert_eq!(checked, 36);
 }
 
-/// Island 3 under the game's rules with six families and the switch on, played
+/// Island 3 under the game's rules with six families, played
 /// month by month to 1753. A town's entrants come in its own month and in no
 /// other, none at the year's end (where only the families found works), and
 /// the room's store never holds more than one year's room.
 #[test]
 fn entry_comes_town_by_town_in_its_month_and_the_room_is_a_store() {
-    let mut P = save::params(Rules::Game, 3, 6);
+    let mut P = save::small_params(3, 6);
     P.end_year = Some(1753);
-    P.firms.by_month = true;
-    let mut s = sim::start(&P, Rules::Game.content());
+    let mut s = sim::start(&P, test_content());
     assert!(s.st.bm.room.rows > 0, "the room is kept as a store");
     let mut entrants = 0;
     while s.year <= s.end_year {

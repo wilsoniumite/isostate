@@ -1,0 +1,80 @@
+# What history says of a figure of `isostate-core report`, where it says something, with the
+# source. Read by src/report.rs, which prints each range beside the figure; nothing is judged by
+# it. `times_first`: the range is the figure as a multiple of its value in the run's first year.
+# Taken from the old scorecard's aims (scorecard.rs, removed 17 December 2026): only the lines
+# that gave history and where it comes from.
+
+[[range]]
+figure = "people"
+year = 1900
+times_first = true
+low = 5.0
+high = 5.6
+source = "England and Wales grew a little over fivefold, 1750 to the census of 1901 (old scorecard, aim 1)"
+
+[[range]]
+figure = "real_wage"
+year = 1900
+times_first = true
+low = 2.3
+high = 2.6
+source = "Britain's real wage rose about 2.3 to 2.6 times, 1750 to 1900, on the basket of 1750 (old scorecard, aim 5)"
+
+# Added on 17 December 2026 from memory, as England's, to read the new content by: find the
+# source before leaning on one of them.
+
+[[range]]
+figure = "wage_grain"
+year = 1750
+low = 8.0
+high = 10.0
+source = "a farm labourer's month at 10 to 11 d a day, against wheat at 30 to 35 s a quarter, England's 1750s (from memory)"
+
+[[range]]
+figure = "wage_grain"
+year = 1900
+low = 40.0
+high = 55.0
+source = "a month at 24 to 28 s a week, against wheat at about 27 s a quarter, Britain about 1900 (from memory)"
+
+[[range]]
+figure = "food_share"
+year = 1750
+low = 0.5
+high = 0.7
+source = "labouring families gave about 70% of their budget to food in the budgets Davies and Eden gathered, 1787 to 1796, and the better off less (from memory)"
+
+[[range]]
+figure = "food_share"
+year = 1900
+low = 0.35
+high = 0.6
+source = "urban workmen's families gave about 60% to food in the Board of Trade's budgets of 1904, the whole people about a third of what they spent (from memory)"
+
+[[range]]
+figure = "children"
+year = 1850
+low = 4.6
+high = 5.0
+source = "children a woman, England and Wales, the middle of the nineteenth century (Wrigley and Schofield; from memory)"
+
+[[range]]
+figure = "children"
+year = 1900
+low = 3.3
+high = 3.7
+source = "children a woman, England and Wales about 1900 (from memory)"
+
+[[range]]
+figure = "ag_share"
+year = 1750
+low = 0.4
+high = 0.5
+source = "the share of England's working men in agriculture about 1750, near 45 per cent (Wrigley; Shaw-Taylor and Wrigley, from memory); one hand on the land fed four or five"
+
+[[range]]
+figure = "ag_share"
+year = 1900
+low = 0.08
+high = 0.15
+source = "the share of the occupied in agriculture, England and Wales, census of 1901, about a tenth (from memory)"

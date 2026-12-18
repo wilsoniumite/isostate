@@ -126,10 +126,8 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
         }
     }
     // engel: a chained cost of living, the real wage on it and the households'
-    // budget shares, only when the mechanism is on (a port run's list stays as it is)
-    if P.engel.enabled {
-        crate::engel::add_series(&mut reg, C, n_months);
-    }
+    // budget shares
+    crate::engel::add_series(&mut reg, C, n_months);
     // accounts: the income shares and ownership in years of wages, only when the books are kept
     if P.accounts.enabled {
         crate::accounts::add_series(&mut reg, n_months);
@@ -137,30 +135,27 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     // gauges: read off the books, after their series, only when both are on
     crate::gauges::add_series(&mut reg, P, n_months);
     // woods (docs/rules/woods.md): the woods' cover and timber in months of the wage
-    crate::woods::add_series(&mut reg, P, n_months);
-    // linked (docs/rules/measures.md): the cost of living, the wage and what is made, linked
+    crate::woods::add_series(&mut reg, n_months);
+    // linked (docs/rules/gauges.md): the cost of living, the wage and what is made, linked
     crate::linked::add_series(&mut reg, P, n_months);
     // pay (docs/rules/pay.md): each class's pay, reckoned from 1900
     crate::pay::add_series(&mut reg, P, n_months);
-    // the lorry (docs/rules/lorry.md): the hauling done by lorry, while the lorry may be
+    // the lorry (docs/rules/tasks.md, "The lorry"): the hauling done by lorry, while the lorry may be
     // found (before the ages, whose series come after everyone's: tests/ages.rs)
     crate::lorry::add_series(&mut reg, P, n_months);
     // care (docs/rules/care.md): its hands, its part of the spending and its price
     // (before the ages, too)
     crate::care::add_series(&mut reg, C, P, n_months);
-    // ages (docs/rules/ages.md): the people's ages, kept by town and age
+    // ages (docs/rules/people.md): the people's ages, kept by town and age
     crate::ages::add_series(&mut reg, P, n_months);
     // state (docs/rules/state.md): the rate on pay, and what the treasury pays out
     crate::purse::add_series(&mut reg, P, n_months);
-    // who works (docs/rules/who-works.md): the share in work, all and by age
+    // who works (docs/rules/hands.md): the share in work, all and by age
     crate::who_works::add_series(&mut reg, P, n_months);
     // the far cost (docs/rules/far-cost.md): the land's hands far from their market
     crate::far::add_series(&mut reg, P, n_months);
     // births (docs/rules/births.md): the women's living over their upbringing, last
     crate::ages::births::add_series(&mut reg, P, n_months);
-    if crate::wants::room_on(C, P) {
-        reg.add("room_pc", "Room let to households per head", "living", "m²", n_months);
-    }
     st.series = reg;
     st.obs = ObserverState::default();
     st.obs.crossings = crate::tree::crossings(C, &groups);
@@ -192,13 +187,11 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     let urban: Vec<f64> = (0..T).map(|i| if st.town_active[i] { st.urban_pop[i] } else { 0.0 }).collect();
     s.set("urban_share", t, pairwise_sum(&urban) / pop_sum.max(1.0));
     let emp = pairwise_sum(&ms.employment).max(1e-9);
-    let ag = pairwise_sum(&ms.ex_labor_by_sector[..3]);
+    // Meadows can come after the pits in the content table.
+    let ag: f64 = ms.ex_labor_by_sector.iter().zip(&C.sector_digs).filter_map(|(&hands, &digs)| (!digs).then_some(hands)).sum();
     s.set("ag_share", t, ag / emp);
     s.set("ind_share", t, C.sum_methods_of(&ms.firm_labor_by_method) / emp);
     let gdp = ms.hh_spend + ms.lord_spend + ms.urban_rent + st.m_invest;
-    // Repair adds no room, so it is outside investment. The owners' net
-    // distributions are already in urban rent, as in the books.
-    let gdp = if st.wants.repair_paid.is_empty() { gdp } else { gdp + pairwise_sum(&st.wants.repair_paid) };
     // state (docs/rules/state.md): and what the treasury bought, its teachers
     let bought = crate::purse::month_buying(st);
     let gdp = if bought != 0.0 { gdp + bought } else { gdp };
@@ -223,7 +216,9 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     s.set("towns", t, st.town_active.iter().filter(|&&a| a).count() as f64);
     s.set("firms", t, st.f_alive.iter().filter(|&&a| a).count() as f64);
     for (g, name) in C.good_name.iter().enumerate() {
-        s.set(&format!("price_{name}"), t, P_nat[g]);
+        // prices (docs/rules/prices.md): a good with a price in no town has none to show
+        let shown = (0..T).any(|i| st.town_active[i] && crate::prices::has_price(st, i, g));
+        s.set(&format!("price_{name}"), t, if shown { P_nat[g] } else { f64::NAN });
         s.set(&format!("out_{name}"), t, ms.prod[g]);
     }
     for (m, name) in C.method_name.iter().enumerate() {
@@ -245,14 +240,9 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     for g in 0..G {
         hh[g] += lord[g];
     }
-    if !st.wants.taken.is_empty() {
-        s.set("room_pc", t, crate::util::pairwise_sum_by(T, |i| st.wants.taken[i] * pop[i]) / pop_sum.max(1.0));
-    }
     for (gname, kind, members) in &st.obs.groups {
         let v: Vec<f64> = match kind.as_str() {
             "method" => members.iter().map(|x| ms.method_out[crate::content::method_index(C, x)]).collect(),
-            // Timber bought for wares no longer provides shelter.
-            "service" if !st.wants.taken.is_empty() && gname == "shelter" => vec![0.0; members.len()],
             "service" => {
                 let sidx = C.service_name.iter().position(|n| n == gname).unwrap();
                 members.iter().map(|x| hh[C.gi(x)] * C.props[(C.gi(x), sidx)]).collect()
@@ -271,20 +261,18 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
         }
     }
     // engel: the chained index, one Fisher link a year, beside the fixed basket's
-    if P.engel.enabled {
-        crate::engel::record_month(st, C, &mut s, t, wage, &P_nat);
-    }
+    crate::engel::record_month(st, C, &mut s, t, wage, &P_nat);
     // woods (docs/rules/woods.md): nothing while it does not record
-    crate::woods::record_month(st, C, P, &mut s, t, wage, &P_nat);
-    // linked (docs/rules/measures.md): nothing while it is off
+    crate::woods::record_month(st, C, &mut s, t, wage, &P_nat);
+    // linked (docs/rules/gauges.md): nothing while it is off
     crate::linked::record_month(st, C, P, &mut s, t, wage, &P_nat);
     // state (docs/rules/state.md): nothing while the purse is off
     crate::purse::record_month(st, P, &mut s, t, gdp);
-    // who works (docs/rules/who-works.md): nought until it acts
+    // who works (docs/rules/hands.md): nought until it acts
     crate::who_works::record_month(st, P, &mut s, t);
     // the far cost (docs/rules/far-cost.md): nothing while it is off
     crate::far::record_month(st, P, &mut s, t);
-    // the lorry (docs/rules/lorry.md): nought until it is found
+    // the lorry (docs/rules/tasks.md, "The lorry"): nought until it is found
     crate::lorry::record_month(st, P, &mut s, t);
     // care (docs/rules/care.md): its hands, its part of the spending and its price
     crate::care::record_month(st, C, P, &mut s, t);
@@ -292,7 +280,7 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
 }
 
 /// The series the slump clock reads in place of real output (`gdp_real`): what
-/// is made, linked, under the game's rules (docs/rules/measures.md); None under
+/// is made, linked, under the game's rules (docs/rules/gauges.md); None under
 /// the port's, and in a run that does not keep it.
 pub fn clock_series(P: &Params, s: &Series) -> Option<&'static str> {
     (P.linked.enabled && s.index.contains_key("made_linked")).then_some("made_linked")
@@ -588,7 +576,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     }
 
     // ---- downturns, on two clocks
-    // linked (docs/rules/measures.md): under the game's rules the clock reads what is made,
+    // linked (docs/rules/gauges.md): under the game's rules the clock reads what is made,
     // linked, where the port's reads real output, which the price of timber moves after 1900
     let (clock, said_first, said) = match clock_series(P, &s) {
         Some(name) => (name, "What the region makes", "what is made"),

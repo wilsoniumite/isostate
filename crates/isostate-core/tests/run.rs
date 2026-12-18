@@ -5,11 +5,11 @@ use isostate_core::econ::{les, money_total, service_mix};
 use isostate_core::mat::Mat;
 use isostate_core::record::{self, DISP};
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Params, default_content, default_params, init_state};
+use isostate_core::{Params, test_content, test_params, init_state};
 
 #[allow(non_snake_case)]
 fn short_params(seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
     P
@@ -17,7 +17,7 @@ fn short_params(seed: u64, end_year: i64) -> Params {
 
 fn short_run(seed: u64, end_year: i64) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&short_params(seed, end_year), default_content(), false, true).expect("money conserved")
+    sim::run_with(&short_params(seed, end_year), test_content(), false, true).expect("money conserved")
 }
 
 #[test]
@@ -40,13 +40,13 @@ fn money_is_conserved_and_runs_are_deterministic() {
 fn money_below_nothing_stops_the_run_and_says_so() {
     // Island 3 under the commons once took its money below nothing (the month's
     // issue is a share of the money counted before the wages reach the
-    // households: docs/rules/mines.md, "What worries me"), and the check then
+    // households: docs/rules/mines.md, "What must stay true"), and the check then
     // stopped it with "money not conserved", reading the rounding of purses of
     // billions against an allowance of a millionth of one unit. Here the same
     // state is made by hand: twice the island's money is taken from the
     // households and from the money the run started with, so that the purses
     // still sum to what was issued and the money is below nothing.
-    let mut s = sim::start(&short_params(3, 1752), default_content());
+    let mut s = sim::start(&short_params(3, 1752), test_content());
     sim::run_month(&mut s, 0).expect("an ordinary month passes the check");
     let take = 2.0 * money_total(&s.st);
     let people: f64 = s.st.pop.iter().sum();
@@ -57,7 +57,7 @@ fn money_below_nothing_stops_the_run_and_says_so() {
     assert!(money_total(&s.st) < 0.0);
     let mut off = s.clone();
     let e = sim::run_month(&mut s, 1).expect_err("a run with its money below nothing goes no further");
-    assert!(e.starts_with("the island's money went below nothing in 1750-1 ("), "{e}");
+    assert!(e.starts_with("the island's money went below nothing in 1750-02 ("), "{e}");
     // the check for leaks is as it was, and with the check off (examples/purses.rs)
     // the month is played so that the purses can be read
     off.check_money = false;
@@ -68,7 +68,7 @@ fn money_below_nothing_stops_the_run_and_says_so() {
 #[allow(non_snake_case)]
 fn invariants_hold_every_year() {
     let P = short_params(5, 1765);
-    let mut s = sim::start(&P, default_content());
+    let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     while s.year <= s.end_year {
         // the bounds the year's prices were held to: the long run's anchors move at the year's turn,
@@ -90,7 +90,6 @@ fn invariants_hold_every_year() {
                 assert!(p.is_finite() && p > 0.0, "{y}: price[{t},{g}] = {p}");
                 if st.town_active[t] {
                     // the bounds the long run keeps (`longrun::floor`, `longrun::ceiling`)
-                    // (or the fixed ones a good nobody has opens at: `tree::opening_price`)
                     let (lo, hi) = (isostate_core::longrun::floor(st, &P, &C, g), isostate_core::longrun::ceiling(st, &P, &C, g));
                     let (lo, hi) = (lo.min(P.price_floor * C.base_price[g]), hi.max(P.price_ceiling * C.base_price[g]));
                     let (lo, hi) = (lo.min(before[g].0), hi.max(before[g].1));
@@ -118,7 +117,7 @@ fn invariants_hold_every_year() {
             assert!(st.cover[c] >= 0.0 && st.cover[c] <= st.world.forest_pot[c] + 1e-12, "{y}: cover[{c}]");
         }
         // the recorded series are finite except shares of an empty total, and a
-        // series its rule keeps only from a later year (pay by class, from 1900),
+        // series its rule keeps only from a later year (pay by class, from the year machines first hold work),
         // which has had no number yet
         for (k, name) in st.series.names.iter().enumerate() {
             let v = st.series.data[k][s.t - 1];
@@ -131,7 +130,7 @@ fn invariants_hold_every_year() {
 #[test]
 #[allow(non_snake_case)]
 fn rent_falls_with_distance_to_market() {
-    let (st, _) = init_state(&default_params_seed(5), &default_content());
+    let (st, _) = init_state(&default_params_seed(5), &test_content());
     let mut pts: Vec<(f64, f64)> = Vec::new();
     for c in 0..st.N {
         if st.world.land[c] && st.catch[c] >= 0 && !st.urban[c] && st.dcatch[c].is_finite() {
@@ -159,7 +158,7 @@ fn rent_falls_with_distance_to_market() {
 }
 
 fn default_params_seed(seed: u64) -> Params {
-    let mut p = default_params();
+    let mut p = test_params();
     p.seed = seed;
     p
 }
@@ -222,7 +221,7 @@ fn pack_round_trip_and_display_mix() {
 #[test]
 #[allow(non_snake_case)]
 fn params_round_trip_and_overrides() {
-    let P = default_params();
+    let P = test_params();
     let json = serde_json::to_string(&P).unwrap();
     assert_eq!(Params::from_json_str(&json).unwrap(), P);
     let q = Params::from_toml_str("seed = 3\nland_theta = 2.5\nrent_regime = \"commons\"\nend_year = 1800\n").unwrap();
@@ -233,7 +232,7 @@ fn params_round_trip_and_overrides() {
     let r = P.with_json_overrides(r#"{"seed": 11, "price_floor": 0.1}"#).unwrap();
     assert_eq!((r.seed, r.price_floor), (11, 0.1));
     // the same on top of the game's rules, from TOML
-    let g = isostate_core::default_params();
+    let g = isostate_core::test_params();
     let t = g.with_toml_overrides("seed = 5\nhurdle = 0.2\n").unwrap();
     assert_eq!((t.seed, t.hurdle, t.land_theta), (5, 0.2, g.land_theta));
     assert!(g.with_toml_overrides("hurdel = 0.2").is_err());
@@ -245,7 +244,7 @@ fn params_round_trip_and_overrides() {
     f.hurdle = 0.2;
     assert_eq!(t, f);
     // one set of rules, the game's (the port's went on 3 December 2026)
-    assert_eq!(isostate_core::Rules::parse("game").map(|r| r.params()), Some(g));
+    assert_eq!(isostate_core::Rules::parse("game").map(|r| r.params()), Some(isostate_core::default_params()));
     assert_eq!(isostate_core::Rules::parse("port"), None);
     assert_eq!(isostate_core::Rules::parse("python"), None);
 }

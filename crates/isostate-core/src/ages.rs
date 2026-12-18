@@ -1,6 +1,5 @@
-//! The people, kept by town and by single years of age. `docs/rules/ages.md`
-//! is the longer account, and docs/rules/people.md says how the rows are the
-//! island's people.
+//! The people, kept by town and by single years of age. `docs/rules/people.md`
+//! is the longer account.
 //!
 //! Each town's people are a row of single years, 0 to 79 and 80 and over, and
 //! a town's people are the sum of its row (`write_pop`). Once a year, town by
@@ -13,7 +12,7 @@
 //!   carries (`births`, docs/rules/births.md).
 //! - **Deaths**: each year of age dies at a yearly hazard that falls with food
 //!   (the town's baskets a head) and with the medicine the town knows, three
-//!   ideas of the tree (`medicine`, docs/rules/medicine.md), plus crowding's
+//!   ideas of the tree (`medicine`, docs/rules/people.md), plus crowding's
 //!   toll, less what drains save; a dearth's deaths fall twice as heavily under
 //!   five and over 64.
 //! - **Everyone left is a year older**, and those turning fifteen take the
@@ -39,11 +38,9 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::mat::Mat;
 use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 pub mod births;
@@ -95,15 +92,8 @@ pub fn broad(a: usize) -> usize {
 /// whole and its food is full) with how much of it the town knows, 0 to 1.
 pub type Known = Vec<([f64; 3], f64)>;
 
-/// Nothing known of medicine, for `R0`, the rows made at the start, and every
-/// town while `people.medicine` is off.
+/// Nothing known of medicine, for `R0` and the rows made at the start.
 pub const NOTHING: &[([f64; 3], f64)] = &[];
-
-/// Whether medicine is three ideas of the tree, sought and read (docs/rules/medicine.md):
-/// the people kept by age and `people.medicine` on. Off, nothing is known.
-pub fn by_ideas(P: &Params) -> bool {
-    played(P) && P.people.medicine
-}
 
 /// Whether idea `t` is one of medicine's (it has a `medicine` line in the content).
 pub fn is_cure(C: &Content, t: usize) -> bool {
@@ -111,12 +101,8 @@ pub fn is_cure(C: &Content, t: usize) -> bool {
 }
 
 /// The medicine town `t` knows: each of the content's ideas of medicine with
-/// how much the town knows of it (`State::know`); nothing of the year. With
-/// `people.medicine` off, nothing.
-pub fn medicine(st: &State, C: &Content, P: &Params, t: usize) -> Known {
-    if !by_ideas(P) {
-        return NOTHING.to_vec();
-    }
+/// how much the town knows of it (`State::know`); nothing of the year.
+pub fn medicine(st: &State, C: &Content, _P: &Params, t: usize) -> Known {
     (0..C.NT).filter(|&k| is_cure(C, k)).map(|k| (C.tech_medicine[k], st.know[(t, k)])).collect()
 }
 
@@ -129,19 +115,12 @@ pub const SCHOOL_YEARS_BACK: f64 = 10.0;
 /// The age the university takes its students at: one year's cohort.
 pub const INTAKE_AGE: usize = 18;
 
-/// Whether the people are kept by town and age: with the game's people on
-/// (`people.enabled`), each town's people the sum of its row by single
-/// years. Off, the port's people: one number a town, no ages.
-pub fn played(P: &Params) -> bool {
-    P.people.enabled
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AgesParams {
     /// Yearly hazard of the children, the working ages and the old at a bare
     /// living with nothing known of medicine (times `PROFILE` by group), read
-    /// from a life table (docs/rules/played.md, "The bare living").
+    /// from a life table (docs/rules/people.md, "Its numbers").
     pub hazard: [f64; 3],
     /// How far full food lowers each broad group's hazard: by `exp(-food * this)`,
     /// the log of the ratio of the table at a bare living to the table at life
@@ -166,7 +145,7 @@ impl Default for AgesParams {
     /// The game's: the hazards at a bare living read from the West table at
     /// life 32 (England about 1681, a people that stood still: the still
     /// people's reading, the game's since births compare the living with the
-    /// living the young grew up in; docs/rules/played.md, "The bare living").
+    /// living the young grew up in; docs/rules/people.md, "Its numbers").
     fn default() -> AgesParams {
         AgesParams { hazard: [0.0349, 0.0222, 0.1095], food: [0.77, 0.57, 0.32], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
     }
@@ -326,12 +305,8 @@ pub fn bare_shape(P: &Params) -> Vec<f64> {
 /// bare living (births equal deaths by construction, so no rate is solved).
 /// From fifteen they carry the two years of school a bare living buys on the
 /// settled island, and at landfall, whose 5,000 came from abroad, what a
-/// living abroad buys (docs/rules/landfall.md, "Their ages"). Nothing unless
-/// the people are kept by age (`people.enabled`).
+/// living abroad buys (docs/rules/landfall.md, "Their ages").
 pub fn make(st: &mut State, P: &Params, year: i64) {
-    if !played(P) {
-        return;
-    }
     let T = st.T_max;
     let y_still = P.people.y_still;
     let shape = bare_shape(P);
@@ -357,12 +332,11 @@ pub fn make(st: &mut State, P: &Params, year: i64) {
     write_pop(st, P);
 }
 
-/// `st.pop` written from the rows: while the people are played, the one
-/// writer of a town's people, called at the start and after every flow
-/// (the year's, the migrants', the districts', the students', an edit by
-/// hand). Nothing while they are not played.
-pub fn write_pop(st: &mut State, P: &Params) {
-    if !played(P) || st.ages.rows.len() != st.T_max {
+/// `st.pop` written from the rows: the one writer of a town's people, called
+/// at the start and after every flow (the year's, the migrants', the
+/// districts', the students', an edit by hand). Nothing before the rows are made.
+pub fn write_pop(st: &mut State, _P: &Params) {
+    if st.ages.rows.len() != st.T_max {
         return;
     }
     for t in 0..st.T_max {
@@ -371,9 +345,9 @@ pub fn write_pop(st: &mut State, P: &Params) {
 }
 
 /// Town `t`'s people multiplied by hand: every age by `factor`, and the
-/// people written from the rows (`edits`, while the people are played).
+/// people written from the rows (`edits`).
 pub fn by_hand(st: &mut State, P: &Params, t: usize, factor: f64) {
-    if !played(P) || t >= st.ages.rows.len() {
+    if t >= st.ages.rows.len() {
         return;
     }
     st.ages.rows[t] = st.ages.rows[t].times(factor);
@@ -426,10 +400,7 @@ fn crowd(st: &State, P: &Params, t: usize, y: f64) -> f64 {
 /// set to the warm-up's, and nobody yet gone. The rows were made before the
 /// warm-up (`make`), which moved nobody. Nothing while the people are not
 /// kept by age.
-pub fn start(st: &mut State, P: &Params, y: &[f64]) {
-    if !played(P) {
-        return;
-    }
+pub fn start(st: &mut State, _P: &Params, y: &[f64]) {
     let T = st.T_max;
     let a = &mut st.ages;
     a.ybar = (0..T).map(|t| y.get(t).copied().unwrap_or(0.0)).collect();
@@ -444,8 +415,8 @@ pub fn start(st: &mut State, P: &Params, y: &[f64]) {
 /// head at its prices, house rent a head in baskets, as `y` is counted, added
 /// to the year's sum. (Townsfolk pay it and country folk do not, so it is a
 /// head of the whole town.)
-pub fn rent_month(st: &mut State, P: &Params, subcost: &[f64], rent_bill: &[f64]) {
-    if !played(P) || st.ages.rent_acc.len() != st.T_max {
+pub fn rent_month(st: &mut State, _P: &Params, subcost: &[f64], rent_bill: &[f64]) {
+    if st.ages.rent_acc.len() != st.T_max {
         return;
     }
     for t in 0..st.T_max {
@@ -455,10 +426,7 @@ pub fn rent_month(st: &mut State, P: &Params, subcost: &[f64], rent_bill: &[f64]
     st.ages.acc_months += 1.0;
 }
 
-/// The rows taken up again where they are not the town's people: in a run
-/// begun with the game's people off, or one in which they were off a while
-/// (`people.enabled` thrown in a running island, docs/designs/sandbox.md),
-/// while the port's rule moved the people and kept no ages. A town with no
+/// The rows taken up again where they are not the town's people. A town with no
 /// rows is given the stationary shape at a bare living, as at the start; one
 /// whose rows are not its people has every age scaled to them. Where the
 /// people were kept by age throughout every town's rows are its people, to
@@ -488,21 +456,17 @@ fn take_up(st: &mut State, P: &Params) {
 }
 
 /// The emigrants of the year from each town, as `peopling::growth` reckons them.
-pub fn sailed(st: &mut State, P: &Params, left: &[f64]) {
-    if played(P) {
-        st.ages.left = left.to_vec();
-    }
+pub fn sailed(st: &mut State, _P: &Params, left: &[f64]) {
+    st.ages.left = left.to_vec();
 }
 
 /// The settlers of the year to each town from abroad (`immigration::year`),
 /// and the years of school a living of `abroad_y` baskets a head buys on the
 /// families' line, which those past fifteen bring (docs/rules/births.md).
-pub fn came(st: &mut State, P: &Params, came: &[f64], abroad_y: f64) {
-    if played(P) {
-        st.ages.came = came.to_vec();
-        st.ages.came_school = births::school_line(abroad_y);
-        st.ages.came_raised = abroad_y;
-    }
+pub fn came(st: &mut State, _P: &Params, came: &[f64], abroad_y: f64) {
+    st.ages.came = came.to_vec();
+    st.ages.came_school = births::school_line(abroad_y);
+    st.ages.came_raised = abroad_y;
 }
 
 /// The year on the rows, town by town (`people::growth`): those who took ship
@@ -519,14 +483,6 @@ pub fn came(st: &mut State, P: &Params, came: &[f64], abroad_y: f64) {
 /// more, and the university's; and never fewer than their parents had. They
 /// carry the town's `ybar` as the living they grew up in, for life.
 pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
-    if !played(P) {
-        // the people thrown off in a running island: the watchers by town hold nothing
-        // (the record writes no births and no number), not the last played year's
-        st.ages.town_births.clear();
-        st.ages.town_rent.clear();
-        st.ages.town_y_raised.clear();
-        return;
-    }
     take_up(st, P);
     let T = st.T_max;
     let ap = &P.ages;
@@ -542,7 +498,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
     st.ages.town_births = vec![0.0; T];
     st.ages.town_y_raised = vec![f64::NAN; T];
     // the children a woman that replace a people at a bare living, from the hazards there
-    // with nothing known of medicine, whatever the island knows (docs/rules/medicine.md)
+    // with nothing known of medicine, whatever the island knows (docs/rules/people.md)
     let r0 = births::r0(&hazards(ap, P.people.y_still, P.people.y_still, 0.0, NOTHING));
     let mut rate = vec![0.0; T];
     for t in 0..T {
@@ -575,7 +531,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         // the start sets: docs/rules/frontier.md)
         let lifted = if P.frontier.enabled { st.frontier.lifted.get(t).copied().unwrap_or(0.0) } else { 0.0 };
         // the young's living now against the living each age's women grew up in
-        let f = births::Fertility { r0, y: yt, lift: 1.0 + P.frontier.births * lifted, cut: P.people.school_cut };
+        let f = births::Fertility { r0, y: yt, lift: 1.0 + P.frontier.births * lifted };
         let (b, women) = births::births(&c, &f);
         sums.women += women;
         let (w, held) = births::women_raised(&c, yt);
@@ -585,7 +541,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         st.ages.town_births[t] = b;
         let h = hazards(ap, P.people.y_still, yt, crowd(st, P, t, yt), &medicine(st, C, P, t));
         let mut dead = c.deaths(&h);
-        let x = P.people.dearth * crate::peopling::dearth_depth(&P.people, st.food_min_acc[t]) * n0;
+        let x = P.people.dearth * crate::peopling::town_dearth(st, P, t) * n0;
         let more = c.more_deaths(&dead, x, ap.dearth, frail);
         for (d, m) in dead.iter_mut().zip(&more) {
             *d += m;
@@ -618,7 +574,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
 /// The year's migrants take their ages and schooling (`people::migration`,
 /// before the people are moved). `flow[(i, j)]` is from `act[i]` to `act[j]`.
 pub fn migrate(st: &mut State, P: &Params, act: &[usize], flow: &Mat) {
-    if !played(P) || st.ages.rows.len() != st.T_max {
+    if st.ages.rows.len() != st.T_max {
         return;
     }
     let n = act.len();
@@ -651,8 +607,8 @@ pub fn migrate(st: &mut State, P: &Params, act: &[usize], flow: &Mat) {
 /// each `(i, j, n)`. (A town that takes students in is a university's seat, which
 /// sends none, so the students carry their own town's schooling as the year
 /// left it.)
-pub fn students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
-    if !played(P) || st.ages.rows.len() != st.T_max {
+pub fn students(st: &mut State, _P: &Params, moves: &[(usize, usize, f64)]) {
+    if st.ages.rows.len() != st.T_max {
         return;
     }
     for &(i, j, n) in moves {
@@ -671,7 +627,7 @@ pub fn students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
 /// j. A district goes whole, as it is; a new town's first people are drawn as
 /// movers are.
 pub fn move_with_cells(st: &mut State, P: &Params, pop: &[f64], share: &Mat) {
-    if !played(P) || st.ages.rows.len() != st.T_max {
+    if st.ages.rows.len() != st.T_max {
         return;
     }
     let T = st.T_max;
@@ -748,10 +704,7 @@ pub fn town(st: &State, t: usize) -> Option<TownAges> {
 /// their places: the island's people in each group, births and deaths a
 /// thousand, life at birth, the three shares, the working ages' schooling and
 /// children a woman, a year's figure in its twelve months.
-pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
-    if !played(P) {
-        return;
-    }
+pub fn add_series(reg: &mut Series, _P: &Params, n_months: usize) {
     for a in 0..GROUPS {
         let label = if a + 1 < GROUPS { format!("People aged {} to {}", 5 * a, 5 * a + 4) } else { format!("People aged {} and over", 5 * a) };
         reg.add(&group_name(a), &label, "ages", "people", n_months);
@@ -778,10 +731,7 @@ pub fn group_name(a: usize) -> String {
 
 /// At a year's end (`sim::end_year`): the year's figures kept and written into
 /// their twelve months. (The people are the rows' sum, so nothing is held.)
-pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
-    if !played(P) {
-        return;
-    }
+pub fn close_year(st: &mut State, C: &Content, _P: &Params, year: i64) {
     figures(st, C, year);
 }
 
@@ -803,7 +753,7 @@ fn figures(st: &mut State, C: &Content, year: i64) {
         births_k: k(sums.births),
         deaths_k: k(sum(&sums.deaths)),
         children: if sums.women > 0.0 { births::MOTHERS.len() as f64 * sums.births / sums.women } else { f64::NAN },
-        // no deaths among nobody is no hazard: life is not read while any group holds nobody (docs/rules/ages.md, "Life at birth")
+        // no deaths among nobody is no hazard: life is not read while any group holds nobody (docs/rules/people.md, "What must stay true")
         life: if sums.people.iter().all(|&p| p > 0.0) { life_at_birth(&h) } else { f64::NAN },
         under15: share(YOUNG),
         working: share(WORKING),
@@ -840,48 +790,6 @@ pub fn year_series(st: &State, C: &Content, year: i64) -> Vec<(usize, f64)> {
     let first = st.series.index["ages_g00"];
     let watcher = st.series.index.get("births_y_raised").copied();
     (first..=last).chain(watcher).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
-}
-
-/// The years the facts are read at, with the run's last.
-pub const MARKS: [i64; 5] = [1800, 1850, 1900, 1950, 2000];
-
-/// The facts (docs/rules/ages.md), under "People and towns": at `MARKS` inside
-/// the run and its last year, `ages_births_k_Y`, `ages_deaths_k_Y`,
-/// `ages_life_Y` and `ages_children_Y` (children a woman), each the mean of the
-/// nine years round Y (`linked::nine_years`), and that year's
-/// `ages_under15_Y`, `ages_over64_Y` and `ages_school_Y`. Nothing in a run
-/// that did not keep them.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let st = &r.state;
-    let mut out = Vec::new();
-    let ys = &st.ages.years;
-    if ys.is_empty() {
-        return out;
-    }
-    let (y0, y1) = (ys[0].year, ys[ys.len() - 1].year);
-    let at = |y: i64| ys.iter().find(|v| v.year == y);
-    let mean = |y: i64, f: &dyn Fn(&AgesYear) -> f64| -> f64 {
-        let (a, z) = crate::linked::nine_years(y0, y1, y);
-        let xs: Vec<f64> = ys.iter().filter(|v| v.year >= a && v.year <= z).map(f).filter(|x| x.is_finite()).collect();
-        if xs.is_empty() { f64::NAN } else { xs.iter().sum::<f64>() / xs.len() as f64 }
-    };
-    let mut marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y > y0 && y < y1).collect();
-    marks.push(y1);
-    for y in marks {
-        out.push((format!("ages_births_k_{y}"), Kind::Real, mean(y, &|v| v.births_k)));
-        out.push((format!("ages_deaths_k_{y}"), Kind::Real, mean(y, &|v| v.deaths_k)));
-        out.push((format!("ages_life_{y}"), Kind::Real, mean(y, &|v| v.life)));
-        let v = at(y);
-        out.push((format!("ages_under15_{y}"), Kind::Share, v.map_or(f64::NAN, |v| v.under15)));
-        out.push((format!("ages_over64_{y}"), Kind::Share, v.map_or(f64::NAN, |v| v.over64)));
-        out.push((format!("ages_school_{y}"), Kind::Real, v.map_or(f64::NAN, |v| v.school)));
-        out.push((format!("ages_children_{y}"), Kind::Real, mean(y, &|v| v.children)));
-    }
-    // the first year from 1900 whose deaths are more than its births: the turn of the
-    // people, surer than the year of their peak
-    let pass = ys.iter().find(|v| v.year >= 1900 && v.deaths_k > v.births_k).map_or(f64::NAN, |v| v.year as f64);
-    out.push(("ages_deaths_pass_births".into(), Kind::Year, pass));
-    out
 }
 
 #[cfg(test)]

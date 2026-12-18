@@ -1,4 +1,4 @@
-# Warmth (docs/designs/matter-warmth.md), read by src/warmth.rs under `p.era.warmth`: a home warmed and its food
+# Warmth (docs/designs/matter-warmth.md at v0.6.0), read by src/warmth.rs under `p.era.warmth`: a home warmed and its food
 # cooked on its own hearth, each kind of hearth from the year sources give it in Britain; warmth's level read from
 # the winter (heating degree-days from the Central England Temperature), the floor kept warm and the temperature
 # inside; and firewood cut from the region's woods.

@@ -1,5 +1,5 @@
-//! How deep a shaft, a pit and a well can go in each era (docs/designs/matter-depth.md), filling the era's
-//! hook (docs/designs/matter-era.md). Asked by `history::capability_with` for a decade and by
+//! How deep a shaft, a pit and a well can go in each era (docs/designs/matter-depth.md at v0.6.0), filling the era's
+//! hook (docs/designs/matter-era.md at v0.6.0). Asked by `history::capability_with` for a decade and by
 //! `era::step_capability` for a step, under `p.era.reach`. A row's depth is `Req.depth_m` and how it is
 //! reached `Req.dug`; the capability's `deepest_m` (a shaft), `deepest_pit_m` and `deepest_well_m` are what
 //! `Capability::allows` reads.

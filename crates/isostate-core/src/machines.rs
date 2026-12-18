@@ -2,11 +2,10 @@
 //! new methods that start from what the trade already knows.
 //! `docs/rules/machines.md` is the longer account.
 //!
-//! The port gives the land three kinds of machine: pumps and wagonways in the
-//! mines, and late in the century machinery on the farms. Each is bought per
-//! unit of output whatever it costs, each adds a fixed amount for ever, and
-//! quarries and clay pits get none. Three things follow, and this module answers
-//! each of them:
+//! A machine bought per unit of output whatever it costs, adding a fixed amount
+//! for ever (pumps and wagonways in the mines, machinery on the farms, and
+//! nothing for quarries and clay pits), leads to three faults, and this module
+//! answers each of them:
 //!
 //! 1. *A machinery famine.* When farm machinery is found every farm buys it at
 //!    once and at any price. Here a machine is taken by the share of farms
@@ -24,9 +23,6 @@
 //!    already makes starts from part of the skill of the old way
 //!    ([`inherit_skill`]). The rest of that story is content: what a converter
 //!    costs to build and what a steel rail is worth (`content::machines_content`).
-//!
-//! Switched off, none of these functions does anything and the state they keep
-//! stays empty.
 
 use isostate_globe::m;
 use serde::{Deserialize, Serialize};
@@ -39,25 +35,10 @@ use crate::state::State;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MachineParams {
-    /// Machines are bought where they pay, improve with the steel poured, and a
-    /// new method inherits part of its predecessor's skill.
-    pub enabled: bool,
     /// How far farms and pits differ. A machine is taken on no output where it
     /// only earns its cost, on all of it where it earns its cost
     /// `1 + adopt_span` times over, and in proportion between.
     pub adopt_span: f64,
-    /// Pumps in the mines are bought by the same rule. False: as the port buys
-    /// them, per unit of output whatever they cost. Measured both ways; see
-    /// docs/rules/machines.md for why they are left as they were.
-    pub adopt_pumps: bool,
-    /// Wagonways in the mines likewise. On, the real wage of 1800 is a tenth
-    /// lower and the steel rail mill is never found: the rails that teach the
-    /// island to roll rails are the ones the collieries lay at a loss.
-    pub adopt_wagonways: bool,
-    /// A district changing market keeps the old town's share of land
-    /// equipped, including when that share is zero.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub donor_stock: bool,
     /// Months a machine stands. The machines at work move towards what is being
     /// bought by one part in this many each month.
     pub life_months: f64,
@@ -83,40 +64,26 @@ pub struct MachineParams {
     pub ramp_top: f64,
     /// The first year the ramp acts in (1901: the played century stood as it was).
     pub ramp_from: i64,
-    /// Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it
-    /// pays"): improved husbandry is an improvement of the ground bought where
-    /// it pays, from its line in the content (`Content::improvements`), in
-    /// place of `husbandry_boost`'s free lift. Off by default, and left out of
-    /// params.json while off. Refused while the machines are off, and while
-    /// its line has no lift read from a source (docs/designs/husbandry.md).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub husbandry_bought: bool,
     /// Step 4, stage 4 (docs/rules/machines.md, "The land's rungs"): the
     /// land machines' ceiling is a ladder of rungs written in the content
     /// (`[land_machines]`), each eased in by a town's know of its idea, in
     /// place of `quality_cap` and the ramp, which are not read. Off by
-    /// default, and left out of params.json while off. Refused while the
-    /// machines are off, and while `longrun.standin_growth` is on.
+    /// default, and left out of params.json while off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub rungs: bool,
 }
 
 impl crate::params::Rule for MachineParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
     // what a farm's lift is made of, from the first month
     // and the ladder its machines climb (`rungs`)
-    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["husbandry_bought", "rungs"]);
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["rungs"]);
 }
 
 impl Default for MachineParams {
-    /// Off: what the port runs with.
+    /// The machines without the ceiling's ramp.
     fn default() -> MachineParams {
         MachineParams {
-            enabled: false,
             adopt_span: 6.0,
-            adopt_pumps: false,
-            adopt_wagonways: false,
-            donor_stock: false,
             life_months: 96.0,
             quality_Q0: 1_000_000.0,
             quality_b: 0.6,
@@ -127,7 +94,6 @@ impl Default for MachineParams {
             ramp: 0.0,
             ramp_top: 9.0,
             ramp_from: RAMP_FROM,
-            husbandry_bought: false,
             rungs: false,
         }
     }
@@ -139,12 +105,12 @@ pub const RAMP_FROM: i64 = 1901;
 
 /// The ceiling's ramp at the turn into `next` (`sim::end_year`): what it adds
 /// to `quality_cap` in that year, `ramp` a year from `ramp_from` (so `ramp`
-/// in 1901 itself), up to `ramp_top` in all. Nothing while the ramp or the
-/// machines are off, and nothing before `ramp_from`.
+/// in 1901 itself), up to `ramp_top` in all. Nothing while the ramp is off,
+/// and nothing before `ramp_from`.
 /// Under `rungs` the ramp is not read, and nothing is written.
 pub fn close_year(st: &mut State, P: &Params, next: i64) {
     let M = &P.machines;
-    if !M.enabled || M.ramp <= 0.0 || M.rungs {
+    if M.ramp <= 0.0 || M.rungs {
         return;
     }
     let years = (next - M.ramp_from + 1).max(0) as f64;
@@ -155,7 +121,7 @@ impl MachineParams {
     /// The game's machines, with the ceiling's ramp (a stand-in): a tenth a
     /// year from 1901, to 9 in 1950.
     pub fn game() -> MachineParams {
-        MachineParams { enabled: true, ramp: 0.1, ..MachineParams::default() }
+        MachineParams { ramp: 0.1, ..MachineParams::default() }
     }
 }
 
@@ -189,7 +155,7 @@ fn predecessors<'a>(st: &'a State, C: &'a Content, m: usize) -> impl Iterator<It
 /// `machines.rungs`.
 pub fn quality(st: &State, C: &Content, P: &Params, town: usize) -> f64 {
     let M = &P.machines;
-    if !M.enabled || M.quality_b <= 0.0 {
+    if M.quality_b <= 0.0 {
         return 1.0;
     }
     let Some(&learns) = C.good_index.get(&C.land_learns_on) else { return 1.0 };
@@ -200,15 +166,14 @@ pub fn quality(st: &State, C: &Content, P: &Params, town: usize) -> f64 {
 
 /// The land machines' ceiling in `town`. Under `machines.rungs` it is the
 /// content's ladder (`Content::land_rungs`), each rung eased in by the town's
-/// know of its idea (`ladder::ceiling`); otherwise it is `quality_cap` (the
-/// stand-in's 64 under `longrun.standin_growth`) with the ramp over it from
+/// know of its idea (`ladder::ceiling`); otherwise it is `quality_cap` with the ramp over it from
 /// 1901 (`close_year`), the same in every town.
 pub fn ceiling(st: &State, C: &Content, P: &Params, town: usize) -> f64 {
     let M = &P.machines;
     if M.rungs {
         return crate::ladder::ceiling(&C.land_rungs, |i| st.know[(town, i)]);
     }
-    crate::longrun::quality_cap(P) + if M.ramp > 0.0 { st.machine_cap_lift } else { 0.0 }
+    M.quality_cap + if M.ramp > 0.0 { st.machine_cap_lift } else { 0.0 }
 }
 
 /// The machines' quality for the island as a whole, for the examples that
@@ -287,9 +252,9 @@ pub struct Use<'c> {
     pub gain: f64,
     pub cost: f64,
     /// Share of those who know how that keep the machine up at these prices
-    /// (1 for a use bought the port's way).
+    /// (1 for a use bought whatever it costs).
     pub share: f64,
-    /// Bought by the rule (true) or the port's way, per unit of output whatever it costs.
+    /// Bought by the rule (true), or per unit of output whatever it costs (false).
     pub priced: bool,
     /// Its line: its place in `Content::improvements`. It buys every good of
     /// the line's `buys` (`good` and `input` are the first of them).
@@ -326,8 +291,8 @@ pub struct Improvement {
     pub adds: bool,
     /// How its lift rides on the machines' quality q ([`quality`]).
     pub rides: Rides,
-    /// Bought by the rule where it pays, or the port's way, per unit of
-    /// output whatever it costs (the line's `priced`).
+    /// Bought by the rule where it pays, or per unit of output whatever it
+    /// costs (the line's `priced`).
     pub priced: Priced,
 }
 
@@ -362,13 +327,12 @@ pub enum Rides {
 }
 
 /// Whether a line is bought by the rule where it pays: always (the
-/// default), never (the port's way), or as a switch the line names says.
+/// default), or never (whatever it costs: the mines' pumps
+/// and wagonways).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Priced {
     Always,
     Never,
-    /// A place in [`SWITCHES`].
-    Switch(usize),
 }
 
 /// The settings a line of the content may read a number from, by the names
@@ -386,9 +350,6 @@ pub const SETTINGS: [(&str, fn(&Params) -> f64); 8] = [
     ("machines.quarry_input", |P| P.machines.quarry_input),
 ];
 
-/// The switches a line's `priced` may name.
-pub const SWITCHES: [(&str, fn(&Params) -> bool); 2] = [("machines.adopt_pumps", |P| P.machines.adopt_pumps), ("machines.adopt_wagonways", |P| P.machines.adopt_wagonways)];
-
 impl Improvement {
     /// What it lifts sector `sec` by under these params, with machines of
     /// quality `q`; None where it does not reach the sector.
@@ -403,12 +364,8 @@ impl Improvement {
     }
 
     /// Whether it is bought by the rule where it pays, under these params.
-    pub fn priced(&self, P: &Params) -> bool {
-        match self.priced {
-            Priced::Always => true,
-            Priced::Never => false,
-            Priced::Switch(i) => (SWITCHES[i].1)(P),
-        }
+    pub fn priced(&self, _P: &Params) -> bool {
+        self.priced == Priced::Always
     }
 
     /// Whether it names sector `sec` among those it lifts, whatever its
@@ -424,14 +381,6 @@ impl Improvement {
 pub(crate) enum RawAmount {
     Is(f64),
     Setting(String),
-}
-
-/// `priced` as a line writes it: true or false, or a switch's name.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
-#[serde(untagged)]
-pub(crate) enum RawPriced {
-    Is(bool),
-    Switch(String),
 }
 
 /// An improvement's line as the content writes it. The fields after `buys`
@@ -452,7 +401,7 @@ pub(crate) struct RawImprovement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rides: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    priced: Option<RawPriced>,
+    priced: Option<bool>,
 }
 
 /// `[land_machines]` as the content writes it: the good the machines'
@@ -559,9 +508,8 @@ fn resolve(C: &Content, r: &RawImprovement) -> Result<Result<Improvement, String
         Some(o) => return Err(format!("content: the improvement {name:?} rides {o:?}; a line rides \"q\" or \"q - 1\"")),
     };
     let priced = match &r.priced {
-        None | Some(RawPriced::Is(true)) => Priced::Always,
-        Some(RawPriced::Is(false)) => Priced::Never,
-        Some(RawPriced::Switch(s)) => Priced::Switch(SWITCHES.iter().position(|(n, _)| n == s).ok_or_else(|| format!("content: the improvement {name:?} is priced by {s:?}, which is no switch a line may name"))?),
+        None | Some(true) => Priced::Always,
+        Some(false) => Priced::Never,
     };
     let mut buys = Vec::new();
     for (good, x) in &r.buys {
@@ -574,9 +522,7 @@ fn resolve(C: &Content, r: &RawImprovement) -> Result<Result<Improvement, String
     let Some(known_by) = C.tech_name.iter().position(|n| n == &r.known_by) else {
         return Ok(Err(format!("the improvement {name:?} is known by {:?}, which is no idea of the content", r.known_by)));
     };
-    let kind = if name == "husbandry" {
-        "husbandry"
-    } else if r.adds {
+    let kind = if r.adds {
         "machine"
     } else {
         "improvement"
@@ -618,53 +564,6 @@ pub fn column_named(C: &Content, sec: usize, name: &str) -> Option<usize> {
     C.improvements.iter().position(|l| l.name == name).and_then(|i| improvement_column(C, sec, i))
 }
 
-/// The switches' refusals, as params are read (`Params::check`): husbandry is
-/// bought by the machines' rule, and its line must carry a lift read from a
-/// source; the land's rungs are the machines' ceiling, and the stand-in's
-/// would hide them.
-pub fn check(P: &Params) -> Result<(), String> {
-    if P.machines.rungs {
-        if !P.machines.enabled {
-            return Err("machines.rungs does nothing while machines.enabled is off: the rungs are the ceiling of the land machines' quality, and with the machines off there is none".to_string());
-        }
-        if P.longrun.standin_growth {
-            return Err("machines.rungs is refused while longrun.standin_growth is on: the stand-in lifts the land machines' ceiling to 64 and would hide the rungs".to_string());
-        }
-    }
-    if !P.machines.husbandry_bought {
-        return Ok(());
-    }
-    if !P.machines.enabled {
-        return Err("machines.husbandry_bought does nothing while machines.enabled is off: husbandry is bought by the machines' rule, and the game does not run without its lift".to_string());
-    }
-    unlifted(&crate::content::default_content().improvements)
-}
-
-/// Refused while the content's husbandry has no lift on any sector: its
-/// numbers are to be read from history first, never stood in for.
-fn unlifted(lines: &[Improvement]) -> Result<(), String> {
-    match lines.iter().find(|i| i.kind == "husbandry") {
-        None => Err("machines.husbandry_bought: the content has no line for husbandry (an [[improvement]] named \"husbandry\")".to_string()),
-        Some(i) if !i.lift.iter().any(|&(_, x)| match x { Amount::Is(v) => v > 0.0, Amount::Setting(_) => true }) => Err("machines.husbandry_bought: husbandry's line in the content has no lift read from a source yet (docs/designs/husbandry.md, \"What is still to read\")".to_string()),
-        Some(_) => Ok(()),
-    }
-}
-
-/// Husbandry's line for a run (`tree::files`): read only under
-/// `husbandry_bought`, and refused as `check` refuses. Every other line of
-/// the content is laid with it (`content::content_from_raw`), and a test may
-/// put a line of its own in its place.
-pub fn lay(P: &Params, C: &mut Content) -> Result<(), String> {
-    if !P.machines.husbandry_bought {
-        return Ok(());
-    }
-    if !P.machines.enabled {
-        return check(P);
-    }
-    unlifted(&C.improvements)?;
-    check_columns(C)
-}
-
 fn check_columns(C: &Content) -> Result<(), String> {
     for sec in 0..C.NS {
         for i in 0..C.improvements.len() {
@@ -700,9 +599,6 @@ pub fn uses<'c>(st: &State, C: &'c Content, P: &Params, sec: usize, town: usize,
     // each line on the sectors it reaches, in the content's order, which is
     // the order of the columns; husbandry's only under its switch
     for (i, line) in C.improvements.iter().enumerate() {
-        if line.kind == "husbandry" && !M.husbandry_bought {
-            continue;
-        }
         let (Some(slot), Some(boost)) = (improvement_column(C, sec, i), line.lift_on(sec, P, q)) else { continue };
         let know = k[(town, line.known_by)];
         let (good, input) = line.buys.first().map_or((C.sector_good[sec], 0.0), |&(g, x)| (g, x.of(P)));
@@ -731,15 +627,12 @@ pub struct Bill {
     pub cost: f64,
 }
 
-/// `econ::sector_tfp` with the machines switched on: `mult` is the sector's
-/// multiplier before any machine (tools, husbandry).
-///
 /// A new town's district belonged to a market last month. Copy that
 /// market's equipped shares before redrawing the boundaries and judging
 /// the first land bids. A share describes the land served, so the former
 /// market keeps the same share on the land remaining to it.
-pub fn new_towns(st: &mut State, P: &Params, founded: &[usize]) {
-    if !P.machines.enabled || !P.machines.donor_stock || st.machine_stock.rows == 0 {
+pub fn new_towns(st: &mut State, founded: &[usize]) {
+    if st.machine_stock.rows == 0 {
         return;
     }
     let cols = st.machine_stock.cols;
@@ -799,7 +692,7 @@ fn sector_buys(st: &State, C: &Content, P: &Params, sec: usize, town: usize, pri
     // equipped farm's machines are `input * life_months` for each unit it
     // makes a month, then replacing what wears out and adding what is new
     // comes to `input` a unit for every farm that keeps them up, whether its
-    // machines stand yet or not. A use the port charges in full is charged on
+    // machines stand yet or not. A use bought whatever it costs is charged on
     // every unit, whatever the know-how.
     let mut own = (1.0 + us.iter().filter(|u| !u.improves).map(|u| u.boost).sum::<f64>()) / (1.0 + boost);
     if improved {
@@ -832,52 +725,17 @@ fn sector_buys(st: &State, C: &Content, P: &Params, sec: usize, town: usize, pri
     (if improved { m * lift } else { m }, Bill { units, cost }, more)
 }
 
-/// What a land sector buys and how much it is lifted with the machines
-/// switched off (`econ::sector_tfp`'s path for the port's rules, which only
-/// the port's rules and tests reach): the content's machines (the lines that
-/// add) at the quality of 1750, each bought the port's way by every farm or
-/// pit where it is known, whatever it costs, and lifting by its boost times
-/// the know and the share of its goods the market filled; no improvement of
-/// the ground. Returns the multiplier over `mult` and the bill.
-pub fn port_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat, mult: f64) -> (f64, Bill) {
-    let k = &st.know;
-    let mut lift = 1.0;
-    let mut units = vec![0.0; C.land_goods.len()];
-    for line in C.improvements.iter().filter(|l| l.adds) {
-        let Some(boost) = line.lift_on(sec, P, 1.0) else { continue };
-        let know = k[(town, line.known_by)];
-        if know <= 0.05 || boost <= 0.0 {
-            continue;
-        }
-        let filled = line.buys.iter().map(|&(g, _)| fill[(town, g)]).reduce(f64::min).unwrap_or(1.0);
-        lift += boost * know * filled;
-        for &(g, x) in &line.buys {
-            if let Some(c) = C.land_goods.iter().position(|&h| h == g) {
-                units[c] += x.of(P);
-            }
-        }
-    }
-    let mut cost = 0.0;
-    for (c, &g) in C.land_goods.iter().enumerate() {
-        cost += units[c] * price[(town, g)];
-    }
-    (mult * lift, Bill { units, cost })
-}
-
 /// The machines standing, moved a month on: in every town and land sector the
 /// share worked by machine goes one part in `life_months` of the way to the
 /// share that keeps its machines up at the prices now expected and was
 /// supplied this month (`st.fill`). A month the engine works cannot deliver does not flood the pits;
 /// years of it do. A town not yet founded has none and is marked -1, so that
 /// its first month starts from what its settlers keep up: they bring their
-/// engines with them. With `donor_stock` the district starts from its
-/// previous market's share instead where there was one. Called at the
+/// engines with them, or the district starts from its previous market's
+/// share where there was one (`new_towns`). Called at the
 /// end of `econ::step_month`.
 pub fn end_month(st: &mut State, C: &Content, P: &Params) {
     let M = &P.machines;
-    if !M.enabled {
-        return;
-    }
     let (T, NS) = (st.T_max, C.NS);
     let first = st.machine_stock.rows != T || st.machine_stock.cols != NS * SLOTS;
     if first {
@@ -912,7 +770,7 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
 pub fn inherit_skill(st: &State, C: &Content, P: &Params, A: &mut [f64]) {
     // at most all of it: the heir never starts above the method it learned from
     let share = P.machines.inherit.min(1.0);
-    if !P.machines.enabled || share <= 0.0 {
+    if share <= 0.0 {
         return;
     }
     let own = A.to_vec();

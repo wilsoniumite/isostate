@@ -12,11 +12,11 @@
 use isostate_core::*;
 
 fn started(books: bool) -> sim::Sim {
-    let mut P = Rules::Game.params();
+    let mut P = test_params();
     P.seed = 3;
     P.end_year = Some(1751);
     P.accounts.enabled = books;
-    sim::start(&P, Rules::Game.content())
+    sim::start(&P, test_content())
 }
 
 /// A town that is on the map in 1750.
@@ -76,12 +76,23 @@ fn the_money_check_says_which_purse_is_not_a_number() {
         plant(&mut st, t);
         st.money_now = econ::money_total(&st);
         let e = sim::check_money(&st, s.year, 1).expect_err(what);
+        assert!(e.contains(&format!("{}-02", s.year)), "{e}");
         eprintln!("refused: {e}");
         assert!(e.contains(what), "{what}: {e}");
     }
     // and the state as it was passes
     s.st.money_now = econ::money_total(&s.st);
     sim::check_money(&s.st, s.year, 1).expect("the island as it stands passes");
+}
+
+#[test]
+fn money_errors_show_the_calendar_month_at_both_ends_of_the_year() {
+    let mut st = started(false).st;
+    st.money_now = st.money_start + st.issued + st.by_hand.money + 1e6;
+    for (m, date) in [(0, "1980-01"), (11, "1980-12")] {
+        let error = sim::check_money(&st, 1980, m).unwrap_err();
+        assert!(error.contains("money not conserved") && error.ends_with(date), "{error}");
+    }
 }
 
 #[test]

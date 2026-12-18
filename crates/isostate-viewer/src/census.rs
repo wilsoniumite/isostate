@@ -30,19 +30,15 @@ use crate::{live, network, scatter, world, year};
 /// The islands of the census: the standard one and four more.
 pub const SEEDS: [u64; 5] = [7, 11, 23, 39, 101];
 
-/// The families of each game, as a new game has them.
-const FAMILIES: usize = 6;
-
 /// One game: island `seed` played to its last year, every year's scenery built with the
 /// generators' notes counted; each kind with how many were built and the year it was first.
 pub fn one_game(seed: u64) -> Result<BTreeMap<String, (u64, i32)>, String> {
     let lk = Look::standard();
     let mut held: Option<(world::Ground, scatter::Slots, Vec<(f32, f32)>)> = None;
-    let mut lines = crate::fences::Lines::default();
     let mut before = (0, 0);
     let mut kinds: BTreeMap<String, (u64, i32)> = BTreeMap::new();
     let started = std::time::Instant::now();
-    live::play_through(seed, FAMILIES, |r| {
+    live::play_through(seed, |r| {
         // the year just played, which is the one on the clock as the game builds it
         let k = r.filled.saturating_sub(1);
         let y = r.y0 + k as i32;
@@ -62,9 +58,6 @@ pub fn one_game(seed: u64) -> Result<BTreeMap<String, (u64, i32)>, String> {
         isostate_gen::tally::start_counting();
         let built = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, scatter::Lod::all(Detail::Play), false);
         drop(built);
-        // and the fences round each family's land, which the game draws over the year's scenery
-        // with the families' marks (`game::build_marks`)
-        crate::fences::family_fences(&mut crate::meshkit::Builder::default(), r, g, k, &lk, &mut lines, &|_| [1.0; 4]);
         for (kind, n) in isostate_gen::tally::stop_counting() {
             kinds.entry(kind).or_insert((0, y)).0 += n;
         }
@@ -96,7 +89,7 @@ pub fn run(dir: &Path, seeds: &[u64]) -> Result<(), String> {
     for &seed in seeds {
         let kinds = one_game(seed)?;
         let path = dir.join(format!("island-{seed}.txt"));
-        let mut text = format!("# island {seed}, {FAMILIES} families, to its last year: each kind of building, how many were built over its years, and the year it was first built\n");
+        let mut text = format!("# island {seed}, to its last year: each kind of building, how many were built over its years, and the year it was first built\n");
         for (kind, (n, first)) in &kinds {
             text.push_str(&format!("{n}\t{first}\t{kind}\n"));
         }
@@ -131,7 +124,7 @@ fn sum(dir: &Path, shown: &BTreeSet<String>) -> Result<(usize, String), String> 
         }
     }
     let mut text = format!(
-        "# The census of what games build (`isostate-viewer --census DIR`, census.rs): {} games, islands {}, each with {FAMILIES} families from 1750 to 2050, every decision left to its default, the scenery of every year built at the play level.\n\
+        "# The census of what games build (`isostate-viewer --census DIR`, census.rs): {} games, islands {}, each from 1750 to 2050 with nothing done by hand, the scenery of every year built at the play level.\n\
          # Each line: in how many of the games the kind was built at least once, the first year any of them built it, and the kind. The showcase paints red each thing that shows a kind built in none.\n",
         islands.len(),
         islands.join(", ")

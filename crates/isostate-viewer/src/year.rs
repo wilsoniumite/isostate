@@ -5,7 +5,7 @@
 //! A year's scenery is built off the main thread and handed to the card a
 //! mesh at a time (`handover.rs`). What those meshes are was written out by
 //! hand in some eleven places (the architecture review's finding 2 and change
-//! B2, `docs/designs/architecture.md`): the struct that carried them, a list
+//! B2, `docs/designs/architecture.md` at v0.6.0): the struct that carried them, a list
 //! of their names, the places of each in that list, the handles kept for
 //! them, the entities and materials made for them at the start, what a build
 //! for the camera alone sends again, the order of the hand-over, the names in
@@ -215,7 +215,7 @@ pub fn made_order(table: &[YearMesh]) -> Vec<usize> {
 /// What lies flat is a few megabytes and holds the trees up by a frame. It was
 /// tried last, as the first brief had it, and for as long as the trees took to
 /// go the new works stood on bare ground with no yard, the new roads were
-/// missing, and a train ran where no track was drawn (docs/probes/dx-smooth.md,
+/// missing, and a train ran where no track was drawn (docs/probes/dx-smooth.md at v0.6.0,
 /// section 12, "Stage one, as built", says what the pictures of a year half
 /// arrived showed).
 pub fn hand_over(table: &[YearMesh], phase: f32, whole: bool) -> Vec<usize> {
@@ -316,7 +316,7 @@ pub fn of_trees(drawn: Drawn) -> bool {
 }
 
 /// The side of the squares the trees go to the card in, in a game, in cells (Lexi 110; Stella's
-/// plan has the scenery so, `docs/probes/dx-smooth.md`, stage 3): about forty squares with trees
+/// plan has the scenery so, `docs/probes/dx-smooth.md` at v0.6.0, stage 3): about forty squares with trees
 /// on an island of 120 by 84 cells, each of a group's three meshes, some 500 things for the engine
 /// to keep, each of which it can leave out where it is out of view or too far off to be seen.
 pub const TREE_SQUARE: f32 = 16.0;

@@ -16,7 +16,7 @@
 //! --land FILE takes the region's land and deposits from one played area of stage 2s (a land-N.bin that
 //! `crust_planets --lands` keeps); without it the region is the generic endowment over 40,000 km2.
 //! --set p.NAME=V sets a setting of the templates, and --set p.era.NAME=1 turns on one of the era's switches
-//! for Earth's run (docs/designs/matter-era.md). The other worlds are built with every switch off, and with a
+//! for Earth's run (docs/designs/matter-era.md at v0.6.0). The other worlds are built with every switch off, and with a
 //! pass of the year's menu on (hand, tasks or plant) `worlds` stops and says so.
 
 use std::collections::BTreeMap;
@@ -45,7 +45,7 @@ fn main() {
         return;
     }
     let abroad: f64 = get("--abroad").map(|v| v.parse().unwrap()).unwrap_or(0.0);
-    // --set p.NAME=V: the templates' settings, the era's switches among them (docs/designs/matter-era.md)
+    // --set p.NAME=V: the templates' settings, the era's switches among them (docs/designs/matter-era.md at v0.6.0)
     let mut settings = principles::Settings::default();
     for w in args.windows(2).filter(|w| w[0] == "--set" && w[1].starts_with("p.")) {
         let (k, v) = w[1][2..].split_once('=').expect("--set wants p.name=value");

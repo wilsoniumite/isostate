@@ -130,11 +130,6 @@ fn squares(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<Square> {
     out
 }
 
-/// Where a town's market square is in a year: its centre, radius and the way it faces.
-pub fn square_of(r: &Replay, cen: &[(f32, f32)], k: usize, t: usize) -> Option<(Vec2, f32, f32)> {
-    squares(r, cen, k).into_iter().find(|s| s.town == t).map(|s| (s.at, s.radius, s.yaw))
-}
-
 /// A town's parish church: which church it is, the middle of its churchyard
 /// and the way it faces.
 pub(super) struct Parish {

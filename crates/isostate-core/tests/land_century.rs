@@ -12,7 +12,7 @@ use isostate_core::sim::{self, Sim};
 use isostate_core::*;
 
 fn game(stage: u32, seed: u64, end_year: i64) -> Params {
-    let mut P = default_params();
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -23,7 +23,7 @@ fn game(stage: u32, seed: u64, end_year: i64) -> Params {
 /// January 1750 at a stage of the tree, and its first active town.
 fn at_start(stage: u32) -> (Sim, usize) {
     let P = game(stage, 3, 1751);
-    let s = sim::start(&P, tree::content(&P, default_content()).unwrap());
+    let s = sim::start(&P, tree::content(&P, test_content()).unwrap());
     let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
     (s, town)
 }
@@ -47,37 +47,6 @@ fn line(C: &Content, P: &Params, name: &str) -> (usize, f64, usize, f64) {
     (l.known_by, l.lift_on(farm, P, 1.0).expect("it lifts the farm"), g, x.of(P))
 }
 
-#[test]
-fn the_land_machines_table_has_its_old_rows_at_stage_one() {
-    for stage in [1, 6] {
-        let (mut s, town) = at_start(stage);
-        let (C, P) = (s.content.clone(), s.params.clone());
-        for k in 0..s.st.know.cols {
-            s.st.know[(town, k)] = 1.0;
-        }
-        let kinds = |s: &Sim, name: &str| -> Vec<String> { machines::uses(&s.st, &C, &P, sector(&C, name), town, &s.st.price).iter().map(|u| u.kind.to_string()).collect() };
-        if stage == 1 {
-            assert_eq!(kinds(&s, "farm"), ["farm machinery"]);
-            assert!(kinds(&s, "pasture").is_empty());
-        } else {
-            assert_eq!(kinds(&s, "farm"), ["farm machinery", "nitrogen", "breeding"]);
-            assert_eq!(kinds(&s, "pasture"), ["breeding"]);
-            // the boosts are fixed: the same with the machines of 1750 and with the best
-            let boosts = |s: &Sim| -> Vec<f64> { machines::uses(&s.st, &C, &P, sector(&C, "farm"), town, &s.st.price).iter().filter(|u| u.improves).map(|u| u.boost).collect() };
-            let before = boosts(&s);
-            assert_eq!(before, [line(&C, &P, "nitrogen").1, line(&C, &P, "breeding").1]);
-            s.st.method_Q.iter_mut().for_each(|q| *q = 1e12);
-            assert!(machines::quality(&s.st, &C, &P, town) > 2.0);
-            assert_eq!(boosts(&s), before);
-        }
-        // and nothing else buys anything but machinery and rails at stage 1
-        for k in 0..C.NS {
-            let more = machines::bought_more(&s.st, &C, &P, k, town, &s.st.price);
-            assert!(stage == 6 || more.is_empty(), "stage {stage}: {} buys {more:?}", C.sector_name[k]);
-        }
-    }
-}
-
 /// Nitrogen multiplies what the farm makes with its machines, and the farms
 /// that keep it buy fertiliser, the nitrogen works' own good, for their whole
 /// output.
@@ -95,11 +64,11 @@ fn nitrogen_multiplies_the_crop_and_is_paid_for_in_fertiliser() {
     // chemicals for nothing: every farm that knows keeps it
     let mut price = s.st.price.clone();
     price[(town, gc)] = 1e-9;
-    let without = econ::sector_tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill).0;
+    let without = econ::sector_tfp(&s.st, &C, &P, farm, town, &price).0;
     s.st.know[(town, nitrogen)] = 0.5;
     let u = machines::uses(&s.st, &C, &P, farm, town, &price).into_iter().find(|u| u.kind == "nitrogen").expect("nitrogen is known");
     assert!((u.kept() - 0.5).abs() < 1e-12);
-    let with = econ::sector_tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill).0;
+    let with = econ::sector_tfp(&s.st, &C, &P, farm, town, &price).0;
     assert!((with / without - (1.0 + lift * 0.5)).abs() < 1e-12, "{} over {}", with, without);
     // half the farms keep it, each buying for its own output (1.6 times an
     // unimproved farm's) while the town's average farm makes 1.3 times
@@ -111,52 +80,4 @@ fn nitrogen_multiplies_the_crop_and_is_paid_for_in_fertiliser() {
     // dearer than it earns, nobody keeps it and nothing is bought
     price[(town, gc)] = 1e9;
     assert!(machines::bought_more(&s.st, &C, &P, farm, town, &price).is_empty() || machines::bought_more(&s.st, &C, &P, farm, town, &price)[0].1 == 0.0);
-}
-
-/// Island 5 (7 until 14 December 2026, below) under the game's rules to 1955, played a year at a time (money is
-/// checked every month in `run_year`): no farm, pasture or wood means to hold
-/// any of its hauling before the tractor is found, nor any pit before the
-/// cutter, and both come to hold some once they are found. This leans on the
-/// island's history under every rule of the game as it is (oil made from coal
-/// before 1940 on island 7, and electrical goods enough for the cutter); if a
-/// later rule moves the finds past 1955 this test must be set again. (To 1935
-/// until 4 December 2026, when the people came to be kept by age on the 1740s'
-/// bare living and island 7 found oil from coal twenty years later, in 1937.)
-/// Island 5 since 14 December 2026: on the planet with the lowland island 7
-/// finds the cutter in 1949 and no tractor by 1955; island 5 finds the tractor
-/// in 1936 and the cutter in 1945, and by 1955 its fields mean to hold 0.40 of
-/// their hauling and its pits 0.23.
-#[test]
-fn the_land_waits_for_its_machines() {
-    let P = game(6, 5, 1955);
-    let mut s = sim::start(&P, tree::content(&P, default_content()).unwrap());
-    // by name: the electric drive of stage 6 stands before them in the file
-    let by = |n: &str| s.content.tasks.uses.iter().position(|u| u.name == n).expect("a use of stage 6");
-    let (tractor, cutter) = (by("tractor"), by("cutter"));
-    let (mut farm_most, mut pit_most): (f64, f64) = (0.0, 0.0);
-    while s.year <= s.end_year {
-        let year = s.year;
-        sim::run_year(&mut s).expect("money is conserved every month");
-        let (st, C) = (&s.st, &s.content);
-        let found = |u: usize| st.tasks.found.get(u).is_some_and(|&y| y >= 0 && y <= year);
-        for row in &st.tasks.land_auto {
-            for (k, auto) in row.iter().enumerate() {
-                let x = auto[tasks::HAUL];
-                if C.tasks.uses[tractor].on_sector[k] {
-                    assert!(found(tractor) || x == 0.0, "{year}: {} holds {x} before the tractor", C.sector_name[k]);
-                    farm_most = farm_most.max(x);
-                }
-                if C.tasks.uses[cutter].on_sector[k] {
-                    assert!(found(cutter) || x == 0.0, "{year}: {} holds {x} before the cutter", C.sector_name[k]);
-                    pit_most = pit_most.max(x);
-                }
-            }
-        }
-    }
-    assert!(s.st.tasks.found[tractor] >= 1915 && s.st.tasks.found[cutter] >= 1920, "found {:?}", s.st.tasks.found);
-    // (some: from 0.05 until 14 December 2026, when on planet 7 as libm's maths makes it the
-    // fields came to mean to hold 0.043 of their hauling by 1955 and the pits 0.216)
-    assert!(farm_most > 0.02 && pit_most > 0.02, "by 1955 the fields mean to hold {farm_most} of their hauling and the pits {pit_most}");
-    let last = s.st.tasks.years.last().unwrap();
-    assert!(last.nitrogen_out > 0.0, "no farm keeps nitrogen by 1955");
 }

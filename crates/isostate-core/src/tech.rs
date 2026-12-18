@@ -22,9 +22,9 @@ pub const FIRST_NAMES: &[&str] = &[
 
 /// How an idea came to the island (`State::tech_way`, `tech_way` in
 /// `run.bin`), by its byte: not yet; known before the start; found on the
-/// island (`discovery`); by sea (`abroad::landed`); by hand (a pin, or found
-/// by an edit). No rule buys an idea yet: when one does, its way is the next
-/// byte.
+/// island (`discovery`); by sea (no rule brings one now; the byte is kept so
+/// that old records read as they did); by hand (a pin, or found by an edit).
+/// No rule buys an idea yet: when one does, its way is the next byte.
 pub const WAYS: [&str; 5] = ["none", "start", "found", "sea", "hand"];
 pub const WAY_NONE: u8 = 0;
 pub const WAY_START: u8 = 1;
@@ -48,7 +48,7 @@ pub fn came(st: &mut State, t: usize, way: u8) {
 ///
 /// Off, as it has been since the port: `discovery_rate * p^4 / (1 + p^4)`, a
 /// chance that is never quite nothing below the thresholds and half the rate
-/// at them. Under `tree.causes` (docs/rules/causes.md) the gate is hard: no
+/// at them. Under `tree.causes` (docs/rules/tree.md) the gate is hard: no
 /// chance at all below the thresholds, and `discovery_rate` (0.18 a year) at
 /// or above them, so the mean wait from the year they are met is 5.6 years.
 /// A progress that is not a number (no goods to wait on) is no chance.
@@ -64,13 +64,10 @@ pub fn chance(P: &Params, progress: f64) -> f64 {
 }
 
 /// The first year idea `t` may be found on the island: the content's floor
-/// (`found_after`, 0 for none). Under `tree.causes` there is no floor, but
-/// while ideas come by sea (`abroad.ideas`) the island finds nothing before
-/// the world has it: the year of the table abroad, history's under the
-/// switch. An idea the table lacks is the island's own to find, with no cap.
-pub fn sought_from(C: &Content, P: &Params, t: usize) -> i64 {
+/// (`found_after`, 0 for none). Under `tree.causes` there is no floor.
+pub fn sought_from(C: &Content, t: usize) -> i64 {
     if C.causes {
-        return if P.abroad.ideas { crate::abroad::idea_year(C, t).unwrap_or(0) } else { 0 };
+        return 0;
     }
     C.tech_after.get(t).copied().unwrap_or(0)
 }
@@ -99,12 +96,12 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
             continue;
         }
         // an idea a machine for tasks waits on (the tending machines,
-        // docs/rules/tending.md) is sought only while a use
+        // docs/rules/tasks.md) is sought only while a use
         // that names it may be found, and draws its year's numbers afresh from
         // the seed, its name and the year, so that the tree's own stream, and
         // every other idea's find, stand as they were
         let own = crate::tasks::idea_of_use(C, t);
-        if own && !crate::tasks::idea_sought(C, P, t) {
+        if own && !crate::tasks::idea_sought(C, t) {
             continue;
         }
         // care's method (docs/rules/care.md) likewise: sought
@@ -113,13 +110,9 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if care && !crate::care::sought(P) {
             continue;
         }
-        // and medicine's three ideas (docs/rules/medicine.md): in the content only
-        // while the people are played, sought only while they are read
+        // (medicine's three ideas, docs/rules/people.md, are sought as any other)
         let cure = crate::ages::is_cure(C, t);
-        if cure && !crate::ages::by_ideas(P) {
-            continue;
-        }
-        // and the canal, an idea under step 4's first stage (docs/rules/causes.md):
+        // and the canal, an idea under step 4's first stage (docs/rules/tree.md):
         // sought only while canals may be dug, with draws of its own
         let canal = crate::canals::is_idea(C, t);
         if canal && !crate::canals::sought(P) {
@@ -144,7 +137,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         // world's year while ideas come by sea, `sought_from`), and managed
         // woodland only with its rule on (woods, docs/rules/woods.md): no
         // number is drawn for it
-        if year < sought_from(C, P, t) ||!crate::woods::sought(C, P, t) {
+        if year < sought_from(C, t) ||!crate::woods::sought(C, P, t) {
             if pinned == Pinned::Find && crate::woods::sought(C, P, t) {
                 crate::edits::find_pinned(st, C, t, year, events);
                 if st.tech_year[t] == year {
@@ -222,20 +215,10 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
 }
 
 pub fn diffusion(st: &mut State, C: &Content, P: &Params) {
-    diffusion_with(st, C, P, None);
-}
-
-/// The spreading of ideas with what the sea brings (abroad, docs/rules/abroad.md):
-/// each port has abroad as one more neighbour, its weight shared out with the
-/// towns' own, and an idea abroad knows counts as found. With no sea it is the
-/// spreading without abroad, to the bit.
-pub fn diffusion_with(st: &mut State, C: &Content, P: &Params, sea: Option<&crate::abroad::Sea>) {
     let T = st.T_max;
     let act = &st.town_active;
     let c = &st.town_cost;
     let mut Wn = vec![0.0; T * T];
-    // abroad: its share of each town's contact
-    let mut Wa = vec![0.0; if sea.is_some() { T } else { 0 }];
     for i in 0..T {
         let mut row = vec![0.0; T];
         for j in 0..T {
@@ -243,26 +226,22 @@ pub fn diffusion_with(st: &mut State, C: &Content, P: &Params, sea: Option<&crat
                 row[j] = m::exp(-c[(i, j)] / P.diffusion_dist);
             }
         }
-        let mut rs = crate::util::pairwise_sum(&row);
-        if let Some(s) = sea {
-            let wa = if act[i] { s.weight[i] } else { 0.0 };
-            rs += wa;
-            Wa[i] = if rs > 0.0 { wa / rs.max(1e-12) * rs.min(1.0) } else { 0.0 };
-        }
+        let rs = crate::util::pairwise_sum(&row);
         for j in 0..T {
             Wn[i * T + j] = (if rs > 0.0 { row[j] / rs.max(1e-12) } else { 0.0 }) * rs.min(1.0);
         }
     }
     let k = st.know.clone();
-    let discovered: Vec<bool> = (0..C.NT).map(|t| st.tech_year[t] >= 0 || C.tech_known[t] || sea.is_some_and(|s| s.know[t] > 0.0)).collect();
+    let discovered: Vec<bool> = (0..C.NT).map(|t| st.tech_year[t] >= 0 || C.tech_known[t]).collect();
     for i in 0..T {
         for t in 0..C.NT {
             let mut contact = 0.0;
             for j in 0..T {
-                contact += Wn[i * T + j] * k[(j, t)];
-            }
-            if let Some(s) = sea {
-                contact += Wa[i] * s.know[t];
+                let skill = match &st.market_news {
+                    Some(news) => news.skill(i, j, t),
+                    None => k[(j, t)],
+                };
+                contact += Wn[i * T + j] * skill;
             }
             let kv = k[(i, t)];
             let dk = P.diffusion_rate * (1.0 - kv) * (kv + 0.7 * contact);

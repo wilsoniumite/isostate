@@ -1,5 +1,5 @@
 //! A heap for each thread, for the commands that play many islands at once in
-//! one process (`sweep`, `ablate`, `lab`, `atlas`).
+//! one process (`report`).
 //!
 //! Why. A run makes some 1.75 million small allocations a second (a month
 //! builds its tables afresh), and on Windows every thread of a process takes

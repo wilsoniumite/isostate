@@ -1,4 +1,4 @@
-//! Taking back on screen (`docs/designs/sandbox.md`, 4.4 and 6.8, stage 8c):
+//! Taking back on screen (`docs/designs/sandbox.md` at v0.6.0, 4.4 and 6.8, stage 8c):
 //! the chips that take the last edit by hand back, and what is said when
 //! they are pressed and answered. The game's thread keeps one copy of the
 //! island from just before the last edit (live.rs, `Back`) and says where it
@@ -135,7 +135,7 @@ pub fn before_words(s: &isostate_core::Sim, edit: &Edit) -> String {
         Edit::People { town: t, factor } => format!("{}'s people were {}", town(*t), by(*factor)),
         Edit::Harvest { town: t, factor } => format!("the rest of the year's crop {} was {}", t.map_or_else(|| "in the whole region".to_string(), |t| format!("round {}", town(t))), by(*factor)),
         Edit::Discover { tech, town: t } => format!("{} was found in {} by hand", idea(tech), town(*t)),
-        Edit::Rule { name, value } => format!("the rule {name} was set to {}", crate::rulebook::figure(value)),
+        Edit::Rule { name, value } => format!("{} was set to {}", isostate_core::rulebook::label(name), isostate_core::rulebook::display_value(name, value)),
         Edit::FoundTown { cell } => match near(*cell) {
             Some(t) => format!("a town was ordered at {}, in {t}'s district", at(*cell)),
             None => format!("a town was ordered at {}", at(*cell)),
@@ -162,7 +162,6 @@ pub fn before_words(s: &isostate_core::Sim, edit: &Edit) -> String {
         Edit::Ground { kind, lay, squares, .. } => crate::ground::before_words(*kind, *lay, squares, &at, &near),
         // NAMES (naming.rs)
         Edit::RenameTown { town: t, name } => format!("{} was renamed {name}", town(*t)),
-        Edit::RenameFamily { family, name } => format!("the {}s were renamed the {name}s", s.st.families.get(*family).map_or("family", |f| f.surname.as_str())),
         Edit::NameOrderedTown { name } => format!("the town ordered was named {name}"),
     }
 }

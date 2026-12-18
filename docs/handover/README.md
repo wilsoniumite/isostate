@@ -1,30 +1,24 @@
 # Handing the project over
 
-Stella may alternate managing sessions between Claude and Codex. This folder is how one managing session hands the project to the next, and back. Each handover is a file of its own, named by its date and who wrote it for whom. The newest is listed first.
+Managing sessions change: between Claude and Codex, between models, and at the end of a budget. Each leaves one page here for the next, named by its date. The newest comes first.
 
-- [2026-12-16, Codex to the next managing session](2026-12-16-codex-to-next.md)
-- [2026-12-15, Claude to Codex](2026-12-15-claude-to-codex.md)
-- [2026-12-11, the managing session to the core's next session](../backlog/handover-11-december.md) (the first one, written before this folder existed)
+- [2026-12-17, Claude to the next managing session](2026-12-17-claude-to-next.md)
+- [2026-12-16, Codex to the next managing session](2026-12-16-codex-to-next.md): the first day of the 300-goods game, in detail
 
-[lessons.md](lessons.md) holds what was learned the hard way. Both sides add to it and neither rewrites the other's entries.
+[lessons.md](lessons.md) is for what was learned the hard way.
 
 ## Writing one
 
-Write it while you still have the budget to finish and push it. The knowledge that matters most is what lives only in your context, so put that first; the code and the pages can be read. Keep these parts, in this order:
+Write it while you can still finish and push it. Under 8 KB. What only you know comes first; the code and the pages can be read.
 
-1. **Where we are.** What has landed since the last handover. What is in flight: each branch, what it is, how far it got, and its next step. What waits at the landing gate. Anything running on the machine. What needs attention first.
-2. **Where we are going.** Your actual next priorities, with your reasons, and where they differ from [the backlog](../BACKLOG.md) and [the roadmap](../ROADMAP.md).
-3. **What Stella has said.** Her words, quoted and dated, for every instruction that still binds. Keep them apart from your readings of them, and mark the readings as yours. Never state a choice or a complaint as hers without her words.
-4. **Your assessment.** What is strong, what is weak, what worries you, and what you wanted to do and did not.
-5. **What the next session may get wrong.** Be candid.
-6. **What depends on your own tools.** Say what the next session cannot do the way you did it.
+1. **Now.** What is in flight, branch by branch, and the very next step.
+2. **Next.** Where you would go after that, and where you differ from the road.
+3. **Stella's words** that bind and are not yet in a design or the backlog, quoted and dated.
+4. **Doubts.** What is weak, and what the next session may get wrong.
+5. **Only on this machine.** What is not in git, and where it is.
 
-New lessons go into [lessons.md](lessons.md) under the date. Check the handover for privacy before pushing, because the repository is public. No home folders, user names, e-mail addresses, machine paths, employers or money. Anything private stays with Stella, who can pass it on by hand.
+No home folders, names of accounts, e-mail addresses, machine paths, employers or money: the repository is public.
 
 ## Receiving one
 
-1. Read the newest handover, then [lessons.md](lessons.md), then [the backlog](../BACKLOG.md) ("How we work" and its foot), then the newest entries of [the devlog](../DEVLOG.md).
-2. At the foot of the handover, add a short "Received" part with the date, what you checked, and what you disagree with and why. Push it. The next handover should answer those disagreements.
-3. Name the handover in your first devlog entry.
-
-A landing of anyone's work still goes through the gate. Its checks are listed in [handover-11-december.md](../backlog/handover-11-december.md), "Checks before anything is pushed to main".
+Read [START.md](../START.md) and follow it; it ends with the newest page here and [lessons.md](lessons.md). Add two lines at its foot: the date, what you checked, and where you disagree.

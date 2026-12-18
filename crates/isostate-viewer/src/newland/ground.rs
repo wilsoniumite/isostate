@@ -1,6 +1,6 @@
 //! The ground of the new land: the heights, the rivers and the valley floors
 //! of `world::Ground`, made from the core's and not made up
-//! (docs/probes/dx-land-view.md, stage 1).
+//! (docs/probes/dx-land-view.md at v0.6.0, stage 1).
 //!
 //! - The heights are laid through the core's nodes at the ground's eight
 //!   vertices to a cell, with none of the viewer's own coast or relief.

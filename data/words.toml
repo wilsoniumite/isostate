@@ -145,7 +145,7 @@ wiki = ["Dividend"]
 
 [term.owner]
 name = "Owner"
-says = "A family or the savers of a town hold the firm and receive its dividends. Town savers include households and landlords, each paid according to their share."
+says = "The savers of a town hold the firm and receive its dividends. Town savers are households and landlords, each paid according to their share."
 also = ["owners"]
 see = ["dividend"]
 
@@ -273,7 +273,7 @@ wiki = ["Transport economics"]
 
 [term.technology]
 name = "Technology"
-says = "What a town knows how to make and do. A technology spreads from town to town, fastest where transport between them is cheap."
+says = "What a town knows how to make and do. Towns discover technologies through production. Connected towns can teach each other by post."
 also = ["technologies"]
 see = ["method"]
 wiki = ["Technology"]
@@ -287,9 +287,8 @@ wiki = ["Settler", "Immigration"]
 
 [term.abroad]
 name = "Abroad"
-says = "The countries across the sea from the region. In Landfall, ports can receive settlers and learn new technology from abroad. Inland towns can then learn that technology from the ports."
+says = "The countries across the sea. In Landfall, ships bring settlers to ports. Towns on the island discover and share technology themselves."
 see = ["settler", "technology"]
-wiki = ["Technology transfer"]
 
 [term.method]
 name = "Method"
@@ -320,7 +319,7 @@ see = ["region"]
 name = "Rung"
 says = "One generation of a machine for tasks. A town climbs a machine's rungs as it learns each generation's technology. Each rung raises the quality the machine can reach."
 also = ["rungs"]
-see = ["quality", "technology", "abroad"]
+see = ["quality", "technology"]
 wiki = ["Productivity-improving technologies"]
 
 [term.quality]
@@ -328,7 +327,7 @@ name = "Quality"
 says = "The work one machine for tasks does, as a multiple of its first generation. Quality rises as a town learns the machine's later rungs. A higher quality makes each unit of machine work cheaper."
 see = ["rung", "technology"]
 
-# Goods groups (15 December 2026, docs/designs/goods-ui.md): the Markets panel's Goods half.
+# Goods groups (15 December 2026, docs/designs/goods-ui.md at v0.6.0): the Markets panel's Goods half.
 
 [term.goods_group]
 name = "Goods group"
@@ -387,7 +386,7 @@ see = ["inputs", "goods_group", "equipment"]
 
 [term.trade_between_towns]
 name = "Trade between towns"
-says = "Merchants buy in one town and sell in another when the price difference covers transport. What remains after transport is the merchants' margin."
+says = "Merchants plan shipments using the latest prices they receive by post. The price difference less transport costs is the merchants' margin."
 see = ["transport", "market_town"]
 
 [term.merchants_cut]
@@ -397,5 +396,5 @@ see = ["price", "trade_between_towns"]
 
 [term.managers]
 name = "Managers"
-says = "The share of a firm's profit paid to the managers a family hires to run it."
+says = "The share of a firm's profit paid to the managers who run it."
 see = ["profit", "owner"]

@@ -1,7 +1,7 @@
 //! Measure monthly sales per resident for a compiled Matter world before its warm-up.
 //!
 //! cargo run --profile work -p isostate-core --example opening_sales -- \
-//!     --world data/worlds/matter --out opening.toml --csv observations.csv
+//!     --world DIR --out opening.toml --csv observations.csv
 //!
 //! Run from the repository root. Read just the three sibling TOML inputs from --world.
 //! Never load the world's old opening stocks or a game in progress. One observation
@@ -20,7 +20,7 @@ mod warmup;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::Path;
-use isostate_core::{Content, Params, State, ages, content, default_content, default_params, econ, globeland, init_state, island, landfall, mat::Mat, tasks, tree};
+use isostate_core::{Content, Params, State, content, default_content, default_params, econ, globeland, init_state, island, landfall, mat::Mat, tasks, tree};
 
 struct World {
     overlay: String,
@@ -47,8 +47,8 @@ impl World {
         let mut rules = default_params();
         landfall::set_start(&mut rules, start)?;
         let mut p = rules.with_toml_overrides(&self.params)?;
-        if p.start.landfall != rules.start.landfall || !p.land.enabled || !p.land.globe.enabled
-            || !p.tree.file.is_empty() || !p.abroad.file.is_empty() || p.tree.world.is_empty() || p.tasks.file.is_empty()
+        if p.start.landfall != rules.start.landfall
+            || !p.tree.file.is_empty() || p.tree.world.is_empty() || p.tasks.file.is_empty()
         {
             return Err("expected Matter parameters for the gate with tree.world and tasks.file".into());
         }
@@ -74,7 +74,7 @@ impl World {
         }
         let text = toml::to_string(&overlay).map_err(|e| e.to_string())?;
         let mut c = tree::lay_all(&default_content(), content::DEFAULT_CONTENT_TOML, p.tree.stage,
-            (ages::played(&p), p.tree.causes, p.tasks.rungs), &p.tree.leave_out, Some(&text))?;
+            (true, p.tree.causes, p.tasks.rungs), &p.tree.leave_out, Some(&text))?;
         c.tasks = tasks::table_from(&c, &self.tasks)?;
         let c = tree::files(&p, c)?;
         if names.len() != c.G || c.good_name.iter().enumerate().any(|(g, name)| {
@@ -262,8 +262,12 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// The game's own Matter content (data/matter) as a world folder would give it.
     fn example() -> World {
-        World::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/worlds/matter")).unwrap()
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/matter");
+        let read = |key| std::fs::read_to_string(dir.join(key)).unwrap();
+        let params = "F_max = 500000\n[tree]\nworld = \"data/matter/content.toml\"\n[tasks]\nfile = \"data/matter/tasks.toml\"\n";
+        World { overlay: read("content.toml"), tasks: read("tasks.toml"), params: params.into() }
     }
 
     #[test]

@@ -131,7 +131,7 @@ repeated here: the mark's code and the row name them.
 
 ### deposits.toml
 
-Read on 15 December 2026 for the coals, the iron ores and the types of the 1993 grade-tonnage data (`docs/designs/matter-deposits.md`, its second half):
+Read on 15 December 2026 for the coals, the iron ores and the types of the 1993 grade-tonnage data (`docs/designs/matter-crust.md`, "Readings from their sources"):
 
 - USGS: P. Averitt, Coal resources of the United States, January 1, 1974, U.S. Geological Survey Bulletin 1412 (1975): the summary table, p. 36 (by rank), p. 37 (by thickness of overburden), table 9 (the world's original coal in the ground, 16,620 billion short tons) and its factors of heat by rank, <https://pubs.usgs.gov/bul/1412/report.pdf>
 - USGS: P. Averitt, Coal resources of the United States, January 1, 1967, U.S. Geological Survey Bulletin 1275 (1969), the earlier edition, read as a check (pp. 7, 21, 34-37, table 8), <https://pubs.usgs.gov/bul/1275/report.pdf>
@@ -141,7 +141,7 @@ Read on 15 December 2026 for the coals, the iron ores and the types of the 1993 
 - USGS: D. A. Singer, D. L. Mosier and W. D. Menzie, Digital grade and tonnage data for 50 types of mineral deposits, U.S. Geological Survey Open-File Report 93-280 (1993), as the snapshot `data/open/ofr93_280.csv` holds it (its matched sets' median tonnage and chief grade), <https://pubs.usgs.gov/of/1993/ofr-93-0280/of93-0280.pdf>
 - Opened and not used: Wikipedia's "Sub-bituminous coal" and "Lignite" (read 15 December 2026), which do not say whether sub-bituminous coal is counted as brown coal; Bulletin 1082-C gives no depth for the taconite as a type and no typical deposit; the grade-tonnage medians of oolitic ironstones are in figures the HTML edition does not hold. Not opened: the Royal Commissions on coal of 1871 and 1905, and the Mineral Commodity Summaries' world resources of iron ore.
 
-Read on 15 December 2026 for oil and gas (`oil field`, `natural gas field`; `docs/designs/matter-deposits.md`):
+Read on 15 December 2026 for oil and gas (`oil field`, `natural gas field`; `docs/designs/matter-crust.md`, "Readings from their sources"):
 
 - BOOK: J. F. Carll, The geology of the oil regions of Warren, Venango, Clarion and Butler counties, Second Geological Survey of Pennsylvania, report of progress III (1880), pp. 256, 421-426 (the Drake well's 70 feet, the gravel pits of 1877, the first wells' little water), the text at <https://distantreader.org/stacks/trust/uc2/uc2_ark+=13960=t6f18tt4g.txt>
 - WP: "Fredonia Gas Light Company" (William Hart's well of 1821, about 27 feet), <https://en.wikipedia.org/wiki/Fredonia_Gas_Light_Company>; beside it, not a witness, the AAPG's abstract by G. and E. Lash (2014), which quotes the Fredonia Censor's 27 feet and dates the well 1825, <https://www.searchanddiscovery.com/abstracts/html/2014/90189ace/abstracts/1837977.html>

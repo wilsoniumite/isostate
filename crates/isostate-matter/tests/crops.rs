@@ -57,10 +57,13 @@ fn the_invention_the_field_operation_and_the_yield_have_separate_requirements() 
 fn a_hectare_keeps_seed_and_has_one_source_of_draught_or_engine_work() {
     let rows = rows();
     let at = |key: &str| rows.iter().find(|r| r.key == key && (r.gross_kg_ha - 1500.0).abs() < 1e-9).unwrap();
-    for (key, hours, pulled, engine) in [("sickle", 165.0, 300.0, 0.0), ("reaper", 59.0, 400.0, 0.0), ("tractor", 11.5, 0.0, 800.0)] {
+    for (key, hours, pulled, engine, h_t) in [("sickle", 165.0, 300.0, 0.0, 30.0), ("reaper", 59.0, 400.0, 0.0, 6.0), ("tractor", 11.5, 0.0, 800.0, 1.0)] {
         let r = at(key);
         close(r.seed_kg_ha, 120.0);
         close(r.net_kg_ha, 1380.0);
+        // the field's work and the year's, which follows the crop and which machines cut as they cut the field's
+        // (living::year_h_t): 245, 49 and 8.2 hours a tonne
+        let hours = hours + isostate_matter::living::year_h_t(h_t, 30.0) * 1.5;
         close(r.labour_h_ha, hours);
         close(r.plant_h_ha, hours * 0.2);
         close(r.draught_mj_ha, pulled);
@@ -72,7 +75,9 @@ fn a_hectare_keeps_seed_and_has_one_source_of_draught_or_engine_work() {
     let (h, _, land) = draught::harness();
     let per_ha = |r: &Method| (r.labour_h_ha + h * r.draught_mj_ha, 1.0 + land * r.draught_mj_ha);
     let (a, b) = (per_ha(at("sickle")), per_ha(at("reaper")));
-    close(a.0 - b.0, 106.0 - 100.0 * h);
+    // the field's 106 hours, and the year's work the thresher does in place of the flail (living::year_h_t)
+    let year = 1.5 * (isostate_matter::living::year_h_t(30.0, 30.0) - isostate_matter::living::year_h_t(6.0, 30.0));
+    close(a.0 - b.0, 106.0 + year - 100.0 * h);
     close(b.1 - a.1, 100.0 * land);
 }
 
@@ -207,17 +212,20 @@ fn the_pair_pays_for_extra_feed_and_care_before_it_bids_for_machinery() {
     let bill = service::bill(mx, &field, &game).unwrap();
     let [hand, machine] = field.method.each_ref().map(|choice| field.unit(choice));
     let available = (hand.labour_h - machine.labour_h) - field.rent_h_ha * (machine.land_ha - hand.land_ha);
-    close(available / machine.wheat_ha, 63.34026798127164);
+    // 63.34 before the year's work followed the crop and the thresher did the flail's (living::year_h_t)
+    close(available / machine.wheat_ha, 357.34026798127167);
     let extra_keep = (400.0 - 300.0) * field.draught.plant_h_mj;
-    close(available / machine.wheat_ha - extra_keep, 50.68424140835360);
+    close(available / machine.wheat_ha - extra_keep, 344.6842414083536);
     close(machine.wheat_ha * bill.units_ha(), 0.00139826870550339);
     // At a quoted price of 0.4135 and a wage of 2.5 a month, in the
     // same money, either way of expressing the bill gives the same bid.
     let per_unit = machine.wheat_ha * bill.units_ha();
     let wage = 2.5 / compile::HOURS_A_MONTH;
     close(bill.units_ha() * 0.4135 / wage, 5.70717000715998);
-    close(available * wage / per_unit, 4.58917480597169);
-    close((available - machine.wheat_ha * extra_keep) * wage / per_unit, 3.67221123535155);
+    // the hours saved bid 25.9 for a unit quoted at 5.7: with the flail's work saved the reaper and thresher pay
+    // (4.59 when they saved the field's hours alone)
+    close(available * wage / per_unit, 25.890274974266056);
+    close((available - machine.wheat_ha * extra_keep) * wage / per_unit, 24.973311403645912);
     // Neither of the two indicative plant charges buys the machinery.
     field.method[1].method.plant_h_ha = 900.0;
     field.draught.plant_h_mj = 800.0;
@@ -251,7 +259,9 @@ fn one_field_and_one_order_with_the_extra_pasture_counted() {
     close(new.buys["machinery"], bill.units_ha() * b.wheat_ha);
     let hands_only = (a.labour_h / b.labour_h).powf(1.0 - 0.4032);
     assert!(1.0 + new.lift["farm"] < hands_only);
-    close(new.lift["farm"], 0.0419198648230832);
+    // 0.0419 before the year's work beyond the field joined the wheat rows (living::WHEAT_YEAR_H_T); the
+    // reaper and thresher save most of it, the flail's work and the carting (living::year_h_t)
+    close(new.lift["farm"], 0.2021293839826368);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! Goods groups: every good in one goods group, by what it is, and every group
 //! in one section (`data/content.toml`, `[[goods_section]]` and
-//! `[[goods_group]]`; docs/designs/goods-ui.md). A reader of the books, as
+//! `[[goods_group]]`; docs/designs/goods-ui.md at v0.6.0). A reader of the books, as
 //! `linked.rs` is a measure: no run calls it, it reads no `State`, and no number
 //! of the game moves by it. The viewer's Markets panel lists the goods by it,
 //! and the group's card and the Making chart by group read the same figures.
@@ -58,6 +58,32 @@ pub struct GroupLine {
 pub const OTHER: &str = "other";
 pub const OTHER_LABEL: &str = "Other goods";
 pub const OTHER_HUE: &str = "#8a8a8a";
+
+/// Markets, Making and the recorded accounts all use the same group names.
+pub(crate) fn lay_matter(c: &mut Content) -> Result<(), String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Groups {
+        goods_group: Vec<GroupLine>,
+    }
+    let rows: Groups = toml::from_str(include_str!("../../../data/matter/groups.toml"))
+        .map_err(|e| format!("Matter goods groups: {e}"))?;
+    for group in rows.goods_group {
+        if !c.goods_sections.iter().any(|s| s.name == group.section) {
+            return Err(format!("Missing section {} for {}", group.section, group.name));
+        }
+        if c.goods_groups.iter().any(|g| g.name == group.name) {
+            return Err(format!("Repeated group {}", group.name));
+        }
+        for member in &group.members {
+            if !c.good_index.contains_key(member) {
+                return Err(format!("Unknown good {member} in {}", group.name));
+            }
+        }
+        c.goods_groups.push(group);
+    }
+    Ok(())
+}
 
 // ---------------------------------------------------------------- the key
 
@@ -378,7 +404,7 @@ fn year_with_outputs(key: &Key, makers: &Makers, b: &Books, out: Option<&Outputs
 /// A group's output split into the books' parts (`accounts.rs`): the methods'
 /// materials, fuel, carting in and out, wages, rent, managers and profit, the
 /// land's inputs, carting, wages and rent, and the merchants' cut (the spread
-/// on the value of both). They add up to the group's output less timber
+/// on the value of both, or more where they could not pay all of it). They add up to the group's output less timber
 /// cleared.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Parts {
@@ -401,9 +427,10 @@ impl Parts {
     }
 }
 
-/// Each group's parts for a year (`Parts`), `spread` being the merchants'
-/// (`Params::merchant_spread`).
-pub fn parts(key: &Key, makers: &Makers, b: &Books, spread: f64) -> Vec<Parts> {
+/// Each group's parts for a year (`Parts`). The merchants' spread is no longer
+/// read: their cut is what the books say they kept (money.md); the argument stays
+/// for the callers.
+pub fn parts(key: &Key, makers: &Makers, b: &Books, _spread: f64) -> Vec<Parts> {
     let G = key.group_of.len();
     let (M, NS) = (makers.method_out.len(), makers.sector_good.len());
     let mut out = vec![Parts::default(); key.groups.len()];
@@ -428,7 +455,10 @@ pub fn parts(key: &Key, makers: &Makers, b: &Books, spread: f64) -> Vec<Parts> {
             p.rent += v("rent");
             p.managers += v("managers");
             p.profit += v("profit");
-            p.merchants += spread * v("value");
+            // the merchants' cut: what the make fetched less all the works paid and
+            // kept, which was what the merchants paid for it (the spread on its value,
+            // or more where they could not pay all of it: money.md)
+            p.merchants += v("value") - v("inputs") - v("fuel") - v("cart_in") - v("cart_out") - v("wages") - v("rent") - v("managers") - v("profit");
         }
         for s in 0..NS {
             let g = makers.sector_good[s];
@@ -442,7 +472,8 @@ pub fn parts(key: &Key, makers: &Makers, b: &Books, spread: f64) -> Vec<Parts> {
             p.transport += v("carting");
             p.wages += v("wages");
             p.rent += v("rent");
-            p.merchants += spread * v("value");
+            // (and of the land's, what is left of its value once the land is paid)
+            p.merchants += v("value") - v("inputs") - v("carting") - v("wages") - v("rent");
         }
     }
     out
@@ -644,7 +675,7 @@ fn share_in(outputs: &[(usize, f64)], price: impl Fn(usize) -> f64, inside: impl
 /// (`Params::merchant_spread`), `known` says whether some town knows each
 /// method (None where it is not known). It reads no `State`. Tables of the
 /// wrong size give an empty card.
-pub fn card(key: &Key, out: &Outputs, b: &Tables, set: Set, spread: f64, known: Option<&[bool]>) -> Card {
+pub fn card(key: &Key, out: &Outputs, b: &Tables, set: Set, _spread: f64, known: Option<&[bool]>) -> Card {
     let G = key.group_of.len();
     let (M, NS) = (out.methods.len(), out.sectors.len());
     let goods = set.goods(key);
@@ -704,7 +735,10 @@ pub fn card(key: &Key, out: &Outputs, b: &Tables, set: Set, spread: f64, known: 
             p.rent += v("rent");
             p.managers += v("managers");
             p.profit += v("profit");
-            p.merchants += spread * v("value");
+            // the merchants' cut: what the make fetched less all the works paid and
+            // kept, which was what the merchants paid for it (the spread on its value,
+            // or more where they could not pay all of it: money.md)
+            p.merchants += v("value") - v("inputs") - v("fuel") - v("cart_in") - v("cart_out") - v("wages") - v("rent") - v("managers") - v("profit");
             mat_fuel_in += v("inputs") + v("fuel") + v("cart_in");
             by_town[t] += v("value");
             maker_v(Maker::Method(m), v("value"));
@@ -720,7 +754,8 @@ pub fn card(key: &Key, out: &Outputs, b: &Tables, set: Set, spread: f64, known: 
             p.transport += v("carting");
             p.wages += v("wages");
             p.rent += v("rent");
-            p.merchants += spread * v("value");
+            // (and of the land's, what is left of its value once the land is paid)
+            p.merchants += v("value") - v("inputs") - v("carting") - v("wages") - v("rent");
             land_in[sct] += v("inputs");
             by_town[t] += v("value");
             maker_v(Maker::Land(sct), v("value"));

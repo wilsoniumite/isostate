@@ -1,4 +1,4 @@
-//! History's rulers for matter (docs/designs/matter-rulers.md): the table `data/rulers.toml`, each line
+//! History's rulers for matter (docs/designs/matter-rulers.md at v0.6.0): the table `data/rulers.toml`, each line
 //! read from a source opened on 11 December 2026 or marked unchecked or estimated, and the measures of a
 //! run that each line is set against.
 //!
@@ -254,7 +254,7 @@ pub struct Measures {
     /// rents in), h/t
     pub coal_hours_row: f64,
     pub coal_hours_chain: f64,
-    /// energy as history counts it (`history::energy_as_history`, docs/designs/matter-energy-count.md), GJ a head: the primary
+    /// energy as history counts it (`history::energy_as_history`, docs/designs/matter-energy-count.md at v0.6.0), GJ a head: the primary
     /// fuels drawn at their heating value, food and fodder at their heat, water and wind at their input, primary electricity;
     /// and each carrier's share of it (coal, wood and peat, oil, gas, food, fodder, water, wind, primary electricity)
     pub energy_hist_gj: f64,

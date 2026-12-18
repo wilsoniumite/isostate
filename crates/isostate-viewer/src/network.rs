@@ -739,7 +739,7 @@ pub fn course(r: &Replay, g: &Ground, cen: &[(f32, f32)], c: usize, m: usize, k:
 /// that road builders had made by then. A longer stretch is crossed by a
 /// ferry (`ferries`). Three lengths from history, and no price: what a
 /// crossing costs, and who pays for a bridge, is the simulation's to say, and
-/// it does not yet (docs/designs/globe.md, "Before 0.3.0").
+/// it does not yet (docs/designs/globe.md at the tag v0.6.0, "Before 0.3.0").
 ///
 /// - To 1792: 373 m, Westminster Bridge as it opened in 1750, 1,223 feet on
 ///   fifteen arches of stone (Berwick's bridge of 1624 over the tidal Tweed
@@ -791,7 +791,7 @@ fn fords_on(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
 
 /// Whether a river drawn `half` a cell wide either side of its middle is
 /// forded, by the crossings' own rule (the core's `crossings::links_for`):
-/// its water as a textbook has it (`roads::WIDTH_PER_ROOT_FLOW` times the
+/// its water as a textbook has it (`crossings::WIDTH_PER_ROOT_FLOW` times the
 /// root of the flow) no wider than `ford_width`, 25 m. The river is drawn at
 /// the land's width for its flow (`landwater::river_width`, 11 m times the
 /// root), so the flow is read back from the width drawn; a braided river,
@@ -799,7 +799,7 @@ fn fords_on(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
 pub fn fordable(half: f32) -> bool {
     let drawn = 2.0 * half as f64 * crate::newland::CELL_M as f64;
     let root_flow = drawn / isostate_core::landwater::river_width(1.0);
-    isostate_core::roads::WIDTH_PER_ROOT_FLOW * root_flow <= isostate_core::crossings::CrossingParams::game().ford_width
+    isostate_core::crossings::WIDTH_PER_ROOT_FLOW * root_flow <= isostate_core::crossings::CrossingParams::game().ford_width
 }
 
 /// Where the straight road from `a` to `c` runs over drowned ground (the
@@ -1262,7 +1262,7 @@ impl Waters {
     /// at every 0.01 cells, on the middle line and where a cart keeps to
     /// either side of it (`carts::SIDE`): the edge of a river's water can
     /// stand over the road beside the middle line and not on it (island 7
-    /// with the shelves going with the district, docs/rules/shelves.md, has
+    /// with the shelves going with the district, docs/rules/prices.md, has
     /// a cart 0.0009 under the water at 94.05,28.53 in 1850 otherwise).
     pub fn drowns(&self, g: &Ground, pts: &[Vec3]) -> bool {
         let (a, b) = (Vec2::new(pts[0].x, pts[0].z), Vec2::new(pts[pts.len() - 1].x, pts[pts.len() - 1].z));

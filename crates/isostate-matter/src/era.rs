@@ -1,4 +1,4 @@
-//! The era's hooks for the route's mends (docs/designs/matter-era.md): the switches, the year's menu,
+//! The era's hooks for the route's mends (docs/designs/matter-era.md at v0.6.0): the switches, the year's menu,
 //! the rows written at build time, the carry from decade to decade, a step's prices through the year's
 //! menu, and the reach. Every switch is off by default, and with every switch off nothing here changes
 //! a number: the run solves the menu it was given, uncopied.
@@ -81,11 +81,11 @@ pub struct EraSettings {
     pub drilling: bool,
     /// the tending machines (the uses behind the game's `tasks.tending`: the moving line, the automatic
     /// machine, the robot, the line that runs itself) may take tasks under `tasks`. Off, as the game's own
-    /// switch stands off under the game's rules (docs/rules/tending.md, "Why it stands off"), so that matter
+    /// switch stands off under the game's rules (docs/rules/tending.md at the tag v0.6.0, "Why it stands off"), so that matter
     /// runs the rule the game runs; read by labour.rs only
     pub tending: bool,
     /// every use's quality is read from its ladder (the game's `rungs`, copied into data/task_rule.toml),
-    /// each rung whole from its idea's year in the game's data/abroad_history.toml, in place of `pace` and
+    /// each rung whole from its idea's year in its data/abroad_history.toml (the game's until 17 December 2026), in place of `pace` and
     /// `cap`; and the uses the game lays only under its `tasks.rungs` (the pit's haulage and minding) are
     /// offered. On, it turns tasks and hand on too. Read only inside the tasks pass (labour.rs), so with
     /// tasks off it does nothing. The world's frontier: history's rulers are averages that lagged it

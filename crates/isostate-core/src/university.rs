@@ -3,7 +3,8 @@
 //!
 //! - **The seat.** When the treasury's first programme begins, the island's
 //!   seat is the town with the most townsfolk that year, and it stays the seat.
-//! - **Founded by the book** (`university`, under `state.university`): the
+//! - **Founded by the book** (`university`; under its own switch,
+//!   `state.university`, until 17 December 2026): the
 //!   first in the seat `book::FIRST_AFTER` years after the first schools act,
 //!   a second in the largest other town `book::SECOND_AFTER` years after that.
 //!   By hand (the sandbox's Works tool) one may be founded in any town and any
@@ -33,11 +34,9 @@ use isostate_globe::m;
 use serde::Serialize;
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::ledger::{Fold, Line};
 use crate::mat::Mat;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The book's dates and history's shares.
@@ -169,9 +168,9 @@ pub struct UniState {
     pub years: Vec<UniYear>,
 }
 
-/// Whether the university acts.
+/// Whether the university acts: with the state's purse.
 pub fn on(P: &Params) -> bool {
-    P.state.enabled && P.state.university
+    P.state.enabled
 }
 
 /// The years a student is taught, as a whole number of years' intakes.
@@ -301,7 +300,7 @@ pub fn header(st: &State, P: &Params) -> Option<serde_json::Value> {
 /// Whether a university may be founded in town `t`, or why not.
 pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.enabled is off)".into());
     }
     if !(t < st.T_max && st.town_active[t]) {
         return Err(format!("there is no town {t} standing in the region"));
@@ -315,7 +314,7 @@ pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
 /// Whether town `t` has a university to close, or why not.
 pub fn may_close(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.enabled is off)".into());
     }
     if t >= st.T_max || !st.purse.uni.unis.iter().any(|u| u.town == t && u.open()) {
         return Err(format!("there is no university open in {}", st.town_name.get(t).map_or("that town", |s| s.as_str())));
@@ -433,37 +432,6 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
             st.purse.uni.book_step = 1;
         }
     }
-    // history's book (docs/rules/state.md, "History's book"): each university
-    // line is a founding in its year, the first in the seat and the next in the
-    // largest town without one; `FIRST_AFTER` and `SECOND_AFTER` are not read
-    if P.state.book == crate::purse::Book::History {
-        let lines = crate::purse::history::lines(P);
-        for l in lines.iter().filter(|l| l.kind == crate::purse::history::Kind::University && crate::purse::history::due(l, year, C.start_year)) {
-            let u = &st.purse.uni;
-            let open_in = |t: usize| u.unis.iter().any(|v| v.town == t && v.open());
-            let want = match (u.book_step, u.seat) {
-                // (the seat has one by hand already: the first line is met by it)
-                (0, Some(seat)) if open_in(seat) => None,
-                (0, Some(seat)) => Some(seat),
-                _ => (0..T).filter(|&t| st.town_active[t] && !open_in(t)).max_by(|&a, &b| st.urban_pop[a].total_cmp(&st.urban_pop[b]).then(b.cmp(&a))),
-            };
-            let Some(t) = want else {
-                if st.purse.uni.book_step == 0 {
-                    st.purse.uni.book_step = 1;
-                }
-                continue;
-            };
-            st.purse.uni.book_step += 1;
-            let (title, _) = found(st, t, l.year, false);
-            let name = &st.town_name[t];
-            let text = if st.purse.uni.book_step == 1 {
-                format!("The treasury founds the region's first university, in its seat, {name}. It stands for {} ({}, {}).", l.act, l.country, l.year)
-            } else {
-                format!("The treasury founds a university in {name}, the largest town without one. It stands for {} ({}, {}).", l.act, l.country, l.year)
-            };
-            news.push((if st.purse.uni.book_step == 1 { 0.95 } else { 0.85 }, title, text));
-        }
-    }
 
     // ---- the year's intake, to the nearest university
     let any_open = st.purse.uni.unis.iter().any(|v| v.open() && st.town_active[v.town]);
@@ -544,17 +512,12 @@ fn move_students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
     }
     crate::ages::students(st, P, moves);
     let cash_pc: Vec<f64> = (0..st.T_max).map(|t| st.hh_cash[t].max(0.0) / st.pop[t].max(1.0)).collect();
-    let played = crate::ages::played(P);
     for &(i, j, n) in moves {
         let money = n * cash_pc[i];
-        if !played {
-            st.pop[i] -= n;
-            st.pop[j] += n;
-        }
         st.hh_cash[i] -= money;
         st.hh_cash[j] += money;
     }
-    // the game's people: the students moved on the rows; the people written from them
+    // the students moved on the rows; the people written from them
     crate::ages::write_pop(st, P);
 }
 
@@ -580,7 +543,7 @@ pub fn cohort_years(st: &State, P: &Params) -> f64 {
 /// The staff are not for hire (`econ::step_month`, after the schools'
 /// teachers): each town's staff are hired out of its hands, at most
 /// `HANDS_MOST` of them. (The students are out of work already: the hands are
-/// counted by age, docs/rules/who-works.md.)
+/// counted by age, docs/rules/hands.md.)
 pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
     if !on(P) || st.purse.uni.students.is_empty() {
         return;
@@ -713,71 +676,6 @@ pub fn hands_by_class(st: &State, year: i64) -> [f64; 4] {
         Some(v) if v.staff > 0.0 => [0.0, 0.0, v.staff * (1.0 - JUDGING), v.staff * JUDGING],
         _ => [0.0; 4],
     }
-}
-
-/// The marks the facts are read at, with the run's last year.
-pub const MARKS: [i64; 4] = [1925, 1950, 2000, 2025];
-
-/// The facts (docs/rules/state.md, "The university"), under "Work and wages":
-/// the seat (its year, and at 1950, 2000 and the last year whether it is the
-/// largest town, its townsfolk and their share of all), the universities'
-/// foundings, and at `MARKS` and the last year the students, the share of a
-/// cohort taken in, the share of the working ages who have been, its staff
-/// over all hands and what it costs over income. Nothing without the purse.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, P, rec) = (&r.state, &r.params, &r.rec);
-    let mut out = Vec::new();
-    if !P.state.enabled {
-        return out;
-    }
-    let u = &st.purse.uni;
-    let y0 = r.content.start_year;
-    let y1 = y0 + rec.n_years as i64 - 1;
-    out.push(("state_seat_year".into(), Kind::Year, if u.seat.is_some() { u.seat_year as f64 } else { f64::NAN }));
-    if let Some(seat) = u.seat {
-        let T = rec.T;
-        // (the last year once, where it is also one of the three)
-        for y in [1900, 1950, 2000].into_iter().chain([y1].into_iter().filter(|y| ![1900, 1950, 2000].contains(y))).filter(|&y| y >= u.seat_year && y <= y1) {
-            let k = (y - y0) as usize;
-            let towns: Vec<(usize, f64)> = (0..T).filter(|&t| rec.town_active[k * T + t] != 0).map(|t| (t, rec.town_urban[k * T + t] as f64)).collect();
-            let all: f64 = towns.iter().map(|x| x.1).sum();
-            let first = towns.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
-            let mine = towns.iter().find(|x| x.0 == seat).map_or(0.0, |x| x.1);
-            out.push((format!("state_seat_is_first_{y}"), Kind::Count, if first == Some(seat) { 1.0 } else { 0.0 }));
-            out.push((format!("state_seat_townsfolk_{y}"), Kind::Count, mine));
-            out.push((format!("state_seat_share_{y}"), Kind::Share, if all > 0.0 { mine / all } else { f64::NAN }));
-        }
-    }
-    if !(P.state.university) {
-        return out;
-    }
-    let book: Vec<&Uni> = u.unis.iter().filter(|v| !v.by_hand).collect();
-    out.push(("uni_founded_first".into(), Kind::Year, book.first().map_or(f64::NAN, |v| v.founded as f64)));
-    out.push(("uni_founded_second".into(), Kind::Year, book.get(1).map_or(f64::NAN, |v| v.founded as f64)));
-    out.push(("uni_first_in_seat".into(), Kind::Count, match (book.first(), u.seat) {
-        (Some(v), Some(s)) => (v.town == s) as i32 as f64,
-        _ => f64::NAN,
-    }));
-    let mut marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y < y1).collect();
-    marks.push(y1);
-    let purse_at = |y: i64| st.purse.years.iter().find(|v| v.year == y);
-    for y in marks {
-        let v = u.years.iter().find(|v| v.year == y);
-        let f = |g: &dyn Fn(&UniYear) -> f64| v.map_or(f64::NAN, g);
-        out.push((format!("uni_students_{y}"), Kind::Count, f(&|v| v.students)));
-        out.push((format!("uni_share_{y}"), Kind::Share, f(&|v| v.share)));
-        out.push((format!("uni_been_{y}"), Kind::Share, f(&|v| v.been)));
-        let p = purse_at(y);
-        out.push((format!("uni_staff_share_{y}"), Kind::Share, match (v, p) {
-            (Some(v), Some(p)) if p.hands > 0.0 => v.staff / p.hands,
-            _ => f64::NAN,
-        }));
-        out.push((format!("uni_cost_share_{y}"), Kind::Share, match (v, p) {
-            (Some(v), Some(p)) if p.income > 0.0 => (v.staff_pay + v.rooms_paid) / p.income,
-            _ => f64::NAN,
-        }));
-    }
-    out
 }
 
 #[cfg(test)]

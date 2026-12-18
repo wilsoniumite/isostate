@@ -1,4 +1,4 @@
-//! The Markets panel's Goods half by goods group (docs/designs/goods-ui.md,
+//! The Markets panel's Goods half by goods group (docs/designs/goods-ui.md at v0.6.0,
 //! piece 1): sections, their groups, and the groups' goods, each with its
 //! Price (the change over ten years of its price index), its Output (£, the
 //! books' value of what was made in the year) and its Unmet (the share of
@@ -430,7 +430,7 @@ pub fn prices(book: &Book, r: &Replay) -> Arc<Prices> {
 /// What becomes of a good in the list in a year.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Listed {
-    /// not begun: not listed (docs/rules/goods.md)
+    /// not begun: not listed (docs/rules/tree.md)
     No,
     /// begun, and never made: in the foot
     NoOutput,

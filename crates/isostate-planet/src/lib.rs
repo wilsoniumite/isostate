@@ -66,10 +66,6 @@ pub struct Ask {
     /// The knobs turned, on the game's land (the lowland's arm, `arcshore`,
     /// on since 14 December 2026); the region's place is not read from it.
     pub globe: GlobeParams,
-    /// The game's experimental rules (`experimental.rs`): a game begun from
-    /// here is begun under them. No line of the set is the land's, so the
-    /// planet is the game's own either way.
-    pub experimental: bool,
     /// Make the planet again, though its globe is kept.
     pub fresh: bool,
     /// A guest in another's window (the start page's), and not a program of
@@ -81,7 +77,7 @@ pub struct Ask {
 
 impl Ask {
     pub fn new(seed: u64) -> Ask {
-        Ask { seed, globe: GlobeParams::game(), experimental: false, fresh: false, guest: false }
+        Ask { seed, globe: GlobeParams::game(), fresh: false, guest: false }
     }
 
     /// The planet's name, as the game keeps its regions under it.
@@ -100,9 +96,6 @@ impl Ask {
         let mut args = vec!["--seed".to_string(), self.seed.to_string()];
         if !island.is_empty() {
             args.extend(["--island".to_string(), island.join(",")]);
-        }
-        if self.experimental {
-            args.push("--experimental".to_string());
         }
         args
     }
@@ -1207,12 +1200,11 @@ pub struct Args {
     pub shots: Option<PathBuf>,
 }
 
-pub const USAGE: &str = "isostate-planet [NUMBER] [--knobs KEY=VALUE,...] [--experimental] [--fresh] [--size WxH] [--shots DIR]
+pub const USAGE: &str = "isostate-planet [NUMBER] [--knobs KEY=VALUE,...] [--fresh] [--size WxH] [--shots DIR]
 
   NUMBER          the planet's number, as the game's start page has it (7 as the game comes)
   --knobs         the globe's knobs turned, as the start page's planet settings turn them
                   (radius=600,rain=1.5); --island takes the same words
-  --experimental  a game begun from here is begun under the experimental rules
   --fresh         make the planet again, though it is kept
   --size          the window's size, 1600x1000 as it comes
   --shots DIR     pictures of the planet into DIR with no window, then close
@@ -1242,7 +1234,6 @@ pub fn parse(argv: &[String]) -> Result<Args, String> {
                 }
                 i += 1;
             }
-            "--experimental" => ask.experimental = true,
             "--fresh" => ask.fresh = true,
             "--size" => {
                 let s = next(i)?;

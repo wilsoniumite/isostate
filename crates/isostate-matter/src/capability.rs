@@ -43,7 +43,7 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("spring_pole", "a well drilled by a bit on a spring pole, kicked down by a man's leg", 1806),
     ("cable_tool", "a well drilled by heavy tools dropped on a rope, lifted by an engine", 1859),
     ("rotary", "a well drilled by a turning bit, its cuttings washed up by mud", 1901),
-    // matter-1860-mend's (docs/designs/matter-fuels-1860.md): oil and gas used by their dated ways.
+    // matter-1860-mend's (docs/designs/matter-fuels-1860.md at v0.6.0): oil and gas used by their dated ways.
     // A liquid fuel is burnt in a furnace or under a boiler as a spray from an atomising burner (rules::furnace_rows). The year is
     // the first such burner in regular, lasting service: Lenz's slit-sprinkler "was first used in 1870" on the Caspian and lower
     // Volga steamers (Hodgetts, Liquid Fuel for Mechanical and Industrial Purposes, 1890, ch. IV), and Spakovski's first sprinkler
@@ -90,11 +90,11 @@ pub struct Capability {
     pub engine_eff: f64,
     pub keys: BTreeSet<String>,
     /// the deepest a shaft may be worked, m, and the deepest a well may be drilled, m: infinite
-    /// unless `p.era.reach` asks `reach.rs` for the era's (docs/designs/matter-era.md)
+    /// unless `p.era.reach` asks `reach.rs` for the era's (docs/designs/matter-era.md at v0.6.0)
     pub deepest_m: f64,
     pub deepest_well_m: f64,
     /// the deepest an open pit may be dug, m: infinite unless `p.era.reach` asks `reach.rs` (a pit is dug
-    /// by earth-moving, not sunk, so its reach is its own: docs/designs/matter-depth.md)
+    /// by earth-moving, not sunk, so its reach is its own: docs/designs/matter-depth.md at v0.6.0)
     pub deepest_pit_m: f64,
 }
 

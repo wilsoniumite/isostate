@@ -2913,9 +2913,10 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
 name = "isostate-core"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "isostate-globe",
+ "miniz_oxide 0.8.9",
  "rand",
  "rand_pcg",
  "serde",
@@ -2925,7 +2926,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-gen"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "glam",
  "serde",
@@ -2934,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-globe"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "libm",
  "rand",
@@ -2945,7 +2946,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-matter"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "isostate-globe",
  "rayon",
@@ -2955,7 +2956,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-planet"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "bevy",
  "isostate-core",
@@ -2966,7 +2967,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-viewer"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "bevy",
  "bytemuck",

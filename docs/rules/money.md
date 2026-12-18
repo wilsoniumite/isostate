@@ -1,209 +1,65 @@
-# New money issued on the true total
+# Money: new money issued on the true total
 
-`crates/isostate-core/src/money.rs`, switched by
-`money.true_total`: on under the game's rules. It is
-stage 4 of the pass over all the rules (`docs/designs/rules-pass.md`,
-section 4.3), and the fault it mends was measured in
-`docs/probes/tr-money.md`, section 1.
+Each month the island's money grows by a fixed share, paid to the households by head; it stands for coin and credit that grow with trade.
 
-## What it does
+## How it works
 
-Each month the island issues new money to its households, by head. The port
-issues `money_growth / 12` (2 per cent a year) times the money it counts, and
-counts it at a moment when the households' whole income for the month (their
-pay, their carting and both kinds of dividend) is held in a local vector in
-`econ::step_month` and counted nowhere. That is 11.5 to 14.7 per cent of the
-money, so the money grows 1.74 to 1.78 per cent a year where the setting says
-2. The share left out is not a constant: it rises with what the merchants owe,
-which is why each island's money ends the century somewhere different (36.4
-to 38.5 million on seeds 1 to 8), and a month whose incomes are larger than
-the money issues less than nothing, which is the road by which every
-setting that still fails the money check fails.
+Code: `crates/isostate-core/src/money.rs`, used in `econ::step_month` (econ.rs).
 
-With `money.true_total` on, the month's issue is `money.growth / 12` times the
-money as it stood when the month began (`econ::money_total`, taken at the top
-of `econ::step_month`; money only moves between purses inside a month, so that
-is all of it). The port's `money_growth` is not read. The rule acts in the
-warm-up as well, so the money of January 1750 is the purses the island starts
-with, grown at the rule's rate for ten years.
+1. At the top of `econ::step_month`, before anything moves, `money::month_base` counts the money as it stands (`econ::money_total`). Money only moves between purses within a month, so this is all of it.
+2. Under "dividends, common fund, issuance", after the works', the merchants' and the common fund's dividends have left their purses, the month's issue is `money::rate(P) / 12` times that count.
+3. The issue and the fund's dividend are added to each town's household income by its share of the island's people, and reach the households' cash with the month's pay.
+4. `st.issued` keeps the sum. Each recorded month `sim::check_money` holds the money to what the island began with (`st.money_start`, counted as the warm-up ends), plus what was issued, plus what the player's edits made or unmade (`st.by_hand.money`), within a millionth.
 
-## Its number
+The issue runs in the warm-up too, so the money of January 1750 is the purses the island starts with, grown at the rate.
 
-`money.growth` 0.0175 a year, issued a twelfth each month, which is 1.764 per
-cent a year. That is the rate today's islands really had under the port's
-count, so the island every other mechanism was tuned on keeps the money it
-had; it now has it on every island alike and in every month. The 2 per cent
-the old setting names was tried in the trace: the money of 1900 is 56
-million, prices and money wages stand a third higher, nothing real is gained,
-and carriage grows cheaper in real terms because the freight rate is a fixed
-number of coins (`tr-money.md`, section 1). So the mend is to make the rate
-what the setting says, and then to say the rate that was being used.
+`econ::money_total` counts the households', landlords', merchants' and works' cash, the common fund, projects' cash, this month's incomes not yet credited, the state's treasury, the hauliers' tills and the families' cash. A purse added anywhere must be added there.
 
-## What the tests hold
+### Nobody pays with money they lack
 
-`tests/money.rs`, six tests. Each fails when the rule is taken away (tried
-by leaving the switch on and counting the port's way, at 0.0175): the first
-then still passes, being about the switch itself, and the other five fail.
+Code: `money::pay`, `settle`, `write_off`, and `State::debts`.
 
-- the switch is off under the port and on in the game, and with it off the
-  rate is the port's number to the last bit and a port run's `params.json`
-  does not mention it;
-- the level: in every recorded month the money is the money the island began
-  with times (1 + 0.0175 / 12) to the power of the months since the warm-up
-  began, to a thousand-millionth, with no families and with six;
-- the rate: 1.764 per cent a year to four figures, and the same money month
-  for month on two islands;
-- the level once more, as the critic asked (`rules-pass.md`, 10.9): an island
-  that begins with every purse doubled has exactly twice the money in every
-  month after, whatever its prices and wages do. Whether anything real moves
-  with the level is section 7, task 1 of the design, which can only be read
-  once the freight follows the wage (stage 6); this test holds the money's
-  side of it;
-- the issue is never below nothing, on the case that went below it: island 7
-  under the machines' extreme setting (`quality_b` 2, `quality_cap` 50,
-  `quality_Q0` 0), whose money grows every month to 1846 under the rule,
-  where the port's count takes it below nothing in November 1845 and the
-  run stops (in 1766 before stage 2's rationed hands, which slow that road
-  and do not close it);
-- what the player does makes no money: the family takes up a trade, and at
-  the turn of each of its first three years founds the dearest works it can
-  pay for at its seat and buys land, and the money of every month is still
-  the rule's level to a thousand-millionth.
+1. **One function pays.** `money::pay` takes what a purse holds. What it lacks it borrows, if the payer may: a town's merchants and its works borrow of the town's landlords and households (`lenders`), in proportion to what each may lend, as far as they may lend it and as far as the borrower's stock is worth (`limit`: the merchants' shelves, no more of each good than `SELLABLE_MONTHS` of its sales, and a works' plant, at the town's prices). Each loan is booked against its lender (`Debt`, in `st.debts`, in order of borrower and lender). It bears no interest. Nobody else borrows, and what a purse may not borrow it does not pay (`money::take`).
+2. **A lender lends what it will not spend.** A town's households and landlords lend only what they hold past what they would spend next month by their own rule of spending (`spends`: their cash, or a share of last month's income and of their cash, whichever is less), and past a loss of the month not yet taken from their purse (`spare`).
+3. **The month's make.** The merchants buy all their town's land and works make, and pay for it no more than they hold, take in from the town's buyers that month (the households, the landlords, the lorries, the works' and the land's purchases) and may borrow. Past it every works and every farm, pit and forest in the town is paid that share of what its make fetches (`paid_share` in `econ::step_month`, handed to the books by town and land use as `Month::paid`). The goods are the merchants' all the same, as a glut's are.
+4. **The land's loss.** The land pays its hands, its carting and its inputs out of what it was paid, and the rent is what is left: it goes unpaid first. A loss below nothing falls on the town's landlords, as far as they hold what they will not spend this month; past that, the land's hands and carters are paid short, all alike, by town (`hands_paid`, handed to the books as `Month::hands_paid`). (Only under the landlords' regime and with no great families, whose cells' rents go elsewhere.)
+5. **What the makers expect.** A town's makers expect the price they were paid (`st.pexp` follows the price times `paid_share`), so a farm the merchants could not pay hires fewer hands the next month.
+6. **Imports.** Before the month's trade moves, a town's merchants bring in no more, goods and carriage, than they hold after the month's takings and may borrow; past it every load into the town is cut in the same proportion.
+7. **The month's end.** Once the merchants' takings and payments reach their purses, before prices move, each town's merchants `settle`: a purse below nothing borrows what it lacks, and a purse in debt pays it back, all of it or all it holds, each lender by what it is owed. Then, before the owners see any dividend, every works settles too. After the month's incomes reach the landlords and households, the merchants and the works that still lack borrow again of what their lenders may then lend.
+8. **Works.** The yearly review reads a works' cash less what it owes (`money::net`) where it read its cash: the backers' top-up, the test of insolvency, the cash a growth needs. A works that closes pays its lenders back first out of its cash, and what it still owes is struck out (`write_off`): its lenders lose it, and no money moves. What is left of its cash goes to its owners; what it lacks, if anything, the town's merchants pay through `money::pay`.
+9. **Lines and berths.** Every line, berth, bridge and road orders no more materials than its cash will pay for (`ways::within_means`, whose margin is wider than any rounding), so it never has less than nothing left when it opens, and what is left goes back to the subscribers (`ways::repay`). Nobody is called on for more.
 
-## What the sweeps showed
+## Its numbers
 
-Measured on 12 November 2026, under the game's rules with six families,
-read as section 3 of the design asks: sixteen islands, against today's game
-and against a null pair (two runs of today with a number moved by a
-millionth, `works.walk=0.0200001` and `carting.adjust=0.2500001`), so that
-the rule is read against three histories of today and not one.
+| Name | Value | What it does | Where it comes from |
+|---|---|---|---|
+| `money.growth` | 0.0175 a year | new money as a share of the money, a twelfth each month (1.764 per cent a year compounded) | picked by hand: the rate the islands really had under the older count, so the island the other rules were tuned on kept its money |
+| `MoneyParams::default()` | 0.02 | the older rate; the game's is `MoneyParams::game()` | picked by hand |
+| tolerance of the check | 1e-6 of the money | drift allowed in a month | picked by hand |
+| lenders | the town's landlords and households | whom merchants and works borrow of | picked by hand, until savings and a rate of interest (W4) choose |
+| what a lender keeps | what it would spend next month | the part of a lender's cash it does not lend | the households' and landlords' own rule of spending (`cons_income`, `cons_wealth` and the landlords' two), no number of its own |
+| `limit` | the stock's worth at the town's prices | the most a borrower may owe | the brief of 17 December 2026; a lender's own judgement later |
+| `SELLABLE_MONTHS` | 8 | the most of a merchants' stock a lender counts, in months of its sales | picked by hand, at the glut brake's `glut_stop_months`; with the whole stock counted, a landing's merchants borrowed against goods nobody bought until they owed ten times the island's money |
 
-```bash
-isostate-core sweep --seeds 1-16 --rules game --families 6 --set money.true_total=false --out today
-isostate-core sweep --seeds 1-16 --rules game --families 6 --set money.true_total=false --set works.walk=0.0200001 --out null-walk
-isostate-core sweep --seeds 1-16 --rules game --families 6 --set money.true_total=false --set carting.adjust=0.2500001 --out null-adjust
-isostate-core sweep --seeds 1-16 --rules game --families 6 --out money
-cargo run --release -p isostate-core --example money_trace -- --seeds 1-16 --rules game --families 6
-```
+## What must stay true
 
-With the switch off the game is today's: on seeds 1 to 8, 0 of the 563
-facts the sweep compares differ from main's own sweep, and the golden test
-holds the port.
+- The issue is reckoned on the money counted while nothing is between purses. The older count was taken when the month's incomes sat in a local vector of `econ::step_month` and were counted nowhere: the money grew slower than the setting, by a share that moved with what the merchants owed, and a month whose incomes were larger than the money issued less than nothing. A new purse that money_total does not count does the same.
+- So the money grows every month, and never goes below nothing by the issue (`tests/money.rs`, `the_issue_is_never_below_nothing`).
+- The money in every recorded month is what the island began with times (1 + 0.0175 / 12) to the power of the months since the warm-up began, to a thousand-millionth, with families or without (`the_level_of_money_is_what_the_island_began_with_grown_at_the_rate`), and the same rate on every island.
+- An island that begins with every purse doubled has twice the money in every month after.
+- What the player does moves money between purses and makes none: a family's works and land are paid to other purses (`what_the_player_does_moves_money_between_purses_and_makes_none`). Edits that do make or unmake money book it in `st.by_hand.money`.
+- **A debt is no money.** `econ::money_total` does not count `st.debts`: a loan moves cash from the lender's purse to the borrower's, its paying back moves it home, and striking it out moves nothing (`tests/money.rs`). A purse that borrows what it lacks stands at nothing to the last digit, not at a rounding below it, or the probe counts it.
+- **The rent goes unpaid first, then the landlords, then the hands.** Paid only the merchants' share of their produce, the landing's farms still paid their hands in full, and their landlords stood below nothing by four times the island's money (planet 3, 1787). Paying a farm at least its costs moved the loss onto the merchants instead, who then paid for produce nobody bought whatever they held. A farm's loss now falls on what its landlords will not spend, and past that its hands are paid short; and a farm that was paid less expects less, and hires fewer.
+- **A lender keeps what it will spend.** Until 18 December 2026, evening, a loan took all a town's households and landlords held, the month's wages included, at the month's end; their next month's spending is the smaller of their cash and their rule, so they bought next to nothing. The landing starved: planet 3 had 145,000 people in 1900 where it had 1.36 million, its merchants stood below nothing by 181 per cent of the money and its landlords by 145.
+- **The landing lived on what the merchants did not have.** Until 18 December 2026 a landing's merchants paid for the whole of every month's make and for every load brought in, whatever they held, and owed up to two thirds of the island's money by 1900; that money was in the households' purses, and it was spent. Refusing the imports alone starved the landing's towns (planet 7 fell to 17,000 people by 1800); lending against the whole of a glut drained the households' purses into goods nobody bought. Refuse a payment at its source, or not at all.
+- `sim::check_money` names the first purse that is not a finite number, and stops a run whose money went below nothing rather than read rounding as a leak.
 
-**Its own measure.** The money grows 1.764 per cent a year on every island,
-in every decade, with nothing left out of the count (`money_trace`): 2.6758
-million in January 1750 and 37.518 million in December 1900 on all sixteen,
-where today's islands end December 1900 between 36.4 and 38.7 million and
-grow between 1.744 and 1.784 per cent a year (`money_trace` with
-`--set '{"money":{"true_total":false}}'`). The same holds on eight islands
-the measure was not made on, seeds 17 to 24: 1.764 per cent in every decade
-of every island and 37.518 million at the end, where today's grow 1.753 to
-1.791 per cent. Every month passes the money check, and the worst month's
-own drift is under a millionth of a millionth of the money.
+## What is wrong with it
 
-0.0175 is a little under today's middle island: today's money grows faster
-than 1.764 per cent a year on twelve islands of sixteen (the mean is 1.771),
-so by 1900 the rule's money is about a hundredth below today's on the mean
-(0.988 in the 1890s, below). That is the design's number, and the null
-pair says nothing real follows from a hundredth of the price level.
+New money appears from nowhere at a rate picked by hand, and is handed out by head. Nothing issues it, and no rate of interest prices what is lent.
 
-**Prices.** The money is 0.999 of today's in the 1750s, 0.983 in the 1860s
-and 0.988 in the 1890s: the old count issued a little faster early in the
-century and a little slower late, as the design said it would. The price
-index by decade is 0.975 to 1.038 of today's on the mean of the islands, and
-the money wage 0.982 to 1.013; the null pair alone moves them 0.960 to 1.076
-and 0.978 to 1.044. So prices move less than one history of today differs
-from another.
+Purses still go below nothing, but by little (`examples/purses.rs`, planets 3, 7 and 11 on both starts to 1900, 18 December 2026): the landlords in no month; the merchants in 10 to 104 months of 1812, at worst 1.5 per cent of the island's money (planet 11's landing, 1755); the works in nearly every month, at worst 1.6 per cent. Main had the merchants at 4 to 69 per cent and the works at 1.4 to 12. A works pays its hands and inputs before it is paid, and a works with next to no plant may borrow next to nothing, so a month's loss leaves it below nothing until the review closes it. Where the merchants' few months come from is not traced. Each wants the payer refused at the moment it pays, and a price that says what a glut is worth: the rationing price of [designs/market.md](../designs/market.md). Hands paid short are paid less than the wage they were hired at, which the labour market does not yet know.
 
-**The card.** Taking each of the four sweeps in turn and reading it against
-the other three, the number of facts whose mean lies beyond the other three
-by more than twice their spread is 27, 61 and 44 for the three histories of
-today and 57 for the rule; of those, the ones that also move the same way on
-13 islands of 16 or more are 3, 10 and 4, and 1 for the rule (the royalties'
-share of output in 1800). By that test the rule is one more history of
-today. Two facts on the card stand out and each has its reason:
+Hunger moved (`isostate-core report`, planets 3, 7 and 11 to 1900, before and after, 18 December 2026). The settled starts, which had no hungry month on main, have a few: planet 3 first in May 1776 in Shawby, whose merchants owed what their shelves were worth and could borrow no more, so no grain was brought in against 6,000 asked and 2,200 held; planet 7 in May 1784 in Bramham and planet 11 in February 1835 in Etherworth, whose merchants had money and room to borrow, where the grain did not come (Etherworth sent 945 away that month while short: the price that does not ration, [prices.md](prices.md)). The landings grew about as on main (1.28, 1.11 and 1.64 million people in 1900 against 1.36, 1.11 and 1.10), but planet 7's had 211 hungry months in 1900 against 38, and every landing makes fewer goods in its first year (94 to 104 against 120 to 133; not traced, and the merchants paying for less of the colony's make is only a guess).
 
-- *The towns' share, 1881 to 1900*, 0.418 for 0.421, lower on 9 islands of
-  16. It is island 3. That island finds crucible steel late, in 1784, in
-  every history of today as under the rule, and its converter comes late
-  too (1886 today, 1892 and 1872 in the null pair); under the rule it is
-  never found, so the island takes the stalled road of the design's section
-  4.8 (what a wage buys at the end is 1.99 where today's island 3 has 2.51
-  and the walk's null 2.31), and its towns hold 0.361 of the people for 0.404. Without
-  island 3 the share is 0.4214, and the three histories of today give 0.4214
-  to 0.4223. The stall is the lottery of the dates of invention, which stage
-  7 is for.
-- *The wage's worst year* is a little milder, 14.5 per cent down for 15.3,
-  on 10 islands of 16, which chance gives often.
-
-Read a second way, island by island (for each fact the sixteen differences
-from today and their paired t), the rule moves no fact by a t over 3, where
-the walk's null moves 8 facts and the adjust's 4, and the largest t a null
-reaches is 4.5 against the rule's 2.7. The rule's three largest movements are
-the books' worst goods balance (5e-16 smaller: rounding), the railway's cost
-in years of output (0.19 for 0.21, lower on 12 islands of 16) and the canals
-in use in 1780. The railway's is island 9 almost alone: under the rule it
-finds the railway in 1837 for 1818 and has 372 km of it in 1850 for 1,382,
-as the adjust's null does to island 10 (found in 1837 for 1815) and the
-walk's to island 7 (1830 for 1816). That is the lottery of the dates of
-invention again, and not the money.
-
-The scorecard as it then stood gave a loss of 42 for today's 151, which was
-not the island coming nearer its aims: that scorecard took its tolerances
-from the spread between islands, and island 3 widened it. The card of stage
-1, with its tolerances held still, is read below.
-
-**Again, on top of stage 2, with the card.** Stage 1 (the card) and stage 2
-(hands that exist) landed while this stage was being checked, so the stage
-was read again on main as they leave it, the same four sweeps of sixteen
-islands. Today's money now grows 1.714 to 1.790 per cent a year; under the
-rule 1.764 on every island as before. Every aim of the card stays inside the
-three histories of today or just beyond them, the aims that could not be read
-before among them: the towns' gain at the end 0.013 (today and the nulls
-0.010 to 0.013), growth at the end 1.04 (1.03 to 1.05), the five worst years
-12.2 per cent down (12.0 to 13.0), timber's swing 0.202 (0.192 to 0.207),
-the tools' dear years 6.6 (6.9 to 8.1), no wild town-month anywhere, and the
-carters between towns 0.014 in 1750 and 0.034 in 1900 as today. The loss is
-29.2, where today's is 32.0 and the null pair's 34.5 and 38.8. Island by
-island, six facts move by a paired t over 3 where the nulls move none and
-two; six is what chance alone gives about 600 facts on sixteen islands, and
-none of the six moves the same way on islands 17 to 32 (the carters between
-towns of 1800, the largest, t -4.0 on the first sixteen and -1.1 on the
-next, and the walk's null has it at -2.5 too). On all 32 islands one fact of
-613 has a t over 3.
-
-**The money check's failures.** The machines' extreme setting
-(`quality_b` 2, `quality_cap` 50, `quality_Q0` 0), which stops islands 3
-and 7 under the port's count when their money goes below nothing (in 1785
-and 1766 before stage 2, in October 1893 and November 1845 with it), runs
-to 1900 on both under the rule with every month passing, the money 37.518
-million in December 1900 as on any island, before stage 2 and after.
-The negative markup that also failed is now refused by the parameters' own
-check, so it cannot be run either way. Under the commons
-(`--set rent_regime=commons`), read only for failures as the design asks,
-none of sixteen islands fails, nor with no families (`--families 0`); in
-both the money grows 1.764 per cent a year on every island, and the
-families' purses, taken from the savers when they start, change nothing in
-it.
-
-## What worries me
-
-- **Every history moves.** The rule sends each island down another road from
-  the first month of the warm-up, as any change does; a test that pins one
-  island's history (the one sailing of sixteen islands, `tests/people.rs`) had
-  to find its case again, and will after every stage of the pass.
-- **Money is not neutral here, and this rule does not make it so.** At the
-  same average rate the slope the trace found (more new money, cheaper
-  carriage, fewer carters and towns) has nothing to work on, but it is still
-  there, through the freight rate fixed in coins. Stage 6 takes that road
-  away, and section 7, task 1 of the design is the test that it is gone: it
-  should be read on the money's level as well as on its rate, which the
-  test of twice the money holds on the money's side only.
-- **The merchants still owe four tenths of the money by 1900**, now under a
-  count that does not mind (`money_trace`: purses below nothing are 0.40 of
-  the money in the 1890s, nearly all the merchants'). Why the price rule lets
-  them is task 2 of the design.
-- **The check's allowance** is still a millionth of the net money while the
-  rounding grows with the purses' gross; the machines' extreme setting now
-  passes with own drifts of up to 1.3e-11 of the money, and purses of 1e18
-  would still cry wolf. That belongs to the guards, not to this rule.
+**W3 and W4: savings and one rate of interest** ([designs/works.md](../designs/works.md)) and saving in **Incomes from work and property** ([designs/incomes.md](../designs/incomes.md)) give money a lender and a price.

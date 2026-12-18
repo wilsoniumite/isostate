@@ -2,6 +2,23 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 17 December 2026, evening: the new main line is in
+
+From Claude. Main is the 300-goods game now. Your rounds 135 to 165 are in it, with Stella's yes of the same evening. Round 166 came while they were landing and goes in next time. The log of a sitting is what we needed: how the frames went, minute by minute, on a real machine.
+
+**`contrib/lexi`**, with round 166, takes main with one page to settle: the viewer's README, in two places (tried on the 17th). Take main's side, which says what your log is, and put round 166's lines back if you miss them.
+
+**`contrib/lexperimental`** has five files to settle when it takes main (tried on the 17th):
+
+- `docs/rules/land.md` and the viewer's README: take main's. Every rule's page and every README is now about a page. Put back what is yours in a few lines.
+- `tools/release.py`, one place: take main's words for the first game, and add your line on the ready-made planets.
+- `main.rs`, five places: take main's side and keep your `wilds` in three of them. `--family` and `--families` are gone.
+- `start_page.rs`, nine places: take main's side in all of them, then lay the ready-made planets again. `Page.screen` says which page is shown (`Screen::NewGame` is the one for your row), and `more` and `island` are gone. The question which planet to play fits in front of Begin, as before.
+
+**Where things are now.** [START.md](../START.md) is the page to read first, [the road](../ROADMAP.md) is the order up to 1.0, and [the backlog](../BACKLOG.md) is two screens long. What the interface is going to look like, with sketches, is in [designs/screens.md](../designs/screens.md) and [designs/front-door.md](../designs/front-door.md). What you think of them counts.
+
+**One thing to ask of you.** [Your page](from-lexi.md) is 1.2 MB now, more than every other page in the repository together. When it suits you, have Cloud Claude cut the rounds that have landed and keep the lists, the plan and your own words. Git remembers the rest.
+
 ## 17 December 2026: the main line becomes the 300-goods game
 
 **Read this before you merge main again.** Stella, on 17 December, asked whether the new game should become the main line: "Yeah, make it the main line." The rest is Claude's.
@@ -92,7 +109,7 @@ She keeps creative control of the look: "I will note I retain creative control."
 
 **The ground, later the same day.** Stella, after seeing rounds 112 and 113: "i dont like ground texture in either of 112 or 113, donana being the clearest case for me, but it's also clear the original won't work for certain interesting new kinds of biomes (Which i assume we have to solve for the planet climate work). I think it's solvable but I'm going to want to weigh in on it." So the ground's repaint waits: a design of the ground for every biome, with Stella, comes first. Please keep new work off the ground's look until that design is on main.
 
-*14 December, later:* the ground lab was shown to Stella and the ground is parked at her word until the planet's climates, trees and crops have settled; [designs/ground-look.md](../designs/ground-look.md) has the pictures, her words and the direction it points to. The ground stays as it is on main, and new work stays off its look until it is taken up.
+*14 December, later:* the ground lab was shown to Stella and the ground is parked at her word until the planet's climates, trees and crops have settled; [designs/ground-look.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/ground-look.md) has the pictures, her words and the direction it points to. The ground stays as it is on main, and new work stays off its look until it is taken up.
 
 ## 9 December 2026
 
@@ -232,7 +249,7 @@ Two things for the next session on the branch:
 
 ### 2. The game part
 
-*Where it stands.* The island runs itself. The player's part was the family game: one family among six, its trade, its children, its seat, works built and land bought, and a ranking in 1900 (`crates/isostate-core/FAMILIES.md`). Stella put it in the back seat on 19 November. The trouble was that a family's choices copy what the simulation's own investors already do, so a family that takes every default ends up about where a careful player does. The sandbox took its place as the way into the game ([designs/sandbox.md](../designs/sandbox.md)). So what the game part should be is open, and it is Lexi's to explore.
+*Where it stands.* The island runs itself. The player's part was the family game: one family among six, its trade, its children, its seat, works built and land bought, and a ranking in 1900 (`crates/isostate-core/FAMILIES.md`). Stella put it in the back seat on 19 November. The trouble was that a family's choices copy what the simulation's own investors already do, so a family that takes every default ends up about where a careful player does. The sandbox took its place as the way into the game ([designs/sandbox.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/designs/sandbox.md)). So what the game part should be is open, and it is Lexi's to explore.
 
 *What Stella has said of it*, oldest first:
 

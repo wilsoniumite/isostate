@@ -1,4 +1,4 @@
-//! History's rulers (data/rulers.toml, src/rulers.rs; docs/designs/matter-rulers.md): the table parses,
+//! History's rulers (data/rulers.toml, src/rulers.rs; docs/designs/matter-rulers.md at v0.6.0): the table parses,
 //! every point has a source with its address and the date it was read (or its line is marked unchecked
 //! or estimated), only read lines are set beside matter, every conversion names a line of working time
 //! that exists, keys and source ids are each used once, and the measures the rulers read equal the
@@ -130,7 +130,7 @@ fn keys_and_source_ids_are_each_used_once() {
 }
 
 #[test]
-#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md at v0.6.0"]
 fn the_measures_equal_the_history_examples_on_one_decade() {
     let e = worlds::setup(&worlds::load(&worlds::dir().join("others").join("earth.toml")), None);
     let v = history::solve_year(&e.m, &e.top, 1750, &Opts::default());

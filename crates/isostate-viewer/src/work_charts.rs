@@ -38,7 +38,7 @@ pub const OWNED_ROWS: [&str; 3] = ["viewer_owned_families", "viewer_owned_landlo
 /// The core's series of the chained wage (engel.rs).
 const CHAINED: &str = "real_wage_chained";
 /// The core's series of the linked wage and of what is made, linked (linked.rs,
-/// docs/rules/measures.md), which a run under the game's rules keeps since
+/// docs/rules/gauges.md), which a run under the game's rules keeps since
 /// 20 November 2026; the wage is read before the chained one where it is kept.
 const LINKED: &str = "real_wage_linked";
 const MADE: &str = "made_linked";
@@ -344,7 +344,8 @@ fn key_dot(p: &mut ChildSpawnerCommands, c: Color) {
 // ------------------------------------------------------------------ pay by class, reckoned
 
 /// The core's rows of the hands at each class of task, works, land and carters
-/// together (`isostate_core::pay`), year by year from 1900.
+/// together (`isostate_core::pay`), year by year from the first year machines
+/// held any of the work (`pay::first_year`); nothing before it.
 pub const HAND_ROWS: [&str; 4] = ["pay_hands_haul", "pay_hands_tend", "pay_hands_clerk", "pay_hands_judge"];
 
 /// The two dials the reckoning of pay is drawn at (docs/rules/pay.md).
@@ -364,27 +365,19 @@ impl Default for Dials {
     }
 }
 
-impl Dials {
-    /// The dials of the rules as the game's thread last told them (a sandbox's
-    /// Rules tab, `rulebook::Known`), or the game's where it has not told them.
-    pub fn of(known: Option<&crate::rulebook::Known>) -> Dials {
-        let at = |name: &str| known.and_then(|k| k.entry(name)).and_then(|e| e.value.as_f64());
-        let game = Dials::default();
-        Dials { bend: at("pay.bend").unwrap_or(game.bend), follow_years: at("pay.follow_years").unwrap_or(game.follow_years) }
-    }
-}
-
-/// The reckoning on the hands the replay holds, from 1900 to the year `k` on
-/// the clock, at `dials`: the place of 1900 in the run, then each year's
-/// reckoning and the wage that year (the linked wage, or the chained one; NaN
-/// with neither). None for a run that keeps no hands by class, or before 1900.
+/// The reckoning on the hands the replay holds, from their first year (the
+/// first the core gave figures for: the year machines first held any of the
+/// work) to the year `k` on the clock, at `dials`: the place of that year in
+/// the run, then each year's reckoning and the wage that year (the linked
+/// wage, or the chained one; NaN with neither). None for a run that keeps no
+/// hands by class, or before their first year.
 /// It is cheap (a few hundred sums), so it runs again whenever it is drawn.
 pub fn reckoned(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<isostate_core::pay::Reckoned>, Vec<f32>)> {
-    let from = usize::try_from(isostate_core::pay::FROM - r.y0 as i64).ok()?;
+    let rows: Vec<Vec<f32>> = HAND_ROWS.iter().map(|name| replay::yearly(r, name)).collect();
+    let from = (0..r.ny).find(|&y| rows.iter().all(|row| row.get(y).is_some_and(|v| v.is_finite())))?;
     if k < from || k >= r.ny {
         return None;
     }
-    let rows: Vec<Vec<f32>> = HAND_ROWS.iter().map(|name| replay::yearly(r, name)).collect();
     let mut hands: Vec<[f64; 4]> = Vec::new();
     for y in from..=k {
         let h: Vec<f32> = rows.iter().map(|row| row.get(y).copied().unwrap_or(f32::NAN)).collect();
@@ -402,10 +395,11 @@ pub fn reckoned(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<isosta
     Some((from, rows, w))
 }
 
-/// The three charts of pay by class, each from 1900 to the year on the clock:
-/// each class's pay over the mean, each class's real pay against 1900 (pay over
-/// the mean times the wage, over the wage of 1900), and the schooled over the
-/// plain. With the place of 1900 in the run; None as `reckoned` is.
+/// The three charts of pay by class, each from the first year reckoned to the
+/// year on the clock: each class's pay over the mean, each class's real pay
+/// against the first year (pay over the mean times the wage, over that year's
+/// wage), and the schooled over the plain. With the place of the first year in
+/// the run; None as `reckoned` is.
 pub fn pay_charts(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<Plan>)> {
     let (from, rows, w) = reckoned(r, k, dials)?;
     let c = colours();
@@ -417,7 +411,7 @@ pub fn pay_charts(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<Plan
     let mut plans = vec![
         Plan { title: "Each class's pay over the mean", tag: "over the mean", lines: over, unit: Unit::Ratio, from_zero: false, notes: Vec::new() },
         Plan {
-            title: "Each class's real pay (1900 = 1)",
+            title: "Each class's real pay (first year = 1)",
             tag: "real",
             lines: real,
             unit: Unit::Ratio,
@@ -444,7 +438,7 @@ pub fn pay_charts(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<Plan
 /// The words under the heading of pay: what it is, and the dials it is at.
 pub fn pay_about(dials: Dials) -> String {
     format!(
-        "Reckoned from the hands the game plays, and not played: the game pays one wage a town. Demand for a class bends {} to its pay, and hands take {} years to follow the work, from 1900.",
+        "Reckoned from the hands the game plays, and not played: the game pays one wage a town. Demand for a class bends {} to its pay, and hands take {} years to follow the work, from the first year machines do any of it.",
         figure(dials.bend),
         figure(dials.follow_years)
     )
@@ -455,10 +449,11 @@ fn figure(x: f64) -> String {
     crate::rulebook::figure(&serde_json::json!(x))
 }
 
-/// What a script's `print` gives of the charts of pay: for 1900, each
-/// fifty-year mark after it that the clock has passed, and the year on the
-/// clock, one `pay:` line with the dials and every figure to four places as the
-/// charts hold it. Nothing before 1900 or for a run without the hands.
+/// What a script's `print` gives of the charts of pay: for the first year
+/// reckoned, each fifty-year mark after it that the clock has passed, and the
+/// year on the clock, one `pay:` line with the dials and every figure to four
+/// places as the charts hold it. Nothing before the first year or for a run
+/// without the hands.
 pub fn said_pay(r: &Replay, k: usize, dials: Dials) -> Vec<String> {
     let Some((from, plans)) = pay_charts(r, k, dials) else { return Vec::new() };
     let n = plans[0].lines[0].vals.len();
@@ -516,12 +511,11 @@ fn draw_plan(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
 
 /// The Work half of the Markets panel, at the year `k` on the clock. It goes by
 /// the year only: its figures are whole years'. Under its six charts, the
-/// reckoning of pay by class at `dials`, with the dials' chips where the hand
-/// may turn them (`dial_chips`, a sandbox's).
-pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, dials: Dials, dial_chips: &dyn Fn(&mut ChildSpawnerCommands)) {
+/// reckoning of pay by class at `dials`.
+pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, dials: Dials) {
     let year = r.y0 + k as i32;
     p.spawn(text(f, &format!("The region's work and its owners, year by year. The marker and the figures are {year}."), 13.0, MUTED));
-    // pay by class first, when there is any: it is the question the half is opened for after 1900
+    // pay by class first, when there is any: it is the question the half is opened for once machines come
     if r.series_names.iter().any(|s| s == HAND_ROWS[0]) {
         p.spawn((
             Node { margin: UiRect::top(Val::Px(8.0)), padding: UiRect::bottom(Val::Px(3.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() },
@@ -531,7 +525,6 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
             h.spawn(text(f, "Pay by class of task, reckoned and not played", 15.0, INK));
         });
         p.spawn(text(f, &pay_about(dials), 12.5, MUTED));
-        dial_chips(p);
         match pay_charts(r, k, dials) {
             Some((first, plans)) => {
                 for plan in plans.iter().filter(|p| p.shown()) {
@@ -540,8 +533,7 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
                 }
             }
             None => {
-                let label = if year < 1900 { "From 1900" } else { "No figures" };
-                p.spawn(text(f, label, 13.0, MUTED));
+                p.spawn(text(f, "No figures yet", 13.0, MUTED));
             }
         }
         p.spawn((
@@ -723,14 +715,15 @@ mod tests {
         assert_eq!(said.len(), 2);
         assert!(said[0].starts_with("pay: 1900 | bend 2 over 30 years | over the mean: hauling 1.0000,"), "{}", said[0]);
         assert!(said[1].starts_with("pay: 1920 |"), "{}", said[1]);
-        // no Rules told: the game's dials
-        assert_eq!(Dials::of(None), Dials { bend: 0.3, follow_years: 10.0 });
+        // the game's dials
+        assert_eq!(Dials::default(), Dials { bend: 0.3, follow_years: 10.0 });
     }
 
     #[test]
     fn a_gap_in_the_class_counts_does_not_move_the_pay_marker_back() {
         let mut r = run(5, &HAND_ROWS, |name, y| {
-            if y == 3 && name == HAND_ROWS[0] { f32::NAN } else { 100.0 }
+            // nothing in 1899, before the machines held any work, as the core's rows
+            if y == 0 || (y == 3 && name == HAND_ROWS[0]) { f32::NAN } else { 100.0 }
         });
         r.y0 = 1899;
         let (from, plans) = pay_charts(&r, 4, Dials::default()).unwrap();

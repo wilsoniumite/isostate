@@ -1,4 +1,4 @@
-//! Warmth (docs/designs/matter-warmth.md), asleep behind `p.era.warmth`. Off is main: nothing of warmth.rs is written,
+//! Warmth (docs/designs/matter-warmth.md at v0.6.0), asleep behind `p.era.warmth`. Off is main: nothing of warmth.rs is written,
 //! the menu's counts are main's, and the old warmth rows, "cut wood" and the cooking row keep main's inputs and hours
 //! (pinned from main's build). On, with warmth alone and with warmth and the route's other switches (the seven and farms): the new rows keep
 //! their atoms, the books balance at a step, the prices are the same to the bit on one thread and on four, and every

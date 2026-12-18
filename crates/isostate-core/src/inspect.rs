@@ -1,5 +1,5 @@
 //! What the simulation knows of one thing: a town, a works, a square of land or
-//! the island, as rows of a name and a figure in words (`docs/designs/sandbox.md`,
+//! the island, as rows of a name and a figure in words (`docs/designs/sandbox.md` at v0.6.0,
 //! sections 4.5 and 6.2). It is what the viewer's inspector shows under a clicked
 //! thing, and the viewer draws it without understanding it: every figure is made
 //! into words here, with the core's own `util::fmt_thousands_f0` and `fmt_pct`,
@@ -246,6 +246,42 @@ fn family_name(sim: &Sim, k: usize) -> String {
 
 // ---------------------------------------------------------------- a town
 
+/// The yearly counts are for founding and growth. A market founded at
+/// the turn of the year has no December payroll of its own.
+fn town_hands(g: &mut Group, stats: &crate::state::MonthStats, town: usize, played: usize, founded: i64, first_year: i64) {
+    let Some(last) = played.checked_sub(1) else { return };
+    if last % 12 == 11 && founded == first_year + (last / 12) as i64 {
+        return;
+    }
+    let month = MONTHS[last % 12];
+    for (name, counts) in [("hands on the land", &stats.ex_labor_by_town), ("hands in works", &stats.firm_labor_by_town)] {
+        if let Some(&n) = counts.get(town) {
+            g.row(name, format!("{} in {month}", small_count(n)));
+        }
+    }
+}
+
+fn small_count(n: f64) -> String {
+    if n > 0. && n < 0.01 { "<0.01".to_string() } else { qty(n) }
+}
+
+#[test]
+fn a_new_market_shows_its_first_months_hands_before_its_first_december() {
+    let stats = crate::state::MonthStats {
+        ex_labor_by_town: vec![1800., 606.14], firm_labor_by_town: vec![500., 0.13],
+        ..Default::default()
+    };
+    let mut g = Group::default();
+    town_hands(&mut g, &stats, 1, 0, 1764, 1764);
+    town_hands(&mut g, &stats, 1, 12, 1764, 1764);
+    assert!(g.rows.is_empty());
+    town_hands(&mut g, &stats, 1, 16, 1764, 1764);
+    assert_eq!(g.rows[0].1, "606 in April");
+    assert_eq!(g.rows[1].1, "0.13 in April");
+    town_hands(&mut g, &stats, 0, 12, 1763, 1764);
+    assert_eq!(g.rows[2].1, "1,800 in December");
+}
+
 fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     if t >= st.town_name.len() || t >= st.T_max {
@@ -260,8 +296,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     g.row("a market town since", since(sim, st.town_founded[t]));
     g.row("people in its market area", whole(st.pop[t]));
     g.row("people in the town", whole(st.urban_pop[t]));
-    g.row("hands on the land", whole(st.ag_labor[t]));
-    g.row("hands in works", whole(st.ind_labor[t]));
+    town_hands(&mut g, &st.month_stats, t, sim.t, st.town_founded[t], C.start_year);
     // state (docs/rules/state.md, "The university"): the island's seat, and its university
     let u = &st.purse.uni;
     if u.seat == Some(t) {
@@ -275,10 +310,10 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
         g.row(format!("the University of {}", st.town_name[t]), said);
     }
     // ports (docs/rules/ports.md): the town's best berth and its year, and one being built
-    if crate::ports::active(P) {
-        g.row("its berth", crate::ports::town_berth(st, t));
-    }
+    g.row("its berth", crate::ports::town_berth(st, t));
     groups.push(g);
+
+    groups.extend(short_meal(&st.engel.meals.month, t, C.start_year, sim.t));
 
     let mut g = Group::new("Money and prices");
     g.row("the wage", format!("{} a month", amount(st.wage[t])));
@@ -287,22 +322,21 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     g.row("the merchants' money", whole(st.merch_cash[t]));
     if let Some(&grain) = C.good_index.get("grain") {
         g.row("the price of grain", format!("{} a unit", amount(st.price[(t, grain)])));
+        // Quote only the news that reached these merchants. A connected
+        // market can start sending the post before the first letter arrives.
+        if let Some(news) = &st.market_news {
+            let reports: Vec<_> = (0..st.T_max).filter_map(|j| news.quote(t, j, grain).map(|p| (j, p))).collect();
+            g.row("grain prices by post", match reports.len() {
+                0 => "none received".to_string(),
+                1 => "one market".to_string(),
+                n => format!("{n} markets"),
+            });
+            if let Some(&(j, price)) = reports.iter().min_by(|a, b| a.1.total_cmp(&b.1)) {
+                g.row("lowest before freight", format!("{} at {}", amount(price), st.town_name[j]));
+            }
+        }
     }
     groups.push(g);
-
-    if let Some(&m2) = st.wants.room.get(t) {
-        let w = &st.wants;
-        let mut g = Group::new("Houses");
-        g.row("floor standing", format!("{} m²", whole(m2)));
-        g.row("floor on order", format!("{} m²", whole(w.order[t])));
-        g.row("monthly rent per m²", amount(w.rent[t]));
-        if sim.t > 0 {
-            g.row("room per household member last month", format!("{:.1} m²", w.taken[t]));
-            g.row("rent paid by households last month", whole(w.paid[t]));
-        }
-        g.row("held for orders and repairs", whole(w.purse[t]));
-        groups.push(g);
-    }
 
     if P.harvest.enabled && st.harvest_town_now.len() > t {
         let mut g = Group::new("This year's weather");
@@ -314,13 +348,12 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
         groups.push(g);
     }
 
-    // what the town knows: a method or technique is known once half of it is
-    // (the share the record draws as known), and arriving from a fiftieth, the
-    // share at which a works may be built on it (`firms`, `families`)
+    // A works may already use a method while it is still spreading.
     let mut g = Group::new("What it knows");
-    let known = (0..C.NT).filter(|&k| st.know[(t, k)] >= 0.5).count();
-    g.row("methods and techniques known", format!("{known} of {}", C.NT));
-    let mut arriving: Vec<(f64, usize)> = (0..C.NT).map(|k| (st.know[(t, k)], k)).filter(|&(v, _)| v > 0.02 && v < 0.5).collect();
+    let known = |range: std::ops::Range<usize>| range.filter(|&k| st.know[(t, k)] > KNOWS).count();
+    g.row("methods known here", format!("{} of {}", known(0..C.M), C.M));
+    g.row("other ideas", format!("{} of {}", known(C.M..C.NT), C.NT - C.M));
+    let mut arriving: Vec<(f64, usize)> = (0..C.NT).map(|k| (st.know[(t, k)], k)).filter(|&(v, _)| v > KNOWS && v < 0.5).collect();
     arriving.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     if arriving.is_empty() {
         g.row("arriving", "none");
@@ -347,7 +380,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     Ok((st.town_name[t].clone(), groups))
 }
 
-/// The three lines of the year's trade (`docs/probes/dx-inspector.md`, "At a
+/// The three lines of the year's trade (`docs/probes/dx-inspector.md` at v0.6.0, "At a
 /// glance"), from the books of the last year they closed, summed as
 /// `examples/flows.rs` sums them. None while the books are off or have no year.
 fn trade(sim: &Sim, t: usize) -> Option<Group> {
@@ -542,7 +575,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     // woods (docs/rules/woods.md): how thick its woods stand against what the
     // ground could carry, and whether its market's foresters manage them
     let pot = st.world.forest_pot[c];
-    if P.woods.record && pot > 0.0 {
+    if pot > 0.0 {
         let managed = match crate::woods::known_at(st, C, P, c) {
             Some(k) if k >= 0.005 => format!(", managed by {} of its foresters", pct(k)),
             _ => String::new(),
@@ -595,6 +628,153 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
 
 // ---------------------------------------------------------------- the island
 
+pub const FOOD_EATEN: &str = "Food eaten";
+pub const FOOD_VARIETY: &str = "Meat and milk";
+pub const BELOW_RATION: &str = "People below the food line";
+
+/// Focus the town card on the group that ate the least. A short order
+/// and an order that went unfilled are different things.
+fn short_meal(month: &crate::preview_meals::Reading, town: usize, first_year: i64, played: usize) -> Option<Group> {
+    let last = played.checked_sub(1)?;
+    let meal = month.short.iter().filter(|m| m.town == town).min_by(|a, b| a.eaten.total_cmp(&b.eaten))?;
+    let mut g = Group::new(format!("Food in {} {}", MONTHS[last % 12], first_year + (last / 12) as i64));
+    let hungry: f64 = month.short.iter().filter(|m| m.town == town).map(|m| m.people).sum();
+    g.row("people short of food", whole(hungry));
+    g.row("smallest meal", format!("budget {} of 5", meal.budget + 1));
+    for (name, value) in [("in the cupboard", meal.opening), ("ordered", meal.ordered), ("received", meal.delivered), ("eaten", meal.eaten)] {
+        g.row(name, format!("{} of a ration", fmt_pct(value, 1)));
+    }
+    if meal.from_brewing > 0. {
+        g.row("of that, from brewing", format!("{} of a ration", fmt_pct(meal.from_brewing, 1)));
+    }
+    if let Some(market) = month.grain.iter().find(|m| m.town == town) {
+        g.row("grain for sale", format!("{} loads", small_count(market.stock)));
+        g.row("all buyers ordered", format!("{} loads", small_count(market.asked)));
+        let trade = match (market.arrived > 0., market.sent > 0.) {
+            (true, true) => format!("{} in, {} out", small_count(market.arrived), small_count(market.sent)),
+            (true, false) => format!("{} loads in", small_count(market.arrived)),
+            (false, true) => format!("{} loads out", small_count(market.sent)),
+            (false, false) => "none".into(),
+        };
+        g.row("trade after the sale", trade);
+    }
+    Some(g)
+}
+
+/// The last completed month, one share of a monthly ration per person
+/// for each equally numerous group, ordered from smallest to largest budget.
+fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: usize, towns: &[String]) -> Option<Group> {
+    let last = played.checked_sub(1)?;
+    if month.people <= 0. {
+        return None;
+    }
+    let mut group = Group::new(FOOD_EATEN);
+    group.row("Month", format!("{} {}", MONTHS[last % 12], first_year + (last / 12) as i64));
+    let heads = month.people / month.eaten.len() as f64;
+    for (i, &rations) in month.eaten.iter().enumerate() {
+        group.row(format!("Budget {}", i + 1), fmt_pct(rations / heads, 1));
+    }
+    for (i, &rations) in month.eaten.iter().enumerate() {
+        let part = month.meat[i] + month.milk[i];
+        let percent = if rations <= 0. {
+            "–".to_string()
+        } else if part > 0. && part < 0.0005 * rations {
+            "<0.1%".to_string()
+        } else {
+            fmt_pct(part / rations, 1)
+        };
+        group.row(FOOD_VARIETY, percent);
+    }
+    let share = month.hungry / month.people;
+    let who = if share == 0. {
+        "Nobody".to_string()
+    } else if share < 0.0005 {
+        "Under 0.1%".to_string()
+    } else {
+        fmt_pct(share, 1)
+    };
+    let mut line = format!("{who} ate less than {} of a ration.", fmt_pct(crate::people::FAMINE_LINE, 0));
+    // The groups are in town order. Give the player a market to look at.
+    if let Some(hit) = month.short.chunk_by(|a, b| a.town == b.town)
+        .max_by(|a, b| (a[0].people * a.len() as f64).total_cmp(&(b[0].people * b.len() as f64)))
+    {
+        if let Some(name) = towns.get(hit[0].town) {
+            line.push_str(&format!(" {name} had the most people short of food."));
+        }
+    }
+    group.row(BELOW_RATION, line);
+    Some(group)
+}
+
+#[test]
+fn the_largest_shortage_and_the_smallest_meal_are_local() {
+    use crate::preview_meals::{Reading, ShortMeal};
+    let short = |town, budget, people, eaten| ShortMeal { town, budget, people, opening: 0.1, ordered: 0.9, delivered: eaten - 0.1, from_brewing: 0., eaten };
+    let mut m = Reading {
+        people: 125., hungry: 35.,
+        short: vec![short(0, 0, 15., 0.5), short(1, 0, 10., 0.8), short(1, 1, 10., 0.6)],
+        ..Default::default()
+    };
+    let names = ["Easton".into(), "Weston".into()];
+    assert!(food_eaten(&m, 1750, 12, &names).unwrap().rows.last().unwrap().1.contains("Weston"));
+    assert!(short_meal(&m, 1, 1750, 0).is_none());
+    assert!(short_meal(&m, 2, 1750, 12).is_none());
+    let card = short_meal(&m, 1, 1750, 12).unwrap();
+    assert_eq!(card.name, "Food in December 1750");
+    assert_eq!(card.rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), [
+        "20", "budget 2 of 5", "10.0% of a ration", "90.0% of a ration", "50.0% of a ration", "60.0% of a ration",
+    ]);
+    m.short[2].from_brewing = 0.15;
+    let card = short_meal(&m, 1, 1750, 12).unwrap();
+    assert_eq!(card.rows.last().unwrap(), &("of that, from brewing".into(), "15.0% of a ration".into()));
+    let mut stock = crate::mat::Mat::zeros(2, 2);
+    stock[(0, 1)] = 100.;
+    stock[(1, 1)] = 12.;
+    let mut asked = crate::mat::Mat::zeros(2, 2);
+    asked[(0, 1)] = 80.;
+    asked[(1, 1)] = 75.;
+    m.at_sale(1, &stock, &asked);
+    stock[(1, 1)] = 0.;
+    let mut imports = crate::mat::Mat::zeros(2, 2);
+    imports[(1, 1)] = 42.;
+    let mut exports = crate::mat::Mat::zeros(2, 2);
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(m.grain.len(), 1);
+    let card = short_meal(&m, 1, 1750, 12).unwrap();
+    assert_eq!(card.rows.iter().skip(7).map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["12 loads", "75 loads", "42 loads in"]);
+    let trade = |m: &Reading| short_meal(m, 1, 1750, 12).unwrap().rows.pop().unwrap().1;
+    exports[(1, 1)] = 21.;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "42 in, 21 out");
+    imports[(1, 1)] = 0.;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "21 loads out");
+    exports[(1, 1)] = 0.001;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "<0.01 loads out");
+    exports[(1, 1)] = 0.;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "none");
+    assert_eq!(short_meal(&m, 0, 1750, 12).unwrap().rows.len(), 6);
+}
+
+#[test]
+fn meals_use_the_population_at_the_table_and_the_month_just_finished() {
+    let mut m = crate::preview_meals::Reading { people: 50., hungry: 30., eaten: [0., 4., 7.5, 10., 11.2], ..Default::default() };
+    m.meat[3] = 2.;
+    m.milk[3] = 1.;
+    m.milk[1] = 0.001;
+    assert!(food_eaten(&m, 1750, 0, &[]).is_none());
+    let rows = food_eaten(&m, 1750, 12, &[]).unwrap().rows;
+    assert_eq!(rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), [
+        "December 1750", "0.0%", "40.0%", "75.0%", "100.0%", "112.0%",
+        "–", "<0.1%", "0.0%", "30.0%", "0.0%", "60.0% ate less than 82% of a ration.",
+    ]);
+    assert_eq!(food_eaten(&m, 1750, 13, &[]).unwrap().rows[0].1, "January 1751");
+    m.people = 0.;
+    assert!(food_eaten(&m, 1750, 13, &[]).is_none());
+}
+
 fn island(sim: &Sim) -> (String, Vec<Group>) {
     let (st, P) = (&sim.st, &sim.params);
     let towns: Vec<usize> = (0..st.T_max.min(st.town_name.len())).filter(|&t| st.town_active[t]).collect();
@@ -604,10 +784,10 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
     g.row("people", whole(towns.iter().map(|&t| st.pop[t]).sum()));
     g.row("people in towns", whole(towns.iter().map(|&t| st.urban_pop[t]).sum()));
     g.row("market towns", whole(towns.len() as f64));
-    if P.people.enabled {
-        g.row("gone overseas", whole(st.pp_emigrants));
-    }
+    g.row("gone overseas", whole(st.pp_emigrants));
     groups.push(g);
+
+    groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t, &st.town_name));
 
     let mut g = Group::new("Works");
     g.row("standing", whole((0..st.F_count).filter(|&f| st.f_alive[f]).count() as f64));
@@ -616,9 +796,6 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
 
     let mut g = Group::new("Money");
     g.row("the region's money", whole(econ::money_total(st)));
-    if !st.wants.purse.is_empty() {
-        g.row("of which, held for building and repairs", whole(crate::wants::cash(st)));
-    }
     g.row(format!("issued since {}", sim.content.start_year), whole(st.issued));
     g.row(format!("at the start, {}", sim.content.start_year), whole(st.money_start));
     groups.push(g);
@@ -728,7 +905,7 @@ impl Learnt {
 
 /// A town knows an idea once its knowledge of it is above this (`firms`,
 /// `families`, `edits`: from here a works of it may be built in the town).
-pub const KNOWS: f64 = crate::atlas_ideas::KNOWS;
+pub const KNOWS: f64 = 0.02;
 
 /// Where an idea stands for one town.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -812,7 +989,7 @@ pub struct TownIdea {
 pub struct UseRungs {
     /// The use's quality in the town (`tasks::quality_in`).
     pub quality: f64,
-    /// The rungs the town knows (`ladder::known`: know past `abroad::USE`).
+    /// The rungs the town knows (`ladder::known`: know past `ladder::USE`).
     pub known: usize,
     /// Each rung, first to last.
     pub rungs: Vec<RungHere>,
@@ -832,7 +1009,7 @@ pub struct RungHere {
 impl UseRungs {
     /// The first rung the town does not know yet, by its place on the ladder.
     pub fn next(&self) -> Option<(usize, &RungHere)> {
-        self.rungs.iter().enumerate().find(|(_, r)| r.know <= crate::abroad::USE)
+        self.rungs.iter().enumerate().find(|(_, r)| r.know <= crate::ladder::USE)
     }
 }
 
@@ -851,13 +1028,9 @@ pub(crate) fn technique_words(name: &str) -> Option<&'static str> {
     })
 }
 
-/// [`technique_words`] for idea `k` of the content a run is played on: while
-/// husbandry is bought where it pays (`machines.husbandry_bought`, whose line
-/// is laid only then), its words say so.
+/// [`technique_words`] for idea `k` of the content a run is played on.
 pub(crate) fn technique_words_of(C: &crate::content::Content, k: usize) -> Option<String> {
-    let words = technique_words(&C.tech_name[k])?;
-    let bought = C.improvements.iter().any(|i| i.known_by == k && i.kind == "husbandry");
-    Some(if bought { format!("{words}; each farm takes it up only where its yearly cost pays") } else { words.to_string() })
+    technique_words(&C.tech_name[k]).map(str::to_string)
 }
 
 /// A sentence's first letter in capitals.
@@ -1043,11 +1216,6 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             if now < us.found_after {
                 waits.push(format!("the year {}, before which it is not found", us.found_after));
             }
-            if !P.tasks.enabled {
-                waits.push("the tasks rule, which is off, so that it is never found".to_string());
-            } else if let Some(s) = us.switch.as_ref().filter(|s| !P.tasks.switch_on(s)) {
-                waits.push(format!("the switch tasks.{s}, which is off, so that it is never found"));
-            }
             let said = format!(
                 "{label}: found nowhere yet. It waits on {}; then it is found at the next year's turn, with no draw. {what} A use of the tasks rule is found by the region as a whole, so it cannot be found by hand in one town.",
                 if waits.is_empty() { "nothing more".to_string() } else { waits.join("; ") }
@@ -1069,7 +1237,7 @@ pub(crate) fn rungs_here(sim: &Sim, t: usize, u: usize) -> String {
     let know = |i: usize| st.know[(t, i)];
     let have = crate::ladder::known(&us.rungs, know);
     let q = crate::tasks::quality_in(st, P, t, u);
-    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::abroad::USE) {
+    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::ladder::USE) {
         Some(r) => format!("Next rung: {}, ceiling {}, known here {}.", rung_label(C, r), fmt_g6(r.ceiling), fmt_pct(crate::ladder::rung_know(r, &know), 0)),
         None => "Every rung known.".to_string(),
     };
@@ -1116,7 +1284,7 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
             edits::PinWhen::NotBefore => format!("a pin by hand, which holds it back until {}", p.year),
         });
     }
-    let after = crate::tech::sought_from(C, P, k);
+    let after = crate::tech::sought_from(C, k);
     if now < after {
         // under `tree.causes` the only such year is the world's, while ideas come by sea
         waits.push(if C.causes { format!("the year {after}, when the world first had it: while ships come the region finds nothing first") } else { format!("the year {after}, before which it is not sought") });

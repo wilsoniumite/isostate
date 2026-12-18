@@ -1,83 +1,30 @@
-# The common fund that carries its debt
+# Commons: the common fund that carries its debt
 
-`crates/isostate-core/src/commons.rs`, switched by
-`commons.carry_debt`: off under the game's rules since
-20 November 2026 (it was on from the mines until then); kept in the code. The
-whole story, with the island that showed the fault and every sweep behind
-the rule, is in [mines.md](mines.md), "Under the commons"; this page is the
-short account the convention asks for.
+Under the commons, the rent of land no family owns goes into one fund that pays it out to every household by head, and a fund in debt waits for its rents rather than levy anyone.
 
-**Off under the game's rules since 20 November 2026.** The core's table of
-that day (`docs/core.md`) found it idle, as it must be: the table plays the
-landlords, under whom the switch does nothing. So it was asked under the
-commons too, on sixteen islands to 2050 with six families, switch off
-against on:
+## How it works
 
-```bash
-isostate-core sweep --seeds 1-16 --rules game --families 6 --end-year 2050 --set rent_regime=commons --set commons.carry_debt=false,true --out DIR
-```
+Code: `crates/isostate-core/src/commons.rs` (one function), used in `econ::step_month`. The game plays under the landlords (`rent_regime` = `Landlords`), where the fund never holds a penny. The commons is the other choice: `isostate-core run --regime commons`, or `rent_regime = "commons"` in a parameters file.
 
-No run failed with it off (32 runs, the money checked every month), and of
-the 3,301 facts that differ none stands apart: every island of one arm above
-or below every island of the other, on no fact. What the rule guarded
-against no longer happens. The debt that stopped island 3 came of a town
-hiring more hands than it had, and since the hands' rule (`hands.ration`,
-[hands.md](hands.md)) a town cannot; with the production tree laid no
-common fund on islands 1 to 10 is in debt for a single month to 1770
-(`tests/mines.rs`). The two cover the same fault, and the hands' rule, which
-mends its cause, stays on. `--set commons.carry_debt=true` plays the fund
-that carries its debt again (`commons = { carry_debt = true }` in a
-parameters file, `CommonsParams::carrying()` in code); the tests of the rule
-in `tests/mines.rs` play it so.
+1. `econ::pay_rent` takes the month's land rents of farms, works and town ground, after the great families have taken those of their own land. Under the landlords they go to each town's landlords. Under the commons they all go into `st.fund_cash`. Land a family buys from nobody is paid into the fund too (`families.rs`).
+2. Under "dividends, common fund, issuance", `commons::fund_to_share` gives what the fund has to share: what it holds, and never less than nothing. Nine tenths of that leave the fund.
+3. That dividend, with the month's new money ([money.md](money.md)), is added to each town's household income by its share of the island's people.
 
-## What it does
+## Its numbers
 
-Under the commons scenario the rent of land nobody owns goes into a common
-fund, and each month the fund shares out nine tenths of what it holds, by
-head, to every household on the island. The port shares out nine tenths
-whatever the sign, so a fund in debt takes money from every household by
-head, whether the household has it or not.
+| Name | Value | What it does | Where it comes from |
+|---|---|---|---|
+| share paid out | 0.9 a month | of what the fund holds, when it holds anything (econ.rs, `fund_div`) | picked by hand |
 
-With `carry_debt` on, what the fund has to share out is what it holds and
-never less than nothing (`commons::fund_to_share`, read in one line of
-`econ::step_month`). A fund in debt pays no dividend until its rents have
-made the debt good, and asks nobody for anything, as a town's landlords do
-under the other regime. Under the landlords the fund never holds a penny,
-so the switch does nothing there. It has no numbers.
+## What must stay true
 
-## Why
+- A fund in debt pays nothing and asks nobody for anything, as a town's landlords do. Paying nine tenths whatever the sign charged every household by head, whether it had the money or not: when a new town hired more hands than it had, the fund went deeper in debt than all the money there was and the levy emptied every purse until the money itself went below nothing.
+- The debt is repaid by rents alone. While the fund is in debt it changes by the month's rents and nothing else, and the month it clears, nine tenths of what is over go out (`tests/mines.rs`, `a_fund_in_debt_is_repaid_by_its_rents_alone`). The older case, `under_the_commons_a_fund_in_debt_levies_nobody`, is ignored: the island it was written on no longer has its bad year, and another is to be found.
+- The fund is part of the money (`econ::money_total`), and the books balance under the commons (`tests/accounts.rs`, `the_books_balance_under_the_commons`).
+- `tests/lists.rs` needs a **commons** line in docs/rules/README.md that links this page, and `commons.rs`'s head must name `docs/rules/commons.md`.
 
-A farm's bad month is small beside the island's rents, and the port's fund
-is hardly ever in debt. A working's can be very large: on island 3 a town
-founded on a coalfield at the end of 1750 hires more hands than it has at a
-wage that doubles every month, the fund owes millions, and the levy empties
-every purse on the island until the money itself goes below nothing.
+## What is wrong with it
 
-The rule came in with the mines and first hung on `mines.enabled`. It has
-had its own switch since, because the levy is a hazard of the commons and
-not of the mines: the port's own mines with the machines switched on run
-into it too.
+A fund that shares rent equally by head is a scenario, not a cause found on the land: nobody chose it, nobody runs it, and nine tenths a month is a guess. The rule also treats a symptom. A debt deep enough to matter came from a town hiring hands it did not have, which `hands.rs` now stops at its cause.
 
-## What the sweeps showed
-
-Under the commons, sixteen islands with six families
-(mines.md, "On a switch of its own"):
-
-- the machines alone over the port: with the levy island 3 stops with "the
-  island's money went below nothing in 1791-2"; with `carry_debt` all
-  sixteen run to 1900;
-- the game's rules with the mines off, the levy against the fund that
-  carries its debt: none failed, and nothing moved clear of the spread
-  between islands. The two part in the warm-up, when the fund is in debt
-  for some months on most islands.
-
-The game as played, under the landlords, did not move when the rule was
-given its switch: eight islands with six families give the same value for
-every one of 446 facts as before, and under the commons the same for every
-one of 447, since the game's mines were on and the rule with them.
-
-## What worries me
-
-The rule treats the symptom. The fault behind it, a town that hires more
-hands than it has, is the labour market's, and happens under both regimes
-(mines.md, "When a working hires more hands than its town has").
+**Incomes from work and property** ([designs/incomes.md](../designs/incomes.md)) gives rent to the people who own the land, and the families' shares leave the core there; whether common land remains is for that piece to decide. Politics, after 1.0, is where a choice like this belongs.

@@ -1,4 +1,4 @@
-//! The sandbox, stage 1 (`docs/designs/sandbox.md`, sections 4.2, 4.3 and
+//! The sandbox, stage 1 (`docs/designs/sandbox.md` at v0.6.0, sections 4.2, 4.3 and
 //! 6.1): a game nobody plays a family in, changed by hand.
 //!
 //! A tray of tools hangs under the clock: Look, which is no tool and is how
@@ -52,7 +52,7 @@ use isostate_core::edits::{Edit, Purse};
 
 use bevy::ui::FocusPolicy;
 
-use crate::family::chip_button;
+use crate::ui::chip_button;
 use crate::game::Game;
 use crate::icons::{icon, Icons};
 use crate::live::{Cmd, Live};
@@ -1057,7 +1057,7 @@ fn chip_row(p: &mut ChildSpawnerCommands, build: impl FnOnce(&mut ChildSpawnerCo
     p.spawn(Node { flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(4.0), ..default() }).with_children(build);
 }
 
-/// A tool's chip: its icon before its word, built as `family::chip_button`
+/// A tool's chip: its icon before its word, built as `crate::ui::chip_button`
 /// builds a chip, white on the hand's ink while the tool is in hand. The word
 /// is what a script clicks by.
 fn tool_chip(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &Icons, tool: Tool, on: bool) {

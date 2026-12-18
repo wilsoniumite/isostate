@@ -12,12 +12,11 @@
 //! nothing.
 //!
 //! `--edits FILE` plays the run with a list of edits by hand, each carried out
-//! before its month (`edits::run_with`; docs/designs/sandbox.md, section 6.3),
+//! before its month (`edits::run_with`; docs/designs/sandbox.md at v0.6.0, section 6.3),
 //! and writes the list beside the run as `edits.json`.
 //!
-//! `isostate-core sweep` runs many seeds against many settings and tabulates
-//! their stylised facts; see `sweep.rs`. `isostate-core scorecard DIR` reads a
-//! sweep against the aims the documents state; see `scorecard.rs`.
+//! `isostate-core report` plays many histories side by side and prints a short
+//! table of each; see `report.rs`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -94,7 +93,7 @@ pub fn run_scenario(P: &Params, content: Content, out: &Path, progress: bool, li
 
 const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules game] [--regime landlords|commons] [--end-year Y]
                          [--start settled|landfall] [--island NAME=VALUE[,NAME=VALUE...]] [--lite] [--families N]
-                         [--params FILE.toml|FILE.json] [--content content.toml] [--experimental] [--quiet]
+                         [--params FILE.toml|FILE.json] [--content content.toml] [--quiet]
                          (the island's settings: the globe's knobs, radius, land, rain, wander, coal and the rest,
                          and ore, stone, clay, woods, people, towns; lat and lon, degrees, put the region's middle
                          on the planet; docs/rules/land.md, \"The island's settings\")
@@ -174,20 +173,14 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     let mut it = args.iter();
     match it.next().map(String::as_str) {
         Some("run") => {}
-        Some("sweep") => return crate::sweep::main_with_args(&args[1..]),
-        Some("scorecard") => return crate::scorecard::main_with_args(&args[1..]),
-        Some("lab") => return crate::lab::main_with_args(&args[1..]),
-        Some("ablate") => return crate::ablate::main_with_args(&args[1..]),
-        Some("atlas") => return crate::atlas::main_with_args(&args[1..]),
-        Some("elegance") => return crate::elegance::main_with_args(&args[1..]),
+        Some("report") => return crate::report::main_with_args(&args[1..]),
         Some("planet-key") => return planet_key(&args[1..]),
         Some("-h") | Some("--help") | None => {
-            println!("{USAGE}\n{PLANET_KEY_USAGE}\n{}\n{}\n{}\n{}\n{}\n{}", crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE);
+            println!("{USAGE}\n{PLANET_KEY_USAGE}\n{}", crate::report::USAGE);
             return Ok(());
         }
         Some(other) => {
-            let all = [PLANET_KEY_USAGE, crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE].join("\n");
-            return Err(format!("unknown command {other:?}\n{USAGE}\n{all}"));
+            return Err(format!("unknown command {other:?}\n{USAGE}\n{PLANET_KEY_USAGE}\n{}", crate::report::USAGE));
         }
     }
     let mut seed: Option<u64> = None;
@@ -197,7 +190,6 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     let mut end_year: Option<i64> = None;
     let mut n_families: Option<usize> = None;
     let mut lite = false;
-    let mut experimental = false;
     let mut quiet = false;
     let mut params_file: Option<PathBuf> = None;
     let mut content_file: Option<PathBuf> = None;
@@ -217,7 +209,6 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
             "--end-year" => end_year = Some(value("--end-year")?.parse().map_err(|e| format!("--end-year: {e}"))?),
             "--families" => n_families = Some(value("--families")?.parse().map_err(|e| format!("--families: {e}"))?),
             "--lite" => lite = true,
-            "--experimental" => experimental = true,
             "--quiet" => quiet = true,
             "--params" => params_file = Some(PathBuf::from(value("--params")?)),
             "--content" => content_file = Some(PathBuf::from(value("--content")?)),
@@ -237,10 +228,6 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     let mut base = rules.params();
     if let Some(w) = &start {
         crate::landfall::set_start(&mut base, w)?;
-    }
-    // the experimental rules (docs/designs/experimental.md), laid on the start as a new game lays them
-    if experimental {
-        crate::experimental::lay(&mut base)?;
     }
     let mut P = match &params_file {
         Some(p) => base.load_over(p)?,

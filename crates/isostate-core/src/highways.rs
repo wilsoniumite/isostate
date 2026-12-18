@@ -3,10 +3,11 @@
 //! (`docs/rules/highways.md`).
 //!
 //! After 1900 the builder of main roads is the state (docs/designs/ways.md, part
-//! 4), and the state counts everybody's time. Two rules, each behind a switch
-//! of its own and each acting only after 1900:
+//! 4), and the state counts everybody's time. Two rules, each acting only
+//! after 1900 (each was a switch until 17 December 2026, on in every game:
+//! `highways.trunk` and `highways.bypass`):
 //!
-//! - **Trunk roads** (`highways.trunk`, from `TRUNK_FROM`). Each year the state
+//! - **Trunk roads** (from `TRUNK_FROM`). Each year the state
 //!   looks at the cheapest way over the ground between every two large towns
 //!   (`LARGE` of all townsfolk or more, the `LARGE_MOST` largest), and prices
 //!   bettering the part of it not yet a trunk road: each of its links at the
@@ -25,7 +26,7 @@
 //!   budget for works goes. A trunk road is bettered on the old road's
 //!   squares, on courses of its own between their places, and no trunk road
 //!   fords a river.
-//! - **Bypasses** (`highways.bypass`). For each town a
+//! - **Bypasses**. For each town a
 //!   finished trunk road passes through, the state prices two cures for the
 //!   town's stretch of it, the high street the trunk road was not bettered
 //!   through: a way round over the cheapest squares outside every town's
@@ -41,7 +42,7 @@
 //! **The treasury buys.** A state's works is a road works (`ways::ROAD`, as a
 //! parish's bridge is): its stone is bought at the market of the town whose
 //! district holds the squares, and its wages are paid to that town's men, who
-//! are hands taken from its farms and works (`roads::take_menders`). So
+//! are hands taken from its farms and works (`crossings::take_menders`). So
 //! road-making is work in the towns. The treasury pays each works its month's
 //! bill out of what it holds after the month's teachers and pensions, keeping
 //! a month of their spending in hand, and never borrows. The year's budget for
@@ -49,32 +50,23 @@
 //! reckons next year's bill for the works in hand with its programmes, so the
 //! rate on pay rises to pay for them (`purse::close_year`).
 //!
-//! Watched whatever the switches, while the traffic record is kept: the
-//! through traffic of each square and each town (what passes a town's ground
-//! by road on its way between two other towns), and the treasury's year.
-//!
-//! Off, nothing here acts: the cost graph, the roads and the purse are as they
-//! were.
+//! Watched: the through traffic of each square and each town (what passes a
+//! town's ground by road on its way between two other towns), and the
+//! treasury's year.
 
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::{Event, Project, State};
 use crate::transport as tr;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HighwayParams {
-    /// From `trunk_from` the treasury betters the ways between the large towns
-    /// into trunk roads, where the traffic pays for them.
-    pub trunk: bool,
-    /// The treasury bypasses a town a trunk road passes through, or widens
-    /// its high street, where what it saves pays.
-    pub bypass: bool,
-    /// The first year at whose end a trunk road may be put in hand (not read
+    /// The first year at whose end a trunk road may be put in hand: from it
+    /// the treasury betters the ways between the large towns into trunk
+    /// roads, where the traffic pays for them (not read
     /// under `lorry.from_motor`, when it is the motor vehicle's find).
     pub trunk_from: i64,
 }
@@ -82,16 +74,16 @@ pub struct HighwayParams {
 impl crate::params::Rule for HighwayParams {}
 
 impl Default for HighwayParams {
-    /// Off: what the port runs with.
+    /// The game's.
     fn default() -> HighwayParams {
-        HighwayParams { trunk: false, bypass: false, trunk_from: TRUNK_FROM }
+        HighwayParams { trunk_from: TRUNK_FROM }
     }
 }
 
 impl HighwayParams {
-    /// The game's: both on.
+    /// The game's.
     pub fn game() -> HighwayParams {
-        HighwayParams { trunk: true, bypass: true, ..HighwayParams::default() }
+        HighwayParams::default()
     }
 }
 
@@ -231,16 +223,6 @@ pub struct HighwayState {
     pub years: Vec<HwYear>,
 }
 
-/// Whether either rule acts.
-pub fn on(P: &Params) -> bool {
-    P.highways.trunk || P.highways.bypass
-}
-
-/// Whether the through traffic and the treasury's year are watched.
-fn watching(P: &Params) -> bool {
-    on(P) || P.traffic.enabled
-}
-
 fn ensure(st: &mut State) {
     let N = st.N;
     let h = &mut st.hw;
@@ -372,8 +354,8 @@ fn way_money(st: &mut State, P: &Params, cells: &[usize], new: &[usize], or: usi
 /// The year's cost graph (`haulage::build_graph`, before the canals, the tolls
 /// and the fords are laid on it): a trunk road's squares cost `trunk_mult`, on
 /// the ground's edges (not by train or boat).
-pub fn graph(st: &State, P: &Params, g: &mut tr::Graph, mult: &[f64; 4]) {
-    if !on(P) || st.hw.trunk.len() != st.N || !st.hw.trunk.iter().any(|&y| y != NOT) {
+pub fn graph(st: &State, g: &mut tr::Graph, mult: &[f64; 4]) {
+    if st.hw.trunk.len() != st.N || !st.hw.trunk.iter().any(|&y| y != NOT) {
         return;
     }
     let (N, H, W) = (st.N, st.world.H, st.world.W);
@@ -411,11 +393,9 @@ pub fn graph(st: &State, P: &Params, g: &mut tr::Graph, mult: &[f64; 4]) {
 }
 
 /// The year's weight by road over each square, as `sim::update_roads` wore the roads with it.
-pub fn note_wear(st: &mut State, P: &Params, wear: &[f64]) {
-    if on(P) {
-        st.hw.wear.clear();
-        st.hw.wear.extend_from_slice(wear);
-    }
+pub fn note_wear(st: &mut State, wear: &[f64]) {
+    st.hw.wear.clear();
+    st.hw.wear.extend_from_slice(wear);
 }
 
 /// The ground alone of this year's cost graph: no trains, no boats; an edge of
@@ -608,7 +588,7 @@ fn put_in_hand(st: &mut State, C: &Content, P: &Params, serves: u8, cells: &[usi
 /// watched, the year put away, and the trunk roads and bypasses that pay put
 /// in hand.
 pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
-    if !watching(P) || warm {
+    if warm {
         return;
     }
     ensure(st);
@@ -629,7 +609,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     st.hw.now = HwYear { year: year + 1, ..HwYear::default() };
     st.hw.thru = thru;
     st.hw.town_thru = town;
-    if !on(P) || st.hw.wear.len() != st.N || !P.state.enabled {
+    if st.hw.wear.len() != st.N || !P.state.enabled {
         return;
     }
     let budget = WORKS_SHARE * st.purse.base_last;
@@ -638,24 +618,18 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     }
     let mut room = budget - in_hand(st);
     let mut started = false;
-    // trunk roads from their year, or from the motor vehicle's find (`lorry.from_motor`);
-    // under history's book (`state.book = "history"`) with no year of their own, wherever
-    // one pays out of the purse
-    let trunk_due = if P.state.book == crate::purse::Book::History {
-        true
-    } else if P.lorry.from_motor {
+    // trunk roads from their year, or from the motor vehicle's find (`lorry.from_motor`)
+    let trunk_due = if P.lorry.from_motor {
         crate::lorry::motor_found(st, C, year)
     } else {
         year >= P.highways.trunk_from
     };
-    if P.highways.trunk && trunk_due {
+    if trunk_due {
         plan_trunk(st, C, P, year, budget, &mut room, &mut started);
     }
     // bypasses: no year of their own (it never bound: docs/rules/years.md); a
     // bypass is only for a town a trunk road passes through
-    if P.highways.bypass {
-        plan_bypass(st, C, P, year, budget, &mut room, &mut started);
-    }
+    plan_bypass(st, C, P, year, budget, &mut room, &mut started);
     fund(st, C);
 }
 
@@ -921,7 +895,7 @@ fn fund(st: &mut State, C: &Content) {
 /// The month's end for the state's ways (after `econ::step_month`): what the
 /// works spent, the treasury's next payment, and finished works open.
 pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &mut Vec<Event>) {
-    if !on(P) || st.hw.works.is_empty() {
+    if st.hw.works.is_empty() {
         return;
     }
     for pr in st.projects.iter().filter(|pr| is_state(pr)) {
@@ -1009,10 +983,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &
 /// What the works in hand will want of the treasury next year, at December's
 /// prices: the rest of each one's bill, no more than twelve months of it
 /// (`purse::close_year` adds it to next year's spending).
-pub fn spend_next(st: &State, P: &Params) -> f64 {
-    if !on(P) {
-        return 0.0;
-    }
+pub fn spend_next(st: &State) -> f64 {
     st.projects
         .iter()
         .filter(|pr| is_state(pr))
@@ -1045,93 +1016,11 @@ pub fn mark(st: &State, trans: &mut [u8]) {
 }
 
 /// The trunk roads and bypasses as they stand, for the run's header.
-pub fn header(st: &State, P: &Params) -> Option<serde_json::Value> {
-    if !on(P) || st.hw.routes.is_empty() && st.hw.bypasses.is_empty() {
+pub fn header(st: &State) -> Option<serde_json::Value> {
+    if st.hw.routes.is_empty() && st.hw.bypasses.is_empty() {
         return None;
     }
     Some(serde_json::json!({ "routes": st.hw.routes, "bypasses": st.hw.bypasses }))
-}
-
-/// The rule's facts, every tenth year from 1900 (watched whatever the
-/// switches, while the traffic record is kept): km of trunk road and of
-/// bypass open, bypasses and high streets widened; the through traffic by
-/// road (millions of weight-km), the share of it through the three towns with
-/// most; the treasury's tax and programmes over the year's income, its months
-/// held, and over the ten years to the mark its works over income and over its
-/// spending, and the hands at its works over all hands. Over the run: the trunk road's links
-/// that ford or ferry (none by construction), the year of the first trunk
-/// road, and the mean place by through traffic of the towns bypassed.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    if !watching(P) || st.hw.years.is_empty() {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |y: i64| st.hw.years.iter().find(|v| v.year == y);
-    let pu = |y: i64| st.purse.years.iter().find(|v| v.year == y);
-    let share = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    for y in (1900..=y1).step_by(10).filter(|&y| y >= y0) {
-        let v = at(y);
-        let f = |g: &dyn Fn(&HwYear) -> f64| v.map_or(f64::NAN, g);
-        out.push((format!("trunk_km_{y}"), Kind::Real, f(&|v| 2.0 * v.trunk_squares as f64)));
-        out.push((format!("bypass_km_{y}"), Kind::Real, f(&|v| 2.0 * v.bypass_squares as f64)));
-        out.push((format!("bypasses_{y}"), Kind::Count, f(&|v| v.bypasses as f64)));
-        out.push((format!("streets_widened_{y}"), Kind::Count, f(&|v| v.widened as f64)));
-        out.push((format!("through_traffic_{y}"), Kind::Real, f(&|v| v.through * 2.0 / 1e6)));
-        out.push((format!("through_top3_share_{y}"), Kind::Share, f(&|v| share(v.through_top.iter().map(|x| x.1).sum(), v.through))));
-        let p = pu(y);
-        let g = |h: &dyn Fn(&crate::purse::PurseYear) -> f64| p.map_or(f64::NAN, h);
-        out.push((format!("state_tax_over_income_{y}"), Kind::Share, g(&|p| share(p.tax, p.income))));
-        out.push((format!("state_programmes_over_income_{y}"), Kind::Share, g(&|p| share(p.schools + p.pensions + p.university, p.income))));
-        // the works over the ten years to y, since a works is built in two or three years of ten
-        let (mut works, mut menders, mut income, mut programmes, mut hands) = (0.0, 0.0, 0.0, 0.0, 0.0);
-        for z in y - 9..=y {
-            if let (Some(v), Some(p)) = (at(z), pu(z)) {
-                works += v.spent;
-                menders += v.menders;
-                income += p.income;
-                programmes += p.schools + p.pensions + p.university;
-                hands += p.hands;
-            }
-        }
-        out.push((format!("state_works_over_income_{y}"), Kind::Share, share(works, income)));
-        out.push((format!("state_works_over_spending_{y}"), Kind::Share, share(works, programmes + works)));
-        out.push((format!("state_works_hands_{y}"), Kind::Share, share(menders, hands)));
-        out.push((format!("state_months_held_dec_{y}"), Kind::Real, g(&|p| p.months_held)));
-    }
-    if on(P) {
-        let mut fording = 0usize;
-        let W = st.world.W;
-        for route in &st.hw.routes {
-            for p in route.cells.windows(2) {
-                let (a, b) = (p[0] as usize, p[1] as usize);
-                if !(is_trunk(st, a) && is_trunk(st, b)) {
-                    continue;
-                }
-                if let Some(li) = st.xs.table.between(W, a, b) {
-                    if st.xs.table.links[li].n > 0 && st.xs.built[li] == crate::crossings::NOT_BUILT {
-                        fording += 1;
-                    }
-                }
-            }
-        }
-        out.push(("trunk_links_fording".into(), Kind::Count, fording as f64));
-        let first = st.hw.trunk.iter().copied().filter(|&y| y != NOT).min();
-        out.push(("trunk_first_year".into(), Kind::Year, first.map_or(f64::NAN, |y| y as f64)));
-        let ranks: Vec<f64> = st.hw.bypasses.iter().filter(|b| !b.widen && b.opened != NOT as i64).map(|b| b.rank as f64).collect();
-        out.push(("bypassed_rank_mean".into(), Kind::Real, if ranks.is_empty() { f64::NAN } else { ranks.iter().sum::<f64>() / ranks.len() as f64 }));
-        let mut towns: Vec<usize> = st.hw.bypasses.iter().filter(|b| !b.widen && b.opened != NOT as i64).map(|b| b.town).collect();
-        towns.sort();
-        towns.dedup();
-        out.push(("bypassed_towns".into(), Kind::Count, towns.len() as f64));
-        // and of every cure opened, a bypass or a high street widened
-        let cured: Vec<f64> = st.hw.bypasses.iter().filter(|b| b.opened != NOT as i64).map(|b| b.rank as f64).collect();
-        out.push(("cured_rank_mean".into(), Kind::Real, if cured.is_empty() { f64::NAN } else { cured.iter().sum::<f64>() / cured.len() as f64 }));
-        out.push(("cured_rank_most".into(), Kind::Real, cured.iter().copied().fold(f64::NAN, f64::max)));
-    }
-    out
 }
 
 #[cfg(test)]

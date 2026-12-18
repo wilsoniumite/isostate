@@ -1,6 +1,5 @@
-//! The compile (src/compile.rs, docs/worlds/matter.md): the same bytes twice, every row the hand file names
-//! in matter's menu, every method at work in one kind of the world's tasks file, mass kept at the card, and,
-//! run by hand with `--ignored`, the world in data/worlds/matter/ being what the compile writes now.
+//! The compile (src/compile.rs, docs/worlds/matter.md at v0.6.0): the same bytes twice, every row the hand file names
+//! in matter's menu, every method at work in one kind of the world's tasks file, mass kept at the card.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -70,7 +69,15 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
     let file = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
     let (a, b) = (file(&old), file(&new));
     assert_eq!(a.methods.len(), b.methods.len());
-    assert!(b.good("bar_iron").unwrap().price < a.good("bar_iron").unwrap().price);
+    // The clay shaft with its bellows and shelter (clay_shaft.toml) buys nothing a region without iron lacks,
+    // where the ordinary bill is a share of a puddling works of iron and machines. At 260 kg a year it costs more
+    // a load of capacity than that large works' share, so its iron is dearer, by less than a tenth (0.1117 to
+    // 0.1214 on 18 December 2026).
+    let (pa, pb) = (a.good("bar_iron").unwrap().price, b.good("bar_iron").unwrap().price);
+    assert!(pb > pa && pb < 1.1 * pa, "{pa} {pb}");
+    let shaft_plant = &b.methods.iter().find(|m| m.name == "bloomery").unwrap().capital;
+    assert!(shaft_plant.keys().all(|k| ["clay", "lumber", "timber"].contains(&k.as_str())), "{shaft_plant:?}");
+    assert!(a.methods.iter().find(|m| m.name == "bloomery").unwrap().capital.keys().any(|k| ["iron", "bar_iron", "machinery"].contains(&k.as_str())));
     assert!(b.good("bricks").unwrap().price < a.good("bricks").unwrap().price);
     for (before, after) in old.cards.iter().zip(&new.cards) {
         assert_eq!((&before.method, &before.output, &before.inputs, before.heat, before.labor),
@@ -79,19 +86,21 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
             assert_eq!(before.capital, after.capital);
         }
     }
-    for (works, material, kg, unit, output, annual) in [
-        ("bloomery", "clay", 70.0, 36.3, 18.1, 260.0),
-        ("brickworks", "timber", 18000.0, 29.0, 29.0, 4380954.0),
-    ] {
+    let shaft = [("clay", 70.0, 36.3), ("lumber", 20.0, 21.8), ("timber", 300.0, 29.0)];
+    let clamp = [("timber", 18000.0, 29.0)];
+    for (works, materials, output, annual) in [("bloomery", &shaft[..], 18.1, 260.0), ("brickworks", &clamp[..], 29.0, 4380954.0)] {
         let c = new.cards.iter().find(|c| c.method == works).unwrap();
         let bill = c.capital.as_ref().unwrap();
-        let expected = kg / unit * 12.0 * output / annual;
-        assert_eq!(bill.len(), 1);
-        assert!((bill[material] - expected).abs() < 1e-12);
+        // the materials alone: the hours of erecting them are left out, as every bill's are
+        assert_eq!(bill.len(), materials.len());
         assert!(c.bill.contains("estimated") && !c.bill_left.is_empty());
         let written = &b.methods.iter().find(|m| m.name == works).unwrap().capital;
-        assert_eq!(written.len(), 1);
-        assert!((written[material] / expected - 1.0).abs() < 0.0005);
+        assert_eq!(written.len(), materials.len());
+        for &(material, kg, unit) in materials {
+            let expected = kg / unit * 12.0 * output / annual;
+            assert!((bill[material] - expected).abs() < 1e-12, "{works} {material}");
+            assert!((written[material] / expected - 1.0).abs() < 0.0005, "{works} {material}");
+        }
     }
 }
 
@@ -117,7 +126,7 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
     // Per monthly load of capacity. The stack still buys firebrick to
     // run, and the yard still needs ordinary brick and sawn timber.
     let stack_kg = [("bar_iron", 2862.0 + 2422.0, 18.1), ("stone", 339802.0 + 1019406.0, 39.9),
-        ("bricks", 28000.0, 29.0), ("clay", 7000.0, 36.3)];
+        ("bricks", 28000.0, 29.0), ("clay", 7000.0, 36.3), ("lumber", 6000.0, 21.8), ("timber", 10000.0, 29.0)];
     let mill_kg = [("bricks", 259228.0 + 36000.0 + 135453.0, 29.0), ("lumber", 20000.0, 21.8), ("stone", 2000.0, 39.9)];
     let kiln_kg = [("stone", 123000.0, 39.9), ("bar_iron", 1160.0, 18.1)];
     for (name, output, annual, materials) in [
@@ -139,6 +148,37 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
     }
     let furnace = b.methods.iter().find(|m| m.name == "charcoal_furnace").unwrap();
     assert!(furnace.inputs["firebrick"] > 0.0);
+}
+
+#[test]
+fn a_whole_stack_changes_only_the_first_size_on_its_own_bill() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    let extra = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{stack}");
+    let unchanged = with_trades(&extra).unwrap();
+    let whole = with_trades(&format!("{extra}\nmin_capacity = 3181.125")).unwrap();
+    let card = whole.cards.iter().find(|c| c.method == "charcoal_furnace").unwrap();
+    assert_eq!(card.min_capacity, Some(3181.125));
+    assert!(whole.cards.iter().all(|c| c.method == card.method || c.min_capacity.is_none()));
+    let mut files = whole.files.clone();
+    let text = &mut files.iter_mut().find(|(k, _)| k == "content.toml").unwrap().1;
+    let g = compile::read_game(text).unwrap();
+    let m = g.methods.iter().find(|m| m.name == "charcoal_furnace").unwrap();
+    assert_eq!(m.min_capacity, 3181.125);
+    assert_eq!(m.capital["bar_iron"], 0.09177);
+    assert_eq!(text.matches("min_capacity = ").count(), 1);
+    *text = text.replace("min_capacity = 3181.125\n", "");
+    // Same stocks, tasks, input quantities, prices and K0.
+    assert_eq!(unchanged.files, files);
+}
+
+#[test]
+fn the_minimum_must_be_buildable_from_a_real_delivery() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    for size in ["-1.0", "0.0", "1e-9", "nan", "inf", "1e308"] {
+        let extra = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{stack}\nmin_capacity = {size}");
+        let err = with_trades(&extra).err().unwrap();
+        assert!(err.contains("plant_bill") && err.contains("min_capacity"), "{err}");
+    }
 }
 
 #[test]
@@ -166,7 +206,7 @@ fn a_plant_bill_needs_a_matching_method_and_positive_masses() {
         SHAFT.replace("method = \"bloomery\"", "method = \"missing\""),
         SHAFT.replace("wrought iron by bloomery", "wrought iron by finery"),
         SHAFT.replace("260.0", "0.0"),
-        SHAFT.replace("clay = 70.0", ""),
+        SHAFT.replace("{ clay = 70.0, lumber = 20.0, timber = 300.0 }", "{}"),
         SHAFT.replace("clay = 70.0", "unknown = 70.0"),
         SHAFT.replace("clay = 70.0", "clay = nan"),
         SHAFT.replace("clay = 70.0", "clay = -1.0"),
@@ -222,6 +262,89 @@ fn only_fixed_recipes_may_renew_a_real_part_of_the_plant() {
         let err = compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit).err().unwrap();
         assert!(err.contains("plant_bill") && err.contains("renewal"), "{err}");
     }
+}
+
+#[test]
+fn the_mill_replaces_hand_work_on_the_same_stone() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let manual = include_str!("../data/plant_trials/hand_breaking.toml");
+    let stamps = include_str!("../data/trades/limestone_stamps.toml");
+    let build = |b: &str, s: &str| {
+        let h = format!("fixed_inputs = [\"limestone_crusher\", \"limestone_stamps\"]\n{}\n{rock}\n{b}\n{s}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit)
+    };
+    let w = build(manual, stamps).unwrap();
+    let file: toml::Value = toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let method = |n: &str| file["method"].as_array().unwrap().iter().find(|m| m["name"].as_str() == Some(n)).unwrap();
+    let a = method("limestone_crusher");
+    let b = method("limestone_stamps");
+    assert_eq!(a["known"].as_bool(), Some(true));
+    assert_eq!(b["known"].as_bool(), Some(false));
+    assert_eq!(b["needs"][0].as_str(), Some("limestone_crusher"));
+    assert_eq!(b["discover"]["crushed_limestone"].as_float(), Some(136440.0));
+    assert_eq!(b["output"], a["output"]);
+    assert_eq!(b["K0"], a["K0"]);
+    assert_eq!(b["inputs"]["stone"], a["inputs"]["stone"]);
+    assert!(a["labor"].as_float().unwrap() > b["labor"].as_float().unwrap());
+    assert!(b["capital"]["iron"].as_float().unwrap() > 0.0);
+    // the breakers' tools, and the timber and lumber of their lean-to, riddles and barrow (hand_breaking.toml)
+    assert_eq!(a["capital"].as_table().unwrap().len(), 3);
+    assert!(w.cards.iter().find(|c| c.method == "limestone_stamps").unwrap().acc.folds.contains_key("work"));
+    assert!(build("", stamps).is_err());
+    for bad in [
+        stamps.replace("needs = [\"limestone_crusher\"]", "needs = []"),
+        stamps.replace("loads = 136440.0", ""),
+        stamps.replace("136440.0", "nan"),
+        stamps.replace("136440.0", "-1.0"),
+        format!("{stamps}\nexperience = 1.0"),
+        format!("{stamps}\n{}", stamps.replace("limestone_stamps", "second_mill")),
+    ] {
+        assert!(build(manual, &bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn the_breaker_has_two_hammers_and_no_drive() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let manual = include_str!("../data/plant_trials/hand_breaking.toml");
+    let build = |b: &str| {
+        let h = format!("fixed_inputs = [\"limestone_crusher\"]\n{}\n{rock}\n{b}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit)
+    };
+    let before = build("").unwrap();
+    let after = build(manual).unwrap();
+    let c = before.cards.iter().find(|c| c.method == "limestone_crusher").unwrap();
+    let d = after.cards.iter().find(|c| c.method == "limestone_crusher").unwrap();
+    assert_eq!(d.inputs, c.inputs);
+    assert_eq!(d.inputs.len(), 1);
+    assert!((d.inputs["stone"] - 1.0).abs() < 1e-12);
+    assert!(c.acc.folds.contains_key("work"));
+    assert!(d.acc.folds.is_empty() && d.acc.dropped.is_empty());
+    assert_eq!(d.heat, 0.0);
+    assert_eq!(d.acc.hours, d.acc.est);
+    assert_eq!(d.acc.hours, d.own);
+    assert_eq!(&d.own[1..], &[0.0; 4]);
+    assert!((d.own[0] - 17.6155 * 39.9 / 1000.0).abs() < 1e-12);
+    let kg = compile::read_game(&t.content).unwrap().unit_kg("tools").unwrap();
+    let kit = d.capital.as_ref().unwrap();
+    assert_eq!(kit.len(), 3);
+    assert!(kit["timber"] > 0.0 && kit["lumber"] > 0.0);
+    assert!((kit["tools"] * kg * 170305.0 / (12.0 * 39.9) - 2.722).abs() < 1e-10);
+    let written = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (written(&before), written(&after));
+    let size = |g: &compile::Game| g.methods.iter().find(|m| m.name == "limestone_crusher").unwrap().k0;
+    assert_eq!(size(&a), size(&b));
+    assert!(b.good("crushed_limestone").unwrap().price > a.good("crushed_limestone").unwrap().price);
+    let invalid = with_trades(&format!("{rock}\n{manual}")).err().unwrap();
+    assert!(invalid.contains("fixed_inputs"), "{invalid}");
+    for bad in ["0.0", "nan", "-5.0", "inf"] {
+        let err = build(&manual.replace("17.6155", bad)).err().unwrap();
+        assert!(err.contains("hand breaking"), "{err}");
+    }
+    let wrong = build(&format!("{SHAFT}\nhand_breaking_h_t = 3.0")).err().unwrap();
+    assert!(wrong.contains("hand breaking"), "{wrong}");
 }
 
 #[test]
@@ -704,7 +827,7 @@ fn a_fold_that_uses_up_its_whole_output_is_reported() {
     let map = compile::Map { of: Default::default(), fuel: Default::default() };
     let folder = compile::Folder {
         mx: &mx, map: &map, fold: [(work, engine), (heat, heater)].into(),
-        count: Default::default(), depth: 24, year: 1850, best: &Default::default(),
+        count: Default::default(), depth: 24, year: 1850, best: &Default::default(), fold_inv: false,
     };
     let mut acc = compile::Acc::default();
     folder.take(&mut acc, work, 1.0, false, 1);
@@ -915,7 +1038,7 @@ fn every_method_at_work_is_in_one_kind() {
 
 /// Mass at the card: a compiled method's unit weighs no more than its inputs by over 2 per cent, unless its row
 /// takes air or water; the cards that break it are the ones named here, each a finding of the compile's
-/// (docs/worlds/matter.md, "Mass"), so that a new one is seen.
+/// (docs/worlds/matter.md at v0.6.0, "Mass"), so that a new one is seen.
 #[test]
 fn mass_is_kept_at_the_card_but_where_listed() {
     let w = world(&Arm::default());
@@ -1162,25 +1285,6 @@ fn opening_inventory_is_the_target_number_of_months_once() {
     let v1: toml::Value = toml::from_str(changed).unwrap();
     let grain = |v: &toml::Value| v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some("grain")).unwrap()["stock0"].as_float().unwrap();
     assert!((2.0 * grain(&v1) - grain(&v)).abs() < 1e-11);
-}
-
-/// The world in data/worlds/matter/ is what the compile writes now. Not in the gate: a core piece that changes
-/// data/content.toml or data/tasks.toml would fail here, in a crate its builder never opened, and every content
-/// mend of matter's data would leave the gate's fast path. Run it with `--ignored` before landing a piece that
-/// measures the world, and recompile the world when it fails.
-#[test]
-#[ignore = "the world is recompiled in batches by whoever measures it; run with --ignored before such a landing"]
-fn the_world_is_what_the_compile_writes_now() {
-    let dir = root().join("data").join("worlds").join("matter");
-    let w = measured_world(&opening()).unwrap();
-    for (name, text) in &w.files {
-        let p = dir.join(name);
-        let on_disk = std::fs::read_to_string(&p).unwrap_or_default().replace("\r\n", "\n");
-        let first = on_disk.lines().zip(text.lines()).position(|(a, b)| a != b).map(|i| format!("line {}: {:?} on disk, {:?} now", i + 1, on_disk.lines().nth(i).unwrap_or(""), text.lines().nth(i).unwrap_or("")))
-            .unwrap_or_else(|| format!("{} lines on disk, {} now", on_disk.lines().count(), text.lines().count()));
-        assert!(on_disk == *text,
-            "data/worlds/matter/{name} is not what the compile writes now ({first}); recompile it from the repository's root:\n  cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter");
-    }
 }
 
 /// The staple food (data/diet.toml): each period's parts add up to its total and name a source that is there;

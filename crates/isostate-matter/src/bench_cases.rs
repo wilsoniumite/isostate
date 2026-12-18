@@ -1,5 +1,5 @@
 //! The probe's four cases, written by hand, each small enough that the programme's answer is known
-//! (`bench_core.rs`; docs/designs/matter-probe.md). Each is an `lp::Problem` with a named main good
+//! (`bench_core.rs`; docs/designs/matter-probe.md at v0.6.0). Each is an `lp::Problem` with a named main good
 //! for every row, and its answer is written here and checked against `lp::solve` by the tests
 //! (`tests/probe.rs`): every activity the answer runs is strictly above nought, and every row it
 //! leaves idle is strictly dearer than its outputs are worth at the answer's prices.

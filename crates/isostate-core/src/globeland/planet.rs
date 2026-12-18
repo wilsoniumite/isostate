@@ -48,7 +48,15 @@ use super::GlobeParams;
 /// each river's months as it comes in (`inflow_year`), each cell's station
 /// height (`Months::station_m`), the living things' history and each cell's
 /// node of it (`history`, `node`). The planet and its ground are as 3's.
+/// A region in 3's layout is read too (`MAIN_FORMAT`).
 pub const FORMAT: u32 = 4;
+
+/// The layout `main` writes a region in, which `from_bytes` reads as well, so
+/// that the tests' land `main` keeps frozen (`tests/data/test_land.bin`) reads
+/// here: with no rock of the planet's own (255, as under the sea), each river's
+/// months its mean flow, each cell's months reckoned at the sea's level, and no
+/// history (every cell's node `isostate_globe::lineage::NONE`).
+pub const MAIN_FORMAT: u32 = 3;
 
 // ------------------------------------------------------------------ what is kept
 
@@ -1164,14 +1172,17 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         return None;
     }
     let mut i = In(&body[8..]);
-    if i.u64()? != FORMAT as u64 {
-        return None;
-    }
+    let main = match i.u64()? {
+        v if v == FORMAT as u64 => false,
+        v if v == MAIN_FORMAT as u64 => true,
+        _ => return None,
+    };
     let (w, h, fine, map_w, map_h) = (i.u64()? as usize, i.u64()? as usize, i.u64()? as usize, i.u64()? as usize, i.u64()? as usize);
     let (lat_deg, lon_deg, radius_km, wx, wy) = (i.f64()?, i.f64()?, i.f64()?, i.f64()?, i.f64()?);
     let sea = i.bytes()?.into_iter().map(|b| b != 0).collect();
     let (ground_m, laid_m, ice_m) = (i.f32s()?, i.f32s()?, i.f32s()?);
-    let (rock, lith) = (i.bytes()?, i.bytes()?);
+    let rock = i.bytes()?;
+    let lith = if main { vec![255; rock.len()] } else { i.bytes()? };
     let (coal, iron) = (i.f32s()?, i.f32s()?);
     let (coal_top_m, iron_top_m, coal_shown, iron_shown) = (i.f32s()?, i.f32s()?, i.f32s()?, i.f32s()?);
     let rcv = i.u32s()?;
@@ -1191,8 +1202,9 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         }
         lakes.push(AreaLake { level_m, area_km2, depth_m, x: xy[0], y: xy[1], outlet: os[0], outflow, salt: os[1] != 0 });
     }
-    let (inn, inq, inflow_year) = (i.u32s()?, i.f32s()?, i.months()?);
-    let months = Months { w, h, temp_c: i.months()?, rain_mm: i.months()?, runoff_mm: i.months()?, koppen: i.bytes()?, lat_deg: i.f32s()?, station_m: i.f32s()? };
+    let (inn, inq) = (i.u32s()?, i.f32s()?);
+    let inflow_year = if main { inq.iter().map(|&q| [q; 12]).collect() } else { i.months()? };
+    let months = Months { w, h, temp_c: i.months()?, rain_mm: i.months()?, runoff_mm: i.months()?, koppen: i.bytes()?, lat_deg: i.f32s()?, station_m: if main { vec![0.0; w * h] } else { i.f32s()? } };
     let map_rgb = i.bytes()?;
     let ol = i.f32s()?;
     let nf = i.u64()? as usize;
@@ -1200,9 +1212,9 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     for _ in 0..nf.min(10_000) {
         faults.push(i.text()?);
     }
-    let (hn, eras, hr, era_myr) = (i.u64()? as usize, i.u64()? as usize, i.f64()?, i.f64()?);
-    let (cell, area, lats, temps, rains, piece) = (i.u32s()?, i.f32s()?, i.f32s()?, i.months()?, i.months()?, i.u32s()?);
-    let (way_at, way_to, way_rad, way_sea, node) = (i.u32s()?, i.u32s()?, i.f32s()?, i.f32s()?, i.u32s()?);
+    let (hn, eras, hr, era_myr) = if main { (0, 0, 0.0, 0.0) } else { (i.u64()? as usize, i.u64()? as usize, i.f64()?, i.f64()?) };
+    let (cell, area, lats, temps, rains, piece) = if main { Default::default() } else { (i.u32s()?, i.f32s()?, i.f32s()?, i.months()?, i.months()?, i.u32s()?) };
+    let (way_at, way_to, way_rad, way_sea, node) = if main { (vec![0], Vec::new(), Vec::new(), Vec::new(), vec![isostate_globe::lineage::NONE; w * h]) } else { (i.u32s()?, i.u32s()?, i.f32s()?, i.f32s()?, i.u32s()?) };
     let nodes = cell.len();
     let ways = way_to.len();
     if [area.len(), lats.len(), temps.len(), rains.len(), way_at.len().saturating_sub(1)] != [nodes; 5]

@@ -270,12 +270,9 @@ def third_party(root, triples, newline):
 # what every README says of the first game and of saves made by the version before
 FIRST_GAME = """  Planet 7, the first game's, comes ready made, and so do the five the start page offers in a
   row: a game on any of them begins at once. Any other planet takes a minute or more to
-  make the first time it is asked for, and is kept; the start page says how far it has got.
-  Games saved by versions 0.3 and 0.4 go on, but on their planet made anew in this version's
-  arithmetic: their towns, the towns' names and the years come out differently, and the first
-  time one is opened the start page waits a minute or more while its planet is made, saying
-  how far it has got. A new game plays on the lowland. Games saved by version 0.2 were played on an island and do not carry over:
-  the start page lists them, marked Unavailable. Begin a new one.
+  make the first time it is asked for, and is kept; the menu says how far it has got.
+  Games saved by version 0.6 and before are played in the version that made them. This one
+  keeps its games in a folder of their own.
 """
 
 
@@ -287,14 +284,13 @@ def player_readme(version, commit, day, platform):
 (built on {day} from commit {commit})
 
 A region's economy from 1750, played as a small diorama: its towns, works, roads and railways
-grow as its people trade, and you watch it, change it by hand, or play one of its families.
+grow as its people trade, and you watch it, ask why a thing is there, and change it by hand.
 The region is a piece of a small planet, 168 km by 240 km, made from a number.
 
 """
-    start_page = f"""  It opens on a start page: go on with a saved game, or begin a new one, as a sandbox
-  (nobody plays a family, and the tray under the clock changes the region by hand) or as the
-  family game. Its foot shows the command line that does the same, and {program} --help
-  lists everything else a command line can ask for.
+    start_page = f"""  It opens on a menu. Start game begins on planet 7, Continue goes on with the last game, and
+  Generate planet opens the map of a new one. {program} --help lists what a command line can
+  ask for.
 
 """
     licences = """  licences/               the game's licences (MIT or Apache-2.0, at your choice), the
@@ -313,8 +309,8 @@ The region is a piece of a small planet, 168 km by 240 km, made from a number.
   what it draws with.
 
 WHERE YOUR GAMES ARE KEPT
-  The game saves itself into ~/.local/share/isolated-state/saves (or into
-  $XDG_DATA_HOME/isolated-state/saves, where that is set). A note typed with N is kept there
+  The game saves itself into ~/.local/share/isolated-state/matter-saves (or into
+  $XDG_DATA_HOME/isolated-state/matter-saves, where that is set). A note typed with N is kept there
   too, in the notes folder, with a picture of the screen. Saves and notes stay on the machine
   they were made on: to bring notes home, copy that notes folder. Deleting this game's folder
   leaves them where they are.
@@ -351,7 +347,7 @@ WHEN YOUR MAC WARNS YOU
   the app onto the Terminal window, press Return, and open the app again.
 
 WHERE YOUR GAMES ARE KEPT
-  The game saves itself into ~/Library/Application Support/Isolated State/saves (in the
+  The game saves itself into ~/Library/Application Support/Isolated State/matter-saves (in the
   Finder: Go, Go to Folder, and paste that). A note typed with N is kept there too, in the
   notes folder, with a picture of the screen. Saves and notes stay on the machine they were
   made on: to bring notes home, copy that notes folder. Deleting the app leaves them where
@@ -373,7 +369,7 @@ def windows_readme(version, commit, day):
 (built on {day} from commit {commit})
 
 A region's economy from 1750, played as a small diorama: its towns, works, roads and railways
-grow as its people trade, and you watch it, change it by hand, or play one of its families.
+grow as its people trade, and you watch it, ask why a thing is there, and change it by hand.
 The region is a piece of a small planet, 168 km by 240 km, made from a number.
 
 TO PLAY
@@ -381,10 +377,9 @@ TO PLAY
   {program}. A black window of the game's messages opens beside it: leave it open, since closing
   it closes the game. Press H in the game for every key.
 {FIRST_GAME}
-  It opens on a start page: go on with a saved game, or begin a new one, as a sandbox
-  (nobody plays a family, and the tray under the clock changes the region by hand) or as the
-  family game. Its foot shows the command line that does the same, and {program} --help
-  lists everything else a command line can ask for.
+  It opens on a menu. Start game begins on planet 7, Continue goes on with the last game, and
+  Generate planet opens the map of a new one. {program} --help lists what a command line can
+  ask for.
 
 WHAT IT NEEDS
   Windows 10 or 11, 64-bit, and graphics that do DirectX 12 or Vulkan (nearly every card or
@@ -395,7 +390,7 @@ WHEN WINDOWS WARNS YOU
   PC". Click "More info", then "Run anyway". It asks once for each new version.
 
 WHERE YOUR GAMES ARE KEPT
-  The game saves itself into %APPDATA%\\Isolated State\\saves (paste that into Explorer's
+  The game saves itself into %APPDATA%\\Isolated State\\matter-saves (paste that into Explorer's
   address bar to open it). A note typed with N is kept there too, in the notes folder, with a
   picture of the screen. Saves and notes stay on the machine they were made on: to bring notes
   home, copy that notes folder. Deleting this game's folder leaves them where they are.

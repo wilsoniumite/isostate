@@ -31,7 +31,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::chronicle;
 use crate::content::Content;
-use crate::families;
 use crate::mat::Mat;
 use crate::observer::annual;
 use crate::params::Params;
@@ -75,16 +74,8 @@ pub struct HarvestParams {
     /// 0.15 is one and a half times what the price of grain moves in a year
     /// with the game's other rules beside it (0.10: households that lean off
     /// bread as they grow richer make it jumpier than the 0.08 this was first
-    /// set against, at 0.12; docs/rules/harvest.md, "In company"). A dearth is
-    /// told only while `prices.enabled`: under the port's price rule grain's
-    /// price swings by itself and would trip the line with no weather at all.
+    /// set against, at 0.12; docs/rules/harvest.md, "Its numbers").
     pub dearth_rise: f64,
-    /// Land is priced on the rent it paid last year, as the weather left it
-    /// ([`average_rent`]). Off, the crop the weather took is added back at that
-    /// year's price, which with half the weather foreseen prices the island's
-    /// land a tenth too high after a bad harvest and a tenth too low after a
-    /// good one (docs/rules/harvest.md, "The price of land").
-    pub rent_as_paid: bool,
 }
 
 impl crate::params::Rule for HarvestParams {
@@ -92,7 +83,7 @@ impl crate::params::Rule for HarvestParams {
 }
 
 impl Default for HarvestParams {
-    /// Off: what the port runs with. The numbers are the game's, so that
+    /// Off: the game without this rule. The numbers are the game's, so that
     /// `--set harvest.enabled=true` measures the mechanism as it is played.
     fn default() -> HarvestParams {
         HarvestParams {
@@ -106,7 +97,6 @@ impl Default for HarvestParams {
             news_z: 1.8,
             news_local_z: 2.3,
             dearth_rise: 0.15,
-            rent_as_paid: false,
         }
     }
 }
@@ -114,7 +104,7 @@ impl Default for HarvestParams {
 impl HarvestParams {
     /// The game's harvests.
     pub fn game() -> HarvestParams {
-        HarvestParams { enabled: true, rent_as_paid: true, ..HarvestParams::default() }
+        HarvestParams { enabled: true, ..HarvestParams::default() }
     }
 }
 
@@ -221,7 +211,7 @@ fn draw(st: &mut State, C: &Content, P: &Params, rng: &mut Rng) {
 }
 
 /// The rest of the year's crop multiplied by hand (`edits::Edit::Harvest`,
-/// docs/designs/sandbox.md): on the land of one town's market area (the cells
+/// docs/designs/sandbox.md at v0.6.0): on the land of one town's market area (the cells
 /// whose `catch` is the town) or (`town` None) on all the island's land, each
 /// sector that feels the weather has its multiplier scaled by `factor` to the
 /// power of its share in `feeling`, so farms take all of it and pastures their
@@ -302,17 +292,10 @@ thread_local! {
 /// multiplier (all of it: what was foreseen only changed how many were hired).
 /// Called from `econ::step_month` once labour and machine requests are settled,
 /// so everything after it (sales, rents, stocks) is the real crop.
-pub fn brought_in(st: &mut State, C: &Content, P: &Params, Y: Vec<f64>) -> Vec<f64> {
+pub fn brought_in(st: &mut State, _C: &Content, P: &Params, Y: Vec<f64>) -> Vec<f64> {
     if !P.harvest.enabled || st.harvest_mult.data.is_empty() {
         return Y;
     }
-    // with families, keep count of the rent the weather took or gave on each
-    // cell, so that land can still be priced on an average year (`average_rent`)
-    let track = families::active(st);
-    if track && st.harvest_rent_gap.len() != st.N {
-        st.harvest_rent_gap = vec![0.0; st.N];
-    }
-    let keep = 1.0 - P.merchant_spread;
     let mut Y = Y;
     for u in 0..Y.len() {
         let (s, c) = (st.ex_sector[u], st.ex_cell[u]);
@@ -320,40 +303,9 @@ pub fn brought_in(st: &mut State, C: &Content, P: &Params, Y: Vec<f64>) -> Vec<f
         if m == 1.0 {
             continue;
         }
-        let got = Y[u] * m;
-        if track {
-            // rent is what is left of the sale after cartage and wages, so every
-            // unit of crop lost is lost to the rent at its price net of cartage
-            let net = crate::econ::sector_revenue(C, s, st.ex_town[u], &st.price) * keep - st.ex_tau[u];
-            st.harvest_rent_gap[c] += (Y[u] - got) * net;
-        }
-        Y[u] = got;
+        Y[u] *= m;
     }
     Y
-}
-
-/// The rent land is priced on (`families::land_price`), given the rent cell
-/// `cell` paid last year. Unchanged while the mechanism is off.
-///
-/// Under `rent_as_paid` it is the rent paid. Otherwise it is the rent the cell
-/// would have paid had the hands it hired brought in an average crop: the crop
-/// the weather took is added back at that year's price less the carting. That
-/// is out by about twice the harvest's shortfall (docs/probes/tr-rent.md,
-/// section 3): with half the weather foreseen a thin crop is brought in by
-/// fewer hands, and grain sells dearer, and the two together make up nearly all
-/// the rent the weather took, so adding the whole crop back at the dear price
-/// counts the loss twice. After a harvest more than 6 per cent short it priced
-/// the island's land 13.5 per cent above what an average year pays, while the
-/// rent as paid was 2 per cent under. Whoever moves `foreseen`, or makes grain's
-/// price answer a short crop more sharply, should look at this again.
-pub fn average_rent(st: &State, P: &Params, cell: usize, paid: f64) -> f64 {
-    if P.harvest.rent_as_paid {
-        return paid;
-    }
-    match st.harvest_rent_gap_year.get(cell) {
-        Some(gap) => paid + gap,
-        None => paid,
-    }
 }
 
 /// The yearly step, called from `sim::yearly` before the families act: close
@@ -367,9 +319,6 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64,
         st.harvest_year = st.harvest_now;
         st.harvest_town = st.harvest_town_now.clone();
         st.harvest_past.push(st.harvest_year);
-        if families::active(st) {
-            st.harvest_rent_gap_year = std::mem::replace(&mut st.harvest_rent_gap, vec![0.0; st.N]);
-        }
         if !warm {
             news(st, C, P, year, events);
         }
@@ -412,8 +361,7 @@ pub fn snapshot(rec: &mut Record, st: &State, P: &Params, k: usize) {
 ///   country's own harvest is not news;
 /// - a dearth, when the year's price of grain stands `dearth_rise` above its
 ///   trend (the mean of the five years before, carried forward at the drift of
-///   the last twenty), at most once in `DEARTH_QUIET` years, and only with the
-///   merchants' prices on (`prices.enabled`).
+///   the last twenty), at most once in `DEARTH_QUIET` years.
 fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Event>) {
     let H = &P.harvest;
     let Some(fs) = farm_sector(C) else { return };
@@ -588,12 +536,9 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
         }
     }
 
-    // dearth: the price of grain far above its trend. Told only beside the
-    // merchants' prices: the dearth reads the price and nothing else, and under
-    // the port's price rule that price swings by itself, so with no weather at
-    // all the line was tripped fifteen times a run (docs/rules/harvest.md)
+    // dearth: the price of grain far above its trend (docs/rules/harvest.md)
     let k = year - y0;
-    if P.prices.enabled && price.is_some() && k >= 6 && year - st.harvest_dearth_year >= DEARTH_QUIET {
+    if price.is_some() && k >= 6 && year - st.harvest_dearth_year >= DEARTH_QUIET {
         let lp = |y: i64| m::ln(price_at(y));
         let level = (1..=5).map(|j| lp(year - j)).sum::<f64>() / 5.0;
         let m = (k - 1).min(20);

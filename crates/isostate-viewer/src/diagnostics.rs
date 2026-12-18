@@ -6,7 +6,7 @@
 //! A sitting is the start page and the games opened from it, one after
 //! another, until the last window closes. It is kept in one file in the
 //! folder of saved games, `logs/<day> <time it began, UTC>.txt` (on Windows
-//! `%APPDATA%\Isolated State\saves\logs`), and the newest twenty are kept. In
+//! `%APPDATA%\Isolated State\matter-saves\logs`), and the newest twenty are kept. In
 //! it:
 //!
 //! - at the head of each window: what it is, the build, the system and its
@@ -24,7 +24,7 @@
 //! What is written to standard error still goes where it went before, to the
 //! console window where there is one: the log takes a copy on its way. A path
 //! under the player's own folders is written as the variable that names the
-//! folder (`%APPDATA%\Isolated State\saves`), so a log can be passed on without
+//! folder (`%APPDATA%\Isolated State\matter-saves`), so a log can be passed on without
 //! the player's name in it.
 //!
 //! Only a run somebody is at keeps a log: the start page's window, a game, a
@@ -496,6 +496,8 @@ fn private_with(text: &str, var: impl Fn(&str) -> Option<String>) -> String {
         if let Some(dir) = var(name).filter(|d| d.len() > 3) {
             let put = if cfg!(windows) { format!("%{name}%") } else { format!("${name}") };
             text = text.replace(dir.as_str(), &put);
+            // (and the same folder as the program itself often writes it, with forward slashes)
+            text = text.replace(&dir.replace('\\', "/"), &put);
         }
     }
     text
@@ -610,6 +612,8 @@ mod os {
         peak_pagefile: usize,
     }
 
+    // (the core's report declares one of these too, with a struct of its own)
+    #[allow(clashing_extern_declarations)]
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn CreatePipe(read: *mut Handle, write: *mut Handle, attributes: *const core::ffi::c_void, size: u32) -> i32;
@@ -711,13 +715,14 @@ mod tests {
     #[test]
     fn the_players_folders_are_written_as_their_names() {
         let var = |name: &str| match name {
-            "APPDATA" => Some(r"C:\Users\Someone\AppData\Roaming".to_string()),
-            "USERPROFILE" => Some(r"C:\Users\Someone".to_string()),
+            "APPDATA" => Some(r"D:\people\someone\roaming".to_string()),
+            "USERPROFILE" => Some(r"D:\people\someone".to_string()),
             _ => None,
         };
         let put = |name: &str| if cfg!(windows) { format!("%{name}%") } else { format!("${name}") };
-        assert_eq!(private_with(r"kept at C:\Users\Someone\AppData\Roaming\Isolated State\notes", var), format!(r"kept at {}\Isolated State\notes", put("APPDATA")));
-        assert_eq!(private_with(r"loaded C:\Users\Someone\Desktop\game.json", var), format!(r"loaded {}\Desktop\game.json", put("USERPROFILE")));
+        assert_eq!(private_with(r"kept at D:\people\someone\roaming\Isolated State\notes", var), format!(r"kept at {}\Isolated State\notes", put("APPDATA")));
+        assert_eq!(private_with(r"loaded D:\people\someone\Desktop\game.json", var), format!(r"loaded {}\Desktop\game.json", put("USERPROFILE")));
+        assert_eq!(private_with("kept at D:/people/someone/roaming/Isolated State/notes", var), format!("kept at {}/Isolated State/notes", put("APPDATA")));
     }
 
     #[test]
