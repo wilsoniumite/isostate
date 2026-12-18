@@ -1621,7 +1621,7 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
 /// What the tooltips of Reset, Area and Density say.
 pub const RESET_SAYS: &str = "Reset restores the default planet settings and clears the selected region. The planet number stays the same.";
 pub const AREA_SAYS: &str = "The area of dry land in the region. This excludes lakes and sea.";
-pub const GROUNDS_SAYS: &str = "The six grounds a start leans on: iron, coal, copper, salt, clay and limestone. Nothing comes from beyond the region. A good that needs a ground it lacks is never made here.";
+pub const GROUNDS_SAYS: &str = "A start leans on six grounds, which are iron, coal, copper, salt, clay and limestone. Nothing comes from beyond the region. A good that needs a ground it lacks is never made here.";
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
 /// What the tooltips of the planet's views and of Make planet say.
 pub const PLANET_SAYS: &str = "The map shows height, climate or coal across the planet. Click or drag to choose a region. A selection over water moves to the nearest coast.";
