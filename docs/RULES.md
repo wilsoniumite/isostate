@@ -5,7 +5,7 @@
 ## At a glance
 
 - **Rules running: 39 of the 44** that `params::RULES` lists (params.rs:551), on the settled start. Off: `frontier`, `immigration`, `joint`, `carriage`; `start` is the choice of start, not a rule. Of the 39, 8 only watch or keep records and move nothing: `chronicle`, `accounts`, `gauges`, `linked`, `pay`, `traffic`, `squares`, `rail_course` (`ways`). About fifteen more mechanisms run with no table of their own, on the plain fields at the top of `Params`; they have rows below.
-- **Numbers picked by hand: about 365.** Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, family fields and the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
+- **Numbers picked by hand: about 362** (365 on 17 December; `who_works` lost three on 18 December). Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, family fields and the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
 - **Calendar years that change behaviour: 12 places on the settled start, 13 on the landing.** Counted as each place in rule code or rule data where the year of the calendar, not a cause, decides what happens: nine single years (1792 and 1877 count as one rule), two dated tables, and one trend by the year. The list is at the foot of the page.
 
 Grades: **true** = a cause that holds for any good, town or person, numbers from a source or physics; **half** = a real cause with a shape or a number picked by hand carrying weight; **made up** = a cap, a fixed share, a smoothing, a named special case or a date in place of a cause.
@@ -45,7 +45,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Expected prices, econ.rs | adaptive expectations | made up | `expect_rate` 0.3 a month |
 | Smoothings, econ.rs:1352-1353, 1832 | none | made up | fill 0.7/0.3, use 0.9/0.1, sales 0.8/0.2 |
 | Merchants' and firms' cash, econ.rs | working capital | made up | firms keep `firm_buffer_months` 4, pay `firm_div_rate` 40% of the excess; merchants 2 months, 15% |
-| Money issue: `money`, money.rs:45 | new money | made up | 1.75% a year |
+| Money issue: `money`, money.rs:45 | new money, to the hands and the owners as far as each holds money | made up | 1.75% a year |
 | Paying and lending: `money::pay`, money.rs | nobody pays with money they lack | half | lenders the town's landlords and households, at no interest; a merchants' stock counted to `SELLABLE_MONTHS` 8 of its sales |
 | Common fund, commons.rs, econ.rs:1893 | rent shared by head | made up | pays 0.9 a month of what it holds, nothing while in debt |
 | Land market, land.rs | land goes to the highest rent | half | logit `land_theta` 3, `land_adjust` 0.2 a year, `land_fixed_cost` 0.15 |
@@ -60,7 +60,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Labour adjusts partly, econ.rs | hiring takes time | made up | `labor_adjust_ex` 0.15, `labor_adjust_firm` 0.35 a month |
 | Entry: weighing sites, firms.rs:217-255, entry.rs | invest where the return is best | half | return 12 × (K × 0.85 × margin − rent)/capital; rent bid 1.25 × land rent, at least 0.01; delivered price ≥ 0.25 × town price; `candidates` 32; `agglo_same` 0.08; `entry_K_frac` 0.4, `footprint_K_mult` 4 |
 | Entry: hurdle, entry.rs:232, firms.rs:633 | cost of capital | made up | `hurdle` 12%, tripled past 2 + people/40,000 works of a method in a town; know > 0.02 (entry.rs:235) |
-| Entry: funds, firms.rs | savings finance works | made up | `invest_frac_hh` 8% of households' cash, `invest_frac_lord` 25% of landlords' |
+| Entry: funds, firms.rs | the owners' savings finance works; the hands, who live on their wages, put nothing in (18 December 2026) | made up | `invest_frac_lord` 25% of landlords' cash (`invest_frac_hh` 8% is now only the hands' put into the lorries' till, tasks.rs) |
 | Founding cost, firms.rs:593, works.rs:472 | founding costs more than plant | made up | 1.15 × the plant bill |
 | Year's room: `works`, works.rs | builders are limited | made up | new capacity ≤ `year_room` 0.15 of monthly trade a year; one works ≤ `room_share` 0.34 of it; a new works `entry_share` 0.10 of monthly trade; `built_share` 0.05; `keep` 0.8 |
 | Cell limit and sister works, works.rs | land holds so much plant | half | `cell_limit` 0.8 of a cell; `hands_per_cell` 2000 m² a hand; shops in blocks of `block_m2` 65, `block_weight` 4; `BUILD_YEARS` 6 |
@@ -78,7 +78,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Rule, file | Cause | Grade | Numbers picked by hand |
 |---|---|---|---|
 | Household budget, econ.rs:557 | spending out of income and wealth | made up | `cons_income` 0.9 of last month's income + `cons_wealth` 0.035 of cash |
-| Owners, econ.rs (households) | those who live on rent, royalties and their dividends, among the town's people | made up | `lord_share` 1% of each town's people; 0.75 / 0.04 |
+| Owners, econ.rs (households) | those who live on rent, royalties, the works' and the shops' dividends and their part of the new money, among the town's people | made up | `lord_share` 1% of each town's people; 0.75 / 0.04 |
 | One rule for every need, wants.rs | the next shilling where it does most good; floors first, the cheapest way; some needs end | half | floors and weights by hand in the content; ends: food 1.7 (sourced in the content), drink 1.0 load |
 | Goods chosen for a need, wants.rs `Shop` | above its floor a need is bought by a logit over the goods that serve it | half | food's width 2.0 (fitted to Allen et al. 2009, data/content.toml); the others 0.25 and 2.0 by hand |
 | A town's market cleared with its households, wants.rs `clear_town` | one budget: every group chooses at the month's prices, and money a short good leaves stays in the purse | half: one round; the later rounds wait for the rate | |
@@ -89,7 +89,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Births, ages/births.rs | living now against childhood, schooling | true | `RISE` 0.40, `TFR_LOW` 1.7, `LINE` sourced; `SCHOOL_YEARS_BACK` 10 has none |
 | Crowding and dearth: `people`, peopling.rs | cities killed until drains; hunger | half | `town_deaths` 0.012 at `town_size` 10,000; drains from `clean_from` 4 over `clean_span` 6 baskets; dearth 1.0 to 0.6, 3% deaths, 2% leave; `y_still` 1.3 |
 | Migration, people.rs:90-94 | people go where living is better | half | `migration_rate` 5% a year, willingness ≤ 1, `exp(−cost/60)`; arrivals ≤ `arrivals_max` 10% of a town |
-| Who works: `who_works`, who_works.rs | children, students, the old work less | half | `child` 0.25, `working` 0.70, `old` 0.55, `pensioned` 0.08 (who_works.rs:62) |
+| Who works: `who_works`, who_works.rs | men, women and children work at history's rates by age and sex, each a hand at their pay over a man's; students and the old work less | half: sourced, but the rates of about 1800 hold to 2050 until hours are chosen ([designs/hours.md](designs/hours.md), piece 2) | `pensioned` 0.08; the rest sourced (docs/rules/hands.md): men 1 and old men 0.5, women 1, 1/6, 1/3 and 1/6 of a year (Horrell, Humphries and Weisdorf 2020), women's pay 0.5 (Humphries and Weisdorf 2016), boys 0.42 and girls 0.24 at ten to fourteen (Kirby 2003, the census of 1851), a child's pay 0.25 (read off Horrell and Humphries 2018) |
 | Carters are people: `carting`, carting.rs | carting takes hands | true | `labor` 1, ≤ `max_share` 0.5 of hands, `adjust` 0.25 |
 | The far cost, far.rs | goods carted to a farm cost more | true | `MOTOR` 0.127, `FAR` 20; journeys named |
 | Care: `care`, care.rs | the old and the rich buy care | made up | `base` 0, `per_old` 0.65, over-80s × 3, `cap` 0.5; `BASE_AFTER` 10 only dates a watched price (care.rs:233, 320) |

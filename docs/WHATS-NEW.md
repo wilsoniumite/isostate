@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Who earns.** Wives, daughters and children of ten work now, each at their own pay. A woman earns half a man's year, a child a quarter. Workers live on their pay, and the profits of works and shops go to the owners. Workers no longer find dividends in their pockets, and were never sure where those came from.
+
 **One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
 
 **Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.

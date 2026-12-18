@@ -39,10 +39,10 @@ fn the_hands_are_counted_from_the_first_month_of_the_warm_up() {
     let share = &s.data[s.index["work_share"]];
     assert!(share[0] > 0.3 && share[0] < 0.6, "{}", share[0]);
     assert_eq!(sim.st.who_works.years.last().unwrap().year, 1751);
-    // the same rule as after 1900: ten to fourteen work, the old with no pension work at `old`
+    // the same rule as after 1900: ten to fourteen work, the old with no pension work at their rate
     let v = &sim.st.who_works.years[0];
     assert!(v.at_work[0] > 0.0 && v.pensioned == 0.0 && v.students == 0.0, "{v:?}");
-    assert!((v.at_work[3] / v.of_age[3] - P.who_works.old).abs() < 1e-12);
+    assert!((v.at_work[3] / v.of_age[3] - P.who_works.rate(13)).abs() < 1e-12);
 }
 
 #[test]
@@ -52,7 +52,9 @@ fn the_old_country_is_the_first_people_of_both_starts_counted() {
     // which is what every town of both starts is where its rows are made
     let old = who_works::old_country(&params("settled", 1750));
     println!("the old country's hands a head: {old:.4}");
-    assert!(old > 0.45 && old < 0.55, "{old}");
+    // (about one in two until 18 December 2026; since then a hand is a man's year of work,
+    // and women and children count at their pay: 0.40)
+    assert!(old > 0.35 && old < 0.45, "{old}");
     for start in ["settled", "landfall"] {
         let (st, _) = sim::init_state(&params(start, 1750), &test_content());
         for t in (0..st.T_max).filter(|&t| st.town_active[t]) {

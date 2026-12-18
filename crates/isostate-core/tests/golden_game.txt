@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: one budget, merged with map views 7 to 9: purses by group, one rule
-# for every need, a town's market cleared in one round
-1750-1775 economy  0xcb968b946d6864b7
-1750-1775 books    0x96f86329ccf8d09f
-1750-1775 news     0x72e52abce9152895
-1750-1775 run.bin  0x4b4211cc9e9c95e8
+# Taken: who earns: a hand is a man's year, men, women and children at their
+# own pay; the works' pool and the merchants' dividends the owners', the new
+# money as money is held; the work series named in workers per person
+1750-1775 economy  0xf67fac9fbbf39a3b
+1750-1775 books    0x9e91455d0bf2c0f3
+1750-1775 news     0xfadf4c1e745c759f
+1750-1775 run.bin  0x47ef22f6fa62a95d

@@ -1,7 +1,12 @@
 //! The living of 1750 taken apart, year by year: the welfare ratio (the hands'
 //! budget a head over the bare living a head, the report's `living`), what a farm
 //! hand makes, the farms' share of the work, the workers a head, what a month's
-//! wage buys in grain, food's share of the budget, and the hungry months.
+//! wage buys in grain, food's share of the budget, the hands' income against the
+//! wage bill (`inc/w`, the books' `to_households / wage_bill`; `spd/w`, what they
+//! spent on goods and house rent over it; `div/w`, `mer/w` and `new/w`, the
+//! works' dividends to the households, the merchants' dividends and the new money
+//! and the fund over it), births and deaths a thousand, life at birth, the goods
+//! made and the hungry months.
 //!
 //!     cargo run -p isostate-core --release --example living -- --seed 1 --start settled --end-year 1850 [--people N]
 //!
@@ -34,8 +39,8 @@ fn main() {
     let land_cells = sim.st.world.land.iter().filter(|&&l| l).count() as f64;
     println!("planet {seed}, {start}, {} people in 1750 on {land_cells} land squares of 4 km2", P.pop0);
     println!(
-        "{:>5} {:>9} {:>6} {:>7} {:>7} {:>6} {:>6} {:>6} {:>7} {:>7} {:>7} {:>6} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5}",
-        "year", "people", "a km2", "living", "wage/gr", "wk/hd", "farm%", "land%", "make/hd", "L/sq", "farmsq", "food%", "rwage", "hungr", "wage", "school", "kids", "secs"
+        "{:>5} {:>9} {:>6} {:>7} {:>7} {:>6} {:>6} {:>6} {:>7} {:>7} {:>7} {:>6} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5}",
+        "year", "people", "a km2", "living", "wage/gr", "wk/hd", "farm%", "land%", "make/hd", "L/sq", "farmsq", "food%", "rwage", "hungr", "wage", "school", "kids", "bth/k", "dth/k", "life", "spd/w", "inc/w", "div/w", "mer/w", "new/w", "goods", "secs"
     );
     let mut slowest = (0.0f64, 0i64);
     let mut hungry_total = 0usize;
@@ -74,9 +79,20 @@ fn main() {
         };
         let pop = mean("pop");
         let last = |name: &str| st.series.get(name).get(t1.wrapping_sub(1)).copied().unwrap_or(f64::NAN);
+        // the books' year: what the hands received over the wage bill
+        let inc_w = st.acct.years.last().map_or(f64::NAN, |y| y.to_households / y.wage_bill);
+        // and its parts past pay: the works' dividends, the merchants', the new money and the fund
+        let part = |f: fn(&isostate_core::accounts::IslandYear) -> f64| st.acct.years.last().map_or(f64::NAN, |y| f(y) / y.wage_bill);
+        let mut is_made = vec![false; C.G];
+        for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0) {
+            for &(g, _) in &C.method_outputs[st.method(f)] {
+                is_made[g] = true;
+            }
+        }
+        let made = is_made.iter().filter(|&&m| m).count();
         if (year - 1750) % every == 0 || year == end {
             println!(
-                "{:>5} {:>9.0} {:>6.1} {:>7.2} {:>7.2} {:>6.3} {:>6.1} {:>6.1} {:>7.1} {:>7.1} {:>7.0} {:>6.1} {:>6.2} {:>5} {:>6.2} {:>6.1} {:>5.2} {:>5.2}",
+                "{:>5} {:>9.0} {:>6.1} {:>7.2} {:>7.2} {:>6.3} {:>6.1} {:>6.1} {:>7.1} {:>7.1} {:>7.0} {:>6.1} {:>6.2} {:>5} {:>6.2} {:>6.1} {:>5.2} {:>5.1} {:>5.1} {:>5.1} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5} {:>5.2}",
                 year,
                 pop,
                 pop / (4.0 * land_cells),
@@ -94,6 +110,15 @@ fn main() {
                 mean("wage"),
                 last("ages_school"),
                 last("ages_children"),
+                mean("ages_births_k"),
+                mean("ages_deaths_k"),
+                mean("ages_life"),
+                part(|y| y.spend_households + y.rent_town),
+                inc_w,
+                part(|y| y.div_households),
+                part(|y| y.merchants_div),
+                part(|y| y.issue + y.fund_div),
+                made,
                 secs,
             );
         }
