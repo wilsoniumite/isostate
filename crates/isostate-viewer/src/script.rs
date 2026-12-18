@@ -536,11 +536,12 @@ fn root_z(world: &World, mut e: Entity) -> i32 {
 /// More words than this in one text is a sentence, which belongs in a tooltip (`Step::Long`).
 const LONG_WORDS: usize = 12;
 
-/// Every text shown of more than `LONG_WORDS` words, outside tooltips, the news (its page and
-/// the toasts), the help, What's new and the backlog, and the cards over the whole screen (the
+/// Every text shown of more than `LONG_WORDS` words, outside tooltips, the news (its page, the
+/// Edit page's list of what the hand did, and the toasts), the help, What's new and the backlog, and the cards over the whole screen (the
 /// welcome, the start page): what a panel says in sentences.
 fn long_texts(world: &mut World) -> Vec<String> {
-    let news = world.resource::<UiState>().tab == Some(ui::Tab::News);
+    // the news, and the Edit page's list of what the hand did, which is the island's news of the hand
+    let news = matches!(world.resource::<UiState>().tab, Some(ui::Tab::News) | Some(ui::Tab::Hand));
     // a text's words are its own and its spans' (a line drawn in pieces of ink, as `ui::money_line` draws one)
     let mut q = world.query::<(Entity, &Text, Option<&Children>)>();
     let spans: Vec<(Entity, String, Vec<Entity>)> = q.iter(world).map(|(e, t, c)| (e, t.0.clone(), c.map_or(Vec::new(), |c| c.iter().collect()))).collect();
@@ -562,7 +563,12 @@ fn long_texts(world: &mut World) -> Vec<String> {
         }
         let mut at = Some(e);
         let mut keep = true;
+        // the layer of the card it is on, said with it so that it can be found
+        let mut layer = None;
         while let Some(a) = at {
+            if layer.is_none() {
+                layer = world.get::<GlobalZIndex>(a).map(|z| z.0);
+            }
             let skip = !shown(world, a)
                 || world.get::<crate::tips::TipCard>(a).is_some()
                 || world.get::<ui::HelpCard>(a).is_some()
@@ -576,7 +582,10 @@ fn long_texts(world: &mut World) -> Vec<String> {
             at = world.get::<ChildOf>(a).map(|c| c.parent());
         }
         if keep {
-            out.push(t);
+            out.push(match layer {
+                Some(z) => format!("[layer {z}] {t}"),
+                None => t,
+            });
         }
     }
     out

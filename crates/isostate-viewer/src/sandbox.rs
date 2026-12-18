@@ -941,7 +941,12 @@ fn draw_tray(
                     chip_row(c, |row| {
                         chip_button(row, &f, crate::take_back::TRAY_CHIP, false, HAND_INK, crate::take_back::TakeBackChip);
                     });
-                    c.spawn(text(&f, line, 11.5, MUTED));
+                    // a term and the date it goes back to; what the edit was and what taking it back
+                    // does are in its tooltip (the core's line of the edit is a sentence)
+                    let to = live.standing.back.map(crate::take_back::date_of).unwrap_or_default();
+                    let term = format!("Last edit \u{b7} back to {to}");
+                    let says = line.strip_prefix("Last edit \u{b7} ").unwrap_or(line).replace('\n', ". ");
+                    c.spawn((text(&f, &term, 11.5, MUTED), crate::tips::Tip::new("Last edit", crate::tips::TipBody { term: "Last edit".into(), says: crate::words::plain(says), ..default() })));
                 });
             }
         });
