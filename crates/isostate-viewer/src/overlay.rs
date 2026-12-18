@@ -52,7 +52,7 @@ use crate::ranges::{self, Ends, Range};
 use crate::replay::{self, Replay};
 use crate::ui::{self, text, INK, MUTED};
 use crate::{terrain, Data, SeasonMats, Timeline, UiFont};
-use trend::Span;
+use trend::{Since, Span};
 pub use measure::{Ctx, Spec, Takes, M};
 pub use stack::{Base, Row, Stack, NROWS, READY};
 
@@ -166,18 +166,23 @@ pub struct Choice {
     pub stack: Option<usize>,
     pub which: Option<usize>,
     pub range: Option<Range>,
-    pub trend: Option<Option<Span>>,
+    pub trend: Option<Option<Since>>,
+    /// whether the change is in the measure's own unit ("+unit"), not per cent a year
+    pub own: bool,
     /// "+even" (true) or "+ratio" (false): how the view's figures lie on its tints
     pub even: Option<bool>,
 }
 
 /// The parts after a view's name: "+year", "+30" or "+all" for its range,
-/// "+trend5", "+trend10", "+trend30" or "+trendoff" for its trend, and
-/// "+even" or "+ratio" for its scale, in any order. None if one is none of them.
-fn suffixes<'a>(parts: impl Iterator<Item = &'a str>) -> Option<(Option<Range>, Option<Option<Span>>, Option<bool>)> {
-    let (mut range, mut trend, mut even) = (None, None, None);
+/// "+trend5", "+trend10", "+trend30", "+since1820" or "+trendoff" for its
+/// change, "+unit" for the change in the measure's own unit, and "+even" or
+/// "+ratio" for its scale, in any order. None if one is none of them.
+fn suffixes<'a>(parts: impl Iterator<Item = &'a str>, y0: i32) -> Option<(Option<Range>, Option<Option<Since>>, Option<bool>, bool)> {
+    let (mut range, mut trend, mut even, mut own) = (None, None, None, false);
     for p in parts {
-        if let Some(t) = trend::parse_word(p) {
+        if p == "unit" {
+            own = true;
+        } else if let Some(t) = trend::parse_word(p, y0) {
             trend = Some(t);
         } else if p == "even" || p == "ratio" {
             even = Some(p == "even");
@@ -185,7 +190,7 @@ fn suffixes<'a>(parts: impl Iterator<Item = &'a str>) -> Option<(Option<Range>, 
             range = Some(Range::parse(p)?);
         }
     }
-    Some((range, trend, even))
+    Some((range, trend, even, own))
 }
 
 /// For the command line: "rent", "areas", "reach", "price", "price:coal",
@@ -199,7 +204,7 @@ pub fn parse(word: &str, r: &Replay) -> Option<Choice> {
     let w = word.to_ascii_lowercase();
     let mut parts = w.split('+');
     let w = parts.next().unwrap_or("");
-    let (range, trend, even) = suffixes(parts)?;
+    let (range, trend, even, own) = suffixes(parts, r.y0)?;
     let (head, tail) = w.split_once(':').map_or((w, None), |(a, b)| (a, Some(b)));
     let stack = if head == "plain" { None } else { Some(stack::ready(head)?) };
     let takes = stack.and_then(|s| READY[s].stack.main()).map(|m| m.row().takes);
@@ -207,7 +212,7 @@ pub fn parse(word: &str, r: &Replay) -> Option<Choice> {
         Some(Takes::Ground) => tail.and_then(find_kind),
         _ => tail.and_then(|t| find_good(&r.header.goods, t)),
     };
-    Some(Choice { stack, which, range, trend, even })
+    Some(Choice { stack, which, range, trend, own, even })
 }
 
 /// The good a word names, by its name or its label, whatever its case.
@@ -245,14 +250,14 @@ pub fn complaint_among(word: &str, goods: &[replay::Good]) -> Option<String> {
 }
 
 /// The words a map view takes, for the messages that refuse one.
-pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic, workers, market, market:GOOD or plain, each with +year, +30 or +all after it for its range if wanted, +trend5, +trend10, +trend30 or +trendoff for its trend, and +even or +ratio for the scale of rent, residents, made and traffic";
+pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic, workers, market, market:GOOD or plain, each with +year, +30 or +all after it for its range if wanted, +trend5, +trend10, +trend30, +since1820 or +trendoff for its change and +unit for it in the measure's own unit, and +even or +ratio for the scale of rent, residents, made and traffic";
 
 /// Whether a word of a `--view` names an overlay (before the run is loaded).
 pub fn is_word(word: &str) -> bool {
     let w = word.to_ascii_lowercase();
     let mut parts = w.split('+');
     let w = parts.next().unwrap_or("");
-    if suffixes(parts).is_none() {
+    if suffixes(parts, i32::MIN).is_none() {
         return false;
     }
     let head = w.split(':').next().unwrap_or("");
@@ -279,14 +284,14 @@ struct EndsCache {
 
 /// A view's ends are kept by the view, its good or kind of ground, its trend,
 /// and whether they are measured by ratio.
-type EndsKey = (M, usize, Option<Span>, bool);
+type EndsKey = (M, usize, Option<Since>, bool);
 
 /// At most this many years' ends are reckoned in the frame; more go off the main thread.
 const INLINE_YEARS: usize = 3;
 
 /// Year `k`'s own ends of a view, or of its trend over `span`; `log` for a
 /// view's figures by ratio (a trend has its own scale, and reads no `log`).
-pub fn ends_of(r: &Replay, k: usize, kind: M, which: usize, span: Option<Span>, log: bool) -> Option<Ends> {
+pub fn ends_of(r: &Replay, k: usize, kind: M, which: usize, span: Option<Since>, log: bool) -> Option<Ends> {
     match span {
         Some(s) => trend::trend_ends(r, k, kind, which, s),
         None => year_ends_as(r, k, kind, which, log),
@@ -310,9 +315,13 @@ pub struct MapOverlay {
     /// the measures by ratio whose figures were laid evenly by the legend's chip
     /// (`switches_scale`), while the viewer is open
     even: std::collections::HashSet<M>,
-    /// the Trend switch: one setting for every measure that has a trend
+    /// the change since a year: one setting for every measure that has one
     /// (`trend::trends`), shown by the Colour row
-    pub trend: Option<Span>,
+    pub trend: Option<Since>,
+    /// the year set with Shift and a click on the timeline, as an index: the Since chip's
+    pub since_year: Option<usize>,
+    /// a span is playing (graph.rs `Play`): the base is paper, whatever the stack's
+    pub paper: bool,
     /// what the rows were painted with
     painted: Option<Painted>,
     /// each row's legend, as painted
@@ -425,11 +434,12 @@ pub const DISC_MAX: f32 = 24.0;
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Painted {
     stack: Stack,
+    base: Base,
     rows: [(usize, Option<Range>, bool); NROWS],
     k: usize,
     filled: usize,
     month: Option<usize>,
-    span: Option<Span>,
+    span: Option<Since>,
     ends: u64,
 }
 
@@ -481,6 +491,8 @@ impl MapOverlay {
             ranges: HashMap::new(),
             even: Default::default(),
             trend: None,
+            since_year: None,
+            paper: false,
             painted: None,
             legends: Default::default(),
             version: 0,
@@ -506,6 +518,11 @@ impl MapOverlay {
     /// Whether anything is laid over the plain map.
     pub fn on(&self) -> bool {
         !self.stack.is_plain()
+    }
+
+    /// The base drawn: the stack's, or paper while a span plays.
+    pub fn base(&self) -> Base {
+        if self.paper { Base::Paper } else { self.stack.base }
     }
 
     /// The measure in the Colour row.
@@ -537,9 +554,23 @@ impl MapOverlay {
         if i < trend::MOVERS { up.get(i) } else { down.get(i - trend::MOVERS) }.map(|m| m.town)
     }
 
-    /// The trend the Colour row shows, if the switch is on and its measure has one.
-    pub fn trend_shown(&self) -> Option<Span> {
+    /// The change the Colour row shows, if one is set and its measure has one.
+    pub fn trend_shown(&self) -> Option<Since> {
         self.trend.filter(|_| self.colour().is_some_and(trend::trends))
+    }
+
+    /// The year a change is counted since, as Shift and a click on the timeline sets it (an
+    /// index), or let go (None): the Colour row shows its change since then, in the unit it
+    /// showed a change in before; let go, a change since a held year goes off.
+    pub fn set_since(&mut self, k: Option<usize>) {
+        self.since_year = k;
+        let own = self.trend.is_some_and(|t| t.own);
+        match k {
+            Some(k) => self.trend = Some(Since::year(k).in_own(own)),
+            None if self.trend.is_some_and(|t| t.span().is_none()) => self.trend = None,
+            None => {}
+        }
+        self.version += 1;
     }
 
     /// GROUND-BRUSH: the brush's preview put in place, and the map painted again.
@@ -565,7 +596,7 @@ impl MapOverlay {
             self.ranges.insert(m, range);
         }
         if let Some(t) = c.trend {
-            self.trend = t;
+            self.trend = t.map(|t| t.in_own(c.own));
         }
         if let (Some(m), Some(even)) = (main, c.even) {
             self.set_even(m, even);
@@ -689,7 +720,7 @@ impl MapOverlay {
                         let y0 = r.y0 + m.from as i32;
                         let whose = if m.by_town { market(r, k, c).map_or(String::new(), |t| format!(", {}", town_name(r, t))) } else { String::new() };
                         let change = match m.cells[c] {
-                            trend::Change::Rate(v) => format!("\nSince {y0}{whose}\t{} a year", trend::rate_words(v)),
+                            trend::Change::Rate(v) => format!("\nSince {y0}{whose}\t{}", change_words(kind, m.since.own, v)),
                             trend::Change::New => format!("\nSince {y0}{whose}\tnew"),
                             trend::Change::Gone => format!("\nSince {y0}{whose}\tgone"),
                             trend::Change::Nothing => String::new(),
@@ -709,11 +740,18 @@ impl MapOverlay {
         match (self.stack.main(), self.legend()) {
             (Some(kind), Some(l)) if Some(kind) == self.colour() && self.trend_shown().is_some() && l.range.is_some() => {
                 // the trend: its span, its ends in per cent a year, and the movers with their rates
-                let names = |m: &[trend::Mover]| m.iter().map(|m| format!("{} {}", m.name, trend::rate_words(m.rate))).collect::<Vec<_>>().join(", ");
+                let since = self.trend_shown();
+                let own = since.is_some_and(|s| s.own);
+                let names = |m: &[trend::Mover]| m.iter().map(|m| format!("{} {}", m.name, change_words(kind, own, m.rate))).collect::<Vec<_>>().join(", ");
                 let (up, down) = l.movers.as_ref().map_or((String::new(), String::new()), |(a, b)| (names(a), names(b)));
+                let when = match since.map(|s| s.when) {
+                    Some(trend::When::Back(s)) => format!("{} years", s.years()),
+                    Some(trend::When::Year(y)) => format!("since {}", r.y0 + y as i32),
+                    None => String::new(),
+                };
                 format!(
-                    "trend: {} years range: {} ({}) ticks: {} keys: {} rising: [{up}] falling: [{down}]",
-                    self.trend_shown().map_or(0, |s| s.years()),
+                    "trend: {when}{} range: {} ({}) ticks: {} keys: {} rising: [{up}] falling: [{down}]",
+                    if own { ", in its own unit" } else { "" },
                     self.range(kind).word(),
                     l.ends,
                     l.ticks.iter().map(|t| t.1.as_str()).collect::<Vec<_>>().join(" "),
@@ -1209,7 +1247,7 @@ impl Scaling {
 
     /// The same, of a view's trend over `span` where one is given.
     #[cfg(test)]
-    pub fn reckon_trend(r: &Replay, k: usize, kind: M, which: usize, range: Range, span: Option<Span>) -> Scaling {
+    pub fn reckon_trend(r: &Replay, k: usize, kind: M, which: usize, range: Range, span: Option<Since>) -> Scaling {
         let upto = match range {
             Range::Year => k + 1,
             Range::Thirty => k + 1,
@@ -1230,7 +1268,7 @@ impl Scaling {
 
     /// Whether a view's ends are measured by ratio: never under a trend, whose
     /// figures are rates of change on a scale of their own.
-    fn log_of(kind: M, span: Option<Span>, log: bool) -> bool {
+    fn log_of(kind: M, span: Option<Since>, log: bool) -> bool {
         span.is_none() && kind.spec().log && log
     }
 }
@@ -1412,6 +1450,22 @@ fn diverge(t: f32) -> [u8; 3] {
     if t >= 0.5 { ramp(&RISE, (t - 0.5) * 2.0) } else { ramp(&FALL, (0.5 - t) * 2.0) }
 }
 
+/// A change in words: in per cent a year ("+7.2% a year"), or in the measure's own unit
+/// ("+£0.40", "-12 km").
+pub fn change_words(kind: M, own: bool, v: f32) -> String {
+    if !own {
+        return format!("{} a year", trend::rate_words(v));
+    }
+    let size = if kind.row().money { measure::money_tick(v.abs()) } else { (kind.row().tick)(v.abs()) };
+    if v > 0.0 {
+        format!("+{size}")
+    } else if v < 0.0 {
+        format!("-{size}")
+    } else {
+        size
+    }
+}
+
 /// A square's tint under a trend on scale `sc`, BLANK where nothing was there at either end.
 pub fn change_tint(c: trend::Change, sc: &Scale) -> [u8; 3] {
     match c {
@@ -1422,44 +1476,58 @@ pub fn change_tint(c: trend::Change, sc: &Scale) -> [u8; 3] {
     }
 }
 
-/// A view coloured by its change over `span` to year `k`, from the
+/// A view coloured by its change to year `k` since a year, from the
 /// reckoning in `trend.rs`, with the movers for the card. `scaling` holds the
-/// ends in per cent a year, even about nought (`trend::trend_ends`), taken
-/// under the view's range as its plain colours are.
-pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, span: Span, scaling: Scaling) -> Wash {
+/// ends, in per cent a year or in the measure's own unit, even about nought
+/// (`trend::trend_ends`), taken under the view's range as its plain colours are.
+pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, since: impl Into<Since>, scaling: Scaling) -> Wash {
+    let since = since.into();
     let year = r.y0 + k as i32;
-    let n = span.years();
     let mut cells = vec![0u8; r.n * 4];
     let region = |c: usize| market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
     let label = r.header.goods.get(which).map_or("goods".to_string(), |g| g.label.to_lowercase());
     let none = measure::no_scale;
-    let Some(tw) = kind.row().trend.as_ref() else {
+    if !trend::trends(kind) {
         let blank = wash(r, k, kind, which, None, Scaling { range: scaling.range, ends: None, log: scaling.log });
         return Wash { under: Vec::new(), legend: none(kind.row().term.to_string(), blank.legend.note), ..blank };
-    };
-    let what = (tw.what)(&label);
-    // (the market areas are ruled round by the Borders row, not here)
-    let (soft, lines) = (tw.soft, false);
+    }
     let blank = |cells: &mut Vec<u8>| {
         for c in (0..r.n).filter(|&c| land(r, c)) {
             let b = rgb(BLANK);
             cells[c * 4..c * 4 + 4].copy_from_slice(&[b[0], b[1], b[2], region(c)]);
         }
     };
-    let Some(from) = k.checked_sub(n) else {
+    let Some(from) = since.first(k) else {
+        let tw = trend::how(kind, &label, year, year, false);
+        let (soft, lines) = (tw.soft, false);
         blank(&mut cells);
-        let note = format!("A change over {n} years can be shown from {}: the run begins in {}.", r.y0 + n as i32, r.y0);
-        return Wash { under: Vec::new(), cells, legend: none(format!("{what}: change over {n} years"), note), soft, lines };
+        let (title, note) = match since.when {
+            trend::When::Back(s) => {
+                let n = s.years();
+                (format!("{}: change over {n} years", tw.what), format!("A change over {n} years can be shown from {}: the run begins in {}.", r.y0 + n as i32, r.y0))
+            }
+            trend::When::Year(y) => {
+                let y = r.y0 + y as i32;
+                (format!("{}: change since {y}", tw.what), format!("The change since {y} is shown once the clock is past {y}. Shift and a click on the timeline sets the year it is counted since."))
+            }
+        };
+        return Wash { under: Vec::new(), cells, legend: none(title, note), soft, lines };
     };
     let y0 = r.y0 + from as i32;
-    let title = format!("{what}: change a year, {y0} to {year}");
-    let Some(m) = trend::trend_map(r, k, kind, which, span) else {
+    let n = k - from;
+    let Some(m) = trend::trend_map(r, k, kind, which, since) else {
         // nothing this year (no record of it, a good not made): the plain view's words say why
+        let tw = trend::how(kind, &label, year, y0, false);
         blank(&mut cells);
         let plain = wash(r, k, kind, which, None, Scaling { range: scaling.range, ends: None, log: scaling.log });
-        return Wash { under: Vec::new(), cells, legend: none(title, plain.legend.note), soft, lines };
+        return Wash { under: Vec::new(), cells, legend: none(format!("{}: change, {y0} to {year}", tw.what), plain.legend.note), soft: tw.soft, lines: false };
     };
-    let e = scaling.ends.unwrap_or(Ends { lo: -trend::LEAST_END, hi: trend::LEAST_END });
+    let tw = trend::how(kind, &label, year, y0, m.by_town);
+    // (the market areas are ruled round by the Borders row, not here)
+    let (soft, lines) = (tw.soft, false);
+    let title = if since.own { format!("{}: change, {y0} to {year}", tw.what) } else { format!("{}: change a year, {y0} to {year}", tw.what) };
+    let least = if since.own { 1e-6 } else { trend::LEAST_END };
+    let e = scaling.ends.unwrap_or(Ends { lo: -least, hi: least });
     let sc = Scale { lo: e.lo, hi: e.hi, log: false };
     for c in (0..r.n).filter(|&c| land(r, c)) {
         let col = change_tint(m.cells[c], &sc);
@@ -1480,12 +1548,13 @@ pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, span: Span, scali
         measure::TrendLie::Joined => lie_built(r, &cells, |c| if r.joined(k, c).is_some() { Lie::Built } else { Lie::Land }, Under::Round),
         _ => Vec::new(),
     };
-    let ticks = ranges::ticks(sc.lo, sc.hi, false).into_iter().map(|v| (sc.at(v), trend::rate_words(v))).collect();
+    let words = |v: f32| if since.own { change_words(kind, true, v) } else { trend::rate_words(v) };
+    let ticks = ranges::ticks(sc.lo, sc.hi, false).into_iter().map(|v| (sc.at(v), words(v))).collect();
     let (new, gone) = m.new_and_gone();
     let unit = if m.by_town { "town" } else { "square" };
     let s = |n: usize| if n == 1 { "" } else { "s" };
-    let lead = (tw.lead)(&label, year, y0, m.by_town);
-    let note = format!("{lead}, as a rate in per cent a year: blue where it rose, red where it fell, pale where it held. {new} {unit}{} new since {y0}, {gone} gone.", s(new));
+    let how = if since.own { format!("as the change in its own unit over {n} year{}", s(n)) } else { "as a rate in per cent a year".to_string() };
+    let note = format!("{}, {how}: blue where it rose, red where it fell, pale where it held. {new} {unit}{} new since {y0}, {gone} gone.", tw.lead, s(new));
     let keys = vec![(rgb(NEW), format!("new since {y0}")), (rgb(GONE), format!("gone since {y0}"))];
     let legend = Legend {
         title,
@@ -1494,7 +1563,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, span: Span, scali
         ticks,
         low: "and falling faster".to_string(),
         high: "and rising faster".to_string(),
-        ends: format!("{} to {} a year", trend::rate_words(sc.lo), trend::rate_words(sc.hi)),
+        ends: if since.own { format!("{} to {}", words(sc.lo), words(sc.hi)) } else { format!("{} to {} a year", words(sc.lo), words(sc.hi)) },
         range: Some(scaling.range),
         keys,
         movers: Some(trend::movers(r, &m)),
@@ -1580,6 +1649,18 @@ pub struct ScaleChip(pub M, pub bool);
 /// The Trend switch: off, or the years it looks back over.
 #[derive(Component, Clone, Copy)]
 pub struct TrendChip(pub Option<Span>);
+
+/// The change in per cent a year (false) or in the measure's own unit (true).
+#[derive(Component, Clone, Copy)]
+pub struct UnitChip(pub bool);
+
+/// The year held for the change let go, back to none.
+#[derive(Component, Clone, Copy)]
+pub struct SinceOff;
+
+/// The change since the year held, set with Shift and a click on the timeline.
+#[derive(Component, Clone, Copy)]
+pub struct SinceChip;
 
 /// A town among the movers: a click takes the camera there.
 #[derive(Component, Clone, Copy)]
@@ -1780,15 +1861,39 @@ fn input(
     ranges: Query<(&Interaction, &RangeChip), Changed<Interaction>>,
     scales: Query<(&Interaction, &ScaleChip), Changed<Interaction>>,
     trends: Query<(&Interaction, &TrendChip), Changed<Interaction>>,
+    units: Query<(&Interaction, &UnitChip), Changed<Interaction>>,
+    since_chips: Query<(&Interaction, Option<&SinceChip>, Option<&SinceOff>), (Changed<Interaction>, Or<(With<SinceChip>, With<SinceOff>)>)>,
     mut movers: Query<(&Interaction, &MoverRow, &mut BackgroundColor), Changed<Interaction>>,
     cards: Res<crate::game::CardOpen>,
     tl: Res<Timeline>,
     mut o: ResMut<crate::Orbit>,
     mut picked: ResMut<crate::Picked>,
 ) {
+    let own = ov.trend.is_some_and(|t| t.own);
     for (i, t) in &trends {
-        if *i == Interaction::Pressed && ov.trend != t.0 {
-            ov.trend = t.0;
+        let want = t.0.map(|s| Since::from(s).in_own(own));
+        if *i == Interaction::Pressed && ov.trend != want {
+            ov.trend = want;
+        }
+    }
+    for (i, u) in &units {
+        if *i == Interaction::Pressed {
+            if let Some(t) = ov.trend.filter(|t| t.own != u.0) {
+                ov.trend = Some(t.in_own(u.0));
+            }
+        }
+    }
+    for (i, on, off) in &since_chips {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        if on.is_some() {
+            if let Some(y) = ov.since_year {
+                ov.trend = Some(Since::year(y).in_own(own));
+            }
+        }
+        if off.is_some() {
+            ov.set_since(None);
         }
     }
     // a town among the movers takes the camera there and opens its note, as a town's row in the
@@ -1955,7 +2060,7 @@ fn collect_ends(ov: &mut MapOverlay) {
 /// otherwise off the main thread, the year's own ends standing in until they
 /// come. Returns the scaling, and whether it is the one asked for.
 #[allow(clippy::too_many_arguments)]
-fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: M, which: usize, range: Range, span: Option<Span>, stills: bool) -> Scaling {
+fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: M, which: usize, range: Range, span: Option<Since>, stills: bool) -> Scaling {
     let r = &data.r;
     let log = Scaling::log_of(kind, span, ov.log(kind));
     let key = (kind, which, span, log);
@@ -2047,8 +2152,10 @@ pub(crate) fn paint(
     if !ov.preview.cells.is_empty() && r.filled > ov.preview.from + 1 {
         ov.preview = Preview::default();
     }
+    let base_drawn = ov.base();
     let key = |ov: &MapOverlay| Painted {
         stack,
+        base: base_drawn,
         rows: Row::ALL.map(|row| stack.get(row).map_or((0, None, false), |m| (ov.which(m), m.scaled().then(|| ov.range(m)), ov.log(m)))),
         k,
         filled: r.filled,
@@ -2141,7 +2248,7 @@ pub(crate) fn paint(
         }
     }
     // the base: paper where no Colour lies over it
-    if w.is_none() && stack.base == Base::Paper {
+    if w.is_none() && base_drawn == Base::Paper {
         w = Some(Wash { cells: paper(r, k), under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.5, lines: false });
     }
     // the Borders row: each square's market is its region, and the regions are ruled round; with
@@ -2185,7 +2292,7 @@ pub(crate) fn paint(
     // the material is touched only when the wash goes on or off or changes its
     // kind; a new year of the same measure is new texels and nothing more
     let Some(now) = mats.get(&sm.terrain).map(|m| m.extension.params) else { return };
-    let base = match stack.base {
+    let base = match base_drawn {
         Base::Diorama => 0.0,
         Base::Faded => 1.0,
         Base::Paper => 2.0,
@@ -2352,6 +2459,7 @@ fn legend_card(
     let typed = search.of(crate::search::MAP).trim().to_string();
     let naming = search.focus == Some(crate::search::NAME);
     let rows_shown = ov.on() && !ov.list;
+    let held = ov.since_year.map(|y| r.y0 + y as i32);
     let good_of = |m: M| match m.row().takes {
         Takes::Ground => KINDS.get(ov.deposit).map(|k| k.label.to_string()),
         Takes::Good => r.header.goods.get(ov.good).map(|g| g.label.clone()),
@@ -2465,7 +2573,7 @@ fn legend_card(
                         if row == Row::Colour {
                             b.insert(Chosen);
                         }
-                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, &chosen_good, row == Row::Colour));
+                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, &chosen_good, row == Row::Colour));
                     }
                     Row::Contours if !l.low.is_empty() => {
                         p.spawn((text(&f, &l.low, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(0.0), Val::Px(4.0)), ..default() }));
@@ -2521,7 +2629,7 @@ fn base_scenery(
     mut q: Query<&mut Visibility>,
 ) {
     let (Some(mats), Some(handles)) = (mats, handles) else { return };
-    let base = if ov.on() { ov.stack.base } else { Base::Diorama };
+    let base = if ov.on() { ov.base() } else { Base::Diorama };
     let list = crate::year::list(crate::year::MESHES);
     let hidden: Vec<usize> = (0..list.len()).filter(|&i| ["houses", "works", "smoke", "yards and lanes"].contains(&crate::year::MESHES[list[i].row].name)).collect();
     let drawers = &handles.drawers.0;
@@ -2590,7 +2698,8 @@ fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f:
 /// Under the view shown: its scale, the words of its tints, the movers, and
 /// the chips for how its colours are taken and which good it maps.
 #[allow(clippy::too_many_arguments)]
-fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Span>, chosen: &str, colour: bool) {
+#[allow(clippy::too_many_arguments)]
+fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, chosen: &str, colour: bool) {
     if kind.row().takes != Takes::Nothing {
         // which good: one step back or on (the goods' page chooses it too)
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
@@ -2676,7 +2785,7 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
                         ))
                         .with_children(|row| {
                             row.spawn((text(f, &m.name, 12.5, INK), TextLayout::default().with_no_wrap(), Node { flex_shrink: 1.0, overflow: Overflow::clip_x(), ..default() }));
-                            row.spawn((text(f, &trend::rate_words(m.rate), 12.5, Color::srgb_u8(ink[0], ink[1], ink[2])), TextLayout::default().with_no_wrap()));
+                            row.spawn((text(f, &change_words(kind, trend_on.is_some_and(|t| t.own), m.rate).trim_end_matches(" a year").to_string(), 12.5, Color::srgb_u8(ink[0], ink[1], ink[2])), TextLayout::default().with_no_wrap()));
                         });
                     }
                 });
@@ -2705,14 +2814,29 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
         });
     }
     if trend::trends(kind) && colour {
-        // the Trend switch, on the views that have a trend
-        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
-            row.spawn(text(f, "Trend", 12.0, MUTED));
-            let chips = std::iter::once((None, "Off")).chain(Span::ALL.into_iter().map(|s| (Some(s), s.chip())));
-            for (s, word) in chips {
-                chip_button(row, f, word, s == trend_on, accent, TrendChip(s));
+        // the change: off, over 5, 10 or 30 years back from the clock, or since the year held
+        let tip = crate::tips::Tip::new("Change", crate::tips::TipBody { term: "Change".into(), says: crate::words::glossary().pieces("The colours show how the figure changed: over the last 5, 10 or 30 years, moving with the clock, or since a year held. Shift and a click on the timeline holds a year.", None), ..default() });
+        p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, ..default() }, Interaction::default(), tip)).with_children(|row| {
+            row.spawn(text(f, "Change", 12.0, MUTED));
+            let span = trend_on.and_then(|t| t.span());
+            chip_button(row, f, "Off", trend_on.is_none(), accent, TrendChip(None));
+            for s in Span::ALL {
+                chip_button(row, f, s.chip(), span == Some(s), accent, TrendChip(Some(s)));
+            }
+            if let Some(y) = held {
+                chip_button(row, f, &format!("Since {y}"), trend_on.is_some_and(|t| t.span().is_none()), accent, SinceChip);
+                ui::small_button(row, f, "\u{00d7}", SinceOff);
             }
         });
+        if let Some(t) = trend_on {
+            // in per cent a year, or in the measure's own unit
+            let unit = if kind.row().money { "\u{00a3}" } else if kind.row().unit.trim().is_empty() { "Own unit" } else { kind.row().unit.trim() };
+            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
+                row.spawn(text(f, "In", 12.0, MUTED));
+                chip_button(row, f, "% a year", !t.own, accent, UnitChip(false));
+                chip_button(row, f, unit, t.own, accent, UnitChip(true));
+            });
+        }
     }
 }
 

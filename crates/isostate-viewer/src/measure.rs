@@ -62,9 +62,11 @@ impl M {
         self.spec().log
     }
 
-    /// Whether it has a Trend.
+    /// Whether its change since a year can be shown: those the table gives a Trend of their own,
+    /// and those with a figure at each square or town that can be washed in colour.
     pub fn trends(self) -> bool {
-        self.row().trend.is_some()
+        let row = self.row();
+        row.trend.is_some() || (row.spec.is_some() && row.rows.contains(&Row::Colour) && (row.at.is_some() || row.town.is_some()))
     }
 }
 
@@ -462,7 +464,7 @@ pub static MEASURES: [Measure; 12] = [
 ];
 
 /// A sum of money's round figure on a legend: whole pounds without pence.
-fn money_tick(v: f32) -> String {
+pub fn money_tick(v: f32) -> String {
     if v.fract().abs() < 1e-3 && v >= 1.0 { format!("\u{00a3}{v:.0}") } else { coin(v) }
 }
 

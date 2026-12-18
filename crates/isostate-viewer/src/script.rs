@@ -151,6 +151,15 @@
 //!     scale:ratio     (rent, residents, made, traffic): Even or By ratio
 //!     trend:10        the legend's Trend chip: off, 5, 10 or 30 years; map
 //!                     then adds the span, the ends and the movers
+//!     since:YEAR      hold the year a change is counted since, as Shift and
+//!     since:off       a click on the timeline does; the Colour row shows its
+//!                     change since then
+//!     unit:own        the change in the measure's own unit, or (unit:rate)
+//!     unit:rate       in per cent a year: the legend's In chips
+//!     span:Y0,Y1      a span of years on the graph's strip, as a drag along
+//!     span:none       it chooses one
+//!     playspan:RATE   play the span at RATE years a second, round and round,
+//!     playspan:stop   on paper; stop it, and the year's scenery comes
 //!     mover:N         click a town among the movers on the legend card:
 //!                     0 to 2 rising fastest, 3 to 5 falling; it says which
 //!                     town, and map then says where the camera points
@@ -241,6 +250,15 @@ enum Step {
     Scale(bool),
     /// the legend's Trend chip: off, or its years
     Trend(Option<crate::overlay::trend::Span>),
+    /// the year a change is counted since (a calendar year), as Shift and a click on the
+    /// timeline holds it, or let go
+    Since(Option<i32>),
+    /// the change in the measure's own unit, or in per cent a year
+    Unit(bool),
+    /// a span of years on the graph's strip, as a drag along it chooses one, or let go
+    SpanOf(Option<(i32, i32)>),
+    /// the span played at so many years a second, or stopped
+    SpanPlay(Option<f32>),
     /// a town among the movers on the legend card, by its place among them
     /// (0 to 2 rising, 3 to 5 falling)
     Mover(usize),
@@ -528,7 +546,22 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 "ratio" => Step::Scale(false),
                 _ => return Err(format!("{part}: scale:even or scale:ratio")),
             },
-            "trend" => Step::Trend(crate::overlay::trend::parse_word(&format!("trend{}", arg.to_ascii_lowercase())).ok_or_else(|| format!("{part}: trend:off, trend:5, trend:10 or trend:30"))?),
+            "trend" if arg.eq_ignore_ascii_case("off") => Step::Trend(None),
+            "trend" => Step::Trend(Some(crate::overlay::trend::Span::parse(arg).ok_or_else(|| format!("{part}: trend:off, trend:5, trend:10 or trend:30"))?)),
+            "since" if arg.eq_ignore_ascii_case("off") => Step::Since(None),
+            "since" => Step::Since(Some(num("the year")? as i32)),
+            "unit" => match arg.to_ascii_lowercase().as_str() {
+                "own" => Step::Unit(true),
+                "rate" => Step::Unit(false),
+                _ => return Err(format!("{part}: unit:own or unit:rate")),
+            },
+            "span" if arg.eq_ignore_ascii_case("none") => Step::SpanOf(None),
+            "span" => match nums()?.as_slice() {
+                [a, b] if a < b => Step::SpanOf(Some((*a as i32, *b as i32))),
+                _ => return Err(format!("{part}: span takes the first and last years, span:1750,1900, or none")),
+            },
+            "playspan" if arg.eq_ignore_ascii_case("stop") => Step::SpanPlay(None),
+            "playspan" => Step::SpanPlay(Some(num("years a second")?)),
             "mover" => match num("the mover's place")? {
                 i if (0.0..6.0).contains(&i) => Step::Mover(i as usize),
                 _ => return Err(format!("{part}: mover:0 to mover:2 are the towns rising fastest, mover:3 to mover:5 those falling fastest")),
@@ -1136,6 +1169,8 @@ fn print_work(t: &Tally) {
         None => println!("script:   frame work, {what}: no frames"),
     };
     line("all", t.work.iter().map(|w| w.0).collect());
+    let over = |ms: f32| t.work.iter().filter(|w| w.0 > ms).count();
+    println!("script:   frames over 16.7 ms: {}, over 33.4 ms: {}", over(16.7), over(33.4));
     line("nothing coming in and the season as it was", t.work.iter().filter(|w| !w.1 && !w.2 && !w.3 && !w.4).map(|w| w.0).collect());
     line("a step of the season and nothing else", t.work.iter().filter(|w| !w.1 && !w.2 && !w.3 && w.4).map(|w| w.0).collect());
     line("a month arriving", t.work.iter().filter(|w| w.3 && !w.1).map(|w| w.0).collect());
@@ -1772,6 +1807,43 @@ fn step(world: &mut World, sc: &mut Script) {
                 match find_marked::<crate::overlay::TrendChip>(world, &what, |c| c.0 == span) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::Since(year) => {
+                let y0 = world.resource::<Data>().r.y0;
+                let k = year.map(|y| (y - y0).max(0) as usize);
+                world.resource_mut::<MapOverlay>().set_since(k);
+                frame = true;
+            }
+            Step::Unit(own) => {
+                let what = if own { "unit:own" } else { "unit:rate" };
+                match find_marked::<crate::overlay::UnitChip>(world, what, |c| c.0 == own) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::SpanOf(span) => {
+                let (y0, latest) = (world.resource::<Data>().r.y0, world.resource::<Data>().latest());
+                let at = |y: i32| ((y - y0).max(0) as usize).min(latest);
+                let mut p = world.resource_mut::<crate::graph::Play>();
+                p.stop();
+                p.span = span.map(|(a, b)| (at(a), at(b)));
+                frame = true;
+            }
+            Step::SpanPlay(rate) => {
+                let now = world.resource::<Time>().elapsed_secs();
+                let mut p = world.resource_mut::<crate::graph::Play>();
+                match rate {
+                    Some(v) => {
+                        p.speed = v;
+                        p.start(now);
+                        if !p.playing() {
+                            println!("script: playspan: no span to play: span:Y0,Y1 first");
+                        }
+                    }
+                    None => p.stop(),
                 }
                 frame = true;
             }

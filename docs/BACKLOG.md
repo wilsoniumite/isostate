@@ -9,7 +9,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | Piece | Line | Branch | State |
 |---|---|---|---|
 | Prices that ration | Economy | `prices-ration` | being built, [design](designs/market.md) |
-| Map views, 1 to 3 | Window | `map-views` | built, to land, [design](designs/map-views.md) |
+| Map views, 4 to 6 | Window | `map-views-2` | being built, [design](designs/map-views.md) |
 
 ## The order of work
 
@@ -17,7 +17,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 1. Map views
 
-[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces. Stella's words of 18 December are under Notes. Pieces 1 to 3 are built on `map-views`: the measures, the stacks, the graph on the timeline. Piece 4, Time, is next. Left from 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic give it no line, having no figure at a town or a square (`graph::follows`); contours through figures that step at squares' edges run straight along them.
+[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces. Stella's words of 18 December are under Notes. Pieces 1 to 3 are on main: the measures, the stacks, the graph on the timeline. Piece 4, Time, is built on `map-views-2`: change since a year held or 5, 10 or 30 years back, in per cent a year or in the unit, and a span played on paper. Piece 5 is next. Left from 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic give it no line, having no figure at a town or a square (`graph::follows`); contours through figures that step at squares' edges run straight along them.
 
 ### 2. Prices that ration
 

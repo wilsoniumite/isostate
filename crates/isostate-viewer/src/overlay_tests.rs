@@ -306,7 +306,7 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
 #[test]
 fn overlays_are_named_on_the_command_line() {
     let r = strip();
-    let c = |word: &str, which, range| Some(Choice { stack: stack::ready(word), which, range, trend: None, even: None });
+    let c = |word: &str, which, range| Some(Choice { stack: stack::ready(word), which, range, trend: None, own: false, even: None });
     assert_eq!(parse("rent", &r), c("rent", None, None));
     assert_eq!(parse("price:Coal", &r), c("price", Some(1), None));
     assert_eq!(parse("made:grain+year", &r), c("made", Some(0), Some(Range::Year)));
@@ -314,7 +314,7 @@ fn overlays_are_named_on_the_command_line() {
     assert_eq!(parse("deposits:coal+all", &r), c("deposits", Some(0), Some(Range::Whole)));
     assert_eq!(parse("deposits:timber", &r), c("deposits", Some(4), None));
     assert_eq!(parse("workers", &r), c("workers", None, None));
-    assert_eq!(parse("plain", &r), Some(Choice { stack: None, which: None, range: None, trend: None, even: None }));
+    assert_eq!(parse("plain", &r), Some(Choice { stack: None, which: None, range: None, trend: None, own: false, even: None }));
     assert_eq!(parse("markets", &r), None);
     assert_eq!(parse("rent+ever", &r), None);
     assert!(is_word("price:coal") && is_word("areas") && is_word("made+all") && !is_word("markets") && !is_word("island") && !is_word("rent+ever"));
@@ -498,7 +498,7 @@ fn a_town_that_doubles_in_ten_years_reads_seven_point_two_a_year_and_new_ground_
     assert!(e.lo == -e.hi && e.hi >= trend::LEAST_END, "{e:?}");
     // before the span's first year is held there is no trend, and the card says from when
     assert!(trend::trend_map(&r, 9, M::WAGES, 0, Span::Ten).is_none());
-    let w = trend_wash(&r, 9, M::WAGES, 0, Span::Ten, Scaling::reckon_trend(&r, 9, M::WAGES, 0, Range::Year, Some(Span::Ten)));
+    let w = trend_wash(&r, 9, M::WAGES, 0, Span::Ten, Scaling::reckon_trend(&r, 9, M::WAGES, 0, Range::Year, Some(Span::Ten.into())));
     assert!(w.legend.note.starts_with("A change over 10 years can be shown from 1760"), "{}", w.legend.note);
 
     // residents, square by square: the second square is town ground throughout and doubles; the
@@ -518,7 +518,7 @@ fn a_town_that_doubles_in_ten_years_reads_seven_point_two_a_year_and_new_ground_
     assert!(!m.by_town);
     assert!(matches!(m.cells[1], trend::Change::Rate(v) if trend::rate_words(v) == "+7.2%"), "{:?}", m.cells);
     assert_eq!((m.cells[2], m.cells[3]), (trend::Change::New, trend::Change::Gone));
-    let w = trend_wash(&r, 10, M::RESIDENTS, 0, Span::Ten, Scaling::reckon_trend(&r, 10, M::RESIDENTS, 0, Range::Thirty, Some(Span::Ten)));
+    let w = trend_wash(&r, 10, M::RESIDENTS, 0, Span::Ten, Scaling::reckon_trend(&r, 10, M::RESIDENTS, 0, Range::Thirty, Some(Span::Ten.into())));
     assert_eq!((&tint(&w, 2)[..3], &tint(&w, 3)[..3]), (&rgb(NEW)[..], &rgb(GONE)[..]));
     assert_eq!(w.legend.title, "Residents: change a year, 1750 to 1760");
     assert_eq!(w.legend.keys.iter().map(|k| k.1.as_str()).collect::<Vec<_>>(), ["new since 1750", "gone since 1750"]);
@@ -530,7 +530,7 @@ fn a_town_that_doubles_in_ten_years_reads_seven_point_two_a_year_and_new_ground_
 #[test]
 fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     let r = strip();
-    assert_eq!(parse("residents+trend10", &r).unwrap().trend, Some(Some(Span::Ten)));
+    assert_eq!(parse("residents+trend10", &r).unwrap().trend, Some(Some(Span::Ten.into())));
     let c = parse("wages+trendoff+year", &r).unwrap();
     assert_eq!((c.trend, c.range), (Some(None), Some(Range::Year)));
     assert_eq!(parse("rent", &r).unwrap().trend, None);
@@ -539,12 +539,52 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     // the switch is one for every view, and kept while a view without a trend is on
     let mut ov = MapOverlay::new(None, 0);
     ov.choose(&parse("residents+trend30", &r).unwrap());
-    assert_eq!(ov.trend_shown(), Some(Span::Thirty));
+    assert_eq!(ov.trend_shown(), Some(Span::Thirty.into()));
     ov.choose(&parse("areas", &r).unwrap());
-    assert_eq!((ov.trend, ov.trend_shown()), (Some(Span::Thirty), None));
+    assert_eq!((ov.trend, ov.trend_shown()), (Some(Span::Thirty.into()), None));
+    // the change shows on every Colour with a figure at a square or a town: the five with a Trend
+    // of their own, and the way to market and the workers on the land
     for kind in M::all() {
-        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE), "{kind:?}");
+        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS), "{kind:?}");
     }
+    // a year held, and the change in the measure's own unit, on the command line
+    let c = parse("wages+since1755+unit", &r).unwrap();
+    assert_eq!((c.trend, c.own), (Some(Some(Since::year(5))), true));
+    assert!(is_word("rent+since1800") && !is_word("rent+sincewhen"));
+    ov.choose(&c);
+    assert_eq!(ov.trend, Some(Since::year(5).in_own(true)));
+}
+
+#[test]
+fn a_change_is_counted_since_a_year_held_in_either_unit() {
+    let r = strip_years(20);
+    // the clock at year 10: since year 4 is six years back, the same as the reckoning six years back
+    let held = trend::trend_map(&r, 10, M::WAGES, 0, Since::year(4)).unwrap();
+    assert_eq!(held.from, 4);
+    // a year held at or after the clock's shows nothing, and says how to see it
+    assert!(trend::trend_map(&r, 4, M::WAGES, 0, Since::year(4)).is_none());
+    let w = trend_wash(&r, 3, M::WAGES, 0, Since::year(4), Scaling::reckon_trend(&r, 3, M::WAGES, 0, Range::Year, Some(Since::year(4))));
+    assert!(w.legend.note.contains("once the clock is past 1754"), "{}", w.legend.note);
+    // in its own unit a change is the difference, here of wages of 2 and 3 a month held still
+    let own = trend::trend_map(&r, 10, M::WAGES, 0, Since::year(4).in_own(true)).unwrap();
+    assert!(matches!(own.towns[1], trend::Change::Rate(v) if v.abs() < 1e-6), "{:?}", own.towns);
+    assert_eq!(change_words(M::WAGES, true, 0.5), "+\u{00a3}0.50");
+    assert_eq!(change_words(M::REACH, true, -12.0), "-12 km");
+    assert_eq!(change_words(M::WAGES, false, 7.2), "+7.2% a year");
+    // setting a year with Shift and a click shows the change since then; letting it go turns it off
+    let mut ov = MapOverlay::new(stack::ready("wages"), 0);
+    ov.set_since(Some(4));
+    assert_eq!(ov.trend_shown(), Some(Since::year(4)));
+    ov.set_since(None);
+    assert_eq!(ov.trend, None);
+    // a span chosen on the strip plays round and round at its speed
+    let mut p = crate::graph::Play::default();
+    p.span = Some((3, 5));
+    p.speed = 10.0;
+    p.start(1.0);
+    assert_eq!([1.0, 1.15, 1.25, 1.35, 1.45].map(|t| p.year_at(t)), [Some(3), Some(4), Some(5), Some(3), Some(4)]);
+    p.stop();
+    assert!(!p.playing() && p.year_at(2.0).is_none());
 }
 
 #[test]
@@ -588,7 +628,7 @@ fn the_views_by_ratio_can_be_laid_evenly() {
     ov.choose(&parse("rent+ratio", &r).unwrap());
     assert!(ov.log(M::RENT));
     // under a trend the scale is the trend's own, never by ratio
-    assert!(!Scaling::log_of(M::RENT, Some(Span::Ten), true));
+    assert!(!Scaling::log_of(M::RENT, Some(Span::Ten.into()), true));
     // the Scale's tooltip keeps the glossary's rules (docs/designs/words.md)
     let s = crate::words::sentences(SCALE_SAYS);
     assert!((1..=3).contains(&s.len()));

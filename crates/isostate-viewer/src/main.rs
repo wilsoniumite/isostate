@@ -1933,6 +1933,7 @@ fn game_resources(app: &mut App) {
     fresh::<naming::SaveName>(app);
     fresh::<search::Search>(app);
     fresh::<graph::Graph>(app);
+    fresh::<graph::Play>(app);
     fresh::<ground::Brush>(app);
     fresh::<cursor::ScriptPointer>(app);
     fresh::<cursor::HoverCost>(app);
@@ -4225,7 +4226,7 @@ fn inspect_panel(
     txt: Query<Entity, (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
     mut body: Query<&mut bevy::ui::ScrollPosition, With<InspectBody>>,
-    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Span>)>>,
+    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Since>)>>,
 ) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
     let key = (picked.what, k, ov.seen(), ov.month(), ov.trend_shown());
