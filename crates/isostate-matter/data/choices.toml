@@ -1,0 +1,582 @@
+# The choices of the export (src/export.rs; docs/designs/goods.md, pieces 1 to 3): everything the command
+#
+#   cargo run -p isostate-matter -- compile
+#
+# takes by hand, beyond the compile's own hand file (data/hand.toml, the tree's 30 goods). Every value here was
+# chosen by a person, and each says why. docs/designs/goods-choices.md lists them all with hand.toml's.
+#
+# What is NOT here, because it comes from matter: each good's recipe (its first row, folded down to the world's
+# goods), its hours, its heat, the ground it digs, its mass a load, its plant bill and the hours to build it,
+# and its price (the compile's cost recursion at the game's wage, data/hand.toml [chosen]). Which goods of
+# matter are markets also comes from a rule, not a list: every good upstream of a picked one that two works
+# or more buy (a step one works alone buys is folded into it).
+
+# ------------------------------------------------------------------------------------------------ the compile's part
+[base]
+# The foundry trial's six trades and the mule, as prepare-steel.ps1 ran them on 16 December 2026 (the game's
+# first 36 goods): each file names its sources.
+trades = ["trades/coke.toml", "trades/firebrick.toml", "trades/bar_iron.toml", "trades/crushed_limestone.toml",
+  "trades/calcium_carbonate.toml", "trades/hard_soap.toml", "trades/spinning_mule.toml"]
+# The cheaper first buildings that let a region make its first cast iron with nothing inherited
+# (docs/designs/matter-compile.md, "The first cast iron"); each file names its sources.
+plant_bills = ["plant_trials/clay_shaft.toml", "plant_trials/brick_clamp.toml", "plant_trials/spinning.toml",
+  "plant_trials/dry_stack.toml", "plant_trials/stone_mill.toml", "plant_trials/field_kiln.toml", "plant_trials/hand_breaking.toml",
+  # the glasshouse's cone, in place of matter's bill (18 December 2026): see the file
+  "plant_trials/glass_cone.toml"]
+# Bills taken as they stand at any size and skill, so that mass holds (docs/rules/works.md).
+fixed_inputs = ["ammonia_soda", "soap_works", "limestone_crusher", "crucible_steel", "bessemer", "bloomery",
+  "charcoal_furnace", "coke_furnace"]
+# Grain is cereal alone: meat and milk have markets of their own, so the farm's card is matter's wheat row and
+# not hand.toml's staple basket (which costs a month's whole diet, meat and dairy in it).
+land_alone = ["grain"]
+
+# Opening stocks (stock0) of the compile's goods, a resident's month of sales: measured by the core's
+# opening_sales example on the foundry world (16 December 2026; the table itself was not kept in git). A good
+# with no measure opens empty. Measured, not chosen; kept here because no command in git measures it again.
+[opening]
+grain = 2.108823778697
+wool = 0.08678550496339
+timber = 1.100465528141
+stone = 59.66715568976
+clay = 0.005533364624794
+iron_ore = 0.001753123724654
+coal = 2.97076098696
+charcoal = 0.0008151607114712
+iron = 3.728164534756e-12
+steel = 0.0
+tools = 0.00321515620763
+cloth = 0.4323671744039
+bricks = 2.002760486537
+machinery = 0.06215214749575
+rails = 0.0
+services = 0.1972403175757
+building = 62.38300226414
+lumber = 7.361618047644e-08
+lime = 0.1067449405098
+beer = 0.2778494248102
+pottery = 0.7269566289564
+gas = 0.0
+chemicals = 0.0007835058696647
+glass = 0.0847417756038
+paper = 0.3056548287129
+electricity = 0.0
+electricals = 0.0
+oil = 0.0
+fertiliser = 0.0
+care = 0.0
+coke = 0.0
+firebrick = 3.060410250146e-06
+bar_iron = 0.0001996411041782
+crushed_limestone = 0.2015392240068
+calcium_carbonate = 0.0001818601885957
+hard_soap = 0.0
+
+# ------------------------------------------------------------------------------------------------ loads
+[load]
+# A load of a material weighs what a load of grain does, 18.1 kg (docs/designs/units.md). A thing's load is as
+# many as weigh that, and never less than one: a load of cars is one car.
+kg = 18.1
+# How deep a fold may go before it is cut (capture49.rs's 28: deep enough for every chain the catalogue had).
+fold_depth = 28
+# A good with no mass (a journey, a message, a film show) comes in loads of what one hour of work bought in
+# its first decade, so that its price sits among the others'. A unit of no mass is a convention, and this is it.
+massless_hours = 1.0
+# The share of a stock lost a month: food a twenty-fifth, everything else a quarter of a per cent (the
+# export's first estimates; no source read).
+decay = 0.004
+food_decay = 0.04
+# A works' usual size (K0, loads a month) where matter's bill gives no least works: as many loads as are worth
+# 450 hours, between 2 and 3,200 (make_world.py's rule, kept).
+# A works whose row matter has no plant bill for is given plant worth so many months of what it makes, at its
+# first decade's price, put up as building work. Matter's own generic charge for such a row, a fifth of its
+# hours a year, leaves a works that turns expensive materials over a few days' worth of plant, and returns of
+# several hundred per cent a year in 1750. Half a year is about the fixed capital of British industry and trade
+# against its output in the 1760s in Feinstein's estimates (from memory, not checked against the tables).
+no_bill_months = 6.0
+least_k0 = 2.0
+most_k0 = 3200.0
+usual_value = 450.0
+
+# ------------------------------------------------------------------------------------------------ what is picked
+# The finished goods: what households buy, by the need it serves (the core's [services.props] families), and
+# the machines works and carters buy. Everything upstream of these follows by the rule. The lists are
+# select_goods.py's of 16 December 2026, which a person wrote by looking down matter's catalogue; a key of it
+# that matter does not make in any decade is left out.
+[[pick]]
+need = "wares"
+why = "household wares: crockery, glass, metal and stone things for the house, matter's products and materials that a household keeps"
+# Creamware and china are the game's pottery, tumblers and sheet glass its glass (hand.toml): no second market.
+keys = ["prod:tableware", "prod:canvas",
+  "mat:leather", "mat:pewter", "mat:porcelain", "mat:bronze", "mat:brass", "mat:stainless",
+  "nat:beeswax", "nat:tallow", "nat:ice",
+  "prod:inv:incandescent_lamp", "prod:inv:gas_cooker", "prod:inv:tungsten_lamp", "prod:inv:vacuum_cleaner",
+  "prod:inv:refrigerator", "prod:inv:air_conditioner", "prod:inv:washing_machine", "prod:inv:heat_pump", "prod:inv:microwave_oven"]
+
+[[pick]]
+need = "clothing"
+why = "cloth and clothing of each fibre"
+keys = ["prod:cloth:flax", "prod:cloth:silk", "prod:cloth:cotton", "prod:cloth:hemp", "prod:cloth:nylon", "prod:clothing"]
+
+[[pick]]
+need = "shelter"
+why = "the parts of a house: floors by storey, walls, the water main and the line to the house, and the materials of walls (fired clay is the game's bricks: no second market)"
+keys = ["prod:floor", "prod:envelope", "prod:shelter", "prod:building:1", "prod:building:2", "prod:building:4", "prod:building:8",
+  "prod:building:12", "prod:building:20", "prod:building:40", "prod:building:80", "prod:pipe:water_main", "prod:line:house",
+  "mat:glass_wool", "mat:brickwork_lime", "mat:brickwork_cement", "mat:ashlar", "mat:concrete",
+  "mat:reinforced_concrete", "mat:lime_concrete"]
+
+[[pick]]
+need = "implements"
+why = "tools and machines: edge tools and metal cutting, tool steels, and the inventions a household or a small works buys as an implement"
+keys = ["prod:edge:wood", "prod:machining:soft", "prod:machining:medium", "prod:machining:hard",
+  "mat:tool_steel", "mat:hss", "mat:carbide", "mat:natural_rubber",
+  "prod:machine:electric_drive", "prod:machine:cutter", "prod:machine:coal_cutter", "prod:machine:pit_haulage",
+  "prod:machine:tractor", "prod:machine:combine", "prod:machine:typewriter", "prod:machine:office_machines",
+  "prod:machine:office_computing", "prod:machine:robot", "prod:machine:moving_line", "prod:machine:automatic_machine",
+  "prod:inv:sewing_machine", "prod:inv:safety_lamp", "prod:inv:seed_drill", "prod:inv:spinning_jenny", "prod:inv:water_frame",
+  "prod:inv:threshing_machine", "prod:inv:cotton_gin", "prod:inv:screw_lathe", "prod:inv:power_loom", "prod:inv:reaper",
+  "prod:inv:steam_hammer", "prod:inv:steam_shovel", "prod:inv:arithmometer", "prod:inv:rock_drill", "prod:inv:tractor",
+  "prod:inv:milking_machine", "prod:inv:chainsaw", "prod:inv:combine_harvester", "prod:inv:solar_panel", "prod:inv:industrial_robot"]
+
+[[pick]]
+need = "comfort"
+why = "the things that carry journeys, messages, news and pictures. The services themselves (a journey, a message, the news, a film show, bookkeeping, laundry, light) and freight are no goods: a good changes hands and can leave the yard (goods.md, 'What a good is'); they are left to the game's carriage and shops (goods.md, piece 7)"
+keys = ["prod:inv:slide_rule", "prod:inv:stage_coach", "prod:inv:hand_press", "prod:inv:penny_post", "prod:inv:telegraph_instrument",
+  "prod:inv:telephone", "prod:inv:safety_bicycle", "prod:inv:phonograph", "prod:inv:wireless_telegraph", "prod:inv:motor_car",
+  "prod:inv:motor_bus", "prod:inv:motor_ship", "prod:inv:mass_car", "prod:inv:electric_tram", "prod:inv:cinema", "prod:inv:film_print",
+  "prod:inv:radio_set", "prod:inv:television_set", "prod:inv:transistor_radio", "prod:inv:colour_television", "prod:inv:personal_computer",
+  "prod:inv:mobile_phone", "prod:inv:modern_car", "prod:inv:flat_television", "prod:inv:laptop", "prod:inv:smartphone", "prod:inv:electric_car"]
+
+[[pick]]
+need = "table"
+why = "a richer food than grain: households take milk and meat in place of part of the ration (data/matter/README.md, Farm bills)"
+keys = ["nat:milk", "nat:meat", "prod:food:kept"]
+
+[[pick]]
+need = "works"
+why = "machines works and carters buy (the tasks' table, below): the steam hoist and the lorry"
+keys = ["prod:machine:hoist", "prod:machine:lorry"]
+
+# Never a market: free goods and energy are the rows' own; the explosives, nuclear fuel and medicines were left
+# out of the first export and nothing yet buys them; land and the soil's nutrients belong to the land.
+[skip]
+kinds = []
+keys = ["nat:land", "nat:N", "nat:K", "nat:P", "nat:co2", "air", "water", "work", "electricity", "draught", "steam_aboard"]
+pieces = ["black_powder", "anfo", "dynamite", "rock_blasted", "nuclear", "uranium", "vaccine", "penicillin"]
+
+# ------------------------------------------------------------------------------------------------ the land
+[[land]]
+key = "nat:grass"
+sector = "meadow"
+row = "hay at 3 t a hectare by plough and sickle"
+measured = "pasture"
+field = "pasture"
+class = "pasture"
+label = "Hay meadow"
+square = "a hay meadow"
+district = "hay meadows"
+why = "Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed."
+
+# ------------------------------------------------------------------------------------------------ the ground
+# Every site a card digs or tills, and the field it lies in. Until the planet's ores are laid
+# (goods.md, piece 4), a raw good names the field it would come from: coal, ore, wood, land, water or sea.
+# A deposit is named without its grade and depth.
+[field]
+"porphyry copper" = "ore"
+"volcanogenic massive sulfide" = "ore"
+"sediment-hosted copper" = "ore"
+"copper belt cobalt and copper" = "ore"
+"oxidised copper" = "ore"
+"native copper in basalt" = "ore"
+"banded iron formation" = "ore"
+"ironstone of the coal measures" = "ore"
+"oolitic ironstone" = "ore"
+"titaniferous magnetite" = "ore"
+"magmatic nickel sulfide" = "ore"
+"nickel laterite" = "ore"
+"layered intrusion chromite and platinum reef" = "ore"
+"podiform chromite" = "ore"
+"bauxite" = "ore"
+"gold placer" = "ore"
+"tin placer" = "ore"
+"heavy mineral sands" = "ore"
+"lode tin" = "ore"
+"tungsten skarn" = "ore"
+"tungsten vein" = "ore"
+"lead and zinc in limestone" = "ore"
+"sedimentary exhalative lead, zinc and silver" = "ore"
+"zinc oxide ore" = "ore"
+"silver vein" = "ore"
+"epithermal gold and silver" = "ore"
+"orogenic gold" = "ore"
+"cobalt, nickel, arsenide and silver veins" = "ore"
+"mercury" = "ore"
+"antimony vein" = "ore"
+"molybdenum porphyry" = "ore"
+"rare-metal pegmatite" = "ore"
+"carbonatite" = "ore"
+"ion-adsorption clay" = "ore"
+"phosphorite" = "ore"
+"marine evaporite" = "ore"
+"lithium brine" = "water"
+"sea water" = "sea"
+"nitrate caliche" = "ore"
+"borate lake beds" = "ore"
+"peat bog" = "coal"
+"lignite field" = "coal"
+"sub-bituminous coal field" = "coal"
+"bituminous coal field" = "coal"
+"anthracite field" = "coal"
+"oil shale" = "coal"
+"oil field" = "coal"
+"natural gas field" = "coal"
+"limestone" = "ore"
+"dolomite rock" = "ore"
+"silica sand" = "ore"
+"fireclay and kaolin" = "ore"
+"fluorspar vein" = "ore"
+"bedded barite" = "ore"
+"magnesite" = "ore"
+"gypsum bed" = "ore"
+"native sulfur in salt domes" = "ore"
+"flake graphite" = "ore"
+"cryolite pegmatite" = "ore"
+"celestine bed" = "ore"
+"beryllium tuff" = "ore"
+"thortveitite pegmatite" = "ore"
+# Sites that are no deposit: the land a crop or a herd stands on, the woods, the town's own ground, water
+# falling on a wheel, the wind, the pans the sea fills and the whales of the sea.
+farmland = "land"
+"town land" = "land"
+forest = "wood"
+"falling water" = "water"
+wind = "land"
+"salt pans" = "sea"
+whales = "sea"
+
+# ------------------------------------------------------------------------------------------------ labels
+# A good's label where matter's own name of it reads badly on a panel: the labels the first export chose by
+# hand (make_world.py and stage-final.py, 16 December 2026), kept by matter's key, and a few for goods new to
+# this export. Every other label is matter's name, cut as make_world.py's `display` cut it.
+[label]
+ore_lithium_brine_ore_rich_50_m = "Lithium brine"  # ore:261
+ore_natural_gas_field_ore_rich_54_m = "Gas deposit"  # ore:333
+crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = "Broken cobalt ore"  # crushed:195
+crushed_limestone_ore_typical = "Broken limestone"  # crushed:349
+crushed_bedded_barite_ore_rich_50_m = "Broken barite"  # crushed:369
+el_s = "Sulphur"  # el:S
+cpd_h2so4 = "Sulphuric acid"  # cpd:H2SO4
+cp_chloride_na = "Salt"  # cp:Chloride:Na
+cpd_hcl = "Hydrochloric acid"  # cpd:HCl
+cp_oxide_ca = "Calcium oxide"  # cp:Oxide:Ca
+cpd_nano3 = "Sodium nitrate"  # cpd:NaNO3
+cpd_hf = "Hydrogen fluoride"  # cpd:HF
+el_fe = "Refined iron"  # el:Fe
+cpd_c2h6 = "Refined ethane"  # cpd:C2H6
+el_co = "Cobalt (Co)"  # el:Co
+mat_glass = "Soda glass"  # mat:glass
+mat_brickwork_lime = "Lime brickwork"  # mat:brickwork_lime
+mat_brickwork_cement = "Cement brickwork"  # mat:brickwork_cement
+mat_natural_rubber = "Natural rubber"  # mat:natural_rubber
+mat_synthetic_rubber = "Synthetic rubber"  # mat:synthetic_rubber
+mat_silicon_solar = "Solar silicon"  # mat:silicon_solar
+mat_silicon_electronic = "Electronic silicon"  # mat:silicon_electronic
+grass = "Fodder"  # nat:grass
+ice = "Pond ice"  # nat:ice
+food_kept = "Preserved meat"  # prod:food:kept
+clothing = "Winter clothes"  # prod:clothing
+mat_wire_iron = "Iron wire"  # mat:wire_iron
+floor = "Spanning floor"  # prod:floor
+envelope = "Outer wall"  # prod:envelope
+edge_wood = "Woodworking edge"  # prod:edge:wood
+machine_hoist = "Steam hoist"  # prod:machine:hoist
+machine_electric_drive = "Electric crane"  # prod:machine:electric_drive
+machine_cutter = "Electric coal cutter"  # prod:machine:cutter
+machine_pit_haulage = "Pit locomotive"  # prod:machine:pit_haulage
+machine_tractor = "Farm tractor"  # prod:machine:tractor
+machine_combine = "Horse-drawn combine"  # prod:machine:combine
+machine_robot = "Assembly robot"  # prod:machine:robot
+machine_office_machines = "Adding machine"  # prod:machine:office_machines
+machine_office_computing = "Office computer"  # prod:machine:office_computing
+high_pressure_engine = "High-pressure engine"  # prod:inv:high_pressure_engine
+mass_car = "Factory car"  # prod:inv:mass_car
+tractor = "Petrol tractor"  # prod:inv:tractor
+modern_processor = "Processor"  # prod:inv:modern_processor
+television_set = "Television"  # prod:inv:television_set
+flat_television = "Flat screen"  # prod:inv:flat_television
+personal_computer = "Home computer"  # prod:inv:personal_computer
+
+# ------------------------------------------------------------------------------------------------ the household
+[need]
+# What a load of a finished good is worth to a household, by its need: its opening price over the quote of
+# the need. The quotes are make_world.py's first estimates (no source read): a load of wares counts as 1.3 of
+# the need's units, and so on.
+quote = { shelter = 0.06, implements = 0.8, comfort = 3.3, wares = 1.3, clothing = 1.8, table = 1.0, works = 1.0 }
+# A ration of the staple, Mcal: an 18.1 kg load of grain, four fifths of it to the table at 3.4 Mcal a kg
+# (data/matter/README.md, Farm bills).
+ration_mcal = 49.232
+
+# The food in a load of each richer food, Mcal (data/matter/README.md, Farm bills): fresh meat 2.5 Mcal a kg,
+# milk 0.65, preserved meat 48 Mcal a load from 19.2 kg of meat and 5.76 kg of salt.
+[food]
+"nat:meat" = 45.25
+"nat:milk" = 11.765
+"prod:food:kept" = 48.0
+
+# ------------------------------------------------------------------------------------------------ discovery
+# An idea not known in 1750 is found when its town has made so many loads of the practice its group belongs
+# to, times one more than its parents (make_world.py's first estimates; goods.md piece 6 replaces them).
+[discover]
+machinery = 8000.0
+other = 15000.0
+
+# ------------------------------------------------------------------------------------------------ refusals
+[refuse]
+# A card may weigh this much more than its inputs, the air, the water and the ground it digs, for rounding
+# (docs/designs/units.md).
+mass_slack = 0.02
+# The opening year's return on plant outside which the export refuses a works known in 1750: a wide band, a
+# year's loss of half the plant to twice the plant (goods.md, piece 3).
+least_return = -0.5
+most_return = 2.0
+
+# ------------------------------------------------------------------------------------------------ groups
+# The Markets screen's groups, first match wins (groups.py's rule of 16 December 2026).
+[[group]]
+section = "farm"
+label = "Livestock and food"
+keys = ["nat:meat", "nat:milk", "prod:food:kept", "nat:grass"]
+
+[[group]]
+section = "farm"
+label = "Rural products"
+keys = ["nat:ice", "nat:tallow", "nat:beeswax", "nat:bark", "nat:hide", "mat:leather"]
+
+[[group]]
+section = "fuel_power"
+label = "Refined fuels"
+pieces = ["ethane", "anthracite", "coal", "gas field"]
+
+[[group]]
+section = "metals"
+label = "Ores and deposits"
+kinds = ["ore"]
+
+[[group]]
+section = "metals"
+label = "Broken ores"
+kinds = ["crushed"]
+
+[[group]]
+section = "metals"
+label = "Concentrates"
+kinds = ["mix"]
+
+[[group]]
+section = "stone_clay"
+label = "Minerals"
+kinds = ["min"]
+
+[[group]]
+section = "chemicals"
+label = "Elements"
+kinds = ["el"]
+keys = ["S", "H", "C", "Cl"]
+
+[[group]]
+section = "metals"
+label = "Refined metals"
+kinds = ["el"]
+
+[[group]]
+section = "chemicals"
+label = "Oxides"
+kinds = ["cp", "cpd"]
+pieces = ["Oxide"]
+
+[[group]]
+section = "chemicals"
+label = "Salts and acids"
+kinds = ["cp", "cpd"]
+
+[[group]]
+section = "textiles"
+label = "Fibres"
+keys = ["mat:flax", "mat:hemp", "mat:cotton", "mat:silk"]
+
+[[group]]
+section = "metals"
+label = "Alloys"
+kinds = ["mat"]
+keys = ["tool_steel", "hss", "carbide", "bronze", "brass", "pewter", "stainless", "steel_magnet"]
+
+[[group]]
+section = "stone_clay"
+label = "Glass and china"
+kinds = ["mat"]
+keys = ["glass", "glass_wool", "porcelain", "fired_clay"]
+
+[[group]]
+section = "chemicals"
+label = "Rubber and plastics"
+kinds = ["mat"]
+pieces = ["rubber", "latex", "pvc", "polyethylene"]
+
+[[group]]
+section = "made_goods"
+label = "Components"
+kinds = ["mat"]
+pieces = ["silicon"]
+
+[[group]]
+section = "stone_clay"
+label = "Masonry"
+kinds = ["mat"]
+
+[[group]]
+section = "textiles"
+label = "Fabrics and dress"
+starts = ["cloth", "dye", "canvas", "clothing"]
+
+[[group]]
+section = "services"
+label = "Journeys and services"
+starts = ["svc:", "carriage:"]
+
+[[group]]
+section = "stone_clay"
+label = "Construction"
+starts = ["building:", "arch:", "shelter", "floor", "envelope", "pipe:", "line:"]
+
+[[group]]
+section = "metals"
+label = "Metalworking"
+starts = ["furnace:", "die:", "machining:", "edge:"]
+
+[[group]]
+section = "stone_clay"
+label = "Glass and china"
+starts = ["creamware", "china", "tumblers", "sheet_glass", "tableware"]
+
+[[group]]
+section = "made_goods"
+label = "Workshop machines"
+starts = ["machine:"]
+
+[[group]]
+section = "made_goods"
+label = "Components"
+keys = ["induction_motor", "lithium_battery", "integrated_circuit", "microprocessor", "memory_chip", "modern_processor", "memory"]
+
+[[group]]
+section = "made_goods"
+label = "Communications"
+keys = ["hand_press", "penny_post", "telegraph_instrument", "telephone", "phonograph", "wireless_telegraph", "cinema", "film_print", "radio_set",
+  "television_set", "transistor_radio", "colour_television", "personal_computer", "mobile_phone", "flat_television", "laptop", "smartphone", "automatic_exchange"]
+
+[[group]]
+section = "made_goods"
+label = "Vehicles"
+keys = ["stage_coach", "safety_bicycle", "motor_car", "motor_bus", "motor_ship", "mass_car", "electric_tram", "modern_car", "electric_car", "petrol"]
+
+[[group]]
+section = "made_goods"
+label = "Farm machines"
+keys = ["seed_drill", "threshing_machine", "cotton_gin", "reaper", "tractor", "milking_machine", "combine_harvester"]
+
+[[group]]
+section = "made_goods"
+label = "Machine tools"
+keys = ["slide_rule", "spinning_jenny", "water_frame", "screw_lathe", "power_loom", "steam_hammer", "steam_shovel", "arithmometer", "rock_drill",
+  "chainsaw", "industrial_robot"]
+
+[[group]]
+section = "made_goods"
+label = "Household goods"
+
+# ------------------------------------------------------------------------------------------------ machines for tasks
+# Two machines of the tasks' table that works of the export make (commit 2bfe20f6, 16 December 2026): the
+# steam hoist, which works buy, and the lorry, which carters buy. Each block is written into tasks.toml in
+# place of the compile's own [[use]] of the same name; {good} is the good's name, {plant} the loads that make
+# one machine (one over matter's machines in a load). The numbers are the commit's, each said where it is.
+[[task_use]]
+name = "hoist"
+key = "prod:machine:hoist"
+text = """
+# Works can buy the steam hoist from the crane makers ({good}), even after electric drives have been devised.
+# The cutter still replaces it at the pit. A crane is {plant} loads. Allow a crane operator and thirty years
+# of service, as in matter's machines.toml. The handling calculation gives 18.558 hands
+# (labour::hoist_handling_hands); divide by the low end of haul's schedule, 0.3, as in labour::scale_of:
+# scale = 1 / (18.558 * 0.3). Keep the existing coal bill until the useful work in matter can be converted
+# to fuel at the boiler.
+
+[[use]]
+name = "hoist"
+target = 1850
+class = "haul"
+on = ["works", "quarry", "claypit", "ironmine", "coalmine"]
+from = 0.0
+reach = 1.0
+plant = { {good} = {plant} }
+run = { coal = 5.2 }
+minders = 1.0
+life = 30.0
+pace = 0.03
+cap = 8.0
+found_after = 1901
+discover = { machinery = 4100000.0 }
+scale = 0.179617056436
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "hoist", ceiling = 1.0, source = "reasoned, no measure of winding by steam after 1900 found: docs/designs/ladders.md, the hoist, rung 1" },
+]
+"""
+
+[[task_use]]
+name = "lorry"
+key = "prod:machine:lorry"
+text = """
+# ----------------------------------------------------------------------------------------------------
+# The carters buy the lorry from its works ({good}), paying from their till. The works has already bought
+# the machinery, steel, wood and rubber. A truck is {plant} loads. As in matter, allow one driver, eight
+# years of service and three hands of hauling: scale = 1 / (3 * 0.3). The fuel allowance and the quality
+# ladder remain estimates.
+
+[[use]]
+name = "lorry"
+target = 1910
+class = "haul"
+on = ["carting"]
+from = 0.0
+reach = 1.0
+plant = { {good} = {plant} }
+run = { oil = 0.56 }
+minders = 1.0
+life = 8.0
+pace = 0.09
+cap = 50.0
+found_after = 1905
+discover = {}
+idea = "motor_vehicle"
+scale = 1.11111111111
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "motor_vehicle", ceiling = 1.5, source = "4 to 5 tonnes at 12 mph (Daimler Truck; HC Deb 28 February 1928) over the unit's 60 tonne-km an hour" },
+    { idea = "pneumatic_tyre", ceiling = 2.5, source = "Road Traffic Act 1930 and Commercial Motor, 16 March 1934: 6 tonnes at the tyre's 25 km/h, over 60" },
+    { idea = "diesel_lorry", ceiling = 6.3, source = "Commercial Motor, 16 February 1934: AEC's eight-wheeler, 15.0 tonnes, at the vehicle's 25 km/h, over 60" },
+    { idea = "articulated_lorry", ceiling = 8.3, source = "Lyness (1992): 20 tonnes on a four-axle articulated lorry from 1964, at the vehicle's 25 km/h, over 60" },
+    { idea = "container", ceiling = 12.3, source = "Rybczynski (2006), reviewing Levinson (2006): loading 37 times cheaper; loading a third of carting's hauling, reasoned" },
+    { idea = "routed_lorry", ceiling = 19.0, source = "Commercial Motor, 1 February 2001: 29 tonnes at 44 t; DfT RFS0117, empty running; the container's saving carried on" },
+]
+"""
+
+# The same two machines are bought outside the cards, by the tasks' table: a buyer the refusal counts.
+[[buyer]]
+key = "prod:machine:hoist"
+who = "the works' and pits' hauling (tasks.toml, [[use]] hoist)"
+
+[[buyer]]
+key = "prod:machine:lorry"
+who = "the carters' hauling (tasks.toml, [[use]] lorry)"
