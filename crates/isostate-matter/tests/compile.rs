@@ -69,7 +69,15 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
     let file = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
     let (a, b) = (file(&old), file(&new));
     assert_eq!(a.methods.len(), b.methods.len());
-    assert!(b.good("bar_iron").unwrap().price < a.good("bar_iron").unwrap().price);
+    // The clay shaft with its bellows and shelter (clay_shaft.toml) buys nothing a region without iron lacks,
+    // where the ordinary bill is a share of a puddling works of iron and machines. At 260 kg a year it costs more
+    // a load of capacity than that large works' share, so its iron is dearer, by less than a tenth (0.1117 to
+    // 0.1214 on 18 December 2026).
+    let (pa, pb) = (a.good("bar_iron").unwrap().price, b.good("bar_iron").unwrap().price);
+    assert!(pb > pa && pb < 1.1 * pa, "{pa} {pb}");
+    let shaft_plant = &b.methods.iter().find(|m| m.name == "bloomery").unwrap().capital;
+    assert!(shaft_plant.keys().all(|k| ["clay", "lumber", "timber"].contains(&k.as_str())), "{shaft_plant:?}");
+    assert!(a.methods.iter().find(|m| m.name == "bloomery").unwrap().capital.keys().any(|k| ["iron", "bar_iron", "machinery"].contains(&k.as_str())));
     assert!(b.good("bricks").unwrap().price < a.good("bricks").unwrap().price);
     for (before, after) in old.cards.iter().zip(&new.cards) {
         assert_eq!((&before.method, &before.output, &before.inputs, before.heat, before.labor),
@@ -78,19 +86,21 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
             assert_eq!(before.capital, after.capital);
         }
     }
-    for (works, material, kg, unit, output, annual) in [
-        ("bloomery", "clay", 70.0, 36.3, 18.1, 260.0),
-        ("brickworks", "timber", 18000.0, 29.0, 29.0, 4380954.0),
-    ] {
+    let shaft = [("clay", 70.0, 36.3), ("lumber", 20.0, 21.8), ("timber", 300.0, 29.0)];
+    let clamp = [("timber", 18000.0, 29.0)];
+    for (works, materials, output, annual) in [("bloomery", &shaft[..], 18.1, 260.0), ("brickworks", &clamp[..], 29.0, 4380954.0)] {
         let c = new.cards.iter().find(|c| c.method == works).unwrap();
         let bill = c.capital.as_ref().unwrap();
-        let expected = kg / unit * 12.0 * output / annual;
-        assert_eq!(bill.len(), 1);
-        assert!((bill[material] - expected).abs() < 1e-12);
+        // the materials alone: the hours of erecting them are left out, as every bill's are
+        assert_eq!(bill.len(), materials.len());
         assert!(c.bill.contains("estimated") && !c.bill_left.is_empty());
         let written = &b.methods.iter().find(|m| m.name == works).unwrap().capital;
-        assert_eq!(written.len(), 1);
-        assert!((written[material] / expected - 1.0).abs() < 0.0005);
+        assert_eq!(written.len(), materials.len());
+        for &(material, kg, unit) in materials {
+            let expected = kg / unit * 12.0 * output / annual;
+            assert!((bill[material] - expected).abs() < 1e-12, "{works} {material}");
+            assert!((written[material] / expected - 1.0).abs() < 0.0005, "{works} {material}");
+        }
     }
 }
 
@@ -116,7 +126,7 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
     // Per monthly load of capacity. The stack still buys firebrick to
     // run, and the yard still needs ordinary brick and sawn timber.
     let stack_kg = [("bar_iron", 2862.0 + 2422.0, 18.1), ("stone", 339802.0 + 1019406.0, 39.9),
-        ("bricks", 28000.0, 29.0), ("clay", 7000.0, 36.3)];
+        ("bricks", 28000.0, 29.0), ("clay", 7000.0, 36.3), ("lumber", 6000.0, 21.8), ("timber", 10000.0, 29.0)];
     let mill_kg = [("bricks", 259228.0 + 36000.0 + 135453.0, 29.0), ("lumber", 20000.0, 21.8), ("stone", 2000.0, 39.9)];
     let kiln_kg = [("stone", 123000.0, 39.9), ("bar_iron", 1160.0, 18.1)];
     for (name, output, annual, materials) in [
@@ -196,7 +206,7 @@ fn a_plant_bill_needs_a_matching_method_and_positive_masses() {
         SHAFT.replace("method = \"bloomery\"", "method = \"missing\""),
         SHAFT.replace("wrought iron by bloomery", "wrought iron by finery"),
         SHAFT.replace("260.0", "0.0"),
-        SHAFT.replace("clay = 70.0", ""),
+        SHAFT.replace("{ clay = 70.0, lumber = 20.0, timber = 300.0 }", "{}"),
         SHAFT.replace("clay = 70.0", "unknown = 70.0"),
         SHAFT.replace("clay = 70.0", "clay = nan"),
         SHAFT.replace("clay = 70.0", "clay = -1.0"),
@@ -278,7 +288,8 @@ fn the_mill_replaces_hand_work_on_the_same_stone() {
     assert_eq!(b["inputs"]["stone"], a["inputs"]["stone"]);
     assert!(a["labor"].as_float().unwrap() > b["labor"].as_float().unwrap());
     assert!(b["capital"]["iron"].as_float().unwrap() > 0.0);
-    assert_eq!(a["capital"].as_table().unwrap().len(), 1);
+    // the breakers' tools, and the timber and lumber of their lean-to, riddles and barrow (hand_breaking.toml)
+    assert_eq!(a["capital"].as_table().unwrap().len(), 3);
     assert!(w.cards.iter().find(|c| c.method == "limestone_stamps").unwrap().acc.folds.contains_key("work"));
     assert!(build("", stamps).is_err());
     for bad in [
@@ -318,7 +329,8 @@ fn the_breaker_has_two_hammers_and_no_drive() {
     assert!((d.own[0] - 17.6155 * 39.9 / 1000.0).abs() < 1e-12);
     let kg = compile::read_game(&t.content).unwrap().unit_kg("tools").unwrap();
     let kit = d.capital.as_ref().unwrap();
-    assert_eq!(kit.len(), 1);
+    assert_eq!(kit.len(), 3);
+    assert!(kit["timber"] > 0.0 && kit["lumber"] > 0.0);
     assert!((kit["tools"] * kg * 170305.0 / (12.0 * 39.9) - 2.722).abs() < 1e-10);
     let written = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
     let (a, b) = (written(&before), written(&after));
@@ -815,7 +827,7 @@ fn a_fold_that_uses_up_its_whole_output_is_reported() {
     let map = compile::Map { of: Default::default(), fuel: Default::default() };
     let folder = compile::Folder {
         mx: &mx, map: &map, fold: [(work, engine), (heat, heater)].into(),
-        count: Default::default(), depth: 24, year: 1850, best: &Default::default(),
+        count: Default::default(), depth: 24, year: 1850, best: &Default::default(), fold_inv: false,
     };
     let mut acc = compile::Acc::default();
     folder.take(&mut acc, work, 1.0, false, 1);

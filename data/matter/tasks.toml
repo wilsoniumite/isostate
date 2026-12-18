@@ -418,7 +418,7 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 names = ["coalmine"]
 theta = [0.0, 0.81, 0.0, 0.51, 0.0]
 
-# Every [[use]] below is copied as text from data/tasks.toml as of commit 7ca8dbe6b (hand).
+# Every [[use]] below is copied as text from data/tasks.toml as of commit (the tree's own) (hand).
 
 # ----------------------------------------------------------------------------------------------------
 # Machines for tasks. Each `[[use]]` is one machine:
@@ -472,13 +472,12 @@ theta = [0.0, 0.81, 0.0, 0.51, 0.0]
 # only with `tree.stage` at 6 or more, and where they are not the hoist keeps the works and the pits.
 # ----------------------------------------------------------------------------------------------------
 
-# Works can buy the steam hoist from the crane makers (m2410), even after
-# electric drives have been devised. The cutter still replaces it at the pit.
-# At 0.0111786 units per load a crane takes 89.45664 loads. Allow a crane
-# operator and thirty years of service, as in Matter's machines.toml.
-# The handling calculation gives 18.558 hands. Divide by the low end of
-# haul's schedule as in labour::scale_of. Keep the existing coal bill
-# until the useful work in Matter can be converted to fuel at the boiler.
+# Works can buy the steam hoist from the crane makers (machine_hoist), even after electric drives have been devised.
+# The cutter still replaces it at the pit. A crane is 1 loads. Allow a crane operator and thirty years
+# of service, as in matter's machines.toml. The handling calculation gives 18.558 hands
+# (labour::hoist_handling_hands); divide by the low end of haul's schedule, 0.3, as in labour::scale_of:
+# scale = 1 / (18.558 * 0.3). Keep the existing coal bill until the useful work in matter can be converted
+# to fuel at the boiler.
 
 [[use]]
 name = "hoist"
@@ -487,7 +486,7 @@ class = "haul"
 on = ["works", "quarry", "claypit", "ironmine", "coalmine"]
 from = 0.0
 reach = 1.0
-plant = { m2410 = 89.4566403664 }
+plant = { machine_hoist = 1 }
 run = { coal = 5.2 }
 minders = 1.0
 life = 30.0
@@ -627,7 +626,6 @@ rungs = [
     { idea = "power_loader", ceiling = 1.52, source = "4.49 / 2.96: 89.8 cwt a man-shift at the face in the first half of 1962, Hansard, HC Deb 23 July 1962, c101W" },
     { idea = "powered_supports", ceiling = 2.88, source = "8.53 / 2.96: 8.53 tonnes a man-shift at the face in 1978, Hansard, HC Deb 5 February 1979, c36W" },
 ]
-replaces = "hoist"
 
 # The combine and the milking machine: tending on the farms and the pastures (reaping, threshing,
 # milking, driving the field's machines), from the content after 1900. Made of machinery and steel,
@@ -849,11 +847,10 @@ rungs = [
 ]
 
 # ----------------------------------------------------------------------------------------------------
-# The carters buy the lorry from its works (m2417), paying from their till.
-# The works has already bought the machinery, steel, wood and rubber.
-# One truck is 1 / 0.420158 loads. As in Matter, allow one driver, eight
-# years of service and three hands of hauling. The scale is 1 / (3 * 0.3).
-# The fuel allowance and the subsequent quality ladder remain estimates.
+# The carters buy the lorry from its works (machine_lorry), paying from their till. The works has already bought
+# the machinery, steel, wood and rubber. A truck is 1 loads. As in matter, allow one driver, eight
+# years of service and three hands of hauling: scale = 1 / (3 * 0.3). The fuel allowance and the quality
+# ladder remain estimates.
 
 [[use]]
 name = "lorry"
@@ -862,7 +859,7 @@ class = "haul"
 on = ["carting"]
 from = 0.0
 reach = 1.0
-plant = { m2417 = 2.3800570262 }
+plant = { machine_lorry = 1 }
 run = { oil = 0.56 }
 minders = 1.0
 life = 8.0
@@ -882,28 +879,6 @@ rungs = [
     { idea = "container", ceiling = 12.3, source = "Rybczynski (2006), reviewing Levinson (2006): loading 37 times cheaper; loading a third of carting's hauling, reasoned" },
     { idea = "routed_lorry", ceiling = 19.0, source = "Commercial Motor, 1 February 2001: 29 tonnes at 44 t; DfT RFS0117, empty running; the container's saving carried on" },
 ]
-
-# ----------------------------------------------------------------------------------------------------
-# The pit's own machines (docs/designs/pit-machines.md at v0.6.0, "The new uses" and "For the build"), laid ONLY under
-# `tasks.rungs`: each waits on an idea of its own name that data/content.toml lays only under the switch
-# (`rungs = true`), so with the switch off neither use is laid, and nothing here is read. They carry no
-# `pace`, `cap`, `found_after` or `discover`: `tasks.rungs`, through their
-# ideas, is their one switch. The minding is the pits' own.
-#
-# Sized against the game's cutter, the one machine of the pits the game had sized (plant 87.7 machinery and
-# 11.0 electrical goods, 1.10 electricity a month, minders 0.104, life 15, scale 1.0), and its physical twin
-# in matter, the chain cutter (1,067 kg, 26 kW at half the time, 9,734 MJ of electricity a month, two men,
-# 18 hands of haul), each by ratio, never absolutely (the game's unit of a cutter is not one machine):
-#   plant    the cutter's plant weighs 87.7 x 21.8 kg + 11.0 x 9.07 kg = 2,011.6 kg at docs/designs/units.md's
-#            units; the use's plant weighs that times its mass over 1,067 kg, in the goods its source gives
-#   run      the cutter's 1.10 electricity times the use's energy a month over 9,734 MJ; a run good other than
-#            electricity through units.md: electricity is what a station makes of 1.1 units of coal
-#   minders  0.104 times the use's crew over the cutter's two
-#   life     from the use's source (both outlive the cutter's 15 years, so the collieries' plant wears at
-#            their 20 under the switch: `tasks::land_life` wears a sector's plant at its longest life)
-#   scale    1.0 x (18 x 0.3) / (hands x lo), lo the lower knot of the use's class (0.3 haul, 1.0 tend):
-#            matter-labour's conversion carried over by ratio
-# Nothing here is refitted after a run.
 
 # The pit's haulage below ground: locomotives and belts in the roads, with bunkers, carrying the coal, men
 # and supplies from the face to the shaft. Its plant is not the face's, so it is a use of its own. It holds

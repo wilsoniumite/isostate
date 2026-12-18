@@ -1,1246 +1,875 @@
-# Written by tools/market_tasks.py from markets.csv and Matter's direct hours.
+# Written by the export (cargo run -p isostate-matter -- compile) from matter's hours by class at 1750.
 # Shares in order of haul, tend, clerk, judge and presence.
 
 [[kind]]
-name = "craft_18"
+name = "make_el_c"
 tasks = [0.3515, 0.5148, 0.0537, 0.0800, 0.0000]
-methods = ["craft_18"]
+methods = ["make_el_c"]
 
 [[kind]]
-name = "craft_55"
-tasks = [0.7602, 0.1397, 0.0197, 0.0504, 0.0300]
-methods = ["craft_55"]
-
-[[kind]]
-name = "craft_103"
-tasks = [0.8072, 0.1000, 0.0428, 0.0500, 0.0000]
-methods = ["craft_103"]
-
-[[kind]]
-name = "craft_124"
-tasks = [0.8072, 0.1000, 0.0428, 0.0500, 0.0000]
-methods = ["craft_124"]
-
-[[kind]]
-name = "craft_145"
-tasks = [0.7614, 0.1397, 0.0185, 0.0504, 0.0300]
-methods = ["craft_145"]
-
-[[kind]]
-name = "craft_181"
-tasks = [0.8192, 0.1000, 0.0308, 0.0500, 0.0000]
-methods = ["craft_181"]
-
-[[kind]]
-name = "craft_193"
-tasks = [0.7621, 0.1397, 0.0178, 0.0504, 0.0300]
-methods = ["craft_193"]
-
-[[kind]]
-name = "craft_214"
-tasks = [0.7589, 0.1397, 0.0210, 0.0504, 0.0300]
-methods = ["craft_214"]
-
-[[kind]]
-name = "craft_271"
-tasks = [0.8186, 0.1000, 0.0314, 0.0500, 0.0000]
-methods = ["craft_271"]
-
-[[kind]]
-name = "craft_280"
+name = "make_ore_lithium_brine_ore_rich_50_m"
 tasks = [0.0000, 0.9200, 0.0000, 0.0800, 0.0000]
-methods = ["craft_280"]
+methods = ["make_ore_lithium_brine_ore_rich_50_m"]
 
 [[kind]]
-name = "craft_289"
-tasks = [0.8196, 0.1000, 0.0304, 0.0500, 0.0000]
-methods = ["craft_289"]
-
-[[kind]]
-name = "craft_352"
+name = "make_ore_natural_gas_field_ore_rich_54_m"
 tasks = [0.0000, 0.9200, 0.0000, 0.0800, 0.0000]
-methods = ["craft_352"]
+methods = ["make_ore_natural_gas_field_ore_rich_54_m"]
 
 [[kind]]
-name = "craft_379"
-tasks = [0.7581, 0.1397, 0.0218, 0.0504, 0.0300]
-methods = ["craft_379"]
-
-[[kind]]
-name = "craft_394"
-tasks = [0.8153, 0.1000, 0.0347, 0.0500, 0.0000]
-methods = ["craft_394"]
-
-[[kind]]
-name = "craft_402"
-tasks = [0.7822, 0.1000, 0.0678, 0.0500, 0.0000]
-methods = ["craft_402"]
-
-[[kind]]
-name = "craft_403"
-tasks = [0.0000, 0.9200, 0.0000, 0.0800, 0.0000]
-methods = ["craft_403"]
-
-[[kind]]
-name = "craft_415"
-tasks = [0.8128, 0.1000, 0.0372, 0.0500, 0.0000]
-methods = ["craft_415"]
-
-[[kind]]
-name = "craft_463"
+name = "make_crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m"
 tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_463"]
+methods = ["make_crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m"]
 
 [[kind]]
-name = "craft_472"
+name = "make_crushed_limestone_ore_typical"
 tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_472"]
+methods = ["make_crushed_limestone_ore_typical"]
 
 [[kind]]
-name = "craft_487"
+name = "make_crushed_bedded_barite_ore_rich_50_m"
 tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_487"]
+methods = ["make_crushed_bedded_barite_ore_rich_50_m"]
 
 [[kind]]
-name = "craft_511"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_511"]
-
-[[kind]]
-name = "craft_532"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_532"]
-
-[[kind]]
-name = "craft_553"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_553"]
-
-[[kind]]
-name = "craft_589"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_589"]
-
-[[kind]]
-name = "craft_601"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_601"]
-
-[[kind]]
-name = "craft_622"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_622"]
-
-[[kind]]
-name = "craft_679"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_679"]
-
-[[kind]]
-name = "craft_688"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_688"]
-
-[[kind]]
-name = "craft_712"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_712"]
-
-[[kind]]
-name = "craft_721"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_721"]
-
-[[kind]]
-name = "craft_742"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_742"]
-
-[[kind]]
-name = "craft_748"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_748"]
-
-[[kind]]
-name = "craft_763"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_763"]
-
-[[kind]]
-name = "craft_771"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_771"]
-
-[[kind]]
-name = "craft_778"
-tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
-methods = ["craft_778"]
-
-[[kind]]
-name = "craft_803"
-tasks = [0.3942, 0.5311, 0.0253, 0.0494, 0.0000]
-methods = ["craft_803"]
-
-[[kind]]
-name = "craft_805"
-tasks = [0.3894, 0.5246, 0.0372, 0.0488, 0.0000]
-methods = ["craft_805"]
-
-[[kind]]
-name = "craft_816"
+name = "make_min_quartz"
 tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
-methods = ["craft_816"]
+methods = ["make_min_quartz"]
 
 [[kind]]
-name = "craft_821"
+name = "make_min_magnesite"
 tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
-methods = ["craft_821"]
+methods = ["make_min_magnesite"]
 
 [[kind]]
-name = "craft_833"
-tasks = [0.3944, 0.5312, 0.0250, 0.0494, 0.0000]
-methods = ["craft_833"]
-
-[[kind]]
-name = "craft_835"
-tasks = [0.3926, 0.5289, 0.0294, 0.0491, 0.0000]
-methods = ["craft_835"]
-
-[[kind]]
-name = "craft_842"
-tasks = [0.3944, 0.5314, 0.0248, 0.0494, 0.0000]
-methods = ["craft_842"]
-
-[[kind]]
-name = "craft_845"
-tasks = [0.3941, 0.5309, 0.0257, 0.0493, 0.0000]
-methods = ["craft_845"]
-
-[[kind]]
-name = "craft_864"
-tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
-methods = ["craft_864"]
-
-[[kind]]
-name = "craft_870"
-tasks = [0.2193, 0.7385, 0.0147, 0.0275, 0.0000]
-methods = ["craft_870"]
-
-[[kind]]
-name = "craft_879"
-tasks = [0.3862, 0.5203, 0.0451, 0.0484, 0.0000]
-methods = ["craft_879"]
-
-[[kind]]
-name = "craft_880"
-tasks = [0.3862, 0.5203, 0.0451, 0.0484, 0.0000]
-methods = ["craft_880"]
-
-[[kind]]
-name = "craft_884"
-tasks = [0.0000, 0.8584, 0.1416, 0.0000, 0.0000]
-methods = ["craft_884"]
-
-[[kind]]
-name = "craft_890"
-tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
-methods = ["craft_890"]
-
-[[kind]]
-name = "craft_893"
-tasks = [0.2182, 0.7348, 0.0197, 0.0273, 0.0000]
-methods = ["craft_893"]
-
-[[kind]]
-name = "craft_894"
-tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
-methods = ["craft_894"]
-
-[[kind]]
-name = "craft_896"
-tasks = [0.0356, 0.9599, 0.0045, 0.0000, 0.0000]
-methods = ["craft_896"]
-
-[[kind]]
-name = "craft_898"
-tasks = [0.2182, 0.7348, 0.0197, 0.0273, 0.0000]
-methods = ["craft_898"]
-
-[[kind]]
-name = "craft_904"
-tasks = [0.0061, 0.9867, 0.0072, 0.0000, 0.0000]
-methods = ["craft_904"]
-
-[[kind]]
-name = "craft_908"
+name = "make_el_s"
 tasks = [0.0580, 0.9287, 0.0133, 0.0000, 0.0000]
-methods = ["craft_908"]
+methods = ["make_el_s"]
 
 [[kind]]
-name = "craft_909"
-tasks = [0.0670, 0.8654, 0.0676, 0.0000, 0.0000]
-methods = ["craft_909"]
-
-[[kind]]
-name = "craft_910"
+name = "make_cpd_h2so4"
 tasks = [0.0000, 0.9207, 0.0793, 0.0000, 0.0000]
-methods = ["craft_910"]
+methods = ["make_cpd_h2so4"]
 
 [[kind]]
-name = "craft_912"
+name = "make_cp_chloride_na"
 tasks = [0.4191, 0.4398, 0.1411, 0.0000, 0.0000]
-methods = ["craft_912"]
+methods = ["make_cp_chloride_na"]
 
 [[kind]]
-name = "craft_914"
+name = "make_cpd_hcl"
 tasks = [0.1444, 0.7749, 0.0807, 0.0000, 0.0000]
-methods = ["craft_914"]
+methods = ["make_cpd_hcl"]
 
 [[kind]]
-name = "craft_920"
+name = "make_el_cl"
 tasks = [0.0000, 0.9068, 0.0932, 0.0000, 0.0000]
-methods = ["craft_920"]
+methods = ["make_el_cl"]
 
 [[kind]]
-name = "craft_922"
+name = "make_cp_oxide_ca"
 tasks = [0.3687, 0.5757, 0.0288, 0.0268, 0.0000]
-methods = ["craft_922"]
+methods = ["make_cp_oxide_ca"]
 
 [[kind]]
-name = "craft_928"
+name = "make_cpd_nano3"
 tasks = [0.0586, 0.9281, 0.0133, 0.0000, 0.0000]
-methods = ["craft_928"]
+methods = ["make_cpd_nano3"]
 
 [[kind]]
-name = "craft_931"
-tasks = [0.0586, 0.9281, 0.0133, 0.0000, 0.0000]
-methods = ["craft_931"]
-
-[[kind]]
-name = "craft_932"
+name = "make_cpd_hf"
 tasks = [0.1455, 0.7739, 0.0806, 0.0000, 0.0000]
-methods = ["craft_932"]
+methods = ["make_cpd_hf"]
 
 [[kind]]
-name = "craft_942"
-tasks = [0.0586, 0.9281, 0.0133, 0.0000, 0.0000]
-methods = ["craft_942"]
-
-[[kind]]
-name = "craft_943"
-tasks = [0.0586, 0.9281, 0.0133, 0.0000, 0.0000]
-methods = ["craft_943"]
-
-[[kind]]
-name = "craft_944"
-tasks = [0.4191, 0.4398, 0.1411, 0.0000, 0.0000]
-methods = ["craft_944"]
-
-[[kind]]
-name = "craft_945"
-tasks = [0.1316, 0.8241, 0.0443, 0.0000, 0.0000]
-methods = ["craft_945"]
-
-[[kind]]
-name = "craft_964"
-tasks = [0.0586, 0.9281, 0.0133, 0.0000, 0.0000]
-methods = ["craft_964"]
-
-[[kind]]
-name = "craft_965"
-tasks = [0.0147, 0.9620, 0.0233, 0.0000, 0.0000]
-methods = ["craft_965"]
-
-[[kind]]
-name = "craft_970"
-tasks = [0.4191, 0.4398, 0.1411, 0.0000, 0.0000]
-methods = ["craft_970"]
-
-[[kind]]
-name = "craft_974"
+name = "make_el_zn"
 tasks = [0.1491, 0.8014, 0.0495, 0.0000, 0.0000]
-methods = ["craft_974"]
+methods = ["make_el_zn"]
 
 [[kind]]
-name = "craft_975"
+name = "make_el_ag"
 tasks = [0.0580, 0.9287, 0.0133, 0.0000, 0.0000]
-methods = ["craft_975"]
+methods = ["make_el_ag"]
 
 [[kind]]
-name = "craft_981"
-tasks = [0.4018, 0.5324, 0.0411, 0.0247, 0.0000]
-methods = ["craft_981"]
-
-[[kind]]
-name = "craft_988"
-tasks = [0.0697, 0.8939, 0.0364, 0.0000, 0.0000]
-methods = ["craft_988"]
-
-[[kind]]
-name = "craft_993"
-tasks = [0.3880, 0.5547, 0.0573, 0.0000, 0.0000]
-methods = ["craft_993"]
-
-[[kind]]
-name = "craft_1041"
+name = "make_el_cu"
 tasks = [0.1491, 0.8014, 0.0495, 0.0000, 0.0000]
-methods = ["craft_1041"]
+methods = ["make_el_cu"]
 
 [[kind]]
-name = "craft_1046"
+name = "make_el_au"
 tasks = [0.4107, 0.5457, 0.0436, 0.0000, 0.0000]
-methods = ["craft_1046"]
+methods = ["make_el_au"]
 
 [[kind]]
-name = "craft_1058"
-tasks = [0.3807, 0.5890, 0.0303, 0.0000, 0.0000]
-methods = ["craft_1058"]
-
-[[kind]]
-name = "craft_1064"
-tasks = [0.0581, 0.9286, 0.0133, 0.0000, 0.0000]
-methods = ["craft_1064"]
-
-[[kind]]
-name = "craft_1066"
+name = "make_el_fe"
 tasks = [0.3863, 0.5608, 0.0529, 0.0000, 0.0000]
-methods = ["craft_1066"]
+methods = ["make_el_fe"]
 
 [[kind]]
-name = "craft_1081"
-tasks = [0.4140, 0.5432, 0.0428, 0.0000, 0.0000]
-methods = ["craft_1081"]
+name = "make_el_pt"
+tasks = [0.4117, 0.5463, 0.0420, 0.0000, 0.0000]
+methods = ["make_el_pt"]
 
 [[kind]]
-name = "craft_1084"
-tasks = [0.0977, 0.8744, 0.0279, 0.0000, 0.0000]
-methods = ["craft_1084"]
-
-[[kind]]
-name = "craft_1093"
+name = "make_el_sn"
 tasks = [0.3979, 0.5626, 0.0395, 0.0000, 0.0000]
-methods = ["craft_1093"]
+methods = ["make_el_sn"]
 
 [[kind]]
-name = "craft_1164"
-tasks = [0.0749, 0.8882, 0.0369, 0.0000, 0.0000]
-methods = ["craft_1164"]
-
-[[kind]]
-name = "craft_1165"
-tasks = [0.0876, 0.8872, 0.0252, 0.0000, 0.0000]
-methods = ["craft_1165"]
-
-[[kind]]
-name = "craft_1168"
+name = "make_el_w"
 tasks = [0.4098, 0.5587, 0.0315, 0.0000, 0.0000]
-methods = ["craft_1168"]
+methods = ["make_el_w"]
 
 [[kind]]
-name = "craft_1174"
-tasks = [0.3964, 0.5674, 0.0362, 0.0000, 0.0000]
-methods = ["craft_1174"]
-
-[[kind]]
-name = "craft_1194"
+name = "make_el_ni"
 tasks = [0.3997, 0.5572, 0.0431, 0.0000, 0.0000]
-methods = ["craft_1194"]
+methods = ["make_el_ni"]
 
 [[kind]]
-name = "craft_1214"
-tasks = [0.1038, 0.8613, 0.0349, 0.0000, 0.0000]
-methods = ["craft_1214"]
-
-[[kind]]
-name = "craft_1227"
+name = "make_el_al"
 tasks = [0.0804, 0.8933, 0.0263, 0.0000, 0.0000]
-methods = ["craft_1227"]
+methods = ["make_el_al"]
 
 [[kind]]
-name = "craft_1233"
+name = "make_el_pb"
 tasks = [0.1489, 0.8015, 0.0496, 0.0000, 0.0000]
-methods = ["craft_1233"]
+methods = ["make_el_pb"]
 
 [[kind]]
-name = "craft_1245"
+name = "make_cpd_c2h6"
 tasks = [0.0000, 0.9858, 0.0142, 0.0000, 0.0000]
-methods = ["craft_1245"]
+methods = ["make_cpd_c2h6"]
 
 [[kind]]
-name = "craft_1262"
-tasks = [0.3682, 0.5808, 0.0510, 0.0000, 0.0000]
-methods = ["craft_1262"]
-
-[[kind]]
-name = "craft_1492"
+name = "make_el_co"
 tasks = [0.3904, 0.5522, 0.0574, 0.0000, 0.0000]
-methods = ["craft_1492"]
+methods = ["make_el_co"]
 
 [[kind]]
-name = "craft_1510"
+name = "make_el_cr"
 tasks = [0.3864, 0.5629, 0.0507, 0.0000, 0.0000]
-methods = ["craft_1510"]
+methods = ["make_el_cr"]
 
 [[kind]]
-name = "craft_1567"
-tasks = [0.1258, 0.8318, 0.0424, 0.0000, 0.0000]
-methods = ["craft_1567"]
-
-[[kind]]
-name = "craft_1569"
+name = "make_el_sb"
 tasks = [0.3952, 0.5458, 0.0590, 0.0000, 0.0000]
-methods = ["craft_1569"]
+methods = ["make_el_sb"]
 
 [[kind]]
-name = "craft_1612"
+name = "make_el_in"
 tasks = [0.1283, 0.8298, 0.0419, 0.0000, 0.0000]
-methods = ["craft_1612"]
+methods = ["make_el_in"]
 
 [[kind]]
-name = "craft_1627"
+name = "make_mat_tool_steel"
 tasks = [0.0420, 0.9438, 0.0142, 0.0000, 0.0000]
-methods = ["craft_1627"]
+methods = ["make_mat_tool_steel"]
 
 [[kind]]
-name = "craft_1628"
+name = "make_mat_hss"
 tasks = [0.0420, 0.9439, 0.0141, 0.0000, 0.0000]
-methods = ["craft_1628"]
+methods = ["make_mat_hss"]
 
 [[kind]]
-name = "craft_1629"
+name = "make_mat_carbide"
 tasks = [0.0420, 0.9439, 0.0141, 0.0000, 0.0000]
-methods = ["craft_1629"]
+methods = ["make_mat_carbide"]
 
 [[kind]]
-name = "craft_1630"
+name = "make_mat_bronze"
 tasks = [0.0420, 0.9439, 0.0141, 0.0000, 0.0000]
-methods = ["craft_1630"]
+methods = ["make_mat_bronze"]
 
 [[kind]]
-name = "craft_1631"
+name = "make_mat_brass"
 tasks = [0.0420, 0.9438, 0.0142, 0.0000, 0.0000]
-methods = ["craft_1631"]
+methods = ["make_mat_brass"]
 
 [[kind]]
-name = "craft_1632"
+name = "make_mat_pewter"
 tasks = [0.0420, 0.9438, 0.0142, 0.0000, 0.0000]
-methods = ["craft_1632"]
+methods = ["make_mat_pewter"]
 
 [[kind]]
-name = "craft_1634"
+name = "make_mat_stainless"
 tasks = [0.0420, 0.9439, 0.0141, 0.0000, 0.0000]
-methods = ["craft_1634"]
+methods = ["make_mat_stainless"]
 
 [[kind]]
-name = "craft_1638"
-tasks = [0.4342, 0.4794, 0.0650, 0.0214, 0.0000]
-methods = ["craft_1638"]
-
-[[kind]]
-name = "craft_1639"
+name = "make_mat_porcelain"
 tasks = [0.4416, 0.4915, 0.0669, 0.0000, 0.0000]
-methods = ["craft_1639"]
+methods = ["make_mat_porcelain"]
 
 [[kind]]
-name = "craft_1641"
+name = "make_mat_glass"
 tasks = [0.4322, 0.4949, 0.0729, 0.0000, 0.0000]
-methods = ["craft_1641"]
+methods = ["make_mat_glass"]
 
 [[kind]]
-name = "craft_1642"
+name = "make_mat_firestone"
 tasks = [0.4481, 0.4829, 0.0690, 0.0000, 0.0000]
-methods = ["craft_1642"]
+methods = ["make_mat_firestone"]
 
 [[kind]]
-name = "craft_1643"
+name = "make_mat_glass_wool"
 tasks = [0.4342, 0.4683, 0.0975, 0.0000, 0.0000]
-methods = ["craft_1643"]
+methods = ["make_mat_glass_wool"]
 
 [[kind]]
-name = "craft_1653"
+name = "make_mat_brickwork_lime"
 tasks = [0.3934, 0.3800, 0.1266, 0.1000, 0.0000]
-methods = ["craft_1653"]
+methods = ["make_mat_brickwork_lime"]
 
 [[kind]]
-name = "craft_1654"
+name = "make_mat_brickwork_cement"
 tasks = [0.3934, 0.3800, 0.1266, 0.1000, 0.0000]
-methods = ["craft_1654"]
+methods = ["make_mat_brickwork_cement"]
 
 [[kind]]
-name = "craft_1655"
+name = "make_mat_ashlar"
 tasks = [0.0968, 0.6971, 0.0226, 0.1835, 0.0000]
-methods = ["craft_1655"]
+methods = ["make_mat_ashlar"]
 
 [[kind]]
-name = "craft_1656"
+name = "make_mat_lime_concrete"
 tasks = [0.4156, 0.3800, 0.1044, 0.1000, 0.0000]
-methods = ["craft_1656"]
+methods = ["make_mat_lime_concrete"]
 
 [[kind]]
-name = "craft_1657"
+name = "make_mat_concrete"
 tasks = [0.4163, 0.3800, 0.1037, 0.1000, 0.0000]
-methods = ["craft_1657"]
+methods = ["make_mat_concrete"]
 
 [[kind]]
-name = "craft_1658"
+name = "make_mat_reinforced_concrete"
 tasks = [0.3890, 0.3800, 0.1310, 0.1000, 0.0000]
-methods = ["craft_1658"]
+methods = ["make_mat_reinforced_concrete"]
 
-# craft_1662 kept as written (keyed)
-# craft_1663 kept as written (keyed)
-# craft_1664 kept as written (keyed)
+# make_mat_hemp kept as written (keyed)
+# make_mat_cotton kept as written (keyed)
 [[kind]]
-name = "craft_1665"
-tasks = [0.2500, 0.6000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1665"]
-
-[[kind]]
-name = "craft_1666"
+name = "make_mat_leather"
 tasks = [0.0289, 0.9650, 0.0061, 0.0000, 0.0000]
-methods = ["craft_1666"]
+methods = ["make_mat_leather"]
 
 [[kind]]
-name = "craft_1668"
+name = "make_mat_natural_rubber"
 tasks = [0.1062, 0.8580, 0.0358, 0.0000, 0.0000]
-methods = ["craft_1668"]
+methods = ["make_mat_natural_rubber"]
 
 [[kind]]
-name = "craft_1669"
-tasks = [0.5500, 0.3000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1669"]
-
-[[kind]]
-name = "craft_1671"
+name = "make_mat_synthetic_rubber"
 tasks = [0.0503, 0.9137, 0.0360, 0.0000, 0.0000]
-methods = ["craft_1671"]
+methods = ["make_mat_synthetic_rubber"]
 
 [[kind]]
-name = "craft_1673"
+name = "make_mat_pvc"
 tasks = [0.0537, 0.9093, 0.0370, 0.0000, 0.0000]
-methods = ["craft_1673"]
+methods = ["make_mat_pvc"]
 
 [[kind]]
-name = "craft_1674"
+name = "make_mat_polyethylene"
 tasks = [0.0526, 0.9107, 0.0367, 0.0000, 0.0000]
-methods = ["craft_1674"]
+methods = ["make_mat_polyethylene"]
 
 [[kind]]
-name = "craft_1677"
+name = "make_mat_nylon"
+tasks = [0.0562, 0.9077, 0.0361, 0.0000, 0.0000]
+methods = ["make_mat_nylon"]
+
+[[kind]]
+name = "make_mat_silicon_solar"
 tasks = [0.0025, 0.9915, 0.0060, 0.0000, 0.0000]
-methods = ["craft_1677"]
+methods = ["make_mat_silicon_solar"]
 
 [[kind]]
-name = "craft_1678"
+name = "make_mat_silicon_electronic"
 tasks = [0.0352, 0.9565, 0.0083, 0.0000, 0.0000]
-methods = ["craft_1678"]
+methods = ["make_mat_silicon_electronic"]
 
 [[kind]]
-name = "craft_1679"
+name = "make_mat_steel_magnet"
 tasks = [0.0297, 0.9603, 0.0100, 0.0000, 0.0000]
-methods = ["craft_1679"]
+methods = ["make_mat_steel_magnet"]
 
-# m1691 grown on land (sector meadow)
 [[kind]]
-name = "craft_1696"
+name = "make_mat_ferrite_magnet"
+tasks = [0.0292, 0.9636, 0.0072, 0.0000, 0.0000]
+methods = ["make_mat_ferrite_magnet"]
+
+[[kind]]
+name = "make_mat_ndfeb"
+tasks = [0.0297, 0.9603, 0.0100, 0.0000, 0.0000]
+methods = ["make_mat_ndfeb"]
+
+# grass grown on land (sector meadow)
+[[kind]]
+name = "make_beeswax"
 tasks = [0.5500, 0.3000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1696"]
+methods = ["make_beeswax"]
 
 [[kind]]
-name = "craft_1697"
+name = "make_ice"
 tasks = [0.5500, 0.3000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1697"]
+methods = ["make_ice"]
 
 [[kind]]
-name = "craft_1698"
+name = "make_meat"
 tasks = [0.2500, 0.6000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1698"]
+methods = ["make_meat"]
 
 [[kind]]
-name = "craft_1699"
+name = "make_milk"
 tasks = [0.2500, 0.6000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1699"]
+methods = ["make_milk"]
 
 [[kind]]
-name = "craft_1700"
+name = "make_tallow"
 tasks = [0.2500, 0.6000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1700"]
+methods = ["make_tallow"]
 
 [[kind]]
-name = "craft_1701"
-tasks = [0.2500, 0.6000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1701"]
-
-# craft_1702 kept as written (keyed)
-[[kind]]
-name = "craft_1705"
+name = "make_food_kept"
 tasks = [0.3000, 0.6000, 0.0500, 0.0500, 0.0000]
-methods = ["craft_1705"]
+methods = ["make_food_kept"]
 
 [[kind]]
-name = "craft_1706"
+name = "make_dye"
 tasks = [0.5500, 0.3000, 0.0000, 0.1500, 0.0000]
-methods = ["craft_1706"]
+methods = ["make_dye"]
 
-# craft_1708 kept as written (keyed)
-# craft_1709 kept as written (keyed)
-# craft_1711 kept as written (keyed)
-# craft_1712 kept as written (keyed)
-# craft_1713 kept as written (keyed)
-# craft_1714 kept as written (keyed)
-# craft_1715 kept as written (keyed)
+# make_clothing kept as written (keyed)
+# make_canvas kept as written (keyed)
+# make_cloth_flax kept as written (keyed)
+# make_cloth_cotton kept as written (keyed)
+# make_cloth_silk kept as written (keyed)
+# make_cloth_hemp kept as written (keyed)
+# make_cloth_nylon kept as written (keyed)
 [[kind]]
-name = "craft_1716"
+name = "make_furnace_1200"
 tasks = [0.4488, 0.4000, 0.1512, 0.0000, 0.0000]
-methods = ["craft_1716"]
+methods = ["make_furnace_1200"]
 
 [[kind]]
-name = "craft_1717"
+name = "make_furnace_1400"
 tasks = [0.4488, 0.4000, 0.1512, 0.0000, 0.0000]
-methods = ["craft_1717"]
+methods = ["make_furnace_1400"]
 
 [[kind]]
-name = "craft_1718"
+name = "make_furnace_1600"
 tasks = [0.4488, 0.4000, 0.1512, 0.0000, 0.0000]
-methods = ["craft_1718"]
+methods = ["make_furnace_1600"]
 
 [[kind]]
-name = "craft_1726"
+name = "make_die_soft"
 tasks = [0.0002, 0.7351, 0.0001, 0.2646, 0.0000]
-methods = ["craft_1726"]
+methods = ["make_die_soft"]
 
 [[kind]]
-name = "craft_1734"
+name = "make_mat_wire_copper"
 tasks = [0.0145, 0.9807, 0.0048, 0.0000, 0.0000]
-methods = ["craft_1734"]
+methods = ["make_mat_wire_copper"]
 
 [[kind]]
-name = "craft_1753"
-tasks = [0.0012, 0.7488, 0.0004, 0.2496, 0.0000]
-methods = ["craft_1753"]
+name = "make_mat_wire_iron"
+tasks = [0.0145, 0.9807, 0.0048, 0.0000, 0.0000]
+methods = ["make_mat_wire_iron"]
 
 [[kind]]
-name = "craft_1754"
-tasks = [0.0003, 0.7497, 0.0001, 0.2499, 0.0000]
-methods = ["craft_1754"]
+name = "make_mat_wire_tungsten"
+tasks = [0.0145, 0.9807, 0.0048, 0.0000, 0.0000]
+methods = ["make_mat_wire_tungsten"]
 
+# make_floor kept as written (no hours)
 [[kind]]
-name = "craft_1756"
-tasks = [0.0034, 0.7465, 0.0012, 0.2489, 0.0000]
-methods = ["craft_1756"]
-
-[[kind]]
-name = "craft_1757"
-tasks = [0.0140, 0.7360, 0.0047, 0.2453, 0.0000]
-methods = ["craft_1757"]
-
-[[kind]]
-name = "craft_1877"
-tasks = [0.1932, 0.3999, 0.0458, 0.3611, 0.0000]
-methods = ["craft_1877"]
-
-# craft_1969 kept as written (no hours)
-[[kind]]
-name = "craft_1970"
+name = "make_envelope"
 tasks = [0.4850, 0.4000, 0.1150, 0.0000, 0.0000]
-methods = ["craft_1970"]
+methods = ["make_envelope"]
 
 [[kind]]
-name = "craft_1971"
+name = "make_building_1"
 tasks = [0.0004, 0.4000, 0.0001, 0.5995, 0.0000]
-methods = ["craft_1971"]
+methods = ["make_building_1"]
 
 [[kind]]
-name = "craft_1972"
+name = "make_building_2"
 tasks = [0.0012, 0.4000, 0.0003, 0.5985, 0.0000]
-methods = ["craft_1972"]
+methods = ["make_building_2"]
 
 [[kind]]
-name = "craft_1974"
+name = "make_building_4"
 tasks = [0.0035, 0.4000, 0.0008, 0.5957, 0.0000]
-methods = ["craft_1974"]
+methods = ["make_building_4"]
 
 [[kind]]
-name = "craft_1978"
+name = "make_building_8"
 tasks = [0.0106, 0.4000, 0.0025, 0.5869, 0.0000]
-methods = ["craft_1978"]
+methods = ["make_building_8"]
 
 [[kind]]
-name = "craft_1982"
+name = "make_building_12"
 tasks = [0.0193, 0.4000, 0.0046, 0.5761, 0.0000]
-methods = ["craft_1982"]
+methods = ["make_building_12"]
 
 [[kind]]
-name = "craft_1990"
+name = "make_building_20"
 tasks = [0.0380, 0.4000, 0.0090, 0.5530, 0.0000]
-methods = ["craft_1990"]
+methods = ["make_building_20"]
 
 [[kind]]
-name = "craft_2010"
+name = "make_building_40"
 tasks = [0.0775, 0.4000, 0.0184, 0.5041, 0.0000]
-methods = ["craft_2010"]
+methods = ["make_building_40"]
 
 [[kind]]
-name = "craft_2050"
+name = "make_building_80"
 tasks = [0.1201, 0.4000, 0.0285, 0.4514, 0.0000]
-methods = ["craft_2050"]
+methods = ["make_building_80"]
 
 [[kind]]
-name = "craft_2373"
+name = "make_line_house"
 tasks = [0.0241, 0.4000, 0.0081, 0.5678, 0.0000]
-methods = ["craft_2373"]
+methods = ["make_line_house"]
 
 [[kind]]
-name = "craft_2386"
+name = "make_pipe_water_main"
 tasks = [0.3740, 0.5000, 0.1260, 0.0000, 0.0000]
-methods = ["craft_2386"]
+methods = ["make_pipe_water_main"]
 
 [[kind]]
-name = "craft_2388"
+name = "make_edge_wood"
 tasks = [0.0005, 0.7348, 0.0002, 0.2645, 0.0000]
-methods = ["craft_2388"]
+methods = ["make_edge_wood"]
 
 [[kind]]
-name = "craft_2390"
+name = "make_machining_soft"
 tasks = [0.0000, 0.7353, 0.0000, 0.2647, 0.0000]
-methods = ["craft_2390"]
+methods = ["make_machining_soft"]
 
 [[kind]]
-name = "craft_2391"
+name = "make_machining_medium"
 tasks = [0.0000, 0.7353, 0.0000, 0.2647, 0.0000]
-methods = ["craft_2391"]
+methods = ["make_machining_medium"]
 
 [[kind]]
-name = "craft_2392"
+name = "make_machining_hard"
 tasks = [0.0000, 0.7353, 0.0000, 0.2647, 0.0000]
-methods = ["craft_2392"]
+methods = ["make_machining_hard"]
 
-# craft_2395 kept as written (keyed)
+# make_light_engine_petrol kept as written (keyed)
 [[kind]]
-name = "craft_2404"
-tasks = [0.3000, 0.6000, 0.0500, 0.0500, 0.0000]
-methods = ["craft_2404"]
-
-[[kind]]
-name = "craft_2410"
+name = "make_machine_hoist"
 tasks = [0.0145, 0.5499, 0.0049, 0.4307, 0.0000]
-methods = ["craft_2410"]
+methods = ["make_machine_hoist"]
 
 [[kind]]
-name = "craft_2411"
+name = "make_machine_electric_drive"
 tasks = [0.0080, 0.5500, 0.0027, 0.4393, 0.0000]
-methods = ["craft_2411"]
+methods = ["make_machine_electric_drive"]
 
 [[kind]]
-name = "craft_2412"
+name = "make_machine_cutter"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2412"]
+methods = ["make_machine_cutter"]
 
 [[kind]]
-name = "craft_2413"
+name = "make_machine_coal_cutter"
 tasks = [0.0033, 0.5500, 0.0011, 0.4456, 0.0000]
-methods = ["craft_2413"]
+methods = ["make_machine_coal_cutter"]
 
 [[kind]]
-name = "craft_2414"
+name = "make_machine_pit_haulage"
 tasks = [0.0126, 0.5500, 0.0043, 0.4331, 0.0000]
-methods = ["craft_2414"]
+methods = ["make_machine_pit_haulage"]
 
 [[kind]]
-name = "craft_2416"
+name = "make_machine_tractor"
 tasks = [0.0115, 0.5500, 0.0039, 0.4346, 0.0000]
-methods = ["craft_2416"]
+methods = ["make_machine_tractor"]
 
 [[kind]]
-name = "craft_2417"
+name = "make_machine_lorry"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2417"]
+methods = ["make_machine_lorry"]
 
 [[kind]]
-name = "craft_2418"
+name = "make_machine_combine"
 tasks = [0.0108, 0.5500, 0.0036, 0.4356, 0.0000]
-methods = ["craft_2418"]
+methods = ["make_machine_combine"]
 
 [[kind]]
-name = "craft_2419"
+name = "make_machine_moving_line"
 tasks = [0.0073, 0.5500, 0.0025, 0.4402, 0.0000]
-methods = ["craft_2419"]
+methods = ["make_machine_moving_line"]
 
 [[kind]]
-name = "craft_2420"
+name = "make_machine_automatic_machine"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2420"]
+methods = ["make_machine_automatic_machine"]
 
 [[kind]]
-name = "craft_2421"
+name = "make_machine_robot"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2421"]
+methods = ["make_machine_robot"]
 
 [[kind]]
-name = "craft_2423"
+name = "make_machine_typewriter"
 tasks = [0.0026, 0.5500, 0.0009, 0.4465, 0.0000]
-methods = ["craft_2423"]
+methods = ["make_machine_typewriter"]
 
 [[kind]]
-name = "craft_2424"
+name = "make_machine_office_machines"
 tasks = [0.0009, 0.5500, 0.0003, 0.4488, 0.0000]
-methods = ["craft_2424"]
+methods = ["make_machine_office_machines"]
 
 [[kind]]
-name = "craft_2425"
+name = "make_machine_office_computing"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2425"]
+methods = ["make_machine_office_computing"]
 
-# craft_2437 kept as written (keyed)
-# craft_2438 kept as written (keyed)
-# craft_2439 kept as written (keyed)
-# craft_2458 kept as written (keyed)
 [[kind]]
-name = "craft_2472"
+name = "make_shelter"
 tasks = [0.3000, 0.6000, 0.0500, 0.0500, 0.0000]
-methods = ["craft_2472"]
+methods = ["make_shelter"]
 
 [[kind]]
-name = "craft_2473"
+name = "make_tableware"
 tasks = [0.3000, 0.6000, 0.0500, 0.0500, 0.0000]
-methods = ["craft_2473"]
+methods = ["make_tableware"]
 
 [[kind]]
-name = "craft_2474"
-tasks = [0.3000, 0.6000, 0.0500, 0.0500, 0.0000]
-methods = ["craft_2474"]
-
-[[kind]]
-name = "craft_2486"
-tasks = [0.0065, 0.5500, 0.0022, 0.4413, 0.0000]
-methods = ["craft_2486"]
-
-[[kind]]
-name = "craft_2498"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2498"]
-
-[[kind]]
-name = "craft_2502"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2502"]
-
-[[kind]]
-name = "craft_2503"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2503"]
-
-[[kind]]
-name = "craft_2504"
+name = "make_high_pressure_engine"
 tasks = [0.0047, 0.5500, 0.0016, 0.4437, 0.0000]
-methods = ["craft_2504"]
+methods = ["make_high_pressure_engine"]
 
 [[kind]]
-name = "craft_2509"
+name = "make_dynamo"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2509"]
+methods = ["make_dynamo"]
 
-# craft_2515 kept as written (no hours)
 [[kind]]
-name = "craft_2518"
+name = "make_transformer"
+tasks = [0.3241, 0.5500, 0.1259, 0.0000, 0.0000]
+methods = ["make_transformer"]
+
+[[kind]]
+name = "make_induction_motor"
+tasks = [0.0065, 0.5500, 0.0022, 0.4413, 0.0000]
+methods = ["make_induction_motor"]
+
+[[kind]]
+name = "make_diesel_engine"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2518"]
+methods = ["make_diesel_engine"]
 
 [[kind]]
-name = "craft_2519"
+name = "make_solar_panel"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2519"]
+methods = ["make_solar_panel"]
 
 [[kind]]
-name = "craft_2521"
+name = "make_lithium_battery"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2521"]
+methods = ["make_lithium_battery"]
 
 [[kind]]
-name = "craft_2522"
+name = "make_heat_pump"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2522"]
+methods = ["make_heat_pump"]
 
 [[kind]]
-name = "craft_2527"
+name = "make_stage_coach"
+tasks = [0.0047, 0.5500, 0.0016, 0.4437, 0.0000]
+methods = ["make_stage_coach"]
+
+[[kind]]
+name = "make_electric_tram"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2527"]
+methods = ["make_electric_tram"]
 
+# make_motor_ship kept as written (no hours)
 [[kind]]
-name = "craft_2528"
+name = "make_safety_bicycle"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2528"]
+methods = ["make_safety_bicycle"]
 
 [[kind]]
-name = "craft_2529"
+name = "make_motor_car"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2529"]
+methods = ["make_motor_car"]
 
 [[kind]]
-name = "craft_2530"
+name = "make_mass_car"
+tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
+methods = ["make_mass_car"]
+
+[[kind]]
+name = "make_motor_bus"
+tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
+methods = ["make_motor_bus"]
+
+[[kind]]
+name = "make_tractor"
+tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
+methods = ["make_tractor"]
+
+[[kind]]
+name = "make_combine_harvester"
+tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
+methods = ["make_combine_harvester"]
+
+[[kind]]
+name = "make_chainsaw"
+tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
+methods = ["make_chainsaw"]
+
+[[kind]]
+name = "make_hand_press"
 tasks = [0.0076, 0.5500, 0.0026, 0.4398, 0.0000]
-methods = ["craft_2530"]
+methods = ["make_hand_press"]
 
 [[kind]]
-name = "craft_2535"
+name = "make_penny_post"
 tasks = [0.0024, 0.5500, 0.0008, 0.4468, 0.0000]
-methods = ["craft_2535"]
+methods = ["make_penny_post"]
 
 [[kind]]
-name = "craft_2537"
+name = "make_telegraph_instrument"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2537"]
+methods = ["make_telegraph_instrument"]
 
 [[kind]]
-name = "craft_2539"
+name = "make_telephone"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2539"]
+methods = ["make_telephone"]
 
 [[kind]]
-name = "craft_2543"
+name = "make_phonograph"
 tasks = [0.0015, 0.5500, 0.0005, 0.4480, 0.0000]
-methods = ["craft_2543"]
+methods = ["make_phonograph"]
 
 [[kind]]
-name = "craft_2544"
+name = "make_wireless_telegraph"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2544"]
+methods = ["make_wireless_telegraph"]
 
 [[kind]]
-name = "craft_2547"
+name = "make_vacuum_tube"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2547"]
+methods = ["make_vacuum_tube"]
 
 [[kind]]
-name = "craft_2549"
+name = "make_radio_set"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2549"]
+methods = ["make_radio_set"]
 
 [[kind]]
-name = "craft_2550"
+name = "make_transistor"
+tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
+methods = ["make_transistor"]
+
+[[kind]]
+name = "make_transistor_radio"
+tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
+methods = ["make_transistor_radio"]
+
+[[kind]]
+name = "make_integrated_circuit"
 tasks = [0.2485, 0.5500, 0.2015, 0.0000, 0.0000]
-methods = ["craft_2550"]
+methods = ["make_integrated_circuit"]
 
 [[kind]]
-name = "craft_2551"
+name = "make_microprocessor"
 tasks = [0.2741, 0.5500, 0.1759, 0.0000, 0.0000]
-methods = ["craft_2551"]
+methods = ["make_microprocessor"]
 
 [[kind]]
-name = "craft_2552"
+name = "make_memory_chip"
 tasks = [0.2739, 0.5500, 0.1761, 0.0000, 0.0000]
-methods = ["craft_2552"]
+methods = ["make_memory_chip"]
 
 [[kind]]
-name = "craft_2556"
+name = "make_modern_processor"
+tasks = [0.2560, 0.5500, 0.1940, 0.0000, 0.0000]
+methods = ["make_modern_processor"]
+
+[[kind]]
+name = "make_television_set"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2556"]
+methods = ["make_television_set"]
 
 [[kind]]
-name = "craft_2557"
+name = "make_colour_television"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2557"]
+methods = ["make_colour_television"]
 
 [[kind]]
-name = "craft_2558"
+name = "make_flat_television"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2558"]
+methods = ["make_flat_television"]
 
 [[kind]]
-name = "craft_2562"
+name = "make_personal_computer"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2562"]
+methods = ["make_personal_computer"]
 
 [[kind]]
-name = "craft_2563"
+name = "make_laptop"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2563"]
+methods = ["make_laptop"]
 
 [[kind]]
-name = "craft_2564"
+name = "make_mobile_phone"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2564"]
+methods = ["make_mobile_phone"]
 
 [[kind]]
-name = "craft_2565"
+name = "make_smartphone"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2565"]
+methods = ["make_smartphone"]
 
 [[kind]]
-name = "craft_2572"
+name = "make_slide_rule"
 tasks = [0.0006, 0.5501, 0.0002, 0.4491, 0.0000]
-methods = ["craft_2572"]
+methods = ["make_slide_rule"]
 
 [[kind]]
-name = "craft_2573"
+name = "make_arithmometer"
 tasks = [0.0003, 0.5500, 0.0001, 0.4496, 0.0000]
-methods = ["craft_2573"]
+methods = ["make_arithmometer"]
 
 [[kind]]
-name = "craft_2575"
+name = "make_incandescent_lamp"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2575"]
+methods = ["make_incandescent_lamp"]
 
 [[kind]]
-name = "craft_2576"
+name = "make_tungsten_lamp"
 tasks = [0.3363, 0.5500, 0.1137, 0.0000, 0.0000]
-methods = ["craft_2576"]
+methods = ["make_tungsten_lamp"]
 
 [[kind]]
-name = "craft_2577"
+name = "make_sewing_machine"
 tasks = [0.0019, 0.5500, 0.0006, 0.4475, 0.0000]
-methods = ["craft_2577"]
+methods = ["make_sewing_machine"]
 
 [[kind]]
-name = "craft_2578"
+name = "make_washing_machine"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2578"]
+methods = ["make_washing_machine"]
 
 [[kind]]
-name = "craft_2579"
+name = "make_refrigerator"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2579"]
+methods = ["make_refrigerator"]
 
 [[kind]]
-name = "craft_2580"
+name = "make_vacuum_cleaner"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2580"]
+methods = ["make_vacuum_cleaner"]
 
 [[kind]]
-name = "craft_2581"
+name = "make_gas_cooker"
 tasks = [0.0164, 0.5500, 0.0055, 0.4281, 0.0000]
-methods = ["craft_2581"]
+methods = ["make_gas_cooker"]
 
 [[kind]]
-name = "craft_2582"
+name = "make_microwave_oven"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2582"]
+methods = ["make_microwave_oven"]
 
 [[kind]]
-name = "craft_2583"
+name = "make_air_conditioner"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2583"]
+methods = ["make_air_conditioner"]
 
 [[kind]]
-name = "craft_2584"
+name = "make_safety_lamp"
 tasks = [0.0008, 0.5500, 0.0003, 0.4489, 0.0000]
-methods = ["craft_2584"]
+methods = ["make_safety_lamp"]
 
 [[kind]]
-name = "craft_2585"
+name = "make_seed_drill"
 tasks = [0.0145, 0.5500, 0.0049, 0.4306, 0.0000]
-methods = ["craft_2585"]
+methods = ["make_seed_drill"]
 
 [[kind]]
-name = "craft_2586"
+name = "make_threshing_machine"
 tasks = [0.0095, 0.5500, 0.0032, 0.4373, 0.0000]
-methods = ["craft_2586"]
+methods = ["make_threshing_machine"]
 
 [[kind]]
-name = "craft_2587"
+name = "make_reaper"
 tasks = [0.0060, 0.5500, 0.0020, 0.4420, 0.0000]
-methods = ["craft_2587"]
+methods = ["make_reaper"]
 
 [[kind]]
-name = "craft_2588"
+name = "make_milking_machine"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2588"]
+methods = ["make_milking_machine"]
 
 [[kind]]
-name = "craft_2589"
+name = "make_cotton_gin"
 tasks = [0.0081, 0.5500, 0.0027, 0.4392, 0.0000]
-methods = ["craft_2589"]
+methods = ["make_cotton_gin"]
 
 [[kind]]
-name = "craft_2590"
+name = "make_spinning_jenny"
 tasks = [0.0063, 0.5500, 0.0021, 0.4416, 0.0000]
-methods = ["craft_2590"]
+methods = ["make_spinning_jenny"]
 
 [[kind]]
-name = "craft_2591"
+name = "make_water_frame"
 tasks = [0.0068, 0.5500, 0.0023, 0.4409, 0.0000]
-methods = ["craft_2591"]
+methods = ["make_water_frame"]
 
 [[kind]]
-name = "craft_2592"
+name = "make_power_loom"
 tasks = [0.0123, 0.5500, 0.0041, 0.4336, 0.0000]
-methods = ["craft_2592"]
+methods = ["make_power_loom"]
 
 [[kind]]
-name = "craft_2593"
+name = "make_screw_lathe"
 tasks = [0.0042, 0.5501, 0.0014, 0.4443, 0.0000]
-methods = ["craft_2593"]
+methods = ["make_screw_lathe"]
 
 [[kind]]
-name = "craft_2594"
+name = "make_steam_hammer"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2594"]
+methods = ["make_steam_hammer"]
 
 [[kind]]
-name = "craft_2596"
+name = "make_rock_drill"
 tasks = [0.0049, 0.5500, 0.0017, 0.4434, 0.0000]
-methods = ["craft_2596"]
+methods = ["make_rock_drill"]
 
 [[kind]]
-name = "craft_2597"
+name = "make_steam_shovel"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2597"]
+methods = ["make_steam_shovel"]
 
 [[kind]]
-name = "craft_2608"
+name = "make_cinema"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2608"]
+methods = ["make_cinema"]
 
 [[kind]]
-name = "craft_2609"
+name = "make_film_print"
 tasks = [0.3167, 0.5500, 0.1333, 0.0000, 0.0000]
-methods = ["craft_2609"]
+methods = ["make_film_print"]
 
 [[kind]]
-name = "craft_2610"
+name = "make_industrial_robot"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2610"]
+methods = ["make_industrial_robot"]
 
 [[kind]]
-name = "craft_2611"
+name = "make_modern_car"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2611"]
+methods = ["make_modern_car"]
 
 [[kind]]
-name = "craft_2612"
+name = "make_electric_car"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["craft_2612"]
-
-[[kind]]
-name = "craft_2615"
-tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
-methods = ["craft_2615"]
-
-[[kind]]
-name = "craft_2616"
-tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
-methods = ["craft_2616"]
-
-[[kind]]
-name = "craft_2617"
-tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
-methods = ["craft_2617"]
-
-[[kind]]
-name = "craft_2618"
-tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
-methods = ["craft_2618"]
-
-[[kind]]
-name = "craft_2619"
-tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
-methods = ["craft_2619"]
-
-[[kind]]
-name = "craft_2620"
-tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
-methods = ["craft_2620"]
-
-[[kind]]
-name = "craft_2621"
-tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
-methods = ["craft_2621"]
+methods = ["make_electric_car"]

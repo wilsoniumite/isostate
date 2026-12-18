@@ -2,160 +2,149 @@
 name = "matter_elements"
 label = "Elements"
 section = "chemicals"
-members = ["m18", "m904", "m908", "m920"]
+members = ["el_c", "el_s", "el_cl"]
 
 [[goods_group]]
 name = "matter_oxides"
 label = "Oxides"
 section = "chemicals"
-members = ["m922", "m964", "m993", "m1058", "m1084", "m1262"]
+members = ["cp_oxide_ca"]
 
 [[goods_group]]
 name = "matter_rubber_and_plastics"
 label = "Rubber and plastics"
 section = "chemicals"
-members = ["m1668", "m1669", "m1671", "m1673", "m1674"]
+members = ["mat_natural_rubber", "mat_synthetic_rubber", "mat_pvc", "mat_polyethylene"]
 
 [[goods_group]]
 name = "matter_salts_and_acids"
 label = "Salts and acids"
 section = "chemicals"
-members = ["m909", "m910", "m912", "m914", "m928", "m931", "m932", "m942", "m943", "m944", "m945", "m965", "m970", "m1165", "m1245", "calcium_carbonate"]
+members = ["cpd_h2so4", "cp_chloride_na", "cpd_hcl", "cpd_nano3", "cpd_hf", "cpd_c2h6", "calcium_carbonate"]
 
 [[goods_group]]
 name = "matter_livestock_and_food"
 label = "Livestock and food"
 section = "farm"
-members = ["m1691", "m1698", "m1699", "m1705"]
+members = ["grass", "meat", "milk", "food_kept"]
 
 [[goods_group]]
 name = "matter_rural_products"
 label = "Rural products"
 section = "farm"
-members = ["m1666", "m1696", "m1697", "m1700", "m1701", "m1702"]
+members = ["mat_leather", "beeswax", "ice", "tallow"]
 
 [[goods_group]]
 name = "matter_refined_fuels"
 label = "Refined fuels"
 section = "fuel_power"
-members = ["m352", "m712", "m721", "m879", "m880", "m884", "coke"]
+members = ["ore_natural_gas_field_ore_rich_54_m", "machine_coal_cutter", "coke"]
 
 [[goods_group]]
 name = "matter_communications"
 label = "Communications"
 section = "made_goods"
-members = ["m2530", "m2535", "m2537", "m2539", "m2543", "m2544", "m2547", "m2549", "m2556", "m2557", "m2558", "m2562", "m2563", "m2564", "m2565", "m2608", "m2609"]
+members = ["hand_press", "penny_post", "telegraph_instrument", "telephone", "phonograph", "wireless_telegraph", "radio_set", "transistor_radio", "television_set", "colour_television", "flat_television", "personal_computer", "laptop", "mobile_phone", "smartphone", "cinema", "film_print"]
 
 [[goods_group]]
 name = "matter_components"
 label = "Components"
 section = "made_goods"
-members = ["m1677", "m1678", "m2486", "m2502", "m2550", "m2551", "m2552"]
+members = ["mat_silicon_solar", "mat_silicon_electronic", "induction_motor", "lithium_battery", "integrated_circuit", "microprocessor", "memory_chip", "modern_processor"]
 
 [[goods_group]]
 name = "matter_farm_machines"
 label = "Farm machines"
 section = "made_goods"
-members = ["m2527", "m2528", "m2585", "m2586", "m2587", "m2588", "m2589"]
+members = ["tractor", "combine_harvester", "seed_drill", "threshing_machine", "reaper", "milking_machine", "cotton_gin"]
 
 [[goods_group]]
 name = "matter_household_goods"
 label = "Household goods"
 section = "made_goods"
-members = ["m2404", "m2474", "m2498", "m2503", "m2575", "m2576", "m2577", "m2578", "m2579", "m2580", "m2581", "m2582", "m2583", "m2584", "hard_soap"]
+members = ["high_pressure_engine", "dynamo", "transformer", "diesel_engine", "solar_panel", "heat_pump", "vacuum_tube", "transistor", "incandescent_lamp", "tungsten_lamp", "sewing_machine", "washing_machine", "refrigerator", "vacuum_cleaner", "gas_cooker", "microwave_oven", "air_conditioner", "safety_lamp", "hard_soap"]
 
 [[goods_group]]
 name = "matter_machine_tools"
 label = "Machine tools"
 section = "made_goods"
-members = ["m2529", "m2572", "m2573", "m2590", "m2591", "m2592", "m2593", "m2594", "m2596", "m2597", "m2610"]
+members = ["chainsaw", "slide_rule", "arithmometer", "spinning_jenny", "water_frame", "power_loom", "screw_lathe", "steam_hammer", "rock_drill", "steam_shovel", "industrial_robot"]
 
 [[goods_group]]
 name = "matter_vehicles"
 label = "Vehicles"
 section = "made_goods"
-members = ["m2395", "m2504", "m2509", "m2515", "m2518", "m2519", "m2521", "m2522", "m2611", "m2612"]
+members = ["light_engine_petrol", "stage_coach", "electric_tram", "motor_ship", "safety_bicycle", "motor_car", "mass_car", "motor_bus", "modern_car", "electric_car"]
 
 [[goods_group]]
 name = "matter_workshop_machines"
 label = "Workshop machines"
 section = "made_goods"
-members = ["m2410", "m2411", "m2412", "m2413", "m2414", "m2416", "m2417", "m2418", "m2419", "m2420", "m2421", "m2423", "m2424", "m2425"]
+members = ["machine_hoist", "machine_electric_drive", "machine_cutter", "machine_pit_haulage", "machine_tractor", "machine_lorry", "machine_combine", "machine_moving_line", "machine_automatic_machine", "machine_robot", "machine_typewriter", "machine_office_machines", "machine_office_computing"]
 
 [[goods_group]]
 name = "matter_alloys"
 label = "Alloys"
 section = "metals"
-members = ["m1627", "m1628", "m1629", "m1630", "m1631", "m1632", "m1634", "m1679"]
+members = ["mat_tool_steel", "mat_hss", "mat_carbide", "mat_bronze", "mat_brass", "mat_pewter", "mat_stainless", "mat_steel_magnet"]
 
 [[goods_group]]
 name = "matter_broken_ores"
 label = "Broken ores"
 section = "metals"
-members = ["m463", "m472", "m487", "m511", "m532", "m553", "m589", "m601", "m622", "m679", "m688", "m742", "m748", "m763", "m771", "m778"]
-
-[[goods_group]]
-name = "matter_concentrates"
-label = "Concentrates"
-section = "metals"
-members = ["m981", "m1064", "m1081", "m1174", "m1567"]
+members = ["crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m", "crushed_limestone_ore_typical", "crushed_bedded_barite_ore_rich_50_m"]
 
 [[goods_group]]
 name = "matter_metalworking"
 label = "Metalworking"
 section = "metals"
-members = ["m1716", "m1717", "m1718", "m1726", "m2388", "m2390", "m2391", "m2392", "bar_iron", "firebrick"]
+members = ["furnace_1200", "furnace_1400", "furnace_1600", "die_soft", "edge_wood", "machining_soft", "machining_medium", "machining_hard", "bar_iron", "firebrick"]
 
 [[goods_group]]
 name = "matter_ores_and_deposits"
 label = "Ores and deposits"
 section = "metals"
-members = ["m55", "m103", "m124", "m145", "m181", "m193", "m214", "m271", "m280", "m289", "m379", "m394", "m402", "m403", "m415"]
+members = ["ore_lithium_brine_ore_rich_50_m"]
 
 [[goods_group]]
 name = "matter_refined_metals"
 label = "Refined metals"
 section = "metals"
-members = ["m974", "m975", "m988", "m1041", "m1046", "m1066", "m1093", "m1164", "m1168", "m1194", "m1214", "m1227", "m1233", "m1492", "m1510", "m1569", "m1612"]
-
-[[goods_group]]
-name = "matter_journeys_and_services"
-label = "Journeys and services"
-section = "services"
-members = ["m2437", "m2438", "m2439", "m2458", "m2615", "m2616", "m2617", "m2618", "m2619", "m2620", "m2621"]
+members = ["el_zn", "el_ag", "el_cu", "el_au", "el_fe", "el_pt", "el_sn", "el_w", "el_ni", "el_al", "el_pb", "el_co", "el_cr", "el_sb", "el_in"]
 
 [[goods_group]]
 name = "matter_construction"
 label = "Construction"
 section = "stone_clay"
-members = ["m1877", "m1969", "m1970", "m1971", "m1972", "m1974", "m1978", "m1982", "m1990", "m2010", "m2050", "m2373", "m2386", "m2472"]
+members = ["floor", "envelope", "building_1", "building_2", "building_4", "building_8", "building_12", "building_20", "building_40", "building_80", "line_house", "pipe_water_main", "shelter"]
 
 [[goods_group]]
 name = "matter_glass_and_china"
 label = "Glass and china"
 section = "stone_clay"
-members = ["m1638", "m1639", "m1641", "m1643", "m1753", "m1754", "m1756", "m1757", "m2473"]
+members = ["mat_porcelain", "mat_glass", "mat_glass_wool", "tableware"]
 
 [[goods_group]]
 name = "matter_masonry"
 label = "Masonry"
 section = "stone_clay"
-members = ["m1642", "m1653", "m1654", "m1655", "m1656", "m1657", "m1658", "m1734"]
+members = ["mat_firestone", "mat_brickwork_lime", "mat_brickwork_cement", "mat_ashlar", "mat_lime_concrete", "mat_concrete", "mat_reinforced_concrete", "mat_nylon", "mat_ferrite_magnet", "mat_ndfeb", "mat_wire_copper", "mat_wire_iron", "mat_wire_tungsten"]
 
 [[goods_group]]
 name = "matter_minerals"
 label = "Minerals"
 section = "stone_clay"
-members = ["m803", "m805", "m816", "m821", "m833", "m835", "m842", "m845", "m864", "m870", "m890", "m893", "m894", "m896", "m898", "crushed_limestone"]
+members = ["min_quartz", "min_magnesite", "crushed_limestone"]
 
 [[goods_group]]
 name = "matter_fabrics_and_dress"
 label = "Fabrics and dress"
 section = "textiles"
-members = ["m1706", "m1708", "m1709", "m1711", "m1712", "m1713", "m1714", "m1715"]
+members = ["dye", "clothing", "canvas", "cloth_flax", "cloth_cotton", "cloth_silk", "cloth_hemp", "cloth_nylon"]
 
 [[goods_group]]
 name = "matter_fibres"
 label = "Fibres"
 section = "textiles"
-members = ["m1662", "m1663", "m1664", "m1665"]
+members = ["mat_hemp", "mat_cotton"]
+

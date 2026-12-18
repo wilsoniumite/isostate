@@ -4,6 +4,16 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
+## 2026-12-18: honest goods
+
+**Goods from one command.** `cargo run -p isostate-matter -- compile` writes every file of `data/matter`, and a test fails when the files differ from what it writes. Goods are named by matter's keys (meat, el_cu, machine_hoist) and no longer by row numbers. Every number a person chose for the goods is listed, with its reason, in [goods-choices.md](designs/goods-choices.md).
+
+**The compile refuses what is false.** A good with no maker or no buyer, mass made from nothing, a raw good with no ground under it, or a return in 1750 outside -50% to 300% a year stops it, naming the good. 221 goods pass.
+
+**A hand on the land feeds what it fed.** Wheat by plough and sickle takes 441 hours a tonne, from Clark's 250 bushels a farm worker. The thresher and the combine save that work in proportion. A month's wage buys 10 to 13 loads of grain in 1750 where it bought 19 to 22, and the settled start keeps its people: 290,000 to 385,000 in 1900 on planets 1 to 3.
+
+**Mines of their century.** A mine of 1750 is timbered shafts, a horse whim and a pump of bored tree trunks, and the stamps are timber with iron heads. Concrete was not made before the 1830s, and the colony's lead, tin and copper waited for it. Brick earth is clay again, and bricks cost 44% less. In the game: the Goods page, Metals.
+
 ## 2026-12-17: one game
 
 **The 300-goods game is the main line.** Stella: "Yeah, make it the main line." Version 0.6.0 keeps the 30-goods game under its tag. In the game: the main menu, Start game.
