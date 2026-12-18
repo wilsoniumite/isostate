@@ -1406,7 +1406,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // land-based enterprises: what their make is worth, and what they pay the merchants for
     let p = &st.price;
     // (joint: of what the merchants take)
-    let mut value: Vec<f64> = (0..NE).map(|u| crate::joint::sector_revenue(st, C, sec[u], et[u], p) * Y[u]).collect();
+    let value: Vec<f64> = (0..NE).map(|u| crate::joint::sector_revenue(st, C, sec[u], et[u], p) * Y[u]).collect();
     let mut in_paid: Vec<f64> = (0..NE)
         .map(|u| {
             let mut paid = 0.0;
@@ -1452,7 +1452,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // money (docs/rules/money.md, "Nobody pays with money they lack"): the merchants
     // pay for the month's make of their town's land and works no more than they
     // hold, take in from the town's buyers this month and may borrow; past it every
-    // maker in the town is paid that share of what its make fetches
+    // works in the town is paid that share of what its make fetches, and the land
+    // that share but never less than its costs (below)
     let paid_share: Vec<f64> = {
         let buyers = ledger.paid(C, p, &[(Buyer::Households, Trade::Day), (Buyer::Landlords, Trade::Day)]);
         let lorries = ledger.paid(C, p, &LORRIES);
@@ -1473,9 +1474,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         for k in 0..NFI {
             rev[k] *= paid_share[ft[k]];
             cart_out[k] *= paid_share[ft[k]];
-        }
-        for u in 0..NE {
-            value[u] *= paid_share[et[u]];
         }
     }
     let wages_f: Vec<f64> = (0..NFI).map(|i| labor_f[i] * w[ft[i]]).collect();
@@ -1515,8 +1513,29 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut wage_ex: Vec<f64> = (0..NE).map(|u| w[et[u]] * Lex[u]).collect();
     crate::mines::pay_crews(st, &w, &mut wage_ex); // mines: the sinkers are paid before the royalty
     let cart_ex: Vec<f64> = (0..NE).map(|u| ex_tau[u] * Y[u]).collect();
-    let rent_ex: Vec<f64> = (0..NE).map(|u| value[u] * (1.0 - spread) - cart_ex[u] - wage_ex[u] - in_paid[u]).collect();
-    let merch_ex: Vec<f64> = (0..NE).map(|u| in_paid[u] - value[u] * (1.0 - spread)).collect();
+    // money (docs/rules/money.md): what the merchants pay for the land's produce. Where
+    // they cannot pay all of it, its share of what it fetches, but never less than its
+    // hands, carting and inputs while what it fetches covers them: the rent is what
+    // goes unpaid first
+    let produce: Vec<f64> = (0..NE)
+        .map(|u| {
+            let (full, s) = (value[u] * (1.0 - spread), paid_share[et[u]]);
+            if s < 1.0 { (s * full).max(full.min(cart_ex[u] + wage_ex[u] + in_paid[u])) } else { full }
+        })
+        .collect();
+    // (and by town and land use, the share of what it fetched that was paid, for the books)
+    let land_paid: Vec<f64> = if paid_share.iter().any(|&x| x < 1.0) {
+        let (mut got, mut full) = (vec![0.0; T * NS], vec![0.0; T * NS]);
+        for u in 0..NE {
+            got[et[u] * NS + sec[u]] += produce[u];
+            full[et[u] * NS + sec[u]] += value[u] * (1.0 - spread);
+        }
+        got.iter().zip(&full).map(|(&a, &b)| if b > 0.0 { a / b } else { 1.0 }).collect()
+    } else {
+        Vec::new()
+    };
+    let rent_ex: Vec<f64> = (0..NE).map(|u| produce[u] - cart_ex[u] - wage_ex[u] - in_paid[u]).collect();
+    let merch_ex: Vec<f64> = (0..NE).map(|u| in_paid[u] - produce[u]).collect();
     let hh_ex: Vec<f64> = (0..NE).map(|u| wage_ex[u] + cart_ex[u]).collect();
     add_to(&mut merch, &bincount(&et, &merch_ex, T));
     add_to(&mut sales_value, &bincount(&et, &in_paid, T));
@@ -1873,10 +1892,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // what the merchants paid the makers: the works their output less the spread
         // (the carting out to market included), the land its produce less the spread
         let mut bought = bincount(&ft, &(0..NFI).map(|i| rev[i] + cart_out[i]).collect::<Vec<f64>>(), T);
-        add_to(&mut bought, &bincount(&et, &value.iter().map(|v| v * (1.0 - spread)).collect::<Vec<f64>>(), T));
+        add_to(&mut bought, &bincount(&et, &produce, T));
         // and by the good bought
         let mut bought_g = bincount(&out, &(0..NFI).map(|i| rev[i] + cart_out[i]).collect::<Vec<f64>>(), G);
-        add_to(&mut bought_g, &bincount(&g_s, &value.iter().map(|v| v * (1.0 - spread)).collect::<Vec<f64>>(), G));
+        add_to(&mut bought_g, &bincount(&g_s, &produce, G));
         let m = MerchantsMonth {
             net: &merch, before_trade: &merch_pre, bought: &bought, trade: &trade_m, bought_g: &bought_g, trade_g: &trade_g,
             inv0: &inv0, sold: &ledger.sold, made: &prod_TG, imports: &imports, loss: &loss,
@@ -1908,7 +1927,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             meals: meals.as_ref(),
             ledger: &ledger,
             prod_TG: &prod_TG, exports: &exports, imports: &imports, w: &w, supply: &supply,
-            paid: &paid_share,
+            paid: &land_paid,
         });
     }
 
