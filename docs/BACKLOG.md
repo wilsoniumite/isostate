@@ -10,6 +10,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 |---|---|---|---|
 | Who earns | Economy | `earners` | being built: each purse gets what its group earned or owns; earners by age and sex, the 0.70 goes ([opening.md](designs/opening.md), "Piece 1, measured") |
 | The reckoning watches | World | `reckoning-1` | being built, [design](designs/reckoning.md) piece 1 |
+| No switch born off | World | `switches` | being built: the six switches RULES.md lists as off, each turned on or taken off main; `machines.rungs` and `lorry.from_motor` first, the causes that replace 1901 and 1909 |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for who earns and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
 | Who knows how | World | `who-knows-how` | parked: waits for who earns ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
@@ -22,15 +23,19 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 The living of 1750 was measured (opening.md, "Piece 1, measured"): at England's density a worker earns 4.1 bare livings a head, against history's 1 to 2.5, and the farm is not the cause. Two causes are left. The hands' purse takes the owners' leavings, the merchants' dividends and the new money by head, so their budget is 1.4 times their wages. And `who_works.rs` puts 0.70 of those aged 15 to 64 on a full wage, where history's families had one main earner in three to four mouths and women at half a man's pay. Fixing both should bring it to about 1.6 to 1.8. Finishes [incomes.md](designs/incomes.md) piece 1 and most of [hours.md](designs/hours.md) piece 4.
 
-### 2. The farm and the opening
+### 2. The great families leave the core
+
+No game the viewer begins has any, and the family game is after 1.0 and will be designed again. `families.rs` is 2,219 lines, named 105 times in 17 other files, the month among them (`econ.rs`: the landlords' budgets, the works' inputs). [incomes.md](designs/incomes.md) piece 1 says it leaves; `save.rs` says it stays "for the tests until incomes and ownership are rebuilt", which who earns does. So the piece is mostly tests: `tests/families.rs` and whatever plays with families on. Map views' great families' land goes with it. Starts when who earns lands, in the same files.
+
+### 3. The farm and the opening
 
 The farm's A was fitted at the empty start's density, and its hours a tonne are 1850's in 1750: two faults that nearly cancel, mended together with crops' land by its rent. Then opening.md piece 2, 1750 peopled as the land feeds, once who earns holds.
 
-### 3. The land plans on its season, and the rate (R1)
+### 4. The land plans on its season, and the rate (R1)
 
 market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1, with the reckoning's piece 2. Then prices that ration comes back from its branch.
 
-### 4. Who knows how comes back
+### 5. Who knows how comes back
 
 When who earns lands: merge it into `who-knows-how`, re-export, replay the report and `fit-ideas --rounds 2`. Map views are all on main; what is left of them is in [map-views.md](designs/map-views.md).
 
@@ -101,6 +106,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 
 A note typed in the game (N) or said in a talk goes here first, dated and word for word, and leaves when a piece has taken it in.
 
+- **18 December, of two cuts another session proposed (the great families out of the core, and the switches born off):** "yeah, send those two to the managing session". For: order of work 2, and No switch born off in flight.
 - **18 December, said in a talk, of the map:** "I think I'd like a richer map view, but it's up to you. I think I've realized the map view for me, the maps and the graphs and information like that is key to the sandbox really, and I think you could do things like layer map views on top of each other or really want to do more complex stuff. I mean, I remember that it was already quite complex, but I wanted even more when I was thinking about it, just so many different things." For: map views, order of work 4.
 - **18 December, said in a talk, of regions missing an ore:** "So I was thinking about that ore thing that you mentioned, and that's one of those areas where we might have to force the richness of ores a bit higher, or even after the planet generation, force ores onto the region that you start on, just to make things more playable, because maybe IRL, you need the whole planet to be able to run the full economy front to back. But because you pick a small region, you could just get an economy that just doesn't quite work, just out of bad luck. [...] I think it's very good that you saw that, the reason it wasn't making the goods is because just the ores weren't there, and that's not a fault per se. [...] one option is just not solve it and warn the player basically that a region is missing an important ore, which is actually how Dwarf Fortress does it, and to be honest, I don't think it's too bad. [...] We could do some very rudimentary timed sim so that that ore is available for trade if you don't have it. [...] it would be kind of nice to be able to have a truly isolated state." For: the region's grounds at the pick (small pieces).
 - **18 December, said in a talk, of the start:** "we should have um, 50% settled regions, especially if we're increasing the region size [...] Get a big set of cities that are already set up, and they can bounce some ideas, and they can represent England, and then the colony represents spreading, and then having both of them at the same time, like a start where it's 50% settled in the region and 50% new land, um, allows us to both test both cases at the same time, whilst also actually maybe giving a more realistic case for the colony. Because in real life, around 1750, there were no colonies that I guess were completely unsupported by outside world, right? [...] Up to you. I've no idea really." For: the opening ([opening.md](designs/opening.md)).
