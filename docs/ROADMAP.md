@@ -30,7 +30,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 **World** · [goods](designs/goods.md), [regions](designs/regions.md)
 - [x] Honest goods: one command, real names, what is false refused
 - [x] Ores from the planet, and every ore dug from its deposit
-- [ ] Crops from the climate, and fish
+- [ ] Crops from the climate, and fish (built on its branch; waits for one budget and the land's season: [goods.md](designs/goods.md), "Crops, parked")
 - [ ] Who knows how: one number for all ideas
 - [ ] Towns by cause, then regions half as long again
 
