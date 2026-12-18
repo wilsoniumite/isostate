@@ -1858,21 +1858,24 @@ fn setup(mut commands: Commands) {
         });
 }
 
-/// A view chosen, the list scrolls as little as it must to show its row and its legend whole, or
-/// its row at the top where the legend is longer than the room.
+/// A view chosen, or its legend grown (the ground's brush taken up on the Deposits view), the list
+/// scrolls as little as it must to show the view's row and its legend whole, or its row at the top
+/// where the legend is longer than the room.
 #[allow(clippy::type_complexity)]
 fn reveal(
     ov: Res<MapOverlay>,
     mut last: Local<Option<Overlay>>,
     mut pending: Local<bool>,
+    mut last_h: Local<f32>,
     chosen: Query<(&ComputedNode, &bevy::ui::UiGlobalTransform), (With<Chosen>, Without<LegendBody>)>,
     mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform), With<LegendBody>>,
 ) {
     if ov.kind != *last {
         *last = ov.kind;
         *pending = ov.kind.is_some();
+        *last_h = 0.0;
     }
-    if !*pending {
+    if ov.kind.is_none() {
         return;
     }
     let Ok((mut s, list, at)) = body.single_mut() else { return };
@@ -1881,13 +1884,18 @@ fn reveal(
     if spans.len() < 2 || list.size().y <= 0.0 {
         return;
     }
+    let (top, bottom) = (spans.iter().map(|s| s.0).fold(f32::MAX, f32::min), spans.iter().map(|s| s.1).fold(f32::MIN, f32::max));
+    let grown = *last_h > 0.0 && bottom - top > *last_h + 1.0;
+    *last_h = bottom - top;
+    if !*pending && !grown {
+        return;
+    }
     *pending = false;
     let k = list.inverse_scale_factor;
     let (view_top, room) = (at.translation.y - list.size().y / 2.0, list.size().y);
     let now = list.scroll_position.y;
     // in the list's own pixels, from the top of what it holds
-    let top = spans.iter().map(|s| s.0).fold(f32::MAX, f32::min) - view_top + now;
-    let bottom = spans.iter().map(|s| s.1).fold(f32::MIN, f32::max) - view_top + now;
+    let (top, bottom) = (top - view_top + now, bottom - view_top + now);
     let most = (list.content_size().y - room).max(0.0);
     let want = now.max(bottom - room).min(top).clamp(0.0, most);
     if (want - now).abs() > 0.5 {
