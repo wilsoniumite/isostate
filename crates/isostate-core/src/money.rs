@@ -59,6 +59,37 @@ pub fn month_base(st: &State) -> f64 {
     crate::econ::money_total(st)
 }
 
+/// Who the month's `issue` reaches (docs/rules/money.md, "Who the new money
+/// reaches"): each town's hands and owners, as far as each holds money now
+/// (its purse above nothing), so that every holder's money grows at one rate
+/// and the issue moves no group's share of the money. Returned by town, the
+/// hands' parts and the owners'. Where nobody holds any, the hands have it by head.
+pub fn shares(st: &State, issue: f64) -> (Vec<f64>, Vec<f64>) {
+    let T = st.hh_cash.len();
+    let (mut hh, mut lords) = (vec![0.0; T], vec![0.0; T]);
+    let held = |t: usize| -> (f64, f64) {
+        if st.town_active[t] { (st.hh_cash[t].max(0.0), st.lord_cash[t].max(0.0)) } else { (0.0, 0.0) }
+    };
+    let mut all = 0.0;
+    for t in 0..T {
+        let (h, l) = held(t);
+        all += h + l;
+    }
+    if all > 0.0 {
+        for t in 0..T {
+            let (h, l) = held(t);
+            hh[t] = issue * h / all;
+            lords[t] = issue * l / all;
+        }
+    } else {
+        let pop = crate::util::pairwise_sum(&st.pop).max(1.0);
+        for t in 0..T {
+            hh[t] = issue * st.pop[t] / pop;
+        }
+    }
+    (hh, lords)
+}
+
 // ---------------------------------------------------------------- paying and borrowing
 //
 // docs/rules/money.md, "Nobody pays with money they lack": one function takes

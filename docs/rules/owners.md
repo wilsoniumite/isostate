@@ -8,7 +8,7 @@ The code is `crates/isostate-core/src/owners.rs`. It has no switch.
 
 Each works no family owns keeps four shares in `st.owners.stake[f]`: its town's households, its landlords, the savers' fund and the public (`owners::HOUSEHOLDS` to `PUBLIC`). The last two stay at nothing; they wait for their money to come.
 
-1. **The pool.** Money for such a works comes from its town's pool: the households offer `invest_frac_hh` of their cash and the landlords `invest_frac_lord` of theirs, and each pays in proportion to what it offered (`firms::draw_pool_parts`, which returns what each paid).
+1. **The pool.** Money for such a works comes from its town's pool: the landlords offer `invest_frac_lord` of their cash (`firms::town_pool`, `firms::draw_pool_parts`, which returns what each holder paid). The hands live on their wages and put nothing in: since 18 December 2026 the owners are those who keep the works and the shops ([wants.md](wants.md), "The groups"). The households' share stays at nothing, as the savers' fund's and the public's do, until saving comes with the rate.
 2. **Founded.** A new works (`firms::entry`), a sister works (`firms::spawn_sister`) and a works a family sells to the town's savers (`families::wind_down`) get shares equal to what each holder paid over the whole (`owners::founded`).
 3. **Paid into.** When a standing works is backed by the pool (`firms::back_firm`) or grows by a sister next door (`works::extend_sister`), its shares move (`owners::paid_in`). With `B` the works' book before the money comes in (`owners::book`: `families::works_value`, its capacity built and on order at today's prices, plus its cash above nothing) and `x_h` what holder `h` paid:
 
@@ -17,7 +17,7 @@ Each works no family owns keeps four shares in `st.owners.stake[f]`: its town's 
    The part of a sister's cost paid from its parent's cash is held as the parent is held. The parent's own shares do not move.
 4. **Being paid.** Each month in `econ::step_month`, after the families take their own works' dividends, `owners::dividends` takes the landlords' part (`owners::lords_part`) out of each works' dividend; what is left goes to the households as before. The landlords' part is credited to `lord_income` beside the month's rents by `owners::credit`, after the month's money count, which it would otherwise enter.
 5. **Paid out.** A works that closes (`firms::close_firm`, `owners::pay_out`) and the money a sister works hands back when it cannot be founded (`owners::pay_by`) are paid by shares to the purses of the town it stands in.
-6. **Shares never set.** A works whose shares are all nothing (every works of the warm-up, and a works built by hand in `edits::build_works`) takes its town's pool ratio, `invest_frac_hh * hh_cash : invest_frac_lord * lord_cash`, the first time they are read (`owners::shares`). A town whose pool is empty gives all to the households. `owners::peek` reads the same without setting it.
+6. **Shares never set.** A works whose shares are all nothing (every works of the warm-up, and a works built by hand in `edits::build_works`) takes its town's pool ratio, all the landlords', the first time they are read (`owners::shares`). `owners::peek` reads the same without setting it.
 7. **The year.** `owners::start` clears the sums when the played years begin, so the warm-up's dividends are not counted in 1750. `owners::close_year` writes an `OwnersYear`: the works' book held by families, landlords and households, the year's dividends to each, and the landlords' whole income.
 
 A family's works pay the family and their shares are never read. A game begun today has no great families (`save.rs`, `MAX_FAMILIES`), so in a game every works is held by shares; the families' paths stay for the tests. A railway's or canal's subscription earns no share.
@@ -26,7 +26,6 @@ A family's works pay the family and their shares are never read. A game begun to
 
 | Name | Value | What it does | Where it comes from |
 |---|---|---|---|
-| `invest_frac_hh` | 0.08 | share of the households' cash offered to the pool | picked by hand (`params.rs`) |
 | `invest_frac_lord` | 0.25 | share of the landlords' cash offered to the pool | picked by hand (`params.rs`) |
 
 Nothing else to tune: what each holder is paid follows from what each put in.
@@ -42,9 +41,8 @@ Nothing else to tune: what each holder is paid follows from what each put in.
 
 ## What is wrong with it
 
-- The landlords hold about three quarters of the first works only because of the cash each purse was given at the start., an accident of the opening.
 - A works' book is its capacity at today's prices, not what it earns. A holder paying into a works that earns well gets the same share as one paying into a works that earns badly. Shares have no price.
 - The pool offers fixed shares of each purse's cash, whatever the return or the rate of interest.
-- There is one kind of household. The savers' fund and the public hold nothing.
+- There is one kind of household. The hands, the savers' fund and the public hold nothing: a labourer of 1750 held no shares, but a clerk of 1900 or a pension fund of 2000 did, which waits for saving with the rate.
 
 [ROADMAP.md](../ROADMAP.md) replaces it with W4, savings and interest ([works.md](../designs/works.md)): one rate clears what is saved against what is borrowed, and the fixed shares invested are deleted. Then "Incomes from work and property" ([incomes.md](../designs/incomes.md)): purses by group, where owners of land and shares are a group with wealth of their own, and `families.rs` and its shares leave the core.

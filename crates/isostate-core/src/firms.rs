@@ -479,8 +479,11 @@ pub fn reason_record(st: &State, i: usize, m: usize, cell: usize, ev: &SiteEval,
     }
 }
 
+/// What a town's savers offer to its works: the owners' offer alone. The hands,
+/// who live on their wages, put nothing into the works (docs/rules/owners.md),
+/// until saving comes with the rate (docs/designs/incomes.md, piece 4).
 pub fn town_pool(st: &State, P: &Params, i: usize) -> f64 {
-    P.invest_frac_hh * st.hh_cash[i].max(0.0) + P.invest_frac_lord * st.lord_cash[i].max(0.0)
+    P.invest_frac_lord * st.lord_cash[i].max(0.0)
 }
 
 /// Money for an existing firm: from the family that owns it (`families`), or else
@@ -497,34 +500,22 @@ pub fn back_firm(st: &mut State, C: &Content, P: &Params, fid: usize, amount: f6
     }
 }
 
-/// Take funding from a town's households and landlords in proportion to what they offered.
+/// Take funding from a town's pool (`town_pool`), as far as it goes.
 pub fn draw_pool(st: &mut State, P: &Params, i: usize, amount: f64) -> f64 {
-    let hh = P.invest_frac_hh * st.hh_cash[i].max(0.0);
-    let lo = P.invest_frac_lord * st.lord_cash[i].max(0.0);
-    let tot = hh + lo;
-    if tot <= 0.0 {
-        return 0.0;
-    }
-    let amount = amount.min(tot);
-    st.hh_cash[i] -= amount * hh / tot;
-    st.lord_cash[i] -= amount * lo / tot;
-    amount
+    draw_pool_parts(st, P, i, amount).0
 }
 
 /// `draw_pool`, saying also how much came from each purse: the households',
 /// the landlords', the savers' fund's and the public's (owners, docs/rules/owners.md).
+/// The households' part is nothing: the pool is the owners' (`town_pool`).
 pub fn draw_pool_parts(st: &mut State, P: &Params, i: usize, amount: f64) -> (f64, [f64; 4]) {
-    let hh = P.invest_frac_hh * st.hh_cash[i].max(0.0);
-    let lo = P.invest_frac_lord * st.lord_cash[i].max(0.0);
-    let tot = hh + lo;
+    let tot = town_pool(st, P, i);
     if tot <= 0.0 {
         return (0.0, [0.0; 4]);
     }
     let amount = amount.min(tot);
-    let (from_hh, from_lords) = (amount * hh / tot, amount * lo / tot);
-    st.hh_cash[i] -= from_hh;
-    st.lord_cash[i] -= from_lords;
-    (amount, [from_hh, from_lords, 0.0, 0.0])
+    st.lord_cash[i] -= amount;
+    (amount, [0.0, amount, 0.0, 0.0])
 }
 
 /// A town's case for a new works of one method: its best site's return, the

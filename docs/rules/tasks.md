@@ -50,7 +50,7 @@ Each town's carting keeps a till. `cart_till_close` moves the lorries' part (`ca
 | carting shares | .70 .20 0 .10 0 | its classes | by hand |
 | `SURFACE` | 0, 0.25, 1, 1 | lorry's saving by road level | by hand |
 | `keep_from` | 1901 | roads kept from | a date |
-| `invest_frac_hh` | 0.08 | households' put a month | params |
+| `invest_frac_hh` | 0.08 | households' put a month: the hands as owner-drivers of their lorries; since 18 December 2026 its only use (the works' pool is the owners', owners.md) | params |
 
 ## What must stay true
 

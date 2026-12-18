@@ -2066,15 +2066,26 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // state (docs/rules/state.md): the month's pay as it was banked, before the
     // dividends, the fund and the new money join it; the rate on pay is taken on it
     let pay_banked = if P.state.enabled { hh_inc.clone() } else { Vec::new() };
+    // wants (docs/rules/wants.md, "The groups"): each purse is paid what its group
+    // earned or owns. The hands' part of the works' dividends (nothing, where the
+    // owners put up the works) and the common fund's dividend by head are theirs;
+    // the merchants' dividends are the owners', who keep the shops; and the new
+    // money goes to each group's purse as far as it holds money now (money.rs, `shares`)
+    let (issue_hh, issue_lords) = crate::money::shares(st, issue);
     for t in 0..T {
         let popshare = st.pop[t] / pop_total;
-        hh_inc[t] += fdiv[t] + mdiv[t] + (fund_div + issue) * popshare;
+        hh_inc[t] += fdiv[t] + fund_div * popshare + issue_hh[t];
     }
-    // owners: the landlords' dividends go into their income beside the month's
-    // rents (after the port's count of the money, which they would otherwise enter)
-    crate::owners::credit(st, &lord_div);
+    // owners: the landlords' dividends of the works and the shops, and their part of
+    // the new money, go into their income beside the month's rents (after the
+    // port's count of the money, which they would otherwise enter)
+    let mut to_lords = vec![0.0; T];
+    for t in 0..T {
+        to_lords[t] = lord_div.get(t).copied().unwrap_or(0.0) + mdiv[t] + issue_lords[t];
+    }
+    crate::owners::credit(st, &to_lords);
     // accounts: the month's incomes, before the purses are credited
-    crate::accounts::close_month(st, &fi, &ft, &fm, &merch, &hh_inc, &fdiv, &mdiv, &lord_div, fund_div, issue, pop_total);
+    crate::accounts::close_month(st, &fi, &ft, &fm, &merch, &hh_inc, &fdiv, &mdiv, &lord_div, fund_div, &issue_hh, &issue_lords, pop_total);
     // state (docs/rules/state.md): the teachers paid, the rate on pay taken and
     // the pensions paid, between the treasury and the households' income
     crate::purse::month(st, P, &w, &pay_banked, &mut hh_inc);

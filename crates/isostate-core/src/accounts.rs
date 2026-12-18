@@ -193,9 +193,9 @@ pub const TOWN_FIELDS: [&str; 33] = [
     "cart_trade",      // carting of what the town sent to other towns
     "managers",
     "div_works",       // dividends of works that no family owns
-    "div_merchants",
+    "div_merchants",   // the merchants' dividend: the town's owners', not the households' (wants.md)
     "fund",            // the common fund's dividend (rents, under the commons regime)
-    "issue",           // new money
+    "issue",           // new money, the households' part (money.rs, `shares`)
     // what went to owners who are not the town's households
     "div_families",    // dividends of family works here
     "rent_land",       // rents of farms, woods, pits and mines in the town's district
@@ -249,7 +249,8 @@ const T_STOCK_VALUE: usize = 29;
 const T_CASH_HH: usize = 30;
 const T_CASH_LORDS: usize = 31;
 const T_CASH_MERCH: usize = 32;
-/// The household kinds, `T_PAY_WORKS..=T_ISSUE`: they add up to what the town's households received.
+/// The household kinds, `T_PAY_WORKS..=T_ISSUE`: less `div_merchants`, which
+/// is the owners', they add up to what the town's households received.
 const HH_KINDS: std::ops::RangeInclusive<usize> = T_PAY_WORKS..=T_ISSUE;
 
 /// Per works and year, `[row * KW + column]`.
@@ -357,7 +358,7 @@ pub struct IslandYear {
     /// Profit the works kept (negative in a year of losses).
     pub works_kept: f64,
     // ---- to merchants
-    /// The merchants' dividend, which goes to their town's households.
+    /// The merchants' dividend, which goes to their town's owners (the landlords' purse).
     pub merchants_div: f64,
     /// What the merchants took in less what they paid out and their dividend:
     /// cash, so a year of stock-building shows as a loss.
@@ -374,7 +375,7 @@ pub struct IslandYear {
     /// Every land sector's rent, in the content's order.
     pub rent_by_sector: Vec<f64>,
     // ---- transfers
-    /// New money, paid to households by head.
+    /// New money, to the hands and the owners as far as each holds money (`money::shares`).
     pub issue: f64,
     /// The common fund's dividend to households (rents, under the commons regime).
     pub fund_div: f64,
@@ -1303,10 +1304,12 @@ pub fn note_state(st: &mut State, pay: f64, pensions: f64, tax: f64) {
 /// receive.
 ///
 /// `lord_div` is the landlords' part of the works' dividends by town, under
-/// `owners` (empty without it): it is in the landlords' income already, and is
-/// counted as dividends, not as rent.
+/// `owners` (empty without it); `mdiv`, the merchants' dividends, and
+/// `issue_lords`, the owners' part of the new money, are theirs too. All three
+/// are in the landlords' income already, and none is counted as rent.
+/// `issue_hh` is the hands' part of the new money (`money::shares`).
 #[allow(clippy::too_many_arguments)]
-pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], merch: &[f64], hh_inc: &[f64], fdiv: &[f64], mdiv: &[f64], lord_div: &[f64], fund_div: f64, issue: f64, pop_total: f64) {
+pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], merch: &[f64], hh_inc: &[f64], fdiv: &[f64], mdiv: &[f64], lord_div: &[f64], fund_div: f64, issue_hh: &[f64], issue_lords: &[f64], pop_total: f64) {
     if !st.acct.on {
         return;
     }
@@ -1342,14 +1345,16 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
         row[hk(T_DIV_WORKS)] = fdiv[t];
         row[hk(T_DIV_MERCH)] = mdiv[t];
         row[hk(T_FUND)] = fund_div * popshare;
-        row[hk(T_ISSUE)] = issue * popshare;
+        row[hk(T_ISSUE)] = issue_hh[t];
         let mut sum = 0.0;
         for (j, &v) in row.iter().enumerate() {
             a.towns[t * KT + T_PAY_WORKS + j] += v;
             sum += v;
         }
-        // the kinds must add up to what the households are about to be paid
-        err = worse(err, (sum - hh_inc[t]).abs() / hh_inc[t].abs().max(1.0));
+        // the kinds must add up to what the households are about to be paid; the
+        // merchants' dividend stands among them in the table but is the owners'
+        // (docs/rules/wants.md, "The groups")
+        err = worse(err, (sum - mdiv[t] - hh_inc[t]).abs() / hh_inc[t].abs().max(1.0));
         a.hh_in += hh_inc[t];
         a.towns[t * KT + T_MERCH_NET] += merch[t];
         // the month's closing price, of every slot: one with no town yet stands at
@@ -1387,7 +1392,8 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
         }
     }
     a.fund_div += fund_div;
-    a.issue += issue;
+    let (issue_h, issue_l) = (crate::util::pairwise_sum(issue_hh), crate::util::pairwise_sum(issue_lords));
+    a.issue += issue_h + issue_l;
 
     // rents: what tenants paid against what landlords, families and the fund received
     let (m_rents, m_fam_rents) = (b.m_rents, b.m_fam_rents);
@@ -1395,14 +1401,16 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
     let fund_in = st.fund_cash - b.fund_open + fund_div;
     a.lords_in += lords;
     a.fund_in += fund_in;
-    // owners: what the landlords had of the works' dividends is not rent
-    let lords_rent = if lord_div.is_empty() {
-        lords
-    } else {
-        let d: f64 = lord_div.iter().sum();
-        a.lords_div += d;
-        lords - d
-    };
+    // owners: what the landlords had of the works' and the shops' dividends and
+    // of the new money is not rent
+    let lords_rent = lords - crate::util::pairwise_sum(mdiv) - issue_l
+        - if lord_div.is_empty() {
+            0.0
+        } else {
+            let d: f64 = lord_div.iter().sum();
+            a.lords_div += d;
+            d
+        };
     err = worse(err, (m_rents - m_fam_rents - lords_rent - fund_in).abs() / m_rents.abs().max(1.0));
     if families::active(st) {
         let got: f64 = st.families.iter().map(|f| f.month_acc).sum();
