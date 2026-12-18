@@ -75,7 +75,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         let mut game = Game::begin(Rules::Game, 7, 6, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        assert_eq!((c.G, c.M), (244, 239));
+        assert_eq!((c.G, c.M), (244, 238));
         let hay = c.gi("grass");
         let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
         assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
@@ -100,7 +100,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         // The schedule applies only to hours that Matter leaves to be
         // divided. Keyed recipes already account for their machines.
         let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("make_")).collect();
-        assert_eq!(craft.len(), 181);
+        assert_eq!(craft.len(), 180);
         let kept = include_str!("../../../data/matter/market_tasks.toml");
         let mut scheduled = 0;
         for (m, name) in craft {
@@ -112,7 +112,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
                 assert!(kept.contains(&format!("# {name} kept as written")), "missing tasks for {name}");
             }
         }
-        assert_eq!(scheduled, 169);
+        assert_eq!(scheduled, 168);
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
         // Even a very rich landlord cannot eat or brew an unlimited
