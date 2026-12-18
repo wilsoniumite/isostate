@@ -2,7 +2,7 @@
 
 The game's goods are written by one command, `cargo run -p isostate-matter -- compile` (`crates/isostate-matter/src/export.rs`), from matter, the game's tree (`data/content.toml`, `data/tasks.toml`) and two files of choices: the compile's hand file, `crates/isostate-matter/data/hand.toml`, for the tree's 30 goods, and the export's, `crates/isostate-matter/data/choices.toml`, for everything else. Each choice there says why. This page lists them so they can be counted and, one by one, replaced by a cause. [RULES.md](../RULES.md) points here. Written 18 December 2026 (honest-goods).
 
-What is **not** chosen: each good's recipe (matter's first row that makes it, folded down to the world's goods), its hours and their classes, its heat, the ground it digs, its mass, its plant bill and the hours to build it, and its price (the cards' cost recursion at the game's wage). Which goods are markets follows a rule: every good upstream of a picked one that two works or more buy ([goods.md](goods.md), "What a good is").
+What is **not** chosen: each good's recipe (matter's first row that makes it, folded down to the world's goods), its hours and their classes, its heat, the ground it digs, its mass, its plant bill (the goods of matter's bills for every row the works runs; their hours of erection are counted and left out, below), and its price (the cards' cost recursion at the game's wage). Which goods are markets follows a rule: every good upstream of a picked one that two works or more buy ([goods.md](goods.md), "What a good is").
 
 ## The compile's hand file (`hand.toml`)
 
@@ -19,7 +19,9 @@ What is **not** chosen: each good's recipe (matter's first row that makes it, fo
 | `[good.*]`, `[method.*]`, `[sector.*]` | 30 goods, 51 methods, 7 sectors | which of matter's goods and rows stands for each of the tree's |
 | `[measured.*]` | 7 sectors | the game's own 1750, measured (not chosen, but taken by hand from an old run) |
 
-Plant trials (`data/plant_trials/`, named by `choices.toml`'s `[base]`): each file's materials, its year's output and, where given, its hours of erection are estimates with sources in their comments. Mended on 18 December 2026 because the export refused them: `clay_shaft.toml` (the bloomery: 200 hours for the plinth, bellows, tools and a shelter), `hand_breaking.toml` (the limestone breakers: 40 hours for a yard and riddles), and the new `glass_cone.toml` (the glasshouse: a brick cone of 390 t over 50 t of firebrick, 200 t of glass a year). Without a figure for its erection a trial's materials are put in place at the building trade's own rate. The trades' files (`data/trades/`) choose each good's mass a load, its decay and its colour.
+Plant trials (`data/plant_trials/`, named by `choices.toml`'s `[base]`): each file's materials and its year's output are estimates with sources in their comments. Mended on 18 December 2026 because the export refused them, each by putting back as goods the parts its estimate had left out: `clay_shaft.toml` and `renewed_shaft.toml` (the bloomery: bellows of 20 kg of lumber and a shelter of 300 kg of timber), `hand_breaking.toml` (the limestone breakers: a lean-to, riddles and a barrow, 300 kg of timber and 20 kg of lumber), `dry_stack.toml` (the charcoal furnace: a water wheel and great bellows of 6 t of lumber and a casting house of 10 t of timber), and the new `glass_cone.toml` (the glasshouse: a brick cone of 390 t over 50 t of firebrick, 200 t of glass a year). The trades' files (`data/trades/`) choose each good's mass a load, its decay and its colour.
+
+**Plant.** The core's plant is goods, and its one good of building work is masonry: a unit of it is about 48 kg of stone and lime laid. Hours of erection taken as building work therefore became stone (200 hours of putting up a bloomery's hearth and bellows came to 9.5 t of stone a load of monthly capacity), were counted twice where a trial's materials were also bought, and tied every works to the lime kiln, so that a colony with no lime could put up nothing (tried and given up on 18 December 2026). So no bill's hours of erection are in the plant: each card's comment in `data/matter/content.toml` says how many were left out. What a works costs to put up is short by those hours until the core can buy work as plant (a want for the core).
 
 ## The export's choices (`choices.toml`)
 
@@ -31,8 +33,10 @@ Plant trials (`data/plant_trials/`, named by `choices.toml`'s `[base]`): each fi
 | `[load]` `fold_depth` 28 | how deep the export folds |
 | `[load]` `massless_hours` 1.0 | a load of a good with no mass is what an hour of work bought in its first decade |
 | `[load]` `decay` 0.004, `food_decay` 0.04 | the share of a stock lost a month |
-| `[load]` `stock_months` 2 | a works matter has no plant bill for holds two months of its inputs as plant, beside matter's generic charge as building work (the core's merchants' `price_target_months`) |
+| `[load]` `stock_months` 2 | a works whose own row matter has no plant bill for, a trade of the hand, holds two months of its inputs as plant (the core's merchants' `price_target_months`); matter's generic plant charge is not taken |
+| `[load]` `tool_months` 1 | every works holds its hands' tools, worth a month of their wages, beside its bills (an estimate: a journeyman's chest or a weaver's loom) |
 | `[load]` `least_k0` 2, `most_k0` 3,200, `usual_value` 450 | a works' usual size where matter's bill gives no least works |
+| `[load]` `most_value` 2,250 | a works' usual size is never more loads than are worth 2,250 hours a month at the game's price, nor less than a tenth of a load: matter's least works are today's |
 | `[[pick]]` | the finished goods: about 140 keys by the need each serves (wares, clothing, shelter, implements, comfort, table) and the two machines works and carters buy |
 | `[skip]` | goods never made markets: land, the soil's nutrients, explosives, nuclear fuel, medicines |
 | `[[land]]` | hay grows on a meadow, competing with grazing |
@@ -48,7 +52,11 @@ Plant trials (`data/plant_trials/`, named by `choices.toml`'s `[base]`): each fi
 
 ## In matter's own code
 
-`WHEAT_YEAR_H_T`, 245 hours a tonne (`crates/isostate-matter/src/living.rs`): the farm's year beyond the field's work for wheat by plough and sickle, sized on Clark's 250 bushels of wheat-equivalent a male farm worker in 1850. With it a hand on the land feeds about four people in 1750, where it fed ten.
+`WHEAT_YEAR_H_T`, 245 hours a tonne (`crates/isostate-matter/src/living.rs`): the farm's year beyond the field's work for wheat by plough and sickle, sized on Clark's 250 bushels of wheat-equivalent a male farm worker in 1850. With it a hand on the land feeds about four people in 1750, where it fed ten. A method with machines carries it in the proportion its own hours a tonne stand to the sickle's (`year_h_t`): 49 hours a tonne by reaper and thresher, 8.2 by tractor and combine, since those machines took over the flail's and the cart's work. Two faults it keeps: the figure averages the farm's livestock work too, which the pasture's rows count again, and it is 1850's, not 1750's.
+
+## What follows by rule
+
+A works known in 1750 that nothing known in 1750 buys from (no works, no household need, no buyer outside) waits for its first buyer's idea: cobalt, whose only buyers here are hard metals and batteries, is not smelted in 1750. Gold and silver wait too, because the goods give them no eighteenth-century use (coin, plate, jewellery): a want of the picks.
 
 ## What the checks refuse
 
