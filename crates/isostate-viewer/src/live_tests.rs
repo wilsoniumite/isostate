@@ -204,19 +204,19 @@ fn same(a: &Table, b: &Table, when: &str) {
         ("catchments", &ra.catch, &rb.catch),
         ("first land class", &ra.mix_a, &rb.mix_a),
         ("second land class", &ra.mix_b, &rb.mix_b),
-        // (not the two classes' shares: a game opened from a save takes its past years from the run's
-        // record, whose shares are taken before the year's land is shared out, and a game watched
-        // takes them after, so a square's two classes may stand in another proportion there)
+        ("their shares", &ra.mix_s, &rb.mix_s),
         ("towns standing", &ra.town_active, &rb.town_active),
         ("the land's workers", &ra.holds.hands, &rb.holds.hands),
     ] {
+        if let Some(at) = (0..x.len().min(y.len())).find(|&i| x[i] != y[i]) {
+            panic!("{when}: {name} differs, first in year {} at square {} ({} against {}), {} places in all", at / ra.n, at % ra.n, x[at], y[at], (0..x.len().min(y.len())).filter(|&i| x[i] != y[i]).count());
+        }
         assert!(x == y, "{when}: {name} differs");
     }
     assert!(ra.owner == rb.owner, "{when}: who owns each square differs");
     // traffic (the core's docs/rules/traffic.md): what each way carried, and the trade between towns
     assert!(ra.traffic.goods == rb.traffic.goods && ra.traffic.mode == rb.traffic.mode, "{when}: what the ways carried differs");
-    // (not the trade between towns, year by year: a game opened from a save takes it from the run's
-    // record, which keeps it otherwise than a game watched sums it; docs/designs/saves.md, "Built")
+    assert!(ra.traffic.pairs == rb.traffic.pairs, "{when}: the trade between towns differs");
     // series by series first, so that a failure says which, when and by how much
     assert_eq!((&ra.series_names, ra.series_len), (&rb.series_names, rb.series_len), "{when}: which series there are");
     let mut differ = Vec::new();
@@ -233,20 +233,44 @@ fn same(a: &Table, b: &Table, when: &str) {
     assert_eq!(bits(&ra.series), bits(&rb.series), "{when}: the island's series");
     assert_eq!(bits(&ra.town_pop), bits(&rb.town_pop), "{when}: town populations");
     assert_eq!(bits(&ra.town_urban), bits(&rb.town_urban), "{when}: townspeople");
-    assert_eq!(bits(&ra.firm_k), bits(&rb.firm_k), "{when}: the works' capacities");
-    let firms = |r: &Replay| r.header.firms.iter().map(|f| format!("{} {} {} {} {} {} {:?}", f.name, f.method, f.cell, f.town, f.born, f.died, f.owner)).collect::<Vec<_>>();
-    assert_eq!(firms(ra), firms(rb), "{when}: the works");
+    // the works' capacities year by year, as the viewer reads them (`replay::firm_k`): a game
+    // opened from a save holds them as a recorded run lays them out, with no years of nothing
+    // after a works has closed, and a game watched as they came
+    let capacities = |r: &Replay| (0..r.header.firms.len()).flat_map(|f| (0..r.filled).map(move |k| replay::firm_k(r, f, k).to_bits())).collect::<Vec<u32>>();
+    if let Some(at) = capacities(ra).iter().zip(capacities(rb)).position(|(x, y)| *x != y) {
+        let (f, k) = (at / ra.filled, at % ra.filled);
+        panic!("{when}: the capacity of works {f} ({}) in year {k} is {} against {}", ra.header.firms[f].name, replay::firm_k(ra, f, k), replay::firm_k(rb, f, k));
+    }
+    // the works. A game opened from a save has them as its record has them (`Board::opened`): with
+    // those founded in the months of the year in progress already, which a game watched is sent at
+    // the year's end, and those closed in them; and with the town each works answers to now, where a game watched has the
+    // town it answered to when it was sent
+    let firms = |r: &Replay| r.header.firms.iter().map(|f| format!("{} {} {} {} {:?}", f.name, f.method, f.cell, f.born, f.owner)).collect::<Vec<_>>();
+    let (fa, fb) = (firms(ra), firms(rb));
+    if let Some(at) = fa.iter().zip(&fb).position(|(x, y)| x != y) {
+        panic!("{when}: works {at} is {} against {} ({} works against {}); the next: {:?} against {:?}", fa[at], fb[at], fa.len(), fb.len(), &fa[at + 1..(at + 4).min(fa.len())], &fb[at + 1..(at + 4).min(fb.len())]);
+    }
+    assert!(fb.len() >= fa.len(), "{when}: the works: {} against {}", fa.len(), fb.len());
+    let year_now = a.year() as i32 + 1;
+    assert!(rb.header.firms[fa.len()..].iter().all(|f| f.born == year_now), "{when}: works the game watched has not been sent that were not founded this year");
+    // (and a works closed in the months of the year in progress is closed there, where a game
+    // watched is told so at the year's end)
+    for (f, (x, y)) in ra.header.firms.iter().zip(&rb.header.firms).enumerate() {
+        assert!(x.died == y.died || (x.died == -1 && y.died == year_now), "{when}: works {f}, {}, closed in {} against {}", x.name, x.died, y.died);
+    }
     let towns = |r: &Replay| r.header.towns.iter().map(|t| format!("{} {} {}", t.name, t.node, t.founded)).collect::<Vec<_>>();
     assert_eq!(towns(ra), towns(rb), "{when}: the towns");
     // (the news of the years played: an edit given at the turn is told in a game played through
     // the window with the next month, and in one loaded as it opens)
     let turn = (a.year() + 1) as f32;
     let news = |r: &Replay| r.header.events.iter().filter(|e| e.year < turn).map(|e| format!("{} {} {} {} {}", e.year, e.kind, e.weight, e.title, e.text)).collect::<Vec<_>>();
-    assert_eq!(news(ra), news(rb), "{when}: the news");
+    let (na, nb) = (news(ra), news(rb));
+    if let Some(at) = (0..na.len().max(nb.len())).find(|&i| na.get(i) != nb.get(i)) {
+        panic!("{when}: news {at} of {} against {}: {:?} against {:?}", na.len(), nb.len(), na.get(at), nb.get(at));
+    }
 }
 
 #[test]
-#[ignore = "the edits given in June are saved on the keeper's thread, and the last save it writes is not yet waited for here as it should be: cargo test -p isostate-viewer --profile work -- --ignored live::tests::a_game_left"]
 fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     let dir = saves::test_dir("midyear-test");
     let file = dir.join("game.json");
@@ -263,7 +287,6 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     // (the thread saves the year's end on a thread of its own, after it has sent the year)
     let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1753, 0)));
     assert!(kept, "{}", saves::gave_up(120.0, "the year was to be saved"));
-    let at_turn = opened(&file).orders.len();
     for m in 1..=5 {
         assert!(!a.month());
         assert_eq!((a.live.months, a.live.at_turn()), (m, false));
@@ -293,14 +316,17 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1753, 5)));
     assert!(kept, "{}", saves::gave_up(120.0, "the edits were to be saved"));
     // (the last save asked for is the one written: wait for the thread to have written it)
+    let in_june = |g: &isostate_core::save::Game| g.orders.iter().filter(|o| (o.year, o.month) == (1753, 5)).count();
     let settled = saves::waited_for(120.0, || {
         let g = opened(&file);
-        g.waiting.len() == 1 && g.orders.len() == at_turn + 1
+        g.waiting.len() == 1 && in_june(&g) == 1
     });
-    assert!(settled, "{}", saves::gave_up(120.0, "the last edit was to be saved"));
     let saved = opened(&file);
+    assert!(settled, "{} (the save holds {} edits carried out, {} of them in June, and {} waiting)", saves::gave_up(120.0, "the last edit was to be saved"), saved.orders.len(), in_june(&saved), saved.waiting.len());
     assert_eq!((saved.last_year(), saved.month, saved.waiting.len()), (1753, 5, 1));
-    assert_eq!(saved.orders.len(), at_turn + 1, "the harvest has been carried out since the turn, and the works not");
+    // the harvest has been carried out in June, and the works not (the edits before it are the
+    // script's, at the turns, and the works that waited for them)
+    assert!(matches!(&saved.orders.last().unwrap().order, Order::ByHand { edit: Edit::Harvest { .. } }), "{:?}", saved.orders.last());
     // two more months, and the game is left: the thread saves them on its way out
     assert!(!a.month() && !a.month());
 
@@ -354,7 +380,6 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
 }
 
 #[test]
-#[ignore = "a game opened from a save takes its past from the run's record, and its board's series are not yet the board of the game watched (docs/designs/saves.md, \"Built\"): cargo test -p isostate-viewer --profile work -- --ignored live::tests::an_edit_by_hand"]
 fn an_edit_by_hand_goes_through_the_thread_and_comes_back_from_the_save() {
     // The sandbox (docs/designs/sandbox.md at v0.6.0, section 6.1): an edit is sent to the
     // game's thread as the tray sends it, is answered with the line it wrote in

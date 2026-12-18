@@ -256,6 +256,10 @@ pub struct LiveFirm {
     pub owner: Option<usize>,
     /// The numbers that justified it (`Reason::kind` is "old", "new", "expansion" or "family").
     pub reason: Reason,
+    /// The year it closed, for one that closed before it was told of (in the
+    /// year it was founded, or before the game began): it is in no year's
+    /// `closed_firms`, which lists those told of as standing.
+    pub died: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -592,6 +596,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
             parent: (st.f_parent[f] >= 0).then_some(st.f_parent[f] as usize),
             owner: families::owner_of_firm(st, f),
             reason: st.f_reason[f].clone(),
+            died: (!st.f_alive[f]).then_some(st.f_died[f]),
         })
         .collect();
     let closed_firms: Vec<usize> = (0..cursor.alive.len()).filter(|&f| cursor.alive[f] && !st.f_alive[f]).collect();

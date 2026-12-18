@@ -746,6 +746,51 @@ impl Board {
         for t in 0..sim.t {
             apply_series(&mut r, t, &iso::live::month_series(&sim.st, t));
         }
+        let start = sim.content.start_year;
+        for k in 0..r.filled {
+            let year = start + k as i64;
+            // the viewer's own rows of the years played (`work_charts`), as a game watched takes
+            // them in a year at a time
+            let tasks = sim.st.tasks.years.iter().find(|y| y.year == year);
+            let owners = sim.st.owners.years.iter().find(|y| y.year == year);
+            crate::work_charts::take(&mut r, k, tasks, owners);
+        }
+        // the trade between towns year by year, from the books, as a game watched has it
+        // (`traffic::year_pairs`; a recorded run sums the record's tables otherwise)
+        r.traffic.pairs = Vec::new();
+        for k in 0..r.filled {
+            let pairs = iso::traffic::year_pairs(&sim.st, &sim.content, start + k as i64);
+            if !pairs.is_empty() {
+                r.traffic.take_pairs(r.ny, k, pairs);
+            }
+        }
+        // each works standing has its capacities up to the years played, so that the next year's
+        // are put after them (`replay::add_capacities`): one founded in the months of the year in
+        // progress has none yet, and begins with the next year
+        let mut firm_k = Vec::with_capacity(r.firm_k.len());
+        for f in 0..r.firm_first.len() {
+            let (first, len, off) = (r.firm_first[f], r.firm_len[f] as usize, r.firm_off[f] as usize);
+            r.firm_off[f] = firm_k.len() as i32;
+            firm_k.extend_from_slice(&r.firm_k[off..off + len]);
+            if sim.st.f_alive.get(f).copied().unwrap_or(false) {
+                if len == 0 {
+                    r.firm_first[f] = r.filled as i32;
+                } else {
+                    let to = (r.filled as i32 - first).max(len as i32) as usize;
+                    firm_k.resize(firm_k.len() + (to - len), 0.0);
+                    r.firm_len[f] = to as i32;
+                }
+            }
+        }
+        r.firm_k = firm_k;
+        // the news as a game watched is sent it, each item with its place in the simulation's list
+        // and its weight as the simulation has it (a record rounds the numbers it writes)
+        r.header.events.clear();
+        add_news(&mut r, &sim.events);
+        r.header.events.sort_by(|a, b| a.year.total_cmp(&b.year));
+        // the years still to be played stand as they stand in a game watched before they come
+        let (n, filled) = (r.n, r.filled);
+        r.mix_s[filled * n..].copy_from_slice(&fresh.mix_s[filled * n..]);
         let mut learnt = iso::inspect::Learnt::default();
         learnt.year_end(sim);
         Ok(Board { cursor: iso::live::LiveCursor::caught_up(&sim.st, &sim.events, sim.year), r, learnt })
@@ -1913,8 +1958,9 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             cell: f.cell,
             town: f.town as i32,
             born: f.born as i32,
-            // still at work, as a recorded run writes it
-            died: -1,
+            // still at work, as a recorded run writes it, or the year it closed for one that
+            // closed before it was told of (in the year it was founded, or before the game began)
+            died: f.died.map_or(-1, |d| d as i32),
             reason: serde_json::to_value(&f.reason).ok(),
             owner: f.owner,
         });
