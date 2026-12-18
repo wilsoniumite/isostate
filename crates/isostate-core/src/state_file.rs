@@ -46,8 +46,9 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// The layout of the file and of what is kept in it. A change to what a
 /// struct keeps changes the bytes; a file of another layout is not opened.
 /// (Layout 10 followed the save as a list of edits, whose last layout was 9;
-/// 11 keeps the debts between purses and which goods have a price.)
-pub const LAYOUT: u32 = 11;
+/// 11 keeps the debts between purses and which goods have a price; 12 keeps
+/// every ground the region holds in place of coal and ore, goods.md, piece 4.)
+pub const LAYOUT: u32 = 12;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -56,7 +57,7 @@ pub const LAYOUT: u32 = 11;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x8020_e0f0_9134_7fa7;
+pub const SHAPE: u64 = 0xdae7_cad8_98aa_86b0;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1367,7 +1368,9 @@ keep!(WhoState { share, island, years });
 use crate::chronicle::Why;
 keep!(Why { test, series, value, threshold, baseline, note });
 use crate::world::World;
-keep!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ore, coal, jitter, town_sites, forest0, landform });
+keep!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ores, jitter, town_sites, forest0, landform });
+use crate::world::OreField;
+keep!(OreField { ground, field });
 use crate::edits::Ledger;
 keep!(Ledger { money, people, count, pins, forbidden, ground });
 use crate::purse::Act;
@@ -1481,7 +1484,7 @@ keep!(Sums { bought, price, island_price, made, months });
 use crate::families::DecisionOption;
 keep!(DecisionOption { label, choice });
 use crate::prospect::Deposits;
-keep!(Deposits { fine, fw, fh, coal, ore });
+keep!(Deposits { fine, fw, fh, kinds });
 use crate::accounts::FamilyIncome;
 keep!(FamilyIncome { dividends, rents });
 use crate::accounts::Flow;
@@ -1513,7 +1516,7 @@ keep!(Lake { level, area_km2, depth, x, y, outlet, outflow });
 use crate::landwater::River;
 keep!(River { x, y, width, level, flow, braided, end });
 use crate::prospect::Deposit;
-keep!(Deposit { floor, grade, top_m, shown });
+keep!(Deposit { ground, floor, nodes, grade, top_m, shown });
 use crate::preview_meals::GrainMarket;
 keep!(GrainMarket { town, stock, asked, arrived, sent });
 use crate::preview_meals::ShortMeal;

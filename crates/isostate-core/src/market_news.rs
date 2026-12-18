@@ -291,4 +291,4 @@ crate::state_file::keep!(Surveys { rocks, tested, minerals, local });
 crate::state_file::keep!(Route { sent, arrived, meetings });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Mineral { sector_row, coal, public });
+crate::state_file::keep!(Mineral { sector_row, ground, public });
