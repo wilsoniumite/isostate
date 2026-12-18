@@ -68,7 +68,7 @@ pub struct Base {
 #[serde(deny_unknown_fields)]
 pub struct Load {
     /// months of its inputs a works with no plant bill of matter's holds in stock, as its plant beside
-    /// matter's generic charge
+    /// its hands' tools
     pub stock_months: f64,
     pub kg: f64,
     pub fold_depth: usize,
@@ -78,6 +78,10 @@ pub struct Load {
     pub least_k0: f64,
     pub most_k0: f64,
     pub usual_value: f64,
+    /// hours a month a works' output is worth at most, at its usual size
+    pub most_value: f64,
+    /// months of its hands' wages a trade of the hand holds in tools
+    pub tool_months: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -483,9 +487,8 @@ pub fn export(root: &Path) -> Result<Export, String> {
         let p = mx.prices_at(&cache, y).p[g];
         loads.insert(g, load(&mx, &ch, g, r, p));
     }
-    // building work: hours of work in a unit, and hours of wages its compiled price buys
-    let building_h = (building_hours(&base.game)?, base.game.good(BUILDING).map(|g| g.price).ok_or("no building work")? / base.hand.chosen.wage * HOURS_A_MONTH);
-    let rate = base.hand.chosen.hurdle + base.hand.chosen.wear;
+    // tools: what a load of them costs, in hours of wages at its compiled price
+    let tools_h = base.game.good(TOOLS).map(|g| g.price).ok_or("no tools")? / base.hand.chosen.wage * HOURS_A_MONTH;
     let mut cards: BTreeMap<usize, Good>;
     loop {
         cards = BTreeMap::new();
@@ -497,7 +500,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
             }
         }
         for &g in &market {
-            cards.insert(g, card(&mx, &ch, &map, &unit_kg, building_h, rate, &cache, &market, g, row_of(g).ok_or_else(|| format!("{}: no row", mx.key(g)))?, need.get(&g), lands.get(&g))?);
+            cards.insert(g, card(&mx, &ch, &map, &unit_kg, tools_h, &cache, &market, g, row_of(g).ok_or_else(|| format!("{}: no row", mx.key(g)))?, need.get(&g), lands.get(&g))?);
         }
         let names: BTreeMap<String, usize> = cards.iter().map(|(&g, c)| (c.name.clone(), g)).collect();
         let mut buyers: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
@@ -525,6 +528,48 @@ pub fn export(root: &Path) -> Result<Export, String> {
                 c.year = c.year.max(1751);
                 c.extra_needs = u.needs.clone();
             }
+        }
+    }
+
+    // ---- a works known in 1750 that nobody known in 1750 buys from waits for its first buyer: a metal is
+    // smelted for sale once something uses it (cobalt's buyers here are hard metals and batteries, so it
+    // waits for them). A household's need, a machine's buyer or a buyer outside (choices.toml) is a buyer.
+    // Repeated, since an ore whose only buyer waits waits too.
+    loop {
+        let known: BTreeMap<String, (bool, i32)> = cards.values().map(|c| (method_name(&c.name), (c.known, c.year))).collect();
+        let mut wait: Vec<(usize, String, i32)> = Vec::new();
+        for c in cards.values().filter(|c| c.known && c.land.is_none() && !need.contains_key(&c.g) && !bought_outside.contains(&c.g)) {
+            let buys = |m: &GMethod| m.inputs.contains_key(&c.name) || m.capital.contains_key(&c.name);
+            if base.game.methods.iter().any(|m| m.known && buys(m)) {
+                continue;
+            }
+            let mut first: Option<(i32, String)> = None;
+            let mut any_known = false;
+            for o in cards.values().filter(|o| o.g != c.g && (o.inputs.contains_key(&c.name) || o.capital.contains_key(&c.name))) {
+                let (k, y) = known[&method_name(&o.name)];
+                any_known |= k;
+                if first.as_ref().is_none_or(|f| (y, method_name(&o.name)) < *f) {
+                    first = Some((y, method_name(&o.name)));
+                }
+            }
+            for m in base.game.methods.iter().filter(|m| buys(m)) {
+                let y = m.target.unwrap_or(1751) as i32;
+                if first.as_ref().is_none_or(|f| (y, m.name.clone()) < *f) {
+                    first = Some((y, m.name.clone()));
+                }
+            }
+            if let (false, Some((y, by))) = (any_known, first) {
+                wait.push((c.g, by, y));
+            }
+        }
+        if wait.is_empty() {
+            break;
+        }
+        for (g, by, y) in wait {
+            let c = cards.get_mut(&g).unwrap();
+            c.known = false;
+            c.year = c.year.max(y).max(1751);
+            c.extra_needs = vec![by];
         }
     }
 
@@ -570,6 +615,13 @@ pub fn export(root: &Path) -> Result<Export, String> {
     let (prices, by) = compile::recursion(&world, &fixed, rule);
     for c in cards.values_mut() {
         c.price = prices[&c.name];
+        // never more loads a month than are worth `most_value` hours at the game's price (see `plant`), the
+        // least size of two loads too, where a load is dear: a works of 1750 made a few kilograms of platinum a
+        // month, not two loads of it; but at least a tenth of a load
+        let most = (ch.load.most_value * hand.chosen.wage / HOURS_A_MONTH / c.price).max(0.1);
+        if c.price > 0.0 && c.k0 > most {
+            c.k0 = sig(most, 3);
+        }
     }
 
     // ---- the refusals
@@ -645,7 +697,7 @@ fn map_load(map: &Map, unit_kg: &BTreeMap<String, f64>, g: usize, mx: &Matter) -
 
 /// The card of one good: matter's row folded to the world's goods, for one load.
 #[allow(clippy::too_many_arguments)]
-fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, building_h: (f64, f64), rate: f64, cache: &std::cell::RefCell<BTreeMap<i32, crate::solve::Prices>>, market: &BTreeSet<usize>, g: usize, (r, year): (usize, i32),
+fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, tools_h: f64, cache: &std::cell::RefCell<BTreeMap<i32, crate::solve::Prices>>, market: &BTreeSet<usize>, g: usize, (r, year): (usize, i32),
     need: Option<&String>, land: Option<&LandGood>) -> Result<Good, String> {
     let row = &mx.hm.rows[r];
     let q = row.out_of(g) - row.in_of(g);
@@ -716,10 +768,9 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, b
     let labor = compile::labour_at_usual_size((acc.labour_h() + acc.rent) * share, 1.0);
     inputs.values_mut().for_each(|v| *v *= share);
     inputs.retain(|_, v| *v > 0.0);
-    // the plant: matter's bill for the row, its goods folded to the world's, the hours to build it as the
-    // game's building work
+    // the plant: matter's bills for the rows it runs, their goods folded to the world's
     let no_bill = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r).is_none();
-    let (capital, bill, k0) = plant(mx, ch, &f, &acc, building_h, rate, r, g, per, share, p_year)?;
+    let (capital, bill, k0) = plant(mx, ch, &f, &acc, tools_h, labor, r, g, per, share, p_year)?;
     let label = ch.label.get(&name).cloned().unwrap_or_else(|| display(mx, g));
     Ok(Good {
         g, key: mx.key(g), name, label, year, row: r, per, kg, need: need.cloned(), land: land.cloned(), acc, labor, inputs, heat, capital, bill, k0, share, others,
@@ -733,16 +784,26 @@ fn field_of(ch: &Choices, site: &str) -> Option<String> {
     ch.field.get(deposit).or_else(|| ch.field.get(site)).cloned()
 }
 
-/// The building work a monthly load of capacity takes to put up, from the hours to build and erect.
-const BUILDING: &str = "building";
+/// The core's good of hand tools, which a works of the hand holds (`plant`).
+const TOOLS: &str = "tools";
 
 /// The plant of a card, a unit of monthly capacity: matter's bill for its row and for every row folded into it,
-/// each at the throughput the card gives it, the bills' goods folded to the world's and the hours to build and
-/// erect them (with those of the bills' own materials) as the game's building work. A row with no bill has
-/// matter's generic plant charge, a fifth of its hours (`living::h` and its kin), a year's charge that a plant
-/// worth it over the core's hurdle and wear pays: that plant is taken as building work, and the bill says so.
+/// each at the throughput the card gives it, the bills' goods folded to the world's. The hours to build and erect
+/// them are left out, as the compile leaves them out of its own cards: the core's plant is goods, and its one good
+/// of building work is masonry, stone and lime laid, which would turn hours of erecting a hearth or a shaft into
+/// tonnes of stone (docs/designs/goods-choices.md, "Plant"). The bill says how many hours were left out.
+///
+/// Every works holds the tools of its hands, worth `tool_months` of their wages, beside its bills. A works whose
+/// own row matter has no bill for is a trade of the hand, which also holds `stock_months` of its inputs
+/// (choices.toml, [load]). Matter's generic plant charge for rows with no bill (a fifth of their hours a year) is not
+/// taken: a value with no goods named, and one that sized the plant of a weaver at more than a year of his work.
+///
+/// Its usual size is matter's least works for its own row, where the bill gives one, else as many loads as are
+/// worth `usual_value` hours; and never more than are worth `most_value` hours a month at the game's price (set
+/// once the prices are known, in `export`), since matter's least works are today's (a platinum roaster's least
+/// works was 58 tonnes of platinum a month).
 #[allow(clippy::too_many_arguments)]
-fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, (building_h, building_value_h): (f64, f64), rate: f64, r: usize, g: usize, per: f64, share: f64, p_year: f64)
+fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: f64, r: usize, g: usize, per: f64, share: f64, p_year: f64)
     -> Result<(BTreeMap<String, f64>, String, f64), String> {
     let row = &mx.hm.rows[r];
     let s = per / (row.out_of(g) - row.in_of(g));
@@ -759,7 +820,7 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, (building_h, building
         }
     }
     let mut ca = Acc::default();
-    let (mut hours, mut generic, mut named, mut k0) = (0.0, 0.0, Vec::new(), None);
+    let (mut hours, mut named, mut bare, mut k0) = (0.0, Vec::new(), 0usize, None);
     for &(ri, x) in &rows {
         let ri_row = &mx.hm.rows[ri];
         let a_year = x * ri_row.out_of(ri_row.main) * 12.0;
@@ -780,41 +841,34 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, (building_h, building
                     named.push(b.key.clone());
                 }
             }
-            None => generic += ri_row.plant * x,
+            None => bare += 1,
         }
     }
     let mut capital: BTreeMap<String, f64> = ca.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * share)).collect();
-    let main_billed = !named.is_empty() && crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r).is_some();
-    let build = if main_billed {
-        // the bills' erection, and matter's generic charge for the folded rows with none
-        (hours + ca.labour_h() + 12.0 * generic / rate) * share / building_h
-    } else {
-        // no bill of matter's for the works itself: matter's generic plant charge as building work, and the
-        // stock of its own inputs a works holds to run, `stock_months` of them (choices.toml, [load])
-        capital = acc.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * share * ch.load.stock_months)).collect();
-        let _ = building_value_h;
-        12.0 * generic / rate * share / building_h
-    };
-    if build > 0.0 {
-        *capital.entry(BUILDING.into()).or_insert(0.0) += build;
+    let main_billed = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r).is_some();
+    // the hands' tools
+    let tools = labor * HOURS_A_MONTH * ch.load.tool_months / tools_h;
+    if tools > 0.0 && tools.is_finite() {
+        *capital.entry(TOOLS.into()).or_insert(0.0) += tools;
     }
-    let bill = if main_billed {
-        let mut b = named.join(", ");
-        if generic > 0.0 {
-            b.push_str(", and matter's generic charge of the folded rows with no bill");
+    let mut bill = named.join(", ");
+    if !main_billed {
+        // a trade of the hand: its materials in hand
+        for (k, v) in acc.inputs.iter().filter(|(_, v)| **v > 0.0) {
+            *capital.entry(k.clone()).or_insert(0.0) += v * share * ch.load.stock_months;
         }
-        b
-    } else {
-        format!("no bill of matter's: matter's generic charge as building work, and {} months of its inputs in stock", ch.load.stock_months)
-    };
+        let hand = format!("no bill of matter's for its own row: {} months of its inputs in stock", ch.load.stock_months);
+        bill = if bill.is_empty() { hand } else { format!("{hand}; the folded rows' {bill}") };
+    }
+    let _ = write!(bill, "; its hands' tools, {} of their wages", if ch.load.tool_months == 1.0 { "a month".to_string() } else { format!("{} months", ch.load.tool_months) });
+    let left = hours + ca.labour_h();
+    if left > 0.0 {
+        let _ = write!(bill, "; left out: {:.4} hours to build and erect a load of monthly capacity", left * share);
+    }
+    if bare > 0 && main_billed {
+        let _ = write!(bill, "; {bare} folded rows with no bill");
+    }
     Ok((capital, bill, sig(k0.unwrap_or(usual), 3)))
-}
-
-/// Hours of work in a unit of the game's building work: its first method's card as the compile wrote it, its
-/// worker-months at its usual size times a hand-month's hours, 1.8 over its A0 (`compile::labour_at_usual_size`).
-fn building_hours(game: &Game) -> Result<f64, String> {
-    let m = game.methods.iter().find(|m| m.output == BUILDING && m.known).ok_or("no known method makes building work")?;
-    Ok(m.labor * HOURS_A_MONTH * 1.8 / m.a0)
 }
 
 /// A good's label from matter's name of it (make_world.py's `display`).

@@ -6,8 +6,8 @@
 # chosen by a person, and each says why. docs/designs/goods-choices.md lists them all with hand.toml's.
 #
 # What is NOT here, because it comes from matter: each good's recipe (its first row, folded down to the world's
-# goods), its hours, its heat, the ground it digs, its mass a load, its plant bill and the hours to build it,
-# and its price (the compile's cost recursion at the game's wage, data/hand.toml [chosen]). Which goods of
+# goods), its hours, its heat, the ground it digs, its mass a load, its plant bill (its hours of erection are
+# left out: see [load]), and its price (the compile's cost recursion at the game's wage, data/hand.toml [chosen]). Which goods of
 # matter are markets also comes from a rule, not a list: every good upstream of a picked one that two works
 # or more buy (a step one works alone buys is folded into it).
 
@@ -87,17 +87,27 @@ decay = 0.004
 food_decay = 0.04
 # A works' usual size (K0, loads a month) where matter's bill gives no least works: as many loads as are worth
 # 450 hours, between 2 and 3,200 (make_world.py's rule, kept).
-# A works whose row matter has no plant bill for has matter's generic plant charge (a fifth of its hours a
-# year) put up as building work, and holds a stock of its own inputs as plant: the capital of a trade of the
-# hand was mostly its materials in hand. As many months of them as the core's merchants aim to keep on the
-# shelf (`price_target_months`, crates/isostate-core/src/params.rs). Tried first, and given up: plant worth
-# half a year of output (Feinstein, from memory) and plant worth the middle billed works' 5.35 months, each
-# as building work; the game's 1740s could not put up so much building, and no works of iron, brick or lime
-# ran in 1750.
-stock_months = 2.0
 least_k0 = 2.0
 most_k0 = 3200.0
 usual_value = 450.0
+# And never more loads than are worth 2,250 hours a month at the game's price, five times the usual works, where
+# matter's bill does give a least works: its least works are today's, and a platinum roaster's came to 58 tonnes
+# of platinum a month (review of 18 December 2026). Five times is a choice: a works of some ten hands, a large one
+# among 1750's ordinary works (from memory). Tried: twenty times, a works of forty hands; fewer of the export's
+# goods found a maker in the settled start by 1775 (83 of 120 against 88 of 118; landfall alike).
+most_value = 2250.0
+# A works whose own row matter has no plant bill for is a trade of the hand. Its capital was mostly its materials
+# in hand, so it holds a stock of its own inputs as plant, as many months of them as the core's merchants aim to
+# keep on the shelf (`price_target_months`, crates/isostate-core/src/params.rs), and its hands' tools.
+stock_months = 2.0
+# The tools of every works' hands, beside its bills, in months of their wages: a journeyman's chest of tools or a
+# weaver's loom cost about a month's pay in the eighteenth century (from memory: an estimate, no source opened).
+# Matter's bills are of works and buildings, and name no hand tools. Tried and given
+# up (18 December 2026): matter's generic plant charge (a fifth of a row's hours a year) put up as building work,
+# masonry of stone and lime. It made a weaver's plant more than a year of his work in stone, turned the hours of
+# erecting a hearth into tonnes of stone, and tied every works to the lime kiln, so that a colony with no lime
+# could put up nothing and no works of iron, brick or lime ran in 1750.
+tool_months = 1.0
 
 # ------------------------------------------------------------------------------------------------ what is picked
 # The finished goods: what households buy, by the need it serves (the core's [services.props] families), and
