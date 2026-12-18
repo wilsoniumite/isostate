@@ -25,8 +25,8 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Machines for tasks with rungs: `tasks`, `tasks.rungs` on (params.rs:903) | a machine takes a task when cheaper than hands | half | five fixed classes (`K` 5, tasks.rs:77); `adopt_years` 8, `dial` 1; `ladder::USE` 0.02 |
 | Harvest, harvest.rs | weather | half | `island_sd` 0.05, `district_sd` 0.05, `reach` 30, pasture 0.4, `foreseen` 0.5, `dearth_rise` 0.15; `LEAN_Z` 0.5, `LEAN_YEARS` 3, `DEARTH_QUIET` 3; news at z 1.8 / 2.3 |
 | Woods, woods.rs, land.rs | woods regrow and are managed | half | `forest_capacity` 1,635,448 loads, `forest_regrow` 0.12, `clearing_timber` 3000, managed `regrow` 3 |
-| Mines, mines.rs | deposits, depth, haulage | half | `reach` 2, `haul` 0.05, `sink` 40, `open_at` 10, `idle_years` 10, `memory` 0.3, `year_room` 0.15, `reserve` 2e7, 8000 hands a cell, `CELL_LIMIT` 0.5 of a cell, `FIRST_ROUNDS` 3 |
-| Surveys, market_news.rs:213-260, prospect.rs | prospecting | half | one test a town a month; only the sectors whose field is `coal` or `ore`; score divisor 10; depth bands 50/150/300 m (prospect.rs); a test proves a seam whose top is within 150 m (market_news.rs:265); `COAL_FLOOR` 0.18, `ORE_FLOOR` 0.15 |
+| Mines, mines.rs | deposits, depth, haulage; every ore dug by a mine on its ground (goods.md, piece 4) | half | a new mine's A from the iron mine's measured 1750 and its alpha the iron mine's (export.rs, `mine_of`); every ground but coal on iron's scale and floor; `reach` 2, `haul` 0.05, `sink` 40, `open_at` 10, `idle_years` 10, `memory` 0.3, `year_room` 0.15, `reserve` 2e7, 8000 hands a cell, `CELL_LIMIT` 0.5 of a cell, `FIRST_ROUNDS` 3 |
+| Surveys, market_news.rs:213-260, prospect.rs | prospecting | half | one test a town a month; every sector whose field is a ground; score divisor 10; depth bands 50/150/300 m (prospect.rs); a test proves a seam whose top is within 150 m (market_news.rs:265); `COAL_FLOOR` 0.18, `ORE_FLOOR` 0.15 |
 | The land, landform.rs, globeland.rs | a region of a made planet | true | the land maker's own numbers (not counted here) |
 
 ## Prices and trade
