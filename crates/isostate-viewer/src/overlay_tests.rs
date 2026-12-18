@@ -667,3 +667,52 @@ fn a_towns_people_are_its_figure_and_the_widest_disc_stands_for_a_round_one() {
     assert_eq!(round_up(101.0), 200.0);
     assert_eq!(round_up(0.3), 0.5);
 }
+
+#[test]
+fn an_areas_output_is_the_books_sum_over_its_towns_and_a_rate_their_mean_by_people() {
+    use crate::graph::{self, Area, Place};
+    let mut r = strip_years(150);
+    r.town_pop = (0..150).flat_map(|_| [100.0, 50.0]).collect();
+    // an area round Ashby's square alone, then round both towns
+    let ashby = Area::of(&r, (0.2, 0.0), (2.2, 1.0));
+    assert_eq!(ashby.cells, [0, 1]);
+    let both = Area::of(&r, (0.0, 0.0), (4.0, 1.0));
+    for k in [0, 75, 149] {
+        let books = |cells: &[usize]| (0..2).filter(|&t| cells.contains(&r.header.towns[t].node)).map(|t| r.holds.made(k, t, 0, 2).unwrap_or(0.0)).sum::<f32>();
+        assert_eq!(graph::area_value(&r, k, M::MADE, 0, &|c| ashby.cells.contains(&c)), Some(books(&ashby.cells)));
+        assert_eq!(graph::area_value(&r, k, M::MADE, 0, &|c| both.cells.contains(&c)), Some(books(&both.cells)));
+        assert_eq!(books(&both.cells), 42.0);
+    }
+    // grain's price, Ashby's 1.0 with 100 people and Brill's 1.5 with 50, is 1.17 over the region
+    let mean = graph::area_value(&r, 0, M::PRICE, 0, &|_| true).unwrap();
+    assert!((mean - 175.0 / 150.0).abs() < 1e-5, "{mean}");
+    assert!(graph::how(M::PRICE).contains("weighted by their people") && graph::how(M::MADE).contains("sum of its towns"));
+    // a town's 150 years are 150 figures, and the region's line the same length
+    let line = graph::series(&r, M::PRICE, 0, &Place::Town(1), 150);
+    assert_eq!((line.len(), line.iter().filter(|v| v.is_finite()).count()), (150, 150));
+    assert_eq!(graph::series(&r, M::MADE, 0, &Place::Region, 150)[3], 42.0);
+    // a square follows its own figure, or its market town's
+    assert_eq!(graph::square_value(&r, 0, M::PRICE, 0, 2), measure::price(&r, 0, 0, 0));
+}
+
+#[test]
+fn two_pins_give_two_lines_and_two_marks_and_the_region_lies_under_them() {
+    use crate::graph::{lines, Graph, Place, PINS};
+    let mut g = Graph::default();
+    g.pin(Place::Town(0));
+    g.pin(Place::Town(1));
+    g.pin(Place::Town(1));
+    let l = lines(&g, None);
+    assert_eq!(l.iter().map(|l| (l.place.clone(), l.pin)).collect::<Vec<_>>(), [(Place::Region, None), (Place::Town(0), Some(1)), (Place::Town(1), Some(2))]);
+    assert!(l[0].alpha < 0.5, "the region's line is faint");
+    // the held place and the one rested on come after, each once
+    g.hover = Some(Place::Square(2));
+    let l = lines(&g, Some(Place::Town(1)));
+    assert_eq!(l.len(), 4);
+    assert_eq!(l[3].place, Place::Square(2));
+    // four at most
+    for c in 0..6 {
+        g.pin(Place::Square(c));
+    }
+    assert_eq!(g.pins.len(), PINS);
+}

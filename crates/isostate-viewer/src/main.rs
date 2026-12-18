@@ -57,6 +57,7 @@ mod loading;
 mod living;
 mod sites;
 mod look;
+mod graph;
 mod marks;
 mod meshkit;
 mod network;
@@ -1879,6 +1880,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(overlay::plugin)
         .add_plugins(search::plugin)
         .add_plugins(marks::plugin)
+        .add_plugins(graph::plugin)
         .add_plugins(traffic::plugin)
         .add_plugins(cursor::plugin)
         .add_plugins(pick::plugin)
@@ -1930,6 +1932,7 @@ fn game_resources(app: &mut App) {
     fresh::<naming::Outgoing>(app);
     fresh::<naming::SaveName>(app);
     fresh::<search::Search>(app);
+    fresh::<graph::Graph>(app);
     fresh::<ground::Brush>(app);
     fresh::<cursor::ScriptPointer>(app);
     fresh::<cursor::HoverCost>(app);
@@ -1945,6 +1948,7 @@ fn game_resources(app: &mut App) {
     fresh::<bare::Hidden>(app);
     fresh::<layout::Layout>(app);
     fresh::<layout::PanelWidth>(app);
+    fresh::<layout::StripHeight>(app);
     fresh::<trail::Head>(app);
     // the frame recorder's strip and plan, and whether the interface is drawn, are the run's
     keep::<frames::Strip>(app);
@@ -3045,6 +3049,7 @@ fn camera_input(
     cams: Query<&Camera, With<MainCam>>,
     plan: Option<Res<ShotPlan>>,
     following: Option<Res<follow::Following>>,
+    ov: Res<overlay::MapOverlay>,
 ) {
     let dt = time.delta_secs();
     // (with the brush in hand a drag with the left button paints, ground.rs; Shift, Ctrl or Alt
@@ -3064,6 +3069,10 @@ fn camera_input(
         if buttons.just_pressed(b) {
             drag.on_map[i] = !ui.hover;
         }
+    }
+    // on a map view, Shift and a drag draws an area for the graph (graph.rs), and the view stays
+    if buttons.just_pressed(MouseButton::Left) && graph::drawing(&keys, &ov) {
+        drag.on_map[0] = false;
     }
     // the left button takes hold of the ground under the pointer
     if buttons.just_pressed(MouseButton::Left) {

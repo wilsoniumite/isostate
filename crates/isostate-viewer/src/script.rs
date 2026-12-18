@@ -133,6 +133,10 @@
 //!                     traffic, workers, market, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
+//!     pin             pin the trail's place on the graph over the timeline
+//!                     (graph.rs), as its Pin button does; up to four
+//!     area:X0,Z0,X1,Z1  draw an area on the map between two corners, as
+//!                     Shift and a drag does; area:none clears it
 //!     layer:ROW       turn a row of the stack on or off: colour, contours,
 //!                     borders, flows, towns or labels
 //!     search:WORDS    type WORDS in the column's search (search.rs), which
@@ -223,6 +227,10 @@ enum Step {
     Search(Option<String>),
     /// the base under the stack's rows
     Base(crate::overlay::Base),
+    /// the trail's place pinned on the graph
+    Pin,
+    /// an area drawn on the map between two corners, or cleared
+    Area(Option<(f32, f32, f32, f32)>),
     /// a row of the stack turned on or off
     StackRow(crate::overlay::Row),
     /// the legend's step through the goods: 1 on, -1 back
@@ -504,6 +512,12 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 "paper" => crate::overlay::Base::Paper,
                 _ => return Err(format!("{part}: the base is diorama, faded or paper")),
             }),
+            "pin" => Step::Pin,
+            "area" if arg.eq_ignore_ascii_case("none") => Step::Area(None),
+            "area" => match nums()?.as_slice() {
+                [x0, z0, x1, z1] => Step::Area(Some((*x0, *z0, *x1, *z1))),
+                _ => return Err(format!("{part}: area takes x0,z0,x1,z1 or none")),
+            },
             "layer" => Step::StackRow(match crate::overlay::Row::ALL.into_iter().find(|&r| crate::overlay::row_word(r).eq_ignore_ascii_case(arg)) {
                 Some(r) => r,
                 None => return Err(format!("{part}: the rows are colour, contours, borders, flows, towns and labels")),
@@ -973,6 +987,12 @@ fn print_map(world: &World, note: &str) {
         o.target.z,
         o.dist
     );
+    // and the graph on the timeline, while a view is on
+    if ov.on() {
+        let g = world.resource::<crate::graph::Graph>();
+        let lines: Vec<String> = g.drawn.iter().map(|l| l.place.name(&data.r)).collect();
+        println!("script: graph: {} lines ({}), painted {} times, the last in {:.1} ms and the longest in {:.1} ms, {} pins", lines.len(), lines.join(", "), g.painted, g.paint_ms.0, g.paint_ms.1, g.pins.len());
+    }
 }
 
 /// The thing of one kind that the pointer could reach, chosen by `want`: on
@@ -1676,8 +1696,31 @@ fn step(world: &mut World, sc: &mut Script) {
                 let want: Option<usize> = crate::overlay::parse(&name, &world.resource::<Data>().r).and_then(|p| p.stack);
                 match find_marked::<StackChip>(world, &format!("chip:{name}"), |c| c.0 == want) {
                     Ok(e) => press(world, sc, e),
+                    // while a stack's rows show, the stacks are behind the column's Stacks button:
+                    // it is pressed, and the chip a few frames after
+                    Err(_) if !sc.begun && want.is_some() && world.resource::<MapOverlay>().on() && !world.resource::<MapOverlay>().list => {
+                        world.resource_mut::<MapOverlay>().list_stacks();
+                        (sc.begun, sc.frames, done) = (true, 4, false);
+                    }
+                    Err(_) if sc.begun && sc.frames > 0 => {
+                        sc.frames -= 1;
+                        done = false;
+                    }
                     Err(why) => println!("script: no click: {why}"),
                 }
+                frame = true;
+            }
+            Step::Pin => {
+                let place = crate::graph::held(world.resource::<crate::graph::Graph>(), world.resource::<crate::Picked>());
+                match place {
+                    Some(p) => world.resource_mut::<crate::graph::Graph>().pin(p),
+                    None => println!("script: nothing to pin: pick a town or a square first"),
+                }
+                frame = true;
+            }
+            Step::Area(corners) => {
+                let area = corners.map(|(x0, z0, x1, z1)| crate::graph::Area::of(&world.resource::<Data>().r, (x0, z0), (x1, z1)));
+                world.resource_mut::<crate::graph::Graph>().area = area;
                 frame = true;
             }
             Step::Base(b) => {

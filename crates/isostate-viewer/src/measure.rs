@@ -137,6 +137,9 @@ pub struct Measure {
     /// each square's figure in a year (NaN where none), where it goes square by square: what the
     /// Contours row draws its lines through
     pub grid: Option<fn(&Replay, usize, usize) -> Option<Vec<f32>>>,
+    /// a square's figure in a year, where it has one of its own: what the graph on the timeline
+    /// follows at a square, and sums or averages over an area (graph.rs)
+    pub at: Option<fn(&Replay, usize, usize, usize) -> Option<f32>>,
     /// a town's figure in a year, where it has one: what the Towns row sizes its discs by and the
     /// Labels row writes under a name
     pub town: Option<fn(&Replay, usize, usize, usize) -> Option<f32>>,
@@ -176,6 +179,7 @@ pub struct Measure {
 pub static MEASURES: [Measure; 12] = [
     Measure {
         word: "rent",
+        at: Some(|r, k, _, c| rent_year(r, k, c)),
         rows: &[Row::Colour, Row::Contours],
         grid: Some(grid_rent),
         town: None,
@@ -197,6 +201,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "areas",
+        at: None,
         rows: &[Row::Colour, Row::Borders],
         grid: None,
         town: None,
@@ -219,6 +224,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "reach",
+        at: Some(|r, k, _, c| reach_km(r, k, c)),
         rows: &[Row::Colour, Row::Contours],
         grid: Some(grid_reach),
         town: None,
@@ -240,6 +246,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "price",
+        at: None,
         rows: &[Row::Colour, Row::Labels],
         grid: None,
         town: Some(|r, k, g, t| price(r, k, t, g)),
@@ -267,6 +274,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "made",
+        at: None,
         rows: &[Row::Colour, Row::Towns, Row::Labels],
         grid: None,
         town: Some(|r, k, g, t| r.holds.made(k, t, g, r.header.goods.len()).filter(|&v| v > 0.0)),
@@ -294,6 +302,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "wages",
+        at: None,
         rows: &[Row::Colour, Row::Labels],
         grid: None,
         town: Some(|r, k, _, t| wage(r, k, t)),
@@ -315,6 +324,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "growth",
+        at: None,
         rows: &[Row::Colour],
         grid: None,
         town: None,
@@ -336,6 +346,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "residents",
+        at: None,
         rows: &[Row::Colour],
         grid: None,
         town: None,
@@ -357,6 +368,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "deposits",
+        at: None,
         rows: &[Row::Colour, Row::Contours],
         grid: Some(|r, k, i| ground_map(r, k, i).map(|g| (0..r.n).map(|c| if land(r, c) { g.cells[c] } else { f32::NAN }).collect())),
         town: None,
@@ -382,6 +394,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "traffic",
+        at: None,
         rows: &[Row::Flows],
         grid: None,
         town: None,
@@ -403,6 +416,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "workers",
+        at: Some(|r, k, _, c| workers_km2(r, k, c)),
         rows: &[Row::Colour, Row::Contours],
         grid: Some(grid_workers),
         town: None,
@@ -424,6 +438,7 @@ pub static MEASURES: [Measure; 12] = [
     },
     Measure {
         word: "people",
+        at: None,
         rows: &[Row::Towns, Row::Labels],
         grid: None,
         town: Some(people),

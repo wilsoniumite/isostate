@@ -1383,6 +1383,23 @@ fn month_bar(
     }
 }
 
+/// The last year the timeline spans, counted from the first. A replay spans all its years; a
+/// game being played spans the years played and a quarter more, ten at the least (map-views.md,
+/// "The graph lives on the timeline"), so that a game in 1840 fills it; a press past the present
+/// still runs on, and the end of the run stays written at the timeline's end.
+pub(crate) fn timeline_last(data: &crate::Data) -> usize {
+    let all = data.r.ny.max(2) - 1;
+    if !data.live {
+        return all;
+    }
+    let played = data.latest() + 1;
+    (played + played.div_ceil(4).max(10)).min(all + 1).max(2) - 1
+}
+
+/// How far the timeline's track stands from the left of its card, about: the card's padding,
+/// the first year and the gap after it (graph.rs keeps the scale's ends there).
+pub const TIMELINE_TRACK_LEFT: f32 = 66.0;
+
 /// The year's end a press on the timeline stands for, from where the pointer
 /// is across the track (`RelativeCursorPosition::normalized`, -0.5 to 0.5).
 pub fn timeline_year(x: f32, last: usize) -> usize {
@@ -1406,7 +1423,7 @@ fn timeline_drag(
             continue;
         }
         if let Some(n) = rel.normalized {
-            let k = timeline_year(n.x, data.r.ny.max(1) - 1);
+            let k = timeline_year(n.x, timeline_last(&data));
             if let (Some(sb), Some(live)) = (sandbox.as_mut(), live.as_ref()) {
                 if k > data.latest() {
                     sb.run_to(&mut tl, crate::sandbox::Present::of(&data, live), k, None, time.elapsed_secs());
@@ -1476,7 +1493,7 @@ fn timeline_hover(
         hide(false);
         return;
     };
-    let last = data.r.ny.max(2) - 1;
+    let last = timeline_last(&data);
     let k = timeline_year(n.x, last);
     let latest = data.latest();
     let words = if sandbox.is_some() && k > latest {
@@ -1509,7 +1526,7 @@ fn timeline_knob(
     mut fill: Query<&mut Node, (With<TimelineFill>, Without<TimelineKnob>, Without<RunOnMark>)>,
     mut mark: Query<&mut Node, (With<RunOnMark>, Without<TimelineKnob>, Without<TimelineFill>)>,
 ) {
-    let last = (data.r.ny.max(2) - 1) as f32;
+    let last = timeline_last(&data) as f32;
     for mut n in &mut q {
         put(&mut n, |n| &mut n.left, Val::Percent((tl.t / last * 100.0).clamp(0.0, 100.0)));
     }
@@ -1548,11 +1565,12 @@ pub fn hand_ticks(world: &mut World) -> usize {
 /// News ticks along the timeline, redrawn as a live game adds news. In a
 /// sandbox each thing done by hand has a tick of its own in the hand's ink,
 /// half as tall again as the tallest of the news and drawn over them.
-fn timeline_ticks(mut commands: Commands, data: Res<Data>, sandbox: Option<Res<crate::sandbox::Sandbox>>, layer: Query<(Entity, Option<&Children>), With<TickLayer>>, mut drawn: Local<Option<(usize, usize)>>) {
+fn timeline_ticks(mut commands: Commands, data: Res<Data>, sandbox: Option<Res<crate::sandbox::Sandbox>>, layer: Query<(Entity, Option<&Children>), With<TickLayer>>, mut drawn: Local<Option<(usize, usize, usize)>>) {
     let _frames = crate::frames::span(crate::frames::Sys::Hud);
     let r = &data.r;
     // chronicle: the marks of news already drawn can change, so the count of major items is part of the key
-    let n = (r.header.events.len(), r.header.events.iter().filter(|e| e.major()).count());
+    // (and the span, which grows as a game goes on)
+    let n = (r.header.events.len(), r.header.events.iter().filter(|e| e.major()).count(), timeline_last(&data));
     if *drawn == Some(n) {
         return;
     }
@@ -1563,7 +1581,7 @@ fn timeline_ticks(mut commands: Commands, data: Res<Data>, sandbox: Option<Res<c
             commands.entity(c).despawn();
         }
     }
-    let span = (r.ny.max(2) - 1) as f32;
+    let span = n.2 as f32;
     // where the knob stands when the clock is on the item's date (`clock::news_time`)
     let at = |year: f32| ((year - r.y0 as f32 - 1.0) / span * 100.0).clamp(0.0, 100.0);
     // (a recording has no hand: what it has of kind "hand" is news like any other)

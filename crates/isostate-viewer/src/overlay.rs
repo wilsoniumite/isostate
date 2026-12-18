@@ -543,6 +543,14 @@ impl MapOverlay {
         }
     }
 
+    /// The column lists the stacks, as its Stacks button does.
+    pub fn list_stacks(&mut self) {
+        if !self.list {
+            self.list = true;
+            self.version += 1;
+        }
+    }
+
     /// A row turned on, with the measure it last held or the first that lies in it; or off.
     pub fn toggle(&mut self, row: Row) {
         match self.stack.get(row) {
