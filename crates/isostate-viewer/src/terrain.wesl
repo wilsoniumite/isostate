@@ -2091,7 +2091,7 @@ fn contour_ink(p: vec2<f32>) -> f32 {
     let w = max(fwidth(u), 1e-4);
     let off = abs(u - round(u)) / w;
     let has = step(0.5, min(min(a.y, c.y), min(d.y, e.y)));
-    return has * (1.0 - smoothstep(0.7, 1.4, off));
+    return has * (1.0 - smoothstep(0.6, 1.25, off));
 }
 
 // The base under the map view's rows (stack.rs `Base`): faded pales the
@@ -2117,7 +2117,7 @@ fn base_look(col: vec3<f32>, land: f32) -> vec3<f32> {
 // works made, and a trend of these) tints the ground that is built by its
 // own outline instead (`built`: 1 where the spot is town, works or derelict
 // ground), fading at its edge, and the land round it as the country.
-fn overlay_wash(col: vec3<f32>, p: vec2<f32>, foot: f32, land: f32, built: f32) -> vec3<f32> {
+fn overlay_wash(col: vec3<f32>, shade: vec3<f32>, p: vec2<f32>, foot: f32, land: f32, built: f32) -> vec3<f32> {
     let q = p + 0.11 * vec2<f32>(vnoise(p.x * 1.7 + 3.1, p.y * 1.7 + 9.2, 91), vnoise(p.x * 1.7 + 7.7, p.y * 1.7 + 1.3, 93));
     let b = q - 0.5;
     let i0 = vec2<i32>(floor(b));
@@ -2157,8 +2157,9 @@ fn overlay_wash(col: vec3<f32>, p: vec2<f32>, foot: f32, land: f32, built: f32) 
         return col;
     }
     let tint = mix((w00 * t00.rgb + w10 * t10.rgb + w01 * t01.rgb + w11 * t11.rgb) / cover, bt.rgb, bt.w);
-    // the ground under the wash, as light and dark only; with no Colour row the ground is left as it is
-    let grey = dot(col, vec3<f32>(0.30, 0.59, 0.11));
+    // the ground under the wash, as light and dark only, before a faded base paled it (`shade`), so
+    // that the tints keep their strength on it; with no Colour row the ground is left as it is
+    let grey = dot(shade, vec3<f32>(0.30, 0.59, 0.11));
     var washed = mix(col, tint * (0.74 + 0.52 * grey), ground.overlay_tint);
     // the square this spot is in, and its neighbours across the two nearest edges
     let right = f.x >= 0.5;
@@ -2166,16 +2167,24 @@ fn overlay_wash(col: vec3<f32>, p: vec2<f32>, foot: f32, land: f32, built: f32) 
     let own = select(select(t00.a, t10.a, right), select(t01.a, t11.a, right), down);
     let nx = select(select(t10.a, t00.a, right), select(t11.a, t01.a, right), down);
     let ny = select(select(t01.a, t11.a, right), select(t00.a, t10.a, right), down);
-    let hw = max(0.035, 0.8 * foot);
+    // (the Borders row, `overlay_lines` 2, rules the markets thin, light and dashed: a boundary,
+    // not a road; a deposit's worked ground, 1, keeps its solid line)
+    let dashed = ground.overlay_lines > 1.5;
+    let hw = select(max(0.035, 0.8 * foot), max(0.015, 0.45 * foot), dashed);
     let aa = max(0.5 * foot, 1e-4);
+    // dashes about a third of a square long, or six pixels where a square is smaller
+    let period = max(0.5, 14.0 * foot);
     var ink = 0.0;
     if (own > 0.002 && nx > 0.002 && abs(own - nx) > 0.002) {
-        ink = max(ink, 1.0 - smoothstep(hw - aa, hw + aa, abs(f.x - 0.5)));
+        let on = select(1.0, step(fract(p.y / period), 0.6), dashed);
+        ink = max(ink, on * (1.0 - smoothstep(hw - aa, hw + aa, abs(f.x - 0.5))));
     }
     if (own > 0.002 && ny > 0.002 && abs(own - ny) > 0.002) {
-        ink = max(ink, 1.0 - smoothstep(hw - aa, hw + aa, abs(f.y - 0.5)));
+        let on = select(1.0, step(fract(p.x / period), 0.6), dashed);
+        ink = max(ink, on * (1.0 - smoothstep(hw - aa, hw + aa, abs(f.y - 0.5))));
     }
-    washed = mix(washed, vec3<f32>(0.27, 0.22, 0.17), 0.72 * ink * ground.overlay_lines);
+    let line_ink = select(vec3<f32>(0.27, 0.22, 0.17), vec3<f32>(0.36, 0.30, 0.25), dashed);
+    washed = mix(washed, line_ink, select(0.72, 0.5, dashed) * ink * min(ground.overlay_lines, 1.0));
     return mix(col, washed, ground.overlay * min(cover, 1.0) * land);
 }
 
@@ -2626,16 +2635,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
     }
     // a map view, when one is chosen; without one nothing here runs
+    let shade = col;
     if (ground.base > 0.5) {
         col = base_look(col, landk * (1.0 - wetk));
     }
     if (ground.overlay > 0.0) {
         let on_built = select(0.0, 1.0, cls == URBAN || cls == WORKS || cls == DERELICT);
-        col = overlay_wash(col, p, foot, landk * (1.0 - wetk), on_built);
+        col = overlay_wash(col, shade, p, foot, landk * (1.0 - wetk), on_built);
     }
     if (ground.contours > 0.0) {
-        // in slate, apart from the markets' warm ink and the traffic's browns (marks.rs `SLATE`)
-        col = mix(col, vec3<f32>(0.05, 0.08, 0.13), 0.85 * contour_ink(p) * landk * (1.0 - wetk));
+        // in slate blue, apart from the markets' warm dashes and the traffic's browns (marks.rs `SLATE`)
+        col = mix(col, vec3<f32>(0.25, 0.31, 0.40), 0.85 * contour_ink(p) * landk * (1.0 - wetk));
     }
 
     pbr_input.material.base_color = vec4<f32>(srgb_to_linear(clamp(col, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);

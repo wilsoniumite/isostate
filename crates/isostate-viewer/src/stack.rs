@@ -101,6 +101,9 @@ pub struct Ready {
     /// its name on the column
     pub name: &'static str,
     pub stack: Stack,
+    /// the range its Colour row's tints are spread over, until the player chooses one; None for
+    /// the measure's own
+    pub range: Option<Range>,
 }
 
 const fn colour(m: M) -> Stack {
@@ -126,18 +129,19 @@ const MARKET: Stack = Stack::PLAIN
 
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
 pub static READY: [Ready; 12] = [
-    Ready { word: "rent", name: "Rent", stack: colour(M::RENT) },
-    Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS) },
-    Ready { word: "reach", name: "Reach", stack: colour(M::REACH) },
-    Ready { word: "price", name: "Prices", stack: by_market(M::PRICE) },
-    Ready { word: "made", name: "Output", stack: by_market(M::MADE) },
-    Ready { word: "wages", name: "Wages", stack: by_market(M::WAGES) },
-    Ready { word: "growth", name: "Town growth", stack: colour(M::GROWTH) },
-    Ready { word: "residents", name: "Residents", stack: colour(M::RESIDENTS) },
-    Ready { word: "deposits", name: "Deposits", stack: colour(M::DEPOSITS) },
-    Ready { word: "traffic", name: "Traffic", stack: Stack::PLAIN.on(Base::Paper).with(Row::Flows, M::TRAFFIC) },
-    Ready { word: "workers", name: "Workers on the land", stack: colour(M::WORKERS) },
-    Ready { word: "market", name: "A good's market", stack: MARKET },
+    Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
+    Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
+    Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
+    Ready { word: "price", name: "Prices", stack: by_market(M::PRICE), range: None },
+    Ready { word: "made", name: "Output", stack: by_market(M::MADE), range: None },
+    Ready { word: "wages", name: "Wages", stack: by_market(M::WAGES), range: None },
+    Ready { word: "growth", name: "Town growth", stack: colour(M::GROWTH), range: None },
+    Ready { word: "residents", name: "Residents", stack: colour(M::RESIDENTS), range: None },
+    Ready { word: "deposits", name: "Deposits", stack: colour(M::DEPOSITS), range: None },
+    Ready { word: "traffic", name: "Traffic", stack: Stack::PLAIN.on(Base::Paper).with(Row::Flows, M::TRAFFIC), range: None },
+    Ready { word: "workers", name: "Workers on the land", stack: colour(M::WORKERS), range: None },
+    // (this year's spread: where the good is dear now, whatever the years before it did)
+    Ready { word: "market", name: "A good's market", stack: MARKET, range: Some(Range::Year) },
 ];
 
 /// The ready stack a word names.

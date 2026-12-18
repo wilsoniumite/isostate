@@ -637,7 +637,8 @@ impl MapOverlay {
 
     /// The range a measure's colours are spread over now.
     pub fn range(&self, kind: M) -> Range {
-        self.ranges.get(&kind).copied().unwrap_or(kind.row().range)
+        let stack = self.ready().filter(|_| self.stack.get(Row::Colour) == Some(kind)).and_then(|i| READY[i].range);
+        self.ranges.get(&kind).copied().or(stack).unwrap_or(kind.row().range)
     }
 
     /// The good or the kind of ground a measure shows (nought for the others).
@@ -2146,7 +2147,8 @@ pub(crate) fn paint(
     // the Borders row: each square's market is its region, and the regions are ruled round; with
     // nothing under them the lines alone are drawn over the ground as it is
     let tint = if w.is_some() { 1.0 } else { 0.0 };
-    if let Some(M::AREAS) = stack.get(Row::Borders) {
+    let borders = stack.get(Row::Borders) == Some(M::AREAS);
+    if borders {
         let w = w.get_or_insert_with(|| Wash { cells: vec![0u8; r.n * 4], under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.06, lines: true });
         for c in (0..r.n).filter(|&c| land(r, c)) {
             w.cells[c * 4 + 3] = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
@@ -2190,7 +2192,8 @@ pub(crate) fn paint(
     };
     let contours = if band.is_some() { 1.0 } else { 0.0 };
     let want = match &w {
-        Some(w) => (STRENGTH, w.soft, if w.lines { 1.0 } else { 0.0 }, if built { 1.0 } else { 0.0 }, tint, base, contours),
+        // (2 for the Borders row's dashed boundaries, 1 for a view's own solid lines)
+        Some(w) => (STRENGTH, w.soft, if borders { 2.0 } else if w.lines { 1.0 } else { 0.0 }, if built { 1.0 } else { 0.0 }, tint, base, contours),
         None => (0.0, now.overlay_soft, now.overlay_lines, 0.0, 1.0, base, contours),
     };
     if (now.overlay, now.overlay_soft, now.overlay_lines, now.overlay_built, now.overlay_tint, now.base, now.contours) != want {
@@ -2611,10 +2614,16 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
             }
         });
         p.spawn(Node { width: Val::Px(card_w), height: Val::Px(15.0), ..default() }).with_children(|row| {
+            // (a figure that would touch the one before it is left out: its mark stays on the bar)
+            let mut right = f32::MIN;
             for (at, words) in &l.ticks {
                 // the words centred on their mark, kept inside the card (about 6.5 px a letter)
                 let w = 6.5 * words.chars().count() as f32 + 4.0;
                 let left = (at * card_w - w / 2.0).clamp(0.0, (card_w - w).max(0.0));
+                if left < right + 4.0 {
+                    continue;
+                }
+                right = left + w;
                 row.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(left), width: Val::Px(w), justify_content: JustifyContent::Center, ..default() },)).with_children(|t| {
                     t.spawn((text(f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
                 });

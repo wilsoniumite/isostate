@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Maps in layers, graphs on the timeline.** The map's column stacks views: price in colour, reach as contours, towns as discs. A strip over the timeline graphs the place under the pointer against the region. Pin four places, or Shift and drag to sum an area. Grain's price finally has somewhere to go: up, down, and up again.
+**Maps in layers, graphs on the timeline.** The map's column stacks views: price in colour, reach as contours, towns as discs. Each layer has its own weight, so dear grain shows through the traffic. A strip over the timeline graphs a place, four pins or a drawn area against the region. The borders no longer pretend to be roads.
 
 **A search for the map.** The map's column has a search box. Type coal, and it offers coal's price, output and deposits. Workers on the land is a new view. The map now follows the good you open.
 
