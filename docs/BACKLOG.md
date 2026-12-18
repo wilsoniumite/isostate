@@ -9,7 +9,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | Piece | Line | Branch | State |
 |---|---|---|---|
 | One budget, cleared together | Economy | `one-budget` | being built, [design](designs/incomes.md) |
-| Map views, 7 to 9 | Window | `map-views-3` | being built, [design](designs/map-views.md) |
+| Map views, 7 to 9 | Window | `map-views-3` | built, to land, [design](designs/map-views.md) |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
 | Who knows how | World | `who-knows-how` | being built, [design](designs/goods.md) |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
@@ -28,7 +28,7 @@ market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1. Th
 
 ### 3. Map views, 7 to 9
 
-Routes of a good, migration and owners, compare: being built. Pieces 1 to 6 are on main.
+All nine are built. Pieces 1 to 6 are on main; 7 to 9 are on `map-views-3`: a good's routes on the paths the core now keeps, migration and the great families' land, and the swipe and the sheet of twelve years. A works' symbol opens its page, and an arc to a far town ends at the screen's edge in an arrow with the town's name. Left from 7 to 9: the great families' land shows in no game begun today, which has no great families; the sheet lays its twelve years on a scale of their own, not the legend's; the swipe compares the Colour row alone, the other rows staying the clock's year's; the district goods' routes are laid by the Output view's spread, so a crop's paths from its fields are as rough as that spread. Left from 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic give it no line, having no figure at a town or a square (`graph::follows`); contours through figures that step at squares' edges run straight along them.
 
 ## Small pieces
 

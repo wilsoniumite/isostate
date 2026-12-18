@@ -38,6 +38,9 @@ impl M {
     pub const MADE_HEAD: M = M(16);
     pub const TRADE: M = M(17);
     pub const WORKS: M = M(18);
+    pub const ROUTES: M = M(19);
+    pub const MIGRATION: M = M(20);
+    pub const OWNERS: M = M(21);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -188,7 +191,7 @@ pub struct Measure {
 /// (the people of the town itself, the methods known), and the totals as a
 /// rate of ground or of people, which the Colour row can wash (people and
 /// output per km², output per head).
-pub static MEASURES: [Measure; 19] = [
+pub static MEASURES: [Measure; 22] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -632,6 +635,79 @@ pub static MEASURES: [Measure; 19] = [
         paint: |x| wash_of(land_paper(x), Vec::new(), no_scale(format!("Works and pits in {}", x.year()), String::new()), 0.5, false),
         said: |_, _, _, _, _| None,
         tick: coin,
+        trend: None,
+    },
+    Measure {
+        word: "routes",
+        at: None,
+        rows: &[Row::Flows],
+        grid: None,
+        town: None,
+        term: "Routes",
+        of: Of::Way,
+        unit: "/yr",
+        total: true,
+        takes: Takes::Good,
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |_, _, _| None,
+        paint: paint_routes,
+        said: said_trade,
+        tick: amount,
+        trend: None,
+    },
+    Measure {
+        word: "migration",
+        at: None,
+        rows: &[Row::Flows],
+        grid: None,
+        town: None,
+        term: "Migration",
+        of: Of::Way,
+        unit: "people /yr",
+        total: true,
+        takes: Takes::Nothing,
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |_, _, _| None,
+        paint: paint_migration,
+        said: said_migration,
+        tick: |v| ui::thousands(v),
+        trend: None,
+    },
+    Measure {
+        word: "owners",
+        at: None,
+        rows: &[Row::Borders],
+        grid: None,
+        town: None,
+        term: "Great families' land",
+        of: Of::Square,
+        unit: "",
+        total: false,
+        takes: Takes::Nothing,
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: false,
+        monthly: false,
+        sample: |_, _, _| None,
+        paint: |x| {
+            let title = format!("Great families' land in {}", x.year());
+            let note = if x.r.owner.is_empty() { "No great family holds land in this game.".to_string() } else { "Lines round the land each great family holds.".to_string() };
+            wash_of(land_paper(x), Vec::new(), no_scale(title, note), 0.5, false)
+        },
+        said: |r, k, c, _, _| {
+            let o = *r.owner.get(k * r.n + c)?;
+            Some(if o >= 0 { format!("Held by\tgreat family {}", o + 1) } else { "Held by\tno great family".to_string() })
+        },
+        tick: |_| String::new(),
         trend: None,
     },
 ];
@@ -1573,6 +1649,69 @@ fn paint_trade(x: &Ctx) -> Wash {
     let mut l = no_scale(title, note);
     l.ends = format!("{} arcs, widest {}", arcs.len(), amount(top));
     wash_of(cells, Vec::new(), l, 0.5, false)
+}
+
+/// The Routes measure's legend: its ribbons and moving marks are laid by `routes.rs`, from the
+/// paths the record keeps and the books' flows.
+fn paint_routes(x: &Ctx) -> Wash {
+    let (r, k, g) = (x.r, x.k, x.which);
+    let label = good_label(r, g);
+    let title = format!("Routes of {label}, {}", x.year());
+    let cells = land_paper(x);
+    if !r.traffic.routes.kept() {
+        return wash_of(cells, Vec::new(), no_scale(title, "This record does not keep the paths the goods took: the game has kept them since 18 December 2026.".into()), 0.5, false);
+    }
+    let Some(links) = crate::routes::carried(r, k, g) else {
+        return wash_of(cells, Vec::new(), no_scale(title, format!("The paths of {} are not kept.", x.year())), 0.5, false);
+    };
+    let Some(top) = links.0.values().map(|v| v.0).reduce(f64::max).filter(|&t| t > 0.0) else {
+        return wash_of(cells, Vec::new(), no_scale(title, format!("No {label} went to market or from town to town in {}.", x.year())), 0.5, false);
+    };
+    let note = format!(
+        "Each ribbon is a way {label} went by in the year, from the fields and pits to their market and on from town to town, as wide as the square root of what went over it. The marks move the way most of it went. {} ways carried it, and the busiest carried {}.",
+        links.0.len(),
+        amount(top as f32)
+    );
+    let mut l = no_scale(title, note);
+    l.ends = format!("{} ways, busiest {}", links.0.len(), amount(top as f32));
+    wash_of(cells, Vec::new(), l, 0.5, false)
+}
+
+/// The Migration measure's legend: its arcs are laid by `arcs.rs`, from the record's moves.
+fn paint_migration(x: &Ctx) -> Wash {
+    let (r, k) = (x.r, x.k);
+    let title = format!("Migration, {}", x.year());
+    let cells = land_paper(x);
+    if r.holds.moves.is_empty() {
+        return wash_of(cells, Vec::new(), no_scale(title, "This record does not keep who moved: the game has kept it since 18 December 2026.".into()), 0.5, false);
+    }
+    let all = crate::arcs::moves(r, k);
+    let between: f32 = all.iter().filter(|m| m.0.is_some()).map(|m| m.2).sum();
+    let by_sea: f32 = all.iter().filter(|m| m.0.is_none()).map(|m| m.2).sum();
+    if all.is_empty() {
+        return wash_of(cells, Vec::new(), no_scale(title, format!("Nobody moved from one town to another in {}.", x.year())), 0.5, false);
+    }
+    let everyone = crate::arcs::all_moved(r, k).max(between);
+    let mut note = format!(
+        "Each arc is the people who moved from one town to another in the year, wide where they left and narrow where they arrived. {} moved between towns, and the arcs, the largest moves, carry {} of them.",
+        ui::thousands(everyone),
+        ui::thousands(between)
+    );
+    if by_sea > 0.0 {
+        note += &format!(" {} came by ship, drawn from the sea to the port they landed at.", ui::thousands(by_sea));
+    }
+    let mut l = no_scale(title, note);
+    l.ends = if by_sea > 0.0 { format!("{} moved, {} by sea", ui::thousands(everyone), ui::thousands(by_sea)) } else { format!("{} moved", ui::thousands(everyone)) };
+    wash_of(cells, Vec::new(), l, 0.5, false)
+}
+
+/// Who came to the square's town in the year and who left it, in the moves the arcs draw.
+fn said_migration(r: &Replay, k: usize, c: usize, _: usize, _: Option<&Month>) -> Option<String> {
+    let t = market(r, k, c)?;
+    let all = crate::arcs::moves(r, k);
+    let came: f32 = all.iter().filter(|m| m.1 == t).map(|m| m.2).sum();
+    let left: f32 = all.iter().filter(|m| m.0 == Some(t)).map(|m| m.2).sum();
+    Some(format!("Arcs\t{} came, {} left", ui::thousands(came), ui::thousands(left)))
 }
 
 /// What the square's town sent of the good to other towns and received from them, by the books.
