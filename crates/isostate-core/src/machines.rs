@@ -780,3 +780,12 @@ pub fn inherit_skill(st: &State, C: &Content, P: &Params, A: &mut [f64]) {
         }
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(RawImprovement { name, known_by, lift, buys, adds, rides, priced });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep_variants!(Amount { Is(x), Setting(i) });
+crate::state_file::keep_variants!(RawAmount { Is(x), Setting(i) });
+crate::state_file::keep_enum!(Priced { Always, Never });
+crate::state_file::keep_enum!(Rides { No, Q, QLessOne });

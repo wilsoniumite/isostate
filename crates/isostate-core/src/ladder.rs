@@ -117,3 +117,6 @@ pub fn rung_know(r: &Rung, know: &impl Fn(usize) -> f64) -> f64 {
         Known::Never => 0.0,
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep_variants!(Known { Always, Idea(i), Never });

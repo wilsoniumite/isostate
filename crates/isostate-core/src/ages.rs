@@ -830,3 +830,9 @@ mod tests {
         assert!(poor > 25.0 && poor < 40.0 && cured > 70.0, "{poor} {cured}");
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(AgesState { rows, ybar, left, came, came_school, came_raised, rent_acc, acc_months, town_births, town_rent, town_y_raised, now, years });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(YearSums { people, deaths, births, left, came, women, raised_women, raised_held, after });

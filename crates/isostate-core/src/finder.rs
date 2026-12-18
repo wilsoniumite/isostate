@@ -2420,3 +2420,12 @@ mod tests {
         assert_eq!(round.len(), 3);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Carried { row, orig, next, next_orig, out, arg, room });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Room { window, pre, suf });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Row { k0, c });

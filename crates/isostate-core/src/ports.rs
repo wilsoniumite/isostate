@@ -734,3 +734,9 @@ mod tests {
         assert!((h - (22.9 + 13.7) / 2.0).abs() < 1e-9);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Row { year, ship, handling, time, note });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Built { cell, kind, year, town, cost, inherited });
