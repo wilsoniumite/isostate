@@ -11,11 +11,11 @@
 //! middle of a year waits for the year's turn (`isostate_core::save`), and the
 //! thread says so in its answer.
 //!
-//! The thread also keeps the game saved. Every edit it carries out goes in a
-//! log, and the log is written to the planet's session after every year and
-//! every edit, and when the clock stops in the middle of a year (`saves`).
-//! Going on with a saved game plays its months again here, before the window
-//! opens, carrying each edit out where it was first carried out.
+//! The thread also keeps the game saved: the whole game as it stands, each
+//! January, after every edit, when the clock stops in the middle of a year,
+//! and when the game is left, packed and written on a thread of its own from a
+//! copy (`Keeper`, `saves`). Going on with a saved game opens it in the month it was left:
+//! nothing is played again.
 
 use std::sync::{mpsc, Mutex};
 
@@ -323,6 +323,8 @@ pub struct Live {
     /// when the game began (`Save::started`): the saved game's own mark, which a new game on the
     /// same island does not share, and by which the player's name for it is kept (`saves::names`)
     pub started: u64,
+    /// the last picture taken of the window, for the saves (`Picture`)
+    pub picture: Picture,
 }
 
 /// How going on with a saved game went.
@@ -333,15 +335,11 @@ pub struct Resumed {
     pub year: i32,
     /// months of the year after it that had been played
     pub month: usize,
-    /// edits made again
+    /// edits made by hand in it
     pub orders: usize,
-    /// edits the simulation refused this time: its rules have changed since the save
-    pub refused: usize,
-    /// the island does not stand as the save says it stood
-    pub drifted: bool,
     /// newer saves that could not be read, so that this is an earlier one
     pub passed_over: usize,
-    /// the edits made again: what the session's card counts
+    /// the edits made by hand: what the session's card counts
     pub by_hand: usize,
     /// begun at landfall, and with the start's two switches otherwise than
     /// its start has them, as the save says: what the card says of the game
@@ -726,6 +724,34 @@ impl Board {
         Board { cursor: LiveCursor::new(&sim.content), r, learnt: Default::default() }
     }
 
+    /// The board of a game opened from a save, which plays no years: its past
+    /// as the run's record keeps it, read as a recorded run is read
+    /// (`record::pack`, `replay::parse`), and a cursor that has sent
+    /// everything so far. The run's file is written where the Markets panel
+    /// reads the books' years from (`goods_card::Record`).
+    fn opened(sim: &iso::Sim) -> Result<Board, String> {
+        let bytes = iso::record::pack(&sim.st, &sim.content, &sim.params, &sim.events, &sim.rec, "a saved game", false);
+        let path = std::env::temp_dir().join(format!("isostate-opened-{}.bin", std::process::id()));
+        std::fs::write(&path, &bytes).map_err(|e| format!("cannot write the opened game's record to {}: {e}", path.display()))?;
+        let mut r = replay::parse(&path.to_string_lossy(), &bytes)?;
+        if let Some(record) = r.goods.record.as_mut() {
+            crate::goods_card::Record::with_params(record);
+        }
+        // the years played so far, and not the years the record is made ready for
+        r.filled = ((sim.year - sim.content.start_year).max(0) as usize).min(r.ny);
+        // the series as a game watched has them, month by month from the run's own (a recorded run
+        // names and orders them otherwise)
+        let fresh = shell(&iso::live_static(&sim.st, &sim.content), &sim.content, sim.params.seed);
+        (r.series_names, r.series, r.series_len) = (fresh.series_names, fresh.series, fresh.series_len);
+        r.header.series = fresh.header.series;
+        for t in 0..sim.t {
+            apply_series(&mut r, t, &iso::live::month_series(&sim.st, t));
+        }
+        let mut learnt = iso::inspect::Learnt::default();
+        learnt.year_end(sim);
+        Ok(Board { cursor: iso::live::LiveCursor::caught_up(&sim.st, &sim.events, sim.year), r, learnt })
+    }
+
     /// Take in the year the simulation has just played, with its twelve months.
     fn year(&mut self, sim: &iso::Sim) {
         self.learnt.year_end(sim);
@@ -934,7 +960,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     };
     // the place the game is kept in is taken before a year is played, and before
     // the island's own save is read: a second copy does not get as far as either
-    let seed = named.as_ref().map_or(o.seed, |(save, _)| save.seed);
+    let seed = named.as_ref().map_or(o.seed, |(save, _)| save.planet);
     let (mut saver, cannot_save) = take_place(o, seed)?;
     let mut passed_over = 0;
     let from = match named {
@@ -954,64 +980,40 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
 
     let mut board: Option<Board> = None;
     let mut resumed = None;
+    // the blocks of the file opened, which the game's next save copies where they are the same
+    let mut packed = iso::state_file::Packed::default();
     let mut game = match &from {
-        Some((save, file)) => {
-            // a game on a land this version no longer makes (a save of 0.2 or before) is not
-            // gone on with: said in one sentence before anything is played, with the way round it
-            if let Some(why) = save.refused() {
-                return Err(format!("{} was {why}; --new starts a new game and sets it aside", file.display()));
-            }
-            let years = (save.year - save.played_under().content().start_year + 1).max(0);
-            eprintln!("going on with the session on planet {}, saved {} in {}: {}", save.seed, save.saved, save.year, file.display());
+        Some((head, file)) => {
+            eprintln!("going on with the session on planet {}, saved {} in {}: {}", head.planet, head.saved, head.date(), file.display());
             // (its last year is its own, whatever --to says: it was chosen when the game was begun)
-            eprintln!("  it is played to {}", save.last_year_of_game());
-            if save.planet_anew() {
-                eprintln!("  it was saved by version {}, whose planets this version makes anew: its region, its towns and their names come out differently", save.version);
-            } else if !save.same_rules() {
-                eprintln!("  it was saved under other rules (version {}), so the years may play out differently", save.version);
-            }
-            // (a planet that is not kept yet is made before the first year: a minute or more, said
-            // before it is begun, so that nobody waits at a silent prompt)
-            if let Some(line) = save.params().ok().and_then(|p| iso::globeland::wait_line(&[(save.seed, &p)])) {
+            eprintln!("  it is played to {}", head.to);
+            // (a planet that is not kept yet is made before the window opens: a minute or more, said
+            // before it is begun, so that nobody waits at a silent prompt; the game itself needs none of
+            // it, but the window draws its land)
+            if let Some(line) = iso::save::head_params(head).ok().and_then(|p| iso::globeland::wait_line(&[(head.planet, &p)])) {
                 eprintln!("  {line}");
             }
-            let s = |n: usize| if n == 1 { "" } else { "s" };
-            eprintln!("  playing {} year{} again, with {} edit{}\u{2026}", years, s(years as usize), save.orders.len(), s(save.orders.len()));
-            let loaded = iso::save::load(save, |sim| {
-                board.get_or_insert_with(|| Board::new(sim)).year(sim);
-                if (sim.year - 1) % 10 == 0 {
-                    eprintln!("  {}", sim.year - 1);
-                }
-            })
-            // a plain start would meet the same save every time: say the way round it
-            .map_err(|e| format!("{} cannot be played again ({e}); --new starts a new game and sets it aside", file.display()))?;
-            for (given, why) in &loaded.refused {
-                eprintln!("  an edit of {} could not be made again ({why}): {}", given.year, serde_json::to_string(&given.order).unwrap_or_default());
-            }
-            if !loaded.refused.is_empty() {
-                // (`Saver::write`: a save that holds orders the game no longer does is set aside like another game's)
-                eprintln!("  the save as it was, with every edit in it, is not written over: where this game is kept in its place, the file is first set aside whole (.previous.json)");
-            }
-            if loaded.drifted {
-                eprintln!("  the region does not stand quite as it was saved: the simulation has changed since");
-            }
-            let reached = match loaded.game.month { 0 => format!("at the end of {}", loaded.game.last_year()), m => format!("{m} months into {}", loaded.game.last_year() + 1) };
+            // (a game saved by another version opens where every part of it reads; where one does not,
+            // the game says so in one sentence)
+            let (_, game, kept) = iso::save::open_file(file).map_err(|e| format!("{} cannot be opened ({e}); --new starts a new game and sets it aside", file.display()))?;
+            packed = kept;
+            // the years before: the viewer takes them from the run's own record, as it reads a recorded run
+            board = Some(Board::opened(&game.sim)?);
+            let reached = match game.month { 0 => format!("at the end of {}", game.last_year()), m => format!("{m} months into {}", game.last_year() + 1) };
             eprintln!("  back {reached} after {:.1}s", t0.elapsed().as_secs_f32());
             resumed = Some(Resumed {
-                year: loaded.game.last_year() as i32,
-                month: loaded.game.month,
-                orders: loaded.game.orders.len(),
-                refused: loaded.refused.len(),
-                drifted: loaded.drifted,
+                year: game.last_year() as i32,
+                month: game.month,
+                orders: game.orders.len(),
                 passed_over,
-                by_hand: loaded.game.orders.len(),
-                landfall: loaded.game.at_landfall(),
-                switches: loaded.game.begun,
-                island: loaded.game.island(),
-                anew: save.planet_anew().then(|| Anew { version: save.version.clone() }),
-                same_land: save.same_land_anew(),
+                by_hand: game.orders.len(),
+                landfall: game.at_landfall(),
+                switches: game.begun,
+                island: game.island(),
+                anew: None,
+                same_land: iso::save::params(game.rules, head.planet, 0).land.globe.model() == head.land_model,
             });
-            loaded.game
+            game
         }
         None => {
             let rules = iso::params::Rules::Game;
@@ -1094,8 +1096,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     let mut unread = None;
     if let Some(s) = saver.as_ref().filter(|s| s.path.exists()) {
         match saves::read(&s.path) {
-            Ok(there) if there.started != game.started || there.seed != game.sim.params.seed => {
-                let n = there.orders.len() + there.waiting.len();
+            Ok(there) if there.started != game.started || there.planet != game.sim.params.seed => {
+                let n = there.edits;
                 if saves::holds_orders(&there) {
                     eprintln!("another session is kept there, which had reached {} with {n} edit{} by hand: it is not written over, but set aside whole as {} (--load FILE goes on with it)", there.year, if n == 1 { "" } else { "s" }, saves::previous(&s.path).display());
                 } else {
@@ -1114,7 +1116,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     match (&mut saver, o.keeping()) {
         (Some(s), Keeping::Named(_)) => {
             // a place that was named is written at once, to say now if it cannot be
-            s.write(&game.save(saves::now()), true)?;
+            s.write(&kept_of(&game, &mut packed, None), true)?;
             eprintln!("saved in {}: {}", game.last_year(), s.path.display());
         }
         // a session gone on with is first written when something happens in it; a new one is written
@@ -1123,7 +1125,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         // nothing is done in it, and the one that was there is set aside now (`Saver::write`)
         (Some(s), Keeping::Session) => {
             if from.is_none() {
-                if let Err(e) = s.write(&game.save(saves::now()), true) {
+                if let Err(e) = s.write(&kept_of(&game, &mut packed, None), true) {
                     // (the thread says so on the screen if the next save fails too)
                     eprintln!("the session could not be saved: {e}");
                 }
@@ -1142,9 +1144,15 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     let (tx_cmd, rx_cmd) = mpsc::channel::<Cmd>();
     let (tx_msg, rx_msg) = mpsc::channel::<Msg>();
     let started = game.started;
+    // the last picture of the window, which the window takes and each save carries
+    let picture: Picture = Default::default();
+    let for_saves = picture.clone();
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
-        .spawn(move || run_thread(game, cursor, learnt, saver, saved, begun, rx_cmd, tx_msg))
+        .spawn(move || {
+            let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves));
+            run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg)
+        })
         .map_err(|e| format!("cannot start the simulation thread: {e}"))?;
     let live = Live {
         tx: Some(tx_cmd),
@@ -1168,6 +1176,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         unread,
         months_kept: Some(months_kept),
         started,
+        picture,
     };
     Ok((r, live))
 }
@@ -1180,27 +1189,107 @@ fn order_of(cmd: Cmd) -> Result<Order, String> {
     }
 }
 
-/// Write the game's save, and tell the interface once when saving starts to
-/// fail and once when it works again. False if the interface has gone.
-fn write_save(game: &Game, saver: &mut Option<Saver>, saved: &mut bool, year_end: bool, tx: &mpsc::Sender<Msg>) -> bool {
-    let Some(saver) = saver else { return true };
-    let now = saver.write(&game.save(saves::now()), year_end);
-    if let Err(e) = &now {
-        eprintln!("the game could not be saved: {e}");
-    }
-    if now.is_ok() != *saved {
-        *saved = now.is_ok();
-        return tx.send(Msg::Unsaved(now.err())).is_ok();
-    }
-    true
+/// A save of the game as it stands, ready to be written: named by the name
+/// the player gave the game, or its planet's (`saves::save_name`), with the
+/// picture of the window if there is one. `packed` holds the blocks of the
+/// last save, which are copied where they are the same, and then this one's.
+fn kept_of(game: &Game, packed: &mut iso::state_file::Packed, picture: Option<&[u8]>) -> saves::Kept {
+    let name = saves::save_name(saves::name_given(&saves::folder(), game.started).as_deref(), game.sim.params.seed);
+    let (head, bytes, now) = iso::save::file_of(game, &name, true, picture, saves::now(), packed);
+    *packed = now;
+    saves::Kept { head, bytes }
 }
+
+/// A save asked of the keeper: the game as it stood, copied, and whether a
+/// year ended with it (`Saver::write`); or that the place is to be looked at
+/// again at the next write (`Saver::look_again`).
+enum Keep {
+    Game(Box<Game>, bool),
+    LookAgain,
+}
+
+/// Keeps the game saved, on a thread of its own: a save is packed and written
+/// from a copy of the game (a few seconds in 1900), so the simulation plays on
+/// meanwhile. Only the latest save asked for is written: one asked for while
+/// another is being written takes the place of any that waited before it. It
+/// tells the interface once when saving starts to fail and once when it works
+/// again.
+struct Keeper {
+    tx: Option<mpsc::Sender<Keep>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Keeper {
+    /// `saved`: whether the game's place could be written at all, so a failure
+    /// is told once and not every year. `picture`: the last picture taken of
+    /// the window, which goes in each save.
+    fn new(mut saver: Saver, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture) -> Keeper {
+        let (tx, rx) = mpsc::channel::<Keep>();
+        let thread = std::thread::Builder::new()
+            .name("isostate-saves".into())
+            .spawn(move || {
+                while let Ok(first) = rx.recv() {
+                    // the latest game asked for, and whether any year ended among those asked for
+                    let (mut game, mut year_end) = (None, false);
+                    for keep in std::iter::once(first).chain(rx.try_iter()) {
+                        match keep {
+                            Keep::Game(g, end) => {
+                                game = Some(g);
+                                year_end |= end;
+                            }
+                            Keep::LookAgain => saver.look_again(),
+                        }
+                    }
+                    let Some(game) = game else { continue };
+                    let png = picture.lock().ok().and_then(|p| p.clone());
+                    let now = saver.write(&kept_of(&game, &mut packed, png.as_deref()), year_end);
+                    drop(game);
+                    if let Err(e) = &now {
+                        eprintln!("the game could not be saved: {e}");
+                    }
+                    if now.is_ok() != saved {
+                        saved = now.is_ok();
+                        let _ = tell.send(Msg::Unsaved(now.err()));
+                    }
+                }
+            })
+            .ok();
+        Keeper { tx: Some(tx), thread }
+    }
+
+    /// Save the game as it stands: a copy of it is taken now, and written on the keeper's thread.
+    fn keep(&self, game: &Game, year_end: bool) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(Keep::Game(Box::new(game.clone()), year_end));
+        }
+    }
+
+    fn look_again(&self) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(Keep::LookAgain);
+        }
+    }
+}
+
+impl Drop for Keeper {
+    /// The last save asked for is written before the game is left.
+    fn drop(&mut self) {
+        self.tx = None;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// The last picture taken of the window, a small PNG, for the saves to carry.
+pub type Picture = std::sync::Arc<Mutex<Option<Vec<u8>>>>;
 
 /// `saved`: whether the last save was written (or, at the start, whether the
 /// game's place could be written at all), so a failure is told once and not
 /// every year. `learnt` is what has been watched of the towns' knowledge,
 /// year by year, for a town's card (`inspect::Learnt`).
 #[allow(clippy::too_many_arguments)]
-fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, mut saver: Option<Saver>, mut saved: bool, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>) {
+fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, keeper: Option<Keeper>, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>) {
     // months have been played since the last save
     let mut unkept = false;
     // the game as it stood just before the last edit by hand, to take it back (one copy only)
@@ -1270,8 +1359,10 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             Cmd::Rules => Msg::Rules(Box::new(RulesNow { entries: iso::rulebook::player_rules(&game.sim.params), unfound: iso::rulebook::unfound(&game.sim) })),
             Cmd::Keep => {
                 // the clock has stopped in the middle of a year: the months since the last save are kept
-                if std::mem::take(&mut unkept) && !write_save(&game, &mut saver, &mut saved, false, &tx) {
-                    return;
+                if std::mem::take(&mut unkept) {
+                    if let Some(k) = &keeper {
+                        k.keep(&game, false);
+                    }
                 }
                 continue;
             }
@@ -1295,8 +1386,8 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                     }
                     // the save that holds the edit is not written over: the saver looks at what is in
                     // its place again, and sets a save holding orders the game no longer does aside
-                    if let Some(s) = saver.as_mut() {
-                        s.look_again();
+                    if let Some(k) = &keeper {
+                        k.look_again();
                     }
                     Msg::TakenBack(Box::new(answer))
                 }
@@ -1353,23 +1444,28 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                 done(&game, &begun, back.as_ref(), text)
             }
         };
-        // the game is kept saved: after every year, and after every order carried out or kept to wait,
-        // and after an edit taken back
+        // the game is kept saved, from a copy on the keeper's thread: each January, and after every
+        // order carried out or kept to wait and every edit taken back, so that nothing done by hand
+        // waits for the year's end to be kept
         let changed = year_end || matches!(msg, Msg::Done { ok: true, .. } | Msg::TakenBack(_));
         if tx.send(msg).is_err() {
-            return;
+            break;
         }
         if changed {
             unkept = false;
-            if !write_save(&game, &mut saver, &mut saved, year_end, &tx) {
-                return;
+            if let Some(k) = &keeper {
+                k.keep(&game, year_end);
             }
         }
     }
-    // the game is being left: the months played since the last save go with it
+    // the game is being left: the months played since the last save go with it, and the keeper
+    // writes it before the thread ends
     if unkept {
-        write_save(&game, &mut saver, &mut saved, false, &tx);
+        if let Some(k) = &keeper {
+            k.keep(&game, false);
+        }
     }
+    drop(keeper);
 }
 
 fn done(game: &Game, begun: &[usize], back: Option<&Back>, r: Result<String, String>) -> Msg {
@@ -1868,6 +1964,45 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         }
     }
     r.filled = r.filled.max(k + 1);
+}
+
+/// How wide the picture a save carries is, in pixels.
+const PICTURE_WIDTH: u32 = 480;
+
+/// Take a small picture of the window now and then, for the next save to
+/// carry (`Picture`): a few seconds after the game opens, and every half
+/// minute after. A game with no window (pictures, a script) takes none, and
+/// its saves carry none.
+pub fn take_picture(mut commands: Commands, live: Res<Live>, time: Res<Time<Real>>, windows: Query<(), With<bevy::window::PrimaryWindow>>, mut next: Local<f32>) {
+    use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
+    let now = time.elapsed_secs();
+    if windows.is_empty() || now < (*next).max(5.0) {
+        return;
+    }
+    *next = now + 30.0;
+    let slot = live.picture.clone();
+    commands.spawn(Screenshot::primary_window()).observe(move |c: On<ScreenshotCaptured>| {
+        let (image, slot) = (c.image.clone(), slot.clone());
+        // (made small and written as a PNG off the window's thread)
+        std::thread::spawn(move || {
+            let Ok(d) = image.try_into_dynamic() else { return };
+            let small = d.thumbnail(PICTURE_WIDTH, PICTURE_WIDTH).to_rgb8();
+            let (w, h) = small.dimensions();
+            let mut png = Vec::new();
+            {
+                let mut e = png::Encoder::new(&mut png, w, h);
+                e.set_color(png::ColorType::Rgb);
+                e.set_depth(png::BitDepth::Eight);
+                let Ok(mut writer) = e.write_header() else { return };
+                if writer.write_image_data(small.as_raw()).is_err() {
+                    return;
+                }
+            }
+            if let Ok(mut s) = slot.lock() {
+                *s = Some(png);
+            }
+        });
+    });
 }
 
 #[cfg(test)]

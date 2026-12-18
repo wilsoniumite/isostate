@@ -1,15 +1,17 @@
 //! Where saved games are kept, and how they are written so that a bad write
 //! cannot lose one. What is in a save is the core's business
-//! (`isostate_core::save`): the orders given, to be played again.
+//! (`isostate_core::state_file`): the game as it stands, opened in the month
+//! it was left.
 //!
 //! A game is kept as its planet's session (docs/designs/sandbox.md at v0.6.0, 6.8), in
 //! a folder `sandbox` in a folder of the player's own: one session to a
-//! planet, `sandbox/island-7.json`. Beside it are the last few it replaced
-//! (`.1.json` the newest) and, once a new game has been started on the same
-//! planet, the game before it (`.previous.json`) and the few before that
-//! (`.previous.2.json` and on). A file found in the session's place that
-//! cannot be read is set aside as `.unread.json`. A plain start goes on with
-//! the session there.
+//! planet, `sandbox/island-7.isosave`. It is saved each January, on a thread
+//! of its own from a copy of the game (`live::Keeper`), and when the game is
+//! left. Beside it are the autosaves it replaced (`.1.isosave` the newest)
+//! and, once a new game has been started on the same planet, the game before
+//! it (`.previous.isosave`) and the few before that (`.previous.2.isosave`
+//! and on). A file found in the session's place that cannot be read is set
+//! aside as `.unread.isosave`. A plain start goes on with the session there.
 //!
 //! Four things keep a game somebody is playing from being lost:
 //!
@@ -28,30 +30,32 @@
 
 use std::path::{Path, PathBuf};
 
-use isostate_core::save::Save;
+use isostate_core::state_file::Head;
 
-/// How many earlier years are kept beside the latest: three. They are there
-/// to fall back on when the latest cannot be read, and to go back a year or
-/// two after a mistake. Each save is written whole and renamed into place, so
-/// only something outside the game spoils one (a disk fault, a file opened in
-/// an editor and saved), and it would have to spoil two running before the
-/// third was wanted; more would only reach further back, a year at a time,
-/// than a fall-back should take a player without asking. As many files that
-/// could not be read are kept (`unread`).
-pub const KEPT: usize = 3;
+/// How many earlier years are kept beside the latest: two, so that the last
+/// three autosaves are there. They are there to fall back on when the latest
+/// cannot be read, and to go back a year or two after a mistake. Each save is
+/// written whole and renamed into place, so only something outside the game
+/// spoils one (a disk fault, a file opened in an editor and saved), and it
+/// would have to spoil two running before the third was wanted. A save of a
+/// colony in 1900 is near a hundred megabytes, so more would cost the disk
+/// more than they give. As many files that could not be read are kept
+/// (`unread`).
+pub const KEPT: usize = 2;
 
-/// How many earlier games on the same island are kept: nine. Every game on
+/// How many earlier games on the same island are kept: three. Every game on
 /// the island the game opens on by default shares one session, so this is
 /// how many times a player can begin again there before the first game is
-/// let go. A game is a log of edits, a few hundred kilobytes after a busy
-/// century, so the number costs nothing; nine keeps the names to one digit.
+/// let go. A game is the whole island as it stands, near a hundred megabytes
+/// in 1900, so the number is kept small (it was nine while a game was a log
+/// of edits of a few hundred kilobytes).
 /// Only a game somebody played takes a place: a game with no edits in it is
 /// not set aside at all (`holds_orders`). A
 /// place is also taken by a game's own save when it holds orders the game no
 /// longer does (the rules changed and some could not be given again, or the
 /// game was taken back some years and played another way): those orders are
 /// in no other file.
-pub const GAMES_KEPT: usize = 9;
+pub const GAMES_KEPT: usize = 3;
 
 /// The folder for saved games: `ISOSTATE_SAVES` if set; else the usual place
 /// for a program's own files. The new economy keeps its own saves
@@ -83,8 +87,11 @@ fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
 /// sessions before it, a file that could not be read) is named by the
 /// functions below.
 pub fn session(seed: u64) -> PathBuf {
-    folder().join("sandbox").join(format!("island-{seed}.json"))
+    folder().join("sandbox").join(format!("island-{seed}.{EXT}"))
 }
+
+/// The ending of a saved game's file's name.
+pub const EXT: &str = "isosave";
 
 /// Where the notes typed at the window are kept (N; note.rs): a folder of
 /// their own beside the sessions, one text and one picture a
@@ -141,31 +148,56 @@ pub fn plainly(e: &std::io::Error) -> String {
     e.to_string().replace(". (os error", " (os error")
 }
 
-/// The largest file that is read as a saved game. A save is a line for each
-/// order, a few hundred kilobytes after the busiest of centuries; anything
-/// near this size is some other file, and is not taken into memory to find out.
-pub const MOST_BYTES: u64 = 64 << 20;
-
-pub fn read(path: &Path) -> Result<Save, String> {
-    if let Some(len) = std::fs::metadata(path).ok().map(|m| m.len()).filter(|&len| len > MOST_BYTES) {
-        return Err(format!("{}: not a saved game: it is {} megabytes, and a saved game is a few hundred kilobytes at the most", path.display(), len >> 20));
-    }
-    // (the system says of a folder only that access is denied, and of a picture that a stream was not valid)
+/// A saved game's head (`state_file::Head`): what it is, without opening the
+/// game. A file cut short is refused here.
+pub fn read(path: &Path) -> Result<Head, String> {
+    // (the system says of a folder only that access is denied)
     if path.is_dir() {
         return Err(format!("{}: not a saved game: it is a folder, and a saved game is a file in one", path.display()));
     }
-    let text = std::fs::read_to_string(path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::InvalidData => format!("{}: not a saved game: it is not a file of text", path.display()),
-        _ => format!("{}: {}", path.display(), plainly(&e)),
-    })?;
-    Save::from_text(&text).map_err(|e| format!("{}: {e}", path.display()))
+    isostate_core::state_file::read_head(path).map(|(head, _)| head).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Whether a save holds anything of the player's: an edit carried out, or
 /// one that waits. A game with none is its island's seed and a year, and the
 /// seed makes it again, so it is not worth a place among the games kept.
-pub fn holds_orders(save: &Save) -> bool {
-    !save.orders.is_empty() || !save.waiting.is_empty()
+pub fn holds_orders(save: &Head) -> bool {
+    save.edits > 0
+}
+
+/// A save ready to be written: its head, and the bytes of its file.
+#[derive(Clone, Debug)]
+pub struct Kept {
+    pub head: Head,
+    pub bytes: Vec<u8>,
+}
+
+impl Kept {
+    /// A file with a head and no game in it, for the tests of the saving.
+    #[cfg(test)]
+    pub fn bare(head: Head) -> Kept {
+        let bytes = isostate_core::state_file::file_bytes(&head, None, &[]);
+        Kept { head, bytes }
+    }
+}
+
+/// What `Saver::write` writes: a save ready to be written, or (in the tests)
+/// something that makes one.
+pub trait AsKept {
+    fn kept(&self) -> std::borrow::Cow<'_, Kept>;
+}
+
+impl AsKept for Kept {
+    fn kept(&self) -> std::borrow::Cow<'_, Kept> {
+        std::borrow::Cow::Borrowed(self)
+    }
+}
+
+#[cfg(test)]
+impl AsKept for Head {
+    fn kept(&self) -> std::borrow::Cow<'_, Kept> {
+        std::borrow::Cow::Owned(Kept::bare(self.clone()))
+    }
 }
 
 /// Whether a game may be kept at a place that was named (`--save`): nothing
@@ -208,7 +240,7 @@ const LOCK_WORDS: &str = "A copy of Isolated State holds this file open while it
 /// The newest save that can be read: the latest, or failing that the
 /// ones it replaced. With it, why any newer one was passed over. None if
 /// there is no save at all.
-pub fn read_latest(path: &Path) -> Option<(Save, PathBuf, Vec<String>)> {
+pub fn read_latest(path: &Path) -> Option<(Head, PathBuf, Vec<String>)> {
     let mut passed = Vec::new();
     for n in 0..=KEPT {
         let p = if n == 0 { path.to_path_buf() } else { earlier(path, n) };
@@ -342,7 +374,9 @@ impl Saver {
     ///
     /// The new file is written whole under another name and then renamed, so
     /// the latest is at every moment either the old one or the new one.
-    pub fn write(&mut self, save: &Save, year_end: bool) -> Result<(), String> {
+    pub fn write(&mut self, save: &impl AsKept, year_end: bool) -> Result<(), String> {
+        let save = save.kept();
+        let save = save.as_ref();
         let path = self.path.clone();
         // a folder of that name would be renamed like a file, with all that is in it
         if path.as_os_str().is_empty() || path.is_dir() {
@@ -358,7 +392,8 @@ impl Saver {
         written
     }
 
-    fn write_by_way_of(&mut self, path: &Path, tmp: &Path, save: &Save, year_end: bool) -> Result<(), String> {
+    fn write_by_way_of(&mut self, path: &Path, tmp: &Path, kept: &Kept, year_end: bool) -> Result<(), String> {
+        let save = &kept.head;
         let told = |e: std::io::Error| format!("{}: {e}", path.display());
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(told)?;
@@ -367,7 +402,7 @@ impl Saver {
         {
             use std::io::Write;
             let mut f = std::fs::File::create(tmp).map_err(told)?;
-            f.write_all(save.to_text().as_bytes()).map_err(told)?;
+            f.write_all(&kept.bytes).map_err(told)?;
             // on the disk before it takes the latest's place
             f.sync_all().map_err(told)?;
         }
@@ -399,14 +434,12 @@ impl Saver {
             // copied aside and stays where it is until the new save takes its
             // place, so there is no moment with no latest save.
             if let Some((old, file)) = here {
-                others = old.started != save.started || old.seed != save.seed || old.families != save.families;
-                // The same game, but the save that is here holds orders this one
-                // does not: the rules have changed since and some could not be
-                // given again, or the game was taken back to an earlier year and
-                // played another way. Those orders are in no other file, so it is
-                // set aside like another game's. (A game played on only ever adds
-                // to its orders.)
-                let fuller = !others && !save.orders.starts_with(&old.orders);
+                others = old.started != save.started || old.planet != save.planet;
+                // The same game, but the save that is here holds edits this one
+                // does not, or is later than it: the game was taken back to
+                // before an edit, or some years, and played another way. That game is in no other file, so it is set aside
+                // like another game's. (A game played on only ever adds to its edits.)
+                let fuller = !others && old.edits > 0 && (save.edits < old.edits || (save.year, save.month) < (old.year, old.month));
                 // (a game with nothing of the player's in it takes no place among
                 // those kept, and one set aside already by a write that then
                 // failed is not set aside twice)
@@ -430,7 +463,7 @@ impl Saver {
         }
         // (a latest that the newest earlier save already is was kept by a write
         // that then failed: it is not kept a second time, pushing an older year out)
-        let kept_already = || std::fs::read(path).is_ok_and(|latest| std::fs::read(earlier(path, 1)).is_ok_and(|one| one == latest));
+        let kept_already = || read(path).is_ok_and(|latest| read(&earlier(path, 1)).is_ok_and(|one| one == latest));
         if year_end && !others && path.exists() && !kept_already() {
             self.make_room(&|n| earlier(path, n), KEPT)?;
             // copied, not moved: there is no moment without a latest
@@ -570,6 +603,13 @@ pub struct Listed {
     /// them (`Save::params`), where it stands on a piece of a globe: what the start page asks
     /// of it to know whether going on first makes the planet (`unmade`)
     pub planet: Option<(u64, isostate_core::globeland::GlobeParams)>,
+    /// people on the island when it was saved
+    pub people: u64,
+    /// the small picture taken of the window when it was saved, a PNG (none
+    /// for a game saved with no window)
+    pub picture: Option<std::sync::Arc<Vec<u8>>>,
+    /// a copy kept of a saved game (`copy_save`), not a planet's session
+    pub copy: bool,
 }
 
 impl Listed {
@@ -588,12 +628,12 @@ impl Listed {
     }
 }
 
-/// The planet in a session's own name, `island-7.json`; None for any other
+/// The planet in a session's own name, `island-7.isosave`; None for any other
 /// name, among them the earlier years and the games set aside beside it
 /// (`island-7.1.json`), and the names of the development builds before 0.7.0
 /// (`island-7.json`), whose games are not played.
 pub fn named_for(name: &str) -> Option<u64> {
-    let seed = name.strip_prefix("island-")?.strip_suffix(".json")?;
+    let seed = name.strip_prefix("island-")?.strip_suffix(".isosave")?;
     // (digits only: "7", never "7.previous")
     (!seed.is_empty() && seed.bytes().all(|b| b.is_ascii_digit())).then(|| seed.parse().ok()).flatten()
 }
@@ -602,35 +642,40 @@ pub fn named_for(name: &str) -> Option<u64> {
 /// go on with, the newest first: each planet's session. The earlier years
 /// kept beside each and the games set aside are not listed (they are there
 /// to fall back on, and `--load` opens any of them). A file that cannot be
-/// read is passed over with a line on standard error. Reading is quick (a
-/// save is a few hundred kilobytes of edits): nothing is played.
+/// read is passed over with a line on standard error. Reading is quick: only
+/// each file's head and picture are read, and nothing is opened.
 pub fn listed_in(folder: &Path) -> Vec<Listed> {
     let mut out = Vec::new();
     let names = names_in(folder);
-    let Ok(entries) = std::fs::read_dir(folder.join("sandbox")) else { return out };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if named_for(&name).is_none() {
-            continue;
-        }
+    // each planet's session, and the copies kept of saved games (`copy_save`), each by its own name
+    let sessions = std::fs::read_dir(folder.join("sandbox")).into_iter().flatten().flatten().filter(|e| named_for(&e.file_name().to_string_lossy()).is_some());
+    let copies = std::fs::read_dir(folder.join(COPIES)).into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == EXT));
+    for (entry, copy) in sessions.map(|e| (e, false)).chain(copies.map(|e| (e, true))) {
         let path = entry.path();
         let when = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
-        match read(&path) {
-            Ok(s) => out.push(Listed {
+        match isostate_core::state_file::read_head(&path) {
+            Ok((s, picture)) => out.push(Listed {
                 has_orders: holds_orders(&s),
-                seed: s.seed,
+                seed: s.planet,
                 year: s.year,
                 month: s.month,
-                to: s.last_year_of_game(),
-                refused: s.refused(),
-                landfall: s.landfall,
-                switches: isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea, experimental: s.experimental },
-                island: s.island.clone(),
+                to: s.to,
+                refused: None,
+                landfall: s.start == "landfall",
+                switches: Default::default(),
+                island: s.settings.clone(),
                 when,
                 started: s.started,
-                name: save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), s.seed),
-                anew: s.planet_anew().then(|| s.version.clone()),
-                planet: s.params().ok().filter(|_| s.refused().is_none()).map(|p| (p.seed, p.land.globe)),
+                name: if copy {
+                    path.file_stem().map_or_else(|| s.name.clone(), |n| n.to_string_lossy().into_owned())
+                } else {
+                    save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), s.planet)
+                },
+                anew: None,
+                planet: isostate_core::save::head_params(&s).ok().map(|p| (p.seed, p.land.globe)),
+                people: s.people,
+                picture: picture.map(std::sync::Arc::new),
+                copy,
                 path,
             }),
             Err(e) => eprintln!("the start page passes over a saved game it cannot read: {e}"),
@@ -638,6 +683,48 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
     }
     out.sort_by(|a, b| b.when.cmp(&a.when).then_with(|| a.path.cmp(&b.path)));
     out
+}
+
+/// The folder beside the sessions where copies of saved games are kept.
+pub const COPIES: &str = "copies";
+
+/// Keep a copy of a saved game, under its name and date, in the folder of
+/// copies (`COPIES`), where the Load page lists it: a game to go back to
+/// whatever is played after. Going on with a copy goes on with it in its
+/// planet's session, as going on with any save does. Says where it went.
+pub fn copy_save(folder: &Path, s: &Listed) -> Result<PathBuf, String> {
+    let dir = folder.join(COPIES);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), plainly(&e)))?;
+    // (a name a file may have on every system: letters, digits, spaces and a few marks)
+    let plain: String = format!("{} {}", s.name, if s.month == 0 { (s.year + 1).to_string() } else { format!("{}-{:02}", s.year + 1, s.month + 1) })
+        .chars()
+        .map(|c| if c.is_alphanumeric() || " -_()".contains(c) { c } else { '-' })
+        .collect();
+    let mut to = dir.join(format!("{}.{EXT}", plain.trim()));
+    for n in 2.. {
+        if !to.exists() {
+            break;
+        }
+        to = dir.join(format!("{} ({n}).{EXT}", plain.trim()));
+    }
+    copy_whole(&s.path, &to).map_err(|e| format!("{}: {}", to.display(), plainly(&e)))?;
+    Ok(to)
+}
+
+/// Delete a saved game from the Load page: a copy, or a planet's session
+/// with the autosaves kept beside it (the games set aside before it stay,
+/// for `--load`). It cannot be had back.
+pub fn delete_save(s: &Listed) -> Result<(), String> {
+    let gone = |p: &Path| match std::fs::remove_file(p) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {}", p.display(), plainly(&e))),
+        _ => Ok(()),
+    };
+    if !s.copy {
+        for n in (1..=KEPT).rev() {
+            gone(&earlier(&s.path, n))?;
+        }
+    }
+    gone(&s.path)
 }
 
 /// The names the player has given saved games (Lexi 107: "The ability to rename saves"), in a
@@ -752,32 +839,61 @@ pub fn gave_up(secs: f32, what: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use isostate_core::save::{Given, Order, RulesId};
+    use isostate_core::save::{Given, Order};
+
+    /// A save as these tests write it: whose game, when, and the edits in
+    /// it. Its head says the edits by their number, and by their words in
+    /// its check, so that two saves with other edits are two heads.
+    #[derive(Clone, Debug, PartialEq)]
+    struct Save {
+        started: u64,
+        year: i64,
+        month: usize,
+        seed: u64,
+        orders: Vec<Given>,
+        waiting: Vec<Order>,
+        /// bytes of picture, for a file big enough to take a while to write
+        pad: usize,
+    }
+
+    impl Save {
+        fn head(&self) -> Head {
+            Head {
+                version: "0.1.0".into(),
+                name: format!("game {}", self.started),
+                planet: self.seed,
+                started: self.started,
+                year: self.year,
+                month: self.month,
+                to: 1900,
+                edits: self.orders.len() + self.waiting.len(),
+                check: format!("{:?}{:?}", self.orders, self.waiting),
+                land_model: 3,
+                start: "settled".into(),
+                ..Default::default()
+            }
+        }
+
+        /// The file's bytes.
+        fn bytes(&self) -> Vec<u8> {
+            isostate_core::state_file::file_bytes(&self.head(), (self.pad > 0).then(|| vec![7u8; self.pad]).as_deref(), &[])
+        }
+    }
+
+    impl AsKept for Save {
+        fn kept(&self) -> std::borrow::Cow<'_, Kept> {
+            std::borrow::Cow::Owned(Kept { head: self.head(), bytes: self.bytes() })
+        }
+    }
+
+    impl PartialEq<Save> for Head {
+        fn eq(&self, other: &Save) -> bool {
+            *self == other.head()
+        }
+    }
 
     fn save(started: u64, year: i64) -> Save {
-        Save {
-            format: isostate_core::save::FORMAT,
-            version: "0.1.0".into(),
-            rules: RulesId { name: "game".into(), fingerprint: "0".into(), market_news: true },
-            seed: 7,
-            families: 0,
-            started,
-            saved: String::new(),
-            year,
-            month: 0,
-            check: String::new(),
-            land: false,
-            landfall: false,
-            settlers: None,
-            ideas_by_sea: None,
-            experimental: false,
-            island: Default::default(),
-            lowland: None,
-            land_model: None,
-            to: None,
-            orders: vec![Given { year: 1750, month: 0, order: people(1) }],
-            waiting: Vec::new(),
-        }
+        Save { started, year, month: 0, seed: 7, orders: vec![Given { year: 1750, month: 0, order: people(1) }], waiting: Vec::new(), pad: 0 }
     }
 
     /// An edit by hand: a town's people grown.
@@ -795,44 +911,26 @@ mod tests {
         v
     }
 
-    /// A file of `len` bytes that cannot be opened while what this returns is
-    /// held, though its size can be asked: whatever opens it to read is told
-    /// so, and fails. (On Windows it is held open and shared with nobody; elsewhere
-    /// nobody may read it, which a program run as root does not mind.)
-    fn unopenable(path: &Path, len: u64) -> std::fs::File {
-        let mut open = std::fs::OpenOptions::new();
-        open.write(true).create(true).truncate(true);
-        #[cfg(windows)]
-        std::os::windows::fs::OpenOptionsExt::share_mode(&mut open, 0);
-        let file = open.open(path).unwrap();
-        file.set_len(len).unwrap();
-        #[cfg(unix)]
-        std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
-        #[cfg(windows)]
-        assert!(std::fs::read(path).is_err(), "{} can still be opened", path.display());
-        file
-    }
-
     #[test]
     fn names() {
-        let p = Path::new("x").join("island-7.json");
-        assert_eq!(earlier(&p, 2), Path::new("x").join("island-7.2.json"));
-        assert_eq!(previous(&p), Path::new("x").join("island-7.previous.json"));
+        let p = Path::new("x").join("island-7.isosave");
+        assert_eq!(earlier(&p, 2), Path::new("x").join("island-7.2.isosave"));
+        assert_eq!(previous(&p), Path::new("x").join("island-7.previous.isosave"));
         assert_eq!(game_before(&p, 1), previous(&p));
-        assert_eq!(game_before(&p, 2), Path::new("x").join("island-7.previous.2.json"));
+        assert_eq!(game_before(&p, 2), Path::new("x").join("island-7.previous.2.isosave"));
         // a planet's session, in a folder of its own, with its neighbours named after it
         let s = session(7);
-        assert!(s.ends_with(Path::new("sandbox").join("island-7.json")));
+        assert!(s.ends_with(Path::new("sandbox").join("island-7.isosave")));
         assert_ne!(session(7), session(8));
         let dir = s.parent().unwrap().to_path_buf();
-        assert_eq!(earlier(&s, 1), dir.join("island-7.1.json"));
-        assert_eq!(previous(&s), dir.join("island-7.previous.json"));
-        assert_eq!(game_before(&s, 9), dir.join("island-7.previous.9.json"));
-        assert_eq!(unread(&s), dir.join("island-7.unread.json"));
-        assert_eq!(lock_file(&s), dir.join("island-7.json.lock"));
+        assert_eq!(earlier(&s, 1), dir.join("island-7.1.isosave"));
+        assert_eq!(previous(&s), dir.join("island-7.previous.isosave"));
+        assert_eq!(game_before(&s, 9), dir.join("island-7.previous.9.isosave"));
+        assert_eq!(unread(&s), dir.join("island-7.unread.isosave"));
+        assert_eq!(lock_file(&s), dir.join("island-7.isosave.lock"));
         assert_eq!(unread_before(&p, 1), unread(&p));
-        assert_eq!(unread_before(&p, 2), Path::new("x").join("island-7.unread.2.json"));
-        assert_eq!(lock_file(&p), Path::new("x").join("island-7.json.lock"));
+        assert_eq!(unread_before(&p, 2), Path::new("x").join("island-7.unread.2.isosave"));
+        assert_eq!(lock_file(&p), Path::new("x").join("island-7.isosave.lock"));
     }
 
     #[test]
@@ -863,11 +961,10 @@ mod tests {
         }
         // an order between years is written in place: the earlier ones stay as they are
         s.write(&save(1, 1756), false).unwrap();
-        assert_eq!(files(path.parent().unwrap()), ["game.1.json", "game.2.json", "game.3.json", "game.json"]);
+        assert_eq!(files(path.parent().unwrap()), ["game.1.json", "game.2.json", "game.json"]);
         assert_eq!(read(&path).unwrap().year, 1756);
         assert_eq!(read(&earlier(&path, 1)).unwrap().year, 1755);
         assert_eq!(read(&earlier(&path, 2)).unwrap().year, 1754);
-        assert_eq!(read(&earlier(&path, 3)).unwrap().year, 1753);
         assert_eq!(read(&path).unwrap(), save(1, 1756), "what is read is what was written");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -894,7 +991,7 @@ mod tests {
         new.write(&save(2, 1751), true).unwrap();
         assert_eq!(files(&dir), ["game.1.json", "game.json", "game.previous.json"]);
         assert_eq!(read(&previous(&path)).unwrap().year, 1791, "the game set aside is left alone after that");
-        // more new games: the last nine set aside are all kept, the newest first, and no more than that
+        // more new games: the last few set aside are all kept, the newest first, and no more than that
         for started in 3..=13 {
             Saver::new(path.clone()).write(&save(started, 1750), true).unwrap();
         }
@@ -905,7 +1002,7 @@ mod tests {
         assert_eq!(read(&path).unwrap().started, 13);
         assert_eq!(read(&previous(&path)).unwrap().started, 12);
         assert_eq!(read(&game_before(&path, 2)).unwrap().started, 11);
-        assert_eq!(read(&game_before(&path, GAMES_KEPT)).unwrap().started, 4);
+        assert_eq!(read(&game_before(&path, GAMES_KEPT)).unwrap().started, 13 - GAMES_KEPT as u64);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -922,8 +1019,8 @@ mod tests {
         for year in 1750..=1790 {
             played.write(&save(1, year), true).unwrap();
         }
-        assert!(holds_orders(&save(1, 1790)) && !holds_orders(&idle(2, 1750)));
-        assert!(holds_orders(&Save { waiting: vec![people(2)], ..idle(2, 1750) }), "an order that waits is the player's too");
+        assert!(holds_orders(&save(1, 1790).head()) && !holds_orders(&idle(2, 1750).head()));
+        assert!(holds_orders(&Save { waiting: vec![people(2)], ..idle(2, 1750) }.head()), "an order that waits is the player's too");
         // a dozen games that nobody gave an order in are started on the island, each played some years
         for started in 2..=13 {
             let mut s = Saver::new(path.clone());
@@ -932,7 +1029,7 @@ mod tests {
             }
         }
         // the played game was set aside by the first of them and is there still: the others took no place
-        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.3.json", "game.json", "game.previous.json"]);
+        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.json", "game.previous.json"]);
         assert_eq!(read(&previous(&path)).unwrap(), save(1, 1790));
         assert_eq!(read(&path).unwrap(), idle(13, 1754));
         // and the played game set aside is not pushed out by a game with orders either, until nine have followed it
@@ -970,7 +1067,7 @@ mod tests {
                 }
                 // games were set aside here before, and must come through as they were
                 for (n, started) in earlier_games.iter().enumerate() {
-                    std::fs::write(game_before(&path, n + 1), save(*started, 1760).to_text()).unwrap();
+                    std::fs::write(game_before(&path, n + 1), save(*started, 1760).bytes()).unwrap();
                 }
 
                 let mut s = Saver::new(path.clone());
@@ -988,7 +1085,7 @@ mod tests {
                 let latest = read(&path).unwrap_or_else(|e| panic!("{when}: there is no latest save ({e})"));
                 assert!(latest == *before || latest == *new, "{when}: the latest is neither the old save nor the new");
                 // a played game that was there can still be found, whole
-                let set_aside = holds_orders(before) && (before.started != new.started || !new.orders.starts_with(&before.orders));
+                let set_aside = holds_orders(&before.head()) && (before.started != new.started || new.head().edits < before.head().edits || (new.year, new.month) < (before.year, before.month));
                 if set_aside {
                     let found = latest == *before || (1..=GAMES_KEPT).any(|n| read(&game_before(&path, n)).is_ok_and(|g| g == *before));
                     assert!(found, "{when}: the game that was there is nowhere");
@@ -1023,7 +1120,7 @@ mod tests {
     /// a write of it takes long enough to be killed in.
     fn busy(started: u64, n: usize) -> Save {
         let orders = (0..n).map(|i| Given { year: 1750 + (i as i64 / 40).min(150), month: 0, order: people(i) }).collect();
-        Save { orders, year: 1750 + (n as i64 / 40).min(150), ..save(started, 1750) }
+        Save { orders, year: 1750 + (n as i64 / 40).min(150), pad: n * 100, ..save(started, 1750) }
     }
 
     /// Not a check of its own: the copy of the game that
@@ -1046,7 +1143,7 @@ mod tests {
         let (was, _, passed) = read_latest(&path).expect("there is a save to go on with");
         assert!(passed.is_empty(), "the latest could not be read: {passed:?}");
         let new = std::env::var_os("ISOSTATE_KILLED_NEW").is_some();
-        let (started, mut n) = if new { (was.started + 1, 1500) } else { (was.started, was.orders.len()) };
+        let (started, mut n) = if new { (was.started + 1, 1500) } else { (was.started, was.edits) };
         loop {
             n += 1;
             s.write(&busy(started, n), false).unwrap();
@@ -1075,8 +1172,8 @@ mod tests {
         }
         // a year's end, as the years kept fill: the new file, the copy and the rename (3) with none
         // kept yet, then a rename more for each kept, until KEPT (3) are and the oldest is let go
-        assert_eq!(year_ends, [3, 4, 5, 5, 5, 5]);
-        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.3.json", "game.json"]);
+        assert_eq!(year_ends, [3, 4, 4, 4, 4, 4]);
+        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.json"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1093,7 +1190,7 @@ mod tests {
         for first in [75, 8000] {
             let dir = scratch("timed");
             let path = dir.join("game.json");
-            let size = busy(1, first).to_text().len();
+            let size = busy(1, first).bytes().len();
             assert!(size > if first == 8000 { 300_000 } else { 3_000 }, "{size}");
             let mut s = Saver::new(path.clone());
             s.write(&busy(1, first), true).unwrap();
@@ -1128,7 +1225,7 @@ mod tests {
         let path = dir.join("game.json");
         Saver::new(path.clone()).write(&busy(1, 1500), true).unwrap();
         let mut last = read(&path).unwrap();
-        let mut aside: Vec<Save> = Vec::new();
+        let mut aside: Vec<Head> = Vec::new();
         let mut in_a_write = 0;
         // thirty-six copies of the game, each killed where it stands a few milliseconds after it has got
         // going; every third begins a new game over the one before, more of them than games are kept
@@ -1162,9 +1259,9 @@ mod tests {
             let when = format!("round {round}{}", if new { ", a new game" } else { "" });
             // the latest is whole, and is the game that was being played, no further back than it had been seen
             let latest = read(&path).unwrap_or_else(|e| panic!("{when}: there is no latest save ({e})"));
-            assert_eq!(latest, busy(latest.started, latest.orders.len()), "{when}: the latest is not a save the game wrote");
+            assert_eq!(latest, busy(latest.started, latest.edits), "{when}: the latest is not a save the game wrote");
             // every file set aside is whole
-            let there: Vec<Save> = (1..=GAMES_KEPT).filter(|&n| game_before(&path, n).exists()).map(|n| read(&game_before(&path, n)).unwrap_or_else(|e| panic!("{when}: a game set aside is not whole ({e})"))).collect();
+            let there: Vec<Head> = (1..=GAMES_KEPT).filter(|&n| game_before(&path, n).exists()).map(|n| read(&game_before(&path, n)).unwrap_or_else(|e| panic!("{when}: a game set aside is not whole ({e})"))).collect();
             if new {
                 // the game before it is the latest still, or is set aside whole, exactly as it was left
                 assert!(latest.started == last.started + 1 || latest == last, "{when}: the latest is neither game");
@@ -1174,7 +1271,7 @@ mod tests {
                     aside.insert(0, last.clone());
                 }
             } else {
-                assert!(latest.started == last.started && latest.orders.len() >= last.orders.len(), "{when}: the game went back, from {} orders to {}", last.orders.len(), latest.orders.len());
+                assert!(latest.started == last.started && latest.edits >= last.edits, "{when}: the game went back, from {} orders to {}", last.edits, latest.edits);
             }
             // the games set aside before are all still there, in their order; a copy killed while it made
             // room among as many as are kept may have let the oldest go, and no more than that
@@ -1198,12 +1295,12 @@ mod tests {
             }
             last = latest;
         }
-        assert!(aside.len() >= 5, "few of the new games got as far as their first save: {}", aside.len());
+        assert!(aside.len() >= GAMES_KEPT, "few of the new games got as far as their first save: {}", aside.len());
         // (not every kill lands in the middle of a write, but if none did this showed nothing)
         assert!(in_a_write >= 3, "only {in_a_write} of 36 copies were killed in the middle of a write");
         // what the last one left in the middle of is cleared by the next save, and the game goes on
         let mut s = Saver::claim(path.clone()).unwrap();
-        s.write(&busy(last.started, last.orders.len() + 1), true).unwrap();
+        s.write(&busy(last.started, last.edits + 1), true).unwrap();
         assert!(!files(&dir).iter().any(|name| name == "game.writing.json"));
         drop(s);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1264,29 +1361,16 @@ mod tests {
             std::fs::write(&path, junk).unwrap();
             Saver::new(path.clone()).write(&save(n as u64, 1750), false).unwrap();
         }
-        assert_eq!(files(&dir), ["game.json", "game.unread.2.json", "game.unread.3.json", "game.unread.json"]);
+        assert_eq!(files(&dir), ["game.json", "game.unread.2.json", "game.unread.json"]);
         assert_eq!(std::fs::read_to_string(unread(&path)).unwrap(), "four");
         assert_eq!(std::fs::read_to_string(unread_before(&path, 2)).unwrap(), "three");
-        assert_eq!(std::fs::read_to_string(unread_before(&path, 3)).unwrap(), "two");
-        // so is a file far too large to be a saved game: it is not read to find out, and it is kept.
-        // (Held so that nothing can open it, while its size can still be asked: a read of it would
-        // fail and say something else. This used to be timed, and reading 64 megabytes of nothing
-        // takes well under the second it was given.)
-        let huge = dir.join("huge.json");
-        let held = unopenable(&huge, MOST_BYTES + 1);
-        let said = read(&huge).unwrap_err();
-        assert!(said.ends_with("not a saved game: it is 64 megabytes, and a saved game is a few hundred kilobytes at the most"), "a file that size was opened: {said}");
-        let said = may_keep(&huge).unwrap_err();
-        assert!(said.contains("not a saved game: it is 64 megabytes"), "a file that size was opened: {said}");
-        drop(held);
-        std::fs::remove_file(&huge).unwrap();
-        // a save that says what no game could is such a file: it is not played, and not written over
-        let wild = save(9, 1790).to_text().replace("\"year\": 1790,", "\"year\": 5000,");
+        // a file that is no saved game is such a file: it is not opened, and not written over
+        let wild = b"not a saved game at all".to_vec();
         std::fs::write(&path, &wild).unwrap();
-        assert!(read(&path).unwrap_err().contains("the year 5000"));
+        assert!(read(&path).unwrap_err().contains("not a saved game"));
         assert!(read_latest(&path).is_none());
         Saver::new(path.clone()).write(&save(10, 1750), false).unwrap();
-        assert_eq!(std::fs::read_to_string(unread(&path)).unwrap(), wild);
+        assert_eq!(std::fs::read(unread(&path)).unwrap(), wild);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1321,11 +1405,11 @@ mod tests {
         let (got, from, passed) = read_latest(&path).unwrap();
         assert_eq!((got.year, from.clone(), passed.len()), (1752, path.clone(), 0));
         // half a file, as a write cut short without the rename would have left
-        std::fs::write(&path, &save(1, 1752).to_text()[..40]).unwrap();
+        std::fs::write(&path, &save(1, 1752).bytes()[..40]).unwrap();
         let (got, from, passed) = read_latest(&path).unwrap();
         assert_eq!((got.year, from), (1751, earlier(&path, 1)));
         assert_eq!(passed.len(), 1);
-        assert!(passed[0].contains("not a saved game"), "{}", passed[0]);
+        assert!(passed[0].contains("ends"), "{}", passed[0]);
         // the next write sets the spoiled file aside and does not stop; the years kept stay as they were
         let mut again = Saver::new(path.clone());
         again.write(&got, true).unwrap();
@@ -1346,7 +1430,7 @@ mod tests {
         for year in 1750..=1790 {
             s.write(&save(1, year), true).unwrap();
         }
-        std::fs::write(&path, &save(1, 1790).to_text()[..40]).unwrap();
+        std::fs::write(&path, &save(1, 1790).bytes()[..40]).unwrap();
         assert_eq!(read_latest(&path).unwrap().0, save(1, 1789));
         // New game is chosen, and the new game is played for longer than earlier years are kept
         let mut new = Saver::new(path.clone());
@@ -1359,7 +1443,7 @@ mod tests {
         }
         assert_eq!(read(&previous(&path)).unwrap(), save(1, 1789), "the years of the new game pushed the old one out");
         assert_eq!(std::fs::read_to_string(unread(&path)).unwrap().len(), 40);
-        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.3.json", "game.json", "game.previous.json", "game.unread.json"]);
+        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.json", "game.previous.json", "game.unread.json"]);
         assert!((1..=KEPT).all(|n| read(&earlier(&path, n)).unwrap().started == 2));
 
         // the same with no file at all in the latest's place (a write that set the spoiled one aside and then died)
@@ -1385,7 +1469,7 @@ mod tests {
         std::fs::write(&path3, "junk").unwrap();
         Saver::new(path3.clone()).write(&save(1, 1790), true).unwrap();
         assert!(!previous(&path3).exists());
-        assert_eq!((1..=KEPT).map(|n| read(&earlier(&path3, n)).unwrap().year).collect::<Vec<_>>(), [1789, 1788, 1787]);
+        assert_eq!((1..=KEPT).map(|n| read(&earlier(&path3, n)).unwrap().year).collect::<Vec<_>>(), [1789, 1788]);
         for d in [dir, dir2, dir3] {
             let _ = std::fs::remove_dir_all(&d);
         }
@@ -1427,7 +1511,8 @@ mod tests {
         let dir = scratch("later");
         let path = dir.join("game.json");
         std::fs::create_dir_all(&dir).unwrap();
-        let later = save(1, 1790).to_text().replace(&format!("\"format\": {},", isostate_core::save::FORMAT), &format!("\"format\": {},", isostate_core::save::FORMAT + 1));
+        let mut later = save(1, 1790).bytes();
+        later[8..12].copy_from_slice(&(isostate_core::state_file::LAYOUT + 1).to_le_bytes());
         std::fs::write(&path, &later).unwrap();
         assert!(read_latest(&path).is_none(), "this version cannot go on with it");
         // a new game is played on the island for longer than earlier years are kept
@@ -1436,8 +1521,8 @@ mod tests {
         for year in 1751..=1760 {
             s.write(&save(2, year), true).unwrap();
         }
-        assert_eq!(std::fs::read_to_string(unread(&path)).unwrap(), later);
-        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.3.json", "game.json", "game.unread.json"]);
+        assert_eq!(std::fs::read(unread(&path)).unwrap(), later);
+        assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.json", "game.unread.json"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1460,7 +1545,7 @@ mod tests {
         // what is read as a saved game and is a folder, or is no text at all, is said to be that, in the game's words
         assert!(read(&folder).unwrap_err().ends_with("runs: not a saved game: it is a folder, and a saved game is a file in one"));
         std::fs::write(folder.join("picture.png"), [0x89, b'P', b'N', b'G', 0xff, 0xfe, 0x00]).unwrap();
-        assert!(read(&folder.join("picture.png")).unwrap_err().ends_with("picture.png: not a saved game: it is not a file of text"));
+        assert!(read(&folder.join("picture.png")).unwrap_err().contains("not a saved game"));
         std::fs::remove_file(folder.join("picture.png")).unwrap();
         assert!(may_keep(Path::new("")).unwrap_err().contains("needs the name"));
         assert!(may_keep(&folder.join("new.json")).is_ok());
@@ -1470,11 +1555,10 @@ mod tests {
         // a write that fails part of the way leaves no half-written file: here
         // an earlier year cannot move up, its name being taken by a folder
         std::fs::write(earlier(&mine, 1), b"").unwrap();
-        std::fs::write(earlier(&mine, 2), b"").unwrap();
-        std::fs::create_dir_all(earlier(&mine, 3)).unwrap();
-        std::fs::write(earlier(&mine, 3).join("x"), b"x").unwrap();
+        std::fs::create_dir_all(earlier(&mine, KEPT)).unwrap();
+        std::fs::write(earlier(&mine, KEPT).join("x"), b"x").unwrap();
         assert!(Saver::new(mine.clone()).write(&save(1, 1751), true).is_err());
-        assert_eq!(files(&folder), ["mine.1.json", "mine.2.json", "mine.3.json", "mine.json", "run.bin"]);
+        assert_eq!(files(&folder), ["mine.1.json", "mine.2.json", "mine.json", "run.bin"]);
         assert_eq!(read(&mine).unwrap().year, 1750, "the latest is still the one before");
         let _ = std::fs::remove_dir_all(&dir);
     }

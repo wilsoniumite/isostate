@@ -785,10 +785,10 @@ fn parse(v: &[String]) -> Result<Args, String> {
         eprintln!("--sandbox changes a game by hand, and {} is a recorded history with no simulation behind it: it is opened as it was recorded", a.run);
     }
     if let (true, Some(file)) = (a.landfall, &a.load) {
-        return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game is played again from the start it says without being told, so leave --landfall out to go on with {file}"));
+        return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game opens as it was left, from the start it was begun with, so leave --landfall out to go on with {file}"));
     }
     if let (false, Some(file)) = (a.island.plain(), &a.load) {
-        return Err(format!("--island makes a new island, and --load goes on with one: a saved game is played again on the island it was made with without being told, so leave --island out to go on with {file}"));
+        return Err(format!("--island makes a new island, and --load goes on with one: a saved game opens as it was left, on the island it was made with, so leave --island out to go on with {file}"));
     }
     // the island's settings are tried on the start asked for now, before an island is made for a range no game can have
     if !a.island.plain() {

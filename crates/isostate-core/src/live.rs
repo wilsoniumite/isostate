@@ -511,6 +511,24 @@ impl LiveCursor {
         LiveCursor { next_year: C.start_year, firms: 0, towns: 0, events: 0, alive: Vec::new(), kept: Vec::new(), squares: 0, ways: 0, rails: 0 }
     }
 
+    /// A cursor that has sent everything up to the run as it stands: for a
+    /// game opened from a save, whose past the viewer takes from the record
+    /// and not year by year (state_file.rs). Its next `live_year` reports the
+    /// year being played.
+    pub fn caught_up(st: &State, events: &[Event], year: i64) -> LiveCursor {
+        LiveCursor {
+            next_year: year,
+            firms: st.F_count,
+            towns: st.town_name.len(),
+            events: events.len(),
+            alive: st.f_alive[..st.F_count].to_vec(),
+            kept: events.iter().map(|e| e.kept).collect(),
+            squares: st.sq.told,
+            ways: st.wc.told,
+            rails: st.rc.told,
+        }
+    }
+
     /// How many works, towns and items of news have been sent, for a viewer
     /// that is to forget what came after (an edit taken back by hand).
     pub fn sent(&self) -> (usize, usize, usize) {

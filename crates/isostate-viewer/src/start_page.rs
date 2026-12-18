@@ -969,6 +969,10 @@ pub struct Page {
     pub make: Option<(u64, String)>,
     /// how the whole planet is drawn beside the region (`island_map::PLANET_VIEWS`)
     pub view: island_map::PlanetView,
+    /// the saved game whose Delete was pressed once, and asks to be pressed again
+    pub deleting: Option<usize>,
+    /// the list of saved games is to be laid again (`relist_saves`)
+    pub relist: bool,
 }
 
 impl Page {
@@ -1148,7 +1152,19 @@ enum Press {
     Copy,
     Showcase,
     Notes,
+    /// a saved game's Delete: pressed once it asks, pressed again it deletes
+    Delete(usize),
+    /// a saved game's Copy: a copy of it is kept (`saves::copy_save`)
+    KeepCopy(usize),
 }
+
+/// The list of saved games on the Load page, laid again when a game is
+/// deleted or copied (`relist_saves`).
+#[derive(Component)]
+struct SaveList;
+
+/// How wide a saved game's picture is on its row.
+const THUMB_W: f32 = 120.0;
 /// A saved game's name on its row, by its place in `saves`: a click types another in its place.
 #[derive(Component)]
 struct SaveTitle(usize);
@@ -1265,7 +1281,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     // a planet made on the page is held in hand, so that a region moved on it is laid flat at once
     isostate_core::globeland::hold_planets(true);
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
-    let mut page = Page { choices, saves, focus: Focus::Start, screen: Screen::Home, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height };
+    let mut page = Page { choices, saves, focus: Focus::Start, screen: Screen::Home, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, deleting: None, relist: true, view: island_map::PlanetView::Height };
     page.show(picture.as_ref().map_or(Screen::Home, |p| {
         if p.island {
             Screen::Planet
@@ -1324,7 +1340,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake))
         .init_resource::<MapState>()
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (copy_finished, pointer, presses, map_click, draw).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (copy_finished, pointer, presses, map_click, draw, relist_saves).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
     globe::plugin(&mut app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -1451,9 +1467,9 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
             c.spawn(ui::text(f, "Start a new game. Progress saves automatically.", 15.0, MUTED));
             return;
         }
-        ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(3.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, (), |list| {
+        ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(3.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, SaveList, |list| {
             for (i, s) in page.saves.iter().enumerate() {
-                save_row(list, f, i, s, now);
+                save_row(list, f, i, s, now, None, page.deleting == Some(i));
             }
         });
         c.spawn((ui::text(f, "Click a name to rename it. Enter saves the name. Escape cancels.", 12.5, MUTED), Node { margin: UiRect::top(Val::Px(6.0)), ..default() }));
@@ -1463,11 +1479,49 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
 /// What the row of a saved game whose planet is not stored yet says of it.
 pub const FIRST_OPEN: &str = "planet needs generating";
 
-fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed, now: u64) {
+/// Lay the list of saved games again, with their pictures: when the page
+/// opens, and after a game is deleted or copied.
+fn relist_saves(mut commands: Commands, mut page: ResMut<Page>, font: Res<UiFont>, lists: Query<Entity, With<SaveList>>, mut images: ResMut<Assets<Image>>, mut thumbs: Local<Vec<(std::path::PathBuf, u64, Handle<Image>)>>) {
+    if !page.relist || lists.is_empty() {
+        return;
+    }
+    page.relist = false;
+    let now = saves::now();
+    // (a picture is made into an image once, and kept while its save is listed)
+    thumbs.retain(|(path, when, _)| page.saves.iter().any(|s| &s.path == path && s.when == *when));
+    let rows: Vec<(usize, Listed, Option<Handle<Image>>)> = page
+        .saves
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let have = thumbs.iter().find(|(p, w, _)| p == &s.path && *w == s.when).map(|t| t.2.clone());
+            let thumb = have.or_else(|| {
+                use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
+                let png = s.picture.as_ref()?;
+                let image = Image::from_buffer(png, ImageType::Extension("png"), CompressedImageFormats::NONE, true, ImageSampler::Default, RenderAssetUsages::default()).ok()?;
+                let h = images.add(image);
+                thumbs.push((s.path.clone(), s.when, h.clone()));
+                Some(h)
+            });
+            (i, s.clone(), thumb)
+        })
+        .collect();
+    let (f, deleting) = (font.0.clone(), page.deleting);
+    for e in &lists {
+        commands.entity(e).despawn_children();
+        commands.entity(e).with_children(|list| {
+            for (i, s, thumb) in &rows {
+                save_row(list, &f, *i, s, now, thumb.clone(), deleting == Some(*i));
+            }
+        });
+    }
+}
+
+fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed, now: u64, thumb: Option<Handle<Image>>, deleting: bool) {
     // (its island, where its name is not the island's own)
     let island = ui::island_name(s.seed);
     let mut details = if s.name == island { vec![] } else { vec![island] };
-    details.extend([save_date(s), format!("to {}", s.to)]);
+    details.extend([save_date(s), format!("{} people", crate::ui::thousands(s.people as f32)), format!("to {}", s.to)]);
     if s.landfall {
         details.push("Landfall".into());
     }
@@ -1502,7 +1556,17 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
         Press::GoOn(i),
     ))
     .with_children(|row| {
-        row.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), ..default() }).with_children(|l| {
+        // its picture, taken of the window as it was saved (none for a game saved with no window)
+        let frame = Node { width: Val::Px(THUMB_W), height: Val::Px(THUMB_W * 9.0 / 16.0), margin: UiRect::right(Val::Px(12.0)), border_radius: BorderRadius::all(Val::Px(6.0)), flex_shrink: 0.0, ..default() };
+        match thumb {
+            Some(h) => {
+                row.spawn((ImageNode::new(h), frame));
+            }
+            None => {
+                row.spawn((frame, BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.06))));
+            }
+        }
+        row.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), flex_grow: 1.0, ..default() }).with_children(|l| {
             l.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, ..default() }).with_children(|t| {
                 // its name: a click there types another in its place, a click elsewhere on the row goes on
                 t.spawn((ui::text(f, &s.name, 17.0, INK), Interaction::default(), FocusPolicy::Block, Press::Rename(i), SaveTitle(i)));
@@ -1511,8 +1575,17 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
         });
         row.spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::End, row_gap: Val::Px(2.0), ..default() }).with_children(|r| {
             r.spawn(ui::text(f, &ago(s.when, now), 13.5, MUTED));
-            r.spawn((Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() }, BackgroundColor(if s.refused.is_some() { MUTED } else { CHOSEN }))).with_children(|b| {
-                b.spawn(ui::text(f, go_on, 13.5, Color::WHITE));
+            r.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }).with_children(|b| {
+                // copy and delete: small words beside the button that goes on
+                for (word, press) in [("Copy", Press::KeepCopy(i)), (if deleting { "Delete? Press again" } else { "Delete" }, Press::Delete(i))] {
+                    let ink = if deleting && matches!(press, Press::Delete(_)) { Color::srgb(0.7, 0.15, 0.1) } else { MUTED };
+                    b.spawn((Node { padding: UiRect::axes(Val::Px(6.0), Val::Px(2.0)), ..default() }, Interaction::default(), FocusPolicy::Block, ui::Hoverable, BackgroundColor(Color::NONE), press)).with_children(|w| {
+                        w.spawn(ui::text(f, word, 13.0, ink));
+                    });
+                }
+                b.spawn((Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() }, BackgroundColor(if s.refused.is_some() { MUTED } else { CHOSEN }))).with_children(|b| {
+                    b.spawn(ui::text(f, go_on, 13.5, Color::WHITE));
+                });
             });
         });
     });
@@ -1911,6 +1984,36 @@ fn act(page: &mut Page, press: Press) {
                 page.naming = Some((i, String::new()));
             }
             page.focus = Focus::Save(i);
+            return;
+        }
+        Press::KeepCopy(i) => {
+            page.focus = Focus::Save(i);
+            page.deleting = None;
+            if let Some(s) = page.saves.get(i).cloned() {
+                let folder = saves::folder();
+                match saves::copy_save(&folder, &s) {
+                    Ok(_) => page.saves = saves::listed_in(&folder),
+                    Err(e) => page.said = Some(format!("Could not copy the game. {e}")),
+                }
+            }
+            page.relist = true;
+            return;
+        }
+        Press::Delete(i) => {
+            page.focus = Focus::Save(i);
+            if page.deleting != Some(i) {
+                page.deleting = Some(i);
+            } else if let Some(s) = page.saves.get(i).cloned() {
+                page.deleting = None;
+                match saves::delete_save(&s) {
+                    Ok(()) => {
+                        page.saves = saves::listed_in(&saves::folder());
+                        page.focus = if page.saves.is_empty() { Focus::Back } else { Focus::Save(i.min(page.saves.len() - 1)) };
+                    }
+                    Err(e) => page.said = Some(format!("Could not delete the game. {e}")),
+                }
+            }
+            page.relist = true;
             return;
         }
         Press::GoOn(i) => {
@@ -2844,7 +2947,7 @@ mod tests {
     /// A page of these choices and saves, at Begin, with nothing open, asked or typed, and the
     /// planet chosen.
     pub(super) fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
-        Page { choices, saves, focus: Focus::Begin, screen: Screen::Planet, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height }
+        Page { choices, saves, focus: Focus::Begin, screen: Screen::Planet, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, deleting: None, relist: true, view: island_map::PlanetView::Height }
     }
 
     fn line(s: &str) -> Vec<String> {
@@ -2986,7 +3089,7 @@ mod tests {
     #[test]
     fn a_saved_game_is_gone_on_with_by_name_and_kept_where_it_was() {
         let dir = saves::test_dir("start-page-saves");
-        let listed = |path: &str| Listed { has_orders: false, path: PathBuf::from(path), seed: 11, year: 1800, month: 3, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 11".into(), anew: None, planet: None };
+        let listed = |path: &str| Listed { has_orders: false, path: PathBuf::from(path), seed: 11, year: 1800, month: 3, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 11".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
         let sb = crate::parse(&listed("s/sandbox/island-11.json").args()).unwrap();
         assert!(sb.sandbox && sb.load.as_deref() == Some("s/sandbox/island-11.json"));
         assert_eq!(crate::opening(&sb).keeping(), crate::live::Keeping::Session);
@@ -3002,16 +3105,17 @@ mod tests {
         std::fs::create_dir_all(dir.join("sandbox")).unwrap();
         std::fs::create_dir_all(dir.join("trials")).unwrap();
         let game = isostate_core::save::Game::small(11, 0, 0);
-        let text = game.save(0).to_text();
-        for name in ["island-11.json", "sandbox/island-11.json", "sandbox/island-11.1.json", "sandbox/island-11.previous.json", "sandbox/island-11-families-4.json", "notes.json"] {
+        let text = isostate_core::save::file_of(&game, "Planet 11", false, None, 0, &Default::default()).1;
+        for name in ["island-11.isosave", "sandbox/island-11.isosave", "sandbox/island-11.1.isosave", "sandbox/island-11.previous.isosave", "sandbox/island-11-families-4.isosave", "notes.isosave"] {
             std::fs::write(dir.join(name), &text).unwrap();
         }
         let found = saves::listed_in(&dir);
         assert_eq!(found.len(), 1, "{:?}", found.iter().map(|l| l.path.clone()).collect::<Vec<_>>());
         assert!(found.iter().all(|l| l.seed == 11 && l.year == 1749));
-        assert_eq!(saves::named_for("island-7.json"), Some(7));
-        assert_eq!(saves::named_for("island-7.previous.json"), None);
-        assert_eq!(saves::named_for("island-7-families-6.json"), None);
+        assert_eq!(saves::named_for("island-7.isosave"), Some(7));
+        assert_eq!(saves::named_for("island-7.json"), None);
+        assert_eq!(saves::named_for("island-7.previous.isosave"), None);
+        assert_eq!(saves::named_for("island-7-families-6.isosave"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3104,7 +3208,7 @@ mod tests {
     /// all of them and round, and Left or Right changes every field.
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
-        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1790, month: 0, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None };
+        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1790, month: 0, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
         let mut page = page_of(Choices::default(), vec![listed.clone(), listed]);
         for (screen, start) in [(Screen::Home, 0), (Screen::NewGame, 0), (Screen::Planet, 0), (Screen::Planet, 1), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
             page.show(screen);
@@ -3362,7 +3466,7 @@ mod tests {
 
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
-        let saved = |seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), seed, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: format!("Planet {seed}"), anew: None, planet: None };
+        let saved = |seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), seed, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: format!("Planet {seed}"), anew: None, planet: None, people: 0, picture: None, copy: false };
         let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved(7), saved(9)]);
         page.naming = Some((1, "West".into()));
         act(&mut page, Press::Rename(1));
@@ -3396,7 +3500,7 @@ mod tests {
     /// twelve words a sentence at most, none of the words kept out.
     #[test]
     fn the_pages_card_lines_keep_to_twelve_words() {
-        let saved = Listed { has_orders: true, path: PathBuf::from("island-7.json"), seed: 7, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None };
+        let saved = Listed { has_orders: true, path: PathBuf::from("island-7.json"), seed: 7, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
         let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved]);
         let backed_up = page.clash_words(0);
         page.saves[0].has_orders = false;
@@ -3467,7 +3571,7 @@ mod tests {
     #[test]
     fn go_on_waits_for_a_saved_games_planet_not_stored_yet() {
         let globe = isostate_core::params::default_params().land.globe;
-        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1750, month: 4, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: Some("0.4.2".into()), planet };
+        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1750, month: 4, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: Some("0.4.2".into()), planet, people: 0, picture: None, copy: false };
         let unmade = listed(Some((4_000_000_007, globe.clone())));
         assert!(unmade.unmade() && !listed(None).unmade());
         let mut page = page_of(Choices::default(), vec![unmade, listed(None)]);

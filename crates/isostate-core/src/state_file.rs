@@ -34,7 +34,7 @@
 //! into place, so there is always a whole one.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::sync::{mpsc, Arc, Mutex};
 
@@ -721,7 +721,7 @@ pub struct Packed {
 }
 
 impl Packed {
-    fn of(blocks: &[Block]) -> Packed {
+    pub fn of(blocks: &[Block]) -> Packed {
         Packed { by_key: blocks.iter().map(|b| ((b.raw, b.crc, b.fnv), b.packed.clone())).collect() }
     }
 
@@ -968,9 +968,25 @@ fn read_start(r: &mut impl Read) -> Result<(Head, Option<Vec<u8>>), String> {
 }
 
 /// The head and picture of a save, without reading the game.
+/// A file cut short (a write that died, a copy that stopped) is refused here,
+/// by its length against its index.
 pub fn read_head(path: &Path) -> Result<(Head, Option<Vec<u8>>), String> {
     let f = std::fs::File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    read_start(&mut std::io::BufReader::new(f))
+    let len = f.metadata().map_err(|e| format!("cannot open {}: {e}", path.display()))?.len();
+    let mut r = std::io::BufReader::new(f);
+    let (head, png) = read_start(&mut r)?;
+    let n = u32_of(&mut r)? as u64;
+    let mut body = 0u64;
+    for _ in 0..n {
+        let mut entry = [0u8; 20];
+        r.read_exact(&mut entry).map_err(|_| "the file ends in its index".to_string())?;
+        body += u32::from_le_bytes(entry[4..8].try_into().unwrap()) as u64;
+    }
+    let at = r.stream_position().map_err(|e| e.to_string())?;
+    if at + body != len {
+        return Err(format!("the file is {} bytes and its index says {}: it was cut short or added to", len, at + body));
+    }
+    Ok((head, png))
 }
 
 /// A save file's bytes: the head, the picture and the blocks.

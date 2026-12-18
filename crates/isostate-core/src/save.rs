@@ -1002,6 +1002,28 @@ pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file:
     }
 }
 
+/// A save of `game` as the bytes of its file, with its head, and the blocks
+/// written, to copy from the next time (state_file.rs).
+pub fn file_of(game: &Game, name: &str, auto: bool, png: Option<&[u8]>, now: u64, last: &crate::state_file::Packed) -> (crate::state_file::Head, Vec<u8>, crate::state_file::Packed) {
+    let head = head(game, name, auto, now);
+    let (blocks, _) = crate::state_file::pack_value(game, last);
+    let bytes = crate::state_file::file_bytes(&head, png, &blocks);
+    (head, bytes, crate::state_file::Packed::of(&blocks))
+}
+
+/// The parameters of the game a save's head says, without opening it: what
+/// the Load page asks to know whether the planet it stands on is kept yet
+/// (`globeland::cached` of the seed and `land.globe`).
+pub fn head_params(head: &crate::state_file::Head) -> Result<Params, String> {
+    let mut P = params_to(Rules::Game, head.planet, 0, head.to)?;
+    if head.start == "landfall" {
+        crate::landfall::landfall(&mut P);
+    }
+    head.settings.set(&mut P)?;
+    P.land.globe.set_model(head.land_model)?;
+    Ok(P)
+}
+
 /// Write `game` to `path` as a save named `name`, with the picture `png` if
 /// there is one, copying from `last` the blocks it already holds (state_file.rs).
 /// Says the blocks written, to copy from the next time.
