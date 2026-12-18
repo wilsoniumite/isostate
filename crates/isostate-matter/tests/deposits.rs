@@ -1,4 +1,4 @@
-//! The deposits by depth (docs/designs/matter-deposits.md): every type's ores lie within its range; a
+//! The deposits by depth (docs/designs/matter-crust.md, "Readings from their sources"): every type's ores lie within its range; a
 //! split by depth (`depth_share`) is well formed and moves metal between bands without changing a type's
 //! total; and the land the crust's planets are made on is the game's.
 

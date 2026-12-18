@@ -1,4 +1,4 @@
-//! The sandbox's Hand tab (`docs/designs/sandbox.md`, 4.6): everything done by
+//! The sandbox's Hand tab (`docs/designs/sandbox.md` at v0.6.0, 4.6): everything done by
 //! hand, newest first, each with its month and its line, read from the
 //! island's news of kind "hand". A row about a place is a button that takes
 //! the view there and opens the note about it, as a works in the holdings list
@@ -25,7 +25,7 @@ use bevy::ui::FocusPolicy;
 use isostate_core::inspect::{Thing, Told};
 use isostate_core::save::Order;
 
-use crate::family::chip_button;
+use crate::ui::chip_button;
 use crate::game::Game;
 use crate::live::{Cmd, Live};
 use crate::replay::{Event, Replay};
@@ -40,8 +40,8 @@ pub struct HandParams<'w> {
     pub sandbox: Option<Res<'w, crate::sandbox::Sandbox>>,
     /// edits done whose news has not come yet
     pub pending: Option<Res<'w, Pending>>,
-    /// what the simulation has said of things, among them the island, whose
-    /// group "By hand" is the tab's foot (`inspect`, the hand's ledger)
+    /// The island's answer supplies both the Hand ledger and the meals
+    /// in Markets, including in family games.
     pub told: Option<Res<'w, crate::inspector::Answers>>,
     /// what waits for the year's turn (`Live::standing`), whose edits head the tab
     pub live: Option<Res<'w, Live>>,
@@ -54,7 +54,7 @@ pub struct HandParams<'w> {
 pub struct TakingBack(Option<(String, u64)>);
 
 /// The Take back chip of a waiting edit: its place among everything that
-/// waits, the family's orders included (`Cmd::Cancel` takes that place).
+/// waits (`Cmd::Cancel` takes that place).
 #[derive(Component)]
 pub struct TakeBack {
     index: usize,
@@ -105,6 +105,7 @@ impl Pending {
 pub struct HandRow(pub usize);
 
 pub fn plugin(app: &mut App) {
+    app.add_systems(Update, ask_island.after(crate::game::pump).run_if(resource_exists::<Live>));
     app.init_resource::<Pending>().init_resource::<TakingBack>().add_systems(Update, hand_clicks).add_systems(
         Update,
         // (in the frame the answer comes, as the tray reads it, before a question about the
@@ -112,7 +113,6 @@ pub fn plugin(app: &mut App) {
         (
             order_out.before(crate::game::pump),
             catch_answers.after(crate::game::pump).before(crate::game::ask_site),
-            ask_island.after(crate::game::pump),
             (take_back, taken_back, waiting_changed).chain().after(crate::game::pump).before(crate::game::ask_site),
         )
             .run_if(resource_exists::<crate::sandbox::Sandbox>)
@@ -124,7 +124,7 @@ pub fn plugin(app: &mut App) {
 /// "By hand" before it ("a works (brickworks) at 31, 40, in Melbourne's
 /// district", "Fairfax Mill closed"). Its row has them with a capital.
 pub fn waiting_words(order: &Order, r: &Replay) -> String {
-    crate::live::order_words(order, r, None).trim_start_matches("By hand: ").to_string()
+    crate::live::order_words(order, r).trim_start_matches("By hand: ").to_string()
 }
 
 /// A line begun with a capital.
@@ -192,9 +192,8 @@ fn waiting_changed(live: Res<Live>, mut ui: ResMut<UiState>, mut seen: Local<Vec
     }
 }
 
-/// The foot's ledger is the island's group "By hand", asked of the simulation
-/// while the tab is open: when it opens, and again when a month, a year or an
-/// order's answer comes. The tab is drawn again when the answer changes.
+/// Ask once on opening the Hand ledger or the regional charts, then
+/// after each month, year or order. Both use the same island answer.
 #[allow(clippy::too_many_arguments)]
 fn ask_island(
     tl: Res<crate::Timeline>,
@@ -206,7 +205,8 @@ fn ask_island(
     mut seen: Local<Option<((u64, usize, u64), std::time::Instant)>>,
     mut drawn: Local<Option<Result<Told, String>>>,
 ) {
-    if ui.tab != Some(crate::ui::Tab::Hand) {
+    let region = ui.tab == Some(crate::ui::Tab::Markets) && ui.markets == crate::ui::MarketsShow::Island;
+    if ui.tab != Some(crate::ui::Tab::Hand) && !region {
         // asked afresh when the tab opens again
         *seen = None;
         return;
@@ -272,9 +272,9 @@ const NO_HAND: &str = "Sandbox only";
 pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usize, hand: &HandParams) {
     let mut shown = 0;
     // at its head, the edits that wait for the year's turn, each with its Take back chip
-    // (`i` is its place among everything that waits, the family's orders included)
+    // (`i` is its place among everything that waits)
     let waiting: Vec<(usize, &Order)> = match (&hand.live, &hand.sandbox) {
-        (Some(live), Some(_)) => live.standing.waiting.iter().enumerate().filter(|(_, o)| matches!(o, Order::ByHand { .. })).collect(),
+        (Some(live), Some(_)) => live.standing.waiting.iter().enumerate().collect(),
         _ => Vec::new(),
     };
     if !waiting.is_empty() {
@@ -378,7 +378,7 @@ mod tests {
     #[test]
     fn cancelling_a_pending_edit_never_cancels_the_next_row() {
         let close = |works| Order::ByHand { edit: isostate_core::edits::Edit::CloseWorks { works } };
-        let mut waiting = vec![Order::BuyLand { cell: 3 }, close(4), close(5)];
+        let mut waiting = vec![close(3), close(4), close(5)];
         let chip = TakeBack { index: 1, order: close(4) };
         assert!(chip.still_waiting(&waiting));
         waiting.remove(1);

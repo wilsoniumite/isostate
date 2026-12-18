@@ -20,11 +20,9 @@
 //!   cover at most (`isostate_globe::flat::SHOW_M`, 5 m). A node with any
 //!   **shows** the kind at its surface.
 //!
-//! On a piece of a globe these come from the planet's columns
-//! (`isostate_globe::flat::hand_over`, `globeland::build`); on the tests'
-//! frozen island from its seam and the wear down to it
-//! (`landcells::make_world_in`). The frontier's wild ring, the sea and the
-//! lakes hold none.
+//! They come from the planet's columns (`isostate_globe::flat::hand_over`,
+//! `globeland::build`). The frontier's wild ring, the sea and the lakes hold
+//! none.
 
 /// One kind's deposit, node by node over the land's fine grid (row-major,
 /// `Landform::fw` across): the truth, never what the island knows of it.

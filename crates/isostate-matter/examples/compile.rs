@@ -1,4 +1,4 @@
-//! The compile (docs/worlds/matter.md): matter writes today's 30 goods, 7 land sectors and 51 methods as a
+//! The compile (docs/worlds/matter.md at v0.6.0): matter writes today's 30 goods, 7 land sectors and 51 methods as a
 //! world the game plays, `data/worlds/matter/`, from the hand file (`data/hand.toml`), matter's menu at
 //! 1750 with its hand pass on, and the game's own content and tasks, read from the repository's root as they
 //! stand when it runs.

@@ -13,7 +13,8 @@
 //!   pay**, its share of all hands taken over the last five years
 //!   (`SETTLE_YEARS`), since the works' hiring lurches every other year. Demand
 //!   at pay `p` is that hiring times `p` to the power of minus `bend`.
-//! - **Hands follow the work.** In 1900 each class has the hands its work
+//! - **Hands follow the work.** In the first year machines hold any of the
+//!   work (`first_year`), each class has the hands its work
 //!   takes; each year after, its hands move one part in `follow_years` of the
 //!   way to where the work is.
 //! - **Pay clears**: a class's pay is where its demand meets its hands,
@@ -26,9 +27,9 @@
 //! Real pay is a class's pay over the mean times the linked real wage
 //! (`linked.rs`; the chained one in a run that does not keep it).
 //!
-//! It keeps no state. At each year's end from 1900 (`close_year`) it plays the
+//! It keeps no state. At each year's end from that year (`close_year`) it plays the
 //! reckoning afresh from the years' record of the tasks and writes every year's
-//! figures since 1900, so a dial moved in a running island reads the whole
+//! figures since that year, so a dial moved in a running island reads the whole
 //! century at the new dial. Nothing reads its series but the record, the facts
 //! and the viewer: a run with it on is the same run as one with it off.
 
@@ -36,15 +37,19 @@ use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 use crate::tasks::{TasksYear, CLERK, HAUL, JUDGE, PRESENCE, TEND};
 
-/// The first year reckoned: hands start where the work is.
-pub const FROM: i64 = 1900;
+/// The first year reckoned: the first the record of the tasks shows machines
+/// holding any of the work, in the works or on the land, where the question is
+/// who loses when the machines come. Hands start there where the work is. None
+/// while no machine has held any.
+pub fn first_year(st: &State) -> Option<i64> {
+    let held = |v: &[f64]| v.iter().any(|&h| h > 0.0);
+    st.tasks.years.iter().find(|t| held(&t.held) || t.land_held.iter().any(|r| held(r))).map(|t| t.year)
+}
 
 /// The classes reckoned, in the order every table here keeps them.
 pub const CLASSES: [&str; 4] = ["haul", "tend", "clerk", "judge"];
@@ -62,7 +67,7 @@ const FEWEST_YEARS: f64 = 1.0;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PayParams {
-    /// Reckon each class's pay from 1900 and keep it as series and facts. It
+    /// Reckon each class's pay from `first_year` and keep it as series and facts. It
     /// never touches the economy.
     pub watch: bool,
     /// How far demand for a class bends to its pay: the island hires its
@@ -81,7 +86,7 @@ impl crate::params::Rule for PayParams {
 }
 
 impl Default for PayParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> PayParams {
         PayParams { watch: false, bend: 0.3, follow_years: 10.0 }
     }
@@ -118,7 +123,7 @@ impl Reckoned {
 }
 
 /// The years whose work the demand at equal pay is the mean of: the year and
-/// the four before it, from 1900. The works' hiring of a class lurches every
+/// the four before it, from the first year. The works' hiring of a class lurches every
 /// other year with their building (clerks' hands move 7 per cent a year on
 /// the mean island from 1951 to 2050, and their pay at a bend of 0.3 would
 /// move 18 per cent a year with it); the demand is the settled hiring, not one
@@ -173,12 +178,13 @@ pub fn reckon(hands: &[[f64; 4]], bend: f64, follow_years: f64) -> Vec<Reckoned>
     four.iter().zip(&two).map(|(p, k)| Reckoned { pay: [p[0], p[1], p[2], p[3]], kinds: [k[0], k[1]] }).collect()
 }
 
-/// The years' hands at the four classes from 1900 to `last`, from the record
-/// of the tasks, stopping at the first year it does not hold (a run with the
-/// tasks thrown off part way).
+/// The years' hands at the four classes from `first_year` to `last`, from the
+/// record of the tasks, stopping at the first year it does not hold (a run
+/// with the tasks thrown off part way); none before the first year.
 pub fn hands_from(st: &State, C: &Content, last: i64) -> Vec<[f64; 4]> {
     let mut out = Vec::new();
-    for y in FROM..=last {
+    let Some(from) = first_year(st) else { return out };
+    for y in from..=last {
         match st.tasks.years.iter().rev().find(|t| t.year == y) {
             // (with the university's staff, who teach and clerk: docs/rules/state.md)
             Some(t) => {
@@ -204,7 +210,7 @@ fn names(prefix: &str) -> [String; 4] {
 }
 
 /// The rule's series, after the others so that theirs keep their places. Each
-/// holds a year's figure in its twelve months, from 1900; nothing before.
+/// holds a year's figure in its twelve months, from `first_year`; nothing before.
 pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     if !P.pay.watch {
         return;
@@ -230,20 +236,21 @@ fn wage(st: &State, y0: i64, years: std::ops::RangeInclusive<i64>) -> Vec<f64> {
 }
 
 /// At a year's end (`sim::end_year`, after the tasks close the year): the
-/// reckoning played afresh from 1900 at the rules' dials, and every year's
+/// reckoning played afresh from `first_year` at the rules' dials, and every year's
 /// figures since written into its twelve months.
 pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
-    if !P.pay.watch || year < FROM || !st.series.index.contains_key("pay_schooled_over_plain") {
+    if !P.pay.watch || !st.series.index.contains_key("pay_schooled_over_plain") {
         return;
     }
+    let Some(from) = first_year(st).filter(|&f| f <= year) else { return };
     let hands = hands_from(st, C, year);
     let rows = reckon(&hands, P.pay.bend, P.pay.follow_years);
     let y0 = C.start_year;
-    let w = wage(st, y0, FROM..=FROM + rows.len() as i64 - 1);
+    let w = wage(st, y0, from..=from + rows.len() as i64 - 1);
     let n_months = st.series.data.first().map_or(0, |d| d.len());
     let (h_names, p_names, r_names) = (names("pay_hands_"), names("pay_"), names("pay_real_"));
     for (i, (r, h)) in rows.iter().zip(&hands).enumerate() {
-        let first = ((FROM - y0) as usize + i) * 12;
+        let first = ((from - y0) as usize + i) * 12;
         for t in first..(first + 12).min(n_months) {
             for k in 0..4 {
                 st.series.set(&h_names[k], t, h[k]);
@@ -256,64 +263,15 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
 }
 
 /// The year's figures of the rule's series, by their places, for a live game's
-/// year (`live::LiveYear::year_series`); none before 1900 or while it is off.
+/// year (`live::LiveYear::year_series`); none before `first_year` or while it is off.
 pub fn year_series(st: &State, C: &Content, year: i64) -> Vec<(usize, f64)> {
     let Some(&last) = st.series.index.get("pay_schooled_over_plain") else { return Vec::new() };
-    if year < FROM {
+    if first_year(st).is_none_or(|f| year < f) {
         return Vec::new();
     }
     let t = ((year - C.start_year) * 12) as usize;
     let first = st.series.index["pay_hands_haul"];
     (first..=last).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
-}
-
-/// The years the facts are read at.
-pub const MARKS: [i64; 4] = [1950, 1970, 2000, 2050];
-
-/// The facts (docs/rules/pay.md), each the mean of the nine years round its
-/// year (`linked::nine_years`; the last nine for the run's last year), at the
-/// run's dials: `pay_CLASS_Y`, each class's pay over the mean, and
-/// `pay_schooled_over_plain_Y`, at `MARKS` inside the run; and with 1970 and
-/// 2050 both inside it, `pay_real_CLASS_2050_vs_1970`, each class's real pay
-/// in 2050 over 1970's, and `pay_real_mean_2050_vs_1970`, the wage's. Nothing
-/// in a run that did not keep them.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    if !st.series.index.contains_key("pay_schooled_over_plain") {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let hands = hands_from(st, C, y1);
-    let rows = reckon(&hands, P.pay.bend, P.pay.follow_years);
-    if rows.is_empty() {
-        return out;
-    }
-    let last = FROM + rows.len() as i64 - 1;
-    let w = wage(st, y0, FROM..=last);
-    // the mean over the nine years round y of f(row, wage), within the years reckoned
-    let mean = |y: i64, f: &dyn Fn(&Reckoned, f64) -> f64| -> f64 {
-        let (a, z) = crate::linked::nine_years(FROM, last, y);
-        let xs: Vec<f64> = (a..=z).map(|y| f(&rows[(y - FROM) as usize], w[(y - FROM) as usize])).filter(|x| x.is_finite()).collect();
-        if xs.is_empty() { f64::NAN } else { xs.iter().sum::<f64>() / xs.len() as f64 }
-    };
-    let marks: Vec<i64> = MARKS.iter().copied().filter(|&y| y > FROM && y <= last).collect();
-    for k in 0..4 {
-        for &y in &marks {
-            out.push((format!("pay_{}_{y}", CLASSES[k]), Kind::Ratio, mean(y, &|r, _| r.pay[k])));
-        }
-    }
-    for &y in &marks {
-        out.push((format!("pay_schooled_over_plain_{y}"), Kind::Ratio, mean(y, &|r, _| r.schooled_over_plain())));
-    }
-    if marks.contains(&1970) && marks.contains(&2050) {
-        for k in 0..4 {
-            out.push((format!("pay_real_{}_2050_vs_1970", CLASSES[k]), Kind::Ratio, mean(2050, &|r, w| r.pay[k] * w) / mean(1970, &|r, w| r.pay[k] * w)));
-        }
-        out.push(("pay_real_mean_2050_vs_1970".to_string(), Kind::Ratio, mean(2050, &|_, w| w) / mean(1970, &|_, w| w)));
-    }
-    out
 }
 
 #[cfg(test)]

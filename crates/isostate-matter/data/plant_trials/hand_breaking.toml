@@ -1,0 +1,28 @@
+# A hand breaker in place of a battery of five stamps.
+# H. Percy Boulnois, The Municipal and Sanitary Engineer's Handbook,
+# pp. 52 and 57, read 16 December 2026.
+# https://www.gutenberg.org/files/55935/55935-h/55935-h.htm
+# A one-pound and a five-pound hammer. Charge 6 lb (2.722 kg) of tools.
+# Boulnois quotes Codrington at two cubic yards of hard limestone per day.
+# At his 55% solid fraction, allowing 2,700 kg/m³ of solid limestone,
+# 2 * 0.9144^3 * 0.55 * 2700 = 2,271 kg in a day.
+#
+# Road stone is coarse, commonly through a 2.5 inch ring. The crusher in
+# rules.rs works to 10 mm. Try a quarter of the road rate at the finer
+# gauge. This is a sensitivity test. No observed conversion is available.
+# Allow ten hours a day, 300 days a year, about 568 kg of broken stone a
+# day. A yard of the ordinary size still hires many breakers together.
+# Keep the charge of a full load of stone per load of broken limestone.
+# Use with --fixed-inputs limestone_crusher.
+[[plant_bill]]
+method = "limestone_crusher"
+row = "crush limestone ore, rich"
+annual_kg = 170305.0
+hand_breaking_h_t = 17.6155
+# Mended 18 December 2026 (honest-goods): two hammers alone left the crusher 0.0003 of plant a load of monthly
+# capacity and a return of 800 per cent a year in 1750, which the export refuses. The yard the estimate left out
+# is put back as goods: a lean-to over the tools and two riddles for screening, poles and boards (300 kg of
+# timber), and a barrow (20 kg of lumber). Estimated, because no source opened gives them.
+materials_kg = { tools = 2.722, timber = 300.0, lumber = 20.0 }
+estimate = "two hammers a hand, one quarter of the hard limestone road rate at ten hours a day"
+left_out = "hammer handles and replacement beyond ordinary wear, and levelling the yard"

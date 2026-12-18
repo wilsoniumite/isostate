@@ -48,7 +48,7 @@ fn every_world_reads() {
 }
 
 #[test]
-#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md at v0.6.0"]
 fn a_decade_solves_with_its_books_balanced() {
     let e = earth();
     for y in [1850, 1950] {

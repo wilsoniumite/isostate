@@ -186,7 +186,6 @@ impl History {
                     ("firms", x.firms != y.firms),
                     ("tech", x.tech != y.tech),
                     ("people", x.people != y.people),
-                    ("rail", x.rail != y.rail),
                     ("misc", x.misc != y.misc),
                     ("harvest", x.harvest != y.harvest),
                 ];
@@ -210,18 +209,13 @@ impl History {
 }
 
 /// Report all three pairs even when the ordinary hash check will fail.
-pub(super) fn report(start: &str, mode: Mode, short: &History, one: &History, two: &History) -> bool {
+pub(super) fn report(start: &str, mode: Mode, one: &History, two: &History) -> bool {
     let count = |year: i64| 1 + (year - 1750 + 1) as usize * 13;
-    assert_eq!(short.0.len(), count(super::TURN));
     assert_eq!(one.0.len(), count(super::END));
     assert_eq!(two.0.len(), count(super::END));
-    let mut different = false;
-    for (pair, a, b) in [("1900 vs 2050 first", short, one), ("1900 vs 2050 second", short, two), ("2050 first vs second", one, two)] {
-        let result = a.difference(b);
-        different |= result.is_some();
-        eprintln!("Golden trace {start} {mode:?} {pair} ({} checkpoints). {}", a.0.len(), result.as_deref().unwrap_or("Tracked fields and RNG streams agree."));
-    }
-    different
+    let result = one.difference(two);
+    eprintln!("Golden trace {start} {mode:?} first vs second ({} checkpoints). {}", one.0.len(), result.as_deref().unwrap_or("Tracked fields and RNG streams agree."));
+    result.is_some()
 }
 
 #[test]

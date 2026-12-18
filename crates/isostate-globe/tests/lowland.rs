@@ -1,4 +1,4 @@
-//! The plates' three settings of 10 December 2026 (docs/designs/globe.md,
+//! The plates' three settings of 10 December 2026 (docs/designs/globe.md at the tag v0.6.0,
 //! "The lowland's rulers"): the arcs' lift (`arc_bump_m`), the roughness
 //! (`rough_m`) and the first crust's spread (`crust_noise_km`). At the values
 //! the code had before they were settings they leave a planet as it was, to

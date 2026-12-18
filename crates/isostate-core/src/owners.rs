@@ -1,12 +1,9 @@
 //! Who is paid for what they put up into a works
 //! (`docs/rules/owners.md`).
 //!
-//! Under the port a works no family owns is paid for out of its town's pool,
-//! which is the households' and the landlords' money in proportion to what
-//! each offers (`firms::draw_pool`), and yet every penny of its dividends, and
-//! its cash when it closes, goes to the town's households.
-//!
-//! With `owners.enabled` each such works keeps its shares, `stake[f]`: the
+//! A works no family owns is paid for out of its town's pool, which is the
+//! households' and the landlords' money in proportion to what each offers
+//! (`firms::draw_pool_parts`), and each such works keeps its shares, `stake[f]`: the
 //! parts of it held by its town's households, its landlords, the savers' fund
 //! and the public, in that order. The last two stay at nothing in this step,
 //! and are kept so that nothing need be laid out again when their money comes.
@@ -33,16 +30,13 @@
 //!   (`families::wind_down`) is then held as households and landlords paid
 //!   for it.
 //!
-//! A railway's subscription earns no share. With the switch off every one of
-//! these places takes its old branch, so a run is the same to the byte.
+//! A railway's subscription earns no share.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::families;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 /// The holders, in the order `stake` keeps them.
@@ -51,31 +45,6 @@ pub const LANDLORDS: usize = 1;
 pub const SAVERS: usize = 2;
 pub const PUBLIC: usize = 3;
 pub const HOLDERS: [&str; 4] = ["households", "landlords", "savers", "public"];
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct OwnersParams {
-    /// Whoever put money into a works holds a share of it and is paid by it.
-    pub enabled: bool,
-}
-
-impl crate::params::Rule for OwnersParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
-
-impl Default for OwnersParams {
-    /// Off: what the port runs with.
-    fn default() -> OwnersParams {
-        OwnersParams { enabled: false }
-    }
-}
-
-impl OwnersParams {
-    /// The game's.
-    pub fn game() -> OwnersParams {
-        OwnersParams { enabled: true }
-    }
-}
 
 /// One year of who held the works and who was paid by them, for the facts.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -197,11 +166,8 @@ pub fn pay_out(st: &mut State, P: &Params, f: usize, amount: f64) {
 /// works no family holds, the landlords' part is taken out of `div`, so that
 /// what is left is the households', and is given back town by town, to be
 /// paid to the landlords with the month's rents (`credit`). `all` is what the
-/// works paid before the families took theirs. Empty while the rule is off.
+/// works paid before the families took theirs.
 pub fn dividends(st: &mut State, P: &Params, fi: &[usize], div: &mut [f64], all: f64) -> Vec<f64> {
-    if !P.owners.enabled {
-        return Vec::new();
-    }
     let mut lords = vec![0.0; st.T_max];
     let (mut to_lords, mut to_hh) = (0.0, 0.0);
     for (k, &f) in fi.iter().enumerate() {
@@ -244,9 +210,6 @@ pub fn credit(st: &mut State, lords: &[f64]) {
 /// The year's end (`sim::end_year`): who holds the works' book, what they were
 /// paid, and how far any works' shares stand from one.
 pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
-    if !P.owners.enabled {
-        return;
-    }
     let mut book_by = [0.0; 3];
     let mut worst = st.owners.worst;
     for f in 0..st.F_count {
@@ -272,38 +235,3 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     st.owners.years.push(OwnersYear { year, book: book_by, div: [a[0], a[1], a[2]], lords_income: a[3] });
 }
 
-fn ratio(a: f64, b: f64) -> f64 {
-    if b.abs() > 1e-12 { a / b } else { f64::NAN }
-}
-
-/// The rule's facts at the sweep's marks: the shares of the works' book held by
-/// families, landlords and households; the landlords' share of the year's
-/// dividends; their dividends over their whole income; and the largest gap
-/// from one of any works' shares. None unless the rule was on.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !r.params.owners.enabled {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let marks = crate::facts::marks(y0, y1);
-    let at = |y: i64| st.owners.years.iter().find(|o| o.year == y);
-    for (k, who) in ["families", "lords", "hh"].iter().enumerate() {
-        for &y in &marks {
-            let v = at(y).map_or(f64::NAN, |o| ratio(o.book[k], o.book.iter().sum()));
-            out.push((format!("owners_works_{who}_{y}"), Kind::Share, v));
-        }
-    }
-    for &y in &marks {
-        let v = at(y).map_or(f64::NAN, |o| ratio(o.div[1], o.div.iter().sum()));
-        out.push((format!("owners_div_lords_{y}"), Kind::Share, v));
-    }
-    for &y in &marks {
-        let v = at(y).map_or(f64::NAN, |o| ratio(o.div[1], o.lords_income));
-        out.push((format!("owners_lords_from_works_{y}"), Kind::Share, v));
-    }
-    out.push(("owners_stake_worst".into(), Kind::Real, st.owners.worst));
-    out
-}

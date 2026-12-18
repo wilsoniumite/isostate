@@ -2,19 +2,15 @@
 //! (docs/rules/money.md). Under the rule the money as it stands is the money
 //! the island began with grown at `money.growth`, a twelfth of it a month,
 //! from the first month of the warm-up: its level as well as its rate, on
-//! every island alike and whatever it began with. Each test fails with the
-//! switch off, which is the port's count. With the switch off the golden test
-//! (tests/golden.rs) covers that nothing changed.
+//! every island alike and whatever it began with.
 #![allow(non_snake_case)]
 
-use isostate_core::money::{self, MoneyParams};
 use isostate_core::*;
 
-fn params(seed: u64, true_total: bool, families: usize) -> Params {
-    let mut P = default_params();
+fn params(seed: u64, families: usize) -> Params {
+    let mut P = test_params();
     P.seed = seed;
     P.n_families = families;
-    P.money.true_total = true_total;
     P
 }
 
@@ -22,7 +18,7 @@ fn params(seed: u64, true_total: bool, families: usize) -> Params {
 /// end of the last, for `years` years; `scale` multiplies every purse the
 /// island begins with, before the warm-up.
 fn money_by_month(P: &Params, years: i64, scale: f64) -> (f64, Vec<f64>) {
-    let C = default_content();
+    let C = test_content();
     let (mut st, rngs) = init_state(P, &C);
     if scale != 1.0 {
         for v in [&mut st.hh_cash, &mut st.lord_cash, &mut st.merch_cash, &mut st.f_cash] {
@@ -47,27 +43,12 @@ fn rel(a: f64, b: f64) -> f64 {
 }
 
 #[test]
-fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
-    // (until 3 December 2026 the port's rules had it off)
-    let game = default_params();
-    let mut off = default_params();
-    off.money = MoneyParams::default();
-    assert!(!off.money.true_total && game.money.true_total);
-    assert_eq!(game.money.growth, 0.0175);
-    // off, the rate is the older number, to the last bit; on, the rule's own
-    assert_eq!(money::rate(&off).to_bits(), off.money_growth.to_bits());
-    assert_eq!(money::rate(&game), 0.0175);
-    // off, params.json does not mention it
-    assert!(!serde_json::to_string(&off).unwrap().contains("\"money\""));
-}
-
-#[test]
 fn the_level_of_money_is_what_the_island_began_with_grown_at_the_rate() {
     // every month from the first of the warm-up: the money is the money the
     // island began with times (1 + growth / 12) to the power of the months gone
     let years = 6;
     for families in [0, 6] {
-        let P = params(3, true, families);
+        let P = params(3, families);
         let g = P.money.growth / 12.0;
         let (m_init, money) = money_by_month(&P, years, 1.0);
         let warm = 12 * P.warmup_years as i32;
@@ -76,21 +57,11 @@ fn the_level_of_money_is_what_the_island_began_with_grown_at_the_rate() {
             assert!(rel(m, want) < 1e-9, "{families} families, month {k} of the record: money {m:.6e}, the rule says {want:.6e}");
         }
     }
-    // with the switch off, the port's count falls short of its own 2 per cent
-    // and lands nowhere in particular: the level is not the rule's
-    let P = params(3, false, 0);
-    let (m_init, money) = money_by_month(&P, years, 1.0);
-    let warm = 12 * P.warmup_years as i32;
-    let at_2 = m_init * (1.0 + P.money_growth / 12.0).powi(warm + 12 * years as i32);
-    let at_175 = m_init * (1.0 + 0.0175 / 12.0f64).powi(warm + 12 * years as i32);
-    let last = *money.last().unwrap();
-    assert!(last < at_2 * (1.0 - 1e-3), "the port's count issues less than its setting says");
-    assert!(rel(last, at_175) > 1e-6, "and its level is not the rule's");
 }
 
 #[test]
 fn the_rate_is_1_764_per_cent_a_year_on_every_island() {
-    let P = params(1, true, 6);
+    let P = params(1, 6);
     let (_, money) = money_by_month(&P, 4, 1.0);
     let want = (1.0 + 0.0175 / 12.0f64).powi(12) - 1.0;
     assert!((want - 0.01764).abs() < 5e-6, "0.0175 issued monthly is 1.764 per cent a year ({want})");
@@ -100,39 +71,27 @@ fn the_rate_is_1_764_per_cent_a_year_on_every_island() {
     }
     // the same money on two islands, month for month: each begins with the
     // same purses for the same people, and nothing but the rule moves the total
-    let (_, other) = money_by_month(&params(2, true, 6), 4, 1.0);
+    let (_, other) = money_by_month(&params(2, 6), 4, 1.0);
     for (k, (a, b)) in money.iter().zip(&other).enumerate() {
         assert!(rel(*a, *b) < 1e-9, "month {k}: {a:.9e} on island 1 and {b:.9e} on island 2");
     }
-    // the port's count: a different rate on each island, and short of its 2 per cent
-    let (_, one) = money_by_month(&params(1, false, 6), 4, 1.0);
-    let (_, two) = money_by_month(&params(2, false, 6), 4, 1.0);
-    let r = |v: &[f64]| (v[48] / v[0]).powf(0.25) - 1.0;
-    assert!(r(&one) < 0.0199 && r(&two) < 0.0199, "{} and {}", r(&one), r(&two));
-    assert!(rel(one[48], two[48]) > 1e-9, "the port's money differs between islands");
 }
 
 #[test]
 fn twice_the_money_at_the_start_is_twice_the_money_in_every_month() {
-    // the critic's test of the level as well as the rate (docs/designs/rules-pass.md,
+    // the critic's test of the level as well as the rate (docs/designs/rules-pass.md at v0.6.0,
     // 10.9): an island that begins with every purse doubled has, under the
     // rule, exactly twice the money in every month after, whatever its prices
     // and wages then do. Whether anything real moves with the level is
     // section 7, task 1, after the freight follows the wage; this holds the
     // money's side.
-    let P = params(4, true, 0);
+    let P = params(4, 0);
     let (a0, one) = money_by_month(&P, 4, 1.0);
     let (b0, two) = money_by_month(&P, 4, 2.0);
     assert!(rel(b0, 2.0 * a0) < 1e-12, "every purse doubled: {b0:.9e} against {a0:.9e}");
     for (k, (a, b)) in one.iter().zip(&two).enumerate() {
         assert!(rel(*b, 2.0 * a) < 1e-9, "month {k}: {b:.9e} against twice {a:.9e}");
     }
-    // the port's count leaves out a share of the money that moves with what
-    // the purses do, so twice the start is not twice the money
-    let P = params(4, false, 0);
-    let (_, one) = money_by_month(&P, 4, 1.0);
-    let (_, two) = money_by_month(&P, 4, 2.0);
-    assert!(rel(*two.last().unwrap(), 2.0 * one.last().unwrap()) > 1e-9);
 }
 
 /// Money that only grows cannot go below nothing (tr-money.md, section 2):
@@ -143,29 +102,23 @@ fn twice_the_money_at_the_start_is_twice_the_money_in_every_month() {
 /// money was below nothing and the check stopped the island. (It was March to
 /// October 1766 before towns stopped hiring hands they do not have,
 /// docs/rules/hands.md, which slowed the road and did not close it. The
-/// shelves going with the district, docs/rules/shelves.md, give the island
+/// shelves going with the district, docs/rules/prices.md, give the island
 /// another history, in which the port's count has not gone below nothing
 /// by 1846, so the case is played with that rule off. So are the two mends
 /// of 13 November, no stock markup on services (docs/rules/prices.md, "Goods
 /// that spoil") and land priced on the rent it paid (docs/rules/harvest.md,
-/// "The price of land"), and the works' two mends (docs/rules/works.md, parts
+/// "What must stay true"), and the works' two mends (docs/rules/works.md, parts
 /// G and H), which give it other histories again, and the production tree,
 /// docs/rules/tree.md, under which the port's count no longer takes the money
-/// below nothing by 1846. The case is the old island's: since the game's
-/// rules took the new land, docs/rules/land.md, "The switch", island 7 is
-/// another island, so it is played with the land off.)
-fn extreme(true_total: bool) -> Params {
-    let mut P = params(7, true_total, 6);
+/// below nothing by 1846. The case was the old island's, which went on 17
+/// December 2026; it is played on the tests' land.)
+fn extreme() -> Params {
+    let mut P = params(7, 6);
     P.machines.quality_b = 2.0;
     P.machines.quality_cap = 50.0;
     P.machines.quality_Q0 = 0.0;
-    P.people.shelves_go = false;
-    P.prices.no_spoil_markup = false;
-    P.harvest.rent_as_paid = false;
-    P.works.spread_first = false;
-    P.works.keep_order = false;
     P.tree = Default::default();
-    isostate_core::params::test_old_island(&mut P);
+    isostate_core::params::test_land_on(&mut P);
     P.end_year = Some(1846);
     P
 }
@@ -175,16 +128,9 @@ fn the_issue_is_never_below_nothing() {
     // under the rule the money grows every month, at the machines' extreme too: this
     // half holds on any island's history. (Until 4 December 2026 the test held the
     // port's half below with it, and was held back whole when that case went.)
-    let P = extreme(true);
+    let P = extreme();
     let (_, money) = money_by_month(&P, 1846 - 1750 + 1, 1.0);
     assert!(money.windows(2).all(|w| w[1] > w[0]), "the money grows every month");
-}
-
-#[test]
-#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
-fn the_ports_count_takes_the_money_below_nothing() {
-    let port = sim::run_with(&extreme(false), default_content(), false, true);
-    assert!(port.is_err(), "the port's count takes island 7's money below nothing in 1845");
 }
 
 #[test]
@@ -193,8 +139,8 @@ fn what_the_player_does_moves_money_between_purses_and_makes_none() {
     // first three years founds a works and buys land: what it pays goes to other
     // purses, so the money of every month is still the money the island began
     // with grown at the rule's rate
-    let P = params(2, true, 6);
-    let C = default_content();
+    let P = params(2, 6);
+    let C = test_content();
     let (st, rngs) = init_state(&P, &C);
     let m_init = econ::money_total(&st);
     let mut sim = sim::start_from(&P, C, st, rngs);
@@ -240,4 +186,129 @@ fn what_the_player_does_moves_money_between_purses_and_makes_none() {
         sim::end_year(&mut sim);
     }
     assert!(founded > 0 && bought > 0, "the case is gone: the family founded {founded} works and bought land {bought} times");
+}
+
+// ---------------------------------------------------------------- nobody pays with money they lack
+
+/// An island of the tests' rules as it stands before its first month, with the
+/// merchants of town 0 holding `cash` and its landlords and households `lent` each.
+fn purses(cash: f64, lent: f64) -> (State, Content, Params) {
+    let P = params(3, 0);
+    let C = test_content();
+    let (mut st, _) = init_state(&P, &C);
+    st.merch_cash[0] = cash;
+    st.lord_cash[0] = lent;
+    st.hh_cash[0] = lent;
+    (st, C, P)
+}
+
+#[test]
+fn a_purse_pays_what_it_holds_and_borrows_the_rest_against_its_stock() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(10.0, 1e9);
+    let merchants = Holder::Merchants(0);
+    let worth = money::limit(&st, &C, merchants);
+    assert!(worth > 100.0 && worth < 1e9, "the merchants' shelves are worth {worth}");
+    let before = econ::money_total(&st);
+    // ten in hand, fifteen borrowed: all of it paid, and the purse at nothing
+    assert_eq!(money::pay(&mut st, &C, &P, merchants, 25.0), 25.0);
+    assert_eq!(st.merch_cash[0], 0.0);
+    assert!((money::owed(&st, merchants) - 15.0).abs() < 1e-12);
+    assert!((st.lord_cash[0] + st.hh_cash[0] - (2e9 - 15.0)).abs() < 1e-3, "the lenders gave what was lent");
+    // the debt is booked against each lender, and the money only moved
+    assert_eq!(st.debts.len(), 2);
+    assert!(st.debts.iter().all(|d| d.borrower == merchants && d.owed > 0.0));
+    assert!((econ::money_total(&st) + 25.0 - before).abs() < 1e-9);
+    // no more than the shelves are worth may be owed: the rest is refused
+    let paid = money::pay(&mut st, &C, &P, merchants, 10.0 * worth);
+    assert!((money::owed(&st, merchants) - worth).abs() < 1e-9 * worth, "owes {} on shelves worth {worth}", money::owed(&st, merchants));
+    assert!(paid < 10.0 * worth && st.merch_cash[0] == 0.0);
+    // the next income pays the debt back first, to each lender by what it is owed
+    let (l0, h0) = (st.lord_cash[0], st.hh_cash[0]);
+    st.merch_cash[0] = 5.0;
+    assert_eq!(money::settle(&mut st, &C, &P, merchants), 0.0);
+    assert_eq!(st.merch_cash[0], 0.0);
+    assert!((st.lord_cash[0] + st.hh_cash[0] - l0 - h0 - 5.0).abs() < 1e-3);
+    // and a purse below nothing borrows to stand at nothing, to the last digit
+    st.merch_cash[0] = 0.0;
+    money::write_off(&mut st, merchants);
+    st.merch_cash[0] = -3.0;
+    assert_eq!(money::settle(&mut st, &C, &P, merchants), 0.0);
+    assert_eq!(st.merch_cash[0], 0.0);
+    assert!((money::owed(&st, merchants) - 3.0).abs() < 1e-12);
+}
+
+#[test]
+fn a_purse_that_may_not_borrow_pays_no_more_than_it_holds() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(0.0, 7.0);
+    for h in [Holder::Households(0), Holder::Landlords(0)] {
+        assert_eq!(money::pay(&mut st, &C, &P, h, 10.0), 7.0);
+        assert_eq!(money::cash(&st, h), 0.0);
+        assert_eq!(money::owed(&st, h), 0.0);
+    }
+    // merchants whose town's lenders hold nothing pay nothing they lack
+    assert_eq!(money::pay(&mut st, &C, &P, Holder::Merchants(0), 1.0), 0.0);
+    assert!(st.debts.is_empty());
+}
+
+#[test]
+fn a_lender_lends_only_what_it_will_not_spend() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(0.0, 1e6);
+    let (lords, hh) = (Holder::Landlords(0), Holder::Households(0));
+    // what each would spend next month, by its own rule of spending, it keeps
+    let keep = |st: &State, h| money::spends(st, &P, h);
+    let spare = money::spare(&st, &P, lords) + money::spare(&st, &P, hh);
+    assert!(spare > 0.0 && spare < 2e6, "the lenders may lend {spare} of 2e6");
+    assert!((money::spare(&st, &P, hh) - (1e6 - keep(&st, hh))).abs() < 1e-6);
+    let paid = money::pay(&mut st, &C, &P, Holder::Merchants(0), 1e12);
+    assert!(paid <= spare * (1.0 + 1e-12), "lent {paid} where {spare} was spare");
+    for h in [lords, hh] {
+        assert!(money::cash(&st, h) >= keep(&st, h) * (1.0 - 1e-9), "{h:?} lent what it means to spend");
+    }
+    // a landlord with a loss of the month still to come keeps what meets it
+    let (mut st, _, P) = purses(0.0, 1e6);
+    let before = money::spare(&st, &P, lords);
+    st.lord_income[0] = -1000.0;
+    assert!((money::spare(&st, &P, lords) - (before - 1000.0).max(0.0)).abs() < 1e-6);
+}
+
+#[test]
+fn a_closed_works_debts_are_struck_out_and_no_money_moves() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(0.0, 1e9);
+    let f = (0..st.F_count).find(|&f| st.f_alive[f] && st.f_K[f] > 0.0).expect("a works stands");
+    let works = Holder::Works(f);
+    st.f_cash[f] = -2.0;
+    assert_eq!(money::settle(&mut st, &C, &P, works), 0.0, "its plant is worth {}", money::limit(&st, &C, works));
+    assert_eq!(st.f_cash[f], 0.0);
+    let before = econ::money_total(&st);
+    assert!((money::write_off(&mut st, works) - 2.0).abs() < 1e-12);
+    assert_eq!(econ::money_total(&st), before);
+    assert_eq!(money::owed(&st, works), 0.0);
+}
+
+#[test]
+fn a_good_nobody_can_make_or_holds_has_no_price_and_nobody_asks_for_it() {
+    let P = params(3, 0);
+    let C = test_content();
+    let (st, rngs) = init_state(&P, &C);
+    let mut sim = sim::start_from(&P, C, st, rngs);
+    sim.st.watch_markets = true;
+    let mut none = 0;
+    for month in 0..12 {
+        sim::run_month(&mut sim, month).expect("a month");
+        let (st, G) = (&sim.st, sim.content.G);
+        for t in (0..st.town_active.len()).filter(|&t| st.town_active[t]) {
+            for g in 0..G {
+                if !isostate_core::prices::has_price(st, t, g) {
+                    none += 1;
+                    assert_eq!(st.month_requests[(t, g)], 0.0, "{} asked for in town {t}", sim.content.good_name[g]);
+                    assert_eq!(st.inv[(t, g)], 0.0);
+                }
+            }
+        }
+    }
+    assert!(none > 0, "the tests' island has goods nobody can make in its first year");
 }

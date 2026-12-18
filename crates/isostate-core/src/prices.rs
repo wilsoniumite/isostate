@@ -8,7 +8,7 @@
 //! the eight-to-ten-year swing in iron, rails and machinery and the three-year
 //! zigzag in farm work.
 //!
-//! Two things here, both off unless `prices.enabled`:
+//! Two things here:
 //!
 //! - **The stock markup.** What the old rule moved becomes a slow *anchor*: the
 //!   merchants' idea of what the good is worth, learnt from shortages and gluts
@@ -21,11 +21,11 @@
 //!   all of it while their stock of the good is under `glut_months` of sales,
 //!   less and less beyond that, and nothing more at `glut_stop_months`
 //!   ([`merchants_take`]). The works sees it as short time: it hires less, so
-//!   the town's wage sees it too. Works only: farms still sell all they raise,
-//!   and pits and quarries do too unless `mines.glut` is on (mines.rs, G).
+//!   the town's wage sees it too. Works only: farms still sell all they raise;
+//!   pits and quarries are taken by their own rule (mines.rs, G).
 //!
-//! And under `no_spoil_markup` a good that spoils carries no markup: its price
-//! is its anchor ([`markup_for`]).
+//! And a good that spoils carries no markup: its price is its anchor
+//! ([`markup_for`]), and it is not stocked ([`unkept`]).
 //!
 //! Nothing here draws a random number, and no money changes hands that did not
 //! before: a works on short time simply makes, buys and pays less.
@@ -46,8 +46,6 @@ pub const MAX_STEP: f64 = 0.12;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "PriceSettings")]
 pub struct PriceParams {
-    /// Merchants mark prices with their stock and stop buying into a glut.
-    pub enabled: bool,
     /// How far the price stands off its anchor: `anchor * exp(markup * gap)`,
     /// where the gap runs from 1 (no stock) through 0 (the target stock) to -1.
     /// 0 leaves the port's rule. It steadies prices between about 0.3 and 0.8;
@@ -61,118 +59,31 @@ pub struct PriceParams {
     /// It has to stand above [`brake_floor`], which two numbers of the port's
     /// set, and a setting that does not is refused where it is read ([`check`]).
     pub glut_stop_months: f64,
-    /// A good that spoils (more than [`SPOILS`] of a stock lost each month)
-    /// carries no stock markup: its price is its anchor. Off: the markup falls
-    /// on every good, services among them, and the towns that bring services in
-    /// lose what rots on their shelves (docs/rules/prices.md, "Goods that spoil").
-    pub no_spoil_markup: bool,
     /// A stock smaller than this share of a month of the works' make at full
     /// time is a crumb, and no glut ([`take_from`]; docs/rules/prices.md, "A
     /// crumb is no glut"). 0: no stock is a crumb, as before it.
     pub crumb: f64,
-    /// What merchants carried out of a town this month is counted among what is
-    /// asked of its market, in the flow term of the price rule ([`asked`];
-    /// docs/rules/prices.md, "What is carried out is asked"). Off: the port's
-    /// rule, whose flow term hears only the town's own buyers. Off under the
-    /// game's rules too, until carriage is paid in hands; not written out while
-    /// off, so that the game's parameters read as they did.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub exports_ask: bool,
-    /// A good that spoils (more than [`SPOILS`] of a stock lost each month:
-    /// services, town gas) is not stocked: its price moves on the month's
-    /// asking against its making, and what is not sold in the month is lost at
-    /// its end, as electricity's is ([`unkept`]; docs/rules/carriage.md,
-    /// "Services are not kept"). Off: merchants aim at two months of sales of
-    /// it, which rot. Off under the game's rules too; not written out while off.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub spoils_unkept: bool,
-    /// What the shelves gave in place of the works' make the merchants turned
-    /// away counts, in the flow term, as come to market ([`offered`];
-    /// docs/rules/prices.md, "A stock sold down is not a shortage"). Off: the
-    /// flow term counts only what was made and brought in, and a market selling
-    /// from a long stock while its works stand idle reads as short every month.
-    /// Off under the game's rules; not written out while off.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub flow_stock: bool,
 }
 
-impl crate::params::Rule for PriceParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for PriceParams {}
 
 impl Default for PriceParams {
-    /// Off: what the port runs with.
+    /// The game's merchants with no crumb.
     fn default() -> PriceParams {
-        PriceParams { enabled: false, markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0, no_spoil_markup: false, crumb: 0.0, exports_ask: false, spoils_unkept: false, flow_stock: false }
+        PriceParams { markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0, crumb: 0.0 }
     }
-}
-
-/// What the flow term of a town's price rule sets against what was made and
-/// brought in: what its own buyers asked, `own`, and under `exports_ask` what
-/// merchants carried out of it as well, `carried_out`. The stock term already
-/// counts what was carried out among the month's sales.
-pub fn asked(P: &PriceParams, own: f64, carried_out: f64) -> f64 {
-    if P.exports_ask {
-        own + carried_out
-    } else {
-        own
-    }
-}
-
-/// What the flow term of a town's price rule sets against the asking as come to
-/// market this month: what was made and brought in, `arriving`, and under
-/// `flow_stock` the part of what the shelves gave beyond it that they gave in
-/// place of the works' make the merchants turned away (docs/rules/prices.md,
-/// "A stock sold down is not a shortage").
-///
-/// `given` is what the shelves gave to the buyers the flow term hears (the
-/// town's own, and under `exports_ask` the merchants who carried it out:
-/// [`asked`] of what was sold), and `turned` the share of the town's works'
-/// capacity for the good that the merchants' brake turned away this month
-/// ([`turned_away`]; nothing where no works makes it, or the brake did not
-/// bite). What the shelves gave beyond what arrived is the stock drawn down;
-/// that share of it was sold in place of what the works offered and were
-/// refused, and was on offer. Where the brake turned nobody away nothing is
-/// counted, and the term reads a draw on the shelves as short, as before:
-/// that is the damping it is there for, and the market of a good its makers
-/// are not offering (a pit that does not dig at the price) is short indeed.
-pub fn offered(pp: &PriceParams, arriving: f64, given: f64, turned: f64) -> f64 {
-    if !pp.flow_stock || !(turned > 0.0) {
-        return arriving;
-    }
-    arriving + (given - arriving).max(0.0) * turned.min(1.0)
-}
-
-/// Under `flow_stock`, town by good, the share of the works' capacity the
-/// merchants' brake turned away this month: their capacity times one less the
-/// take, over their capacity (`ft`, `out`, `cap` and `take` each works'). An
-/// empty table while the switch is off.
-pub fn turned_away(pp: &PriceParams, T: usize, G: usize, ft: &[usize], out: &[usize], cap: &[f64], take: &[f64]) -> crate::mat::Mat {
-    if !pp.flow_stock {
-        return crate::mat::Mat::zeros(0, G);
-    }
-    let mut all = crate::mat::Mat::zeros(T, G);
-    let mut off = crate::mat::Mat::zeros(T, G);
-    for i in 0..ft.len() {
-        all[(ft[i], out[i])] += cap[i];
-        off[(ft[i], out[i])] += cap[i] * (1.0 - take[i]);
-    }
-    for (o, a) in off.data.iter_mut().zip(&all.data) {
-        *o = if *a > 0.0 { *o / *a } else { 0.0 };
-    }
-    off
 }
 
 /// The least share of a works' capacity merchants go on taking in the worst
 /// glut: nothing. A setting, `glut_floor`, until stage 5 of the pass over the
 /// rules: at 0.1, 0.25 and 0.5 it moved nothing beyond chance
-/// (docs/probes/sens-prices.md).
+/// (docs/probes/sens-prices.md at v0.6.0).
 pub const GLUT_FLOOR: f64 = 0.0;
 
 impl PriceParams {
     /// The game's merchants.
     pub fn game() -> PriceParams {
-        PriceParams { enabled: true, no_spoil_markup: true, crumb: CRUMB, ..PriceParams::default() }
+        PriceParams { crumb: CRUMB, ..PriceParams::default() }
     }
 }
 
@@ -181,21 +92,16 @@ impl PriceParams {
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PriceSettings {
-    enabled: bool,
     markup: f64,
     glut_months: f64,
     glut_stop_months: f64,
-    no_spoil_markup: bool,
     crumb: f64,
-    exports_ask: bool,
-    spoils_unkept: bool,
-    flow_stock: bool,
 }
 
 impl Default for PriceSettings {
     fn default() -> PriceSettings {
-        let PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock } = PriceParams::default();
-        PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock }
+        let PriceParams { markup, glut_months, glut_stop_months, crumb } = PriceParams::default();
+        PriceSettings { markup, glut_months, glut_stop_months, crumb }
     }
 }
 
@@ -203,10 +109,9 @@ impl TryFrom<PriceSettings> for PriceParams {
     type Error = String;
 
     /// Refuse a setting that makes no sense whatever else is set, in one
-    /// sentence that names it. Whether the switch is on does not matter: a
-    /// file that says a nonsense number has a mistake in it either way.
+    /// sentence that names it.
     fn try_from(s: PriceSettings) -> Result<PriceParams, String> {
-        let PriceSettings { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock } = s;
+        let PriceSettings { markup, glut_months, glut_stop_months, crumb } = s;
         for (name, x) in [("markup", markup), ("glut_months", glut_months), ("glut_stop_months", glut_stop_months), ("crumb", crumb)] {
             if !x.is_finite() {
                 return Err(format!("prices.{name} is {x}, and it has to be an ordinary number"));
@@ -224,14 +129,14 @@ impl TryFrom<PriceSettings> for PriceParams {
         if !(0.0..1.0).contains(&crumb) {
             return Err(format!("prices.crumb is {crumb}, and it has to be a share of a month of a works' make, from 0 (no stock is a crumb) up to but not reaching 1"));
         }
-        Ok(PriceParams { enabled, markup, glut_months, glut_stop_months, no_spoil_markup, crumb, exports_ask, spoils_unkept, flow_stock })
+        Ok(PriceParams { markup, glut_months, glut_stop_months, crumb })
     }
 }
 
 /// The anchors start at the prices. Called wherever an anchor is about to be
 /// read, so a state made by any road (a fresh island, a test's dump) has them
 /// from its first month.
-fn ensure_anchor(st: &mut State) {
+pub(crate) fn ensure_anchor(st: &mut State) {
     if st.price_anchor.rows != st.price.rows || st.price_anchor.cols != st.price.cols {
         st.price_anchor = st.price.clone();
     }
@@ -252,7 +157,7 @@ fn ensure_anchor(st: &mut State) {
 /// about 0.65 for iron and 1.7 for grain at a markup of 0.5, against 0.1 before.
 ///
 /// `decay` is the share of the good's stock that spoils in a month (the content's
-/// rate, as `tree::decay` gives it). It only matters under `no_spoil_markup` ([`markup_for`]).
+/// rate, as `tree::decay` gives it), which decides whether it carries a markup ([`markup_for`]).
 #[allow(clippy::too_many_arguments)]
 pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance: f64, lo_p: f64, hi_p: f64, decay: f64) {
     ensure_anchor(st);
@@ -275,7 +180,7 @@ pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance:
 pub const SPOILS: f64 = 0.1;
 
 /// The markup a good's price stands off its anchor by: the merchants' `markup`,
-/// or none under `no_spoil_markup` for a good that spoils ([`SPOILS`]).
+/// or none for a good that spoils ([`SPOILS`]).
 ///
 /// The stock markup reads the shelves, and on a good that halves every month the
 /// shelves swing from empty to glut every three months: thin shelves mark the
@@ -283,17 +188,19 @@ pub const SPOILS: f64 = 0.1;
 /// months of the good at once, and what is not sold rots at the merchants' cost.
 /// Towns that make no services of their own and bring them in lost that way for
 /// a century, and the island's merchants came to owe half its money by 1900
-/// (docs/probes/tr-loose-a.md, section 1). With no markup the price is the
+/// (docs/probes/tr-loose-a.md at v0.6.0, section 1). With no markup the price is the
 /// anchor, which still learns from shortages and gluts that last.
-/// Under `spoils_unkept`, a good that spoils ([`SPOILS`]) is held as a good
-/// that does not keep (`tree::month_loss`, `tree::price_gap`): a service cannot
-/// be stored, and shelves of what halves each month are shelves of rot.
-pub fn unkept(pp: &PriceParams, decay: f64) -> bool {
-    pp.spoils_unkept && decay > SPOILS
+pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
+    if decay > SPOILS { 0.0 } else { pp.markup }
 }
 
-pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
-    if pp.no_spoil_markup && decay > SPOILS { 0.0 } else { pp.markup }
+/// A good that spoils ([`SPOILS`]: services, town gas) is held as a good that
+/// does not keep (`tree::month_loss`, `tree::price_gap`): its price moves on the
+/// month's asking against its making, and what is not sold in the month is lost
+/// at its end, as electricity's is (docs/rules/prices.md). A service cannot be
+/// stored, and shelves of what halves each month are shelves of rot.
+pub fn unkept(decay: f64) -> bool {
+    decay > SPOILS
 }
 
 /// A new town takes its mother town's anchors along with her prices
@@ -313,12 +220,9 @@ pub fn markup_for(pp: &PriceParams, decay: f64) -> f64 {
 /// expected 1750's grain price, asked for thirty-five times the hands it had
 /// and paid them out of the landlords' purse: the wage doubled month after
 /// month and the island's prices quadrupled in five years (seed 6 with six
-/// families, found when the machines were merged; docs/rules/prices.md, "In
-/// company with the machines").
+/// families, found when the machines were merged; docs/rules/prices.md, "A
+/// new town's prices").
 pub fn found_town(st: &mut State, C: &Content, P: &Params, n: usize, donor: usize, site: usize) {
-    if !P.prices.enabled {
-        return;
-    }
     ensure_anchor(st);
     let far = if st.dcatch[site].is_finite() { st.dcatch[site] } else { 0.0 };
     for g in 0..st.price.cols {
@@ -341,7 +245,7 @@ pub fn found_town(st: &mut State, C: &Content, P: &Params, n: usize, donor: usiz
 /// per cent a month: for a new town, toward what the mother town thought the
 /// good was worth, which is the mistake the average was made to avoid.
 pub fn anchor_follows(st: &mut State, C: &Content, P: &Params, t: usize, g: usize, was: f64) {
-    if !P.prices.enabled || !(was > 0.0) {
+    if !(was > 0.0) {
         return;
     }
     ensure_anchor(st);
@@ -359,7 +263,7 @@ pub fn anchor_follows(st: &mut State, C: &Content, P: &Params, t: usize, g: usiz
 /// full on by then falls on every exporter. The brake may start below the floor,
 /// as long as it is still easing off there: from 0.5 to 40 months, and from 2
 /// to 8, measure as well as the game's 4 to 8 (docs/rules/prices.md,
-/// docs/probes/sens-prices.md). Whoever moves either number moves this floor
+/// docs/probes/sens-prices.md at v0.6.0). Whoever moves either number moves this floor
 /// with it, and [`check`] refuses a `glut_stop_months` left at or under it.
 pub fn brake_floor(P: &Params) -> f64 {
     let ships = if P.trade_cap > 0.0 { 1.0 / P.trade_cap } else { 0.0 };
@@ -373,7 +277,7 @@ pub fn brake_floor(P: &Params) -> f64 {
 /// bites where the game's never would.
 pub fn check(P: &Params) -> Result<(), String> {
     let pp = &P.prices;
-    if !pp.enabled || pp.glut_months == 0.0 {
+    if pp.glut_months == 0.0 {
         return Ok(());
     }
     let floor = brake_floor(P);
@@ -412,7 +316,7 @@ pub fn take_at(pp: &PriceParams, stock: f64, outflow: f64) -> f64 {
 
 /// For each works (its town in `ft`, its good in `out`): the share of its
 /// capacity's output the town's merchants will take this month. All ones when
-/// the mechanism is off or `glut_months` is 0.
+/// `glut_months` is 0.
 ///
 /// `econ::step_month` multiplies each works' utilisation by this inside its
 /// labour demand. It is read from last month's stock and sales, so within the
@@ -424,7 +328,7 @@ pub fn take_at(pp: &PriceParams, stock: f64, outflow: f64) -> f64 {
 /// little sells ([`take_from`]).
 pub fn merchants_take(st: &State, P: &Params, ft: &[usize], out: &[usize], cap: &[f64]) -> Vec<f64> {
     let pp = &P.prices;
-    if !pp.enabled || pp.glut_months <= 0.0 {
+    if pp.glut_months <= 0.0 {
         return vec![1.0; ft.len()];
     }
     ft.iter().zip(out).zip(cap).map(|((&t, &g), &k)| take_from(pp, st.inv[(t, g)], st.outflow[(t, g)], k)).collect()
@@ -508,12 +412,6 @@ mod tests {
         st.price[(1, 0)] = P.price_ceiling * base;
         anchor_follows(&mut st, &C, &P, 1, 0, 0.8 * base);
         assert_eq!(st.price_anchor[(1, 0)], P.price_ceiling * base);
-        // and with the merchants' prices off there is no anchor to move
-        let mut off = State { price: crate::mat::Mat::filled(2, C.G, base), ..State::default() };
-        let mut Poff = crate::default_params();
-        Poff.prices = PriceParams::default();
-        anchor_follows(&mut off, &C, &Poff, 1, 0, 2.0 * base);
-        assert_eq!(off.price_anchor.rows, 0);
     }
 
     /// Nonsense settings are refused as they are read, each in one sentence
@@ -530,7 +428,7 @@ mod tests {
             assert!(err.contains(name), "{text}: {err}");
             assert_eq!(err.matches(". ").count(), 0, "{text}: more than one sentence: {err}");
         }
-        // nonsense is nonsense with the switch off too, and a number that is
+        // a number that is
         // not one (TOML can write it; it reaches the struct only when TOML is read
         // straight into the parameters, as here: a --params file goes by way of
         // JSON, which has no such numbers, and is refused there as "invalid type: null")
@@ -540,7 +438,7 @@ mod tests {
         let err = crate::Params::from_toml_str("[prices]\nglut_stop_months = inf\n").expect_err("a brake that never stops");
         assert!(err.contains("prices.glut_stop_months is inf, and it has to be an ordinary number"), "{err}");
         // the sweep's own reader meets the same refusal
-        let err = crate::sweep::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
+        let err = crate::params::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
         assert!(err.contains("prices.markup is -1"), "{err}");
         // the edges are sense: no markup, a brake that is off, a cliff at the start
         for text in ["prices = { markup = 0.0 }", "prices = { glut_months = 0.0, glut_stop_months = 0.0 }", "prices = { glut_stop_months = 4.0 }"] {
@@ -549,10 +447,10 @@ mod tests {
         // and what is written is what is read, with the rest the game's
         let p = read("prices = { markup = 0.8 }").unwrap().prices;
         assert_eq!(p, PriceParams { markup: 0.8, ..PriceParams::game() });
-        // the numbers, off and on, go out and come back unchanged
-        let mut Poff = crate::default_params();
-        Poff.prices = PriceParams::default();
-        for P in [Poff, crate::default_params()] {
+        // the numbers go out and come back unchanged
+        let mut Pd = crate::default_params();
+        Pd.prices = PriceParams::default();
+        for P in [Pd, crate::default_params()] {
             let back: crate::Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
             assert_eq!(back.prices, P.prices);
         }
@@ -561,28 +459,199 @@ mod tests {
     #[test]
     fn a_good_that_spoils_carries_no_markup() {
         let on = PriceParams::game();
-        assert!(on.no_spoil_markup && !PriceParams::default().no_spoil_markup);
         assert_eq!(markup_for(&on, 0.5), 0.0, "services");
         assert_eq!(markup_for(&on, 0.15), 0.0);
         assert_eq!(markup_for(&on, SPOILS), on.markup, "at a tenth a month a good still keeps");
         assert_eq!(markup_for(&on, 0.03), on.markup, "grain");
         assert_eq!(markup_for(&on, 0.002), on.markup);
-        let off = PriceParams { no_spoil_markup: false, ..on };
-        assert_eq!(markup_for(&off, 0.5), off.markup);
-        // over the rule switched off, a file that does not name the switch has it
-        // off; one that does is read
-        let mut base = crate::default_params();
-        base.prices = PriceParams::default();
-        let read = |text: &str| base.with_toml_overrides(text).unwrap().prices;
-        assert!(!read("prices = { enabled = true }").no_spoil_markup);
-        assert!(read("prices = { no_spoil_markup = true }").no_spoil_markup);
+        assert!(unkept(0.5) && !unkept(SPOILS) && !unkept(0.03));
     }
+}
 
-    #[test]
-    fn off_at_its_default_and_on_in_the_game() {
-        assert!(!PriceParams::default().enabled);
-        assert!(PriceParams::game().enabled);
-        // (until 3 December 2026 the port's rules had it off)
-        assert!(crate::default_params().prices.enabled);
+// ---------------------------------------------------------------- no price without a maker
+//
+// docs/rules/prices.md, "No price without a maker": a good that no method a town
+// knows can make, that the land does not give and that nobody holds has no
+// price there. It is not in the households' choice nor among a works' fuels, no
+// works is proposed that would need it, its price does not move, and no screen
+// shows one. A good carried between towns has a price in every town if it has
+// one in any, since the merchants could bring it.
+
+/// Whether each good has a price in each town, by town and then good (`t * G + g`).
+pub fn priced(st: &State, C: &Content) -> Vec<bool> {
+    let (T, G) = (st.price.rows, C.G);
+    let mut out = vec![false; T * G];
+    // what the land gives, it gives in every town
+    let mut land = vec![false; G];
+    for outs in &C.sector_outputs {
+        for &(g, _) in outs {
+            land[g] = true;
+        }
+    }
+    for t in 0..T {
+        let row = &mut out[t * G..(t + 1) * G];
+        for g in 0..G {
+            row[g] = land[g] || st.inv[(t, g)] > 0.0;
+        }
+    }
+    for m in 0..C.M {
+        for t in 0..T {
+            if st.know[(t, m)] > crate::prices::KNOWN {
+                for &(g, _) in &C.method_outputs[m] {
+                    out[t * G + g] = true;
+                }
+            }
+        }
+    }
+    for g in (0..G).filter(|&g| C.traded.get(g).copied().unwrap_or(true)) {
+        let anywhere = (0..T).any(|t| st.town_active[t] && out[t * G + g]);
+        for t in 0..T {
+            out[t * G + g] = anywhere;
+        }
+    }
+    out
+}
+
+/// A quantity of a good smaller than this, in its own units, is a crumb, and
+/// the price rule reads it as nothing (docs/rules/prices.md, "A crumb is no
+/// shortage"): asked, sold, brought, held or aimed at. Under the logit of the
+/// households' choice every good with a price is asked for, and a good that
+/// stands dear is asked for in millionths of a unit; read as a share, a
+/// millionth asked against nothing brought is a full shortage, and the price
+/// climbed a step a month to its ceiling on it. Picked by hand: a hundredth of
+/// a unit, as the glut brake's crumb is a hundredth of a works' month.
+pub const UNIT_CRUMB: f64 = 0.01;
+
+/// How much of a method a town must know before it counts as known there: the
+/// same as entry asks before it proposes a works of it.
+pub const KNOWN: f64 = 0.02;
+
+/// Whether good `g` has a price in town `t` (`State::priced`; every good has
+/// one in a state that has not yet been through a month).
+pub fn has_price(st: &State, t: usize, g: usize) -> bool {
+    st.priced.get(t * st.price.cols + g).copied().unwrap_or(true)
+}
+
+/// The prices as a buyer sees them: the town's price, or none (infinitely dear)
+/// for a good that has none there. The households' choice and the works' fuels
+/// read these, and a good that is infinitely dear is left out of both.
+pub fn offered(st: &State) -> crate::mat::Mat {
+    let mut p = st.price.clone();
+    if st.priced.len() == p.data.len() {
+        for (x, &ok) in p.data.iter_mut().zip(&st.priced) {
+            if !ok {
+                *x = f64::INFINITY;
+            }
+        }
+    }
+    p
+}
+
+/// Whether a works of method `m` could be built and run in town `t`: every
+/// good of its plant and its inputs has a price there, and so has a fuel if
+/// it burns any.
+pub fn can_source(st: &State, C: &Content, t: usize, m: usize) -> bool {
+    if st.priced.is_empty() {
+        return true;
+    }
+    for g in 0..C.G {
+        if (C.m_in[(m, g)] > 0.0 || C.m_cap[(m, g)] > 0.0) && !has_price(st, t, g) {
+            return false;
+        }
+    }
+    C.m_heat[m] <= 0.0 || C.fuel_goods.iter().any(|&g| has_price(st, t, g))
+}
+
+/// A good with no price in a town is held, inside the core, at its ceiling
+/// (`longrun::ceiling`), with its anchor and the price people expect: the parts
+/// of the core that choose by `st.price` and do not read `State::priced` (the
+/// machines for tasks, the land's machines, the lorries, a works' plant) then
+/// pass it by as they passed by the goods that opened dear. Nobody pays it,
+/// since nobody holds the good, and no screen shows it.
+pub fn hold_unpriced(st: &mut State, C: &Content, P: &Params) {
+    let G = C.G;
+    if st.priced.len() != st.price.data.len() {
+        return;
+    }
+    crate::prices::ensure_anchor(st);
+    for g in 0..G {
+        let hi = crate::longrun::ceiling(st, P, C, g);
+        for t in 0..st.price.rows {
+            if !st.priced[t * G + g] {
+                st.price[(t, g)] = hi;
+                st.price_anchor[(t, g)] = hi;
+                st.pexp[(t, g)] = hi;
+            }
+        }
+    }
+}
+
+/// The goods that have a price in town `t` this month and had none the month
+/// before open at what their cheapest known maker there would ask: a run's
+/// inputs, heat and hands at the town's prices and wage, over what the run
+/// makes of the good, less what it makes of others. A good that is only held
+/// (brought in, or left over), or whose maker wants a good with no price, opens
+/// at its base price.
+pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
+    let G = C.G;
+    if was.len() != st.priced.len() || st.priced.len() != st.price.data.len() {
+        return;
+    }
+    let fuels = &C.fuel_goods;
+    for t in 0..st.price.rows {
+        for g in 0..G {
+            let k = t * G + g;
+            if was[k] || !st.priced[k] {
+                continue;
+            }
+            let mut best = f64::INFINITY;
+            for m in (0..C.M).filter(|&m| st.know[(t, m)] > KNOWN) {
+                let Some(&(_, y)) = C.method_outputs[m].iter().find(|o| o.0 == g) else { continue };
+                if !(y > 0.0) {
+                    continue;
+                }
+                let k_m = st.know[(t, m)];
+                let prod = st.method_A[m] * (0.5 + 0.5 * k_m);
+                let (a, h, l) = crate::econ::firm_coefficients(C, &[m], &[C.m_K0[m]], &[prod]);
+                let ok = |x: usize| st.priced[t * G + x];
+                let mut cost = 0.0;
+                for x in (0..G).filter(|&x| a[(0, x)] > 0.0) {
+                    if !ok(x) {
+                        cost = f64::INFINITY;
+                    }
+                    cost += a[(0, x)] * st.price[(t, x)];
+                }
+                if h[0] > 0.0 {
+                    let heat = fuels.iter().filter(|&&f| ok(f) && C.heat[f] > 0.0).map(|&f| st.price[(t, f)] / C.heat[f]).fold(f64::INFINITY, f64::min);
+                    cost += h[0] * heat;
+                }
+                cost += l[0] * st.wage[t];
+                let others: f64 = C.method_outputs[m].iter().filter(|o| o.0 != g && ok(o.0)).map(|&(x, yx)| yx * st.price[(t, x)]).sum();
+                let unit = (cost - others) / y;
+                if unit.is_finite() && unit > 0.0 && unit < best {
+                    best = unit;
+                }
+            }
+            // a good only held, or whose maker here wants what has no price, opens at
+            // its base price: never at the ceiling it was held at while it had none
+            let best = if best.is_finite() { best } else { C.base_price[g] };
+            {
+                // (within the long run's bounds, which every price keeps)
+                let hi = crate::longrun::ceiling(st, P, C, g);
+                let best = best.clamp(crate::longrun::floor(st, P, C, g), hi);
+                // the months of the year so far it had none stood at the ceiling in
+                // the year's sum of prices (`price_acc`, the year's mean `pbar`): they
+                // are counted at the price it opens at, so that the year's mean is no
+                // ceiling's either
+                if st.price_acc.data.len() == st.price.data.len() && hi > 0.0 {
+                    st.price_acc[(t, g)] *= best / hi;
+                }
+                st.price[(t, g)] = best;
+                if st.price_anchor.data.len() == st.price.data.len() {
+                    st.price_anchor[(t, g)] = best;
+                }
+                st.pexp[(t, g)] = best;
+            }
+        }
     }
 }

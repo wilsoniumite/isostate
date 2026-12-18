@@ -19,11 +19,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::accounts::{self, KG, KL, KM, KT};
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::families;
-use crate::observer::{Series, annual};
+use crate::observer::Series;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,7 +36,7 @@ impl crate::params::Rule for GaugesParams {
 }
 
 impl Default for GaugesParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> GaugesParams {
         GaugesParams { enabled: false }
     }
@@ -57,9 +55,6 @@ pub const NEW_WORK_YEARS: i64 = 40;
 /// A good worth less than this share of everything made in the year is taken
 /// as not made, and its price is not followed back (`reckon`).
 pub const MADE_AT_LEAST: f64 = 1e-5;
-
-/// The years over which labour's part in machinery is averaged for its fact.
-pub const MACHINERY_SPAN: (i64, i64) = (1775, 1900);
 
 /// The gauges' series: the year's figure in all twelve of its months, written
 /// when the year's books close (NaN until then), as the books' own are.
@@ -190,8 +185,8 @@ pub struct GaugeYear {
     pub fork_all: f64,
     /// ground (docs/rules/ground.md): the wage over the rent of a unit of town
     /// room (house rent over the room the towns have), first year = 1. Given
-    /// only after `ground.from`: before it rent is a fixed share of the wage a
-    /// head, and the run to 1900's file is left as it was.
+    /// only while the room rule acts (`ground::acts_in`): before it rent is a
+    /// fixed share of the wage a head, and the fork would say nothing of room.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fork_room: Option<f64>,
     // ---- hands
@@ -376,12 +371,6 @@ pub fn year_series(st: &State, year: i64) -> Vec<(usize, f64)> {
     headline(y).iter().filter_map(|&(name, v)| st.series.index.get(name).map(|&s| (s, v))).collect()
 }
 
-/// The wage over the rent of a unit of town room in `year`, first year = 1
-/// (ground, docs/rules/ground.md); NaN where the gauges did not read that year.
-pub fn fork_room_of(st: &State, year: i64) -> f64 {
-    st.gauges.room_forks.iter().rev().find(|y| y.0 == year).map_or(f64::NAN, |y| y.1)
-}
-
 /// The gauges of the last complete year (None while they are off or empty).
 pub fn gauge_year(st: &State) -> Option<GaugeYear> {
     st.gauges.years.last().cloned()
@@ -415,16 +404,19 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let mut inputs = vec![0.0; G * G]; // [made good][input good], money
     let mut wear_g = vec![0.0; G];
     let mut wear_total = 0.0;
-    let (gm, gr) = (C.gi("machinery"), C.gi("rails"));
+    // the land's machinery and rails, where the content has them: a content without
+    // one shares the land's inputs among the goods it has
+    let (gm, gr) = (C.good_index.get("machinery").copied(), C.good_index.get("rails").copied());
     let spread = P.merchant_spread;
     for &t in &towns {
         // the land: value = spread + wages + carting + machinery and rails + rent
-        let (mq, rq) = (good(t, gm, g_land) * price(t, gm), good(t, gr, g_land) * price(t, gr));
+        let bought = |o: Option<usize>| o.map_or(0.0, |g| good(t, g, g_land) * price(t, g));
+        let (mq, rq) = (bought(gm), bought(gr));
         let mshare = ratio(mq, mq + rq);
         // tasks (docs/rules/tasks.md, "On the land"): where the land's machines
         // for tasks bought other goods too (the hoist's coal), the inputs are
         // shared among all the goods the land bought, by what each cost
-        let others: Vec<(usize, f64)> = (0..G).filter(|&g| g != gm && g != gr).map(|g| (g, good(t, g, g_land) * price(t, g))).filter(|x| x.1 > 0.0).collect();
+        let others: Vec<(usize, f64)> = (0..G).filter(|&g| Some(g) != gm && Some(g) != gr).map(|g| (g, good(t, g, g_land) * price(t, g))).filter(|x| x.1 > 0.0).collect();
         let all_land = mq + rq + others.iter().map(|x| x.1).sum::<f64>();
         for s in 0..NS {
             let r = &rec.land[(t * NS + s) * KL..(t * NS + s + 1) * KL];
@@ -436,15 +428,26 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
             rest[g] += v * spread;
             let inp = f(r[lcol("inputs")]);
             if inp != 0.0 && !others.is_empty() {
-                inputs[g * G + gm] += inp * ratio(mq, all_land);
-                inputs[g * G + gr] += inp * ratio(rq, all_land);
+                if let Some(gm) = gm {
+                    inputs[g * G + gm] += inp * ratio(mq, all_land);
+                }
+                if let Some(gr) = gr {
+                    inputs[g * G + gr] += inp * ratio(rq, all_land);
+                }
                 for &(h, v) in &others {
                     inputs[g * G + h] += inp * ratio(v, all_land);
                 }
             } else if inp != 0.0 {
-                let ms = if mshare.is_finite() { mshare } else { 1.0 };
-                inputs[g * G + gm] += inp * ms;
-                inputs[g * G + gr] += inp * (1.0 - ms);
+                match (gm, gr) {
+                    (Some(gm), Some(gr)) => {
+                        let ms = if mshare.is_finite() { mshare } else { 1.0 };
+                        inputs[g * G + gm] += inp * ms;
+                        inputs[g * G + gr] += inp * (1.0 - ms);
+                    }
+                    (Some(one), None) | (None, Some(one)) => inputs[g * G + one] += inp,
+                    // nothing the land bought to put its inputs on
+                    (None, None) => {}
+                }
             }
         }
         // the works: value = spread + carting out + materials and fuel + carting in
@@ -711,8 +714,8 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         plant_years: ratio(works_value, isl.income),
         rent_machines: land_split.map(|(m, _)| m),
         rent_ground: land_split.map(|(_, g)| g),
-        labour_in_machinery: lam(gm),
-        land_in_machinery: rho(gm),
+        labour_in_machinery: gm.map_or(f64::NAN, &lam),
+        land_in_machinery: gm.map_or(f64::NAN, &rho),
         labour_in_plant: ratio(dot(&build_g, &lam), build_total),
         wage_index,
         price_made: ga.level[0],
@@ -721,7 +724,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         fork_made: wage_index / ga.level[0],
         fork_raw: wage_index / ga.level[1],
         fork_all: wage_index / ga.level[2],
-        fork_room: (year > P.ground.from).then_some(fork_room),
+        fork_room: crate::ground::acts_in(st, P, year).then_some(fork_room),
         hand_hours: ratio(worked, by_hand),
         new_work: ratio(hands_new, all_hands),
         lost_services: services.map_or(f64::NAN, |g| goods_out[g].lost),
@@ -732,35 +735,6 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         towns: town_gauges,
         chain_error,
     }
-}
-
-/// Facts for the sweep's table, under "Work and wages": each gauge at the
-/// marks, labour's part in machinery over `MACHINERY_SPAN`, and the solve's
-/// worst check. None unless the run kept the gauges.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    if !st.gauges.on {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let at = |name: &str, y: i64| st.series.index.get(name).map_or(f64::NAN, |&k| annual(&st.series.data[k], y0, y));
-    for (name, _, unit) in SERIES {
-        let kind = match unit {
-            "share" => Kind::Share,
-            "ratio" => Kind::Ratio,
-            _ => Kind::Real,
-        };
-        for &y in &crate::facts::marks(y0, y1) {
-            out.push((format!("{name}_{y}"), kind, at(name, y)));
-        }
-    }
-    let (a, z) = MACHINERY_SPAN;
-    let span: Vec<f64> = st.gauges.years.iter().filter(|g| g.year >= a && g.year <= z && g.labour_in_machinery.is_finite()).map(|g| g.labour_in_machinery).collect();
-    out.push((format!("gauge_labour_in_machinery_{a}_{z}"), Kind::Share, if span.is_empty() { f64::NAN } else { span.iter().sum::<f64>() / span.len() as f64 }));
-    out.push(("gauges_chain_worst".into(), Kind::Real, st.gauges.years.iter().map(|g| g.chain_error).fold(0.0, f64::max)));
-    out
 }
 
 /// The part common to all years. The record writer appends the years one at a time.

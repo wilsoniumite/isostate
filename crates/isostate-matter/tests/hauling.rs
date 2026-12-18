@@ -1,4 +1,4 @@
-//! Hauling by hand from physics (docs/designs/matter-haul.md): lean ore hauls more than rich, a process with
+//! Hauling by hand from physics (docs/designs/matter-haul.md at v0.6.0): lean ore hauls more than rich, a process with
 //! more slag or more fuel hauls more, the solid part of a waste is what its rule says, every row with mass
 //! has haul hours and none is NaN or below nought, the atoms are untouched, and with `p.era.hand` off the
 //! menu is the menu. Every test plays on Earth's generic endowment with every era switch off but those named.

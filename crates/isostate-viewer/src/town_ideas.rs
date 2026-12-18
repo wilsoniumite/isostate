@@ -202,7 +202,7 @@ impl Ladder {
         let mut tip = TipBody::term(g, "rung", Some(format!("{} {count}", i.label)), rows);
         // (the first row links quality already)
         tip.links.retain(|(k, _)| !matches!(k, Link::Term(t) if t == "quality"));
-        Ladder { name: i.name.clone(), label: i.label.clone(), cells: l.rungs.iter().map(|r| (r.know.clamp(0.0, 1.0) as f32, r.know > isostate_core::abroad::USE)).collect(), count, value, tip }
+        Ladder { name: i.name.clone(), label: i.label.clone(), cells: l.rungs.iter().map(|r| (r.know.clamp(0.0, 1.0) as f32, r.know > isostate_core::ladder::USE)).collect(), count, value, tip }
     }
 
     /// The line's words, for the tests.
@@ -339,7 +339,7 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
                     p.spawn((text(f, &format!("Before the hand: {before}"), 11.5, MUTED), Node { margin: UiRect::top(Val::Px(3.0)), ..default() }));
                 }
                 p.spawn(Node { margin: UiRect::top(Val::Px(4.0)), align_items: AlignItems::Center, column_gap: Val::Px(8.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
-                    crate::family::chip_button(row, f, crate::take_back::CARD_CHIP, true, HAND_INK, crate::take_back::TakeBackChip);
+                    crate::ui::chip_button(row, f, crate::take_back::CARD_CHIP, true, HAND_INK, crate::take_back::TakeBackChip);
                     row.spawn(text(f, &format!("puts the region back to {date}, before it was found here"), 11.5, MUTED));
                 });
             }

@@ -39,10 +39,8 @@ use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::facts::Kind;
 use crate::haulage::Step;
 use crate::params::Params;
-use crate::sim::RunResult;
 use crate::state::State;
 use crate::transport as tr;
 
@@ -56,7 +54,7 @@ pub struct TrafficParams {
 impl crate::params::Rule for TrafficParams {}
 
 impl Default for TrafficParams {
-    /// Off: what the port runs with.
+    /// Off: the game without this rule.
     fn default() -> TrafficParams {
         TrafficParams { enabled: false }
     }
@@ -78,8 +76,6 @@ pub const CART: u8 = 0;
 pub const BOAT: u8 = 1;
 pub const RAIL: u8 = 2;
 pub const SEA: u8 = 3;
-/// Their names, in that order.
-pub const MODES: [&str; 4] = ["cart", "boat", "rail", "sea"];
 
 /// The link between neighbouring squares `a` and `b`: the square that holds
 /// it and its slot. None if they are not neighbours.
@@ -167,9 +163,6 @@ pub const HAUL_BANDS: [f64; 2] = [10.0, 30.0];
 pub fn haul_band(squares: f64) -> usize {
     HAUL_BANDS.iter().filter(|&&b| squares >= b).count()
 }
-
-/// The bands' names, as the facts have them.
-pub const HAUL_NAMES: [&str; 3] = ["under_20_km", "20_60_km", "over_60_km"];
 
 /// `State::tf`: empty while the rule is off.
 #[derive(Clone, Debug, Default)]
@@ -480,54 +473,6 @@ pub fn year_pairs(st: &State, C: &Content, year: i64) -> Vec<Pair> {
 }
 
 // ---------------------------------------------------------------- facts
-
-/// The rule's facts at the marks (`facts::marks`): freight carried by each
-/// mode in millions of weight-kilometres, the mean haul of everything sent and
-/// of the trade between towns in kilometres, and the kilometres of track, made
-/// road and turnpike (a square is 2 km). Nothing while the rule is off.
-pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
-    let (st, C, P) = (&r.state, &r.content, &r.params);
-    let mut out = Vec::new();
-    if !P.traffic.enabled {
-        return out;
-    }
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    for y in crate::facts::marks(y0, y1) {
-        let Some(t) = st.tf.years.iter().find(|t| t.year == y) else { continue };
-        for (m, name) in MODES.iter().enumerate() {
-            out.push((format!("freight_{name}_{y}"), Kind::Real, t.weight_squares[m] * 2.0 / 1e6));
-        }
-        let sent = t.sent_district + t.sent_trade;
-        let all: f64 = t.weight_squares.iter().sum();
-        out.push((format!("haul_km_{y}"), Kind::Real, if sent > 0.0 { all * 2.0 / sent } else { f64::NAN }));
-        out.push((format!("trade_haul_km_{y}"), Kind::Real, if t.sent_trade > 0.0 { t.trade_weight_squares * 2.0 / t.sent_trade } else { f64::NAN }));
-        for (lv, name) in [(1, "track"), (2, "made_road"), (3, "turnpike")] {
-            out.push((format!("{name}_km_{y}"), Kind::Count, t.road_squares[lv] as f64 * 2.0));
-        }
-    }
-    // haulage (docs/rules/haulage.md), watched whatever its switch, every tenth
-    // year from 1900: the road's and the railway's shares of all freight; of the
-    // hauls of each length, the share of their freight that went by road; of the
-    // railway's freight, the share ridden in stretches of each length; and of
-    // the weight put on a train, the share put on at a town's own square
-    let share = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    for y in (1900..=y1).step_by(10).filter(|&y| y >= y0) {
-        let Some(t) = st.tf.years.iter().find(|t| t.year == y) else { continue };
-        let all: f64 = t.weight_squares.iter().sum();
-        out.push((format!("road_share_of_freight_{y}"), Kind::Share, share(t.weight_squares[CART as usize], all)));
-        out.push((format!("rail_share_of_freight_{y}"), Kind::Share, share(t.weight_squares[RAIL as usize], all)));
-        for (b, name) in HAUL_NAMES.iter().enumerate() {
-            out.push((format!("road_share_hauls_{name}_{y}"), Kind::Share, share(t.by_haul[b][CART as usize], t.by_haul[b].iter().sum())));
-        }
-        let rail: f64 = t.rail_stretch.iter().sum();
-        for (b, name) in HAUL_NAMES.iter().enumerate() {
-            out.push((format!("rail_freight_{name}_{y}"), Kind::Share, share(t.rail_stretch[b], rail)));
-        }
-        out.push((format!("rail_boarded_at_towns_{y}"), Kind::Share, share(t.boarded[0], t.boarded[0] + t.boarded[1])));
-    }
-    out
-}
 
 #[cfg(test)]
 mod tests {

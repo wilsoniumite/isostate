@@ -199,7 +199,11 @@ fn the_copy_of_the_game_s_replaces_needs_and_switch_holds() {
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let v: toml::Value = toml::from_str(&text).unwrap();
     let uses = v.get("use").and_then(|u| u.as_array()).expect("the game's [[use]]s");
-    assert_eq!(uses.len(), labour::GAME_USES.len(), "the game has {} uses, the copy {}", uses.len(), labour::GAME_USES.len());
+    // what the copy has beyond the game's uses is the tending of machines, which the game has not got
+    let own = labour::GAME_USES.iter().filter(|c| !uses.iter().any(|u| u.get("name").and_then(|x| x.as_str()) == Some(c.name)));
+    for c in own {
+        assert_eq!(c.switch, Some("tending"), "the game has no use {}", c.name);
+    }
     for u in uses {
         let name = u.get("name").and_then(|x| x.as_str()).unwrap();
         let c = labour::game_use(name).unwrap_or_else(|| panic!("the copy lacks the game's use {name}"));

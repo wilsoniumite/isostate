@@ -1,23 +1,15 @@
-//! The sandbox's Rules tab (`docs/designs/sandbox.md`, 4.6 and 6.6): the
+//! The sandbox's Rules tab (`docs/designs/sandbox.md` at v0.6.0, 4.6 and 6.6): the
 //! island's rules, to read and to change by hand.
 //!
-//! The rules come from the game's thread (`Cmd::Rules`), which walks every
-//! name the sweep's `--set` can set (`isostate_core::rulebook`) and answers
-//! between months with each name's value in this game, its value under the
-//! game's rules and what a click may set it to (`Msg::Rules`); `game::pump`
-//! hands the answer to `Known`. They are asked for when the tab opens and
+//! The game's thread answers between months with just the player rules,
+//! their current values and the offers allowed by the simulation.
+//! They are asked for when the tab opens and
 //! after any order's answer, never every frame, and the tab is drawn again
 //! only when the answer differs from the one drawn.
 //!
-//! At the top, under "Most asked", the pinned numbers. Then each rule by name,
-//! in the order of the parameters, with On and Off where its switch may be
-//! thrown in a running island, or its state in muted words where it may not;
-//! a click on a rule's name opens it to its numbers, one rule open at a time.
-//! A number offers None, Half, As set, Half again and Double (0, 0.5, 1, 1.5
-//! and 2 times the game's figure), the chip at its value inked; a value that is
-//! none of them shows as one more chip, muted, that does nothing; an offer an
-//! edit would refuse is not drawn. A name that differs from the game's has a
-//! dot in the hand's ink and the game's figure beside it.
+//! One group opens at a time. The same catalogue supplies the rows, their
+//! labels and scripted clicks. An altered group keeps its dot
+//! when closed. The full parameter walk remains available to the simulation.
 //!
 //! A chip pressed sends `Edit::Rule` as the tray sends its edits, under the
 //! tray's guards and in its words, and the answer goes up as a toast as the
@@ -32,10 +24,10 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
 use isostate_core::edits::Edit;
-use isostate_core::rulebook::{Entry, Kind, PINNED};
+use isostate_core::rulebook::{display_value, label as plain, Entry, GROUPS};
 use serde_json::Value;
 
-use crate::family::chip_button;
+use crate::ui::chip_button;
 use crate::game::Game;
 use crate::live::{Cmd, Live, RulesNow};
 use crate::sandbox::{BUSY, HAND_INK, PAST};
@@ -80,7 +72,7 @@ pub struct Known {
     now: Option<RulesNow>,
     /// raised by one whenever the answer kept changes
     pub version: u64,
-    /// the rule opened to its numbers, by its name ("money", "general")
+    /// The group open on the Rules tab.
     open: Option<String>,
     /// an edit from this tab is out, and its answer goes up as a toast
     waiting: bool,
@@ -97,6 +89,9 @@ impl Known {
 
     /// Keep an answer (`game::pump`). The version is raised only when it differs.
     pub fn keep(&mut self, now: RulesNow) {
+        if self.version == 0 {
+            self.open = now.entries.first().map(|e| e.rule.clone());
+        }
         self.out = false;
         if self.now.as_ref() != Some(&now) {
             self.now = Some(now);
@@ -104,7 +99,7 @@ impl Known {
         }
     }
 
-    /// Every name the sweep can set, as the thread last told them; none before the first answer.
+    /// Names on the Rules tab, empty before the first answer.
     pub fn entries(&self) -> &[Entry] {
         self.now.as_ref().map_or(&[], |n| &n.entries)
     }
@@ -172,11 +167,8 @@ pub fn plugin(app: &mut App) {
 
 /// The rules are asked for when the tab opens and after any order's answer
 /// (`Game::answered`), and the tab is drawn again when the answer kept changes.
-/// The Markets panel's Work half asks and draws again in the same way, for the
-/// chips of the reckoning of pay that stand over its charts (`dial_chips`).
 fn ask(live: Res<Live>, game: Res<Game>, mut known: ResMut<Known>, mut ui: ResMut<UiState>, mut asked: Local<Option<u64>>, mut drawn: Local<u64>) {
-    let work = ui.tab == Some(crate::ui::Tab::Markets) && ui.markets == crate::ui::MarketsShow::Work;
-    if ui.tab != Some(crate::ui::Tab::Rules) && !work {
+    if ui.tab != Some(crate::ui::Tab::Rules) {
         // asked afresh when the tab opens again
         *asked = None;
         return;
@@ -283,45 +275,6 @@ fn differs(e: &Entry) -> bool {
     e.fixed.is_none() && !same(&e.value, &e.game)
 }
 
-/// The rules by name, in the order of the parameters: each with its own switch,
-/// if it has one, and its other names.
-fn by_rule(entries: &[Entry]) -> Vec<(&str, Option<&Entry>, Vec<&Entry>)> {
-    let mut out: Vec<(&str, Option<&Entry>, Vec<&Entry>)> = Vec::new();
-    for e in entries {
-        let at = match out.iter().position(|r| r.0 == e.rule) {
-            Some(i) => i,
-            None => {
-                out.push((&e.rule, None, Vec::new()));
-                out.len() - 1
-            }
-        };
-        if matches!(e.kind, Kind::Switch { .. }) && out[at].1.is_none() {
-            out[at].1 = Some(e);
-        } else {
-            out[at].2.push(e);
-        }
-    }
-    out
-}
-
-/// What a rule is called on the tab.
-fn rule_label(rule: &str) -> String {
-    match rule {
-        "general" => "general numbers".to_string(),
-        r => r.to_string(),
-    }
-}
-
-/// The words a switch that cannot be thrown stands in: "on: cannot be thrown in a running island".
-fn switch_state(e: &Entry) -> String {
-    let why = match (&e.fixed, e.kind) {
-        (Some(fixed), _) => fixed.clone(),
-        (None, Kind::Switch { throwable: false }) => "cannot be thrown in a running game".to_string(),
-        _ => String::new(),
-    };
-    if why.is_empty() { figure(&e.value) } else { format!("{}: {why}", figure(&e.value)) }
-}
-
 fn dot(p: &mut ChildSpawnerCommands) {
     p.spawn((Node { width: Val::Px(7.0), height: Val::Px(7.0), border_radius: BorderRadius::all(Val::Px(4.0)), flex_shrink: 0.0, ..default() }, BackgroundColor(HAND_INK)));
 }
@@ -347,10 +300,11 @@ fn chips(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry) -> bool {
     p.spawn(Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), ..default() }).with_children(|row| {
         for o in &shown {
             let on = at_value(&o.value);
-            chip_button(row, f, &o.word, on, HAND_INK, RuleChip { name: e.name.clone(), word: o.word.clone(), value: o.value.clone(), acts: !on });
+            let label = if o.word == "The book" { "Automatic" } else { &o.word };
+            chip_button(row, f, label, on, HAND_INK, RuleChip { name: e.name.clone(), word: o.word.clone(), value: o.value.clone(), acts: !on });
         }
         if none_at_value {
-            muted_chip(row, f, &figure(&e.value));
+            muted_chip(row, f, &display_value(&e.name, &e.value));
         }
     });
     true
@@ -365,7 +319,7 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
             line.spawn(text(f, label, 13.0, if fixed { MUTED } else { INK }));
             if differs(e) {
                 dot(line);
-                line.spawn(text(f, &format!("game: {}", figure(&e.game)), 12.0, MUTED));
+                line.spawn(text(f, &format!("Usually {}", display_value(&e.name, &e.game)), 12.0, MUTED));
             }
         });
         let drew = !fixed && chips(col, f, e);
@@ -380,53 +334,12 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
     });
 }
 
-/// A name said in plain words where the tab has words for it: the two dials of
-/// the reckoning of pay by class (docs/rules/pay.md), which are an argument's
-/// two sides more than settings.
-pub fn plain(name: &str) -> Option<&'static str> {
-    match name {
-        "pay.bend" => Some("How far demand for a class bends to its pay"),
-        "pay.follow_years" => Some("How many years hands take to follow the work"),
-        "state.school_years" => Some("Years of school the treasury pays for every child, who is out of work while at school"),
-        "state.pension_age" => Some("The age the pension is paid from, when the old leave work"),
-        "state.pension_share" => Some("The pension, as a share of the town's wage: those it is paid to leave work"),
-        "state.university_share" => Some("The share of each cohort the university takes after school, out of work while there"),
-        "haulage.handling" => Some("From 1901 a load pays a station's handling to be put on a train and again to be taken off"),
-        "haulage.wear" => Some("From 1901 a road is worn by what goes over it by road, not by the railway beside it"),
-        "highways.trunk" => Some("From 1909 the treasury betters the ways between the large towns into trunk roads, where the traffic pays"),
-        "highways.bypass" => Some("From 1920 the treasury bypasses a town on a trunk road, or widens its high street, where the through traffic pays"),
-        _ => None,
-    }
-}
-
-/// The two dials of the reckoning of pay, as the tab draws them, for the Work
-/// half of the Markets panel to stand over its charts of pay: only in a
-/// sandbox, once the rules have been told.
-pub fn dial_chips(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams) {
-    if rules.sandbox.is_none() {
-        return;
-    }
-    let Some(known) = rules.known.as_ref().filter(|k| !k.entries().is_empty()) else { return };
-    let undo = set_last(rules);
-    for name in ["pay.bend", "pay.follow_years"] {
-        if let Some(e) = known.entry(name) {
-            name_row(p, f, e, plain(name).unwrap_or(name), undo.as_ref());
-        }
-    }
-}
-
 /// The words over the tab.
-pub const ABOUT: &str = "The rules as they stand. A chip sets a number from this month on, as an edit by hand; a dot marks one that differs from the game's.";
+pub const ABOUT: &str = "Open a group to change how your island works. A dot marks changes you’ve made.";
 /// Before the first answer.
 pub const ASKING: &str = "Asking the simulation for its rules...";
 /// In a game that is not a sandbox (a picture asked for the tab by name).
-const NO_HAND: &str = "The rules are changed by hand only in a sandbox, which a plain start opens.";
-
-fn heading(p: &mut ChildSpawnerCommands, f: &Handle<Font>, s: &str) {
-    p.spawn((Node { margin: UiRect::top(Val::Px(8.0)), padding: UiRect::bottom(Val::Px(3.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }, BorderColor::all(RULE))).with_children(|h| {
-        h.spawn(text(f, s, 13.5, INK));
-    });
-}
+const NO_HAND: &str = "Rules can only be changed during a live game.";
 
 /// The Rules tab's body.
 pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams) {
@@ -440,52 +353,31 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams
     };
     p.spawn(text(f, ABOUT, 12.5, MUTED));
     let undo = set_last(rules);
-    heading(p, f, "Most asked");
-    for name in PINNED {
-        if let Some(e) = known.entry(name) {
-            name_row(p, f, e, plain(name).unwrap_or(name), undo.as_ref());
+    for &(rule, _) in GROUPS {
+        let names: Vec<_> = known.entries().iter().filter(|e| e.rule == rule).collect();
+        if names.is_empty() {
+            continue;
         }
-    }
-    heading(p, f, "Every rule");
-    for (rule, switch, names) in by_rule(known.entries()) {
         let open = known.open() == Some(rule);
-        let changed = switch.is_some_and(differs) || names.iter().any(|e| differs(e));
+        let changed = names.iter().any(|e| differs(e));
         p.spawn(Node { flex_direction: FlexDirection::Column, border: UiRect::bottom(Val::Px(1.0)), padding: UiRect::vertical(Val::Px(2.0)), ..default() }).insert(BorderColor::all(RULE)).with_children(|block| {
-            block.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(8.0), row_gap: Val::Px(3.0), ..default() }).with_children(|line| {
-                // the name, which opens the rule
-                line.spawn((
-                    Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
-                    BackgroundColor(if open { BTN } else { Color::NONE }),
-                    Interaction::default(),
-                    FocusPolicy::Block,
-                    crate::ui::Hoverable,
-                    RuleHead(rule.to_string()),
-                ))
-                .with_children(|n| {
-                    n.spawn(text(f, &rule_label(rule), 14.0, INK));
-                    if changed {
-                        dot(n);
-                    }
-                    n.spawn(text(f, &format!("{} {}", names.len(), if names.len() == 1 { "number" } else { "numbers" }), 11.5, MUTED));
-                });
-                // its own switch: On and Off where it may be thrown, its state in words where not
-                if let Some(s) = switch {
-                    let throwable = s.fixed.is_none() && s.offers.iter().any(|o| o.refused.is_none());
-                    if !throwable || !chips(line, f, s) {
-                        line.spawn(text(f, &switch_state(s), 12.0, MUTED));
-                    }
-                    if differs(s) {
-                        line.spawn(text(f, &format!("game: {}", figure(&s.game)), 12.0, MUTED));
-                    }
+            block.spawn((
+                Node { width: Val::Percent(100.0), align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(7.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+                BackgroundColor(if open { BTN } else { Color::NONE }),
+                Interaction::default(),
+                FocusPolicy::Block,
+                crate::ui::Hoverable,
+                RuleHead(rule.to_string()),
+            )).with_children(|n| {
+                n.spawn(text(f, if open { "−" } else { "+" }, 15.0, MUTED));
+                n.spawn(text(f, rule, 14.0, INK));
+                if changed {
+                    dot(n);
                 }
             });
-            if let Some(s) = switch {
-                back_row(block, f, &s.name, undo.as_ref());
-            }
             if open {
-                for e in &names {
-                    let short = e.name.strip_prefix(&format!("{rule}.")).unwrap_or(&e.name);
-                    name_row(block, f, e, plain(&e.name).unwrap_or(short), undo.as_ref());
+                for e in names {
+                    name_row(block, f, e, plain(&e.name), undo.as_ref());
                 }
             }
         });
@@ -513,21 +405,11 @@ pub fn said(world: &World) -> Option<String> {
 mod tests {
     use super::*;
     use isostate_core::params::default_params;
-    use isostate_core::rulebook::rulebook;
+    use isostate_core::rulebook::player_rules as rulebook;
 
     #[test]
-    fn the_rules_are_grouped_by_name_with_their_switches_and_written_plainly() {
+    fn figures_display_the_game_values_without_rounding_changes_into_edits() {
         let book = rulebook(&default_params());
-        let rules = by_rule(&book);
-        assert_eq!(rules.first().map(|r| r.0), Some("general"));
-        let money = rules.iter().find(|r| r.0 == "money").unwrap();
-        assert_eq!(money.1.map(|e| e.name.as_str()), Some("money.true_total"));
-        assert_eq!(money.2.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["money.growth"]);
-        // every rule with a switch has it as its switch, none twice
-        let switches: usize = rules.iter().filter(|r| r.1.is_some()).count();
-        assert_eq!(switches, isostate_core::params::switches().len());
-        assert!(rules.iter().all(|r| !r.2.iter().any(|e| matches!(e.kind, Kind::Switch { .. }))));
-        // the game's own rules differ from nothing
         assert!(!book.iter().any(differs));
         assert_eq!(figure(&serde_json::json!(0.0175)), "0.0175");
         assert_eq!(figure(&serde_json::json!(0.0175 * 1.5)), "0.02625");
@@ -535,84 +417,69 @@ mod tests {
         assert_eq!(figure(&serde_json::json!(true)), "on");
         assert_eq!(figure(&serde_json::json!([1500.0, 9000.0])), "1500, 9000");
         assert!(same(&serde_json::json!(1), &serde_json::json!(1.0)));
-        let land = book.iter().find(|e| e.name == "land.enabled").unwrap();
-        // (on under the game's rules since 19 November 2026: docs/rules/land.md, "The switch")
-        assert_eq!(switch_state(land), "on: fixed when the game begins");
-        let ration = book.iter().find(|e| e.name == "hands.ration").unwrap();
-        assert_eq!(switch_state(ration), "on");
     }
 
-    /// The rules' own switches as the tab offers them, one line a rule in its
-    /// order: the rule, its switch, and its chips where it may be thrown or its
-    /// state in words where not (as `panel` draws them).
-    fn switches_offered(params: &isostate_core::params::Params) -> Vec<String> {
-        let book = rulebook(params);
-        by_rule(&book)
-            .into_iter()
-            .filter_map(|(rule, switch, _)| {
-                let s = switch?;
-                let throwable = s.fixed.is_none() && s.offers.iter().any(|o| o.refused.is_none());
-                let shown: Vec<&str> = s.offers.iter().filter(|o| o.refused.is_none() || same(&o.value, &s.value)).map(|o| o.word.as_str()).collect();
-                let said = if throwable && !shown.is_empty() { shown.join(" ") } else { switch_state(s) };
-                Some(format!("{}: {} {said}", rule_label(rule), s.name))
-            })
-            .collect()
+    fn tab(params: &isostate_core::params::Params) -> Known {
+        let mut known = Known::default();
+        known.keep(RulesNow { entries: rulebook(params), unfound: Vec::new() });
+        known
     }
 
-    /// The switches the tab offers, under the game's rules and from landfall,
-    /// held to the list main offered on 10 December 2026, when each rule came to
-    /// say its own switch beside its struct (`params::Rule`) in place of the
-    /// lists `edits::SWITCHES` and `SWITCHABLE`. Leans on no island's history:
-    /// the rules alone. A switch added or taken away is written in here.
     #[test]
-    fn the_tab_offers_the_switches_it_offered() {
-        let game = [
-            "prices: prices.enabled On Off",
-            "engel: engel.enabled On Off",
-            "machines: machines.enabled On Off",
-            "harvest: harvest.enabled On Off",
-            "chronicle: chronicle.enabled On Off",
-            "works: works.enabled On Off",
-            "railways: railways.enabled On Off",
-            "carting: carting.enabled On Off",
-            "people: people.enabled On Off",
-            "towns: towns.enabled On Off",
-            "mines: mines.enabled On Off",
-            "canals: canals.enabled On Off",
-            "land: land.enabled on: fixed when the game begins",
-            "accounts: accounts.enabled on: fixed when the game begins",
-            "gauges: gauges.enabled On Off",
-            "roads: roads.enabled On Off",
-            "commons: commons.carry_debt On Off",
-            "hands: hands.ration On Off",
-            "money: money.true_total On Off",
-            "longrun: longrun.enabled On Off",
-            "owners: owners.enabled On Off",
-            "tasks: tasks.enabled On Off",
-            "woods: woods.enabled On Off",
-            "pace: pace.enabled On Off",
-            "frontier: frontier.enabled On Off",
-            "immigration: immigration.enabled On Off",
-            "abroad: abroad.ideas On Off",
-            // (since 15 December 2026)
-            "ports: ports.enabled On Off",
-            // (since 15 December 2026; fixed when the game begins, because the content
-            // is filed against it then: docs/rules/joint.md)
-            "joint: joint.enabled off: fixed when the game begins",
-            // (since 15 December 2026; fixed when the game begins, because the room's
-            // state is made with the island: docs/rules/wants.md)
-            "wants: wants.enabled off: fixed when the game begins",
-            // (since 16 December 2026: docs/rules/trade.md)
-            "trade: trade.routes On Off",
-            "fuel: fuel.ration On Off",
-        ];
-        let said = switches_offered(&default_params());
-        eprintln!("{said:#?}");
-        assert_eq!(said, game);
-        let mut landfall = default_params();
-        isostate_core::landfall::landfall(&mut landfall);
-        let said = switches_offered(&landfall);
-        eprintln!("{said:#?}");
-        assert_eq!(said, game);
+    fn the_tab_leaves_out_arrivals_and_the_systems_of_a_new_game() {
+        let mut p = default_params();
+        p.tree.causes = true;
+        p.tasks.rungs = true;
+        p.market_news.enabled = true;
+        let known = tab(&p);
+        assert!(known.entries().iter().all(|e| e.rule != "immigration"));
+        for name in ["tree.causes", "tasks.rungs", "market_news.enabled"] {
+            assert!(known.entry(name).is_none(), "{name}");
+        }
+        for name in ["tasks.dial", "migration_rate"] {
+            assert!(known.entry(name).unwrap().offers.iter().any(|o| o.refused.is_none()), "{name}");
+        }
+    }
+
+    #[test]
+    fn both_starts_offer_the_same_eighteen_choices_once_without_system_switches() {
+        for landfall in [false, true] {
+            let mut p = default_params();
+            if landfall {
+                isostate_core::landfall::landfall(&mut p);
+            }
+            let known = tab(&p);
+            let rows = known.entries();
+            assert_eq!(rows.len(), 18);
+            assert_eq!(known.open(), Some("Food and towns"));
+            for &(group, names) in GROUPS {
+                assert_eq!(rows.iter().filter(|e| e.rule == group).count(), names.len());
+                for &(name, label) in names {
+                    let e = known.entry(name).unwrap();
+                    assert_eq!(e.rule, group);
+                    assert_eq!(plain(name), label);
+                    assert!(e.fixed.is_none() && !e.value.is_boolean(), "{name}");
+                    assert!(e.offers.iter().any(|o| o.refused.is_none() && !same(&o.value, &e.value)), "{name}");
+                    assert!(e.offers.iter().any(|o| same(&o.value, &e.game)), "{name}");
+                }
+            }
+            for name in ["people.enabled", "growth_cap", "hands.ration", "money.true_total"] {
+                assert!(known.entry(name).is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn changing_a_rule_keeps_the_group_open_and_the_change_visible() {
+        let mut p = default_params();
+        let mut known = tab(&p);
+        let name = "money.growth";
+        known.open_rule(&known.entry(name).unwrap().rule.clone());
+        p.money.growth *= 2.0;
+        known.keep(RulesNow { entries: rulebook(&p), unfound: vec![("glass".into(), "Glass".into())] });
+        assert_eq!(known.open(), Some("Money and trade"));
+        assert!(differs(known.entry(name).unwrap()));
+        assert_eq!(known.entries().iter().filter(|e| differs(e)).count(), 1);
+        assert_eq!(known.unfound()[0].0, "glass");
     }
 }

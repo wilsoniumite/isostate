@@ -1,5 +1,5 @@
 //! The rules as a list, for the sandbox's Rules tab (see
-//! `docs/designs/sandbox.md`, sections 4.6 and 6.6). It only reads.
+//! `docs/designs/sandbox.md` at v0.6.0, sections 4.6 and 6.6). It only reads.
 //!
 //! [`rulebook`] walks every name the sweep's `--set` can set, in the order of
 //! `Params`, and says of each its value in the run, its value under the game's
@@ -15,8 +15,6 @@
 //! name each is, a rule's own switch or a name fixed when the island is made,
 //! is what the rule says of itself beside its struct (`params::Rule`). A number inside a
 //! rule left out the same way is filled from its field ([`skipped_inside`]).
-//! One name is left out of the walk on purpose: the port's `money_growth` while
-//! the run issues money at `money.growth` instead ([`unread`]).
 //!
 //! What an offer would do is asked of one function, `edits::rule_refused`,
 //! which is what an edit by hand (`Edit::Rule`) is refused by too: the tab and
@@ -31,43 +29,72 @@ use crate::edits;
 use crate::params::{self, default_params, Params};
 use crate::sim::Sim;
 
-/// The numbers that matter most, pinned at the head of the tab (section 4.6),
-/// then the two dials of the reckoning of pay by class (docs/rules/pay.md),
-/// which change nothing but the Work panel's chart of pay, and last the state's
-/// four chips (docs/rules/state.md), each overriding the book of acts from the
-/// year it is set.
-pub const PINNED: [&str; 18] = [
-    "money.growth",
-    "rent_regime",
-    "hurdle",
-    "freight",
-    "discovery_rate",
-    "diffusion_rate",
-    "growth_cap",
-    "harvest.island_sd",
-    "harvest.foreseen",
-    "people.found_saving",
-    "rail_hurdle",
-    "tasks.dial",
-    "pay.bend",
-    "pay.follow_years",
-    "state.school_years",
-    "state.pension_age",
-    "state.pension_share",
-    "state.university_share",
+/// The choices players can make on a running island. System switches and
+/// calibration constants stay in the research tools.
+pub type Rows = &'static [(&'static str, &'static str)];
+pub const GROUPS: &[(&str, Rows)] = &[
+    ("Food and towns", &[
+        ("harvest.island_sd", "Yearly variation in harvests"),
+        ("harvest.foreseen", "Share of the harvest known before hiring"),
+        ("migration_rate", "Migration for work"),
+        ("people.found_saving", "Transport savings needed to found a town"),
+    ]),
+    ("Money and trade", &[
+        ("money.growth", "Annual growth of the money supply"),
+        ("rent_regime", "Recipient of land rent"),
+        ("freight", "Cost of moving goods"),
+        ("trade_cap", "Share of stocks merchants can ship"),
+    ]),
+    ("Industry and transport", &[
+        ("tasks.dial", "Productivity of machines"),
+        ("hurdle", "Return needed to invest in a business"),
+        ("canals.hurdle", "Return needed to build a canal"),
+        ("rail_hurdle", "Return needed to build a railway"),
+    ]),
+    ("Ideas and education", &[
+        ("discovery_rate", "Chance of discovery once ready"),
+        ("diffusion_rate", "Speed of learning from other towns"),
+        ("state.school_years", "Years of public schooling"),
+        ("state.university_share", "Share of students going to university"),
+    ]),
+    ("Work and pensions", &[
+        ("state.pension_age", "Retirement age"),
+        ("state.pension_share", "Pension as a share of the local wage"),
+    ]),
 ];
 
+/// The small list used by games, in display order. Research tools can
+/// still inspect the whole parameter set through `rulebook`.
+pub fn player_names() -> impl Iterator<Item = &'static str> {
+    GROUPS.iter().flat_map(|(_, rows)| rows.iter().map(|r| r.0))
+}
+
+pub fn label(name: &str) -> &str {
+    GROUPS.iter().flat_map(|(_, rows)| rows.iter()).find(|r| r.0 == name).map_or(name, |r| r.1)
+}
+
+/// Use the same units in the panel, the news, the order and its undo.
+pub fn display_value(name: &str, value: &Value) -> String {
+    let Some(x) = value.as_f64() else {
+        return value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+    };
+    if name.starts_with("state.") && x < 0.0 {
+        return "Automatic".into();
+    }
+    let rounded = |n: f64| (n * 1e6).round() / 1e6;
+    match name {
+        "money.growth" | "hurdle" | "canals.hurdle" | "rail_hurdle" | "state.pension_share"
+        | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" => format!("{}%", rounded(100.0 * x)),
+        "state.school_years" => format!("{} years", rounded(x)),
+        _ => rounded(x).to_string(),
+    }
+}
+
 /// Numbers offered at figures of their own rather than as shares of the game's:
-/// the reckoning of pay's two dials (docs/rules/pay.md), at the figures the
-/// argument over them is had at. How far demand bends: 0.3 is the island's
-/// machines at their margin, 2 what demand does where hands also take other
-/// tasks inside a job. Years for hands to follow the work: from a few to a
-/// working life's half. And the state's four chips (docs/rules/state.md):
-/// "The book" (below nothing) leaves the law to the book of acts; any other
-/// figure overrides it from the year it is set.
-pub const FIGURES: [(&str, &[(&str, f64)]); 6] = [
-    ("pay.bend", &[("0.1", 0.1), ("0.3", 0.3), ("1", 1.0), ("2", 2.0)]),
-    ("pay.follow_years", &[("5 years", 5.0), ("10 years", 10.0), ("20 years", 20.0), ("30 years", 30.0)]),
+/// the state's four chips (docs/rules/state.md). "The book" (below nothing)
+/// leaves the law to the book of acts; any other figure overrides it from the
+/// year it is set.
+pub const FIGURES: [(&str, &[(&str, f64)]); 4] = [
     ("state.school_years", &[("The book", -1.0), ("None", 0.0), ("6 years", 6.0), ("9 years", 9.0), ("11 years", 11.0), ("13 years", 13.0)]),
     ("state.pension_age", &[("The book", -1.0), ("60", 60.0), ("65", 65.0), ("70", 70.0)]),
     ("state.pension_share", &[("The book", -1.0), ("None", 0.0), ("A fifth", 0.2), ("A quarter", 0.25), ("Two fifths", 0.4)]),
@@ -114,7 +141,7 @@ pub enum Kind {
     /// a rule's own switch (`params::Rule::SWITCH`), throwable in a running
     /// island unless it is fixed when the island is made
     Switch { throwable: bool },
-    /// another switch: a rule's lesser one (`works.keep_order`)
+    /// another switch: a rule's lesser one (`tasks.rungs`)
     Flag,
     /// a number
     Number,
@@ -180,26 +207,12 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
 }
 
 /// The numbers inside a rule that its own serialiser leaves out while they
-/// stand at their default, read from the fields themselves: the tasks stage's
-/// lesser switch for the land, and its ceiling on yield and its freeze year,
-/// which are nothing (`null`, "none" on the tab) unless a sweep sets them; and
-/// the machines that tend (`tasks.tending`, docs/rules/tending.md), which stand
-/// off under the game's rules and are turned on here by hand, and the lorry
-/// (`tasks.lorry`, docs/rules/lorry.md), which is left out of the params' file
-/// while it is off; and last the later machines that tend reaching the land
-/// and the carts (`tasks.tending_wide`, docs/rules/tending.md, "Where the hands
-/// go"), off with them; and a works' machines running on its own making
-/// (`tasks.own_run`, docs/rules/tending.md, "The slumps"), on under the game's
-/// rules and left out of the port's file.
+/// stand at their default, read from the fields themselves.
 fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
     match rule {
-        "mines" => vec![("tenure", json!(P.mines.tenure)), ("royalty_activity", json!(P.mines.royalty_activity))],
-        "trade" => vec![("local_first", json!(P.trade.local_first))],
-        "woods" => vec![("orders", json!(P.woods.orders))],
-        "works" => vec![("plant_parts", json!(P.works.plant_parts))],
-        "hands" => vec![("feasible_bids", json!(P.hands.feasible_bids))],
-        "machines" => vec![("donor_stock", json!(P.machines.donor_stock))],
-        "tasks" => vec![("land", json!(P.tasks.land)), ("yield_cap", json!(P.tasks.yield_cap)), ("freeze_from", json!(P.tasks.freeze_from)), ("tending", json!(P.tasks.tending)), ("lorry", json!(P.tasks.lorry)), ("tending_wide", json!(P.tasks.tending_wide)), ("own_run", json!(P.tasks.own_run))],
+        "works" => vec![
+            ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
+        ],
         _ => Vec::new(),
     }
 }
@@ -219,15 +232,6 @@ fn whole(P: &Params) -> Map<String, Value> {
         out.insert(name, v);
     }
     out
-}
-
-/// A name the run does not read, and that the walk leaves out so that the tab
-/// offers nothing that does nothing: the port's rate of new money,
-/// `money_growth`, while `money.true_total` is on and `money.growth` is the rate
-/// the money is issued at (`money::rate`). With the rule off it is listed again,
-/// and `money.growth` stays listed as an off rule's number, as every rule's are.
-fn unread(run: &Params, name: &str) -> bool {
-    name == "money_growth" && run.money.true_total
 }
 
 /// Each dotted name and its value, in order: a rule's struct is opened to its
@@ -271,7 +275,7 @@ fn offers_of(run: &Params, name: &str, kind: Kind, game: &Value) -> Vec<Offer> {
         Kind::Switch { .. } | Kind::Flag => vec![offer("On", json!(true)), offer("Off", json!(false))],
         Kind::Choice => vec![offer("Landlords", json!("landlords")), offer("Commons", json!("commons"))],
         Kind::Number if FIGURES.iter().any(|f| f.0 == name) => {
-            // figures of their own (the reckoning of pay's dials)
+            // figures of their own (the state's chips)
             let table = FIGURES.iter().find(|f| f.0 == name).map_or(&[][..], |f| f.1);
             table.iter().map(|&(word, x)| offer(word, json!(x))).collect()
         }
@@ -316,19 +320,48 @@ pub fn rulebook(run: &Params) -> Vec<Entry> {
     let game: HashMap<String, Value> = flat(&default_params()).into_iter().collect();
     flat(run)
         .into_iter()
-        .filter(|(name, _)| !unread(run, name))
         .map(|(name, value)| {
             let game = game.get(&name).cloned().unwrap_or(Value::Null);
             let rule = match name.split_once('.') {
                 Some((r, _)) => r.to_string(),
                 None => "general".to_string(),
             };
-            let kind = kind_of(&name, &value);
-            let fixed = edits::fixed_at_start(&name).then(|| FIXED.to_string());
-            let offers = if fixed.is_some() { Vec::new() } else { offers_of(run, &name, kind, &game) };
-            Entry { name, rule, value, game, kind, offers, fixed }
+            entry(run, name, value, game, rule)
         })
         .collect()
+}
+
+fn entry(run: &Params, name: String, value: Value, game: Value, rule: String) -> Entry {
+    let kind = kind_of(&name, &value);
+    let fixed = edits::fixed_at_start(&name).then(|| FIXED.to_string());
+    let offers = if fixed.is_some() { Vec::new() } else { offers_of(run, &name, kind, &game) };
+    Entry { name, rule, value, game, kind, offers, fixed }
+}
+
+/// Prepare offers only for the choices shown to players. Retain the
+/// underlying parameter name for orders and replay.
+pub fn player_rules(run: &Params) -> Vec<Entry> {
+    let mut game: HashMap<_, _> = flat(&default_params()).into_iter().collect();
+    let mut current: HashMap<_, _> = flat(run).into_iter().collect();
+    let mut out = Vec::new();
+    for &(group, rows) in GROUPS {
+        for &(name, _) in rows {
+            if edits::fixed_by_game(name) {
+                continue;
+            }
+            let (Some(value), Some(default)) = (current.remove(name), game.remove(name)) else { continue };
+            let mut e = entry(run, name.into(), value, default, group.into());
+            // Zero freight or required returns can leave a zero divisor.
+            // Very large machine multipliers are for sweeps.
+            e.offers.retain(|o| match name {
+                "freight" | "hurdle" | "rail_hurdle" | "canals.hurdle" => o.value.as_f64() != Some(0.0),
+                "tasks.dial" => o.value.as_f64().is_some_and(|x| (0.3..=3.0).contains(&x)),
+                _ => true,
+            });
+            out.push(e);
+        }
+    }
+    out
 }
 
 /// The name and label of each method and technique not yet found on the

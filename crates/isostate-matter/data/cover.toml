@@ -1,4 +1,4 @@
-# A tunnel's cover (docs/designs/matter-cover.md), read by src/cover.rs and by the tunnels in src/templates.rs:
+# A tunnel's cover (docs/designs/matter-cover.md at v0.6.0), read by src/cover.rs and by the tunnels in src/templates.rs:
 # the rock's heat and weight at depth, how hot a heading may be and still be worked, how a heading is cooled,
 # how fast a heading is driven by each method, and how the spoil leaves the heading.
 #

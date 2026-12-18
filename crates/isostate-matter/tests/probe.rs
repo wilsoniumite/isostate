@@ -1,4 +1,4 @@
-//! The probe of joint products (docs/designs/matter-probe.md): each case's programme gives the answer
+//! The probe of joint products (docs/designs/matter-probe.md at v0.6.0): each case's programme gives the answer
 //! its module states, a short run of each case under both arms and both readings keeps the books to
 //! 1e-9 in every month, and two runs are the same to the bit.
 

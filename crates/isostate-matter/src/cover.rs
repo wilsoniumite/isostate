@@ -1,4 +1,4 @@
-//! A tunnel's cover (docs/designs/matter-cover.md): the rock's heat and weight under a depth of cover, the
+//! A tunnel's cover (docs/designs/matter-cover.md at v0.6.0): the rock's heat and weight under a depth of cover, the
 //! cooling and the lining they ask for, how the hours rise in a hot heading, how long a tunnel takes to build,
 //! and how its spoil leaves the heading. The figures are data/cover.toml's, each with its source or marked as
 //! an estimate; the forms are physics, each stated beside its function.

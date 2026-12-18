@@ -1,9 +1,8 @@
 //! Promoters of ways: who proposes a line, what it is reckoned to be worth, who
 //! pays for it and when it opens (`docs/rules/railways.md`).
 //!
-//! The port's promoters (`rail.rs`) look at pairs of towns and at the 25 busiest
-//! cells of the map, and by the 1850s they have nothing left to look at. These
-//! look further:
+//! Promoters who look only at pairs of towns and at the 25 busiest cells of
+//! the map have nothing left to look at by the 1850s. These look further:
 //!
 //! - **Trunks** between two towns, as before.
 //! - **Town branches**: every town with no track is routed to the nearest point of
@@ -48,14 +47,15 @@ use crate::transport as tr;
 use crate::util::{argsort, fmt_pct, pairwise_sum};
 use crate::world::{HILLS, LOWLAND, MOUNTAINS, World};
 
-/// `Project::way` of the port's own railway projects (`rail.rs`).
+/// `Project::way` of a project made by no way's promoters: none is made now,
+/// and a project of 0 takes the defaults `Project::months` and `wages` of 0 give.
 pub const PORT: u8 = 0;
 /// `Project::way` of the game's railways.
 pub const RAILWAY: u8 = 1;
 /// `Project::way` of the canals (`canals.rs`).
 pub const CANAL: u8 = 2;
-/// `Project::way` of a parish's or a turnpike trust's road works (`roads.rs`,
-/// a probe: `docs/probes/dx-roads.md`). The promoters here never see them.
+/// `Project::way` of a road works: a parish's bridge (`crossings.rs`) or the
+/// state's works (`highways.rs`). The promoters here never see them.
 pub const ROAD: u8 = 3;
 
 /// `Project::serves` and `Line::serves`: a line between two towns.
@@ -82,38 +82,11 @@ pub struct BuildCost {
     pub slope: f64,
     /// A cell that already carries the way.
     pub laid: f64,
-    /// climb (docs/rules/canals.md, "What a climb costs"): the mean flow in
-    /// cubic metres a second that a cell's stream, or a higher neighbour's,
-    /// must have for the way to pass the cell (a canal's pound must be fed).
-    /// Nought asks nothing of the water.
-    pub fed: f64,
 }
 
 /// What `build_graph` charges for a link it refuses: the sea's price, which the
 /// promoters' route search takes as no way at all.
 pub const REFUSED: f64 = 1e6;
-
-/// climb: the metres one unit of `World::h` stands for (the landform's
-/// `h_ref`, 1,500 m on every land made since the landform).
-pub fn h_ref(world: &World) -> f64 {
-    world.landform.as_ref().map_or(1500.0, |lf| lf.h_ref)
-}
-
-/// climb (docs/rules/canals.md): whether a pound can be fed in each cell: the
-/// largest stream of the cell, or of a neighbour that stands higher, has a
-/// mean flow of `need` or more. Every cell can on a land with no landform, or
-/// when `need` is nought.
-pub fn fed(world: &World, need: f64) -> Vec<bool> {
-    let N = world.H * world.W;
-    let Some(lf) = world.landform.as_ref().filter(|_| need > 0.0) else { return vec![true; N] };
-    let flow = |c: usize| lf.discharge.get(c).copied().unwrap_or(0.0) as f64;
-    let h = crate::landcells::way_heights(world);
-    (0..N)
-        .map(|c| {
-            flow(c) >= need || (0..8).any(|k| tr::neighbour(world.H, world.W, c, k).is_some_and(|n| world.land[n] && h[n] > h[c] && flow(n) >= need))
-        })
-        .collect()
-}
 
 /// The words the news uses for a way.
 #[derive(Clone, Debug, PartialEq)]
@@ -150,7 +123,7 @@ pub struct Way {
     /// falls (length G, or empty): a canal's locks. A railway has none.
     pub rise: Vec<f64>,
     /// Wages paid on every shilling of materials (`econ::step_month` pays the
-    /// navvies so): three tenths for a railway, as in the port.
+    /// navvies so): three tenths for a railway.
     pub wages: f64,
     /// A way that floats: it is a layer of its own over the cells, joined only
     /// along its lines, and a load pays this to get on to it and again to get
@@ -158,7 +131,7 @@ pub struct Way {
     /// where every cell is a station and neighbouring cells of track are joined.
     pub wharf: Option<f64>,
     /// Months a line takes if the market fills every order: 1 or more
-    /// (`Project::months` of 0 marks a project of the port's).
+    /// (`Project::months` of 0 marks a project of no way's, which none is now).
     pub build_months: f64,
     pub build: BuildCost,
     /// How well a town knows how to build the way (a column of `st.know` for
@@ -293,8 +266,6 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
             if laid[c] { b.laid } else { base + b.river * (world.river[c] as u8 as f64) }
         })
         .collect();
-    // climb: the cells a pound can be fed in
-    let fed = if b.fed > 0.0 { fed(world, b.fed) } else { Vec::new() };
     // metres (docs/rules/land.md): the height read past `h_ref` where the rule is on
     let h = crate::landcells::way_heights(world);
     let mut w = vec![f64::INFINITY; N * 8];
@@ -303,10 +274,6 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
             let Some(n) = tr::neighbour(H, W, a, k) else { continue };
             let step = tr::step_len(k);
             let mut cost = step * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs();
-            // climb (docs/rules/canals.md): no pound where no stream can feed it
-            if !fed.is_empty() && !(fed[a] && fed[n]) {
-                cost = REFUSED;
-            }
             if !(world.land[a] && world.land[n]) {
                 cost = 1e6;
             }
@@ -527,7 +494,7 @@ impl Net {
         let layer = (way.layer)(st);
         let mut laid: Vec<bool> = layer.iter().map(|&r| r > 0).collect();
         let mut g = st.graph.clone();
-        // haulage (docs/rules/haulage.md): the promoters reckon on the railway as the port's graph has it
+        // haulage (docs/rules/haulage.md): the promoters reckon on the railway as the plain cost graph has it
         g.flatten_train();
         if let Some(rivals) = way.rivals {
             rivals(st, P, &mut g);
@@ -547,12 +514,7 @@ impl Net {
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
         let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
         let d = tr::distances(&g, &nodes);
-        // (the railway's route reads the course's card where `ways.rail_route` acts)
-        let route = if way.id == RAILWAY && crate::rail_course::route_on(st, P) && !st.rc.route_works.is_empty() {
-            crate::rail_course::route_graph(st)
-        } else {
-            build_graph(&st.world, &laid, &way.build)
-        };
+        let route = build_graph(&st.world, &laid, &way.build);
         let heads = way.heads.map_or_else(Vec::new, |heads| heads(st));
         let any = laid.iter().any(|&l| l) || !heads.is_empty();
         Net { laid, any, heads, g, act, d, from_town: BTreeMap::new(), route, reach: None }
@@ -644,7 +606,7 @@ fn materials(way: &Way, world: &World, path: &[usize], new_cells: &[usize]) -> V
 }
 
 /// The wages a project pays on every shilling of materials: its way's, or the
-/// port's three tenths (`Project::wages` of 0 marks a project of the port's).
+/// three tenths (`Project::wages` of 0 marks a project of no way's).
 pub fn navvy_share(pr: &Project) -> f64 {
     if pr.wages > 0.0 { pr.wages } else { 0.3 }
 }
@@ -718,11 +680,16 @@ fn subscribe(st: &mut State, towns: &[usize], cost: f64) -> Option<(f64, Vec<(bo
     Some((raised, subs))
 }
 
-/// Share `amount` among the subscribers in proportion to what each put in. A
-/// negative amount is a last call on them.
+/// Share `amount`, what is left of a line's or a port's cash when it opens,
+/// among the subscribers in proportion to what each put in. A line orders no
+/// more than its cash will pay for ([`within_means`], whose margin is wider
+/// than any rounding), so it never has less than nothing left, and nobody is
+/// called on for more (money, docs/rules/money.md: nobody pays with money they
+/// lack).
 pub(crate) fn repay(st: &mut State, subs: &[(bool, usize, f64)], amount: f64) {
+    debug_assert!(amount >= 0.0, "a line left {amount} when it opened: within_means let it order past its cash");
     let total: f64 = subs.iter().map(|s| s.2).sum();
-    if total <= 0.0 {
+    if total <= 0.0 || !(amount > 0.0) {
         return;
     }
     for &(lords, t, put) in subs {
@@ -912,10 +879,6 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
     book.pair_cooldown.retain(|_, until| *until > year);
     book.spot_cooldown.retain(|_, until| *until > year);
     let W = st.world.W;
-    // the railway's route on the course's card (docs/rules/rail-course.md, "The route"): off, nothing
-    if way.id == RAILWAY {
-        crate::rail_course::route_prices(st, C, P, year);
-    }
     let mut net = Net::new(st, P, way);
 
     // ---- trunks: pairs of towns, the busiest first
@@ -1005,7 +968,7 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
         // a pair with a line building is not looked at again
         book.links.insert((a_, b_));
         st.projects.push(pr);
-        // the railway's course (docs/rules/rail-course.md): laid as the line is promoted; off, nothing
+        // the railway's course (docs/rules/railways.md): laid as the line is promoted; off, nothing
         crate::rail_course::promoted(st, C, P, way.id, year);
         net = Net::new(st, P, way);
     }
@@ -1113,14 +1076,11 @@ fn month_bill(rq: &[f64], price: &[f64], wages: f64) -> f64 {
     (1.0 + wages) * rq.iter().zip(price).map(|(q, p)| q * p).sum::<f64>()
 }
 
-/// The month's order of materials for a line of the game's promoters, cut down to
-/// what its cash will pay for at today's prices. The port's projects (months 0)
-/// buy on regardless and are topped up afterwards; these never owe anything, so
-/// dear rails slow a line down and a rush is held back by the money behind it.
+/// The month's order of materials for a line, a berth or a bridge, cut down to
+/// what its cash will pay for at today's prices (money, docs/rules/money.md:
+/// nobody pays with money they lack). These never owe anything, so dear rails
+/// slow a line down and a rush is held back by the money behind it.
 pub fn within_means(pr: &Project, rq: &mut [f64], price: &[f64]) {
-    if pr.months <= 0.0 {
-        return;
-    }
     let bill = month_bill(rq, price, navvy_share(pr));
     let cash = pr.cash.max(0.0);
     if bill > cash {
@@ -1214,7 +1174,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
         });
         let trunk = pr.serves == SERVES_TRUNK;
         if way.id == RAILWAY {
-            // the record's list of opened railways (b is -1 for a branch, as for the port's spurs)
+            // the record's list of opened railways (b is -1 for a branch)
             st.rail_opened.push(RailOpened { year: year_float, a: pr.a, b: if trunk { pr.b as i64 } else { -1 }, km: pr.length_km });
         }
         let (a_, b_) = (pr.a, pr.b);
@@ -1324,51 +1284,14 @@ mod tests {
         path
     }
 
-    /// climb (docs/rules/canals.md, "What a climb costs"): with `canals.climb`
-    /// a metre of lockage costs `LIFT_CELLS` cells of cut, and with
-    /// `canals.water` no link of the canal's route graph touches a cell whose
-    /// pound no stream can feed.
-    #[test]
-    fn a_canal_passes_only_where_a_stream_can_feed_it() {
-        let (P, C) = (default_params(), default_content());
-        let (st, _) = init_state(&P, &C);
-        let mut P = P;
-        P.canals.climb = true;
-        P.canals.water = true;
-        let way = crate::canals::way(&st, &C, &P);
-        assert_eq!(way.build.slope, crate::canals::LIFT_CELLS * h_ref(&st.world));
-        assert!(way.build.fed > 0.0);
-        let route = build_graph(&st.world, &vec![false; st.N], &way.build);
-        let fed = fed(&st.world, way.build.fed);
-        let w = &st.world;
-        let (mut dry, mut wet) = (0, 0);
-        for a in (0..st.N).filter(|&a| w.land[a]) {
-            if fed[a] { wet += 1 } else { dry += 1 }
-            for k in 0..8 {
-                if let Some(n) = tr::neighbour(w.H, w.W, a, k) {
-                    if !(fed[a] && fed[n]) {
-                        assert!(route.w[a * 8 + k] >= REFUSED);
-                    }
-                }
-            }
-        }
-        assert!(dry > 0 && wet > 0, "{dry} cells dry, {wet} fed");
-    }
-
-    /// metres (docs/rules/land.md, "What a way reads of the height"): off, a
-    /// way reads `World::h`; with `land.metres` it reads a cell that `h` stops
-    /// at 1 by its metres, and every other cell by `h` to the bit, so that two
+    /// metres (docs/rules/land.md, "What a way reads of the height"): a way
+    /// reads a cell that `h` stops at 1 by its metres, and every other cell by
+    /// `h` to the bit, so that two
     /// cells at 3,000 and 2,400 m are 0.4 of a unit of height apart to the
-    /// railway's route and the port's rail graph alike.
+    /// railway's route and `transport::rail_build_graph` alike.
     #[test]
     fn a_way_reads_the_height_past_h_ref_in_metres() {
-        // played with the rule off, then on, by name: on in the game's rules since 10 December 2026
-        let (mut P, C) = (default_params(), default_content());
-        P.land.metres = false;
-        let (st, _) = init_state(&P, &C);
-        assert!(st.world.landform.as_ref().is_some_and(|lf| lf.metres.is_empty()));
-        assert!(matches!(crate::landcells::way_heights(&st.world), std::borrow::Cow::Borrowed(_)));
-        P.land.metres = true;
+        let (P, C) = (default_params(), default_content());
         let (st, _) = init_state(&P, &C);
         let (w, lf) = (&st.world, st.world.landform.as_ref().unwrap());
         let h = crate::landcells::way_heights(w);
@@ -1588,7 +1511,7 @@ mod tests {
         let net = Net::new(&st, &P, &railway);
         let links: usize = net.g.boat.iter().map(|l| l.len()).sum();
         assert_eq!(links, 2 * (path.len() - 1), "every link of the canal, both ways");
-        // the wharf the carting pays (history's under carting.sourced, docs/rules/modes.md)
+        // the wharf the carting pays (history's, docs/rules/modes.md)
         assert_eq!(net.g.wharf, crate::carting::carry(&P).wharf);
         // and the two towns are nearer each other for it
         let from_a = |g: &tr::Graph| tr::distances(g, &[(st.town_node[a], 0.0)])[st.town_node[b]];

@@ -1,4 +1,4 @@
-//! The compile (docs/worlds/matter.md): matter writes today's goods, land sectors and methods as a world the
+//! The compile (docs/worlds/matter.md at v0.6.0): matter writes today's goods, land sectors and methods as a world the
 //! game plays, in today's keys, beside a sidecar of what those keys cannot hold.
 //!
 //! Matter is read with its hand pass on and every other switch off, at 1750: each row's hours by class as
@@ -206,6 +206,10 @@ pub struct Hand {
     /// at the core's ceiling. Keep the price from the card as their base.
     #[serde(default)]
     pub open_dear: bool,
+    /// Land goods costed by their sector's row alone, not by the diet their [good.NAME] names (the game's
+    /// grain, once meat and milk have markets of their own: crates/isostate-matter/data/choices.toml).
+    #[serde(default)]
+    pub land_alone: Vec<String>,
 }
 
 /// An alternative plant for a named method. Weigh the plant in the goods
@@ -218,10 +222,19 @@ pub struct PlantBill {
     pub row: String,
     pub annual_kg: f64,
     pub materials_kg: BTreeMap<String, f64>,
+    /// Smallest complete first plant, in monthly units of the world's
+    /// output good. Only used with works.whole_plant. Neither the usual
+    /// size K0 nor the annual output used to price the bill implies it.
+    #[serde(default)]
+    pub min_capacity: Option<f64>,
     /// Additional material consumed in use, per kilogram of product.
     /// Ordinary wear on installed plant is still paid separately.
     #[serde(default)]
     pub renewal_kg_per_kg: BTreeMap<String, f64>,
+    /// Breaking stone with hand tools instead of supplying power to a
+    /// stamp mill. An estimate of the full working time per tonne.
+    #[serde(default)]
+    pub hand_breaking_h_t: Option<f64>,
     pub estimate: String,
     pub left_out: String,
 }
@@ -260,11 +273,17 @@ impl PlantBill {
             return Err(err("needs annual output, materials, an estimate and its omissions"));
         }
         let annual = 12.0 * self.mass(game, output)?;
+        if self.min_capacity.is_some_and(|k| !k.is_finite() || k <= 1e-9) {
+            return Err(err("needs a finite min_capacity above 1e-9"));
+        }
         let mut bill = BTreeMap::new();
         for (g, kg) in &self.materials_kg {
             let units = kg / self.mass(game, g)? * annual / self.annual_kg;
             if !positive(*kg) || !positive(units) {
                 return Err(err(&format!("needs a positive finite amount of {g:?}")));
+            }
+            if self.min_capacity.is_some_and(|k| !positive(k * sig(units, 4))) {
+                return Err(err(&format!("needs a positive finite delivery of {g:?} at min_capacity")));
             }
             bill.insert(g.clone(), units);
         }
@@ -521,6 +540,7 @@ pub struct GMethod {
     pub heat: f64,
     pub labor: f64,
     pub capital: BTreeMap<String, f64>,
+    pub min_capacity: f64,
     pub k0: f64,
     pub known: bool,
     pub a0: f64,
@@ -644,6 +664,9 @@ pub fn read_game(text: &str) -> Result<Game, String> {
         if let Some(p) = pairs(t.get("capital")) {
             x.capital = p;
         }
+        if let Some(k) = t.get("min_capacity").and_then(num) {
+            x.min_capacity = k;
+        }
         for (k, slot) in [("heat", &mut x.heat), ("labor", &mut x.labor), ("K0", &mut x.k0), ("A0", &mut x.a0)] {
             if let Some(n) = t.get(k).and_then(num) {
                 *slot = n;
@@ -715,6 +738,9 @@ pub struct Acc {
     pub folds: BTreeMap<String, (String, f64)>,
     /// what was dropped, and why
     pub dropped: BTreeMap<String, f64>,
+    /// kilograms of air and water taken in on the way, which matter's rows take free (docs/designs/units.md):
+    /// the export's check that a good weighs no more than its inputs counts them
+    pub free_kg: f64,
 }
 
 impl Acc {
@@ -724,7 +750,7 @@ impl Acc {
     pub fn est_h(&self) -> f64 {
         self.est.iter().sum()
     }
-    fn add_row(&mut self, mx: &Matter, r: usize, x: f64) {
+    pub fn add_row(&mut self, mx: &Matter, r: usize, x: f64) {
         let sp = &mx.split[r];
         let row = &mx.hm.rows[r];
         let sum: f64 = sp.split.iter().sum();
@@ -769,6 +795,10 @@ pub struct Folder<'a> {
     pub depth: usize,
     pub year: i32,
     pub best: &'a std::cell::RefCell<BTreeMap<i32, solve::Prices>>,
+    /// fold a good of matter's top layer (`prod:inv:`) through its row, as a component, rather than drop it as
+    /// a plant a way row takes a share of (the export's cards of inventions: a ship's engines, a radio's
+    /// transistors)
+    pub fold_inv: bool,
 }
 
 impl Matter {
@@ -811,10 +841,11 @@ impl<'a> Folder<'a> {
         let mx = self.mx;
         let good = &mx.hm.goods[g];
         if good.is_free() {
+            acc.free_kg += need * mx.kg(g);
             return;
         }
         let key = mx.key(g);
-        if key.starts_with("prod:inv:") {
+        if key.starts_with("prod:inv:") && !self.fold_inv && !self.map.of.contains_key(&g) {
             // a plant of matter's top layer (a station, a works), which a way row takes a share of: plant, not
             // a flow, and the core's plant is the card's capital
             *acc.dropped.entry(format!("{key} (a plant of the top layer, not a flow)")).or_insert(0.0) += need;
@@ -987,6 +1018,7 @@ pub struct Card {
     pub heat: f64,
     /// the plant bill as goods a unit of monthly capacity, where matter has a bill for the row
     pub capital: Option<BTreeMap<String, f64>>,
+    pub min_capacity: Option<f64>,
     pub bill: String,
     /// what the bill's goods and hours left out
     pub bill_left: Vec<String>,
@@ -1035,10 +1067,10 @@ fn folder<'a>(mx: &'a Matter, map: &'a Map, hand: &Hand, hm: Option<&HandMethod>
             count.insert(g, (w.clone(), kg / mx.mass(g, 0).unwrap_or(1.0)));
         }
     }
-    Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache })
+    Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache, fold_inv: false })
 }
 
-/// A method's card from its row (see the module's head and docs/worlds/matter.md).
+/// A method's card from its row (see the module's head and docs/worlds/matter.md at v0.6.0).
 pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::cell::RefCell<BTreeMap<i32, solve::Prices>>, gm: &GMethod, hm: &HandMethod) -> Result<Card, String> {
     let rn = hm.row.as_ref().ok_or_else(|| format!("[method.{}] has neither row nor keep", gm.name))?;
     let r = mx.row(rn).ok_or_else(|| format!("[method.{}]: no row {rn:?} in matter's menu", gm.name))?;
@@ -1061,8 +1093,32 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     };
     let s = per_unit / q;
     let f = folder(mx, map, hand, Some(hm), game, 1750, cache)?;
+    let trial = hand.plant_bill.iter().find(|b| b.method == gm.name);
+    let fixed_inputs = gm.fixed_inputs || hand.fixed_inputs.contains(&gm.name);
     let mut acc = Acc::default();
-    acc.add_row(mx, r, s);
+    let mut skipped_power = None;
+    if let Some(hours) = trial.and_then(|b| b.hand_breaking_h_t) {
+        let err = |why: &str| format!("plant_bill: {} hand breaking {why}", gm.name);
+        let work = mx.good("work").ok_or_else(|| err("needs the work input"))?;
+        if row.class != "crush" || row.main != main || row.outs.len() != 1
+            || row.ins.len() != 2 || row.in_of(work) <= 0.0 || !row.sites.is_empty()
+            || !fixed_inputs || hm.finish.is_some() || hm.fold.contains_key("work")
+        {
+            return Err(err("needs a crushing row with stone and power, and fixed_inputs"));
+        }
+        let kg = game.unit_kg(&gm.output).ok_or_else(|| err("needs a mass per unit"))?;
+        let per_load = hours * kg / 1_000.0;
+        if !per_load.is_finite() || per_load <= 0.0 {
+            return Err(err("needs positive finite hours per tonne"));
+        }
+        // Hewing belongs to haul. Keep every blow in the hours even
+        // though this substitute has neither wheel nor stamp to drive.
+        acc.hours[0] = per_load;
+        acc.est[0] = per_load;
+        skipped_power = Some(work);
+    } else {
+        acc.add_row(mx, r, s);
+    }
     // Both rows are done in the same works. Keep the kiln or furnace bill and take the
     // material straight from it. Only inputs from outside the works go through the map.
     // A finish is one kg for one kg. A joint product would need a separate cost split.
@@ -1098,7 +1154,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         f.take(&mut acc, g, a, false, 1);
     }
     for &(i, a) in &row.ins {
-        if i != main {
+        if i != main && Some(i) != skipped_power {
             f.take(&mut acc, i, a * s, false, 1);
         }
     }
@@ -1140,13 +1196,13 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     }
     // size and skill: a new works of the usual size (K0) at the skill it is found with (A0) uses this
     let a0 = gm.a0;
-    let fixed_inputs = gm.fixed_inputs || hand.fixed_inputs.contains(&gm.name);
     if fixed_inputs && (share < 1.0 || hm.heat_as.is_some() || !acc.dropped.is_empty()) {
         return Err(format!("fixed_inputs: {} needs a complete bill without a value split or heat_as", gm.name));
     }
-    let trial = hand.plant_bill.iter().find(|b| b.method == gm.name);
     if let Some(b) = trial {
-        if b.row != *rn || hm.finish.is_some() || share < 1.0 {
+        // a finish forms each kilogram of the row's material into a kilogram of the good, so a bill a kilogram
+        // of the good a year stands for both
+        if b.row != *rn || share < 1.0 {
             return Err(format!("plant_bill: {} needs the same unsplit row", gm.name));
         }
         b.add_renewal(game, &gm.output, fixed_inputs, &mut acc.inputs)?;
@@ -1168,6 +1224,9 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     if let Some(trial) = trial {
         capital = Some(trial.capital(game, &gm.output)?);
         bill = format!("trial at {} kg a year (estimated, {})", trial.annual_kg, trial.estimate);
+        if let Some(hours) = trial.hand_breaking_h_t {
+            let _ = write!(bill, ", breaking by hand at {hours} hours a tonne");
+        }
         for (g, kg) in &trial.renewal_kg_per_kg {
             let _ = write!(bill, ", plus {kg} kg {g} per kg of product for renewal");
         }
@@ -1186,6 +1245,9 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
                 None => bill_left.push(format!("{k} {amt:.4e} a kg a year: no such good")),
             }
         }
+        // the hours to build and erect it, and those of its materials, are left out: the core's plant is goods,
+        // and its one good of building work is masonry, stone and lime laid, which would turn the hours into
+        // stone (docs/designs/goods-choices.md, "Plant")
         if ca.labour_h() > 0.0 {
             bill_left.push(format!("{:.3} hours a unit of monthly capacity in the bill's materials", ca.labour_h()));
         }
@@ -1201,7 +1263,8 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         capital = Some(ca.inputs.into_iter().filter(|(_, v)| *v > 0.0).collect());
         bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
     }
-    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
+    let min_capacity = trial.and_then(|b| b.min_capacity);
+    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, min_capacity, bill, bill_left, own, est_share })
 }
 
 /// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
@@ -1243,7 +1306,7 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     let mut per_unit = kg / mx.row_mass(r, main, 0).unwrap_or(1.0);
     let mut acc = Acc::default();
     let mut basket = Vec::new();
-    match hand.good.get(&gs.good).and_then(|g| g.diet.as_ref()) {
+    match hand.good.get(&gs.good).and_then(|g| g.diet.as_ref()).filter(|_| !hand.land_alone.contains(&gs.good)) {
         // the good is a diet: each part's kilograms of matter's food by its own row, the rest folded
         Some(key) => {
             let diet = read_diet(DIET)?;
@@ -1487,7 +1550,7 @@ fn kinds_of(tasks: &str) -> Result<BTreeMap<String, (String, [f64; 5])>, String>
 }
 
 /// Shares to four figures that add up to one exactly: the largest takes what the others leave.
-fn shares(h: &[f64; 5]) -> [f64; 5] {
+pub fn shares(h: &[f64; 5]) -> [f64; 5] {
     let tot: f64 = h.iter().sum();
     let mut s = h.map(|x| (x / tot * 1e4).round() / 1e4);
     let big = (0..5).fold(0, |b, i| if s[i] > s[b] { i } else { b });
@@ -1496,7 +1559,8 @@ fn shares(h: &[f64; 5]) -> [f64; 5] {
     s
 }
 
-fn shares_text(s: &[f64; 5]) -> String {
+/// The task table records four decimal places for each class.
+pub fn shares_text(s: &[f64; 5]) -> String {
     format!("[{}]", s.iter().map(|x| format!("{x:.4}")).collect::<Vec<_>>().join(", "))
 }
 
@@ -1688,6 +1752,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             if let Some(k) = &c.capital {
                 m.capital = k.clone();
             }
+            if let Some(min) = c.min_capacity {
+                m.min_capacity = min;
+            }
         }
     }
     if arm.land {
@@ -1773,7 +1840,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
         }
     }
     // the share of hours resting on estimates: each compiled card's hours by the game's 1750 make is not at
-    // hand here, so it is reckoned card by card, each weighted by its hours a unit (docs/worlds/matter.md)
+    // hand here, so it is reckoned card by card, each weighted by its hours a unit (docs/worlds/matter.md at v0.6.0)
     let est_share = {
         let (mut h, mut e) = (0.0, 0.0);
         for c in &cards {
@@ -1790,7 +1857,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     // ---------------------------------------------------------------- content.toml
     let mut ct = String::new();
     let size = format!("{} goods, {} land sectors and {} methods", game.goods.len(), game.sectors.len(), game.methods.len());
-    let _ = writeln!(ct, "# THE MATTER WORLD (docs/worlds/matter.md): {}{size} as matter writes", if trades.is_empty() { "today's " } else { "" });
+    let _ = writeln!(ct, "# THE MATTER WORLD (docs/worlds/matter.md at v0.6.0): {}{size} as matter writes", if trades.is_empty() { "today's " } else { "" });
     let _ = writeln!(ct, "# them, laid over the game's tree by name (`tree.world`). Written by the compile; do not edit it by hand:");
     let _ = writeln!(ct, "#");
     let _ = writeln!(ct, "#   cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter{}{}", match (arm.methods, arm.land) {
@@ -1924,7 +1991,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 }
             }
             if let Some(t) = technique {
-                let _ = writeln!(ct, "# Discovery by hand: {} years of opening output of {}. No date or learning curve.", t.experience, t.good);
+                let _ = writeln!(ct, "# Discovery by hand: {} of {}. No date or learning curve.", t.measure(), t.good);
             } else if trade.is_none() {
                 let _ = writeln!(ct, "# A0 {}, Q0, b, discover, target and found_after today's (hand)", fmt(gm.a0));
             }
@@ -1947,7 +2014,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 }
             } else if let Some(t) = technique {
                 let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = false\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, fmt(gm.k0));
-                let _ = writeln!(ct, "discover = {{ {} = \"x{}\" }}", t.good, t.experience);
+                let _ = writeln!(ct, "discover = {{ {} = {} }}", t.good, t.threshold());
                 if !t.needs.is_empty() {
                     let _ = writeln!(ct, "needs = {:?}", t.needs);
                 }
@@ -1957,13 +2024,18 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             if let Some(k) = &c.capital {
                 let _ = writeln!(ct, "capital = {}", table(k));
             }
+            if let Some(min) = c.min_capacity {
+                // This is a threshold, so keep its exact value even when
+                // the quantities per unit are rounded to four figures.
+                let _ = writeln!(ct, "min_capacity = {min:?}");
+            }
         }
     }
 
     // ---------------------------------------------------------------- tasks.toml
     let today = kinds_of(tasks)?;
     let mut tt = String::new();
-    let _ = writeln!(tt, "# THE MATTER WORLD's classes of task (docs/worlds/matter.md): data/tasks.toml with one kind for each method, named");
+    let _ = writeln!(tt, "# THE MATTER WORLD's classes of task (docs/worlds/matter.md at v0.6.0): data/tasks.toml with one kind for each method, named");
     let _ = writeln!(tt, "# by the method. A compiled method's shares are matter's hours by class over its row's total, at 1750 with the hand");
     let _ = writeln!(tt, "# pass; a method kept by hand keeps today's kind's. Written by the compile with content.toml; do not edit it by hand.");
     let _ = writeln!(tt, "# The classes, their spread and every machine for tasks are copied from data/tasks.toml as they stand (hand).\n");
@@ -2001,7 +2073,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
 
     // ---------------------------------------------------------------- sidecar.toml
     let mut sc = String::new();
-    let _ = writeln!(sc, "# THE MATTER WORLD's sidecar (docs/worlds/matter.md, docs/designs/matter-compile.md, \"A sidecar of what those");
+    let _ = writeln!(sc, "# THE MATTER WORLD's sidecar (docs/worlds/matter.md at v0.6.0, docs/designs/matter-compile.md, \"A sidecar of what those");
     let _ = writeln!(sc, "# keys cannot hold\"): what matter says of this world that today's keys cannot hold. Read by nothing in a run. One");
     let _ = writeln!(sc, "# line an entry: the entry, what it would say, and the core piece whose key would take it.\n");
     let _ = writeln!(sc, "lines = [");
@@ -2075,7 +2147,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
 
     // ---------------------------------------------------------------- params.toml
     let mut pt = String::new();
-    let _ = writeln!(pt, "# THE MATTER WORLD (docs/worlds/matter.md): {}{size} as matter writes them.", if trades.is_empty() { "today's " } else { "" });
+    let _ = writeln!(pt, "# THE MATTER WORLD (docs/worlds/matter.md at v0.6.0): {}{size} as matter writes them.", if trades.is_empty() { "today's " } else { "" });
     let _ = writeln!(pt, "# Laid over the game's rules with --params; the paths are from the repository's root, where the command is run.");
     let _ = writeln!(pt, "# Compiled by");
     let _ = writeln!(pt, "#");
@@ -2122,14 +2194,14 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     }
     for t in &techniques {
         let m = world.methods.iter().find(|m| m.name == t.method).unwrap();
-        let _ = writeln!(gap, "\n### {} ({})\n\n{} units of {} per month at the least works. Inputs {}. Discovery at {} years of opening output. Parents {:?}.",
-            t.works, t.method, fmt(m.k0), t.good, table(&m.inputs), t.experience, t.needs);
+        let _ = writeln!(gap, "\n### {} ({})\n\n{} units of {} per month at the least works. Inputs {}. Discovery at {}. Parents {:?}.",
+            t.works, t.method, fmt(m.k0), t.good, table(&m.inputs), t.measure(), t.needs);
     }
     let files = vec![("params.toml".to_string(), pt), ("content.toml".to_string(), ct), ("tasks.toml".to_string(), tt), ("sidecar.toml".to_string(), sc)];
     Ok(Written { files, gap, cards, land, kept, mass, weights, est_share })
 }
 
-/// The gap table (docs/worlds/matter.md): each good's hours a unit, the game's beside the world's and
+/// The gap table (docs/worlds/matter.md at v0.6.0): each good's hours a unit, the game's beside the world's and
 /// history's; each method's card, the game's beside the world's; each land sector's alpha and A; each base
 /// price three ways.
 #[allow(clippy::too_many_arguments)]

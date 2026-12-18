@@ -23,13 +23,8 @@ acts beside it, `data/worlds/still/book.toml`, which its params name as `state.b
   ramp (`machines.ramp_from`), the station's charge and the roads' wear
   (`haulage.handling_from`, `wear_from`), roads kept (`lorry.keep_from`), plant
   over a year (`pace.from`) and the trunk roads (`highways.trunk_from`).
-- **The book of acts holds under either book.** Under the default book its acts wait for
-  `state.book_from`. Under history's book (`state.book = "history"`, docs/rules/state.md), which reads
-  neither that year nor `lorry.keep_from` nor `highways.trunk_from`, the world's own book is read in
-  place of history's: it has no line for either start, so no act is met, the book founds no
-  university, and made roads are never kept by an act. Trunk roads have no year under history's book:
-  the treasury puts one in hand wherever it pays. The world is played under the default book, as the
-  game's rules have it.
+- **The book of acts waits.** Under the default book (docs/rules/state.md) its acts wait for
+  `state.book_from`. The world is played under the default book, as the game's rules have it.
 
 One rule of the calendar is left: carting's cost in coin rides on the cost of
 living from 1900 (`longrun.freight_from`). In a world whose money does not grow
@@ -41,7 +36,7 @@ two years throughout.
 ## What was run
 
 Regions 7, 22, 6 and 11, 1750 to 2750, under the game's rules with six
-families ([long-runs.md](long-runs.md), "The still world").
+families ([long-runs.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/long-runs.md), "The still world").
 
 The people hold: they grow a little and ever more slowly, from 135 thousand to
 between 158 and 230 thousand in a thousand years, with four children a woman,

@@ -1,30 +1,18 @@
-# Husbandry bought where it pays: what the sources give
+# Husbandry and crops: what the sources give, and crops by climate
 
-Written on 11 December 2026, for stage 6 of step 4 of the order of work toward a stable core
-(`docs/BACKLOG.md`, "The order of work toward a stable core"). It was written before any code of
-the stage and before any island was played with the stage's switch on, so that no number on it can
-have been chosen to make the game's results come out.
+Two things live here. The first is improved husbandry bought where it pays: the reading of its lift and cost from history, written before any code so that no number could be chosen to make results come out. The second is crops by climate, which [goods.md](goods.md), piece 5, sends builders to.
 
-**What this page is for.** Today a town's farms and pastures get improved husbandry's whole lift
-the moment the town hears of it, and nobody pays for anything (`econ::sector_tfp`,
-`husbandry_boost` = 0.6 times the town's know of `improved_husbandry`). Stage 6 makes husbandry an
-improvement of the ground like nitrogen and breeding: bought on the share of farms where its yearly
-cost pays (`machines::uses`). For that it needs two things read from history before any island:
-the lift an improved farm gets, and what the improvement costs it a year for each unit of output.
-This page is the reading.
+## Husbandry bought where it pays
 
-**The verdict, first.** The cost could be read in part. **The lift could not.** No work I could
-open gives, for the same farms, both the output of an acre and the hands an acre with and without
-the rotation, which is what the lift is made of. So the stage's code lands asleep, its line in the
-content carries what was read and no lift, and the switch refuses to run until the lift is read
-(`machines.husbandry_bought`, `docs/rules/machines.md`, "Husbandry bought where it pays"). No
-stand-in number was put in its place. What is missing, and where it may be found, is under
-"What is still to read".
+**Today** a town's farms and pastures get improved husbandry's whole lift the moment the town knows the idea, and nobody pays for anything: `econ::sector_tfp` multiplies the output of every tilled and grazed sector by 1 + `husbandry_boost` (0.6, `params.rs`) times the town's know of `improved_husbandry`.
 
-Each number below names the work, the page or table it was read from, and how it was opened. What
-I could not open is marked *unchecked* and is not used.
+**The rule built for it** makes husbandry an improvement of the ground like nitrogen and breeding, bought on the share of farms where its yearly cost pays (`docs/rules/machines.md`, "Husbandry bought where it pays"). It is behind `machines.husbandry_bought` (`crates/isostate-core/src/machines.rs`, about line 91), off by default. Its line is the `[[improvement]]` named "husbandry" in `data/content.toml`, which has no lift and buys nothing yet. `machines::check` refuses the switch while that line has no lift read from a source (about line 648), and `crates/isostate-core/tests/husbandry.rs` plays the switch on a test line of its own.
 
-## The works opened
+**The verdict.** The cost could be read in part. The lift could not. No work I could open gives, for the same farms, both the output of an acre and the hands an acre with and without the rotation. So the switch stays refused, and no stand-in number was put in the lift's place. What is missing is under "What is still to read".
+
+Each number below names the work and page it was read from. What could not be opened is marked *unchecked* and is not used.
+
+### The works opened
 
 | work | how opened | what it gave |
 |---|---|---|
@@ -37,128 +25,73 @@ I could not open is marked *unchecked* and is not used.
 | Liam Brunt, "An arbitrage model of crop rotation in 18th century England" (Oxford discussion paper 32, 1999) | the paper, from Nuffield College | the effect of turnips and clover on the next wheat, on Young's farms |
 | Mark Overton, "Agricultural revolution? England, 1540-1850", *ReFRESH* 3 (1986) | the Economic History Society's copy | wheat yields 1700 to 1851; what the four-course does to the corn's acreage |
 
-The brief named Overton's *Agricultural Revolution in England* (1996) as one of three sources. I
-could not open it (the book, and its companion article in the *Agricultural History Review* 44,
-whose copy on the society's site was not found). Its numbers are *unchecked* and none is used. Of
-Allen's book only the first chapter, the summary of its findings, could be opened; the chapters
-with its tables of the rotation's labour were not.
+Overton's *Agricultural Revolution in England* (1996) could not be opened, nor its companion article in the *Agricultural History Review* 44; its numbers are *unchecked*. Of Allen's book only the first chapter could be opened.
 
-## The lift on the farm: not read
+### The lift on the farm: not read
 
-The brief asks for the rise in output per acre (x) and the rise in hands per acre (y) when a farm
-takes up the rotation, read as the whole farm's output at fixed prices, and turns them into a lift
-on the farm's productivity with its own labour share, 1 − `alpha` = 0.72:
-`lift = (1 + x) / (1 + y)^0.72 − 1`.
+The lift is the rise in output per acre (x) and in hands per acre (y) when a farm takes up the rotation, as the whole farm's output at fixed prices, turned into a lift on productivity with the farm's own labour share: `lift = (1 + x) / (1 + y)^(1 − alpha) − 1`. The farm's `alpha` is 0.28 in `data/content.toml` and 0.4644 in the main line's `data/matter/content.toml`; use the one the game plays.
 
-**What the sources give for x.**
+**For x.**
+- The Norfolk course is turnips, barley, clover, wheat (Young, *Farmer's Tour* vol. 2, p. 156). It replaced wheat, barley and a bare fallow, and takes the corn from two thirds of the cropped land to one half (Overton 1986, p. 4).
+- The rotation added about five bushels an acre to the wheat and five to the barley (Allen 2004, p. 17 and its note 21, at 1815 prices).
+- In 1700 wheat gave 19 bushels an acre and barley 29 in England (Allen 2005, Table 5); in Norfolk and Suffolk wheat gave 14 to 17 (Overton 1986, Table 1).
+- So in corn alone an arable acre gave two thirds of 19 bushels of wheat before (12.7) and half of 24 after (12.0): **the rotation did not raise the corn an arable acre gave.** Its gain was fodder and the stock it fed. Clover gave two loads of hay an acre, worth over £9 at 1815 prices, against £3.5 for the extra wheat and barley (Allen 2004, p. 17). Brunt (1999, p. 10) puts the fodder of an acre of turnips at about 500d and of a fallow at 300d, about 1770.
+- Counting the fodder needs turnips and the fallow's grazing on the same prices as the corn and hay. Allen's 1815 prices have none for turnips; Brunt's are in the money of about 1770. Joining them would take a price index I would be choosing. Not done.
 
-- The Norfolk course is turnips, barley, clover, wheat (Young, *Farmer's Tour* vol. 2, p. 156).
-  The course it replaced was a three-course of wheat, barley and a bare fallow. The change takes
-  the corn from two thirds of the cropped land to one half (Overton 1986, p. 4).
-- The rotation added about five bushels an acre to the wheat and five to the barley (Allen 2004,
-  p. 17 and its note 21, valued at 1815 prices).
-- Before it, in 1700, wheat gave 19 bushels an acre and barley 29 in England as a whole (Allen 2005,
-  Table 5). In Norfolk and Suffolk in 1700, wheat gave 14 to 17 (Overton 1986, Table 1).
-- So in corn alone, an acre of arable gave two thirds of 19 bushels of wheat before (12.7) and half
-  of 24 after (12.0): **the rotation did not raise the corn an arable acre gave.** Its gain was
-  fodder, and the stock it fed. Clover gave two loads of hay an acre, worth over £9 at 1815 prices,
-  against £3.5 for the extra wheat and barley (Allen 2004, p. 17). Brunt (1999, p. 10) puts the
-  fodder of an acre of turnips at about 500d and of a fallow at 300d, on Young's farms about 1770.
-- To count the fodder in the whole farm's output at fixed prices needs the turnips and the fallow's
-  grazing on the same base of prices as the corn and the hay. Allen's 1815 prices have no price for
-  turnips; Brunt's fodder values are in the money of about 1770. Carrying one to the other would
-  take an index of prices I would be choosing. Not done.
+**For y.**
+- Days worked an arable acre rose from 11.1 in 1700 to 13.4 in 1750, 15.1 in 1800 and 16.0 in 1850 (Allen 2005, Table 4), as turnips and clover went from 0.9 of 11.0 million arable acres to 4.2 of 14.6 million (Table 1). Allen reads it as little extra employment (p. 11). These are the whole country's, drains and the potato among them; taking the rotation's part would mean choosing a share. Not done.
+- Young's farms record their men (300 acres with 3 men, 1 boy and 4 labourers at Snettisham, vol. 2, p. 23), but nearly all had the rotation, so they give no "before". Young counts hoed turnips and clover as fallows when he compares courses (*Six Months Tour* vol. 4, Letter XXXI, pp. 104-114).
 
-**What the sources give for y.**
+**Against a large lift.** Brunt (1999) reads Young's farms on the rule that a farmer earns the same at the margin from an acre of each crop: turnips raised the next wheat by about 7.3 bushels and clover lowered it by about 1.1 (his Table 1). Where farmers chose their courses by what paid, the rotation's gain is the part above the margin.
 
-- Days worked an arable acre in England rose from 11.1 in 1700 to 13.4 in 1750, 15.1 in 1800 and
-  16.0 in 1850 (Allen 2005, Table 4), as turnips and clover went from 0.9 of 11.0 million arable
-  acres to 4.2 of 14.6 million (Table 1). Allen reads it so: the improved husbandry of the
-  eighteenth century brought little extra employment (Allen 2005, p. 11). These are the whole
-  country's, the drains, the new seed and the potato among them, not a farm with the rotation
-  against one without. To take the rotation's part of them I would have to choose a share. Not
-  done.
-- Young's farms record their men, boys and labourers (for example 300 acres with 3 men, 1 boy and
-  4 labourers at Snettisham, *Farmer's Tour* vol. 2, p. 23), but nearly all of his Norfolk farms
-  had the rotation, so they give no "before". Young himself counts hoed turnips and clover as
-  fallows when he compares courses (*Six Months Tour* vol. 4, Letter XXXI, pp. 104-114), and his
-  classes of course give much the same wheat.
+### The lift on the pasture: none
 
-**A note against a large lift.** Brunt (1999) reads Young's farms on the rule that a farmer earns
-the same at the margin from an acre of each crop. On those farms turnips raised the next wheat by
-about 7.3 bushels and clover lowered it by about 1.1 (his Table 1). Where farmers chose their
-courses by what paid, the rotation's gain over the old course is the part above the margin, and
-its size depends on the stock. That is the same answer as the corn alone gives above.
+None of the works gives permanent grass a lift from the rotation. Its turnips and clover feed stock from the arable (Allen 2004, pp. 2 and 17); the grass's gain came from laying land down to pasture and from leys (pp. 15-16). So the pasture gets no lift from husbandry under the switch.
 
-## The lift on the pasture: none
-
-None of the works opened gives a lift to permanent grass from the rotation. The rotation's turnips
-and clover feed stock from the arable (Allen 2004, pp. 2 and 17); the gain in the grass of the
-period came from laying land down to pasture and from leys (Allen 2004, pp. 15-16), which is not
-husbandry's improvement. So the pasture gets no lift from husbandry under the stage's switch. (The
-old rule gives the pasture the same 0.6 as the farm.)
-
-## The yearly cost
-
-The brief's items, each with what could be read.
+### The yearly cost
 
 | item | stands for it in the game | read | not read |
 |---|---|---|---|
 | the seed of roots and clover | grain | clover "but 10 lb. of seed an acre" where it is mown (Young, *Farmer's Tour* vol. 2, p. 4) | the price of clover seed; turnip seed, its amount and price |
-| marl, or clay, and its carting | clay | 60 to 100 loads an acre at a first marling, 80 to 100 being common and 40 to 60 more lately, renewed with 20 to 35 loads after about 20 years (vol. 2, pp. 154-155); a dressing lasts 14 years (p. 30), 14 to 20 (p. 17), about 20 (p. 155) or 25 (p. 1); filling and spreading, 25s. the 120 loads (pp. 21 and 40) | its whole cost an acre: "60 loads an acre, at the expence of near 30/." (p. 33) reads either 30 shillings or 30 pounds in the scan's text, *unchecked* |
-| lime | lime | lime raises the release of the soil's nitrogen for a while, a gain that does not last (Allen 2004, p. 19) | its amount and cost |
+| marl, or clay, and its carting | clay | 60 to 100 loads an acre at a first marling, 80 to 100 common and 40 to 60 more lately, renewed with 20 to 35 loads after about 20 years (vol. 2, pp. 154-155); a dressing lasts 14 years (p. 30), 14 to 20 (p. 17), about 20 (p. 155) or 25 (p. 1); filling and spreading, 25s. the 120 loads (pp. 21 and 40) | its whole cost an acre: "60 loads an acre, at the expence of near 30/." (p. 33) reads either 30 shillings or 30 pounds in the OCR, *unchecked* |
+| lime | lime | lime raises the release of the soil's nitrogen for a while (Allen 2004, p. 19) | its amount and cost |
 | the extra stock lost in a year | grain (feed) | nothing | everything |
-| enclosure | timber (fences) | **not a condition of the rotation**: in the light arable lands of the south midlands open and enclosed villages had the same yields, and open fields took up the new crops too (Allen 1992, chapter 1, pp. 15-16; Allen 2004, p. 20) | nothing needed |
-| drainage | bricks (tiles) | **an improvement of its own**, of the heavy clays: hollow drains raised yields there by about a quarter (Allen 1992, chapter 1, pp. 15-16; Allen 2004, p. 19) | nothing needed here: it waits |
+| enclosure | timber (fences) | not a condition of the rotation: open and enclosed villages of the south midlands had the same yields, and open fields took up the new crops too (Allen 1992, ch. 1, pp. 15-16; Allen 2004, p. 20) | nothing needed |
+| drainage | bricks (tiles) | an improvement of its own, of the heavy clays: hollow drains raised yields there by about a quarter (Allen 1992, ch. 1, pp. 15-16; Allen 2004, p. 19) | nothing needed here |
 
-So the cost too is short of what a line needs: the amounts of two items are read, but not their
-prices, and the stock's loss is not read at all.
+An outlay counts as what wears out of it in a year, as machinery does. Interest belongs to capital ([works.md](works.md), W4). The line keeps the machines' `life_months` (96): the sources give the marl's life, not the rotation's, and a farm that stops sowing turnips loses their gain within a course.
 
-**No rate of interest.** An outlay counts as what wears out of it in a year, as machinery does in
-the machines' rule. Interest on the stock, on fences and on drains belongs to step 5's capital, and
-no rate is chosen here.
+### What waits
 
-**How long it stands.** The machines' `life_months` (96) unless the sources give husbandry's own.
-They give the marl's (about 20 years, Young vol. 2, p. 155), but not the rotation's as a whole: a
-farm that stops sowing turnips loses their gain within a course. So the line keeps the machines'
-96 months.
+- **The stock.** The rotation's gain lies in the sheep and cattle its fodder feeds. In the main line meat, milk and fodder are goods of their own (the "Hay meadow" sector makes fodder in `data/matter/content.toml`), so the whole farm's output must count them at one set of prices. A herd giving several goods at once is [goods.md](goods.md), piece 8.
+- **Drainage of the heavy clays,** with tiles for its cost. Not built.
+- **Managed woodland** (`woods.rs`) has the same fault: a free lift the moment it is known.
 
-## What waits
+### What is still to read
 
-- **The rotation's stock is in the farm's one good already; only its numbers are missing.** Its
-  sheep and cattle, fed on the turnips and the clover, are where the rotation's gain lies (above).
-  *Corrected on 14 December 2026:* this said that the stock is a second output of the farm, waiting
-  for interface 1. It is not. In the game grain stands for all food ([units.md](units.md): a unit of
-  grain is a month's food for one, and the island's grain is its only food), so the meat and milk
-  of the rotation's stock count as grain, and the whole farm's output at fixed prices is the farm's
-  grain. Nothing in the game's form stands in the way. What is missing is the numbers: the hands and
-  the output of the same farms with and without the rotation, most likely in Allen's *Enclosure and
-  the Yeoman* (1992), whose tables of labour were not opened (a library copy; below). Until they are
-  read, `machines.husbandry_bought` stays refused, and the free lift of 0.6 that every town gets the
-  moment improved husbandry comes by sea is kept as it is (with ideas by sea and history's year
-  abroad, 1645, it comes in 1753 or 1754 on the settled island and in 1751 at landfall, on the gate's
-  eight areas).
-- **Drainage of the heavy clays** is its own later improvement (Allen 1992, chapter 1), with tiles
-  (bricks) for its cost. Not built.
-- **Managed woodland** (`woods.rs`, about line 88) has the same fault as husbandry had: a free lift
-  the moment it is known. Named for after; not built.
-- **Interest** on what an improvement ties up: step 5.
+To finish the line, each from a work that gives it for the same farms with and without the rotation:
 
-## What is still to read
-
-To finish the line, these, each from a work that gives it for the same farms with and without the
-rotation:
-
-1. **Hands an acre before and after.** Most likely in Allen's *Enclosure and the Yeoman* (1992),
-   whose chapters compare the direct labour of a fallow-wheat-beans course with a Norfolk course on
-   the same land, from Batchelor's costs of 1808; or in Allen, "The growth of labor productivity in
-   early modern English agriculture", *Explorations in Economic History* 25 (1988).
-2. **The whole farm's output an acre before and after, at one set of prices,** turnips and the
-   fallow's grazing included. Allen (1992) values farms on Parkinson's and Batchelor's prices of
-   about 1806; Overton (1996) compares the courses.
-3. **The prices of clover and turnip seed, and the cost of a marling an acre,** in Young's tours
-   read from the page images rather than the OCR text.
+1. **Hands an acre before and after.** Most likely in Allen's *Enclosure and the Yeoman* (1992), whose chapters compare the direct labour of a fallow-wheat-beans course with a Norfolk course on the same land, from Batchelor's costs of 1808; or Allen, "The growth of labor productivity in early modern English agriculture", *Explorations in Economic History* 25 (1988).
+2. **The whole farm's output an acre before and after, at one set of prices,** turnips and the fallow's grazing included. Allen (1992) values farms on Parkinson's and Batchelor's prices of about 1806; Overton (1996) compares the courses.
+3. **The prices of clover and turnip seed, and the cost of a marling an acre,** in Young's tours read from the page images rather than the OCR.
 4. **The stock's loss a year,** from Young's farms or Batchelor.
 
-Then the lift is `(1 + x) / (1 + y)^0.72 − 1` on the line, with each item's cost in grain and clay a
-unit of the farm's output, and the measure the brief asks for can be run.
+Then the lift goes on the line with each item's cost a unit of the farm's output, and the switch is taken.
+
+## Crops by climate
+
+[goods.md](goods.md), piece 5: each crop has the months, warmth and water it needs, and grows on land; cotton in the hot south and wheat in the cool north is a reason to trade. This is what exists toward it.
+
+**The climate is in the region.** Every cell of a region carries its planet's twelve months (`globeland::Months` in `Landform::climate`: `temp_c`, `rain_mm`, `runoff_mm`, `koppen`, `lat_deg`). `globeland::season` reads them into a `Season`: the coldest and warmest month, degree-days over 5 °C, wetness (rain over Thornthwaite's evaporation), and the water plants use. `Months::growing_degree_days` takes any base.
+
+**One crop reads it: corn.** `globeland::corn_climate` is a year's growth from the water used (Lieth and Box's Thornthwaite Memorial model, 1972, `growth`), against England's year (`island_season`, Central England 1961 to 1990), times how far corn ripens (`ripens`: none below 600 degree-days, all from 1,100). Flood plains get the water the warmth would take up. `landcells::make_world_in` cuts it at `CORN_BEST` (England's) and folds it into `World::fertility`, the field the farm sector reads. Grass (`World::pasture`) reads the warmest month and wetness; woods read `trees_grow` (a warmest month of 10 °C, a year not arid). These are the only places climate reaches the economy.
+
+**Matter has no climate for crops.** `crates/isostate-matter/src/crops.rs` and `data/crops.toml` hold wheat's operations (sickle, reaper, tractor) and yield gates by idea, measured on the field, with no month, warmth or water. Flax, hemp and cotton are made by works from inputs and need no land at all (goods.md's census).
+
+**What piece 5 needs, in order:**
+1. **A table of crops, each with what it asks of a year:** degree-days over its own base, the coldest month it survives, the length of season it needs, the water it uses, and its yield where all are met. Each number read from a source and named, in a data file of matter's. None is read yet. Nothing on this page gives them.
+2. **One function, beside `corn_climate`, that reads a crop's needs against a cell's `Season`** and gives the share of the yield that cell can give. Corn's present thresholds become corn's row in the table.
+3. **A field for each crop,** made with the land as `fertility` is, and a farm sector for each crop reading its own field. Cotton, flax and hemp then grow on land, and the compile refuses a crop with no ground under it ([goods.md](goods.md), piece 3).
+4. **Fish** from the sea and the rivers, which nothing holds yet.
+
+The weather from year to year stays `harvest.rs`'s; it multiplies whatever the climate gives.

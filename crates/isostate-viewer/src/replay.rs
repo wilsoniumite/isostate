@@ -46,7 +46,7 @@ pub struct Good {
     #[serde(default)]
     pub price: Option<f32>,
     /// When it begins, for a good the run does not have from the start
-    /// (docs/rules/goods.md); None for the others, and in every record made
+    /// (docs/rules/tree.md); None for the others, and in every record made
     /// before 26 November 2026. A good is listed from then (`begun`).
     #[serde(default)]
     pub begins: Option<Begins>,
@@ -287,6 +287,8 @@ pub struct Replay {
     pub town_wage: Vec<f32>,
     /// the year's mean price of every good in every town, `[year, town, good]`
     pub town_price: Vec<f32>,
+    /// One contiguous row of capacities per works, starting at its first
+    /// recorded year. In a live game only years alive at year-end take space.
     pub firm_first: Vec<i32>,
     pub firm_len: Vec<i32>,
     pub firm_off: Vec<i32>,
@@ -1395,7 +1397,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         None if traffic.kept() => eprintln!("{path} keeps no courses of its ways (the simulation has kept them since 27 November 2026): its roads are drawn on curves between the cells' meeting places, as before"),
         None => {}
     }
-    // the railway's course (the core's docs/rules/rail-course.md): the rail log, in the ways'
+    // the railway's course (the core's docs/rules/railways.md): the rail log, in the ways'
     // log's layout, both arrays or neither; a run that keeps none has its railways drawn
     // straight (`rails.rs`, which says so)
     #[derive(Deserialize)]
@@ -1584,6 +1586,54 @@ pub fn rent_of(byte: u8) -> f32 {
     if byte == 0 { 0.0 } else { 10f32.powf(byte as f32 / 255.0 * 6.0 - 3.0) }
 }
 
+/// The core sends each year's surviving works in ID order, including ones
+/// with zero capacity. IDs are never reused. A works first seen already
+/// closed keeps an empty row. Universities are off the end during this step.
+pub(crate) fn add_capacities(r: &mut Replay, k: usize, sizes: &[(usize, f32)]) {
+    let n = r.header.firms.len();
+    let mut end = r.firm_k.len();
+    r.firm_first.resize(n, k as i32);
+    r.firm_len.resize(n, 0);
+    r.firm_off.resize(n, end as i32);
+
+    // Insert at each surviving row's end, working backwards so each old
+    // value moves at most once and we need no second copy of the history.
+    r.firm_k.resize(end + sizes.len(), 0.0);
+    for (i, &(f, size)) in sizes.iter().enumerate().rev() {
+        debug_assert!(i == 0 || sizes[i - 1].0 < f);
+        debug_assert_eq!(r.firm_first[f] + r.firm_len[f], k as i32);
+        let at = (r.firm_off[f] + r.firm_len[f]) as usize;
+        r.firm_k.copy_within(at..end, at + i + 1);
+        r.firm_k[at + i] = size;
+        r.firm_len[f] += 1;
+        end = at;
+    }
+    let mut offset = 0;
+    for (off, &len) in r.firm_off.iter_mut().zip(&r.firm_len) {
+        *off = offset;
+        offset += len;
+    }
+}
+
+/// After undo has cut the list of works, keep just the recorded years of
+/// each remaining row. Moving forwards leaves later rows intact until read.
+pub(crate) fn cut_capacities(r: &mut Replay, kept: usize) {
+    let n = r.header.firms.len();
+    r.firm_first.truncate(n);
+    r.firm_len.truncate(n);
+    r.firm_off.truncate(n);
+    let mut end = 0;
+    for f in 0..n {
+        let old = r.firm_off[f] as usize;
+        let len = (r.firm_len[f] as usize).min(kept.saturating_sub(r.firm_first[f] as usize));
+        r.firm_k.copy_within(old..old + len, end);
+        r.firm_off[f] = end as i32;
+        r.firm_len[f] = len as i32;
+        end += len;
+    }
+    r.firm_k.truncate(end);
+}
+
 /// Capacity of firm `f` in year index `k` (0 when it does not exist that year).
 pub fn firm_k(r: &Replay, f: usize, k: usize) -> f32 {
     // a works founded this year in a live game is in the family's books
@@ -1648,7 +1698,7 @@ pub fn made_by(r: &Replay, good: &str, t: usize) -> bool {
     first_made(r, good).is_some_and(|m| m <= t)
 }
 
-/// Whether good `g` has begun by month `t` of the run (docs/rules/goods.md): a
+/// Whether good `g` has begun by month `t` of the run (docs/rules/tree.md): a
 /// good of the start always has; one that comes with an idea once any of it is
 /// made, which is the first the record can tell of it (the header keeps the
 /// ideas' names, not the years they were found).
@@ -1694,6 +1744,41 @@ pub(crate) fn tiny(start_year: i32) -> Replay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_capacities_keep_only_years_alive_and_undo_restores_the_packed_rows() {
+        let mut r = made_up(7, 1, 1, vec![1], vec![1], vec![0], vec![-1], &[0], None);
+        r.ny = 301;
+        let firm = Firm { name: String::new(), method: 0, cell: 0, town: 0, born: 1750, died: -1, reason: None, owner: None };
+        // The middle works never stood at a year's end. The next one
+        // started at zero and acquired capacity in its second year.
+        r.header.firms.resize(3, firm.clone());
+        add_capacities(&mut r, 0, &[(0, 1.0), (2, 0.0)]);
+        r.header.firms.push(firm.clone());
+        add_capacities(&mut r, 1, &[(0, 2.0), (2, 5.0), (3, 3.0)]);
+        let before = r.clone();
+        r.header.firms.push(firm);
+        add_capacities(&mut r, 2, &[(2, 7.0), (3, 0.0), (4, 4.0)]);
+        add_capacities(&mut r, 3, &[(2, 9.0)]);
+        assert_eq!(r.firm_k, [1.0, 2.0, 0.0, 5.0, 7.0, 9.0, 3.0, 0.0, 4.0]);
+        assert_eq!(r.firm_off, [0, 2, 2, 6, 8]);
+        assert_eq!(r.firm_len, [2, 0, 4, 2, 1]);
+        assert_eq!(firm_k(&r, 0, 2), 0.0);
+        assert_eq!(firm_k(&r, 1, 0), 0.0);
+        assert_eq!(firm_k(&r, 4, 1), 0.0);
+        assert_eq!(firm_k(&r, 4, 2), 4.0);
+
+        r.header.firms.truncate(4);
+        cut_capacities(&mut r, 2);
+        assert_eq!(r.firm_first, before.firm_first);
+        assert_eq!(r.firm_off, before.firm_off);
+        assert_eq!(r.firm_len, before.firm_len);
+        assert_eq!(r.firm_k, before.firm_k);
+        add_capacities(&mut r, 2, &[(0, 8.0), (3, 6.0)]);
+        assert_eq!(firm_k(&r, 0, 2), 8.0);
+        assert_eq!(firm_k(&r, 2, 2), 0.0);
+        assert_eq!(firm_k(&r, 3, 2), 6.0);
+    }
 
     /// The bytes of a very small run: two cells, one year, one town, one firm,
     /// one series, laid out as `record.pack` lays them out.

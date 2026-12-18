@@ -146,13 +146,13 @@ fn a_bent_schedule_adds_and_inverts() {
     close(share_at(flat, worth(flat, 0.65)), 0.65, 1e-9, "share_at past the flat piece");
 }
 
-/// The game's table of years abroad, data/abroad_history.toml at the root, read at test time (never with
+/// The table of years abroad, the crate's data/abroad_history.toml (the game's until 17 December 2026), read at test time (never with
 /// `include_str!`: an exception to matter's rule of reading only its own copy, made by the pit-machines
 /// piece, so that each rung's year is history's as the game writes it).
 fn game_years() -> toml::Table {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("data").join("abroad_history.toml");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join("abroad_history.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let t: toml::Table = toml::from_str(&text).expect("the game's data/abroad_history.toml");
+    let t: toml::Table = toml::from_str(&text).expect("its data/abroad_history.toml (the game's until 17 December 2026)");
     t["idea"].as_table().expect("[idea]").clone()
 }
 
@@ -174,7 +174,10 @@ fn the_copy_holds() {
         let knots = |v: &toml::Value| -> Vec<(f64, f64)> { v.as_array().unwrap().iter().map(|p| (num(&p[0]), num(&p[1]))).collect() };
         assert_eq!(knots(v), knots(&cs[k]), "the knots of {k}");
     }
-    let (gu, cu) = (game_uses(&f), game_uses(&copy));
+    // the machines that tend are matter's own: the game dropped them
+    let own = |u: &toml::Table| isostate_matter::labour::game_use(u["name"].as_str().unwrap()).is_some_and(|c| c.switch == Some("tending"));
+    let (gu, all) = (game_uses(&f), game_uses(&copy));
+    let cu: Vec<toml::Table> = all.iter().filter(|u| !own(u)).cloned().collect();
     let names = |us: &[toml::Table]| -> Vec<String> { us.iter().map(|u| u["name"].as_str().unwrap().to_string()).collect() };
     assert_eq!(names(&gu), names(&cu), "the uses, in order");
     for (g, c) in gu.iter().zip(&cu) {
@@ -204,7 +207,7 @@ fn the_copy_holds() {
     }
     // and the copy reads as the rule
     let rule = tasks_rule::rule();
-    assert_eq!(rule.uses.len(), gu.len());
+    assert_eq!(rule.uses.len(), all.len());
     assert!(rule.closed[tasks_rule::PRESENCE] && rule.spread[tasks_rule::PRESENCE].is_empty());
 }
 

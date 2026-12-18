@@ -1,27 +1,21 @@
-//! Saved games, as a log of orders.
+//! Saved games, as a log of edits by hand.
 //!
 //! The state of a run cannot be written out as it stands (`State`, the random
 //! streams and the observer have no serialised form), but a run is decided by
-//! its seed, its rules and the orders the player gave. So a save holds those
-//! and nothing else, and loading plays the months again, carrying each order
+//! its seed, its rules and the edits the player made. So a save holds those
+//! and nothing else, and loading plays the months again, carrying each edit
 //! out at the point it was first carried out.
 //!
-//! A game is played a month at a time (`Game::month`), and the player may give
-//! an order in any month, but nothing the player orders touches the island
-//! between a year's first month and its last. An order given at the year's
-//! turn, before the first month is played, is carried out at once, as it
-//! always was. One given later waits (`Game::waiting`): what the family is told
-//! about its decisions, its people's posts, its branches and its seat is
-//! carried out when December has been played, just before the year's books are
-//! closed, which is when the core gives such things their effect; works to
-//! build and land to buy are carried out at the turn, after the books are
-//! closed, exactly where they were when a game was played a year at a time.
+//! A game is played a month at a time (`Game::month`), and the player may make
+//! an edit in any month. Most are carried out at once; a works built or closed
+//! by hand (`Edit::at_turn`) waits for the year's turn (`Game::waiting`).
 //!
 //! ```no_run
 //! use isostate_core::save::{self, Game, Order};
-//! let mut g = Game::new(7, 6, 0);
+//! use isostate_core::edits::Edit;
+//! let mut g = Game::new(7, 0, 0);
 //! g.year().unwrap();
-//! let _ = g.give(Order::MoveSeat { town: 2 });
+//! let _ = g.give(Order::ByHand { edit: Edit::People { town: 0, factor: 1.1 } });
 //! let text = g.save(0).to_text();
 //! let again = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
 //! assert!(!again.drifted && again.refused.is_empty());
@@ -34,62 +28,46 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::content::Content;
-use crate::families::{self, Choice, Group, Posting, Stance};
 use crate::params::{Params, Rules};
 use crate::sim::{self, Sim};
-use crate::state::{Event, State};
 
-/// The layout of the file. A reader refuses a later one. Layout 2 added the
-/// months played of the year in progress, the orders waiting for the year's
-/// end, and the month an order was carried out in; a file in layout 1 has none
-/// of them and reads as a game saved at a year's turn. Layout 3 (19 November
-/// 2026, when the game's rules took the new land) writes in every save which
-/// land the game is on (`Save::land`); a file in layout 1 or 2 without the
-/// line was made on the port's island. Layout 4 (stage 5c2 of the globe,
-/// when the game's land became a piece of a globe) changes no line: a save
-/// in it stands on a piece of a globe unless it says otherwise (`"land":
-/// false`, or `"globe": false` among its island's settings). Layout 5 (14
-/// December 2026, when the planet's lowland became the game's) writes in
-/// every save on a piece of a globe whether its planet has the lowland
-/// (`Save::lowland`); a save of an earlier layout stood on it only if it was
-/// begun under the experimental rules, and is played again on the land it
-/// stood on (`Save::on_lowland`). A version before it refuses a save of
-/// layout 5, which it would play on the other land. Layout 6 (15 December
-/// 2026, when the margins' shortening was added to the land) writes the
-/// land's model in its place (`Save::land_model`, `GlobeParams::model`: 1
-/// the planet before the lowland, 2 the lowland, 3 the lowland with the
-/// shortening), so that the next change of the land is a number and not
-/// another line; a save of layout 5 reads its `lowland` as model 2 or 1.
-///
-/// From 0.3.0 the game makes one land, and a save that stood on another is
-/// read (so that a list can say what it is) and not played: every file in
-/// layout 3 or earlier, which is every save of 0.2 and before, and a file in
-/// layout 4 that says its land is not a globe's (`Save::refused`).
-pub const FORMAT: u32 = 6;
+/// Layout 9: a game has no great families of its own and its log holds
+/// edits by hand only. Older saves can still be listed, but they are not
+/// played: their orders name goods, methods and towns from a different world,
+/// or a family's orders that the game no longer takes.
+pub const FORMAT: u32 = 9;
+
+/// The viewer uses this after the file's name and "was".
+pub const EARLIER_WORLD: &str = "made for an earlier world. Use Isostate 0.6.0 to play public saves";
+
+/// Why a save of layout 7 or 8 is not played: those were written only by
+/// development builds before 0.7.0. After the file's name and "was".
+pub const EARLIER_BUILD: &str = "made by an earlier development build, and this version does not open it";
+
+/// The first layout written only by development builds (0.6.0 writes layout 6).
+const FIRST_DEVELOPMENT_LAYOUT: u32 = 7;
 
 /// Why a save of another land is not played, as a clause after "it was" or a
 /// file's name: the game's one sentence for it, on the terminal and on the
 /// start page.
 pub const EARLIER_LAND: &str = "made by an earlier version on a land this version no longer makes";
 
-/// The player's family is always the first.
-pub const PLAYER: usize = 0;
-
-/// The most families a game may have. Every family then has a surname of its
-/// own (`names::FAMILY_SURNAMES`; past that they are told apart by a numeral),
-/// and since each begins with three hundredths of the island's rent, thirty
-/// begin with nine tenths of it and no more could be given their share.
+/// The most great families a game may have. A game the viewer begins has
+/// none (the family game waits until after 1.0); the core's families stay
+/// for the tests until incomes and ownership are rebuilt. Every family has a
+/// surname of its own (`names::FAMILY_SURNAMES`), and since each begins with
+/// three hundredths of the island's rent, thirty begin with nine tenths of
+/// it and no more could be given their share.
 pub const MAX_FAMILIES: usize = crate::names::FAMILY_SURNAMES.len();
 
-/// Whether a game may have this many families: at least the player's, and
-/// no more than `MAX_FAMILIES`. Said as a clause, for a sentence that goes on
-/// to say where the number came from.
+/// Whether a game may have this many great families: none up to
+/// `MAX_FAMILIES`. Said as a clause, for a sentence that goes on to say where
+/// the number came from.
 pub fn families_allowed(n: usize) -> Result<(), String> {
-    if (1..=MAX_FAMILIES).contains(&n) {
+    if n <= MAX_FAMILIES {
         Ok(())
     } else {
-        Err(format!("a game has from 1 to {MAX_FAMILIES} families, not {n}"))
+        Err(format!("a game has from 0 to {MAX_FAMILIES} families, not {n}"))
     }
 }
 
@@ -104,143 +82,58 @@ pub fn content_last_year(rules: Rules) -> i64 {
 }
 
 /// Whether a game under these rules may be played to the year `to`: from the
-/// content's last year to `LATEST_YEAR`, and past the content's last year only
-/// under rules with the long run on (`longrun.enabled`), whose bounds on prices
-/// and the wage ride on the island's own cost of living and so can last.
-/// Said as a clause, as `families_allowed` is.
+/// content's last year to `LATEST_YEAR`. Said as a clause, as
+/// `families_allowed` is.
 pub fn last_year_allowed(rules: Rules, to: i64) -> Result<(), String> {
     let first = content_last_year(rules);
     if to < first || to > LATEST_YEAR {
         return Err(format!("a game is played to a year from {first} to {LATEST_YEAR}, not {to}"));
     }
-    if to > first && !rules.params().longrun.enabled {
-        return Err(format!(
-            "a game under the {} rules ends in {first}, because the long run (docs/rules/longrun.md) is off under them, and so it cannot be played to {to}",
-            rules.as_str()
-        ));
-    }
     Ok(())
 }
 
-/// Something the player told the family to do. Everything that changes the
-/// simulation from outside is one of these.
+/// Something the player did to the island. Everything that changes the
+/// simulation from outside is one of these. The family's orders of layouts 8
+/// and earlier (build, buy land, decide, post, stance, seat) went with the
+/// family game.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Order {
-    /// Build a works on a cell. The method goes by its name, so a save
-    /// survives methods being added to the content.
-    Found { method: String, cell: usize },
-    BuyLand { cell: usize },
-    /// Answer a decision. What was chosen is kept, not its place in the list,
-    /// so a list that has changed since cannot turn it into another answer.
-    Decide { id: u64, choice: Choice },
-    Post { member: usize, posting: Posting },
-    Stance { group: Group, town: usize, stance: Stance },
-    MoveSeat { town: usize },
-    /// An edit by hand (docs/designs/sandbox.md): not word to the family but a
-    /// change to the island, carried out at once in any month and logged with
-    /// the month it was made in; a works built or closed by hand waits for the
-    /// year's turn and is logged at month 0. The edit is a field of its own, so a line of
-    /// the log reads `{"year":1820,"month":3,"kind":"by_hand","edit":{"what":"people","town":4,"factor":0.5}}`.
+    /// An edit by hand (docs/designs/sandbox.md at v0.6.0), carried out at once in any
+    /// month and logged with the month it was made in; a works built or closed
+    /// by hand waits for the year's turn and is logged at month 0. The edit is
+    /// a field of its own, so a line of the log reads
+    /// `{"year":1820,"month":3,"kind":"by_hand","edit":{"what":"people","town":4,"factor":0.5}}`.
     ByHand { edit: crate::edits::Edit },
 }
 
 impl Order {
-    /// The order that answers decision `id` with its option `option`, as the
-    /// lists stand now.
-    pub fn decide(sim: &Sim, id: u64, option: usize) -> Result<Order, String> {
-        let pending = families::pending(&sim.st, PLAYER);
-        let Some(d) = pending.iter().find(|d| d.id == id) else {
-            return Err(format!("there is no decision {id} waiting"));
-        };
-        let Some(o) = d.options.get(option) else {
-            return Err(format!("decision {id} has {} options", d.options.len()));
-        };
-        Ok(Order::Decide { id, choice: o.choice })
-    }
-
-    /// The order to build method `method` (an index into the content) on `cell`.
-    pub fn found(sim: &Sim, method: usize, cell: usize) -> Result<Order, String> {
-        match sim.content.method_name.get(method) {
-            Some(name) => Ok(Order::Found { method: name.clone(), cell }),
-            None => Err(format!("there is no method {method}")),
+    /// The edit the order carries.
+    pub fn edit(&self) -> &crate::edits::Edit {
+        match self {
+            Order::ByHand { edit } => edit,
         }
-    }
-
-    /// Whether the order is word to the family about its own affairs (a
-    /// decision answered, a posting, what a branch does, where the seat is),
-    /// which the core gives its effect at the year's end. Given in the middle
-    /// of a year, such an order is carried out when December has been played,
-    /// before the books are closed. The others (a works to build, land to buy)
-    /// change the island at once, and wait for the turn itself. An edit by
-    /// hand is named here so that it is never taken for word to the family:
-    /// most are carried out at once (`Game::give`), and those that wait
-    /// (`Edit::at_turn`, a works built or closed) wait for the turn itself.
-    pub fn for_year_end(&self) -> bool {
-        !matches!(self, Order::Found { .. } | Order::BuyLand { .. } | Order::ByHand { .. })
     }
 }
 
 /// What an order that was carried out did.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Done {
-    /// The new works' firm id.
-    Founded(usize),
-    /// The price paid for the land.
-    Bought(f64),
     Done,
-    /// Given in the middle of a year: it waits for the year's end, and could
-    /// be carried out as things stand today.
+    /// Given in the middle of a year, a works built or closed by hand waits
+    /// for the year's turn, and could be carried out as things stand today.
     Waits,
 }
 
-/// Carry out an order for the player's family. A refused order changes nothing.
+/// Carry out an order. A refused order changes nothing. Its line is the title
+/// of the news it leaves (`edits::carry_out`).
 pub fn carry_out(sim: &mut Sim, order: &Order) -> Result<Done, String> {
-    // an edit by hand is carried out on the run itself; its line is the title
-    // of the news it leaves (`edits::carry_out`)
-    if let Order::ByHand { edit } = order {
-        return crate::edits::carry_out(sim, edit).map(|_| Done::Done);
-    }
-    let Sim { st, content: C, params: P, events, year, .. } = sim;
-    carry_out_on(st, C, P, *year, events, order)
-}
-
-/// `carry_out` on a state that need not be the run's own: an order that waits
-/// is first tried on a copy. `year` is the next year to be played.
-fn carry_out_on(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Event>, order: &Order) -> Result<Done, String> {
-    let year = &year;
-    match order {
-        Order::Found { method, cell } => {
-            let Some(m) = C.method_name.iter().position(|n| n == method) else {
-                return Err(format!("there is no method called {method}"));
-            };
-            families::found_works(st, C, P, PLAYER, m, *cell, *year, events).map(Done::Founded)
-        }
-        Order::BuyLand { cell } => families::buy_land(st, C, P, PLAYER, *cell).map(Done::Bought),
-        Order::Decide { id, choice } => {
-            let option = match st.families.get(PLAYER).and_then(|f| f.decisions.iter().find(|d| d.id == *id)) {
-                Some(d) => d.options.iter().position(|o| o.choice == *choice),
-                None => return Err(format!("there is no decision {id} waiting")),
-            };
-            match option {
-                Some(o) => families::decide(st, C, P, PLAYER, *id, o, events).map(|()| Done::Done),
-                None => Err(format!("decision {id} no longer offers that choice")),
-            }
-        }
-        Order::Post { member, posting } => families::post_member(st, PLAYER, *member, *posting).map(|()| Done::Done),
-        Order::Stance { group, town, stance } => families::set_stance(st, PLAYER, *group, *town, *stance).map(|()| Done::Done),
-        Order::MoveSeat { town } => families::move_seat(st, PLAYER, *town).map(|()| Done::Done),
-        // the copy of the island never sees an edit: it is carried out on the run itself
-        Order::ByHand { .. } => Err("an edit by hand is carried out on the island itself, never tried on a copy".to_string()),
-    }
+    crate::edits::carry_out(sim, order.edit()).map(|_| Done::Done)
 }
 
 /// An order and when it was carried out: the last year played at the time,
-/// and how many months of the year after it had been played. That is none for
-/// an order carried out at a year's turn, before the next year was worked out
-/// (every order of a game played a year at a time), and twelve for word to the
-/// family that was given in the middle of a year and carried out at its end,
-/// before its books were closed.
+/// and how many months of the year after it had been played (none for one
+/// carried out at a year's turn).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Given {
     pub year: i64,
@@ -254,7 +147,7 @@ fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
-/// What became of an order that waited for the year's end.
+/// What became of an order that waited for the year's turn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Outcome {
     pub order: Order,
@@ -270,29 +163,40 @@ pub struct RulesId {
     /// content), so a mechanism added or retuned since the save shows. It does
     /// not see changes to the code; `Save::check` does.
     pub fingerprint: String,
+    /// Required for the combined game. Older files may omit it.
+    #[serde(default, skip_serializing_if = "crate::params::is_default")]
+    pub market_news: bool,
 }
 
 /// The rules as a save names them, with their numbers as they are today.
 pub fn rules_id(rules: Rules) -> RulesId {
+    let params = rules.params();
     let mut h = Fnv::new();
-    h.bytes(serde_json::to_string(&rules.params()).unwrap_or_default().as_bytes());
+    h.bytes(serde_json::to_string(&params).unwrap_or_default().as_bytes());
     // the content has no serialised form, but it prints; its one table with
     // no order of its own (the goods by name) is left out
     // tree: with the tree's stages the rules lay over it, so a change to any stage of data/content.toml shows
-    let mut content = crate::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
+    let mut content = crate::tree::content(&params, rules.content()).unwrap_or_else(|_| rules.content());
     content.good_index.clear();
     h.bytes(format!("{content:?}").as_bytes());
-    RulesId { name: rules.as_str().to_string(), fingerprint: h.hex() }
+    RulesId { name: rules.as_str().to_string(), fingerprint: h.hex(), market_news: params.market_news.enabled }
 }
 
-/// The parameters of a game on island `seed` with `families` families.
+/// The parameters of a game on island `seed` with `families` great families.
+/// A game the viewer begins has none: its land and works belong to landlords
+/// and households.
 pub fn params(rules: Rules, seed: u64, families: usize) -> Params {
     let mut P = rules.params();
     P.seed = seed;
-    P.n_families = families.max(1);
-    // longrun (docs/rules/longrun.md): the stand-in for growth is for sweeps,
-    // and a game is never played under it
-    P.longrun.standin_growth = false;
+    P.n_families = families;
+    P
+}
+
+/// FOR THE TESTS: `params` under the game's rules, for the small content
+/// (`params::test_params`, `tree::test_content`).
+pub fn small_params(seed: u64, families: usize) -> Params {
+    let mut P = params(Rules::Game, seed, families);
+    crate::params::small(&mut P);
     P
 }
 
@@ -310,19 +214,24 @@ pub fn params_to(rules: Rules, seed: u64, families: usize, to: i64) -> Result<Pa
 
 /// The parameters a game is begun on (`Game::begin_on`), and the start's
 /// switches as it was begun with them: the rules to the year `to`, the start,
-/// its switches, the island's settings, and the land's model where `model`
-/// names one (`GlobeParams::set_model`). `Save::params` asks the same of a
-/// save without playing it.
+/// its switches and the island's settings. A save is checked before either
+/// replay or the start page's planet preparation (`Save::params`).
 #[allow(clippy::too_many_arguments)]
-fn params_on(rules: Rules, seed: u64, families: usize, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, model: Option<u32>) -> Result<(Params, Switches), String> {
+fn params_on(rules: Rules, seed: u64, families: usize, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, saved: Option<&Save>) -> Result<(Params, Switches), String> {
+    if let Some(save) = saved {
+        save.sound()?;
+        if let Some(why) = save.refused() {
+            return Err(why.to_string());
+        }
+    }
     let mut P = params_to(rules, seed, families, to)?;
     if landfall {
         crate::landfall::landfall(&mut P);
     }
-    let begun = switches.set(&mut P);
+    let begun = switches.for_start(landfall)?;
     island.set(&mut P)?;
-    if let Some(m) = model {
-        P.land.globe.set_model(m)?;
+    if let Some(save) = saved {
+        P.land.globe.set_model(save.model())?;
     }
     Ok((P, begun))
 }
@@ -340,30 +249,24 @@ pub struct Game {
     /// Months of the year in progress (`sim.year`) that have been played, 0 to
     /// 11: none at a year's turn.
     pub month: usize,
-    /// Orders given since the year's first month was played, in the order
-    /// they were given. They wait for the year's end (see the top of this file).
+    /// Works built or closed by hand since the year's first month was played,
+    /// in the order they were given. They wait for the year's turn.
     pub waiting: Vec<Order>,
-    /// What became of the orders carried out at the last year's end, until
-    /// `turn` hands it over.
+    /// What became of the orders carried out at the last turn, until `turn`
+    /// hands it over.
     outcomes: Vec<Outcome>,
     /// The start's two switches, where the game was begun with either set
     /// otherwise than its start sets it (`Game::begin`); kept in its save.
     pub begun: Switches,
 }
 
-/// The start's own two switches (docs/rules/landfall.md, "The start's
-/// switches"): settlers by ship (`immigration.enabled`) and ideas by sea
-/// (`abroad.ideas`), each on at landfall and off on the settled island. A game
-/// may be begun with either the other way; None is the start's own. A switch
-/// thrown in the middle of a game is an edit like any other (`Edit::Rule`),
-/// kept in the game's log: these say only how the game began.
+/// Older files can describe a start with different rules. Keep the
+/// fields for the inventory and refuse incompatible games before replay.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Switches {
     pub settlers: Option<bool>,
     pub ideas_by_sea: Option<bool>,
-    /// The experimental rules (`experimental.rs`, docs/designs/experimental.md):
-    /// the newest switches, not yet the game's, laid on the start before the
-    /// two above. Off as every game comes.
+    /// Recognise a retired ruleset in metadata without applying it.
     pub experimental: bool,
 }
 
@@ -373,23 +276,12 @@ impl Switches {
         self.settlers.is_none() && self.ideas_by_sea.is_none() && !self.experimental
     }
 
-    /// `P`, a start already made, with these switches set, and the switches
-    /// as they then differ from the start's own: one asked for as the start
-    /// already has it is the start's own, None. Only the switch is thrown, as
-    /// the Rules tab throws it; the rule's numbers are the start's.
-    pub fn set(self, P: &mut Params) -> Switches {
-        if self.experimental {
-            crate::experimental::lay(P).expect("the experimental rules are set as --set sets them (tests/experimental.rs)");
+    /// A ship can bring people to Landfall. Neither start imports ideas.
+    fn for_start(self, landfall: bool) -> Result<Self, String> {
+        if self.experimental || self.ideas_by_sea == Some(true) || self.settlers.is_some_and(|on| on != landfall) {
+            return Err("this game uses different opening rules".into());
         }
-        let settlers = self.settlers.filter(|&on| on != P.immigration.enabled);
-        if let Some(on) = settlers {
-            P.immigration.enabled = on;
-        }
-        let ideas_by_sea = self.ideas_by_sea.filter(|&on| on != P.abroad.ideas);
-        if let Some(on) = ideas_by_sea {
-            P.abroad.ideas = on;
-        }
-        Switches { settlers, ideas_by_sea, experimental: self.experimental }
+        Ok(Self::default())
     }
 }
 
@@ -416,9 +308,7 @@ impl Game {
     /// come with it (docs/rules/landfall.md), played to the year `to` (as
     /// `under_to`). The viewer's `--landfall`.
     pub fn landfall_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
-        let mut P = params_to(rules, seed, families, to)?;
-        crate::landfall::landfall(&mut P);
-        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
+        Game::begin(rules, seed, families, started, to, true, Switches::default())
     }
 
     /// A new game played to the year `to`, from landfall or the settled
@@ -443,38 +333,44 @@ impl Game {
         Game::begin_on(rules, seed, families, started, to, landfall, switches, island, None)
     }
 
-    /// `begin_with`, on the land of the model `model` names
-    /// (`GlobeParams::model`), where it names one: how a save is played
-    /// again on the land it was begun on (`Save::model`). None is the
-    /// game's land as the rules have it, `begin_with` to the bit.
+    /// Replay a current game on its own land, or begin a new one.
     #[allow(clippy::too_many_arguments)]
-    fn begin_on(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, model: Option<u32>) -> Result<Game, String> {
-        let (P, begun) = params_on(rules, seed, families, to, landfall, switches, island, model)?;
+    fn begin_on(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, saved: Option<&Save>) -> Result<Game, String> {
+        let (P, begun) = params_on(rules, seed, families, to, landfall, switches, island, saved)?;
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
-    /// FOR THE TESTS: a game on the tests' frozen island (`params::
-    /// test_island`, which says why it stays), or with `old` on the tests'
-    /// old island (`params::test_old_island`), as `begin_with` begins one on
-    /// the game's land. A test of a rule's own mechanism that needs a game,
-    /// with its turns and its orders, stands here. Nothing a player runs
-    /// calls it, and `load` refuses a save of such a game, as it refuses a
-    /// save of 0.2: a test that must save one and go on with it asks
-    /// `load_on_test_island`.
+    /// FOR THE TESTS: a game on the tests' land (`params::test_land`, which
+    /// says why it is there) and the small content (`tree::test_content`), as
+    /// `begin_with` begins one on the game's land. A test of a rule's own
+    /// mechanism that needs a game, with its turns and its orders, stands
+    /// here. Nothing a player runs calls it, and `load` refuses a save of such
+    /// a game: a test that must save one and go on with it asks
+    /// `load_on_test_land`.
     #[allow(clippy::too_many_arguments)]
-    pub fn on_test_island(rules: Rules, seed: u64, families: usize, started: u64, to: i64, old: bool, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+    pub fn on_test_land(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
-        if old {
-            crate::params::test_old_island(&mut P);
-        } else {
-            crate::params::test_island_land(&mut P);
-        }
+        crate::params::small(&mut P);
+        crate::params::test_land_on(&mut P);
         if landfall {
             crate::landfall::landfall(&mut P);
         }
-        let begun = switches.set(&mut P);
+        let begun = switches.for_start(landfall)?;
         island.set(&mut P)?;
-        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+        Ok(Game { sim: sim::try_start(&P, crate::tree::test_content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+    }
+
+    /// FOR THE TESTS: a new game under the game's rules on the tests' land
+    /// and the small content (`on_test_land`), to 1900: what a test of one
+    /// mechanism plays where a player's game would be `Game::new`. Its save
+    /// is opened with `load_on_test_land`.
+    pub fn small(seed: u64, families: usize, started: u64) -> Game {
+        Game::small_to(seed, families, started, 1900).expect("a game on the tests' land begins")
+    }
+
+    /// FOR THE TESTS: `small`, played to the year `to`.
+    pub fn small_to(seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
+        Game::on_test_land(Rules::Game, seed, families, started, to, false, Switches::default(), &crate::island::Island::default())
     }
 
     /// The island's settings the game was made with (island.rs): None where a
@@ -496,10 +392,10 @@ impl Game {
         self.sim.end_year
     }
 
-    /// Whether the land's rule is on: in every game, since a game's land is a
-    /// piece of a globe. (False only on the tests' old island.)
+    /// Whether the game stands on land the land's rule made: every game,
+    /// since a game's land is a piece of a planet (a save says it, `Save::land`).
     pub fn on_land(&self) -> bool {
-        self.sim.params.land.enabled
+        true
     }
 
     /// The last year played (the year before the first, if none has been).
@@ -518,22 +414,16 @@ impl Game {
         self.month == 0
     }
 
-    /// Play the next month. After December the year ends: word to the family
-    /// that waited is carried out, the books are closed, and this says true.
-    /// The works and land that waited are carried out by `turn`, which a
-    /// caller that wants to see the year as it ended calls afterwards (the
-    /// next `month` or `give` does it otherwise).
+    /// Play the next month. After December the year ends: the books are
+    /// closed, and this says true. The works that waited are carried out by
+    /// `turn`, which a caller that wants to see the year as it ended calls
+    /// afterwards (the next `month` or `give` does it otherwise).
     pub fn month(&mut self) -> Result<bool, String> {
         self.settle();
         self.play_month()?;
         if self.month < 12 {
             return Ok(false);
         }
-        let (now, later): (Vec<Order>, Vec<Order>) = std::mem::take(&mut self.waiting).into_iter().partition(|o| o.for_year_end());
-        for order in now {
-            self.carry(order);
-        }
-        self.waiting = later;
         self.close_year();
         Ok(true)
     }
@@ -569,77 +459,37 @@ impl Game {
         }
     }
 
-    /// At a year's turn: carry out the works and land that waited for it, and
-    /// say what became of every order that waited for this year's end, in the
-    /// order they were carried out.
+    /// At a year's turn: carry out the works that waited for it, and say what
+    /// became of each, in the order they were carried out.
     pub fn turn(&mut self) -> Vec<Outcome> {
         self.settle();
         std::mem::take(&mut self.outcomes)
     }
 
     /// Play on to the next year's turn (the whole year, from a turn). As
-    /// `month` does, it leaves the works and land that waited to `turn`.
+    /// `month` does, it leaves the works that waited to `turn`.
     pub fn year(&mut self) -> Result<(), String> {
         while !self.month()? {}
         Ok(())
     }
 
-    /// The island as it would stand if the waiting orders were carried out
-    /// today, one after another; those that could not be are passed over.
-    /// An edit by hand that waits is passed over too (`carry_out_on` never
-    /// carries one out on a copy), so a family's order is tried as it would
-    /// have been without it.
-    fn with_waiting(&self) -> State {
-        let Sim { content: C, params: P, year, .. } = &self.sim;
-        let mut st = self.sim.st.clone();
-        for order in &self.waiting {
-            let _ = carry_out_on(&mut st, C, P, year + 1, &mut Vec::new(), order);
-        }
-        st
-    }
-
-    /// The player's family as it would stand if the waiting orders were
-    /// carried out today (None when nothing waits): what the family has been
-    /// told, for an interface to show before it has happened. It copies the
-    /// island to find out, so it is for asking after an order, not every month.
-    pub fn foreseen(&self) -> Option<families::FamilyReport> {
-        if self.waiting.is_empty() {
-            return None;
-        }
-        families::family_report(&self.with_waiting(), &self.sim.content, &self.sim.params, PLAYER).ok()
-    }
-
-    /// Give an order. At a year's turn it is carried out at once and written
-    /// in the log. In the middle of a year it is tried on a copy of the island
-    /// with the orders already waiting, and if it could be carried out today
-    /// it waits with them for the year's end (`Done::Waits`). A refused order
-    /// is not kept, and changes nothing. An edit by hand (`Order::ByHand`) is
-    /// carried out at once in any month, after whatever waited for a turn it
-    /// is given at, and logged with the months played so far, so that `load`
-    /// carries it out again before the same month. An edit of the kind that
-    /// waits (`Edit::at_turn`: a works built or closed) is carried out at once
-    /// only at a turn: given in the middle of a year it is checked on the run
-    /// itself (`edits::check`, which only reads; the island is never copied
-    /// for an edit) and waits, to be carried out at the next turn after the
-    /// orders given before it, and logged at month 0.
+    /// Give an order. An edit by hand is carried out at once in any month,
+    /// after whatever waited for a turn it is given at, and logged with the
+    /// months played so far, so that `load` carries it out again before the
+    /// same month. An edit of the kind that waits (`Edit::at_turn`: a works
+    /// built or closed) is carried out at once only at a turn: given in the
+    /// middle of a year it is checked on the run itself (`edits::check`, which
+    /// only reads) and waits, to be carried out at the next turn after the
+    /// orders given before it, and logged at month 0. A refused order is not
+    /// kept, and changes nothing.
     pub fn give(&mut self, order: Order) -> Result<Done, String> {
-        let at_once = match &order {
-            Order::ByHand { edit } => !edit.at_turn(),
-            _ => false,
-        };
-        if self.month == 0 || at_once {
+        if self.month == 0 || !order.edit().at_turn() {
             self.settle();
             let done = carry_out(&mut self.sim, &order)?;
             self.orders.push(Given { year: self.last_year(), month: self.month, order });
             return Ok(done);
         }
-        if let Order::ByHand { edit } = &order {
-            crate::edits::check(&self.sim, edit)?;
-            self.waiting.push(order);
-            return Ok(Done::Waits);
-        }
-        let mut st = self.with_waiting();
-        carry_out_on(&mut st, &self.sim.content, &self.sim.params, self.sim.year + 1, &mut Vec::new(), &order)?;
+        crate::edits::check(&self.sim, order.edit())?;
         self.waiting.push(order);
         Ok(Done::Waits)
     }
@@ -654,20 +504,16 @@ impl Game {
 
     /// The game as a save, written at `now` (seconds since 1970).
     pub fn save(&self, now: u64) -> Save {
-        let me = families::family_report(&self.sim.st, &self.sim.content, &self.sim.params, PLAYER).ok();
         Save {
             format: FORMAT,
             version: env!("CARGO_PKG_VERSION").to_string(),
-            rules: rules_id(self.rules),
+            rules: RulesId { market_news: self.sim.params.market_news.enabled, ..rules_id(self.rules) },
             seed: self.sim.params.seed,
             families: self.sim.params.n_families,
             started: self.started,
             saved: utc(now),
             year: self.last_year(),
             month: self.month,
-            family: me.as_ref().map(|r| r.surname.clone()).unwrap_or_default(),
-            seat: me.as_ref().map(|r| r.seat_name.clone()).unwrap_or_default(),
-            worth: me.as_ref().map(|r| r.net_worth.round() as i64).unwrap_or(0),
             check: check(&self.sim),
             land: self.on_land(),
             landfall: self.sim.params.start.landfall,
@@ -676,7 +522,8 @@ impl Game {
             experimental: self.begun.experimental,
             island: self.island(),
             lowland: None,
-            land_model: (self.sim.params.land.enabled && self.sim.params.land.globe.enabled).then_some(self.sim.params.land.globe.model()),
+            // (none on the tests' land, which `load` refuses for it: `load_on_test_land`)
+            land_model: (self.sim.params.land.globe.frozen.is_none()).then_some(self.sim.params.land.globe.model()),
             to: (self.to() != content_last_year(self.rules)).then_some(self.to()),
             orders: self.orders.clone(),
             waiting: self.waiting.clone(),
@@ -702,15 +549,6 @@ pub struct Save {
     /// Months of the year after it that had been played, 0 to 11 (layout 2).
     #[serde(default)]
     pub month: usize,
-    /// The player's family, its seat and its net worth then. Only for people
-    /// (a card that offers to go on, someone reading the file): loading works
-    /// them out again.
-    #[serde(default)]
-    pub family: String,
-    #[serde(default)]
-    pub seat: String,
-    #[serde(default)]
-    pub worth: i64,
     /// A fingerprint of the island as it stood (`check`).
     #[serde(default)]
     pub check: String,
@@ -734,12 +572,12 @@ pub struct Save {
     /// and played as it always was. A switch thrown later is in the orders.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settlers: Option<bool>,
-    /// Ideas by sea (`abroad.ideas`) as the game began, as `settlers` is.
+    /// Ideas by sea as the game began, as `settlers` is: a rule since gone,
+    /// kept so that an old save that names it reads, and is refused when it
+    /// says it was on (`Switches::for_start`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ideas_by_sea: Option<bool>,
-    /// Begun under the experimental rules (`Switches::experimental`), and
-    /// played again under them. Left out of the file for a game under the
-    /// game's rules, so every such save is written as it always was.
+    /// Earlier files and the tests can name experimental starts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub experimental: bool,
     /// The island's settings the game was made with (island.rs), those that
@@ -750,7 +588,7 @@ pub struct Save {
     #[serde(default, skip_serializing_if = "crate::island::Island::plain")]
     pub island: crate::island::Island,
     /// Whether the planet the game stood on has the lowland
-    /// (`GlobeParams::arcshore`; docs/designs/globe.md, "The lowland made the
+    /// (`GlobeParams::arcshore`; docs/designs/globe.md at the tag v0.6.0, "The lowland made the
     /// game's"): `"lowland": true` in every save of a game on a piece of a
     /// globe in layout 5. A save of an earlier layout says nothing of it,
     /// and one of a later layout says the land's model in its place
@@ -770,7 +608,8 @@ pub struct Save {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<i64>,
     pub orders: Vec<Given>,
-    /// Orders given since the year's turn, waiting for the year's end (layout 2).
+    /// Works built or closed by hand since the year's turn, waiting for the
+    /// next (layout 2).
     #[serde(default)]
     pub waiting: Vec<Order>,
 }
@@ -800,20 +639,23 @@ impl Save {
         out
     }
 
-    /// Why this version does not play the save, if it does not: it stood on
-    /// a land the game no longer makes (`EARLIER_LAND`). That is a save on
-    /// the first model's island (`"land": false`), a save that says its land
-    /// is not a globe's (`"globe": false` among its island's settings: the
-    /// tests' frozen island, or a game of the days between the globe and
-    /// 0.3.0), and a save in layout 3 or earlier that says nothing of a globe
-    /// (0.2 and before, when the island maker's island was the land as it
-    /// came). A save of those layouts that says `"globe": true` stood on a
-    /// piece of a globe and is played. A refused save still reads
-    /// (`from_text`), so that a list of saved games can say what it is and
-    /// why it is not gone on with; `load` refuses it.
+    /// Read the metadata of earlier games for the list of saves. Neither
+    /// replay nor planet preparation may use them as a new game's inputs.
     pub fn refused(&self) -> Option<&'static str> {
         let globe = self.island.globe.unwrap_or(self.format >= 4);
-        (!self.land || !globe).then_some(EARLIER_LAND)
+        if !self.land || !globe {
+            return Some(EARLIER_LAND);
+        }
+        if self.format >= FIRST_DEVELOPMENT_LAYOUT && self.format < FORMAT {
+            return Some(EARLIER_BUILD);
+        }
+        if self.format < FORMAT {
+            return Some(EARLIER_WORLD);
+        }
+        if self.land_model.is_none() || self.rules.name != Rules::Game.as_str() || self.switches().for_start(self.landfall).is_err() {
+            return Some("made with a different land or set of opening rules");
+        }
+        None
     }
 
     pub fn from_text(text: &str) -> Result<Save, String> {
@@ -826,13 +668,23 @@ impl Save {
             }
             Some(_) => {}
         }
+        // an earlier layout is listed and never played (`refused`): its orders
+        // may be a family's, which this version no longer reads, so they are
+        // left out of what is read
+        let mut value = value;
+        if value.get("format").and_then(|f| f.as_u64()).is_some_and(|f| f < FORMAT as u64) {
+            if let Some(fields) = value.as_object_mut() {
+                fields.insert("orders".to_string(), serde_json::Value::Array(Vec::new()));
+                fields.insert("waiting".to_string(), serde_json::Value::Array(Vec::new()));
+            }
+        }
         let save: Save = serde_json::from_value(value).map_err(|e| format!("not a saved game: {e}"))?;
         save.sound()?;
         Ok(save)
     }
 
     /// Whether the file says only what a game could have written: a number of
-    /// families a game may have, a year among the island's years, a month
+    /// great families a game may have, a year among the island's years, a month
     /// that is a month. A file that says otherwise was not written by the
     /// game, or was changed afterwards, and it is refused before anything is
     /// played: a save doctored to the year 5000 was once taken at its word.
@@ -842,6 +694,12 @@ impl Save {
     pub fn sound(&self) -> Result<(), String> {
         if self.format == 0 {
             return Err("not a saved game the game wrote: it says it is in layout 0, and the first layout was 1".to_string());
+        }
+        if self.format > FORMAT {
+            return Err(format!("saved by a later version of the game (layout {}; this one reads up to {FORMAT})", self.format));
+        }
+        if self.format == FORMAT && !self.rules.market_news {
+            return Err(format!("not a saved game the game wrote: layout {FORMAT} requires monthly market news (rules.market_news)"));
         }
         if let Err(why) = families_allowed(self.families) {
             return Err(format!("not a saved game the game wrote: it names {} families, and {why}", self.families));
@@ -864,7 +722,7 @@ impl Save {
         if self.month > 11 {
             return Err(format!("not a saved game the game wrote: it says {} months of a year had been played, and a save is made before the twelfth", self.month));
         }
-        // (twelve is word to the family carried out after December, before the books were closed)
+        // (twelve was word to a family, carried out after December, in layouts before 9)
         if let Some(given) = self.orders.iter().find(|g| g.month > 12) {
             return Err(format!("not a saved game the game wrote: it has an order dated {} months into {}, and a year has twelve", given.month, given.year + 1));
         }
@@ -900,7 +758,7 @@ impl Save {
     /// `land.globe`), and the start page to make that planet before the game
     /// is gone on with.
     pub fn params(&self) -> Result<Params, String> {
-        Ok(params_on(self.played_under(), self.seed, self.families, self.last_year_of_game(), self.landfall, self.switches(), &self.island, Some(self.model()))?.0)
+        Ok(params_on(self.played_under(), self.seed, self.families, self.last_year_of_game(), self.landfall, self.switches(), &self.island, Some(self))?.0)
     }
 
     /// Whether the game stood on a planet that this version makes anew, with
@@ -918,7 +776,7 @@ impl Save {
     /// lowland that a new game has, say). What the card of a game gone on with says of a new game
     /// that takes its place rests on this.
     pub fn same_land_anew(&self) -> bool {
-        !self.planet_anew() && params(self.played_under(), self.seed, self.families).land.globe.model() == self.model()
+        self.refused().is_none() && !self.planet_anew() && params(self.played_under(), self.seed, self.families).land.globe.model() == self.model()
     }
 
     /// The last year the game is played to: its own (`to`), or the content's.
@@ -926,10 +784,7 @@ impl Save {
         self.to.unwrap_or_else(|| content_last_year(self.played_under()))
     }
 
-    /// The rules it was played under. A name this version does not know is
-    /// taken for the game's, which every game a player starts is under; so
-    /// is "port", the rules that went on 3 December 2026 (such a save is played
-    /// again under the game's rules and says its rules have changed).
+    /// The name on an old file may be unknown. It can be listed but cannot be played.
     pub fn played_under(&self) -> Rules {
         Rules::parse(&self.rules.name).unwrap_or(Rules::Game)
     }
@@ -960,40 +815,28 @@ pub struct Loaded {
 /// before the orders given at its turn (as a viewer gets a year before the
 /// player answers it).
 pub fn load(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
-    if save.format > FORMAT {
-        return Err(format!("saved by a later version of the game (layout {}; this one reads up to {FORMAT})", save.format));
-    }
-    // a save made in memory has not been through `from_text`
-    save.sound()?;
-    // a game on a land this version no longer makes is not played again, on another land
-    // or at all: its orders name squares of an island that is not there
-    if let Some(why) = save.refused() {
-        return Err(why.to_string());
-    }
-    // played to the year it was begun to (a save that does not say is a game to 1900)
+    // Game::begin_on checks the save before applying its settings. This
+    // also covers a save passed in memory without going through from_text.
     let to = save.last_year_of_game();
-    // and from the start it says, with the start's switches as it began
-    // and on the piece of a globe its settings made (island.rs), on the land's model it stood on
-    let game = Game::begin_on(save.played_under(), save.seed, save.families, save.started, to, save.landfall, save.switches(), &save.island, Some(save.model()))?;
+    let game = Game::begin_on(save.played_under(), save.seed, save.families, save.started, to, save.landfall, save.switches(), &save.island, Some(save))?;
     replay(save, game, each_year)
 }
 
-/// FOR THE TESTS: `load`, for a save of a game on the tests' frozen island
-/// or their old one (`Game::on_test_island`), which `load` refuses as it
-/// refuses every save of a land the game no longer makes. A test of a rule's
-/// own mechanism that saves a game on the frozen island and goes on with it
-/// asks this; nothing a player runs does. A save of 0.2 is refused here too:
-/// it is in an earlier layout.
-pub fn load_on_test_island(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
+/// FOR THE TESTS: `load`, for a save of a game on the tests' land
+/// (`Game::on_test_land`), which `load` refuses as it refuses every save of a
+/// land the game does not make: such a save says no land's model. A test of a
+/// rule's own mechanism that saves a game there and goes on with it asks
+/// this; nothing a player runs does.
+pub fn load_on_test_land(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
     if save.format != FORMAT {
-        return Err(format!("{EARLIER_LAND} (layout {}, and the tests' island is saved in layout {FORMAT})", save.format));
+        return Err(format!("{EARLIER_LAND} (layout {}, and the tests' land is saved in layout {FORMAT})", save.format));
     }
     save.sound()?;
-    if save.refused().is_none() {
-        return Err("this save stands on a piece of a globe: load plays it".to_string());
+    if !save.land || save.land_model.is_some() || save.island.globe.is_some() {
+        return Err("this save does not stand on the tests' land".to_string());
     }
     let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea, experimental: save.experimental };
-    let game = Game::on_test_island(save.played_under(), save.seed, save.families, save.started, save.last_year_of_game(), !save.land, save.landfall, switches, &save.island)?;
+    let game = Game::on_test_land(save.played_under(), save.seed, save.families, save.started, save.last_year_of_game(), save.landfall, switches, &save.island)?;
     replay(save, game, each_year)
 }
 

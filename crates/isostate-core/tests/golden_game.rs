@@ -1,105 +1,50 @@
-//! The game's golden runs: seed 7 under the game's rules (`default_params()` and
-//! `default_content()`) with six families, to 1900 and on to 2050, from each of the
-//! two starts, which must come out byte for byte as they did when the hashes were
-//! taken: the settled island's in `golden_game.txt`, landfall's (`--start
-//! landfall`, one town in a corner with the rules that come with it,
-//! docs/rules/landfall.md) in `golden_landfall.txt`. The two starts are two tests
-//! of one program, each with its own file, and everything below holds for each.
+//! The game's checksum: planet 7 under the game's rules (`default_params()`
+//! and `default_content()`, the 300 goods) with no great families, from 1750 to
+//! the end of `END`, from each of the two starts: the settled island's hashes
+//! in `golden_game.txt`, landfall's in `golden_landfall.txt`. The two starts
+//! are two tests of one program, each with its own file.
 //!
-//! The land as it comes is a piece of a globe (stage 5c2 of the globe,
-//! docs/designs/globe.md): seed 7 is the played area of planet 7, read from the
-//! folder of kept planets (`ISOSTATE_GLOBE_CACHE`, else the machine's temporary
-//! folder) and made there, in about a minute, when it is not kept. It is the
-//! game's one land since 0.3.0. (Until then the island maker's island had the
-//! same two starts held in `golden_island.txt` and `golden_island_landfall.txt`,
-//! two ignored tests here: the ruler for "with the globe off the game is as it
-//! was", which nothing asks any more. The island maker now makes the tests'
-//! frozen island alone, `params::test_island()`, and `tests/test_island.rs`
-//! holds that land to the bit, in seconds, without holding an economy.)
-//!
-//! `golden.rs` holds the port and cannot see the game: under `default_params()`
-//! nearly every hook of the game's rules returns on its first line. This test
-//! is the same idea on the rules a game is played under (the architecture
-//! review's change A1, `docs/designs/architecture.md`). It hashes four things
-//! apart, so that a failure says which moved:
-//!
-//! - **economy**: `series_monthly.csv` as `isostate-core run` writes it, less
-//!   the books' own columns;
-//! - **books**: the books' own series (`acct_`, `accounts::own_series`) with the
-//!   year and month, which watch the economy and never touch it, so a change to
-//!   the books alone shows here and nowhere else in the series;
-//! - **news**: `events.json`;
-//! - **run.bin**: the record the viewer draws, as `record::pack` writes it, with
-//!   the date it was written (`meta.generated`) set to `0000-00-00`, since that
-//!   is the only byte of it that depends on the day.
-//!
-//! And it hashes them in two eras, so that a failure also says which century
-//! moved: **1750-1900**, the played century, from a run that ends in 1900 as
-//! the game always has; and **1901-2050**, the run to 2050's century, from a
-//! run of the same island on to 2050: its months and its news from 1901 on, and
-//! its whole `run.bin` (which holds the years before 1901 too, so it moves with
-//! either era). A change that acts only after 1900 moves the second era alone.
-//!
-//! The first era is hashed blind to what content added after 1900 changes
-//! without changing the run (`blind_series`, `blind_news`): a column of the
-//! series that is nothing in every month to 1900 is left out (a new method's
-//! output, which nothing makes before it is found), and the news names an
-//! invention by its name, not by its place in the content's list, which a new
-//! method placed before it moves on. A column that is anything but nothing in
-//! any month still counts, and so does every other field of the news. The
-//! first era has no `run.bin` of its own: the record carries the content's
-//! lists, so a new entry anywhere moves it, and the second era's `run.bin`
-//! already holds the years to 1900. The second era is hashed strictly, as it
-//! was. (Before 20 November 2026 the first era was strict too, and a piece
-//! that only added offices after 1900 moved three of its four.)
-//!
-//! The hash is 64-bit FNV-1a, as in `golden.rs`. Three runs go side by side on
-//! three threads: the run to 1900, and the run to 2050 twice. Before anything
-//! is set against the stored hashes, two things must hold. The two runs to
-//! 2050 must agree: if they do not, the run is not repeatable (it reads a
-//! clock, a thread, an environment variable or the order of a hash map), which
-//! is a fault whatever the hashes say. And the run to 2050 must pass through
-//! the run to 1900: its months and news to 1900 are those of the run that ends
-//! there, or the end year reaches back into the years before it.
-//!
-//! Unlike the port's hashes, these are meant to move: every change to the
-//! game's rules made on purpose moves at least one of them. When that happens
-//! they are taken again on the merged tree with one command,
+//! **What these hashes are for.** They say whether two machines play the same
+//! game, and nothing more: the Mac and Linux workflow runs this test against
+//! the hashes taken on Windows. They are not a gate on the game moving. Every
+//! change to the game's rules moves them, and that is expected: take them
+//! again on the merged tree with one command,
 //!
 //! ```text
 //! ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 //! ```
 //!
-//! which checks the two things above for both starts, writes the seven hashes of
-//! each start that moved into its file with the reason added below the file's
-//! earlier `# Taken:` lines (its history, kept), prints which moved, and passes;
-//! a start whose seven did not move keeps its file as it was. One start alone:
-//! add `landfall` to the command (after `--test golden_game`) for landfall's,
-//! or `--exact seed_7_under_the_games_rules_is_unchanged` after the `--` for
-//! the settled island's.
-//! (`ISOSTATE_GOLDEN_PRINT=1` instead checks nothing and stops with the seven
-//! lines, for pasting by hand.) The commit that does it
-//! says which moved and why (`docs/rules/README.md`, "The game's golden test",
-//! says who may and when).
+//! which writes the four hashes of each start that moved into its file with
+//! the reason as its one `# Taken:` line (git keeps the earlier ones), prints
+//! which moved, and passes; a start whose four did not move keeps its file as
+//! it was. One start alone: add `landfall` after `--test golden_game` for
+//! landfall's, or `--exact seed_7_under_the_games_rules_is_unchanged` after
+//! the `--` for the settled island's. `ISOSTATE_GOLDEN_PRINT=1` checks nothing
+//! and stops with the four lines.
 //!
-//! To look at a change rather than only see it, run
+//! It hashes four things apart, so that a failure says which moved: the
+//! **economy** (`series_monthly.csv` as `isostate-core run` writes it, less
+//! the books' own columns), the **books** (the books' own series, `acct_`,
+//! with the year and month), the **news** (`events.json`) and **run.bin** (the
+//! record the viewer draws, with the date it was written blanked). The hash is
+//! 64-bit FNV-1a.
 //!
-//! ```text
-//! ISOSTATE_GOLDEN_DUMP=some/dir cargo test -p isostate-core --test golden_game
-//! ```
+//! One thing is a fault whatever the hashes say, and is checked before them:
+//! the run is played twice side by side, and the two must agree. If they do
+//! not, the run reads a clock, a thread, an environment variable or the order
+//! of a hash map.
 //!
-//! before and after: it writes `game6/` (the run to 1900) and `game6-2050/`
-//! (the run to 2050) under that directory, and `landfall6/` and
-//! `landfall6-2050/` for landfall, each with `series_monthly.csv`,
-//! `events.json` and `run.bin` (the last with its date blanked, as hashed),
-//! ready for a diff. The second long run goes to `game6-2050-again/`
-//! or `landfall6-2050-again/`. A disagreement within the pair also
-//! reports the first different monthly reading before rounding.
+//! (Until 17 December 2026 this ran each start three times, once to 1900 and
+//! twice to 2050, at about an hour of processor time on the 300 goods; it
+//! also held that the run to 2050 passed through the run to 1900. It now
+//! plays to `END` so that the checksum is cheap enough to run on three
+//! platforms.)
 //!
+//! `ISOSTATE_GOLDEN_DUMP=some/dir` writes `game6/` and `landfall6/` (the
+//! first run's `series_monthly.csv`, `events.json` and `run.bin`) for a diff.
 //! `ISOSTATE_GOLDEN_TRACE=1` compares selected state and every random stream
-//! after warm-up, each month and each year's close, over all three histories.
-//! `ISOSTATE_GOLDEN_TRACE=serial` does the same one run at a time, each still
-//! on a fresh thread. Use `--nocapture` to see the reports on success too.
+//! after each month and each year's close over the two runs;
+//! `ISOSTATE_GOLDEN_TRACE=serial` plays them one after the other.
 
 #[path = "golden_game/trace.rs"]
 mod trace;
@@ -110,12 +55,11 @@ use isostate_core::record;
 use isostate_core::sim::{self, RunResult};
 use isostate_core::{accounts, default_content, default_params, landfall};
 
-/// A heap for each thread: the three runs go side by side (`heaps.rs`).
+/// A heap for each thread: the two runs go side by side (`heaps.rs`).
 #[global_allocator]
 static HEAPS: isostate_core::heaps::ThreadHeaps = isostate_core::heaps::ThreadHeaps;
 
-/// One of the two starts, with its file of hashes, read at build time (a new
-/// file rebuilds the test).
+/// One of the two starts, with its file of hashes, read at build time.
 struct Start {
     /// The start's word, as `--start` takes it (`landfall::set_start`).
     word: &'static str,
@@ -124,59 +68,39 @@ struct Start {
     stored: &'static str,
     /// The run, in words, for the messages.
     what: &'static str,
-    /// The folder of `ISOSTATE_GOLDEN_DUMP` the run to 1900 is written to; the
-    /// run to 2050's is the same with `-2050`.
+    /// The folder of `ISOSTATE_GOLDEN_DUMP` the first run is written to.
     dump: &'static str,
 }
 
-/// The settled island: six towns and 135,000 people, the start every game had
-/// until 26 November 2026.
 const SETTLED: Start = Start {
     word: "settled",
     file: "golden_game.txt",
     stored: include_str!("golden_game.txt"),
-    what: "seed 7 under default_params() with six families",
+    what: "planet 7 under default_params() with no great families",
     dump: "game6",
 };
 
-/// Landfall: one town of 5,000 in a corner, with births that answer to free
-/// land, hamlets, settlers by ship and the guard on a short town's wage.
 const LANDFALL: Start = Start {
     word: "landfall",
     file: "golden_landfall.txt",
     stored: include_str!("golden_landfall.txt"),
-    what: "seed 7 at landfall (--start landfall) under default_params() with six families",
+    what: "planet 7 at landfall under default_params() with no great families",
     dump: "landfall6",
 };
 
-/// The last year of the first era, and the end of the second.
-const TURN: i64 = 1900;
-const END: i64 = 2050;
+/// The last year played.
+const END: i64 = 1775;
 
-/// The two eras, as the file names them.
-const ERAS: [&str; 2] = ["1750-1900", "1901-2050"];
+/// The era the file names, as it names it.
+const ERA: &str = "1750-1775";
 
 /// What is hashed, in the order the file lists it.
 const NAMES: [&str; 4] = ["economy", "books", "news", "run.bin"];
 
 /// What each name means, for the messages.
-const MEANING: [&str; 4] = [
-    "the economy's monthly series",
-    "the books' own series (acct_)",
-    "the news",
-    "the run file the viewer draws (run.bin)",
-];
+const MEANING: [&str; 4] = ["the economy's monthly series", "the books' own series (acct_)", "the news", "the run file the viewer draws (run.bin)"];
 
-/// The seven hashes, each an era and a name (indices into `ERAS` and `NAMES`):
-/// the first era's three, blind to content added after 1900, then the second
-/// era's four.
-const SLOTS: [(usize, usize); 7] = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (1, 3)];
-
-/// How many of `SLOTS` are the first era's.
-const FIRST: usize = 3;
-
-/// Seven hashes, in the order of `SLOTS`.
-type Hashes = [u64; 7];
+type Hashes = [u64; 4];
 
 fn fnv1a(bytes: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -187,11 +111,11 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     h
 }
 
-/// The seven hashes as the start's file holds them, each line an era, a name
+/// The four hashes as the start's file holds them, each line an era, a name
 /// and a hash.
 fn stored(start: &Start) -> Hashes {
     let file = start.file;
-    let mut got = [None; 7];
+    let mut got = [None; 4];
     for (n, line) in start.stored.lines().enumerate() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -201,74 +125,19 @@ fn stored(start: &Start) -> Hashes {
         let (Some(era), Some(name), Some(hex), None) = (words.next(), words.next(), words.next(), words.next()) else {
             panic!("{file}, line {}: expected an era, a name and a hash, found {line:?}", n + 1);
         };
-        let Some(e) = ERAS.iter().position(|&x| x == era) else {
-            panic!("{file}, line {}: {era:?} is not one of {ERAS:?}", n + 1);
-        };
+        if era != ERA {
+            panic!("{file}, line {}: the era is {era:?}, and this test plays {ERA}: take the hashes again (see the top of tests/golden_game.rs)", n + 1);
+        }
         let Some(k) = NAMES.iter().position(|&x| x == name) else {
             panic!("{file}, line {}: {name:?} is not one of {NAMES:?}", n + 1);
         };
-        let value = hex.strip_prefix("0x").and_then(|h| u64::from_str_radix(h, 16).ok());
-        let Some(value) = value else {
+        let Some(value) = hex.strip_prefix("0x").and_then(|h| u64::from_str_radix(h, 16).ok()) else {
             panic!("{file}, line {}: {hex:?} is not a hash written 0x and sixteen hex digits", n + 1);
         };
-        let Some(i) = SLOTS.iter().position(|&s| s == (e, k)) else {
-            panic!(
-                "{file}, line {}: {era} {name} is not hashed: the first era has no run.bin of its own (the \
-                 second era's holds the years to 1900 too)",
-                n + 1
-            );
-        };
-        assert!(got[i].is_none(), "{file}, line {}: {era} {name} is given twice", n + 1);
-        got[i] = Some(value);
+        assert!(got[k].is_none(), "{file}, line {}: {name} is given twice", n + 1);
+        got[k] = Some(value);
     }
-    let mut out = [0; 7];
-    for i in 0..7 {
-        let (e, k) = SLOTS[i];
-        out[i] = got[i].unwrap_or_else(|| panic!("{file} has no line for {} {}", ERAS[e], NAMES[k]));
-    }
-    out
-}
-
-/// Whether a cell of the series is nothing: nought, or empty.
-fn nothing(cell: &str) -> bool {
-    cell.is_empty() || cell.parse::<f64>().is_ok_and(|v| v == 0.0)
-}
-
-/// The series without the columns that are nothing in every row: those of
-/// methods and goods that nothing makes in these months; and without the price
-/// of a good that has not begun by the run's last year (a good of a later year
-/// or idea, docs/rules/goods.md), which is its anchor or its ceiling, a price
-/// nothing is sold at. The year and the month are always kept, and every other
-/// column in the file's own order.
-fn blind_series(csv: &str, r: &RunResult) -> String {
-    let rows: Vec<Vec<&str>> = csv.split_terminator("\r\n").map(|r| r.split(',').collect()).collect();
-    let n = rows.first().expect("the series have a header").len();
-    let last = r.content.start_year + r.rec.n_years as i64 - 1;
-    let unbegun: Vec<String> =
-        (0..r.content.G).filter(|&g| !r.content.good_begun(g, last, &r.state.tech_year)).map(|g| format!("price_{}", r.content.good_name[g])).collect();
-    let keep: Vec<usize> =
-        (0..n).filter(|&k| k < 2 || (!unbegun.iter().any(|c| c == rows[0][k]) && rows[1..].iter().any(|r| !nothing(r[k])))).collect();
-    let mut out = String::new();
-    for r in &rows {
-        assert_eq!(r.len(), n, "every row of the series has a cell for every column");
-        out.push_str(&keep.iter().map(|&k| r[k]).collect::<Vec<_>>().join(","));
-        out.push_str("\r\n");
-    }
-    out
-}
-
-/// The news to 1900 as `events.json` holds it, with each invention named by
-/// its name in the content (`tech_name`) where the file gives its place in the
-/// content's list.
-fn blind_news(r: &RunResult) -> String {
-    let mut news = serde_json::to_value(&r.events).expect("the news serialise");
-    for item in news.as_array_mut().expect("the news are a list") {
-        let tech = item.get("tech").and_then(|t| t.as_u64());
-        if let Some(t) = tech {
-            item["tech"] = serde_json::Value::String(r.content.tech_name[t as usize].clone());
-        }
-    }
-    python_json_pretty(&news)
+    std::array::from_fn(|k| got[k].unwrap_or_else(|| panic!("{file} has no line for {ERA} {}", NAMES[k])))
 }
 
 /// Split `series_monthly.csv` into the economy's columns and the books', each
@@ -300,44 +169,6 @@ fn split_series(csv: &str) -> (String, String) {
     (economy, acct)
 }
 
-/// The series' header with the rows of the years up to `TURN` (`late` false)
-/// or after it (`late` true).
-fn era_rows(csv: &str, late: bool) -> String {
-    let mut rows = csv.split_terminator("\r\n");
-    let mut out = String::new();
-    out.push_str(rows.next().expect("the series have a header"));
-    out.push_str("\r\n");
-    for row in rows {
-        let year: i64 = row.split(',').next().and_then(|y| y.parse().ok()).expect("each row begins with its year");
-        if (year > TURN) == late {
-            out.push_str(row);
-            out.push_str("\r\n");
-        }
-    }
-    out
-}
-
-/// The news of the years up to `TURN` or after it, as `events.json` would
-/// hold it.
-fn era_news(r: &RunResult, late: bool) -> String {
-    let events: Vec<_> = r.events.iter().filter(|e| (e.year >= (TURN + 1) as f64) == late).collect();
-    python_json_pretty(&serde_json::to_value(&events).expect("the news serialise"))
-}
-
-/// The news up to `TURN` without the chronicle's marks of what a history would
-/// keep (`Event::kept`), for setting the run to 2050 against the run to 1900.
-/// The marks are made with the whole run in view, decade by decade, and the year
-/// 1900 goes with the 1890s in a run that ends there and with the 1900s in one
-/// that goes on (`chronicle::rank`), so an item of 1900 may be kept in one and
-/// not the other. That is the history's reading of the news, not the news.
-fn news_unmarked(r: &RunResult) -> u64 {
-    let mut events: Vec<_> = r.events.iter().filter(|e| e.year < (TURN + 1) as f64).cloned().collect();
-    for e in &mut events {
-        e.kept = None;
-    }
-    fnv1a(python_json_pretty(&serde_json::to_value(&events).expect("the news serialise")).as_bytes())
-}
-
 /// `run.bin` as `isostate-core run` writes it, with its date set to `0000-00-00`.
 fn run_bin(r: &RunResult) -> Vec<u8> {
     let mut blob = record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, label_for(r.params.rent_regime), false);
@@ -355,68 +186,32 @@ fn run_bin(r: &RunResult) -> Vec<u8> {
     blob
 }
 
-/// One run of the island from the start, to 1900 as the game has always ended
-/// (`to_2050` false: the parameters are left as they were, so that the first
-/// era's hashes are those of every run before the second era was added) or on
-/// to 2050.
+/// One run of the start to `END`, hashed, with its monthly series.
 #[allow(non_snake_case)]
-fn run(start: &Start, to_2050: bool, history: &mut Option<trace::History>) -> RunResult {
+fn played(start: &Start, dump_to: Option<&std::path::Path>, history: &mut Option<trace::History>) -> (Hashes, Series) {
     let mut P = default_params();
     landfall::set_start(&mut P, start.word).expect("the start is one of the two");
     P.seed = 7;
-    P.n_families = 6;
-    if to_2050 {
-        P.end_year = Some(END);
-    }
-    match history {
+    P.n_families = 0;
+    P.end_year = Some(END);
+    let r = match history {
         Some(h) => h.run(&P),
         None => sim::run_with(&P, default_content(), false, true).expect("money is conserved"),
-    }
-}
-
-fn dump(dir: &std::path::Path, csv: &str, news: &str, bin: &[u8]) {
-    std::fs::create_dir_all(dir).expect("the dump directory can be made");
-    std::fs::write(dir.join("series_monthly.csv"), csv).expect("series written");
-    std::fs::write(dir.join("events.json"), news).expect("events written");
-    std::fs::write(dir.join("run.bin"), bin).expect("run.bin written");
-}
-
-/// The run to 1900: the first era's three, blind to content added after 1900
-/// (`blind_series`, `blind_news`); and, to set against the run to 2050, its
-/// months hashed strictly and its news without the chronicle's marks
-/// (`news_unmarked`).
-fn first_era(start: &Start, dump_to: Option<&std::path::Path>, history: &mut Option<trace::History>) -> ([u64; FIRST], [u64; 3]) {
-    let r = run(start, false, history);
+    };
     let csv = series_csv(&r);
-    if let Some(dir) = dump_to {
-        dump(dir, &csv, &events_json(&r), &run_bin(&r));
-    }
-    let (economy, books) = split_series(&blind_series(&csv, &r));
-    let blind = [fnv1a(economy.as_bytes()), fnv1a(books.as_bytes()), fnv1a(blind_news(&r).as_bytes())];
-    let (economy, books) = split_series(&csv);
-    (blind, [fnv1a(economy.as_bytes()), fnv1a(books.as_bytes()), news_unmarked(&r)])
-}
-
-/// The run to 2050: the second era's four (its months and news after 1900,
-/// and its whole run.bin), and, to set against the run to 1900, the hashes of
-/// its months up to 1900 and of its news up to 1900 without the marks.
-fn to_2050(start: &Start, dump_to: Option<&std::path::Path>, history: &mut Option<trace::History>) -> ([u64; 4], [u64; 3], Series) {
-    let r = run(start, true, history);
-    let csv = series_csv(&r);
+    let news = python_json_pretty(&serde_json::to_value(&r.events).expect("the news serialise"));
     let bin = run_bin(&r);
     if let Some(dir) = dump_to {
-        dump(dir, &csv, &events_json(&r), &bin);
+        std::fs::create_dir_all(dir).expect("the dump directory can be made");
+        std::fs::write(dir.join("series_monthly.csv"), &csv).expect("series written");
+        std::fs::write(dir.join("events.json"), events_json(&r)).expect("events written");
+        std::fs::write(dir.join("run.bin"), &bin).expect("run.bin written");
     }
-    let (economy, books) = split_series(&era_rows(&csv, true));
-    let late = [fnv1a(economy.as_bytes()), fnv1a(books.as_bytes()), fnv1a(era_news(&r, true).as_bytes()), fnv1a(&bin)];
-    let (economy, books) = split_series(&era_rows(&csv, false));
-    let early = [fnv1a(economy.as_bytes()), fnv1a(books.as_bytes()), news_unmarked(&r)];
-    (late, early, r.state.series)
+    let (economy, books) = split_series(&csv);
+    ([fnv1a(economy.as_bytes()), fnv1a(books.as_bytes()), fnv1a(news.as_bytes()), fnv1a(&bin)], r.state.series)
 }
 
-/// Keep the two series already collected, without another copy or another
-/// simulation. The published series round to six significant digits. An
-/// earlier difference in the underlying numbers can be much smaller.
+/// The first month in which two series differ, before rounding.
 fn first_difference(a: &Series, b: &Series) -> Option<String> {
     if a.names != b.names || a.data.len() != b.data.len() {
         return Some("Different monthly columns.".to_owned());
@@ -442,11 +237,7 @@ fn first_difference(a: &Series, b: &Series) -> Option<String> {
 
 #[test]
 fn the_first_month_can_differ_before_the_printed_figures_do() {
-    let a = Series {
-        names: vec!["people".into(), "wage".into()],
-        data: vec![vec![42.0; 14], vec![1.0; 14]],
-        ..Series::default()
-    };
+    let a = Series { names: vec!["people".into(), "wage".into()], data: vec![vec![42.0; 14], vec![1.0; 14]], ..Series::default() };
     let mut b = a.clone();
     assert_eq!(first_difference(&a, &b), None);
     b.data[0][13] = 41.0;
@@ -459,24 +250,19 @@ fn the_first_month_can_differ_before_the_printed_figures_do() {
     assert!(first_difference(&a, &b).unwrap().contains("numbers of months"));
 }
 
-/// Which of the seven differ, in words, by era.
+/// Which of the four differ, in words.
 fn which(a: &Hashes, b: &Hashes) -> String {
-    let mut parts = Vec::new();
-    for e in 0..2 {
-        let moved: Vec<&str> = (0..7).filter(|&i| SLOTS[i].0 == e && a[i] != b[i]).map(|i| MEANING[SLOTS[i].1]).collect();
-        let list = match moved.len() {
-            0 => "nothing".to_string(),
-            1 => moved[0].to_string(),
-            n => format!("{} and {}", moved[..n - 1].join(", "), moved[n - 1]),
-        };
-        parts.push(format!("in {}, {list}", ERAS[e]));
+    let moved: Vec<&str> = (0..4).filter(|&k| a[k] != b[k]).map(|k| MEANING[k]).collect();
+    match moved.len() {
+        0 => "nothing".to_string(),
+        1 => moved[0].to_string(),
+        n => format!("{} and {}", moved[..n - 1].join(", "), moved[n - 1]),
     }
-    parts.join("; ")
 }
 
-/// The seven lines of `golden_game.txt` for these hashes.
+/// The four lines of the start's file for these hashes.
 fn lines(h: &Hashes) -> String {
-    (0..7).map(|i| format!("{} {:<8} 0x{:016x}\n", ERAS[SLOTS[i].0], NAMES[SLOTS[i].1], h[i])).collect()
+    (0..4).map(|k| format!("{ERA} {:<8} 0x{:016x}\n", NAMES[k], h[k])).collect()
 }
 
 /// Words wrapped to lines of at most `width` characters.
@@ -499,10 +285,8 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
 }
 
 /// The start's file written again with these hashes: every comment above the
-/// hashes kept as it is, the history of earlier `# Taken:` lines with it, `why`
-/// added below them as the newest, and the hashes below that, in the file's own
-/// line ends. (Until 20 November 2026 this replaced the history with `why`
-/// alone, and the history was put back by hand from git.)
+/// hashes kept as it is, up to the first `# Taken:` line, then `why` as the one
+/// `# Taken:` line, and the hashes below it, in the file's own line ends.
 fn write_file(start: &Start, h: &Hashes, why: &str) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(start.file);
     let old = std::fs::read_to_string(&path).expect("the file of hashes can be read");
@@ -510,7 +294,7 @@ fn write_file(start: &Start, h: &Hashes, why: &str) {
     let mut text = String::new();
     for line in old.lines() {
         let t = line.trim();
-        if !t.is_empty() && !t.starts_with('#') {
+        if (!t.is_empty() && !t.starts_with('#')) || t.starts_with("# Taken:") {
             break;
         }
         text.push_str(line);
@@ -528,135 +312,91 @@ fn write_file(start: &Start, h: &Hashes, why: &str) {
     std::fs::write(&path, text).expect("the file of hashes can be written");
 }
 
-/// The settled island, as every game was played until 26 November 2026.
 #[test]
 fn seed_7_under_the_games_rules_is_unchanged() {
     check(&SETTLED);
 }
 
-/// Landfall: the same island settled from one town in a corner.
 #[test]
 fn landfall_seed_7_under_the_games_rules_is_unchanged() {
     check(&LANDFALL);
 }
 
-/// The three runs of a start, checked against each other and then against the
+/// The two runs of a start, checked against each other and then against the
 /// start's file (or written to it).
 fn check(start: &Start) {
-    let want = stored(start);
     let (file, what) = (start.file, start.what);
     let dump_to = std::env::var("ISOSTATE_GOLDEN_DUMP").ok().map(std::path::PathBuf::from);
     let mode = trace::Mode::read();
-    let (mut short, mut one, mut two) = (mode.history(), mode.history(), mode.history());
-    // Rust's harness may run the two starts together. Serial excludes the
-    // other start as well, but keeps a fresh thread for each simulation.
+    let (mut one, mut two) = (mode.history(), mode.history());
+    // the harness may run the two starts together; serial excludes the other start as well
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let serial = mode == trace::Mode::Serial;
     let turn = serial.then(|| SERIAL.lock().unwrap_or_else(|e| e.into_inner()));
-    let ((early, early_strict), (late, late_early, one_series), (again, again_early, two_series)) = std::thread::scope(|s| {
-        let a = || first_era(start, dump_to.as_ref().map(|d| d.join(start.dump)).as_deref(), &mut short);
-        let b = || to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050", start.dump))).as_deref(), &mut one);
-        let c = || to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050-again", start.dump))).as_deref(), &mut two);
-        let (a, b, c) = if serial {
-            (s.spawn(a).join(), s.spawn(b).join(), s.spawn(c).join())
+    let ((first, first_series), (again, again_series)) = std::thread::scope(|s| {
+        let a = || played(start, dump_to.as_ref().map(|d| d.join(start.dump)).as_deref(), &mut one);
+        let b = || played(start, None, &mut two);
+        let (a, b) = if serial {
+            (s.spawn(a).join(), s.spawn(b).join())
         } else {
-            let (a, b, c) = (s.spawn(a), s.spawn(b), s.spawn(c));
-            (a.join(), b.join(), c.join())
+            let (a, b) = (s.spawn(a), s.spawn(b));
+            (a.join(), b.join())
         };
-        (a.expect("the run to 1900 finished"), b.expect("the first run to 2050 finished"), c.expect("the second run to 2050 finished"))
+        (a.expect("the first run finished"), b.expect("the second run finished"))
     });
     drop(turn);
-    let traced_difference = match (short, one, two) {
-        (Some(short), Some(one), Some(two)) => trace::report(start.word, mode, &short, &one, &two),
+    let traced_difference = match (one, two) {
+        (Some(one), Some(two)) => trace::report(start.word, mode, &one, &two),
         _ => false,
     };
-    let glue = |e: [u64; FIRST], l: [u64; 4]| -> Hashes { std::array::from_fn(|i| if i < FIRST { e[i] } else { l[i - FIRST] }) };
-    let first = glue(early, late);
-    let difference = first_difference(&one_series, &two_series);
-    if (late, late_early) != (again, again_early) || difference.is_some() {
-        let one = glue(late_early, late);
-        let two = glue(again_early, again);
+    let difference = first_difference(&first_series, &again_series);
+    if first != again || difference.is_some() {
         panic!(
-            "\n\nThe game's run is not repeatable: two runs of {what} to 2050, {} in one process, \
-             disagree. {}\n\
-             Differences in the stored series and records: {}.\n\
-             first\n{}second\n{}\n\
-             (The first era's three are here each run's months and news to 1900, hashed strictly, the news without \
-             the chronicle's marks.)\n\
-             This is a fault whatever the stored hashes say. Something in the run reads what is not the rules and the \
-             island: a clock, a thread, an environment variable, a global, or the order of a hash map that is walked. \
-             The date in run.bin is already set aside. Find it before taking any hash.\n",
+            "\n\nThe game's run is not repeatable: two runs of {what} to {END}, {} in one process, disagree. {}\n\
+             Differences in the stored series and records: {}.\nfirst\n{}second\n{}\n\
+             This is a fault whatever the stored hashes say. Something in the run reads what is not the rules and \
+             the land: a clock, a thread, an environment variable, a global, or the order of a hash map that is \
+             walked. Find it before taking any hash.\n",
             if serial { "one after the other" } else { "side by side" },
             difference.as_deref().unwrap_or("All unrounded monthly readings agree."),
-            which(&one, &two),
-            lines(&one),
-            lines(&two)
-        );
-    }
-    if late_early != early_strict {
-        let moved: Vec<&str> = (0..3).filter(|&k| late_early[k] != early_strict[k]).map(|k| MEANING[k]).collect();
-        panic!(
-            "\n\nThe run to 2050 does not pass through the run to 1900: {what}, run on to 2050, differs in its years to 1900 from the same island run to 1900, in {} (the news is set \
-             side by side without the chronicle's marks of what a history would keep, which are made with the whole \
-             run in view).\n\
-             Something in the run reads the year it will end (`end_year`, the record's length, the number of years \
-             left) before that year comes. The game is played on to 2050 in the viewer, so that is a fault: the \
-             played century must not depend on how far the run will go. ISOSTATE_GOLDEN_DUMP=DIR writes both runs' \
-             files ({} and {}-2050) for a diff.\n",
-            moved.join(", "),
-            start.dump,
-            start.dump
+            which(&first, &again),
+            lines(&first),
+            lines(&again)
         );
     }
     assert!(!traced_difference, "The state or random streams diverged for {what}. See the first differences in the trace.");
     if let Ok(why) = std::env::var("ISOSTATE_GOLDEN_WRITE") {
         assert!(!why.trim().is_empty(), "ISOSTATE_GOLDEN_WRITE must say what moved the hashes and why");
-        // a start whose seven did not move keeps its file, and its history, as it was
-        if first != want {
+        // a file whose era is not this test's is written whatever its hashes
+        let want = std::panic::catch_unwind(|| stored(start)).ok();
+        if want != Some(first) {
             write_file(start, &first, why.trim());
         }
-        let moved = if first == want { "nothing".to_string() } else { which(&first, &want) };
         eprintln!(
             "\nISOSTATE_GOLDEN_WRITE is set, so nothing was checked against the file: the runs of {what} are \
-             repeatable and the run to 2050 passes through the run to 1900, and {}.\nmoved: {moved}",
-            if first == want {
-                format!("nothing moved, so crates/isostate-core/tests/{file} was left as it was")
-            } else {
-                format!("the seven hashes were written to crates/isostate-core/tests/{file}")
-            }
+             repeatable, and {}.\nmoved: {}",
+            if want == Some(first) { format!("nothing moved, so crates/isostate-core/tests/{file} was left as it was") } else { format!("the four hashes were written to crates/isostate-core/tests/{file}") },
+            want.map_or("everything (the file held another era)".to_string(), |w| which(&first, &w))
         );
-        for i in 0..7 {
-            let (e, k) = SLOTS[i];
-            eprintln!("  {} {:<8} 0x{:016x} -> 0x{:016x}{}", ERAS[e], NAMES[k], want[i], first[i], if want[i] != first[i] { "  moved" } else { "" });
-        }
         return;
     }
     if std::env::var("ISOSTATE_GOLDEN_PRINT").is_ok() {
-        panic!(
-            "\n\nISOSTATE_GOLDEN_PRINT is set, so nothing was checked. The runs of {what} agree, and give\n\n{}\n\
-             Paste these seven lines over those in crates/isostate-core/tests/{file}, and say in the commit \
-             message which moved and why (docs/rules/README.md, \"The game's golden test\"); or let \
-             ISOSTATE_GOLDEN_WRITE=\"why\" do both.\n",
-            lines(&first)
-        );
+        panic!("\n\nISOSTATE_GOLDEN_PRINT is set, so nothing was checked. The runs of {what} agree, and give\n\n{}", lines(&first));
     }
+    let want = stored(start);
     if first != want {
-        let only_late = first[..FIRST] == want[..FIRST];
         panic!(
-            "\n\nThe game moved: {what}, with default_content(), no longer gives the run it gave. What moved: {}.{}\n\
-             got\n{}expected (crates/isostate-core/tests/{file})\n{}\n\
-             The runs agree with each other, so the run is repeatable and the rules or the code changed.\n\
-             If that was meant (a stage of the rules pass or of the run to 2050, a rule mended or retuned, a new rule \
-             switched on in default_params()), take the new hashes on the merged tree with\n\n    \
+            "\n\nThe golden hashes of {what} no longer match crates/isostate-core/tests/{file}. What moved: {}.\n\
+             got\n{}expected\n{}\n\
+             These hashes are a checksum that says whether two machines play the same game; they move with every \
+             change to the game's rules, and that alone is no fault. The runs agree with each other, so the run is \
+             repeatable.\n\
+             If you changed the game, take the hashes again on the merged tree with\n\n    \
              ISOSTATE_GOLDEN_WRITE=\"what moved them and why\" cargo test -p isostate-core --test golden_game -- --nocapture\n\n\
-             and say in the commit message which moved and why.\n\
-             If nothing was meant to move, the change is at fault, not the file. Look for a hook moved across a \
-             read or a write of the month (the comment above econ::step_month lists the order that must hold), \
-             a rule acting where it should not, or, if the economy moved when only the books were touched, the \
-             books touching the economy. ISOSTATE_GOLDEN_DUMP=DIR writes the runs' files for a diff \
-             against the same from the commit before.\n",
+             and commit the files. If nothing in the game changed and this fails on another machine, that machine \
+             plays another game: look for maths of the system's own (docs/rules/README.md, \"The same game \
+             everywhere\"). ISOSTATE_GOLDEN_DUMP=DIR writes the first run's files for a diff.\n",
             which(&first, &want),
-            if only_late { " The played century, 1750 to 1900, held: only the years after 1900 moved." } else { "" },
             lines(&first),
             lines(&want)
         );

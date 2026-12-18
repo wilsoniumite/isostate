@@ -1,6 +1,6 @@
 //! Stage 4, computation: menus of every size from a thousand rows to a hundred
 //! thousand, a final demand for each, and the pieces the timings need
-//! (docs/designs/matter-core.md, "Computation").
+//! (docs/designs/matter-core.md at v0.6.0, "Computation").
 //!
 //! A menu grows four ways, as the game's would: by the deposit types it knows
 //! (stage 1's elements and processes), by the principles' templates (stage 2),
@@ -219,7 +219,7 @@ pub fn ring_links(k: usize) -> Vec<(usize, usize)> {
 /// The island's final demand a year at a capability: 150 kg of iron, 3 of copper, 3 of lead, 2 of zinc
 /// and 0.3 of tin a head (stage 2s's basket), with `every_element` a hundredth of a kilogram a head of
 /// every other element the capability can free at all (a demand both simplexes fail on: see
-/// docs/designs/matter-core.md), and, where the menu has the principles' templates, the needs' basket of
+/// docs/designs/matter-core.md at v0.6.0), and, where the menu has the principles' templates, the needs' basket of
 /// the era (`needs::basket`). Spread over the sites by a share each (from the same hash). Returns the
 /// demand by good.
 pub fn demand(b: &Built, cap: &Capability, era: &str, every_element: bool) -> Vec<f64> {
@@ -358,7 +358,7 @@ pub fn count_kinds(m: &Menu) -> (usize, usize) {
 /// One step's programme, built as `examples/bench.rs`'s `size` builds it, from its own copy of the menu
 /// (so that rows from abroad are added once a step): the demand at the step (times `demand_times`), the
 /// rows near their wall left out, the capacities that cannot bind lifted, a row from abroad at each
-/// demanded good, and the programme solved. The textbook market reads it (docs/designs/matter-market.md).
+/// demanded good, and the programme solved. The textbook market reads it (docs/designs/matter-market.md at v0.6.0).
 pub struct Step {
     pub name: String,
     /// the step's menu: the base menu less the rows near their wall, with its rows from abroad at the end

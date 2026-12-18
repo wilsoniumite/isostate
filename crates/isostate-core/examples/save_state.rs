@@ -1,4 +1,4 @@
-//! A probe for docs/probes/dx-save-state.md: what the island's state is, what it
+//! A probe for docs/probes/dx-save-state.md at v0.6.0: what the island's state is, what it
 //! weighs, what changes and when, and whether a rough picture of it written to
 //! bytes and read back goes on as the same game to the last digit.
 //!
@@ -30,13 +30,11 @@
 //! `xz` from the shell.
 //!
 //! The writer here is rough: every number as its eight (or four, or one) bytes,
-//! little-endian, every list with its length before it. It reaches every field
-//! an example can reach. Three things it cannot: the families' private
-//! fields, most of the books of account, and the inside of a random stream.
-//! The families and the books are carried across by a copy in memory and only
-//! weighed; a random stream is written as how many numbers it has given, found
-//! by drawing from a fresh stream of the same seed until the two agree, and read
-//! back by drawing that many again.
+//! little-endian, every list with its length before it. The trial format omits
+//! the families, books of account and other private state including the pantry.
+//! These are carried across by a copy in memory. For each random stream the
+//! writer counts draws from the same seed until it reaches the same state.
+//! The reader repeats that many draws.
 #![allow(non_snake_case)]
 
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -50,7 +48,7 @@ use isostate_core::chronicle::{ChronicleState, Why};
 use isostate_core::engel::EngelState;
 use isostate_core::landcells::Landform;
 use isostate_core::firms::SameCounts;
-use isostate_core::mat::Mat;
+use isostate_core::mat::{FirmOrders, Mat};
 use isostate_core::mines::Working;
 use isostate_core::observer::{ObserverState, Series, SeriesMeta};
 use isostate_core::peopling::Founding;
@@ -291,18 +289,71 @@ macro_rules! bin_struct {
 }
 
 bin_struct!(Mat { rows, cols, data });
+
+// Keep this probe's original dense Mat bytes, including zeroes for closed
+// works. Only a value with nonzero bits needs storage on the way back in.
+impl Bin for FirmOrders {
+    fn put(&self, w: &mut Vec<u8>) {
+        self.rows().put(w);
+        self.cols().put(w);
+        (self.rows() * self.cols()).put(w);
+        for f in 0..self.rows() {
+            for x in self.row(f) {
+                x.put(w);
+            }
+        }
+    }
+    fn get(r: &mut &[u8]) -> Self {
+        let (rows, cols) = (usize::get(r), usize::get(r));
+        assert_eq!(usize::get(r), rows * cols);
+        let mut orders = Self::zeros(rows, cols);
+        for f in 0..rows {
+            for g in 0..cols {
+                let x = f64::get(r);
+                if x.to_bits() != 0 {
+                    orders[(f, g)] = x;
+                }
+            }
+        }
+        orders
+    }
+}
+
+#[test]
+fn capital_orders_keep_the_dense_probe_format() {
+    let mut old = Mat::zeros(5, 3);
+    old[(1, 2)] = 2.5;
+    old[(3, 0)] = -0.0;
+    let mut bytes = Vec::new();
+    old.put(&mut bytes);
+    let mut rest = bytes.as_slice();
+    let orders = FirmOrders::get(&mut rest);
+    assert!(rest.is_empty());
+    assert_eq!(orders.allocated_rows(), 2);
+    let mut again = Vec::new();
+    orders.put(&mut again);
+    assert_eq!(again, bytes);
+}
+
 bin_struct!(SameCounts { w, rows });
 bin_struct!(Reason { kind, year, town, cell, K, roi, margin, pout, inputs, heat, labor, rent, displaced, agglo, dist, n_cand });
 bin_struct!(Project { a, b, spur, target, town, cells, new, need, order, cash, start, roi, cost, length_km, way, months, serves, paid_in, subs, wages, navvy_pay });
 bin_struct!(RailOpened { year, a, b, km });
 bin_struct!(Why { test, series, value, threshold, baseline, note });
 bin_struct!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
-bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
+bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_town, firm_labor_by_town, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
 bin_struct!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ore, coal, jitter, town_sites, forest0, landform });
 bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling, river });
 bin_struct!(SeriesMeta { label, group, unit });
 bin_struct!(ObserverState { cross_state, milestones, last_alarm, peak, in_slump, slump_start, trough, first_output, base, groups, crossings });
-bin_struct!(EngelState { year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
+// The pantry and its per-food breakdown travel together in memory.
+impl Bin for isostate_core::preview_meals::Meals {
+    fn put(&self, _: &mut Vec<u8>) {}
+    fn get(_: &mut &[u8]) -> Self {
+        Self::default()
+    }
+}
+bin_struct!(EngelState { meals, year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
 bin_struct!(ChronicleState {
     kinds, reached, branch_opened, branch_extended, city_passed, pop, urban, coal, wage, moved, prices, peak, decline_told, leaders, challenger, lead_years, held,
     held_since, ousted, fell, told, redrawn
@@ -352,7 +403,8 @@ fn set_stream(k: u8) {
 }
 
 /// Stream `k` of the island as it stands before its first draw: 0 to 7 are
-/// `make_rngs`' (world, names, firms, tech, people, rail, misc, harvest), 8 the
+/// `make_rngs`' (world, names, firms, tech, people, misc, harvest; 5, rail, is
+/// made no more), 8 the
 /// people rules' and 9 the canals'.
 fn fresh(seed: u64, k: u8) -> Rng {
     let r = rng::make_rngs(seed);
@@ -362,7 +414,6 @@ fn fresh(seed: u64, k: u8) -> Rng {
         2 => r.firms,
         3 => r.tech,
         4 => r.people,
-        5 => r.rail,
         6 => r.misc,
         7 => r.harvest,
         8 => rng::people_stream(seed),
@@ -407,23 +458,22 @@ impl Bin for Rng {
 }
 
 fn put_rngs(r: &Rngs, w: &mut Vec<u8>) {
-    for (k, g) in [&r.world, &r.names, &r.firms, &r.tech, &r.people, &r.rail, &r.misc, &r.harvest].into_iter().enumerate() {
-        set_stream(k as u8);
+    for (k, g) in [(0, &r.world), (1, &r.names), (2, &r.firms), (3, &r.tech), (4, &r.people), (6, &r.misc), (7, &r.harvest)] {
+        set_stream(k);
         g.put(w);
     }
 }
 
 fn get_rngs(r: &mut &[u8]) -> Rngs {
     let mut next = || Rng::get(r);
-    Rngs { world: next(), names: next(), firms: next(), tech: next(), people: next(), rail: next(), misc: next(), harvest: next() }
+    Rngs { world: next(), names: next(), firms: next(), tech: next(), people: next(), misc: next(), harvest: next() }
 }
 
-/// How many numbers each of the eight streams of `make_rngs` has given.
+/// How many numbers each of the seven streams of `make_rngs` has given.
 fn positions(r: &Rngs, seed: u64) -> Vec<u64> {
-    [&r.world, &r.names, &r.firms, &r.tech, &r.people, &r.rail, &r.misc, &r.harvest]
+    [(0, &r.world), (1, &r.names), (2, &r.firms), (3, &r.tech), (4, &r.people), (6, &r.misc), (7, &r.harvest)]
         .into_iter()
-        .enumerate()
-        .map(|(k, g)| position(g, fresh(seed, k as u8)))
+        .map(|(k, g)| position(g, fresh(seed, k)))
         .collect()
 }
 
@@ -483,65 +533,65 @@ macro_rules! state_parts {
                 pp_rng: { set_stream(8); Bin::get(r) },
                 cn: { set_stream(9); Bin::get(r) },
                 families: Vec::new(),
+                // money (docs/rules/money.md): the debts are not in this rough picture,
+                // and what has a price is worked out again as each month begins
+                debts: Default::default(),
+                priced: Default::default(),
                 acct: Default::default(),
                 // gauges (docs/rules/gauges.md): carried across as the books are
                 gauges: Default::default(),
-                // roads (a probe, docs/probes/dx-roads.md; empty while it is off):
-                // carried across as the books are
-                rd: Default::default(),
-                // longrun (docs/rules/longrun.md): carried across as the roads are
+                // the menders (docs/rules/crossings.md): carried across as the books are
+                menders: Default::default(),
+                // longrun (docs/rules/longrun.md): carried across as the menders are
                 longrun: Default::default(),
 
-                // the hand's ledger (docs/designs/sandbox.md): carried across as the roads are
+                // the hand's ledger (docs/designs/sandbox.md at v0.6.0): carried across as the menders are
                 by_hand: Default::default(),
-                // owners (docs/rules/owners.md): carried across as the roads are
+                // owners (docs/rules/owners.md): carried across as the menders are
                 owners: Default::default(),
-                // tasks (docs/rules/tasks.md): carried across as the roads are
+                // tasks (docs/rules/tasks.md): carried across as the menders are
                 tasks: Default::default(),
-                // crossings (docs/rules/crossings.md): carried across as the roads are
+                // crossings (docs/rules/crossings.md): carried across as the menders are
                 xs: Default::default(),
-                // ports (docs/rules/ports.md): carried across as the roads are
+                // ports (docs/rules/ports.md): carried across as the menders are
                 ports: Default::default(),
-                // the land uses' numbers (land::Uses): made from the content, carried across as the roads are
+                // the land uses' numbers (land::Uses): made from the content, carried across as the menders are
                 uses: Default::default(),
-                // ground (docs/rules/ground.md): carried across as the roads are
+                // ground (docs/rules/ground.md): carried across as the menders are
                 ground: Default::default(),
-                // linked (docs/rules/measures.md): carried across as the roads are
+                // linked (docs/rules/gauges.md): carried across as the menders are
                 linked: Default::default(),
-                // joint (docs/rules/joint.md): carried across as the roads are
+                // joint (docs/rules/joint.md): carried across as the menders are
                 joint: Default::default(),
-                // wants (docs/rules/wants.md): carried across as the joint rule's table is
-                wants: Default::default(),
-                // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the roads are
-                trade_routes: Default::default(),
-                // city (docs/rules/city.md): carried across as the roads are
+                market_news: Default::default(),
+                // city (docs/rules/ground.md): carried across as the menders are
                 city: Default::default(),
-                // ages (docs/rules/ages.md): carried across as the roads are
+                // ages (docs/rules/people.md): carried across as the menders are
                 ages: Default::default(),
-                // state (docs/rules/state.md): carried across as the roads are
+                // state (docs/rules/state.md): carried across as the menders are
                 purse: Default::default(),
-                // traffic (docs/rules/traffic.md): carried across as the roads are
+                // traffic (docs/rules/traffic.md): carried across as the menders are
                 tf: Default::default(),
-                // who works (docs/rules/who-works.md): carried across as the roads are
+                // who works (docs/rules/hands.md): carried across as the menders are
                 who_works: Default::default(),
-                // haulage (docs/rules/haulage.md): carried across as the roads are
+                // haulage (docs/rules/haulage.md): carried across as the menders are
                 hl: Default::default(),
-                // highways (docs/rules/highways.md): carried across as the roads are
+                // highways (docs/rules/highways.md): carried across as the menders are
                 hw: Default::default(),
-                // frontier and immigration (docs/rules/frontier.md, immigration.md): carried across as the roads are
+                // frontier and immigration (docs/rules/frontier.md, immigration.md): carried across as the menders are
                 frontier: Default::default(),
                 immigration: Default::default(),
-                // care (docs/rules/care.md): carried across as the roads are
+                // care (docs/rules/care.md): carried across as the menders are
                 care: Default::default(),
-                // squares (docs/rules/squares.md): carried across as the roads are
+                // squares (docs/rules/squares.md): carried across as the menders are
                 sq: Default::default(),
-                // courses (docs/rules/courses.md): carried across as the roads are
+                // courses (docs/rules/courses.md): carried across as the menders are
                 wc: Default::default(),
-                // the far cost (docs/rules/far-cost.md): carried across as the roads are
+                // the far cost (docs/rules/far-cost.md): carried across as the menders are
                 far: Default::default(),
-                // by month (src/by_month.rs): carried across as the roads are
+                // by month (src/by_month.rs): carried across as the menders are
                 bm: Default::default(),
-                // the railway's course (docs/rules/rail-course.md): carried across as the roads are
+                // the railway's course (docs/rules/railways.md): carried across as the menders are
                 rc: Default::default(),
             }
         }
@@ -592,7 +642,7 @@ state_parts! {
     t_fmach: "knowledge", forestry_sector: "knowledge", method_Q: "knowledge", method_A: "knowledge",
     y_acc: "accumulators", price_acc: "accumulators", wage_acc: "accumulators", town_prod: "accumulators", town_prod_year: "accumulators",
     cumprod: "accumulators", trade_F: "accumulators", trade_F_year: "accumulators", food_min_acc: "accumulators", projects: "accumulators",
-    rail_links: "accumulators", rail_cooldown: "accumulators", spur_done: "accumulators", cell_flow_year: "accumulators", rail_opened: "accumulators",
+    cell_flow_year: "accumulators", rail_opened: "accumulators",
     m_rent: "accumulators", m_invest: "accumulators", m_merch_margin: "accumulators", m_trade_value: "accumulators",
     ex_cell: "extractive", ex_sector: "extractive", ex_town: "extractive", ex_lam: "extractive", ex_field: "extractive", ex_tau: "extractive",
     ex_Lprev: "extractive", ex_labor: "extractive", ex_out: "extractive",
@@ -609,13 +659,13 @@ state_parts! {
     price_anchor: "prices", watch_markets: "prices", month_requests: "prices", month_sold: "prices", watch_merchants: "prices", month_merchants: "prices", month_merchants_goods: "prices", plain_bisection: "prices",
     engel: "engel", machine_stock: "machines", machine_cap_lift: "machines",
     harvest_mult: "harvest", harvest_now: "harvest", harvest_town_now: "harvest", harvest_year: "harvest", harvest_town: "harvest",
-    harvest_past: "harvest", harvest_dearth_year: "harvest", harvest_rent_gap: "harvest", harvest_rent_gap_year: "harvest",
+    harvest_past: "harvest", harvest_dearth_year: "harvest",
     chron: "chronicle", works_added: "works", works_lease: "works", works_hands: "works", works_floor: "works", cell_floor: "cells", rw: "railways",
     cart_bill: "carting", carters: "carting", cart_months: "carting", cart_years: "carting",
     pp_growth: "people", pp_emigrants: "people", pp_foundings: "people", pp_gave: "people", pp_dcatch_was: "people",
-    pp_moved: "people", pp_took: "people", pp_found_next: "people", pp_found_name: "people",
+    pp_moved: "people", pp_found_next: "people", pp_found_name: "people",
     town_built: "towns_kept", town_room: "towns_kept", town_ground: "towns_kept", town_peak: "towns_kept", town_low_years: "towns_kept",
-    town_ground_rent: "towns_kept", town_hands_acc: "towns_kept",
+    town_ground_rent: "towns_kept",
     mine_sectors: "mines", mine_opened: "mines", mine_left: "mines", mine_idle: "mines", mine_head: "mines", mine_heap: "mines",
     mine_districts: "mines", mine_dug: "mines", mine_share: "mines", mine_promise: "mines", mine_rich: "mines", mine_surface: "mines",
     mine_hands: "mines", mine_out: "mines", mine_royalty: "mines", mine_acc: "mines", mine_months: "mines", mine_wages: "mines", mine_crew_each: "mines", mine_year: "mines",
@@ -659,9 +709,10 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     let mut r = bytes;
     let mut st = get_state(&mut r);
     st.families = carry.families.clone();
+    st.engel.meals = carry.engel.meals.clone();
     st.acct = carry.acct.clone();
     st.gauges = carry.gauges.clone();
-    st.rd = carry.rd.clone();
+    st.menders = carry.menders.clone();
     st.longrun = carry.longrun.clone();
 
     st.by_hand = carry.by_hand.clone();
@@ -673,7 +724,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();
     st.joint = carry.joint.clone();
-    st.wants = carry.wants.clone();
+    st.market_news = carry.market_news.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();
     st.tf = carry.tf.clone();
@@ -855,7 +906,8 @@ fn main() {
         let start_secs = t0.elapsed().as_secs_f64();
         println!("\n######## island {seed}, {families} families, the game's rules: made and warmed up in {start_secs:.2} s");
         let t1 = Instant::now();
-        let world_again = world::generate_world(&mut rng::make_rngs(seed).world, game.sim.params.W, game.sim.params.H, game.sim.params.n_towns, 0.58);
+        let P = &game.sim.params;
+        let world_again = isostate_core::landcells::generate_land(seed, P.W, P.H, P.n_towns, &P.land);
         println!("the island alone made again from its seed in {:.3} s; the same as the run's to the last bit: {}", t1.elapsed().as_secs_f64(), {
             let (mut a, mut b) = (Vec::new(), Vec::new());
             world_again.put(&mut a);
@@ -950,7 +1002,7 @@ fn main() {
         println!("\nthe century played a month at a time in {play_secs:.1} s (this is what loading a save of 1900 costs today, after the {start_secs:.1} s start)");
         // streams
         let pos = positions(&game.sim.rngs, seed);
-        println!("numbers drawn from each stream by 1900 (world, names, firms, tech, people, rail, misc, harvest): {pos:?}");
+        println!("numbers drawn from each stream by 1900 (world, names, firms, tech, people, misc, harvest): {pos:?}");
         // writing and reading the whole run
         SEARCH.with(|s| s.set(0.0));
         let tw = Instant::now();

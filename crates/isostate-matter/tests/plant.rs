@@ -1,4 +1,4 @@
-//! Plant as goods with a life (docs/designs/matter-plant.md), behind `p.era.plant`. Every test here runs with
+//! Plant as goods with a life (docs/designs/matter-plant-bills.md, "What matter does with a bill"), behind `p.era.plant`. Every test here runs with
 //! the switches it names and every other off, and with plant.rs's TEST VALUES for bills (`test_values`), not the
 //! game's (the crate's own, data/plant.toml, landed with plant in one batch; examples/plant.rs runs them).
 

@@ -1,4 +1,4 @@
-//! A globe of our own (docs/designs/globe.md): a small planet whose land is made
+//! A globe of our own (docs/designs/globe.md at the tag v0.6.0): a small planet whose land is made
 //! as Dwarf Fortress makes its world, by plates moved through the eras, so that
 //! every place has a past and the rock can be laid down from it.
 //!
@@ -107,7 +107,7 @@ pub struct Settings {
     pub arc_width_km: f64,
     /// Crust added to the arc for each km² of ocean floor that goes down, km.
     pub arc_yield_km: f64,
-    /// The arcs' magma spread behind the whole trench (docs/designs/globe.md,
+    /// The arcs' magma spread behind the whole trench (docs/designs/globe.md at the tag v0.6.0,
     /// "The fold's second try"): each trench's yield (its pair of plates, the
     /// riding and the going down) pooled and laid over the arc's bell behind
     /// the whole trench, each cell by its distance from the trench's nearest
@@ -126,7 +126,7 @@ pub struct Settings {
     /// planet's name is the same as before it was a setting.
     #[serde(skip_serializing_if = "today::arc_bump")]
     pub arc_bump_m: f64,
-    /// A riding continent shortens over its trench (docs/designs/globe.md,
+    /// A riding continent shortens over its trench (docs/designs/globe.md at the tag v0.6.0,
     /// "The high mountains by their cause"): where ocean goes down under
     /// floating crust and the riding plate moves toward the trench in the
     /// plates' own frame (each plate's `spin`, the frame the hotspots stand

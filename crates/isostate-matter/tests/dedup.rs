@@ -1,4 +1,4 @@
-//! The menu's dedup key and its map (docs/designs/matter-dedup.md): the key reads everything a solve reads,
+//! The menu's dedup key and its map (docs/designs/matter-dedup.md at v0.6.0): the key reads everything a solve reads,
 //! so the horse, the water wheel, the windmill and the way on horseback are in the menu; and the map of
 //! keys matches the rows after every build, with every switch off and with the build switches on (carting,
 //! back, drilling and plant, alone and together). Every test here plays with the switches named in it,

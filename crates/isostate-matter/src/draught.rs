@@ -1,4 +1,4 @@
-//! Draught: work has a place (docs/designs/matter-draught.md). Stage 1's `work` is power at a shaft, for
+//! Draught: work has a place (docs/designs/matter-draught.md at v0.6.0). Stage 1's `work` is power at a shaft, for
 //! what stands: a mill, a pump, a winding drum, the bellows. `draught` is work given by something that walks
 //! or rides along, for what moves or works the field: the plough and the reaper, the cart and the wagonway,
 //! earth carried. A row of the one cannot take the other, so the water wheel grinds and no longer ploughs.

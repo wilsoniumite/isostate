@@ -1,9 +1,9 @@
 //! An Engel curve in what households buy, and a chained price index.
 //! `docs/rules/engel.md` is the longer account.
 //!
-//! The port's households split whatever they have above subsistence by fixed
-//! shares (`C.shares`: 28 per cent on food, however rich they are). So a town
-//! three times as well off eats nearly three times as much, the farms keep their
+//! Households that split whatever they have above subsistence by fixed
+//! shares (`C.shares`: 28 per cent on food, however rich they are) make a town
+//! three times as well off eat nearly three times as much, so the farms keep their
 //! hands, and neither the works nor the towns ever gain on the land.
 //!
 //! Here the split of each further shilling depends on how well off the town
@@ -24,7 +24,7 @@
 //! income; because every marginal share lies between the two sets, more income
 //! never buys less of anything.
 //!
-//! After 1900 the richer set itself may lean (`lean`, off but in the game): a
+//! After 1900 the richer set itself leans: a
 //! step a year from `lean_from`, over `lean_years`, it moves toward a second
 //! set in the content (`C.shares_lean`), which takes from shelter and clothing,
 //! things of clay, stone, timber and wool, and gives to comfort, which is work
@@ -56,49 +56,43 @@ use crate::util::{pairwise_sum, pairwise_sum_by, sum_in_order};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EngelParams {
-    /// Households' marginal budget shares move with their real income.
-    pub enabled: bool,
     /// Real income a head (goods budget over the cost of subsistence) up to which
     /// the content's shares hold. About the island's level in 1750. Anything
     /// under 1 is taken as 1: subsistence is always bought by the subsistence rule.
     pub y_ref: f64,
     /// How fast the marginal shares turn past `y_ref`: at twice the reference
     /// income they are `1 - 0.5^strength` of the way to the richer set. 0 is a
-    /// flat curve (the port's households, with the new series recorded).
+    /// flat curve (fixed shares, with the new series recorded).
     pub strength: f64,
     /// The lean: after `lean_from` the richer set itself moves, a step a year,
     /// toward the content's leaned set (`C.shares_lean`: less on shelter and
-    /// clothing, more on comfort). Read only with `enabled`.
-    pub lean: bool,
-    /// The last year of the richer set as the content gives it: the lean acts
-    /// from the months of the year after.
+    /// clothing, more on comfort). This is the last year of the richer set as
+    /// the content gives it: the lean acts from the months of the year after.
     pub lean_from: i64,
     /// Years from `lean_from` until the richer set is the leaned one.
     pub lean_years: i64,
 }
 
-impl crate::params::Rule for EngelParams {
-    const SWITCH: Option<&'static str> = Some("enabled");
-}
+impl crate::params::Rule for EngelParams {}
 
 impl Default for EngelParams {
-    /// Off: what the port runs with.
+    /// A flat curve: the content's shares at every income.
     fn default() -> EngelParams {
-        EngelParams { enabled: false, y_ref: 2.0, strength: 3.0, lean: false, lean_from: 1900, lean_years: 70 }
+        EngelParams { y_ref: 2.0, strength: 0.0, lean_from: 1900, lean_years: 70 }
     }
 }
 
 impl EngelParams {
     /// The game's Engel curve.
     pub fn game() -> EngelParams {
-        EngelParams { enabled: true, ..EngelParams::default() }
+        EngelParams { strength: 3.0, ..EngelParams::default() }
     }
 }
 
 /// How far the richer set has leaned in the months of `year_now`: 0 up to and
 /// including `lean_from`, then a `lean_years`-th more each year, to 1.
 pub fn lean_weight(E: &EngelParams, year_now: i64) -> f64 {
-    if !E.lean || year_now <= E.lean_from {
+    if year_now <= E.lean_from {
         return 0.0;
     }
     ((year_now - E.lean_from) as f64 / E.lean_years.max(1) as f64).min(1.0)
@@ -117,7 +111,7 @@ pub fn rich_now(C: &Content, E: &EngelParams, year_now: i64) -> Vec<f64> {
     C.shares_rich.iter().zip(&C.shares_lean).map(|(&r, &l)| r + w * (l - r)).collect()
 }
 
-/// The richer set of marginal shares for the port's six needs, used when a
+/// The richer set of marginal shares for the first six needs, used when a
 /// content file gives no `shares_rich` of its own. Against the content's
 /// (0.28, 0.14, 0.22, 0.19, 0.07, 0.10): bread and firing take much less of a
 /// further shilling, shelter and clothing a little more, tools the same (they
@@ -130,7 +124,7 @@ pub const RICH_SHARES: [(&str, f64); 6] =
 /// `RICH_SHARES` takes its share from there and a need that is not keeps the
 /// content's share; the named ones are then scaled so that the whole adds up to
 /// what `shares` adds up to (to nothing, if the needs it does not know already
-/// take the whole of it). For the port's six needs that is `RICH_SHARES` as
+/// take the whole of it). For the first six needs that is `RICH_SHARES` as
 /// written.
 pub fn default_shares_rich(names: &[String], shares: &[f64]) -> Vec<f64> {
     let named: Vec<Option<f64>> = names.iter().map(|n| RICH_SHARES.iter().find(|(r, _)| r == n).map(|&(_, v)| v)).collect();
@@ -236,14 +230,13 @@ pub fn fisher(p0: &[f64], q0: &[f64], p1: &[f64], q1: &[f64]) -> f64 {
     }
 }
 
-/// What the mechanism keeps between months (`st.engel`). All of it but
-/// `year_now` is the observer's: the simulation never reads it. Empty while the
-/// mechanism is off, but for `year_now`.
+/// What the mechanism keeps between months. Only the year and the
+/// preview's food stocks feed back into the simulation.
 #[derive(Clone, Debug, Default)]
 pub struct EngelState {
+    pub meals: crate::preview_meals::Meals,
     /// The year whose months are running, kept by `sim::end_year` whatever the
-    /// switches (so that the lean thrown on in a running island knows the date):
-    /// the lean reads it.
+    /// switches: the lean reads it.
     pub year_now: i64,
     /// (S): what households spent on each need last month, all towns together.
     pub need_spend: Vec<f64>,
@@ -288,7 +281,7 @@ pub fn note_month(st: &mut State, C: &Content, pc: &[f64], subcost: &[f64], q_hh
     st.engel.real_income = if floor > 0.0 { budget / floor } else { f64::NAN };
 }
 
-/// The mechanism's series, added after the port's so those keep their places.
+/// The mechanism's series, added after the plain ones so those keep their places.
 pub fn add_series(reg: &mut Series, C: &Content, n_months: usize) {
     reg.add("cpi_chained", "Cost of living, chained", "prices", "1750 = 1", n_months);
     reg.add("real_wage_chained", "Real wage, chained", "people", "1750 = 1", n_months);
@@ -355,7 +348,7 @@ mod tests {
     use super::*;
 
     fn on(strength: f64) -> EngelParams {
-        EngelParams { enabled: true, y_ref: 2.0, strength, ..EngelParams::default() }
+        EngelParams { y_ref: 2.0, strength, ..EngelParams::default() }
     }
 
     #[test]

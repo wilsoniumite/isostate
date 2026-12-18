@@ -1,4 +1,4 @@
-//! The brush on the ground (GROUND-BRUSH; `docs/designs/sandbox.md`, "Built:
+//! The brush on the ground (GROUND-BRUSH; `docs/designs/sandbox.md` at v0.6.0, "Built:
 //! the brush on the ground"; the core's `edits::Ground`). The tray's Ground
 //! tool (the land's icon) has three rows: the kind (Coal, Iron ore, Clay,
 //! Stone, Timber), the size (Small, Middling, Large: three, five and seven

@@ -1,5 +1,5 @@
 //! The players' knobs: the settings a player may turn on the start page's
-//! globe (docs/designs/globe.md, "Knobs for players"), each with a name a
+//! globe (docs/designs/globe.md at the tag v0.6.0, "Knobs for players"), each with a name a
 //! player would use and a range that is safe at both ends.
 //!
 //! A knob moves one setting, or several together under one name (the plates'

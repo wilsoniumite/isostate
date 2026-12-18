@@ -1,4 +1,4 @@
-# The hand file of the compile (src/compile.rs, examples/compile.rs; docs/worlds/matter.md): what the compile
+# The hand file of the compile (src/compile.rs, examples/compile.rs; docs/worlds/matter.md at v0.6.0): what the compile
 # cannot read from matter's own data and takes by hand. Every number and every choice here is chosen, and the
 # compile counts them on the world's page. Written on 15 December 2026, before the first compiled world was
 # run for any year; after a run, a line here changes only to mend a mapping that stood for the wrong thing,
@@ -37,7 +37,7 @@
 works_capacity = 500000
 # The margin a base price is grossed up by: the core's own target margin, `util_target_margin` 0.03
 # (crates/isostate-core/src/params.rs), the margin at which a works runs at half its capacity
-# (docs/designs/matter-probe.md, "The core's wedge": m*(u) = 0.03 + 0.04 ln(u / (1 - u)), here at u = 1/2,
+# (docs/designs/matter-probe.md at v0.6.0, "The core's wedge": m*(u) = 0.03 + 0.04 ln(u / (1 - u)), here at u = 1/2,
 # since a base price has no programme's use to read it at). A price is its cost over one less this.
 margin = 0.03
 # The wage the content reckons at, a hand-month (data/content.toml, its header's unit sums: "labour (at a
@@ -237,9 +237,15 @@ why = "wool spun and woven by hand"
 row = "wool spun and woven by mule and power loom"
 why = "the powered mill: the mule and the power loom"
 
+# Brick earth is dug with its sand and its iron oxide in it: matter's brick is clay, quartz and a twentieth of
+# haematite, and the compile folded the haematite to the iron mine and the quartz to the quarry, so that a
+# brickworks bought iron ore. In the colony the iron works took the ore and the brickworks stood (traced 18 December
+# 2026, docs/designs/goods-choices.md, "The wage"). Common brick earths are a sandy clay with some five per cent of
+# oxide of iron, which reddens them in the kiln (from memory: no source opened). Counted here as clay, as dug.
 [method.brickworks]
 row = "brick (fired clay) by mould and burn in a clamp or kiln"
 why = "brick moulded and burnt in a clamp or kiln"
+count = { "min:hematite" = "clay", "min:quartz" = "clay" }
 
 [method.millwright]
 row = "general: timber frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)"
@@ -293,9 +299,11 @@ keep = "as the saw pit: matter's mill-sawn timber is grown, felled and sawn in o
 row = "quicklime by burn limestone in a kiln"
 why = "limestone burnt to quicklime"
 
+# Its clay brings the raw mix's silica and iron oxide with it (above).
 [method.cement_works]
 row = "Portland cement by burn limestone and clay to clinker and grind"
 why = "Portland cement"
+count = { "min:hematite" = "clay", "min:quartz" = "clay" }
 
 [method.brewhouse]
 keep = "matter has no fermentation (the map)"
@@ -303,15 +311,19 @@ keep = "matter has no fermentation (the map)"
 [method.steam_brewery]
 keep = "matter has no fermentation (the map)"
 
+# Its earth as the brickworks' brick earth (above).
 [method.potbank]
 row = "fired clay (tiles, pipes, terracotta) by prepare clay and fire"
 finish = "turn country earthenware"
 why = "the potbank's ordinary pots and dishes"
+count = { "min:hematite" = "clay", "min:quartz" = "clay" }
 
+# Its clay's iron oxide comes with the clay (above); its flint is ground flint, bought as stone.
 [method.pottery_works]
 row = "fired clay (tiles, pipes, terracotta) by prepare clay and fire"
 finish = "form creamware and fire the glaze"
 why = "the manufactory's cream-coloured earthenware with a second firing. The body is a proxy for clay with flint."
+count = { "min:hematite" = "clay" }
 
 [method.gasworks]
 row = "coke bituminous coal (dry and ash-free)"
@@ -338,9 +350,11 @@ why = "the machine shop's machinery: an iron frame and steel forgings"
 [method.engineering_works]
 keep = "the engineering works of the 1870s differs from the machine shop by its machine tools, which matter writes as inventions of its top layer, not as a row of machinery a kilogram"
 
+# Its brick earth as the brickworks' (above).
 [method.continuous_kiln]
 row = "brick (fired clay) by mould and burn in a clamp or kiln"
 why = "matter has no kiln of its own for it (the map): its brick is the brickworks' brick"
+count = { "min:hematite" = "clay", "min:quartz" = "clay" }
 
 [method.emporium]
 keep = "a shop sells and makes nothing: matter has no row for it (the map)"

@@ -2,7 +2,7 @@
 //!
 //! The port's fields keep their first short names (`use` became `land_use`, a Rust keyword).
 //! Per-town arrays have length `T_max`, per-cell arrays length `N`, per-firm arrays
-//! usually length `F_max`. The table of orders grows with `F_count`.
+//! grow together as permanent IDs are issued. The order table has `F_count` rows.
 //! 2D arrays are `Mat` (row-major). The struct is built by
 //! `sim::init_state`; every module reads and writes it through free functions.
 
@@ -60,11 +60,11 @@ pub struct Project {
     pub roi: f64,
     pub cost: f64,
     pub length_km: f64,
-    // ---- ways (docs/rules/railways.md): the port's own projects leave these at their defaults
-    /// Whose project this is: `ways::PORT` (0) for the port's promoters, `ways::RAILWAY`
+    // ---- ways (docs/rules/railways.md)
+    /// Whose project this is: `ways::PORT` (0) for none of the ways (none is made now), `ways::RAILWAY`
     /// for the game's.
     pub way: u8,
-    /// Months the line takes if the market fills every order; 0 means the port's ten.
+    /// Months the line takes if the market fills every order; 0 means ten.
     pub months: f64,
     /// What the line is for: `ways::SERVES_TRUNK`, `ways::SERVES_TOWN`, or the
     /// land-use code of the district a branch runs to.
@@ -74,7 +74,7 @@ pub struct Project {
     /// Who put it in: (landlords or households, town, amount).
     pub subs: Vec<(bool, usize, f64)>,
     // ---- canals (docs/rules/canals.md)
-    /// Wages paid on every shilling of materials; 0 means the port's three tenths.
+    /// Wages paid on every shilling of materials; 0 means three tenths.
     pub wages: f64,
     /// The wages the project paid last month (canals: its navvies are hands
     /// taken from the town that supplies it).
@@ -148,6 +148,10 @@ pub struct MonthStats {
     pub lord_spend: f64,
     pub urban_rent: f64,
     pub employment: Vec<f64>,
+    /// Where the hands were employed that month, before a district
+    /// can change market or a works can close at the turn of the year.
+    pub ex_labor_by_town: Vec<f64>,
+    pub firm_labor_by_town: Vec<f64>,
     pub ex_labor_by_sector: Vec<f64>,
     pub firm_labor_by_method: Vec<f64>,
     pub heat_use: Vec<f64>,
@@ -156,6 +160,8 @@ pub struct MonthStats {
 
 #[derive(Clone, Debug, Default)]
 pub struct State {
+    /// Monthly market reports and public mineral proofs, empty until play begins.
+    pub market_news: Option<Box<crate::market_news::MarketNews>>,
     pub world: World,
     pub N: usize,
     pub T_max: usize,
@@ -214,7 +220,7 @@ pub struct State {
     pub f_labor: Vec<f64>,
     /// Capital goods still on order. One row per works ever founded, including
     /// closed works, indexed by permanent id. A preallocated table also works.
-    pub f_order: Mat,
+    pub f_order: crate::mat::FirmOrders,
     pub f_name: Vec<String>,
     pub f_reason: Vec<Reason>,
     pub new_firms_year: Vec<usize>,
@@ -224,6 +230,9 @@ pub struct State {
     pub hh_cash: Vec<f64>,
     pub lord_cash: Vec<f64>,
     pub merch_cash: Vec<f64>,
+    /// What purses owe, each to a named lender, in order of borrower and then
+    /// lender (`money::pay`, docs/rules/money.md).
+    pub debts: Vec<crate::money::Debt>,
     pub hh_income: Vec<f64>,
     pub lord_income: Vec<f64>,
     pub hh_income_prev: Vec<f64>,
@@ -232,6 +241,9 @@ pub struct State {
     pub issued: f64,
     /// (T, G)
     pub price: Mat,
+    /// Whether each good has a price in each town (`t * G + g`), worked out at
+    /// the start of each month (`prices::priced`); empty before the first.
+    pub priced: Vec<bool>,
     pub pexp: Mat,
     /// (NS + 1, N): each cell's land shares by sector; the last row is wild land.
     pub lam: Mat,
@@ -275,15 +287,8 @@ pub struct State {
     /// (T, T): weight carted from town i to town j this year.
     pub trade_F: Mat,
     pub trade_F_year: Mat,
-    /// trade (docs/rules/trade.md; empty while `trade.routes` is off): what each
-    /// route, a pair of towns and a good, sent last month as a share of the
-    /// sender's stock, `(i * T_max + j) * G + g`.
-    pub trade_routes: Vec<f64>,
     pub food_min_acc: Vec<f64>,
     pub projects: Vec<Project>,
-    pub rail_links: BTreeSet<(usize, usize)>,
-    pub rail_cooldown: BTreeMap<(usize, usize), i64>,
-    pub spur_done: BTreeSet<usize>,
     pub cell_flow_year: Vec<f64>,
     pub rail_opened: Vec<RailOpened>,
     pub m_rent: f64,
@@ -377,8 +382,8 @@ pub struct State {
     /// works, mines, building and railway orders), whether or not they got it.
     pub requests: Mat,
 
-    // ---------------- prices (see prices.rs). The anchors are
-    // empty while `prices.enabled` is off; the rest is for probes and tests.
+    // ---------------- prices (see prices.rs). The anchors, and the rest for
+    // probes and tests.
     /// (T, G): the slow anchor of each town's price of each good, moved by the
     /// port's price rule; the price stands above or below it with the stock.
     pub price_anchor: Mat,
@@ -400,16 +405,16 @@ pub struct State {
     #[cfg(feature = "wage-trace")]
     pub wage_trace: Vec<crate::econ::WageTrace>,
 
-    // ---------------- engel (empty while `engel.enabled` is off)
+    // ---------------- engel
     /// What the observer keeps for the chained price index and the budget shares.
     pub engel: crate::engel::EngelState,
 
-    // ---------------- the far cost (empty while `people.far_cost` is off)
+    // ---------------- the far cost (empty until the first year's turn)
     /// The households' budget shares by need, and `c` on every land square: a
     /// reading nothing reads (docs/rules/far-cost.md).
     pub far: crate::far::FarState,
 
-    // ---------------- machines (empty while `machines.enabled` is off)
+    // ---------------- machines
     /// (T, NS * machines::SLOTS): the share of each land sector in each town
     /// worked by machines now standing (of its farms or pits, each counted by
     /// what it makes with no machine), one column per use (`machines::uses`);
@@ -434,27 +439,23 @@ pub struct State {
     pub harvest_past: Vec<f64>,
     /// The last year a dearth was announced.
     pub harvest_dearth_year: i64,
-    /// With families: the rent the weather has taken from each cell this year so
-    /// far (negative where it gave), and over the last complete year.
-    pub harvest_rent_gap: Vec<f64>,
-    pub harvest_rent_gap_year: Vec<f64>,
 
     // ---------------- chronicle (empty unless `chronicle.enabled`)
     /// What the chronicle remembers of towns and families between years.
     pub chron: crate::chronicle::ChronicleState,
 
-    // ---------------- works: the life cycle (both empty while `works.enabled` is off)
+    // ---------------- works: the life cycle
     /// (T, M): capacity each method in each town has ordered so far this year
     /// (growth, sister works, new works), against the year's room.
     pub works_added: Mat,
     /// The share of its cell each works pays rent on: the most land it has taken so far.
     pub works_lease: Vec<f64>,
     /// The share of its plant's hands each works keeps ground for, with the
-    /// ground by method (`works.by_method`, `works::settle_ground`): 1 until
+    /// ground by method (`works::by_method`, `works::settle_ground`): 1 until
     /// machines take some of their tasks. Empty while the rule is off.
     pub works_hands: Vec<f64>,
     /// Whether each works' ground is floor let in the blocks of its town
-    /// (`works.in_blocks`, docs/rules/works.md part J; `works::floor_in_books`),
+    /// (`works::in_blocks`, docs/rules/works.md part J; `works::floor_in_books`),
     /// and so counts in `cell_floor`, not in `cell_K_share`. Empty while the rule is off.
     pub works_floor: Vec<bool>,
     /// By cell: the floor of its house blocks let to works (part J), as a share
@@ -495,10 +496,6 @@ pub struct State {
     /// The chronicle reads it: a town whose district was redrawn is not set
     /// against what it was before.
     pub pp_moved: Vec<f64>,
-    /// Under `people.carry_hands`: the towns that took in a district at the last
-    /// year's turn, whose first month counts the hands their employers carry in
-    /// as hands for hire (`peopling::carry_hands`). Empty while it is off.
-    pub pp_took: Vec<bool>,
     /// Stream 8: the names of towns founded under these rules.
     pub pp_rng: Option<crate::rng::Rng>,
     /// For tests and scenarios: a cell where a town is to be founded this year,
@@ -507,7 +504,7 @@ pub struct State {
     /// the name given by hand to the town ordered in `pp_found_next`, if any
     /// (`edits::Edit::NameOrderedTown`): it is founded under it
     pub pp_found_name: Option<String>,
-    // ---------------- towns: kept town ground (all empty while `towns.enabled` is off)
+    // ---------------- towns: kept town ground (empty until the first year's ground is laid)
     /// The year each cell joined its town (0: not town ground).
     pub town_built: Vec<i64>,
     /// The people each town cell has room for this year, works on it allowed for.
@@ -521,10 +518,8 @@ pub struct State {
     /// What each town cell would pay a month if houses stood on all of it (what
     /// a works there bids against).
     pub town_ground_rent: Vec<f64>,
-    /// Works' hands by town, summed over the months of the year so far.
-    pub town_hands_acc: Vec<f64>,
 
-    // ---------------- mines (docs/rules/mines.md; all empty while `mines.enabled` is off)
+    // ---------------- mines (docs/rules/mines.md)
     /// The extractive sectors in the content's order: row r of the tables below
     /// is sector `mine_sectors[r]`.
     pub mine_sectors: Vec<usize>,
@@ -566,7 +561,7 @@ pub struct State {
     pub mine_acc: Mat,
     pub mine_months: usize,
     /// One hand's wages at each pit head's market, summed over the same
-    /// months as its royalty. Empty unless mines.royalty_activity is on.
+    /// months as its royalty.
     pub mine_wages: Vec<f64>,
     /// The sinkers each new working in each town has this month, and the year
     /// of the last review (a working it opened is being sunk).
@@ -586,9 +581,9 @@ pub struct State {
     /// `gauges` is off). Nothing in the economy reads them either.
     pub gauges: crate::gauges::Gauges,
 
-    // ---------------- roads (a probe, docs/probes/dx-roads.md; empty while `roads` is off)
-    /// Who pays for the roads: the trusts, the bridges built, the menders.
-    pub rd: crate::roads::RoadState,
+    /// crossings (docs/rules/crossings.md; empty while it does not act): the
+    /// menders at work this month on the road works, by town (`crossings::take_menders`).
+    pub menders: Vec<f64>,
     /// crossings (docs/rules/crossings.md; empty while it does not act): the
     /// table of where ways cross water, the bridges built, the works under way.
     pub xs: crate::crossings::CrossingState,
@@ -596,21 +591,21 @@ pub struct State {
     /// berth, the works under way and the berths built.
     pub ports: crate::ports::PortState,
 
-    // ---------------- longrun (docs/rules/longrun.md; empty while `longrun.enabled` is off)
+    // ---------------- longrun (docs/rules/longrun.md; empty until the warm-up ends)
     /// The chained cost of living and the wage scale the bounds and the freight ride on.
     pub longrun: crate::longrun::LongrunState,
 
-    // ---------------- the hand (docs/designs/sandbox.md; nothing while no edit is made)
+    // ---------------- the hand (docs/designs/sandbox.md at v0.6.0; nothing while no edit is made)
     /// What edits by hand have made and unmade: the money in it is added to
     /// the right side of the monthly money check (`sim::run_month`).
     pub by_hand: crate::edits::Ledger,
 
-    // ---------------- owners (docs/rules/owners.md; empty while `owners.enabled` is off)
+    // ---------------- owners (docs/rules/owners.md)
     /// Each works' shares held by its town's households, its landlords, the
     /// savers' fund and the public; and each year's holdings, for the facts.
     pub owners: crate::owners::OwnersState,
 
-    // ---------------- tasks (docs/rules/tasks.md; empty while `tasks.enabled` is off)
+    // ---------------- tasks (docs/rules/tasks.md)
     /// The machines for tasks found, each town's target, and each works'
     /// share of each class its machines hold, their book and their orders.
     pub tasks: crate::tasks::TasksState,
@@ -620,7 +615,7 @@ pub struct State {
     /// unit of room, the tramway's year, and each year of the rule.
     pub ground: crate::ground::GroundState,
 
-    // ---------------- linked (docs/rules/measures.md; empty while `linked.enabled` is off)
+    // ---------------- linked (docs/rules/gauges.md; empty while `linked.enabled` is off)
     /// The link in hand of the linked cost of living and of what is made, and
     /// the years the next link's window is made from. The observer's alone.
     pub linked: crate::linked::LinkedState,
@@ -630,17 +625,12 @@ pub struct State {
     /// was thrown away of them, a table a year.
     pub joint: crate::joint::JointState,
 
-    // ---------------- wants (docs/rules/wants.md; empty while `wants.enabled` is off)
-    /// Each town's room, its order and its rent, the houses' purse, and the
-    /// year's sums for the facts.
-    pub wants: crate::wants::WantsState,
-
-    // ---------------- city (docs/rules/city.md; empty while its rules are off)
+    // ---------------- city (docs/rules/ground.md; empty while its rules are off)
     /// Each town's works' hands at the last yearly step, and its works'
     /// productivity factor for the year.
     pub city: crate::city::CityState,
 
-    // ---------------- ages (docs/rules/ages.md; empty while `people.enabled` is off)
+    // ---------------- ages (docs/rules/people.md)
     /// Each town's people by single years of age and their schooling: a town's
     /// people are the sum of its row.
     pub ages: crate::ages::AgesState,
@@ -655,11 +645,11 @@ pub struct State {
     /// and each year's sums. The observer's alone.
     pub tf: crate::traffic::TrafficState,
 
-    // ---------------- who works (docs/rules/who-works.md; empty while `people.enabled` is off)
+    // ---------------- who works (docs/rules/hands.md)
     /// Each town's share of its people in work this year, and each year's count by age.
     pub who_works: crate::who_works::WhoState,
 
-    // ---------------- haulage (docs/rules/haulage.md; empty while `haulage.handling` is off)
+    // ---------------- haulage (docs/rules/haulage.md; empty until the cost graph has the station)
     /// The year the cost graph was last made at the close of, and how each
     /// cell was reached in each town's tree while the railway is a layer of its own.
     pub hl: crate::haulage::HaulageState,
@@ -688,11 +678,11 @@ pub struct State {
     /// Which ways the carts wore, each cell's place and each way's course,
     /// kept for the squares and the record. Read by no rule.
     pub wc: crate::courses::CourseBook,
-    // ---------------- by month (src/by_month.rs; empty while `firms.by_month` is off)
+    // ---------------- by month (src/by_month.rs)
     /// Each works' month and the months of books it holds, and the last
     /// twelve months' prices and wages its review reads.
     pub bm: crate::by_month::ByMonth,
-    // ---------------- the railway's course (docs/rules/rail-course.md; empty while `ways.rail_course` is off)
+    // ---------------- the railway's course (docs/rules/railways.md; empty while the roads' courses are not kept)
     /// Each cell's railway point and its level, each link's course, its
     /// formation and its quantities. Read by no rule.
     pub rc: crate::rail_course::RailBook,

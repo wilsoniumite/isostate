@@ -23,7 +23,6 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 use isostate_core::inspect::{Thing, Told};
 
-use crate::family::FamilyView;
 use crate::replay::{self, Replay};
 use crate::tips::{self, row, LitRow, Tip, TipBody};
 use crate::ui::{INK, MUTED, RULE};
@@ -181,7 +180,7 @@ fn outbid(r: &Replay, g: &Glossary, displaced: &str) -> Vec<Piece> {
 // ------------------------------------------------------------------ tooltips of things
 
 /// A method's tooltip, from its recipe in the record: what it makes, from what, per unit.
-pub fn method_tip(r: &Replay, m: usize, fam: Option<&FamilyView>) -> Option<TipBody> {
+pub fn method_tip(r: &Replay, m: usize) -> Option<TipBody> {
     let g = words::glossary();
     let me = r.header.methods.get(m)?;
     let good = good_label(r, me.out).to_lowercase();
@@ -209,9 +208,6 @@ pub fn method_tip(r: &Replay, m: usize, fam: Option<&FamilyView>) -> Option<TipB
         rows.push((vec![Piece::Link(Link::Term("labour".into()), "Labour".into())], plain(format!("{} mo", qty(l as f64)))));
     }
     rows.push(row("Standard size", format!("{} {good}/mo", qty(me.k0 as f64))));
-    if let Some(t) = fam.and_then(|f| f.method_group.get(m).copied().flatten()) {
-        rows.push(row("Trade", t.label()));
-    }
     let links = ["method", "technology"].iter().filter_map(|k| g.get(k).map(|t| (Link::Term(k.to_string()), t.name.clone()))).collect();
     Some(TipBody { term: me.label.clone(), value: Some(format!("Per unit of {good}")), says, rows, links, small: false })
 }
@@ -275,7 +271,7 @@ fn term_label(g: &Glossary, key: &str) -> Vec<Piece> {
 
 /// The card of firm `f` in year `k`, with the simulation's answer about it if
 /// there is one, and the map view's line.
-pub fn plan(r: &Replay, f: usize, k: usize, fam: Option<&FamilyView>, told: Option<&Told>, foot: Option<String>) -> Option<Plan> {
+pub fn plan(r: &Replay, f: usize, k: usize, told: Option<&Told>, foot: Option<String>) -> Option<Plan> {
     let g = words::glossary();
     let firm = r.header.firms.get(f)?;
     let m = r.header.methods.get(firm.method)?;
@@ -308,9 +304,9 @@ pub fn plan(r: &Replay, f: usize, k: usize, fam: Option<&FamilyView>, told: Opti
             row("Year", (r.y0 + k as i32).to_string()),
         ],
     )];
-    // the owner: as the simulation says, else as the family's books say, else the town's savers
+    // the owner: as the simulation says, else the town's savers
     let live_owner = told.and_then(|t| t.groups.first()).and_then(|gr| gr.rows.iter().find(|r| r.0 == "Owner")).map(|r| r.1.clone());
-    let owner = live_owner.or_else(|| firm.owner.and_then(|o| fam.and_then(|v| v.families.get(o)).map(|x| format!("{} family", x.name)))).or_else(|| town.map(|t| format!("Savers of {}", r.header.towns[t].name)));
+    let owner = live_owner.or_else(|| town.map(|t| format!("Savers of {}", r.header.towns[t].name)));
     if let Some(o) = owner {
         first.push(line(g, "", term_label(g, "owner"), None, plain(o), "owner", Vec::new()));
     }
@@ -442,7 +438,6 @@ fn draw(
     data: Res<Data>,
     ov: Res<crate::overlay::MapOverlay>,
     months: Res<crate::live::Months>,
-    fam: Option<Res<FamilyView>>,
     answers: Option<Res<crate::inspector::Answers>>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
     live: Option<Res<crate::live::Live>>,
@@ -453,7 +448,7 @@ fn draw(
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
     // nothing it is made from has changed: the plan is not made again
     let key = (picked.what, k, answers.as_ref().map_or(0, |a| a.version), ov.kind, ov.kind.map_or(0, |kind| ov.which(kind)), ov.month(), live.as_ref().is_some_and(|l| crate::inspector::at_present(&tl, &data, l)));
-    if *seen == Some(key) && !fam.as_ref().is_some_and(|f| f.is_changed()) {
+    if *seen == Some(key) {
         return;
     }
     *seen = Some(key);
@@ -463,7 +458,7 @@ fn draw(
             let present = live.as_ref().is_some_and(|l| crate::inspector::at_present(&tl, &data, l));
             let told = if sandbox.is_some() && present { answers.as_ref().and_then(|a| a.get(Thing::Works(f))).and_then(|t| t.as_ref().ok()) } else { None };
             let foot = ov.said(&data.r, &months, k, data.r.header.firms[f].cell);
-            plan(&data.r, f, k, fam.as_deref(), told, foot)
+            plan(&data.r, f, k, told, foot)
         }
         _ => None,
     };
@@ -551,7 +546,7 @@ mod tests {
         let n = WHY_NOT_THE_RECIPE.split_whitespace().count();
         assert!(n <= 18 && words::kept_out_in(WHY_NOT_THE_RECIPE).is_empty() && words::sentences(WHY_NOT_THE_RECIPE).len() == 1, "{n} words");
         // the founders' sums come last, under the year, and a cost row's tooltip sets the recipe beside the firm
-        let p = plan(&fairfax(), 0, 0, None, None, None).unwrap();
+        let p = plan(&fairfax(), 0, 0, None, None).unwrap();
         let heads: Vec<Option<&str>> = p.sections.iter().map(|s| s.heading.as_deref()).collect();
         assert_eq!(heads, vec![None, Some("Built 1750"), Some("Per cloth"), None]);
         let wool = &p.sections[2].lines[1].tip;
@@ -573,7 +568,7 @@ mod tests {
     fn the_firms_card_has_no_sentence_and_every_label_is_a_term() {
         let r = fairfax();
         let g = words::glossary();
-        let plan = plan(&r, 0, 0, None, None, None).unwrap();
+        let plan = plan(&r, 0, 0, None, None).unwrap();
         let goods: Vec<String> = r.header.goods.iter().map(|x| x.label.clone()).collect();
         for s in &plan.sections {
             if let Some(h) = &s.heading {
@@ -590,30 +585,5 @@ mod tests {
         }
         let (card, _) = plan.words();
         assert!(card.iter().all(|w| words::kept_out_in(w).is_empty()), "{card:?}");
-    }
-
-    #[test]
-    fn every_number_of_the_old_card_is_on_the_new_card_or_in_its_tooltips() {
-        let r = fairfax();
-        let old = crate::describe(&r, &[(0.0, 0.0)], Pick::Firm(0), 0, &[]);
-        let plan = plan(&r, 0, 0, None, None, None).unwrap();
-        let (card, tipped) = plan.words();
-        let new = format!("{} {}", card.join(" | "), tipped.join(" | ")).replace(',', "");
-        let numbers = |s: &str| -> Vec<String> {
-            s.split(|c: char| !(c.is_ascii_digit() || c == '.')).map(|w| w.trim_matches('.').to_string()).filter(|w| w.chars().any(|c| c.is_ascii_digit())).collect()
-        };
-        let have: Vec<f64> = numbers(&new).iter().filter_map(|n| n.parse().ok()).collect();
-        let mut missing = Vec::new();
-        // a number of the old card is on the new one if a figure there, rounded as the old card rounded it, reads the same
-        for n in numbers(&old.replace(',', "")) {
-            let places = n.split_once('.').map_or(0, |(_, d)| d.len());
-            if !have.iter().any(|&m| format!("{m:.places$}") == n) {
-                missing.push(n);
-            }
-        }
-        assert!(missing.is_empty(), "numbers of the old card not on the new: {missing:?}\nold: {old}\nnew: {new}");
-        // and the words of the card are counted, for the notes
-        let words: usize = card.iter().map(|w| w.split_whitespace().filter(|x| x.chars().any(char::is_alphabetic)).count()).sum();
-        println!("old card: {} words; new card: {words} words on it", old.split_whitespace().filter(|x| x.chars().any(char::is_alphabetic)).count());
     }
 }

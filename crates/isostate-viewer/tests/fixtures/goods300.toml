@@ -1,5 +1,5 @@
 # A made-up list of about 300 goods, for laying out and testing the Markets panel's goods list at the
-# size matter is taking the game's goods to (docs/designs/goods-ui.md, "The made-up 300 goods"). It is MADE UP:
+# size matter is taking the game's goods to (docs/designs/goods-ui.md at v0.6.0, "The made-up 300 goods"). It is MADE UP:
 # no rule, no content and no saved game reads it. The viewer reads it only when ISOSTATE_GOODS_FIXTURE names
 # it and a recorded game is opened, and its pure tests read it (ui.rs). Each made-up good borrows the yearly
 # figures of one of today's goods (`like`): its price is that good's times a factor of its own with a small

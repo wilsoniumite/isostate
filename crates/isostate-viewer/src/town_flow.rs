@@ -781,7 +781,7 @@ fn card_chip(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl:
         let f = font.0.clone();
         commands.entity(e).with_children(|p| {
             p.spawn(Node { margin: UiRect::top(Val::Px(6.0)), column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
-                crate::family::chip_button(row, &f, "Making", false, INK, OpenMaking);
+                crate::ui::chip_button(row, &f, "Making", false, INK, OpenMaking);
                 row.spawn(text(&f, "what it makes, from what, for whom (key K)", 11.5, MUTED));
             });
         });
@@ -997,7 +997,7 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, info: Optio
                 col.spawn(text(f, "The clock is looking back: the chart is of the last year closed, and follows the present.", 11.5, MUTED));
             }
         });
-        crate::family::chip_button(row, f, "Close", false, INK, CloseMaking);
+        crate::ui::chip_button(row, f, "Close", false, INK, CloseMaking);
     });
 }
 
@@ -1375,7 +1375,7 @@ fn painter(mut flow: ResMut<Flow>, mut images: ResMut<Assets<Image>>) {
 
 // ---------------------------------------------------------------- TOWN-FLOW-HAND: the hand on the panel
 //
-// Every view is also a handle (docs/designs/sandbox.md, "Built: the hand on a
+// Every view is also a handle (docs/designs/sandbox.md at v0.6.0, "Built: the hand on a
 // town's making"). A click on a box of works opens a small card of what the
 // hand may do to that kind here: build another, close one, close all and
 // forbid the kind, and each way of making its good, with which is in use, to
@@ -1679,7 +1679,7 @@ fn draw_menu(
             }
             for item in &menu.items {
                 card.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
-                    row.spawn(Node::default()).with_children(|r| crate::family::chip_button(r, &f, &item.label, false, HAND_INK, HandChip(item.clone())));
+                    row.spawn(Node::default()).with_children(|r| crate::ui::chip_button(r, &f, &item.label, false, HAND_INK, HandChip(item.clone())));
                     crate::ui::money_line(row, &f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED });
                 });
             }
@@ -1688,7 +1688,7 @@ fn draw_menu(
                 card.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
                     row.spawn(text(&f, words, 11.5, INK));
                     if let Some(item) = chip {
-                        crate::family::chip_button(row, &f, &item.label, false, HAND_INK, HandChip(item.clone()));
+                        crate::ui::chip_button(row, &f, &item.label, false, HAND_INK, HandChip(item.clone()));
                     }
                 });
             }
@@ -2097,8 +2097,8 @@ mod tests {
     #[test]
     #[ignore]
     fn measure_the_towns_in_1900() {
-        use isostate_core::{making::town_making, params::Rules, save::Game};
-        let mut game = Game::under_to(Rules::Game, 7, 6, 0, 2050).unwrap();
+        use isostate_core::{making::town_making, save::Game};
+        let mut game = Game::small_to(7, 0, 0, 2050).unwrap();
         while game.sim.year < 1901 {
             if game.month().unwrap() {
                 game.turn();

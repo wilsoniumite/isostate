@@ -445,6 +445,70 @@ says = "the walling laid and the headgear raised"
 factor = "matter's rates: brickwork 15 h/t, softwood 31.6"
 est = "estimated, because no hours are given"
 
+# ------------------------------------------------------------------------- the mine of the eighteenth century
+
+[[bill]]
+# Written 18 December 2026 (honest-goods): a mine of 1750 is not the colliery above. Its shafts are shallow and
+# timbered, not walled in brick; its winding is a horse whim and its pumps are bored trees with rods; nothing of it
+# is steel, concrete or machinery. Every number here is estimated (no source on the eighteenth century's mines was
+# opened), and says so. The whim's horse and the wheel that works the pump are bought by the row as work, as the
+# colliery's engines are.
+key = "underground mines:shaft and whim"
+kind = "underground mines"
+refine = { deepest_m = 100.0 }
+unit = "kg of ore"
+works = "a mine of the eighteenth century: an engine shaft and a whim shaft, each 60 m, timbered in sets with plank lagging; a horse whim with its drum and a pair of shears over the shaft, hemp ropes and iron-bound kibbles; a lift of bored pump trees with wooden rods"
+left_out = "the horses and the water wheel (the row buys winding and pumping as work); the levels and their timber underground; the dressing floor (its own rows)"
+capacity = { value = 1016050.0, says = "a thousand tons of ore a year", factor = "1,016.05 kg a long ton", est = "estimated, because no opened source gave a mine's output: a middling lead or tin mine of the eighteenth century" }
+life = { value = 20.0, says = "a timbered mine worked out", est = "estimated, because no opened source gave it: a shallow working's twenty years" }
+least = { value = 1016050.0, says = "one mine", est = "estimated, because no opened source gave the least mine: one such mine" }
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 37800.0
+life = 10.0
+says = "the two shafts' timbering: sets of 0.2 m square timber round a shaft of 2.4 by 1.5 m, a set a metre, lagged with planks 50 mm thick"
+factor = "0.31 m3 of sets and 0.39 m3 of lagging a metre, 120 m, at 450 kg/m3; timber in a wet shaft renewed every ten years"
+est = "estimated, because no opened source gave a shaft's timbering"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 6000.0
+says = "the whim (its upright axle, drum, sweep and frame) and the shears over the shaft"
+est = "estimated, because no opened source gave a whim's timber: 13.3 m3 at 450 kg/m3"
+
+[[bill.line]]
+good = "mat:hardwood"
+amount = 4200.0
+life = 10.0
+says = "the pump trees, bored elm, and the pump rods down the engine shaft"
+est = "estimated, because no opened source gave them: 60 m of trees at 0.1 m3 a metre and of rods at 0.02, at 600 kg/m3"
+
+[[bill.line]]
+good = "mat:wrought_iron"
+amount = 800.0
+says = "the whim's gudgeons and straps, the kibbles' hoops and chains, the pump's buckets, clacks and rod joints"
+est = "estimated, because no opened source gave their weight"
+
+[[bill.line]]
+good = "mat:hemp"
+amount = 400.0
+life = 2.0
+says = "two whim ropes of 80 m"
+est = "estimated, because no opened source gave a whim rope's weight or life: 2.5 kg a metre, renewed every two years"
+
+[[bill.hours]]
+hours = 22600.0
+says = "sinking two shafts of 60 m, 3.6 m2 each"
+factor = "432 m3 of rock at 4 days' wages of ten hours a cubic yard, Trautwine's rate as the colliery's (p. 601)"
+est = "estimated, because no opened source gave the hours of sinking: the colliery's rate"
+
+[[bill.hours]]
+hours = 1520.0
+says = "the timbering set and the whim and pump raised"
+factor = "matter's rates: softwood 31.6 h/t, hardwood alike"
+est = "estimated, because no hours are given"
+
 # ---------------------------------------------------------------------------------------- the brickworks
 
 [[bill]]
@@ -553,11 +617,14 @@ est = "estimated, because no hours are given"
 key = "roasting and smelting"
 kind = "roasting and smelting"
 unit = "kg of the row's good"
-works = "a copper works of 1775 in South Wales: 12 calciners, 21 smelting furnaces and 2 refineries for 473 tons of fine copper a year; every roasting and smelting row takes it, lead's and the rest by the same goods a kilogram"
+works = "a copper works of 1775 in South Wales: 12 calciners, 21 smelting furnaces and 2 refineries, which smelted 4,732 tons of ore a year; every roasting and smelting row takes it by the kilogram of its own good, which is the charge it passes through its furnace or less (a calcine weighs about its ore), so that a chain of roasting, smelting and refining takes the works about once for the ore it smelts"
 left_out = "the furnaces' fire-brick (the lining); the stack's share (not weighed)"
-capacity = { value = 480793.0, says = "to smelt in one year 4,732 tons of ore, expected to yield 473 tons 4 cwt of fine copper, 11 calciners, 21 smelting furnaces and 2 refineries would be required, and an additional calciner", factor = "1,016.05 kg a long ton", src = "percy-1861", page = "p. 501" }
+# Until 18 December 2026 the capacity was the 473 tons of copper, so that every row of a chain (the roasting, the
+# smelting) took the whole works for each kilogram of its own good: lead's three rows took some thirty times the
+# furnaces a lead smelter of 1750 had (docs/designs/goods-choices.md, "The metals").
+capacity = { value = 4807949.0, says = "to smelt in one year 4,732 tons of ore, expected to yield 473 tons 4 cwt of fine copper, 11 calciners, 21 smelting furnaces and 2 refineries would be required, and an additional calciner", factor = "1,016.05 kg a long ton, the ore smelted", src = "percy-1861", page = "p. 501" }
 life = { value = 20.0, says = "blast furnaces' rate of 5 per cent, taken for reverberatory furnaces", src = "matheson-1910", page = "p. 83", est = "estimated, because no rate for copper works is given" }
-least = { value = 480793.0, says = "the works of 1775", src = "percy-1861", page = "p. 501", est = "estimated, because a smaller works is not named" }
+least = { value = 137370.0, says = "one of the works' 35 furnaces", factor = "the works' 4,807,949 kg of ore a year over its 35 furnaces", src = "percy-1861", page = "p. 501", est = "estimated, because a smaller works is not named: one furnace, the least that roasts or smelts at all" }
 
 [[bill.line]]
 good = "mat:cast_iron"
@@ -677,6 +744,52 @@ says = "the stamp set, its block cast and frame raised"
 factor = "matter's rates: steel and cast iron 41.7 h/t, softwood 31.6, concrete 7.1"
 est = "estimated, because no hours are given"
 
+[[bill]]
+# Written 18 December 2026 (honest-goods): the stamps of the eighteenth century, before the iron stamp and its
+# concrete block. Estimated whole: no source on them was opened. A works takes the dearer Homestake stamp above
+# only where its concrete and steel are made and it costs less (plant_bills::bill_at).
+key = "crushing:timber stamps"
+kind = "crushing"
+unit = "kg of crushed ore"
+works = "one head of a battery of timber stamps: an oak lifter shod with an iron head, its share of the frame and the coffer, and its cams on the wheel's axle"
+left_out = "the wheel that lifts the stamps (the row buys the breaking as work); the heads worn (renewed below)"
+capacity = { value = 225000.0, says = "three quarters of a ton a head a day", factor = "300 days", est = "estimated, because no opened source gave an eighteenth-century head's duty: three quarters of the ton or more of later Cornish stamps" }
+life = { value = 15.0, says = "a stamp mill's frame", est = "estimated, because no opened source gave it" }
+least = { value = 675000.0, says = "a battery of three heads", est = "estimated, because no least mill is named" }
+
+[[bill.line]]
+good = "mat:hardwood"
+amount = 300.0
+life = 5.0
+says = "an oak lifter 7 m long, 0.25 m square"
+factor = "0.44 m3 at 700 kg/m3"
+est = "estimated, because no opened source gave a lifter's size"
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 100.0
+life = 2.0
+says = "an iron head of about two hundredweight"
+est = "estimated, because no opened source gave a head's weight or wear"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 1000.0
+says = "a share of the frame and the coffer"
+est = "estimated, because no weight is given"
+
+[[bill.line]]
+good = "mat:wrought_iron"
+amount = 30.0
+says = "a share of the cams, tappets and straps"
+est = "estimated, because no weight is given"
+
+[[bill.hours]]
+hours = 45.0
+says = "the head set and its frame raised"
+factor = "matter's rates: timber 31.6 h/t, cast iron 41.7"
+est = "estimated, because no hours are given"
+
 # --------------------------------------------------------------------- estimated from the nearest bill
 #
 # The rule: a kind with no works opened takes the nearest sourced bill's goods, hours, life and least a unit
@@ -718,8 +831,7 @@ kind = "heavy chemicals"
 refine = { class = "soda" }
 unit = "kg of the row's good"
 from = "roasting and smelting"
-scale = 0.1
-est = "estimated, because no alkali works was opened: the salt-cake and black-ash furnaces are reverberatories, taken at the copper works' goods a kilogram of charge (473 tons of copper from 4,732 of ore, Percy p. 501)"
+est = "estimated, because no alkali works was opened: the salt-cake and black-ash furnaces are reverberatories, taken at the copper works' goods a kilogram of charge (its 4,732 tons of ore, Percy p. 501; scale 0.1 until the copper works' own bill was written by its charge, 18 December 2026)"
 
 [[bill]]
 key = "heavy chemicals"

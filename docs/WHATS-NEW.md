@@ -2,6 +2,28 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
+## 0.7.0-dev
+
+**Three hundred goods.** The region can make about 300 goods, from ore and timber to the telephone. Follow any of them in Markets, under Goods. Many prices are still wrong. In one test, somebody opened a stainless steel works in 1796.
+
+**A main menu.** Start game, Continue, Generate planet, Load game, Settings and Credits. Edit physics comes later.
+
+**The post.** Each town hears of prices and methods in other towns by the monthly post. Merchants act on the prices that reached them. A town that is short of grain has to write a letter about it.
+
+**Five budgets.** Each fifth of a town's people buys its own food and keeps a cupboard. In Markets, The region shows what each fifth ate last month. A large meal next door no longer counts as yours.
+
+**Ideas from work.** The region finds ideas by making things. Nothing comes by sea, and no year is fixed.
+
+**Eighteen rules.** Rules has five short groups. It used to have 458 entries.
+
+**No great families.** A new game has no families who own a share of everything. They may come back after 1.0.
+
+**Birds in the air.** In the showcase, cranes, storks and geese take off in a V and glide down somewhere else. Wild asses, grouse, heather and the flowers of the steppe have come too. Lexi made them.
+
+**A log of each sitting.** The game writes down how its frames went, minute by minute, in the logs folder beside your saves. Send it along when something was slow. It leaves out your user name.
+
+**Saves.** Games from 0.6.0 are played in 0.6.0. This version keeps its games in a folder of their own.
+
 ## 0.6.0
 
 **The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.

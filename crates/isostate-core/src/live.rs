@@ -359,7 +359,7 @@ pub struct LiveYear {
     /// same the record keeps for the year (None while the rule is off).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ways: Option<LiveWays>,
-    /// the railway's course (docs/rules/rail-course.md): the year's bytes of
+    /// the railway's course (docs/rules/railways.md): the year's bytes of
     /// the rail log, the same the record keeps for the year, in the ways'
     /// log's layout (None while the rule is off, or before the first line).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -453,7 +453,8 @@ pub fn live_month(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, 
         Some(end) => (end.wage, end.price, end.cash),
         None => (
             (0..T).map(|i| if st.town_active[i] { st.wage[i] as f32 } else { 0.0 }).collect(),
-            (0..T * G).map(|k| st.price.data[k] as f32).collect(),
+            // prices (docs/rules/prices.md): none for a good that has none in the town
+            (0..T * G).map(|k| if crate::prices::has_price(st, k / G, k % G) { st.price.data[k] as f32 } else { f32::NAN }).collect(),
             st.families.iter().map(|f| f.cash).collect(),
         ),
     };
@@ -630,7 +631,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         workings: crate::mines::workings(st),
         canals: if P.canals.enabled { crate::canals::links_out(st) } else { Vec::new() },
         crossings: if crate::crossings::active(st, P) { crate::crossings::links_out(st) } else { Vec::new() },
-        ports: if crate::ports::active(P) { crate::ports::ports_out(st) } else { Vec::new() },
+        ports: crate::ports::ports_out(st),
         accounts: crate::accounts::island_year(st).filter(|y| y.year == year),
         year_series: crate::accounts::year_series(st, year).into_iter().chain(crate::gauges::year_series(st, year)).chain(crate::pay::year_series(st, C, year)).chain(crate::ages::year_series(st, C, year)).collect(),
         gauges: crate::gauges::gauge_year(st).filter(|y| y.year == year),

@@ -1,6 +1,6 @@
 //! A district's people by age, with what each age carries: one value, and
 //! every way people come, go, age and die as a method on it
-//! (`docs/rules/ages.md`, "The cohorts as one value").
+//! (`docs/rules/people.md`, "How it works").
 //!
 //! A `Cohorts` holds a width of group (5 for the watched rows of today, which
 //! keep five-year groups; 1 for single years of age), the people in each group

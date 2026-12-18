@@ -25,7 +25,7 @@ A folder `data/worlds/NAME/` with a `params.toml` laid over the game's rules
 
 ```bash
 isostate-core sweep --seeds gate --rules game --families 6 --end-year 2050 \
-    --params data/worlds/steampunk/params.toml --out runs/worlds/steampunk --compare runs/game
+    --params data/worlds/still/params.toml --out runs/worlds/still --compare runs/game
 ```
 
 `--compare` sets it beside a sweep of the game on the same regions. The worlds
@@ -51,7 +51,7 @@ with `tree.stage` at 0, and `tasks.file` on a content with no table of tasks.
 `tests/worlds.rs` holds all of it, and reads every world kept here whole, so a
 world that the game's content has outgrown fails there first.
 
-What a world cannot yet change is in [inventory.md](inventory.md): the
+What a world cannot yet change is in [inventory.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/inventory.md): the
 rules that begin in a year of our calendar, the names the code needs, seven
 sectors exactly, and the limits of a long run.
 
@@ -91,18 +91,14 @@ a world leaves its good out. See [the land's machines](../rules/machines.md).
 
 ## The worlds
 
-- [steampunk.md](steampunk.md): coal and steam forever, with the steam wagon,
-  the line shaft, clockwork automata and the difference and analytical engines.
 - [still.md](still.md): the region of 1750 with nothing that comes by ideas or
   the calendar; the agrarian world's base.
-- [matter.md](matter.md): today's goods, sectors and methods as the matter
+- [matter.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/matter.md): today's goods, sectors and methods as the matter
   model writes them for 1750, compiled into the core's keys.
 - The agrarian world: not begun.
-- [joint](../rules/joint.md), "The trial": the game with the gasworks' coke un-netted and mutton from the
-  pasture, played under the rule for goods made together (`joint.enabled`), which it turns on.
 
-[long-runs.md](long-runs.md) holds the thousand-year runs, and
-[for-the-core.md](for-the-core.md) what the worlds ask of the core.
+[long-runs.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/long-runs.md) holds the thousand-year runs, and
+[for-the-core.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/for-the-core.md) what the worlds ask of the core.
 
 ## What the worlds have found
 
@@ -122,30 +118,20 @@ calendar without the half that comes by ideas: the first of the gates in
 inventory.md's part 1 a world has run into. With the acts held back past the
 end (`state.book_from=2100`) schooling stays near 6 years, children a woman at
 2.9, and the people hold at about 600 thousand from 1950 to 2050, births and
-deaths near level: the gate is the cause. [steampunk.md](steampunk.md),
-probe 1.
+deaths near level: the gate is the cause.
 
 **A world whose ideas run out comes to rest** (8 December). The game with
 electricity, electrical goods, oil and fertiliser left out is the game to 1950,
 then stops growing: the chained real wage is 16.4 times 1750's in 2000 and
 16.3 in 2050, where the game's goes on to 22.6, and there are a third fewer
-works. Nothing breaks. [steampunk.md](steampunk.md), probe 2.
-
-**The steam world runs whole as data, and is richer than ours** (8 December).
-No line of code is the steam world's: three files and a `params.toml`. The books
-balance, no price binds, and the chained real wage is 18.2 times 1750's in 1950
-against the game's 12.1, higher on all eight regions: the difference and
-analytical engines and clockwork automata take the clerks' and the works'
-tasks some seventy years before the game's electric machines do. The traction engine
-and the steam wagon, at the wages of the 1870s, take almost nothing.
-[steampunk.md](steampunk.md), probe 3.
+works. Nothing breaks.
 
 **A thousand years break nothing, and empty the game's region** (8 December).
 The game and the steam world from 1750 to 2750, regions 7 and 22: no run fails,
 and the works' table and the books hold. From 2050 the people fall 0.6 per cent
 a year for seven hundred years, to a sixtieth of their peak, with children a
 woman, schooling and life at birth unmoving: the rules have no restoring force
-on the people once births are below replacement. [long-runs.md](long-runs.md).
+on the people once births are below replacement. [long-runs.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/long-runs.md).
 
 **A still world stands still for a thousand years, and fills the works' table**
 (8 December). The still world on four regions to 2750: the people grow ever
@@ -153,4 +139,4 @@ more slowly, from 135 to between 158 and 230 thousand, with four children a
 woman and life at birth near 33; the real wage and the share in towns barely
 move. But its works die and are founded for ever, and their places are never
 given back: up to 23,200 of 60,000 in a thousand years, full in some 2,600.
-[long-runs.md](long-runs.md), [still.md](still.md).
+[long-runs.md](https://github.com/wilsoniumite/isostate/blob/v0.6.0/docs/worlds/long-runs.md), [still.md](still.md).

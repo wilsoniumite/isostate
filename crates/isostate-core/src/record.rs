@@ -17,8 +17,8 @@ use crate::world::World;
 
 pub const LAYERS: [&str; 9] = ["use", "inten", "rent", "trans", "catch", "dist", "mix_a", "mix_b", "mix_s"];
 
-/// towns: three more layers, kept only by a run with `towns.enabled` (a port
-/// run's file has none of them). One byte per cell and year, as the nine above:
+/// towns: three more layers, kept by every run since the towns keep their
+/// ground (an older file may have none of them). One byte per cell and year, as the nine above:
 ///
 /// - `built`: the year the cell joined its town less `BUILT_YEAR0`, in steps
 ///   of `TownBytes::built_step` years, held to 1 to 255; 0 where the cell is
@@ -32,7 +32,7 @@ pub const LAYERS: [&str; 9] = ["use", "inten", "rent", "trans", "catch", "dist",
 pub const TOWN_LAYERS: [&str; 3] = ["built", "res", "works"];
 /// ground (docs/rules/ground.md): four more layers, kept only by a record past
 /// 1900 (the second layout of `TownBytes`) whose run counts room by what is
-/// built (`ground.room`), so that the picture can build each lot of a town by
+/// built, so that the picture can build each lot of a town by
 /// what the simulation says of its square. One byte a cell and year:
 ///
 /// - `dens`: how densely the square is built (`GroundState::dens`), 1 plus
@@ -44,7 +44,7 @@ pub const TOWN_LAYERS: [&str; 3] = ["built", "res", "works"];
 ///   buildings stand on, counted by room against a square built whole at the
 ///   ceiling (`ground::built_share`), in 250ths, at least 1; 0 where the cell
 ///   is not town ground. A square a town filled whole when it took it
-///   (`ground.fill`) stands on all of it but its park; any other on as much
+///   stands on all of it but its park; any other on as much
 ///   as its age has filled in (a fifth the year it joins, most of it after
 ///   thirty years). The works' share is apart, in `works`;
 /// - `park`: the share of the square kept open as a park, in 250ths (0: none).
@@ -314,7 +314,7 @@ pub struct Record {
     /// and the country's, `[year]`. Empty unless the mechanism is on.
     pub town_harvest: Vec<f32>,
     pub harvest: Vec<f32>,
-    /// towns: the `TOWN_LAYERS`, laid out as `layers` is (empty unless `towns.enabled`).
+    /// towns: the `TOWN_LAYERS`, laid out as `layers` is (empty while no town ground is kept).
     pub town_layers: Vec<Vec<u8>>,
     /// mines: every working there is or has been, year by year. Empty unless the
     /// mechanism is on.
@@ -346,14 +346,14 @@ pub struct Record {
     /// the run keeps its courses).
     pub way_log: Vec<u8>,
     pub way_first: Vec<u32>,
-    /// the railway's course (docs/rules/rail-course.md): the rail log, each
+    /// the railway's course (docs/rules/railways.md): the rail log, each
     /// year's bytes in the ways' log's layout, laid out as the ways' log (both
-    /// empty unless `ways.rail_course` is on).
+    /// empty unless the roads' courses are kept).
     pub rail_log: Vec<u8>,
     pub rail_first: Vec<u32>,
     /// The land hands on every square, `hands_byte`, laid out as `layers` is.
     pub hands: Vec<u8>,
-    /// births' watchers by town (docs/rules/births.md, "Watchers"), `[year *
+    /// births' watchers by town (docs/rules/births.md, "How it works"), `[year *
     /// T + town]`, read by no rule: the year's births; house rent a head in
     /// baskets, the year's mean; and the women of 15 to 44's mean living over
     /// the living they grew up in, `y / raised` (not a number where there
@@ -379,7 +379,7 @@ pub struct Record {
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
 /// towns keep their ground and count their room by what is built.
 pub fn ground_kept(P: &Params, tb: TownBytes) -> bool {
-    tb.second() && P.towns.enabled && P.ground.enabled && P.ground.room
+    tb.second() && P.ground.enabled
 }
 
 impl Record {
@@ -400,7 +400,7 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         n_years,
         N,
         T,
-        town_layers: if P.towns.enabled { (0..TOWN_LAYERS.len()).map(|_| vec![0u8; n_years * N]).collect() } else { Vec::new() },
+        town_layers: (0..TOWN_LAYERS.len()).map(|_| vec![0u8; n_years * N]).collect(),
         layers: (0..LAYERS.len()).map(|_| vec![0u8; n_years * N]).collect(),
         town_active: vec![0; n_years * T],
         town_pop: vec![0.0; n_years * T],
@@ -426,35 +426,34 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         way_log: Vec::new(),
         way_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         rail_log: Vec::new(),
-        rail_first: if P.ways.rail_course && crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
+        rail_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         hands: vec![0u8; n_years * N],
-        town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
-        town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
-        town_y_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
-        use_rungs: vec![0; n_years * T * kept_uses(C, P)],
-        use_quality: vec![f32::NAN; n_years * T * kept_uses(C, P)],
+        town_births: vec![0.0; n_years * T],
+        town_rent: vec![f32::NAN; n_years * T],
+        town_y_raised: vec![f32::NAN; n_years * T],
+        use_rungs: vec![0; n_years * T * kept_uses(C)],
+        use_quality: vec![f32::NAN; n_years * T * kept_uses(C)],
     }
 }
 
 /// The uses of the machines for tasks the record keeps, by town and year
-/// (`use_rungs`, `use_quality`): every use of the content's table while the
-/// rule is on, none while it is off.
-pub fn kept_uses(C: &Content, P: &Params) -> usize {
-    if P.tasks.enabled { C.tasks.uses.len() } else { 0 }
+/// (`use_rungs`, `use_quality`): every use of the content's table.
+pub fn kept_uses(C: &Content) -> usize {
+    C.tasks.uses.len()
 }
 
 /// Use `u` in town `t` as the year's end leaves it: the rungs of its ladder
 /// the town knows, and its quality there (not a number where it knows none).
 /// A use is known in a town that stands once the island has found the use
-/// while its switch is on (as `tasks` prices it there). Off, a use is one
+/// (as `tasks` prices it there). Off, a use is one
 /// rung, itself, at the island's one quality (`TasksState::quality`, before
 /// `tasks.dial` and the use's `scale`). Under `tasks.rungs` (docs/rules/tasks.md,
-/// "Rungs") it is the rungs whose idea the town knows past `abroad::USE`
+/// "Rungs") it is the rungs whose idea the town knows past `ladder::USE`
 /// (`ladder::known`), at the town's own quality (`TasksState::town_quality`).
 pub fn use_known(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> (u8, f32) {
     let known = st.town_active.get(t).copied().unwrap_or(false)
         && st.tasks.found.get(u).is_some_and(|&y| y >= 0)
-        && C.tasks.uses.get(u).is_some_and(|us| us.allowed(P));
+        && u < C.tasks.uses.len();
     if P.tasks.rungs {
         return match C.tasks.uses.get(u) {
             Some(us) if known => (crate::ladder::known(&us.rungs, |i| st.know[(t, i)]) as u8, crate::tasks::quality_in(st, P, t, u) as f32),
@@ -541,7 +540,7 @@ pub fn layers(st: &State, C: &Content, rent_scale: f64) -> Vec<Vec<u8>> {
     // highways (docs/rules/highways.md): 64 marks a trunk road, 128 a bypass
     crate::highways::mark(st, &mut trans);
     for pr in &st.projects {
-        // roads (docs/probes/dx-roads.md): a road works is not a railway building
+        // a road works (a bridge's or the state's) is not a railway building
         if pr.way == crate::ways::ROAD {
             continue;
         }
@@ -654,7 +653,9 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
         rec.town_wage[k * T + t] = st.wbar[t] as f32;
         rec.town_y[k * T + t] = st.y_ratio[t] as f32;
         for g in 0..G {
-            rec.town_price[(k * T + t) * G + g] = st.pbar[(t, g)] as f32;
+            // prices (docs/rules/prices.md): nought, none, for a good with no price
+            // in the town as the year ends
+            rec.town_price[(k * T + t) * G + g] = if crate::prices::has_price(st, t, g) { st.pbar[(t, g)] as f32 } else { 0.0 };
         }
         for j in 0..NT {
             rec.town_know[(k * T + t) * NT + j] = know_byte(st.know[(t, j)]);
@@ -667,7 +668,7 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
             rec.town_y_raised[k * T + t] = a.town_y_raised.get(t).copied().unwrap_or(f64::NAN) as f32;
         }
         // the machines for tasks: each use's rungs known and quality in the town
-        let nu = kept_uses(C, P);
+        let nu = kept_uses(C);
         if rec.use_rungs.len() >= (k * T + t + 1) * nu {
             for u in 0..nu {
                 let (r, q) = use_known(st, C, P, t, u);
@@ -683,7 +684,7 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
         st.projects
             .iter()
             // canals: a canal being dug is not on the list of railways building;
-            // roads (docs/probes/dx-roads.md): nor is a road works
+            // nor is a road works (a bridge's or the state's)
             .filter(|pr| pr.way != crate::ways::CANAL && pr.way != crate::ways::ROAD)
             .map(|pr| {
                 let order: f64 = C.sum_goods_of(&pr.order);
@@ -920,7 +921,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             arrays.push(i32_array("way_first", vec![n_years + 1], &first));
             arrays.push(u8_array("way_log", vec![rec.way_log.len()], rec.way_log.clone()));
         }
-        // the railway's course (docs/rules/rail-course.md): the rail log, laid out as the
+        // the railway's course (docs/rules/railways.md): the rail log, laid out as the
         // ways' log, and its tables of quantities, structures and lines promoted; only in a
         // run that keeps it
         if rec.rail_first.len() == n_years + 1 {
@@ -950,7 +951,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         arrays.push(f32_array("town_y_raised", vec![n_years, T], &rec.town_y_raised));
     }
     // the machines for tasks, by year, town and use (`Record::use_rungs`), where the rule is on
-    let nu = kept_uses(C, P);
+    let nu = kept_uses(C);
     if nu > 0 && rec.use_rungs.len() == n_years * T * nu {
         arrays.push(u8_array("use_rungs", vec![n_years, T, nu], rec.use_rungs.clone()));
         arrays.push(f32_array("use_quality", vec![n_years, T, nu], &rec.use_quality));
@@ -1054,7 +1055,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let goods: Vec<Value> = (0..C.G)
         .map(|g| {
             let mut v = json!({"name": C.good_name[g], "label": C.good_label[g], "color": C.good_color[g], "weight": C.weight[g], "price": C.base_price[g]});
-            // goods (docs/rules/goods.md): when a later good begins, the
+            // goods (docs/rules/tree.md): when a later good begins, the
             // idea's name, so that the viewer lists it from then; nothing is
             // written for the goods of the start, so a record of them is as it was
             match C.good_begins.get(g).copied().unwrap_or_default() {
@@ -1137,7 +1138,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     // canals (docs/rules/canals.md): the network as links from cell to cell, each with
     // the year its canal was begun and the moment it opened (null if still digging)
     if P.canals.enabled {
-        // what the graph used: history's under carting.sourced (docs/rules/modes.md)
+        // what the graph used: history's (docs/rules/modes.md)
         let carry = crate::carting::carry(P);
         header["canals"] = json!({
             "cost": carry.canal,
@@ -1165,9 +1166,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         header["crossings"] = serde_json::to_value(crate::crossings::links_out(st)).unwrap();
     }
     // ports (docs/rules/ports.md): every berth that stands, with the year it was built
-    if crate::ports::active(P) {
-        header["ports"] = serde_json::to_value(crate::ports::ports_out(st)).unwrap();
-    }
+    header["ports"] = serde_json::to_value(crate::ports::ports_out(st)).unwrap();
     // accounts: the tables' columns and the island's account of every year
     // towns (and longrun): how the towns' layers and the rent are packed, written
     // only for the second layout, so that a run to 1900 is the same file it was;
@@ -1184,7 +1183,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         header["meta"]["tech_ways"] = json!(crate::tech::WAYS);
     }
     // the machines for tasks: the uses by name, in the order of `use_rungs` and `use_quality`
-    if kept_uses(C, P) > 0 {
+    if kept_uses(C) > 0 {
         header["task_uses"] = json!(C.tasks.uses.iter().map(|u| u.name.as_str()).collect::<Vec<_>>());
     }
     if let Some(books) = crate::accounts::header(st) {

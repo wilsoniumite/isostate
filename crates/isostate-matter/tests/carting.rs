@@ -1,4 +1,4 @@
-//! Carting, pipelines and the journey back (docs/designs/matter-carting.md), asleep behind p.era.carting and
+//! Carting, pipelines and the journey back (docs/designs/matter-carting.md at v0.6.0), asleep behind p.era.carting and
 //! p.era.back. Every test here plays with the switches named in it, and every other off.
 
 use std::collections::HashSet;

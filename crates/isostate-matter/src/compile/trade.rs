@@ -72,23 +72,51 @@ pub struct Technique {
     pub good: String,
     pub group: String,
     /// Years of the island's own opening output of the good.
-    pub experience: f64,
+    pub experience: Option<f64>,
+    /// Or an amount of the good, even if none was made in the warm-up.
+    pub loads: Option<f64>,
     /// Parents must already be in the world. File order rules out cycles.
     #[serde(default)]
     pub needs: Vec<String>,
 }
 
 impl Technique {
-    pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
+    pub(super) fn measure(&self) -> String {
+        match self.loads {
+            Some(n) => format!("{n} loads"),
+            None => format!("{} years of opening output", self.experience.unwrap()),
+        }
+    }
+
+    pub(super) fn threshold(&self) -> String {
+        match self.loads {
+            Some(n) => format!("{n:?}"),
+            None => format!("\"x{}\"", self.experience.unwrap()),
+        }
+    }
+
+    pub fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
         let err = |why: &str| format!("technique {} ({}): {why}", self.method, self.good);
         if !id(&self.method) || !id(&self.group) || !id(&self.good)
             || self.works.trim().is_empty() || self.works.chars().any(char::is_control)
-            || !self.experience.is_finite() || self.experience <= 0.0
+            || !self.experience.xor(self.loads).is_some_and(|x| x.is_finite() && x > 0.0)
         {
-            return Err(err("check the names and years of experience"));
+            return Err(err("check the names and give either positive years of experience or positive loads"));
         }
         let method = |name: &str| game.methods.iter().any(|m| m.name == name);
-        if method(&self.method) || hand.method.contains_key(&self.method) || hand.method.values().any(|h| h.row.as_ref() == Some(&self.row)) {
+        // A hand breaker uses only the material part of the crushing
+        // row. The first mill can take the row's drive and plant back.
+        // The breaker must be an explicit parent, and no other works
+        // may already be using the same process.
+        let mut same = hand.method.iter().filter(|(_, h)| h.row.as_ref() == Some(&self.row));
+        let earlier = same.next().map(|(name, _)| name);
+        let powered = earlier.is_some_and(|name| self.needs.contains(name)
+            && game.methods.iter().any(|m| m.name == *name && m.output == self.good && m.known)
+            && hand.plant_bill.iter().any(|p| p.method == *name && p.hand_breaking_h_t.is_some())
+            && !hand.plant_bill.iter().any(|p| p.method == self.method));
+        if method(&self.method) || hand.method.contains_key(&self.method)
+            || earlier.is_some() && (!powered || same.next().is_some())
+        {
             return Err(err("duplicate method or process"));
         }
         if !parents_ok(game, &self.needs) {
@@ -97,7 +125,7 @@ impl Technique {
         let mut rows = mx.hm.rows.iter().enumerate().filter(|(_, row)| row.name == self.row);
         let (r, row) = rows.next().ok_or_else(|| err("no such row"))?;
         if rows.next().is_some() || row.outs.len() != 1 || row.in_of(row.main) != 0.0 || row.out_of(row.main) <= 0.0
-            || mx.first_year(r).is_none_or(|y| y <= 1750) || row.ins.iter().any(|&(g, _)| !mx.p.p[g].is_finite())
+            || mx.first_year(r).is_none_or(|y| y <= 1750 && !powered) || row.ins.iter().any(|&(g, _)| !mx.p.p[g].is_finite())
         {
             return Err(err("need one later single-product row whose inputs can be supplied in 1750"));
         }
@@ -130,7 +158,7 @@ impl Technique {
 }
 
 impl Trade {
-    pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
+    pub fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
         let err = |why: &str| format!("trade {} ({}): {why}", self.good, self.method);
         if !id(&self.good) || !id(&self.method) || !id(&self.group)
             || [self.label.as_str(), self.works.as_str()].iter().any(|s| s.trim().is_empty() || s.chars().any(char::is_control))

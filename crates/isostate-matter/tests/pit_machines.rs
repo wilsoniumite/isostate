@@ -1,4 +1,4 @@
-//! The pit's machines and the ladders read (docs/designs/pit-machines.md; `p.era.rungs`): with rungs off
+//! The pit's machines and the ladders read (docs/designs/pit-machines.md at v0.6.0; `p.era.rungs`): with rungs off
 //! the tasks pass is main's (the pit's two machines are never offered and every other machine's quality is
 //! its use's `pace` and `cap`); on, every use's quality is its ladder, whole from each rung's year, and never
 //! falls with the year; the year's menu keeps its atoms and its books at the steps; and its prices are the

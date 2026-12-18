@@ -8,7 +8,7 @@
 //! already has changes only the keys the entry writes, and a new name is added
 //! after the old ones, so stage 0's goods and methods keep their places.
 //! `P.tree.stage` is the ceiling: 0 lays nothing, and a run is played on
-//! stage 0 alone (`params::every_rule_off` does); 1 is the building trades,
+//! stage 0 alone; 1 is the building trades,
 //! sawn timber, lime, beer, pottery, town gas, soap, glass and paper with their
 //! works; 6 adds the content after 1900.
 //!
@@ -51,19 +51,6 @@ pub struct TreeParams {
     /// from here). An entry in it that says no stage is of stage 1. Empty is
     /// the one built in.
     pub file: String,
-    /// Open 1750 with the new goods' trades in place (the methods the overlay
-    /// marks `seed = true`), as the port opens with its smiths and weavers.
-    /// Without it they are founded during the warm-up decade, a works a year.
-    pub seed_trades: bool,
-    /// Plant waits: where a market is short, households and the works at work
-    /// are served first and the orders for new plant and for the materials of
-    /// railways and canals share what is left (`econ::step_month`). Under the
-    /// port everyone is cut alike, which is harmless while nothing that plant
-    /// is built of is also a works' daily input; with the tree bricks, sawn
-    /// timber, lime and glass are both, and each spring's orders for plant
-    /// stopped the builders. It acts only with a stage laid: at stage 0 a run
-    /// is the run without the tree.
-    pub plant_waits: bool,
     /// With a stage laid, the stone the canals' first survey waits for
     /// (`canals.discover_stone`) is this share of its number. That number was
     /// set on an island that heaps raw stone into walls; with builders the
@@ -89,43 +76,44 @@ pub struct TreeParams {
     /// An entry that says no stage is of stage 1, and only stages up to `stage`
     /// are laid.
     /// Another world's way of changing and adding to ours, in a file of its
-    /// differences alone (docs/worlds/README.md). Empty is none. Left out of
-    /// the params' file while empty.
+    /// differences alone (docs/worlds/README.md). Empty is the Matter world,
+    /// with its tasks and its groups of goods; a world named here is laid in
+    /// its place, since one world is laid on the tree, and the Matter world's
+    /// own file named here is laid as any other. Left out of the params' file
+    /// while empty.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub world: String,
     /// Ideas found by their causes, not by the calendar: step 4's first stage
-    /// (docs/rules/causes.md). No idea and no machine for tasks has a year
+    /// (docs/rules/tree.md). No idea and no machine for tasks has a year
     /// before which it cannot be found (the overlay's `found_after` and the
     /// uses' are not laid); each machine for tasks waits on an idea of its own
     /// and on nothing else, its thresholds moved onto that idea; the canal is
     /// an idea of the content; one chance with a hard gate finds them all
-    /// (`tech::chance`); and the table of years abroad is history's
-    /// (`data/abroad_history.toml`), the world's year a cap on the island's own
-    /// finding while ideas come by sea. Off, born off: nothing of it is laid
+    /// (`tech::chance`). Off, born off: nothing of it is laid
     /// or read. Left out of the params' file while off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub causes: bool,
 }
 
-/// The tree's stage, its file, its seeded trades, what it leaves out, its
+/// The tree's stage, its file, what it leaves out, its
 /// world and whether ideas come by their causes are laid over the content as
 /// the run begins (`tree::content`), and are fixed then; its other numbers act
 /// month by month and may be set.
 impl crate::params::Rule for TreeParams {
-    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["stage", "file", "seed_trades", "leave_out", "world", "causes"]);
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["stage", "file", "leave_out", "world", "causes"]);
 }
 
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
-        TreeParams { stage: 0, file: String::new(), seed_trades: true, plant_waits: false, canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false }
+        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false }
     }
 }
 
 impl TreeParams {
     /// The game's tree: the highest stage that works.
     pub fn game() -> TreeParams {
-        TreeParams { stage: GAME_STAGE, plant_waits: true, canal_stone: 0.35, ..TreeParams::default() }
+        TreeParams { stage: GAME_STAGE, canal_stone: 0.35, ..TreeParams::default() }
     }
 }
 
@@ -186,7 +174,7 @@ struct OverGood {
     stock_months: Option<f64>,
     opens_dear: Option<bool>,
     shop_when_known: Option<bool>,
-    /// When it begins (`Content::good_begins`, docs/rules/goods.md).
+    /// When it begins (`Content::good_begins`, docs/rules/tree.md).
     begins: Option<RawBegins>,
     stage: Option<u32>,
 }
@@ -206,10 +194,8 @@ struct OverServices {
     shares_lean: Option<Vec<f64>>,
     lord_shares: Option<Vec<f64>>,
     theta: Option<Vec<f64>>,
-    /// wants (docs/rules/wants.md): each need's end, by its name
+    /// each need's end, by its name
     ends: Option<BTreeMap<String, f64>>,
-    /// wants: room's life and the goods that build it
-    room: Option<crate::content::RawRoom>,
     stage: Option<u32>,
     change: Vec<OverServices>,
     props: BTreeMap<String, BTreeMap<String, f64>>,
@@ -252,6 +238,7 @@ struct OverMethod {
     capital: Option<BTreeMap<String, f64>>,
     #[serde(rename = "K0")]
     k0: Option<f64>,
+    min_capacity: Option<f64>,
     known: Option<bool>,
     #[serde(rename = "A0")]
     a0: Option<f64>,
@@ -269,7 +256,7 @@ struct OverMethod {
     /// The first year it may be found (`Content::tech_after`). Not laid under
     /// `tree.causes`.
     found_after: Option<i64>,
-    /// Laid only under `tree.causes` (docs/rules/causes.md): an idea that
+    /// Laid only under `tree.causes` (docs/rules/tree.md): an idea that
     /// stage brings, so that with the switch off the content is the content
     /// without it.
     causes: Option<bool>,
@@ -326,6 +313,7 @@ fn raw_of(C: &Content) -> RawContent {
             labor: m.map(|m| C.m_labor[m]),
             capital: m.map(|m| line(C.m_cap.row(m))).unwrap_or_default(),
             k0: m.map(|m| C.m_K0[m]),
+            min_capacity: m.and_then(|m| C.m_min_capacity.get(m)).copied().filter(|&v| v > 0.0),
             known: C.tech_known[t],
             a0: m.map(|m| C.m_A0[m]),
             q0: m.map(|m| C.m_Q0[m]),
@@ -396,13 +384,9 @@ fn raw_of(C: &Content) -> RawContent {
                     (!row.is_empty()).then(|| (C.good_name[g].clone(), row))
                 })
                 .collect(),
-            // wants (docs/rules/wants.md): the ends and room's table, where the content has them
+            // the ends, where the content has them
             ends: C.ends.iter().any(|e| e.is_finite()).then(|| {
                 (0..C.S).filter(|&s| C.ends[s].is_finite()).map(|s| (C.service_name[s].clone(), C.ends[s])).collect()
-            }),
-            room: (C.room_life > 0.0).then(|| crate::content::RawRoom {
-                life: C.room_life,
-                builds: C.room_builds.iter().map(|&(g, m2)| (C.good_name[g].clone(), m2)).collect(),
             }),
         },
         heat: (0..C.G).filter(|&g| C.heat[g] != 0.0).map(|g| (C.good_name[g].clone(), C.heat[g])).collect(),
@@ -444,10 +428,9 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
 }
 
 /// As [`lay`], with the ideas of medicine (an entry with a `medicine` line,
-/// docs/rules/medicine.md) laid too where `cures` says so: while the people
-/// are kept by age (`people.enabled`). Without them the content is the content
-/// without the ideas of medicine, so that with the game's people off nothing a
-/// run makes reads them.
+/// docs/rules/people.md) laid too where `cures` says so (the game always
+/// lays them). Without them the content is the content without the ideas of
+/// medicine.
 pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<Content, String> {
     lay_world(base, over, stage, cures, &[], None)
 }
@@ -462,7 +445,7 @@ pub fn lay_world(base: &Content, over: &str, stage: u32, cures: bool, leave: &[S
 
 /// As [`lay_world`], with the ideas of medicine laid where the first of
 /// `(cures, causes)` says so and step 4's first stage where the second does
-/// (`TreeParams::causes`, docs/rules/causes.md): its own ideas laid, every
+/// (`TreeParams::causes`, docs/rules/tree.md): its own ideas laid, every
 /// year before which an idea may not be found (`found_after`) left unlaid, and
 /// the content marked so (`Content::causes`), so that the machines for tasks
 /// are read in its form; and step 4's stage 3 where the third does
@@ -525,11 +508,6 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
     C.stage = stage;
     C.causes = causes;
     C.rungs = rungs;
-    // and the years abroad are history's, every one with its source
-    // (`data/abroad_history.toml`); a world's own table still wins (`files`)
-    if causes {
-        C.abroad = crate::abroad::history().clone();
-    }
     // tasks (docs/rules/tasks.md): the game's table, laid again on the new
     // methods by name, where the content laid over had it
     if !base.tasks.is_empty() {
@@ -559,7 +537,6 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
             theta: None,
             props: BTreeMap::new(),
             ends: None,
-            room: None,
         },
         heat: BTreeMap::new(),
         sector: Vec::new(),
@@ -764,6 +741,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.heat = o.heat.or(r.heat);
             r.labor = o.labor.or(r.labor);
             r.k0 = o.k0.or(r.k0);
+            r.min_capacity = o.min_capacity.or(r.min_capacity);
             r.a0 = o.a0.or(r.a0);
             r.q0 = o.q0.or(r.q0);
             r.b = o.b.or(r.b);
@@ -848,16 +826,6 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
         if let Some(v) = &o.ends {
             s.ends = Some(v.clone());
         }
-        if let Some(r) = &o.room {
-            // a good that builds and is not in the content is passed over, as a row of props is
-            let mut room = crate::content::RawRoom { life: r.life, builds: BTreeMap::new() };
-            for (g, &m2) in &r.builds {
-                if known("a good of [services.room] builds", g)? {
-                    room.builds.insert(g.clone(), m2);
-                }
-            }
-            s.room = Some(room);
-        }
         for (g, row) in &o.props {
             if !known("a row of [services.props]", g)? {
                 continue;
@@ -879,8 +847,8 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
 /// `P.tree.stage`. Content that already carries that stage (or a later one) is
 /// not laid again, and a world's changes to the tree (`tree.leave_out`,
 /// `tree.world`) are then refused by name, since they would do nothing. Either
-/// way the files of another world are laid last (`files`): the table of years
-/// abroad and the machines for tasks.
+/// way the files of another world are laid last (`files`): the machines for
+/// tasks.
 pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     if P.tree.stage <= C.stage {
         if P.tasks.rungs != C.rungs && C.stage > 0 {
@@ -906,16 +874,45 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
         }
         return files(P, C);
     }
-    // the ideas of medicine only while the people are played (docs/rules/medicine.md)
-    let cures = crate::ages::played(P);
+    // the ideas of medicine (docs/rules/people.md)
+    let cures = true;
     let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
-    let world = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
-    let laid = if P.tree.file.is_empty() {
-        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
+    // Ship the same tables in the viewer, command-line game and replay.
+    // A named world supplies its own tables, as do earlier stages in the compiler.
+    // The Matter world's ideas are found by their causes (its machines' crafts
+    // need ideas that only `tree.causes` lays), so it is laid only with them:
+    // without, the content is the tree's own thirty goods, which the tests play
+    // (`params::test_params`). A tree of its own (`tree.file`) and names left
+    // out (`tree.leave_out`) are laid under it as under any world; a world
+    // named (`tree.world`) is laid in its place.
+    let matter = P.tree.stage == GAME_STAGE && P.tree.causes && P.tree.world.is_empty();
+    let external = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
+    let world = if matter { Some(include_str!("../../../data/matter/content.toml")) } else { external.as_deref() };
+    let mut laid = if P.tree.file.is_empty() {
+        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world)?
     } else {
-        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
+        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world)?
     };
+    if matter {
+        if P.tasks.file.is_empty() {
+            let tasks = concat!(
+                include_str!("../../../data/matter/tasks.toml"), "\n",
+                include_str!("../../../data/matter/market_tasks.toml"),
+            );
+            laid.tasks = crate::tasks::table_from(&laid, tasks)?;
+        }
+        crate::goods_groups::lay_matter(&mut laid)?;
+    }
     files(P, laid)
+}
+
+/// FOR THE TESTS: the content `params::test_params` is played on: the tree's
+/// own stages of `data/content.toml` laid to the game's stage, without the
+/// Matter world, made once and cloned. Given to `sim::start` with those
+/// parameters it is used as it is, since it already carries the tree.
+pub fn test_content() -> Content {
+    static MADE: std::sync::OnceLock<Content> = std::sync::OnceLock::new();
+    MADE.get_or_init(|| content(&crate::params::test_params(), crate::content::default_content()).expect("the tree lays on data/content.toml")).clone()
 }
 
 /// The first of a world's changes to the tree that is set, by its parameter's
@@ -931,16 +928,12 @@ fn world_named(leave: &[String], world: bool) -> Option<&'static str> {
 }
 
 /// The tables a run may read from files of its own in place of those built in
-/// (docs/worlds/README.md): the years abroad knows each idea (`abroad.file`)
-/// and the machines for tasks (`tasks.file`), laid by name on the content as it
-/// stands. With neither file the content is returned as it was given. The
+/// (docs/worlds/README.md): the machines for tasks (`tasks.file`), laid by
+/// name on the content as it stands. With no file the content is returned as it was given. The
 /// machines are laid only on a content that has the tasks' table, as the one
 /// built in is (`lay_with`); on one without it (a content read from a file
 /// alone, `--content`) `tasks.file` would do nothing, and is refused.
 pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
-    if !P.abroad.file.is_empty() {
-        C.abroad = crate::abroad::table_for(P)?;
-    }
     if !P.tasks.file.is_empty() {
         if C.tasks.is_empty() {
             return Err(format!("tasks.file does nothing here: the content has no table of tasks to lay {} on (a content read from a file alone has none)", P.tasks.file));
@@ -948,8 +941,6 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
         let text = std::fs::read_to_string(&P.tasks.file).map_err(|e| format!("tasks: {}: {e}", P.tasks.file))?;
         C.tasks = crate::tasks::table_from(&C, &text).map_err(|e| format!("{e} (in {})", P.tasks.file))?;
     }
-    // husbandry's line, only under its switch (docs/rules/machines.md)
-    crate::machines::lay(P, &mut C)?;
     // a method or a sector that makes two goods waits for their market, and a
     // sector works a field the world makes; under joint (docs/rules/joint.md)
     // only a pit or a quarry that makes two goods waits
@@ -989,11 +980,11 @@ fn decay_of(C: &Content, g: usize) -> f64 {
 /// next month sells and no more. `econ::step_month` and the books
 /// (`accounts::note_month`) both read this, so the books count the loss as
 /// spoiled. With no such good it is `decay`, to the bit.
-pub fn month_loss(C: &Content, P: &Params) -> Vec<f64> {
+pub fn month_loss(C: &Content, _P: &Params) -> Vec<f64> {
     let mut d = decay(C);
     for (g, v) in d.iter_mut().enumerate() {
-        // under `prices.spoils_unkept` a good that spoils is not kept either
-        if !keeps(C, g) || crate::prices::unkept(&P.prices, *v) {
+        // a good that spoils is not kept either
+        if !keeps(C, g) || crate::prices::unkept(*v) {
             *v = 1.0;
         }
     }
@@ -1012,54 +1003,42 @@ pub fn keeps(C: &Content, g: usize) -> bool {
 /// months of sales they mean to hold (`stock_months`, or the island's
 /// `price_target_months`) times the smoothed sales `outflow`, as a share of the
 /// larger. For a good that does not keep, the month's asking against its
-/// making, `(asked - made) / max(asked, made)`, and nothing where neither.
+/// making, `(asked - made) / max(asked, made)`. Nothing where the larger of the
+/// two is a crumb (`prices::UNIT_CRUMB`): a millionth of a unit missing is no
+/// shortage.
 pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, asked: f64, made: f64) -> f64 {
-    // under `prices.spoils_unkept` a good that spoils is read as one that does not keep
+    // a good that spoils is read as one that does not keep
     let months = C.stock_months.get(g).copied().flatten();
-    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };
+    let months = if crate::prices::unkept(decay_of(C, g)) { Some(0.0) } else { months };
     match months {
         Some(m) if m == 0.0 => {
             let big = asked.max(made);
-            if big > 1e-12 { (asked - made) / big } else { 0.0 }
+            if big >= crate::prices::UNIT_CRUMB { (asked - made) / big } else { 0.0 }
         }
-        Some(m) => {
-            let target = m * outflow;
-            (target - stock) / target.max(stock).max(1e-9)
-        }
-        None => {
-            let target = P.price_target_months * outflow;
-            (target - stock) / target.max(stock).max(1e-9)
-        }
+        Some(m) => gap_of(m * outflow, stock),
+        None => gap_of(P.price_target_months * outflow, stock),
     }
+}
+
+/// How far `stock` is below `target`, as a share of the larger, and nothing
+/// where both are crumbs (`prices::UNIT_CRUMB`).
+fn gap_of(target: f64, stock: f64) -> f64 {
+    let big = target.max(stock);
+    if big >= crate::prices::UNIT_CRUMB { (target - stock) / big } else { 0.0 }
 }
 
 /// The stock the merchants mean to hold of good `g` against smoothed sales of
 /// `outflow`, as [`price_gap`] reads it: `stock_months` (or the island's
 /// `price_target_months`) of them. None for a good that is not stocked (one
-/// that does not keep, and under `prices.spoils_unkept` one that spoils).
-/// `prices.flow_stock` reads whether it is some (docs/rules/prices.md, "A
-/// stock sold down is not a shortage").
+/// that does not keep, and one that spoils).
 pub fn stock_target(C: &Content, P: &Params, g: usize, outflow: f64) -> Option<f64> {
     let months = C.stock_months.get(g).copied().flatten();
-    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };
+    let months = if crate::prices::unkept(decay_of(C, g)) { Some(0.0) } else { months };
     match months {
         Some(m) if m == 0.0 => None,
         Some(m) => Some(m * outflow),
         None => Some(P.price_target_months * outflow),
     }
-}
-
-/// The price a good opens at in every town: its base price, or its ceiling for
-/// a good the overlay marks `opens_dear`. Such a good is had nowhere in 1750
-/// and cannot be made for a century, and at its base price it would be bought
-/// as if it could: electricity is then the cheapest fuel on the island, and
-/// every works would put most of its heat on a fuel it could not get (a works
-/// makes what its scarcest input allows); electrical goods the cheapest of the
-/// household goods. The price rule would carry either to its ceiling anyway,
-/// where nobody makes it (the stock's gap, or the asking's, is 1 while it is
-/// asked for and not had), but only after some forty months of hunger for it.
-pub fn opening_price(st: &crate::state::State, C: &Content, P: &Params, g: usize) -> f64 {
-    if C.opens_dear.get(g).copied().unwrap_or(false) { crate::longrun::ceiling(st, P, C, g) } else { C.base_price[g] }
 }
 
 /// Opening stock a head of good `g`: what its card in the content says, and
@@ -1119,13 +1098,16 @@ pub fn canal_clock(C: &Content, P: &Params, good: &str) -> f64 {
     if C.stage > 0 && good == "stone" { P.tree.canal_stone } else { 1.0 }
 }
 
-/// The 1750 trades of the goods the port does not have. `need` is what each
+/// The 1750 trades of the goods the port does not have: 1750 opens with the
+/// new goods' trades in place (the methods the overlay marks `seed = true`),
+/// as the port opens with its smiths and weavers (a switch,
+/// `tree.seed_trades`, until 17 December 2026). `need` is what each
 /// town's households want of every good a month (and, for the port's goods,
 /// what its own plan adds); this adds what the seeded works will themselves
 /// buy of the new goods, and returns the goods to found works for, in the
 /// order they are to be founded (a good before the goods it is made of).
-pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
-    if C.stage == 0 || !P.tree.seed_trades {
+pub fn seed_plan(C: &Content, need: &mut Mat) -> Vec<usize> {
+    if C.stage == 0 {
         return Vec::new();
     }
     let mut plan: Vec<usize> = Vec::new();
@@ -1202,92 +1184,6 @@ pub fn share_groups(C: &Content) -> Vec<ShareGroup> {
     let fuels: Vec<String> = C.fuel_goods.iter().map(|&g| C.good_name[g].clone()).collect();
     merge_group(&mut groups, "heat", "heat", fuels);
     groups
-}
-
-/// Facts of the content after 1900 (docs/rules/tree.md, "After 1900:
-/// electricity"), for the sweep's table under "Work and wages": nothing for a
-/// content without electricity. In 1890 and at the marks from 1900:
-///
-/// - `electricity_warmth_share_Y`: of the fuel and light households and
-///   landlords bought, in units of warmth, the share electricity gave (the
-///   observer's `share_warmth_electricity`);
-/// - `electricity_heat_share_Y`: of the works' heat, the share electricity gave;
-/// - `stations_towns_Y`: towns with a coal power station standing at the year's end;
-/// - `electricity_lost_Y`: of the electricity made in the year, the share lost
-///   at the months' ends (the books' `spoiled` over `made`);
-/// - `electricity_over_coal_heat_Y`: electricity's price over coal's for a unit
-///   of heat, each the year's mean price in the towns that bought electricity,
-///   weighted by what they bought of it;
-/// - `electricals_to_households_Y` and `electricals_to_plant_Y`: of the
-///   electrical goods bought in the year, the shares households (with landlords
-///   and families) and plant (works being built, the land's machines, railways
-///   and canals) took.
-///
-/// And `found_year_coal_power_station`, `found_year_electrical_works`.
-pub fn facts(r: &crate::sim::RunResult) -> Vec<(String, crate::facts::Kind, f64)> {
-    use crate::facts::Kind;
-    use crate::accounts::{GOODS_FIELDS, KG};
-    let (st, C) = (&r.state, &r.content);
-    let mut out = Vec::new();
-    let (Some(&ge), Some(&gx), Some(&gc)) = (C.good_index.get("electricity"), C.good_index.get("electricals"), C.good_index.get("coal")) else {
-        return out;
-    };
-    let y0 = C.start_year;
-    let y1 = y0 + r.rec.n_years as i64 - 1;
-    let mut years: Vec<i64> = crate::facts::marks(y0, y1).into_iter().filter(|&y| y >= 1900).collect();
-    if (y0..=y1).contains(&1890) {
-        years.insert(0, 1890);
-    }
-    let at = |name: &str, y: i64| st.series.index.get(name).map_or(f64::NAN, |&k| crate::observer::annual(&st.series.data[k], y0, y));
-    let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { f64::NAN };
-    let station = C.method_name.iter().position(|n| n == "coal_power_station");
-    let col = |name: &str| GOODS_FIELDS.iter().position(|&n| n == name).expect("a goods column");
-    let (c_made, c_spoiled, c_price) = (col("made"), col("spoiled"), col("price"));
-    let c_hh = [col("households"), col("landlords"), col("families")];
-    let c_plant = [col("building"), col("land"), col("projects")];
-    let c_use = [col("works_inputs"), col("works_fuel")];
-    let (T, G) = (st.T_max, C.G);
-    let heat = |g: usize| C.heat[g];
-    for &y in &years {
-        out.push((format!("electricity_warmth_share_{y}"), Kind::Share, at("share_warmth_electricity", y)));
-        out.push((format!("electricity_heat_share_{y}"), Kind::Share, at("share_heat_electricity", y)));
-        let towns: std::collections::BTreeSet<usize> = (0..st.F_count)
-            .filter(|&f| Some(st.f_method[f]) == station && st.f_born[f] <= y && (st.f_alive[f] || st.f_died[f] > y))
-            .map(|f| st.f_town[f])
-            .collect();
-        out.push((format!("stations_towns_{y}"), Kind::Count, if station.is_some() { towns.len() as f64 } else { f64::NAN }));
-        // the books of the year, where they were kept
-        let book = st.acct.years.iter().position(|b| b.year == y).and_then(|k| st.acct.year(k));
-        let (mut made, mut lost, mut bought_e, mut pe, mut pc) = (0.0, 0.0, 0.0, 0.0, 0.0);
-        let (mut x_hh, mut x_plant, mut x_all) = (0.0, 0.0, 0.0);
-        if let Some(b) = &book {
-            let v = |t: usize, g: usize, c: usize| b.goods[(t * G + g) * KG + c] as f64;
-            for t in 0..T {
-                made += v(t, ge, c_made);
-                lost += v(t, ge, c_spoiled);
-                let e: f64 = c_hh.iter().chain(&c_plant).chain(&c_use).map(|&c| v(t, ge, c)).sum();
-                bought_e += e;
-                pe += e * v(t, ge, c_price);
-                pc += e * v(t, gc, c_price);
-                let hh: f64 = c_hh.iter().map(|&c| v(t, gx, c)).sum();
-                let plant: f64 = c_plant.iter().map(|&c| v(t, gx, c)).sum();
-                x_hh += hh;
-                x_plant += plant;
-                x_all += hh + plant + c_use.iter().map(|&c| v(t, gx, c)).sum::<f64>();
-            }
-        }
-        let (n, kn) = (book.is_some(), f64::NAN);
-        out.push((format!("electricity_lost_{y}"), Kind::Share, if n { ratio(lost, made) } else { kn }));
-        let per_heat = ratio(ratio(pe, bought_e) / heat(ge), ratio(pc, bought_e) / heat(gc));
-        out.push((format!("electricity_over_coal_heat_{y}"), Kind::Ratio, if n { per_heat } else { kn }));
-        out.push((format!("electricals_to_households_{y}"), Kind::Share, if n { ratio(x_hh, x_all) } else { kn }));
-        out.push((format!("electricals_to_plant_{y}"), Kind::Share, if n { ratio(x_plant, x_all) } else { kn }));
-    }
-    for name in ["coal_power_station", "electrical_works"] {
-        let found = C.tech_name.iter().position(|n| n == name).map(|t| st.tech_year[t]).filter(|&y| y >= y0);
-        out.push((format!("found_year_{name}"), Kind::Year, found.map_or(f64::NAN, |y| y as f64)));
-    }
-    out
 }
 
 fn merge_group(groups: &mut Vec<ShareGroup>, name: &str, kind: &str, members: Vec<String>) {

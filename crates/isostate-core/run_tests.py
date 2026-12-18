@@ -55,9 +55,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # runs in the quick set until its name is put here; a name here that is no longer a test leaves
 # nothing out.
 QUICK_SKIPS = [
-    # ablate
-    'ablate::an_arm_is_the_sweep_with_the_same_set',
-
     # accounts
     'accounts::a_copy_of_the_island_shares_the_years_put_away',
     'accounts::a_game_gone_on_with_has_the_months_it_did_not_watch',

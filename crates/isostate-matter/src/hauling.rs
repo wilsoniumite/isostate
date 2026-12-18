@@ -1,4 +1,4 @@
-//! Hauling by hand from physics (docs/designs/matter-haul.md): for each row, the hours a person would spend
+//! Hauling by hand from physics (docs/designs/matter-haul.md at v0.6.0): for each row, the hours a person would spend
 //! about 1750 moving and breaking by hand the tonnes the row moves for each unit of its main good, read from
 //! the masses it takes, gives and throws away, its kind's lead inside the works and its kind's sourced
 //! re-handlings; and, for the rows that win ore, the rock broken at the face, the putting underground and the
