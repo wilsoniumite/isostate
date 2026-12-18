@@ -43,8 +43,9 @@ The next pieces, in the order they should start. Four builders at most, one for 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
-- Merchants' purses go below nothing: they pay for imports with no look at the cash (`econ.rs`), and a closed works' loss lands on them (`firms.rs`). Goes with market, piece 1.
-- A price climbs to 40 times its usual level on next to nothing (`econ.rs`, the 1e-9 guard). Goes with market, piece 3.
+- Works' purses still go below nothing in nearly every month, by up to 2% of the island's money: a works buys its inputs and pays its hands at prices that do not ration, and borrows only against its plant (`econ.rs`, `money::pay`). Goes with market, piece 3, prices that ration.
+- Plant a works orders is delivered after the month's other buyers have been served, and at the pace's share, so while bricks or tools are short its plant wears out faster than it arrives and the colony's wage halves in its first twenty years (`econ.rs`, `capacity_orders`; [goods-choices.md](designs/goods-choices.md), the wage).
+- A lender counts a merchants' stock up to 8 months of its sales, a number picked by hand at the glut brake's (`money.rs`, `SELLABLE_MONTHS`). What a stock will fetch should say it.
 - Quitting while a planet is made leaves its lock, and the next start waits up to ten minutes (`globeland/planet.rs`).
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
 - What's new sits over the news cards at the top right.
@@ -69,7 +70,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Stray bands on walls from the kit's `Side::with`.
 
 **On the screen**
-- A price is shown for goods nobody makes.
 - Delete and copy a saved game.
 - The note line (N) has no cursor and no undo.
 - "Island" where the game means region.

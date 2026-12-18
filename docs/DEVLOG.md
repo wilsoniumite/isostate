@@ -14,6 +14,8 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 **Mines of their century.** A mine of 1750 is timbered shafts, a horse whim and a pump of bored tree trunks, and the stamps are timber with iron heads. Concrete was not made before the 1830s, and the colony's lead, tin and copper waited for it. Brick earth is clay again, and bricks cost 44% less. In the game: the Goods page, Metals.
 
+**Nobody pays with money they lack.** Merchants and works pay with what they hold. What they lack they borrow of the town's landlords and households, who lend only what they will not spend next month, at no interest. A farm the merchants cannot pay leaves its rent unpaid, its landlords bear the loss, and it hires fewer hands the month after. A works that closes pays its lenders before its owners. On one planet's landing the merchants' purses fell below nothing by nearly twice the island's money; now by 1.5% at worst, and the landlords' never. A good nobody on the island can make has no price, so nobody asks for it and the books show none; it opens at what its first maker would ask. Rules: [money.md](rules/money.md), [prices.md](rules/prices.md).
+
 ## 2026-12-17: one game
 
 **The 300-goods game is the main line.** Stella: "Yeah, make it the main line." Version 0.6.0 keeps the 30-goods game under its tag. In the game: the main menu, Start game.
