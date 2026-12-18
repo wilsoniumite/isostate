@@ -17,7 +17,7 @@ Waiting is priced in several places, each with a number picked by hand:
 What that does, as far as it was looked at:
 
 - However much a works would earn, a year's building in its trade is held to 15% of a month's trade, and savers offer the same share of their cash. What a works would earn does not call more saving forth.
-- On planet 7, on this day's `main`, all the works together are worth about one year of the region's income from 1750 to 2050, on both starts (the gauge "Works in years of income": never above three, and under a half for decades). Claude's reading, not traced: with so little plant there is little for owners to earn, and work's share of income stays near 0.79 on the settled start from 1950, through the years when machines take clerking and judging.
+- On planet 7, on this day's `main`, all the works together are worth about one year of the region's income from 1750 to 2050, on both starts (the gauge "Works in years of income": never above three, and under a half for decades). Claude's reading, not traced: with so little plant there is little for owners to earn, and work's share of income stays near 0.79 on the settled start from 1950. Corrected later that day: the machines that would take clerking and judging are never made in that run ([opening.md](opening.md)), so work's share holding there says nothing yet about them.
 - A works that fails takes its debt with it, and a purse goes below nothing.
 - Two games of one region that differ by a nudge that means nothing end 1900 a third apart, and planet 3's colony has a real wage of 0.35 one way and 1.38 the other ([works.md](works.md), "Measured"). Claude's reading: nothing pulls plant toward hands, so an accident early in a history is never made good.
 
