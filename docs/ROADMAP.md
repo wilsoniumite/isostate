@@ -38,9 +38,10 @@ Four lines of work that can go side by side. Within a line, in this order.
 **Economy** · [works](designs/works.md), [prices](designs/market.md), [the rate](designs/rate.md), [incomes](designs/incomes.md), [hours](designs/hours.md), [the reckoning](designs/reckoning.md)
 - [x] No price without a maker; nobody pays with money they lack
 - [x] W1 and W2: works hold steps, shops are counted
-- [ ] One budget, cleared together: purses by group, one rule for every need, a town's markets cleared with the households' choice (incomes 1 and 2)
+- [x] One budget: purses by group, one rule for every need (incomes 1 and 2); a town's market cleared with the households' choice in one round
 - [ ] The land plans on its season; the rate, R1: one price for waiting, on the loans there are
-- [ ] The reckoning: what every good costs to make in every town, in hours, ground, waiting and carriage. It watches first (1), which can be built now, beside one budget. Then plans read it (2), with the land's season and R1
+- [ ] The reckoning: what every good costs to make in every town, in hours, ground, waiting and carriage. It watches first (1), which can be built now. Then plans read it (2), with the land's season and R1
+- [ ] Markets cleared together, a few rounds a month: what a short good leaves spent on what is still there (waits for the rate: [market.md](designs/market.md), "What it needs first")
 - [ ] Prices that ration (built on its branch; [what it needs first](designs/market.md))
 - [ ] Saving with a reason (R2) and what ground is worth (R5); hours chosen (hours, 1 and 2); the resting state (the reckoning, 3); the yearly table and the People screen (incomes 3)
 - [ ] The bank (R3 and R4)

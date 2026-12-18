@@ -5,8 +5,8 @@
 ## At a glance
 
 - **Rules running: 39 of the 44** that `params::RULES` lists (params.rs:551), on the settled start. Off: `frontier`, `immigration`, `joint`, `carriage`; `start` is the choice of start, not a rule. Of the 39, 8 only watch or keep records and move nothing: `chronicle`, `accounts`, `gauges`, `linked`, `pay`, `traffic`, `squares`, `rail_course` (`ways`). About fifteen more mechanisms run with no table of their own, on the plain fields at the top of `Params`; they have rows below.
-- **Numbers picked by hand: about 375.** Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, family fields and the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
-- **Calendar years that change behaviour: 13 places on the settled start, 14 on the landing.** Counted as each place in rule code or rule data where the year of the calendar, not a cause, decides what happens: ten single years (1792 and 1877 count as one rule), two dated tables, and one trend by the year. The list is at the foot of the page.
+- **Numbers picked by hand: about 365.** Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, family fields and the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
+- **Calendar years that change behaviour: 12 places on the settled start, 13 on the landing.** Counted as each place in rule code or rule data where the year of the calendar, not a cause, decides what happens: nine single years (1792 and 1877 count as one rule), two dated tables, and one trend by the year. The list is at the foot of the page.
 
 Grades: **true** = a cause that holds for any good, town or person, numbers from a source or physics; **half** = a real cause with a shape or a number picked by hand carrying weight; **made up** = a cap, a fixed share, a smoothing, a named special case or a date in place of a cause.
 
@@ -78,16 +78,12 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Rule, file | Cause | Grade | Numbers picked by hand |
 |---|---|---|---|
 | Household budget, econ.rs:557 | spending out of income and wealth | made up | `cons_income` 0.9 of last month's income + `cons_wealth` 0.035 of cash |
-| Landlords, econ.rs:571-579 | rent receivers | made up | `lord_share` 1% of each town's people; 0.75 / 0.04 |
-| Linear expenditure system, wants.rs | needs met first | half | floors and shares by hand in the content |
-| Goods chosen for a need, econ.rs:62-100 | households buy the goods that serve a need most cheaply, by a logit | made up in form | `logit_theta` 0.25, or the content's width for each need |
+| Owners, econ.rs (households) | those who live on rent, royalties and their dividends, among the town's people | made up | `lord_share` 1% of each town's people; 0.75 / 0.04 |
+| One rule for every need, wants.rs | the next shilling where it does most good; floors first, the cheapest way; some needs end | half | floors and weights by hand in the content; ends: food 1.7 (sourced in the content), drink 1.0 load |
+| Goods chosen for a need, wants.rs `Shop` | above its floor a need is bought by a logit over the goods that serve it | half | food's width 2.0 (fitted to Allen et al. 2009, data/content.toml); the others 0.25 and 2.0 by hand |
+| A town's market cleared with its households, wants.rs `clear_town` | one budget: every group chooses at the month's prices, and money a short good leaves stays in the purse | half: one round; the later rounds wait for the rate | |
 | Fuels chosen for heat, econ.rs:103 | buyers burn the fuels that give heat most cheaply, by a logit | made up in form | `heat_theta` 0.2 |
-| Engel's curve: `engel`, engel.rs | richer households buy differently | half | `y_ref` 2, `strength` 3 |
-| Engel's lean, engel.rs:81 | none: a date | made up | from 1900, complete in 1970 |
-| Five kitchens, preview_meals.rs | unequal incomes; food first | half | fifths at 0.375/0.525/0.8/1.25/2.05 of the mean; appetite 1.12, 4.28, 0.87, 24, 0.65, 1.35 |
-| Meat and milk by Matter key, preview_meals.rs:75-76 | dearer foods as income allows | made up | `m1698`, `m1705` meat, `m1699` milk; variety: meat peak 2.30, end 0.27, milk peak 1.05, end 0.30 (preview_meals.rs:96) |
-| Drink, preview_meals.rs:266, wants.rs:36-49 | a household drinks only so much | made up | the end is one load of grain or beer a head a month |
-| Landlords' food end, econ.rs:606 | satiation | half | 1.7 rations (data/content.toml:368) |
+| Kitchens, preview_meals.rs | each group eats from its cupboard and keeps the rest | half | appetite 1.12, 4.28, 0.87, 24, 0.65, 1.35 |
 | People by age, ages.rs | a people is its cohorts | true | |
 | Deaths, ages.rs | food and cures | half | life table `hazard` [0.0349, 0.0222, 0.1095] sourced; `food` [0.77, 0.57, 0.32], `food_full` 6, `toll` [1.6, 0.7, 1], `PROFILE` (17 values), `movers` 3, `dearth` 2 |
 | Births, ages/births.rs | living now against childhood, schooling | true | `RISE` 0.40, `TFR_LOW` 1.7, `LINE` sourced; `SCHOOL_YEARS_BACK` 10 has none |
@@ -153,7 +149,6 @@ All still in the code; each is off in `default_params` unless a start turns it o
 
 | Where | Year | What it does |
 |---|---|---|
-| engel.rs:81 | 1900, over 70 years | the richer set leans to comfort |
 | ground.rs:98-99 | 1900, over 20 years | rent clears room, reach, floors |
 | city.rs:70, 74 | 1900, over 10 years | people follow jobs; gains of size |
 | longrun.rs:71 | 1900 (settled) | freight rides on the cost of living |
@@ -183,9 +178,6 @@ Not counted: pace.rs:63 (1750, the first year of every game, so it changes nothi
 | tasks.rs:87 | sectors `farm`, `pasture`, `forestry`, `quarry`, `claypit`, `ironmine`, `coalmine` | the land's tasks |
 | tasks.rs:426, 442, 1812 | `carting`; sector `farm` | lorries; the farm's machines |
 | market_news.rs:88-90 | sector fields `coal`, `ore` | the only deposits surveyed |
-| preview_meals.rs:75-76, 388-390, 459-460, 541-542 | `m1698`, `m1705`, `m1699`, `grain`; service `table` | meat, milk, the staple |
-| wants.rs:36, 42 | `grain`, `beer`; service `table` | the drink end |
-| econ.rs:1482 | `grain` | the short-grain mark |
 | railways.rs:114-116, 134 | `rails`, `timber`, `stone` | rail materials; the rails' order book |
 | canals.rs:245, 403 | idea `canal`; `stone`, `bricks`, `timber`, `clay` | canal materials |
 | canals.rs:285 | `coal`, `stone` | the old canal survey, not run under `tree.causes` |

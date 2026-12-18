@@ -10,18 +10,21 @@ use std::sync::OnceLock;
 use isostate_core::transport as tr;
 use isostate_core::*;
 
-/// The year the runs here stop: on seed 3 the port's railways open in the
-/// 1830s, so by now they have taken the canals' traffic.
+/// The year the runs here stop.
 const END: i64 = 1860;
 
-/// Island 3 on the tests' land (`params::test_land`), whose ground is frozen:
+/// Island 2 on the tests' land (`params::test_land`), whose ground is frozen:
 /// the tests here read one island's canals (how many are dug, how far the
-/// boats carry). Money conserved with canals on the game's land is held by the
+/// boats carry). (Island 3 until 18 December 2026: with a town's market
+/// cleared in one round its canal, found in 1762, is never promoted by 1860;
+/// whether the promoters' sums clear their hurdle is a close thing on the
+/// tests' land, whose people halve by 1800 on main too, and of its islands 1
+/// to 8 those of 2, 5 and 6 dig canals, 2 the most, 13 links.) Money conserved with canals on the game's land is held by the
 /// game's golden test and the gate's sweeps.
 fn params(on: bool) -> Params {
     let mut P = test_params();
     isostate_core::params::test_land_on(&mut P);
-    P.seed = 3;
+    P.seed = 2;
     P.end_year = Some(END);
     P.canals.enabled = on;
     P
@@ -193,9 +196,11 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     // (island 3 on the tests' land: how many canals are dug is one history's number. Until 17
     // December 2026 this was the island maker's island 7 to 1800, where fifty years dug 2
-    // canals of 12 links)
+    // canals of 12 links. With six families island 3 still digs them where, alone since
+    // 18 December 2026, it does not, and island 2 does not)
     let mut P = params(true);
     P.n_families = 6;
+    P.seed = 3;
     let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);

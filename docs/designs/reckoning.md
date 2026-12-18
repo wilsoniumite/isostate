@@ -18,10 +18,10 @@ No part of the game works out what its ground, its methods and its people imply.
 
 What that does, as far as it was looked at:
 
-- **Four truthful rules were built on 18 December, and none could be played.** Each passed its bench.
+- **Four truthful rules were built on 18 December, and only one could be landed, in part.** Each passed its bench.
   - With prices that ration, the island dies.
   - With crops and land by its rent, hungry months rise from about 20 to 500 a start.
-  - With later rounds of clearing, tried on the branch `one-budget`, a colony's money wage doubles and no working of ore pays.
+  - One budget landed with one round of clearing. With its later rounds, a colony's money wage doubles and no working of ore pays ([rules/wants.md](../rules/wants.md), "One round, not several").
   - Who knows how waits for an economy that works iron.
 
   [market.md](market.md) names the shape they share: "a curve read at one point and used far from it, or households and makers choosing again next month at a price the market has already left."
@@ -92,7 +92,7 @@ Each ends in something to look at.
 | 3 | **The resting state.** The wage from both sides, the rents and the rate. Built on the bench of hours 1 and 2 and of R1, R2 and R5. | The opening of opening.md. A what-if shows where it is heading. |
 | 4 | **Make or buy** is W6 of works.md, reading this. | As works.md says. |
 
-Piece 1 can start now, beside one budget. It is a new module that reads the state and writes records, with a row on the goods screen and two measures for the map, so it meets nobody's files in the month. Piece 2 goes with the land's season and R1. Piece 3 goes with saving and hours.
+Piece 1 can start now. It is a new module that reads the state and writes records, with a row on the goods screen and two measures for the map, so it meets nobody's files in the month. Piece 2 goes with the land's season and R1. Piece 3 goes with saving and hours.
 
 ## Rulers
 

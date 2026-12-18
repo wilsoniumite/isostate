@@ -1,25 +1,20 @@
-//! The Engel curve (docs/rules/engel.md): the budget is spent
-//! exactly at every income, nothing changes below the reference income, every
-//! further shilling is split somewhere between the two sets of shares, demand
-//! still falls as a price rises, content can say the richer set, and a run with
-//! the curve conserves money, repeats itself and buys less bread.
+//! What households spent (docs/rules/engel.md): the kitchens account for the
+//! food brought home, a run conserves money and repeats itself, its budget
+//! shares are shares of one budget, and the chained index is one Fisher link a
+//! year on what was bought. The rule of what they buy is tested in `wants.rs`.
 #![allow(non_snake_case)]
 
-use isostate_core::content::{DEFAULT_CONTENT_TOML, content_from_str};
-use isostate_core::econ::{self, goods_from_services, service_mix};
-use isostate_core::engel::{self, EngelParams};
-use isostate_core::mat::Mat;
+use isostate_core::econ;
+use isostate_core::engel;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Content, Params, test_content, test_params};
+use isostate_core::{Params, test_content, test_params};
 
-const STRENGTHS: [f64; 6] = [0.5, 1.0, 2.0, 3.0, 8.0, 60.0];
-
-fn curve(strength: f64) -> EngelParams {
-    EngelParams { strength, ..EngelParams::game() }
+fn bits(v: &[f64]) -> Vec<u64> {
+    v.iter().map(|x| x.to_bits()).collect()
 }
 
 #[test]
-fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
+fn the_groups_buy_during_warmup_and_account_for_the_food_brought_home() {
     let mut on = isostate_core::params::test_land();
     on.end_year = Some(1750);
     let mut s = sim::start(&on, test_content());
@@ -38,224 +33,6 @@ fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
     }
 }
 
-/// One town's prices: the content's base prices, each good scaled by `scale`.
-fn prices(C: &Content, scale: impl Fn(usize) -> f64) -> Mat {
-    Mat::from_vec(1, C.G, (0..C.G).map(|g| C.base_price[g] * scale(g)).collect())
-}
-
-/// A few price lists: the base prices, dear grain, cheap coal and cloth, and a jumble.
-fn price_lists(C: &Content) -> Vec<Mat> {
-    let (grain, coal, cloth) = (C.gi("grain"), C.gi("coal"), C.gi("cloth"));
-    vec![
-        prices(C, |_| 1.0),
-        prices(C, |g| if g == grain { 2.5 } else { 1.0 }),
-        prices(C, |g| if g == coal || g == cloth { 0.3 } else { 1.0 }),
-        prices(C, |g| 0.4 + 0.37 * ((g * 7 + 3) % 11) as f64),
-    ]
-}
-
-fn spending(q: &Mat, unit: &Mat) -> Vec<f64> {
-    (0..unit.cols).map(|s| q[(0, s)] * unit[(0, s)]).collect()
-}
-
-fn engel_q(C: &Content, E: &EngelParams, budget: f64, unit: &Mat) -> Mat {
-    engel::les(&[budget], unit, &C.subsistence, &C.shares, &C.shares_rich, E).0
-}
-
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| x.to_bits()).collect()
-}
-
-#[test]
-fn the_budget_is_spent_exactly_at_every_income() {
-    let C = test_content();
-    for price in price_lists(&C) {
-        let (share, unit) = service_mix(&price, &C.props, 0.25);
-        let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
-        for k in STRENGTHS {
-            let E = curve(k);
-            // from a fifth of subsistence to sixty times it, in steps of 0.3 per cent
-            let mut y = 0.2;
-            while y < 60.0 {
-                let budget = y * sub;
-                let q = engel_q(&C, &E, budget, &unit);
-                let on_needs: f64 = spending(&q, &unit).iter().sum();
-                assert!((on_needs - budget).abs() <= 1e-12 * budget, "strength {k}, income {y}: needs cost {on_needs} of {budget}");
-                // and the goods that meet those needs cost the same
-                let d = goods_from_services(&q, &share, &C.props);
-                let on_goods: f64 = (0..C.G).map(|g| d[(0, g)] * price[(0, g)]).sum();
-                assert!((on_goods - budget).abs() <= 1e-12 * budget, "strength {k}, income {y}: goods cost {on_goods} of {budget}");
-                assert!((0..C.S).all(|s| q[(0, s)] >= 0.0), "strength {k}, income {y}: a negative quantity");
-                y *= 1.003;
-            }
-        }
-    }
-}
-
-#[test]
-fn odd_curves_and_lopsided_sets_still_spend_the_budget() {
-    // a richer set that is all comfort, and one that is all bread (an Engel curve
-    // run backwards); reference incomes from below subsistence to far above the
-    // island's; curves from nearly flat to nearly a step
-    let with = |line: &str| {
-        let at = DEFAULT_CONTENT_TOML.find("lord_shares").expect("the services table has lord_shares");
-        content_from_str(&format!("{}{line}\n{}", &DEFAULT_CONTENT_TOML[..at], &DEFAULT_CONTENT_TOML[at..])).unwrap()
-    };
-    let contents = [
-        test_content(),
-        with("shares_rich = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]"),
-        with("shares_rich = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]"),
-    ];
-    for C in &contents {
-        let (_, unit) = service_mix(&prices(C, |g| 0.4 + 0.37 * ((g * 7 + 3) % 11) as f64), &C.props, 0.25);
-        let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
-        for y_ref in [-1.0, 0.0, 0.5, 1.0, 1.3, 7.5, 1e6] {
-            for strength in [-2.0, 1e-3, 3.0, 500.0] {
-                let E = EngelParams { y_ref, strength, ..EngelParams::default() };
-                let mut last = vec![0.0; C.S];
-                let mut y = 0.05;
-                while y < 400.0 {
-                    let budget = y * sub;
-                    let q = engel_q(C, &E, budget, &unit);
-                    let spent = spending(&q, &unit);
-                    let total: f64 = spent.iter().sum();
-                    assert!((total - budget).abs() <= 1e-12 * budget, "y_ref {y_ref}, strength {strength}, income {y}: {total} of {budget}");
-                    assert!(spent.iter().all(|v| v.is_finite() && *v >= 0.0), "y_ref {y_ref}, strength {strength}, income {y}: {spent:?}");
-                    // more income never buys less of anything, to rounding
-                    assert!((0..C.S).all(|s| spent[s] >= last[s] - 1e-12 * budget), "y_ref {y_ref}, strength {strength}, income {y}: a need lost");
-                    // a reference income under subsistence is taken as subsistence: up to
-                    // there, and with a curve of no strength everywhere, it is the port's rule
-                    if y <= y_ref.max(1.0) || strength <= 0.0 {
-                        let (port, _) = econ::les(&[budget], &unit, &C.subsistence, &C.shares);
-                        assert_eq!(bits(&q.data), bits(&port.data), "y_ref {y_ref}, strength {strength}, income {y}");
-                    }
-                    last = spent;
-                    y *= 1.07;
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn each_further_shilling_is_split_between_the_two_sets() {
-    let C = test_content();
-    let (_, unit) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
-    let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
-    for k in STRENGTHS {
-        let E = curve(k);
-        let marginal = |y: f64| -> Vec<f64> {
-            let h = 1e-6 * sub;
-            let (a, b) = (spending(&engel_q(&C, &E, y * sub - h, &unit), &unit), spending(&engel_q(&C, &E, y * sub + h, &unit), &unit));
-            (0..C.S).map(|s| (b[s] - a[s]) / (2.0 * h)).collect()
-        };
-        let mut y = 1.05;
-        let mut last = spending(&engel_q(&C, &E, y * sub, &unit), &unit);
-        while y < 40.0 {
-            let m = marginal(y);
-            let w = engel::weight(y, &E);
-            for s in 0..C.S {
-                // the share of a further shilling is the weighted mean of the two sets...
-                let want = C.shares[s] + w * (C.shares_rich[s] - C.shares[s]);
-                assert!((m[s] - want).abs() < 2e-4, "strength {k}, income {y}, need {s}: {} against {want}", m[s]);
-            }
-            // ...so it adds up to a shilling, and more income never buys less of anything
-            assert!((m.iter().sum::<f64>() - 1.0).abs() < 1e-6);
-            y *= 1.01;
-            let now = spending(&engel_q(&C, &E, y * sub, &unit), &unit);
-            assert!((0..C.S).all(|s| now[s] >= last[s]), "strength {k}, income {y}: spending on a need fell");
-            last = now;
-        }
-        // at the reference income the split is the content's; far above, the richer set
-        let (lo, hi) = (marginal(1.99), marginal(4000.0));
-        for s in 0..C.S {
-            assert!((lo[s] - C.shares[s]).abs() < 1e-6);
-            if k >= 1.0 {
-                assert!((hi[s] - C.shares_rich[s]).abs() < 1e-3, "strength {k}, need {s}: {} far above", hi[s]);
-            }
-        }
-    }
-}
-
-#[test]
-fn the_curve_has_no_step() {
-    let C = test_content();
-    let (_, unit) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
-    let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
-    for k in STRENGTHS {
-        let E = curve(k);
-        let mut y = 1.9;
-        let mut last = engel_q(&C, &E, y * sub, &unit);
-        while y < 12.0 {
-            y += 1e-4;
-            let q = engel_q(&C, &E, y * sub, &unit);
-            for s in 0..C.S {
-                // a ten-thousandth more income moves no quantity by more than its own share of it
-                let step = (q[(0, s)] - last[(0, s)]).abs() * unit[(0, s)];
-                assert!(step <= 1.01e-4 * sub, "strength {k}, income {y}, need {s}: a step of {step}");
-            }
-            last = q;
-        }
-    }
-}
-
-#[test]
-fn demand_falls_as_its_own_price_rises() {
-    let C = test_content();
-    let (_, unit0) = service_mix(&prices(&C, |_| 1.0), &C.props, 0.25);
-    let sub0: f64 = (0..C.S).map(|s| C.subsistence[s] * unit0[(0, s)]).sum();
-    for k in STRENGTHS {
-        let E = curve(k);
-        for budget in [0.6, 1.0, 1.7, 2.0, 2.2, 3.0, 3.7, 5.5, 9.0, 30.0].map(|y| y * sub0) {
-            for s in 0..C.S {
-                // the price of one need from a fifth to five times its level, the money held
-                let mut last = f64::INFINITY;
-                let mut mult = 0.2;
-                while mult < 5.0 {
-                    let mut unit = unit0.clone();
-                    unit[(0, s)] *= mult;
-                    let q = engel_q(&C, &E, budget, &unit)[(0, s)];
-                    assert!(q <= last, "strength {k}, budget {budget}, need {s}, price x{mult}: demand rose from {last} to {q}");
-                    assert!(q < last || q == 0.0, "strength {k}, budget {budget}, need {s}, price x{mult}: demand did not fall");
-                    last = q;
-                    mult *= 1.02;
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn the_lean_moves_the_richer_set_a_step_a_year_from_1901_to_1970() {
-    let C = isostate_core::tree::content(&test_params(), isostate_core::test_content()).unwrap();
-    assert_ne!(C.shares_lean, C.shares_rich);
-    let on = EngelParams::game();
-    // nothing up to and including 1900
-    for year in [1750, 1899, 1900] {
-        assert_eq!(engel::lean_weight(&on, year), 0.0);
-        assert_eq!(engel::rich_now(&C, &on, year), C.shares_rich);
-    }
-    // a seventieth a year, complete in 1970 and after
-    assert!((engel::lean_weight(&on, 1901) - 1.0 / 70.0).abs() < 1e-15);
-    assert!((engel::lean_weight(&on, 1935) - 0.5).abs() < 1e-15);
-    assert_eq!(engel::lean_weight(&on, 1970), 1.0);
-    assert_eq!(engel::rich_now(&C, &on, 2050), C.shares_lean);
-    // every year's set adds up to the content's and has no share under nothing, and no need
-    // moves more than a seventieth of its whole lean in a year (no household's budget jumps)
-    let want: f64 = C.shares.iter().sum();
-    let mut last = engel::rich_now(&C, &on, 1900);
-    for year in 1901..=2000 {
-        let now = engel::rich_now(&C, &on, year);
-        assert!((now.iter().sum::<f64>() - want).abs() < 1e-12, "{year}");
-        assert!(now.iter().all(|&v| v >= 0.0), "{year}");
-        for s in 0..C.S {
-            let step = (C.shares_lean[s] - C.shares_rich[s]).abs() / 70.0;
-            assert!((now[s] - last[s]).abs() <= step + 1e-15, "{year}, need {s}");
-        }
-        last = now;
-    }
-}
-
 fn run_to(P: &Params, end_year: i64) -> RunResult {
     let mut P = P.clone();
     P.end_year = Some(end_year);
@@ -263,16 +40,15 @@ fn run_to(P: &Params, end_year: i64) -> RunResult {
     sim::run_with(&P, test_content(), false, true).expect("money is conserved every month")
 }
 
-fn engel_params(seed: u64, strength: f64) -> Params {
+fn engel_params(seed: u64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.engel = curve(strength);
     P
 }
 
 #[test]
-fn the_curve_conserves_money_and_runs_are_deterministic() {
-    let P = engel_params(3, EngelParams::game().strength);
+fn a_run_conserves_money_and_repeats_itself() {
+    let P = engel_params(3);
     let a = run_to(&P, 1794);
     let b = run_to(&P, 1794);
     let st = &a.state;
@@ -303,8 +79,8 @@ fn the_curve_conserves_money_and_runs_are_deterministic() {
 }
 
 #[test]
-fn six_families_and_the_curve_conserve_money() {
-    let mut P = engel_params(7, EngelParams::game().strength);
+fn six_families_conserve_money() {
+    let mut P = engel_params(7);
     P.n_families = 6;
     let r = run_to(&P, 1774);
     let st = &r.state;
@@ -315,7 +91,7 @@ fn six_families_and_the_curve_conserve_money() {
 #[test]
 fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
     // the chain worked out again here, month by month, from the state the observer reads
-    let mut P = engel_params(3, EngelParams::game().strength);
+    let mut P = engel_params(3);
     let years = 6;
     P.end_year = Some(1750 + years as i64 - 1);
     let mut sim = sim::start(&P, test_content());
