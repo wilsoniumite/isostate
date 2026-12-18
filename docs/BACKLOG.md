@@ -8,7 +8,6 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Works hold steps, shops are counted | Economy | `works-steps` | being built, [design](designs/works.md) |
 | Ores from the planet | World | `ores-from-the-planet` | being built, [design](designs/goods.md) |
 | One window | One game | `one-window` | being built, [design](designs/front-door.md) |
 
@@ -20,19 +19,15 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 [Design](designs/front-door.md), piece 1. Being built. With it goes the core's replay that is left (`save::load`, "drifted", refused orders): saves.md, "To finish", lists the files.
 
-### 2. Works hold steps, shops are counted
-
-[Design](designs/works.md), W1 and W2. The big one for speed.
-
-### 3. Ores from the planet
+### 2. Ores from the planet
 
 [Design](designs/goods.md), piece 4. Every ore dug from its deposit.
 
-### 4. Map views
+### 3. Map views
 
-[Design](designs/screens.md), 3, the map as layers, to be made richer: views laid on one another, a graph beside the map. Stella's words of 18 December are under Notes. After one window, since both reach the viewer's map.
+[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces, the first the table of measures. Stella's words of 18 December are under Notes. After one window, since both reach the viewer's map.
 
-### 5. Prices that ration
+### 4. Prices that ration
 
 [Design](designs/market.md), pieces 2 and 3. Works' purses still dip below nothing until it is built.
 
@@ -41,6 +36,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
+- The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
 - A colony saved in 1900 opens in the window in about 30 seconds, where it should take five: the works of every cell are laid out on the map at once, on the window's thread (`scatter::place_new_firms`). Keep their ground in the save, or lay them out beside the window.
 - A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.
 - Works' purses still go below nothing in nearly every month, by up to 2% of the island's money: a works buys its inputs and pays its hands at prices that do not ration, and borrows only against its plant (`econ.rs`, `money::pay`). Goes with market, piece 3, prices that ration.

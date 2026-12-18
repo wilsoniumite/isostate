@@ -63,7 +63,7 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
         assert_eq!(st.tasks.cart_plant.iter().any(|r| r[truck] > 0.0), supplied);
         assert_eq!(st.tasks.cart_held.iter().any(|r| r[HAUL] > 0.0), supplied);
         assert_eq!(st.tasks.f_held.iter().enumerate().any(|(f, part)| {
-            st.f_alive[f] && c.method_name[st.f_method[f]].starts_with("make_") && part[HAUL] > 0.0
+            st.f_alive[f] && c.method_name[st.method(f)].starts_with("make_") && part[HAUL] > 0.0
         }), supplied);
     }
     Ok(())

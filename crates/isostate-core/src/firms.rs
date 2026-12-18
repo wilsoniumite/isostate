@@ -80,11 +80,12 @@ impl std::ops::Index<(usize, usize)> for SameCounts {
 /// Number of firms of each method within a 5x5 window of every cell.
 pub fn same_method_counts(st: &State, C: &Content) -> SameCounts {
     let (H, W) = (st.world.H, st.world.W);
-    // each method's works by cell, in cell order
-    let mut by_method: Vec<Vec<usize>> = vec![Vec::new(); C.M];
+    // each method's works by cell, in cell order, with the shops each stands for
+    // (works, L: one for a named works; whole numbers, so the sums stay exact)
+    let mut by_method: Vec<Vec<(usize, f64)>> = vec![Vec::new(); C.M];
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            by_method[st.f_method[f]].push(st.f_cell[f]);
+            by_method[st.method(f)].push((st.f_cell[f], st.shops(f)));
         }
     }
     let mut rows = vec![Vec::new(); C.M];
@@ -93,10 +94,10 @@ pub fn same_method_counts(st: &State, C: &Content) -> SameCounts {
         if cells.is_empty() {
             continue; // no firms of this method: the filtered counts are all zero
         }
-        cells.sort_unstable();
+        cells.sort_unstable_by_key(|&(c, _)| c);
         // the rows whose window down the column holds a works (two either side)
         let mut ys: Vec<usize> = Vec::new();
-        for &c in cells.iter() {
+        for &(c, _) in cells.iter() {
             let y = c / W;
             for yy in y.saturating_sub(2)..(y + 3).min(H) {
                 if ys.last().is_none_or(|&l| l < yy) {
@@ -108,9 +109,9 @@ pub fn same_method_counts(st: &State, C: &Content) -> SameCounts {
             // the filter down each column: the whole count of works in rows y - 2 to y + 2,
             // over the filter's size (a running sum of whole numbers is exact)
             col.iter_mut().for_each(|v| *v = 0.0);
-            let lo = cells.partition_point(|&c| c / W + 2 < y);
-            for &c in cells[lo..].iter().take_while(|&&c| c / W <= y + 2) {
-                col[c % W] += 1.0;
+            let lo = cells.partition_point(|&(c, _)| c / W + 2 < y);
+            for &(c, n) in cells[lo..].iter().take_while(|&&(c, _)| c / W <= y + 2) {
+                col[c % W] += n;
             }
             for (l, &n) in line.iter_mut().zip(&col) {
                 *l = n / 5.0;
@@ -130,7 +131,7 @@ pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {
     let counts = same_method_counts(st, C);
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            let (m, c, t) = (st.f_method[f], st.f_cell[f], st.f_town[f]);
+            let (m, c, t) = (st.method(f), st.f_cell[f], st.f_town[f]);
             let k = st.know[(t, m)];
             let agglo = 1.0 + P.agglo_same * m::ln_1p((counts[(m, c)] - 1.0).max(0.0));
             st.f_prod[f] = A[m] * (0.5 + 0.5 * k) * agglo;
@@ -347,14 +348,15 @@ pub fn table_full_message(year: i64, places: usize) -> String {
 /// Optional tables open separately, some only after the warm-up.
 pub(crate) fn size_register(st: &mut State, n: usize) {
     st.f_alive.resize(n, false);
-    for v in [&mut st.f_method, &mut st.f_cell, &mut st.f_town] {
+    st.f_steps.resize(n, works::Steps::default());
+    for v in [&mut st.f_cell, &mut st.f_town] {
         v.resize(n, 0);
     }
     for v in [&mut st.f_born, &mut st.f_died, &mut st.f_loss_years, &mut st.f_parent] {
         v.resize(n, 0);
     }
     for v in [
-        &mut st.f_K, &mut st.f_order_K, &mut st.f_cash, &mut st.f_rent,
+        &mut st.f_K, &mut st.f_shops, &mut st.f_joined, &mut st.f_order_K, &mut st.f_cash, &mut st.f_rent,
         &mut st.f_u, &mut st.f_fill, &mut st.f_prod, &mut st.f_profit_acc,
         &mut st.f_out_acc, &mut st.f_cost_m, &mut st.f_labor,
     ] {
@@ -409,10 +411,12 @@ pub fn create_firm(
         size_register(st, st.F_count * 2);
     }
     st.f_alive[fid] = true;
-    st.f_method[fid] = m;
+    st.f_steps[fid] = works::Steps::one(m);
     st.f_cell[fid] = cell;
     st.f_town[fid] = i;
     st.f_K[fid] = 0.0;
+    st.f_shops[fid] = 1.0;
+    st.f_joined[fid] = 0.0;
     let order = st.f_order.open(fid);
     for g in 0..C.G {
         order[g] = K * C.m_cap[(m, g)];
@@ -560,7 +564,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
     let mut n_tm = Mat::zeros(st.T_max, C.M);
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            n_tm[(st.f_town[f], st.f_method[f])] += 1.0;
+            n_tm[(st.f_town[f], st.method(f))] += st.shops(f); // works (L): a counted record, its shops
         }
     }
     // the sparse weighing (src/entry.rs), which proposes what the full one does
@@ -575,6 +579,8 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
     let mut made = 0;
     let mut per_tm: BTreeMap<(usize, usize), usize> = BTreeMap::new();
     let mut used_cells: BTreeSet<(usize, usize)> = BTreeSet::new();
+    // works (L): the counted shops already open, which a new shop on their cell joins
+    let mut pools = works::Pools::new(st, C, P);
     for pr in proposals {
         let Proposal { roi, i, m, cells, ev, j, at, mut K } = pr;
         // works: a works sized to its market comes one at a time and is not doubled
@@ -599,6 +605,17 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         }
         // owners: what each purse paid is what it holds of the new works
         let (got, paid) = draw_pool_parts(st, P, i, cost);
+        if let Some(f) = pools.at(i, m, cell) {
+            // works (L): a shop of a counted trade joins those on its cell
+            works::join(st, C, P, f, K, got, paid);
+            used_cells.insert((cell, m));
+            *per_tm.entry((i, m)).or_insert(0) += 1;
+            made += 1;
+            if max_new.is_some_and(|mx| made >= mx) {
+                break;
+            }
+            continue;
+        }
         let rent_bid_one = ev.rent_bid[at];
         let mut reason = reason_record(st, i, m, cell, &ev, at, K, year, "new");
         reason.n_cand = cells.len();
@@ -606,6 +623,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
             break;
         };
         crate::owners::founded(st, fid, paid);
+        pools.opened(st, C, P, fid);
         used_cells.insert((cell, m));
         *per_tm.entry((i, m)).or_insert(0) += 1;
         made += 1;
@@ -687,8 +705,10 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
     let mut closed = Vec::new();
     // the works a sister's growth may go to, read once for the whole pass
     let sisters = works::Sisters::new(st, C);
+    // works (L): the counted shops open, which a sister's shop on their cell joins
+    let mut pools = works::Pools::new(st, C, P);
     for &fid in alive {
-        let (i, m) = (st.f_town[fid], st.f_method[fid]);
+        let (i, m) = (st.f_town[fid], st.method(fid));
         let K = st.f_K[fid];
         let unit_cap = C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]);
         // tasks (docs/rules/tasks.md): and the plant of the machines a unit
@@ -699,7 +719,8 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         // by month: its own months' profit as a year's (the year's books while off)
         let roi = crate::by_month::year_profit(st, fid) / capval.max(1e-9);
         let u = st.f_u[fid];
-        let building = works::building(P, K, st.f_order_K[fid]);
+        // (works, L: a counted works' shops at work, whatever its new shops still build)
+        let building = works::building(P, K, works::own_order(st, fid));
         // money (docs/rules/money.md): what it owes counts against its cash
         let works = crate::money::Holder::Works(fid);
         if crate::money::net(st, works) < 0.0 && year - st.f_born[fid] <= 3 {
@@ -715,8 +736,20 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
             st.f_loss_years[fid] = 0;
         }
         let insolvent = crate::money::net(st, works) < -(6.0 * st.f_cost_m[fid]).max(0.4 * capval) - 1.0;
-        let tiny = st.f_K[fid] < 0.03 * C.m_K0[m] && !building;
+        // (a counted works' shops, each: `shop_K`)
+        let tiny = st.shop_K(fid) < 0.03 * C.m_K0[m] && !building;
         let stale = building && K <= 0.0 && works::unbuilt_too_long(year - st.f_born[fid]);
+        // works (L): the shops of a counted works close as a flow while it loses,
+        // as each would after three years of loss with their years spread: a
+        // third of them after its first such year, half the rest after its
+        // second, the last after its third
+        let loss = st.f_loss_years[fid];
+        if loss > 0 && st.shops(fid) > 1.0 && !(insolvent || tiny || stale) && works::is_counted(st, C, P, fid) {
+            let share = 1.0 / (4 - loss.min(3)) as f64;
+            if works::close_shops(st, C, P, fid, share) {
+                continue;
+            }
+        }
         if insolvent || tiny || stale || st.f_loss_years[fid] >= 3 {
             closed.push(fid);
             continue;
@@ -729,10 +762,12 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
             let dK = works::growth_allowed(st, C, P, fid, K * 0.5f64.min(0.2 * roi / P.hurdle));
             if dK <= 0.0 {
                 // works: the room is taken; wait for next year
-            } else if K + dK > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
+            } else if (K + dK) / st.shops(fid) > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
+                // (works, L: a counted works' shops each stay within the largest a works
+                // grows where it stands; the cell's ground holds them all, `cell_fits`)
                 // works: a sister works it already has takes the growth, if one has room
                 if !works::extend_sister(st, C, P, &sisters, fid, dK, unit_cap_all) {
-                    spawn_sister(st, C, P, rng, fid, year, pbar, wbar, dK);
+                    spawn_sister(st, C, P, rng, &mut pools, fid, year, pbar, wbar, dK);
                 }
             } else {
                 let cost = dK * unit_cap_all;
@@ -766,7 +801,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
 /// The branch staffing this works also staffs its sister of the same
 /// method and town. Only fixed recipes size the machines on the saved hands.
 fn fixed_branch_bonus(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
-    let m = st.f_method[f];
+    let m = st.method(f);
     if !C.m_fixed_inputs[m] {
         return 0.0;
     }
@@ -779,9 +814,9 @@ fn fixed_branch_bonus(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
 /// `fid`'s capacity takes at its town's target, at prices `pbar`; nothing
 /// while no machine would be held there.
 fn machines_a_unit(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) -> f64 {
-    let (i, m) = (st.f_town[fid], st.f_method[fid]);
+    let (i, m) = (st.f_town[fid], st.method(fid));
     let Some(adj) = crate::tasks::at_target(st, C, P, i, m) else { return 0.0 };
-    let (_, _, mut l) = firm_coefficients(C, &[m], &[st.f_K[fid]], &[st.f_prod[fid]]);
+    let (_, _, mut l) = firm_coefficients(C, &[m], &[st.shop_K(fid)], &[st.f_prod[fid]]);
     works::walk_to_work(st, P, &[st.f_cell[fid]], &mut l);
     let b = fixed_branch_bonus(st, C, P, fid);
     if b > 0.0 {
@@ -794,11 +829,11 @@ fn machines_a_unit(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) 
 /// growth it would have ordered (under the port a sister works is always of the
 /// usual size).
 #[allow(clippy::too_many_arguments)]
-pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, parent: usize, year: i64, pbar: &Mat, wbar: &[f64], dK: f64) -> Option<usize> {
+pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pools: &mut works::Pools, parent: usize, year: i64, pbar: &Mat, wbar: &[f64], dK: f64) -> Option<usize> {
     if !families::may_spawn(st, C, parent) {
         return None; // a family works opens sister works only under a growing branch
     }
-    let (i, m) = (st.f_town[parent], st.f_method[parent]);
+    let (i, m) = (st.f_town[parent], st.method(parent));
     // TOWN-FLOW-HAND: no sister of a method turned off here by hand
     if crate::edits::forbidden(st, i, m) {
         return None;
@@ -864,6 +899,12 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
         }
         return None;
     }
+    // works (L): the town's shops of a counted trade grow as a shop that joins
+    // those on the cell chosen, where there are some
+    if let (None, Some(f)) = (owner, pools.at(i, m, cand[j])) {
+        works::join(st, C, P, f, K, fund, paid.unwrap_or([0.0; 4]));
+        return Some(f);
+    }
     let rent_bid_one = ev.rent_bid[j];
     let reason = reason_record(st, i, m, cand[j], &ev, j, K, year, "expansion");
     let nm = &st.f_name[parent];
@@ -880,6 +921,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
         if let Some(x) = paid {
             crate::owners::founded(st, f, x);
         }
+        pools.opened(st, C, P, f);
     }
     fid
 }
@@ -915,10 +957,13 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
     st.f_cash[fid] = 0.0;
     st.f_order.clear_row(fid);
     st.f_order_K[fid] = 0.0;
+    if let Some(j) = st.f_joined.get_mut(fid) {
+        *j = 0.0;
+    }
     st.f_alive[fid] = false;
     st.f_died[fid] = year;
     let c = st.f_cell[fid];
-    let m = st.f_method[fid];
+    let m = st.method(fid);
     let g = works::ground_mut(st, fid);
     *g = (*g - held).max(0.0);
     if works::leaves_derelict(C, P, m, st.f_K[fid]) && st.cell_K_share[c] < 0.05 && !st.urban[c] {

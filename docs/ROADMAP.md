@@ -24,7 +24,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 **Window** · [design](designs/screens.md)
 - [x] The layout: rail and panel on the left, time and layers on the right, the tray gone
 - [ ] The kit and the goods screen
-- [ ] The map as layers
+- [ ] The map as layers · [design](designs/map-views.md)
 - [ ] The People screen (when incomes are real)
 
 **World** · [goods](designs/goods.md), [regions](designs/regions.md)
@@ -36,7 +36,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 
 **Economy** · [works](designs/works.md), [prices](designs/market.md), [incomes](designs/incomes.md)
 - [x] No price without a maker; nobody pays with money they lack
-- [ ] W1 and W2: works hold steps, shops are counted
+- [x] W1 and W2: works hold steps, shops are counted
 - [ ] Prices that ration
 - [ ] W3 and W4: plant at its real size, savings and one rate of interest
 - [ ] Incomes from work and property, one rule for every need

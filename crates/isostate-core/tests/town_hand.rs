@@ -53,7 +53,7 @@ fn drift(g: &Game) -> f64 {
 /// Works founded in town t of method m from `year` on.
 fn founded(g: &Game, t: usize, m: usize, year: i64) -> usize {
     let st = &g.sim.st;
-    (0..st.F_count).filter(|&f| st.f_town[f] == t && st.f_method[f] == m && st.f_born[f] >= year).count()
+    (0..st.F_count).filter(|&f| st.f_town[f] == t && st.method(f) == m && st.f_born[f] >= year).count()
 }
 
 #[test]

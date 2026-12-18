@@ -266,7 +266,7 @@ fn note_holdings(st: &mut State, C: &Content) {
 }
 
 fn note_works(st: &mut State, C: &Content, family: usize, f: usize) {
-    let m = st.f_method[f];
+    let m = st.method(f);
     st.chron.kinds.insert((family, m));
     if let Some(g) = Group::of_method(C, m) {
         st.chron.reached.insert((family, g.index(), st.f_town[f]));
@@ -304,7 +304,7 @@ pub fn works_founded(st: &mut State, C: &Content, P: &Params, family: usize, fid
     if !P.chronicle.enabled {
         return false;
     }
-    let (m, i) = (st.f_method[fid], st.f_town[fid]);
+    let (m, i) = (st.method(fid), st.f_town[fid]);
     let group = Group::of_method(C, m);
     let new_here = group.is_some_and(|g| !st.chron.reached.contains(&(family, g.index(), i)));
     note_works(st, C, family, fid);
@@ -393,7 +393,7 @@ pub fn branch_summary(st: &mut State, C: &Content, P: &Params, family: usize, ye
         return;
     }
     let surname = &st.families[family].surname;
-    let trade = |f: usize| trade_of(C, st.f_method[f]).unwrap_or_else(|| "other trades".to_string());
+    let trade = |f: usize| trade_of(C, st.method(f)).unwrap_or_else(|| "other trades".to_string());
     // "at Melbourne two in iron and steel and one in textiles; at Granness one in
     // engineering": towns in the order the branches ran, trades in the order they built
     let by_town = |works: &[usize]| -> String {
@@ -1186,7 +1186,7 @@ fn overtakings(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, yea
 /// led by the district that lost the largest share.
 fn closures(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, year: i64, events: &mut Vec<Event>) {
     let Q = &P.chronicle;
-    let works = |f: usize| C.method_name[st.f_method[f]] != "services";
+    let works = |f: usize| C.method_name[st.method(f)] != "services";
     let mut closed: Vec<Vec<usize>> = vec![Vec::new(); st.T_max];
     for &f in st.closed_year.iter().filter(|&&f| works(f)) {
         closed[st.f_town[f]].push(f);
@@ -1211,7 +1211,7 @@ fn closures(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, year: 
     // what most of them made, and what became of its price
     let mut by_good: BTreeMap<usize, usize> = BTreeMap::new();
     for &f in &closed[t] {
-        *by_good.entry(C.method_out[st.f_method[f]]).or_insert(0) += 1;
+        *by_good.entry(st.output(C, f)).or_insert(0) += 1;
     }
     let (&g, &ng) = by_good.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0))).expect("some closed");
     let good = C.good_label[g].to_lowercase();
@@ -1223,8 +1223,8 @@ fn closures(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, year: 
         let dw = ch.wage[k][t] / ch.wage[k - 1][t].max(1e-9) - 1.0;
         // what the commonest kind among them spends most on, and what that costs now
         let mut by_method: BTreeMap<usize, usize> = BTreeMap::new();
-        for &f in closed[t].iter().filter(|&&f| C.method_makes(st.f_method[f], g)) {
-            *by_method.entry(st.f_method[f]).or_insert(0) += 1;
+        for &f in closed[t].iter().filter(|&&f| C.method_makes(st.method(f), g)) {
+            *by_method.entry(st.method(f)).or_insert(0) += 1;
         }
         let m = *by_method.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0))).expect("some made it").0;
         let spend = |x: usize| C.m_in[(m, x)] * ch.prices[k][(t, x)];
@@ -1410,7 +1410,7 @@ fn named_for(st: &State, C: &Content, f: usize) -> Option<usize> {
         Some(i) if !name[i + 5..].is_empty() && name[i + 5..].bytes().all(|b| b.is_ascii_digit()) => &name[..i],
         _ => name.as_str(),
     };
-    let patterns = crate::names::firm_patterns(&C.method_name[st.f_method[f]]);
+    let patterns = crate::names::firm_patterns(&C.method_name[st.method(f)]);
     let town = |t: &String| !t.is_empty() && patterns.iter().any(|p| p.contains("{T}") && !p.contains("{S") && p.replace("{T}", t) == base);
     st.town_name.iter().position(town)
 }
@@ -1433,7 +1433,7 @@ pub fn named_when(st: &State, C: &Content, P: &Params, f: usize, town: usize) ->
 fn closure_provenance(st: &State, C: &Content, P: &Params, year: i64, events: &mut [Event]) {
     for e in events.iter_mut().filter(|e| e.kind == "closure" && e.why.is_none() && e.year.floor() as i64 == year) {
         let Some(f) = e.firm else { continue };
-        let K0 = C.m_K0[st.f_method[f]];
+        let K0 = C.m_K0[st.method(f)];
         e.why = why(
             P,
             "a large works closes",
@@ -1776,7 +1776,7 @@ mod tests {
         let st = State {
             town_name: towns.iter().map(|s| s.to_string()).collect(),
             f_name: works.iter().map(|w| w.0.to_string()).collect(),
-            f_method: works.iter().map(|w| w.1).collect(),
+            f_steps: works.iter().map(|w| crate::works::Steps::one(w.1)).collect(),
             ..State::default()
         };
         let (mallowwick, sandmere, penmere) = (0, 1, 3);

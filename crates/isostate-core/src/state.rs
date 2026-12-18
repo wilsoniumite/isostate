@@ -200,7 +200,9 @@ pub struct State {
     // ---------------- firms
     pub F_count: usize,
     pub f_alive: Vec<bool>,
-    pub f_method: Vec<usize>,
+    /// The steps of each works (`works::Steps`); read its method and output
+    /// through `State::method` and `State::output`.
+    pub f_steps: Vec<crate::works::Steps>,
     pub f_cell: Vec<usize>,
     pub f_town: Vec<usize>,
     pub f_born: Vec<i64>,
@@ -208,6 +210,14 @@ pub struct State {
     pub f_loss_years: Vec<i64>,
     pub f_parent: Vec<i64>,
     pub f_K: Vec<f64>,
+    /// The shops each works stands for (`State::shops`): one for a named
+    /// works, the number that have joined it for a counted one (`works::join`,
+    /// docs/rules/works.md, L).
+    pub f_shops: Vec<f64>,
+    /// The capacity still on order of the shops that joined each counted
+    /// works (`works::join`): their building does not hold back the shops
+    /// already at work (`works::own_order`).
+    pub f_joined: Vec<f64>,
     pub f_order_K: Vec<f64>,
     pub f_cash: Vec<f64>,
     pub f_rent: Vec<f64>,
