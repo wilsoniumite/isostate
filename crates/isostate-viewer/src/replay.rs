@@ -1398,7 +1398,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             let (price, parts, from) = (f32s("reckoned")?, u8s("reckoned_parts")?, i32s("reckoned_from")?);
             let n = shape[0] * nt * ng;
             if price.len() == n && parts.len() == n * 4 && from.len() == n {
-                holds.reckoned = vec![f32::NAN; ny * nt * ng];
+                holds.reckoned = vec![0.0; ny * nt * ng];
                 holds.reckoned_parts = vec![0; ny * nt * ng * 4];
                 holds.reckoned_from = vec![0; ny * nt * ng];
                 holds.reckoned[..n].copy_from_slice(&price);

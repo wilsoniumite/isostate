@@ -14,6 +14,6 @@
 # Taken: the reckoning: the gauges read it (books) and the record keeps it
 # (run.bin); the economy and the news did not move
 1750-1775 economy  0xf7b8fe4c62a28107
-1750-1775 books    0x893f0312e54b0e8f
+1750-1775 books    0x362d70ba28258b07
 1750-1775 news     0x40b7e1e7201a5470
-1750-1775 run.bin  0xe6212d37f4353abe
+1750-1775 run.bin  0x37f5b6284e7921f4

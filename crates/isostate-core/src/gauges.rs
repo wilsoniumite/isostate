@@ -500,7 +500,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     // work and what was built's; the floor's spending and today's presence
     let (mut sp, mut hh_work, mut build_work, mut floor_sum, mut presence_sum) = ([0.0; 3], 0.0, 0.0, 0.0, 0.0);
     // each good's island chain, weighted by what the towns spent on it (by what
-    // they made of it where nothing was spent)
+    // they made of it where nothing was spent, and alike where nothing was made)
     let (mut chain_w, mut chain_x) = (vec![0.0; G], vec![[0.0; 4]; G]);
     let (mut made_w, mut made_sum) = (vec![[0.0; 4]; G], vec![0.0; G]);
     let (mut navvies, mut house_rent) = (0.0, 0.0);
@@ -564,7 +564,15 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
             } else if made_sum[g] > 0.0 {
                 made_w[g].map(|v| v / made_sum[g])
             } else {
-                [f64::NAN; 4]
+                // (a good nobody bought or made, as machinery before its first mill: the
+                // plain mean of the towns that reckon it)
+                let at: Vec<[f64; 4]> = rk.map_or(Vec::new(), |y| towns.iter().filter(|&&t| y.at(G, t, g).is_some()).map(|&t| share(t, g)).collect());
+                if at.is_empty() {
+                    [f64::NAN; 4]
+                } else {
+                    let n = at.len() as f64;
+                    at.iter().fold([0.0; 4], |a, x| [a[0] + x[0] / n, a[1] + x[1] / n, a[2] + x[2] / n, a[3] + x[3] / n])
+                }
             }
         })
         .collect();

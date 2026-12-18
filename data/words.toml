@@ -73,7 +73,7 @@ wiki = ["Price"]
 
 [term.cost_to_make]
 name = "Cost to make"
-says = "What a unit of a good costs a town to make by the least costly way it knows, or to bring in from the town where it costs least. It is worked out once a year, at the year's wage and rent and 12% a year on the equipment, and comes apart into four parts: hours of work, ground, waiting (the 12% on the equipment) and carriage. The market price can sit above it or below it for a while, and the gap between them is the signal: a gap above draws new firms, a gap below closes them. It changes nothing in the game."
+says = "What a unit costs a town to make the least costly way, or to bring from another town. It is worked out each year from wages, rent, carriage and 12% a year on equipment. A price above it draws new firms, and a price below it closes them."
 see = ["price", "equipment", "ground_rent", "transport"]
 
 [term.margin]

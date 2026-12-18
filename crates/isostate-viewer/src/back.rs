@@ -171,7 +171,7 @@ fn cut_years(r: &mut Replay, kept: usize) {
         }
     }
     if h.reckoned.len() > kept * made {
-        h.reckoned[kept * made..].fill(f32::NAN);
+        h.reckoned[kept * made..].fill(0.0);
     }
     if h.reckoned_parts.len() > kept * made * 4 {
         h.reckoned_parts[kept * made * 4..].fill(0);

@@ -28,7 +28,10 @@ reads either, and neither draws a random number.
    carriage are wages, ground is rent, waiting is the rest, and the presence
    among the hours is the floor's. A good with no reckoned price in a town
    is all the rest there. A good's island chain is its towns' weighted by
-   what each spent on it (by what each made of it where none spent). The
+   what each spent on it (by what each made of it where none spent, and
+   alike over the towns that reckon it where none made it, as machinery
+   before its first mill; while no town can make a good at all, its chain
+   has no number). The
    first three add to one; the worst miss is `chain_error`. Without the
    reckoning every figure read through the chain is no number. (Until 18
    December 2026 the gauges solved `(I - a)^-1` on the island's input shares
