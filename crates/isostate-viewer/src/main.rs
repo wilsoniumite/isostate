@@ -395,10 +395,10 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,new|planet|load|settings|credits][,start:WORD][,tip:NAME][,begin][,goon]
+  --page-shot PATH[,new|planet|load|settings|credits][,start:WORD][,tip:NAME][,begin]
                        a picture of the main menu or the requested page. With begin,
-                       open the chosen game and take a picture (PATH-island.png).
-                       With goon, show the menu after pressing Continue without starting play.
+                       open the chosen game in the same window and take a picture
+                       (PATH-island.png).
 
 The standard shots (src/shots.rs) and the lab (src/lab.rs):
 

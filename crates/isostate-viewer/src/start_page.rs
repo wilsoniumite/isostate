@@ -3317,6 +3317,8 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default())).init_asset::<Font>().init_asset::<Image>();
         let page = page_of(Choices::default(), vec![]);
+        // (the font is the run's, made as the program begins: main.rs)
+        app.insert_resource(UiFont(Handle::default()));
         app.insert_resource(page).insert_resource(PageSize((1600, 900))).init_resource::<MapState>().add_systems(Startup, setup);
         app.update();
         let world = app.world_mut();
