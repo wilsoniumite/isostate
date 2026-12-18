@@ -11,26 +11,22 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | The reckoning watches | World | `reckoning-1` | being built, [design](designs/reckoning.md) piece 1 |
 | No switch born off | World | `switches` | being built: the six switches RULES.md lists as off, each turned on or taken off main; `machines.rungs` and `lorry.from_motor` first, the causes that replace 1901 and 1909 |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for the farm's two faults and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
-| Who knows how | World | `who-knows-how` | parked: who earns has landed; comes back by order of work 4 ([goods.md](designs/goods.md), "Who knows how, parked") |
+| Who knows how | World | `who-knows-how` | parked: who earns has landed; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
 
 The next pieces, in the order they should start. Four builders at most, one for each line of the road.
 
-### 1. The great families leave the core
-
-No game the viewer begins has any, and the family game is after 1.0 and will be designed again. `families.rs` is 2,219 lines, named 105 times in 17 other files, the month among them (`econ.rs`: the landlords' budgets, the works' inputs). [incomes.md](designs/incomes.md) piece 1 says it leaves; `save.rs` says it stays "for the tests until incomes and ownership are rebuilt", which who earns does. So the piece is mostly tests: `tests/families.rs` and whatever plays with families on. Map views' great families' land goes with it. Starts when who earns lands, in the same files.
-
-### 2. The farm and the opening
+### 1. The farm and the opening
 
 The farm's A was fitted at the empty start's density, and its hours a tonne are 1850's in 1750: two faults that nearly cancel, mended together with crops' land by its rent. Then opening.md piece 2, 1750 peopled as the land feeds, once who earns holds.
 
-### 3. The land plans on its season, and the rate (R1)
+### 2. The land plans on its season, and the rate (R1)
 
 market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1, with the reckoning's piece 2. Then prices that ration comes back from its branch.
 
-### 4. Who knows how comes back
+### 3. Who knows how comes back
 
 When who earns lands: merge it into `who-knows-how`, re-export, replay the report and `fit-ideas --rounds 2`. Map views are all on main; what is left of them is in [map-views.md](designs/map-views.md).
 

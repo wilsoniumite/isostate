@@ -404,8 +404,3 @@ see = ["transport", "market_town"]
 name = "Merchants' cut"
 says = "The share of the value of output that goes to the town's merchants. In the usual game they take 6%."
 see = ["price", "trade_between_towns"]
-
-[term.managers]
-name = "Managers"
-says = "The share of a firm's profit paid to the managers who run it."
-see = ["profit", "owner"]

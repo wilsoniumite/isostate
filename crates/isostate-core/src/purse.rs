@@ -28,8 +28,8 @@
 //!   none before 1900. Three chips (`school_years`, `pension_age`,
 //!   `pension_share`) override it from the year they are set.
 //!
-//! Not built, and where each will hang: the tax on spending (as households,
-//! landlords and families settle, beside `hh_spend` in `econ::step_month`); the
+//! Not built, and where each will hang: the tax on spending (as households
+//! and landlords settle, beside `hh_spend` in `econ::step_month`); the
 //! tax on returns with expensing and the fund's stake (`firms::entry`,
 //! `works::review`, the works' dividend line); the tax on rent's growth
 //! (`econ::pay_cell_rents`, `pay_rent`); the fund and its dividend (beside

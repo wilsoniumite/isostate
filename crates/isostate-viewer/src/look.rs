@@ -15,7 +15,7 @@
 //! The ground and the sea are painted by shaders; their colours are tables of
 //! the look like any other, handed to the shaders as uniforms (`Land`, `Sea`).
 //!
-//! Not here: the interface's colours (ui.rs, family.rs, game.rs, icons.rs).
+//! Not here: the interface's colours (ui.rs, game.rs, icons.rs).
 
 use std::sync::Arc;
 

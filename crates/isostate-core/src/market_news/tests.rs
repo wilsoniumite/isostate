@@ -130,7 +130,7 @@ fn survey_choices_see_reports_but_only_the_probe_sees_the_seam() {
 fn ground_laid_by_hand_is_public_without_a_survey() {
     use crate::edits::{Edit, Ground};
 
-    let mut game = Game::new(7, 6, 0);
+    let mut game = Game::new(7, 0);
     let st = &game.sim.st;
     let news = st.market_news.as_ref().unwrap();
     let row = |ground: &str| {
@@ -156,7 +156,7 @@ fn ground_laid_by_hand_is_public_without_a_survey() {
     }
 
     // the same orders given again on the same land: the same news
-    let mut again = Game::new(7, 6, 0);
+    let mut again = Game::new(7, 0);
     for given in &game.orders {
         again.give(given.order.clone()).unwrap();
     }
@@ -196,7 +196,7 @@ fn opened(game: &Game, name: &str) -> Game {
 
 #[test]
 fn saved_opening_rule_survives_a_save_and_a_second_save() {
-    let mut game = Game::new(7, 6, 0);
+    let mut game = Game::new(7, 0);
     for _ in 0..14 {
         game.month().unwrap();
     }

@@ -2,7 +2,7 @@
 //! (docs/rules/tree.md).
 //!
 //! Until 26 November 2026 a good that nothing made and nobody wanted moved a run
-//! from its first years: the families' typical good was the median over every
+//! from its first years: the typical good of a site's sums was the median over every
 //! good, and every sum over the goods was taken in numpy's pairwise order, which
 //! rounds the same terms in other groups when the goods pass a multiple of eight.
 //! Since 3 December 2026 every sum over the goods is taken one term at a time
@@ -301,8 +301,6 @@ fn compare(a: &Sim, b: &Sim) -> Vec<String> {
         }
     }
     d.by_goods("f_order", (s.f_order.rows(), t.f_order.rows()), &s.f_order, &t.f_order, ca, cb);
-    let cash = |st: &isostate_core::state::State| st.families.iter().map(|f| f.cash).collect::<Vec<f64>>();
-    d.vec("family_cash", &cash(s), &cash(t));
     d.0
 }
 
@@ -335,7 +333,6 @@ fn probe() {
     };
     let (mut P, ca) = (test_params(), game_with("", false));
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end);
     eprintln!("goods {} against {}, methods {} against {}", ca.G, cb.G, ca.M, cb.M);
     let mut a = sim::start(&P, ca);

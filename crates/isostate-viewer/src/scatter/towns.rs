@@ -1072,7 +1072,6 @@ mod tests {
             series: Vec::new(),
             series_len: 0,
             filled: ny,
-            owner: Vec::new(),
             built: if kept { vec![0; ny * n] } else { Vec::new() },
             res: if kept { vec![0; ny * n] } else { Vec::new() },
             works: if kept { vec![0; ny * n] } else { Vec::new() },

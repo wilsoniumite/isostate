@@ -8,7 +8,7 @@
 //! back through its own makers; work's share of income net of the plant worn
 //! out; the share of what the island spends that is paid out as wages; a floor
 //! under work's share; the labour inside a machine; what a wage buys of made
-//! goods and of raw ones; and the families' part of the works and the land.
+//! goods and of raw ones.
 //!
 //! It is an observer of an observer. Nothing in the economy reads
 //! `State::gauges`, no random number is drawn, and a run with the gauges on is
@@ -19,7 +19,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::accounts::{self, KG, KL, KM, KT};
 use crate::content::Content;
-use crate::families;
 use crate::observer::Series;
 use crate::params::Params;
 use crate::state::State;
@@ -58,7 +57,7 @@ pub const MADE_AT_LEAST: f64 = 1e-5;
 
 /// The gauges' series: the year's figure in all twelve of its months, written
 /// when the year's books close (NaN until then), as the books' own are.
-pub const SERIES: [(&str, &str, &str); 17] = [
+pub const SERIES: [(&str, &str, &str); 15] = [
     ("gauge_work_net", "Work's share of income net of wear", "share"),
     ("gauge_invest_share", "Investment's share of spending", "share"),
     ("gauge_spend_work", "Share of spending paid out as wages", "share"),
@@ -74,8 +73,6 @@ pub const SERIES: [(&str, &str, &str); 17] = [
     ("gauge_hand_hours", "Hours worked over hours by hand", "share"),
     ("gauge_new_work", "Hands in methods found in forty years", "share"),
     ("gauge_lost_services", "Services made and lost", "share"),
-    ("gauge_families_works", "Families' share of the works", "share"),
-    ("gauge_families_land", "Families' share of the land", "share"),
 ];
 
 /// One good's place in the year's cost system, island-wide. Shares are of
@@ -87,8 +84,7 @@ pub struct GoodCost {
     pub name: String,
     /// What it was worth, made and carted between towns, in the year.
     pub value: f64,
-    /// Of a unit of its price: wages (its carters' and managers' pay among
-    /// them), rent, and the rest (the owners' profit after wear, and the
+    /// Of a unit of its price: wages (its carters' pay among them), rent, and the rest (the owners' profit after wear, and the
     /// merchants' spread). With `inputs` they add up to one.
     pub wages: f64,
     pub rent: f64,
@@ -140,7 +136,7 @@ pub struct GaugeYear {
     /// Works' and railways' and canals' outlay over spending.
     pub invest_share: f64,
     // ---- the share of spending paid out as wages
-    /// Everything bought for use (by households, landlords and families, by
+    /// Everything bought for use (by households and landlords, by
     /// works being built, by railways and canals, house rent), weighted by each
     /// good's wages through its whole chain.
     pub spend_work: f64,
@@ -200,11 +196,6 @@ pub struct GaugeYear {
     /// Spoiled over made: services, and every good by value.
     pub lost_services: f64,
     pub lost_all: f64,
-    // ---- who owns what
-    /// Each family's share of all works' book value, and of all land's value
-    /// (the books' `years_purchase` times the rent it was paid).
-    pub families_works: Vec<f64>,
-    pub families_land: Vec<f64>,
     // ---- the reckoning
     pub goods: Vec<GoodCost>,
     pub towns: Vec<TownGauge>,
@@ -305,8 +296,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     st.gauges = ga;
 }
 
-fn headline(y: &GaugeYear) -> [(&'static str, f64); 17] {
-    let fam = |v: &[f64]| v.iter().sum::<f64>();
+fn headline(y: &GaugeYear) -> [(&'static str, f64); 15] {
     [
         ("gauge_work_net", y.work_net),
         ("gauge_invest_share", y.invest_share),
@@ -323,8 +313,6 @@ fn headline(y: &GaugeYear) -> [(&'static str, f64); 17] {
         ("gauge_hand_hours", y.hand_hours),
         ("gauge_new_work", y.new_work),
         ("gauge_lost_services", y.lost_services),
-        ("gauge_families_works", fam(&y.families_works)),
-        ("gauge_families_land", fam(&y.families_land)),
     ]
 }
 
@@ -353,7 +341,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let mcol = |name: &str| accounts::METHOD_FIELDS.iter().position(|&n| n == name).expect("a method column");
     let lcol = |name: &str| accounts::LAND_FIELDS.iter().position(|&n| n == name).expect("a land column");
     let (g_price, g_made, g_spoiled, g_land) = (gcol("price"), gcol("made"), gcol("spoiled"), gcol("land"));
-    let buyers = [gcol("households"), gcol("landlords"), gcol("families"), gcol("building"), gcol("projects")];
+    let buyers = [gcol("households"), gcol("landlords"), gcol("building"), gcol("projects")];
     let (g_hh, g_build) = (gcol("households"), gcol("building"));
     let towns: Vec<usize> = (0..T.min(st.town_active.len())).filter(|&t| st.town_active[t]).collect();
     let price = |t: usize, g: usize| good(t, g, g_price);
@@ -414,7 +402,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
             }
         }
         // the works: value = spread + carting out + materials and fuel + carting in
-        // + wages + rent + managers + profit, and of the profit the plant worn out
+        // + wages + rent + profit, and of the profit the plant worn out
         for m in 0..M {
             let r = &rec.methods[(t * M + m) * KM..(t * M + m + 1) * KM];
             if r[mcol("works")] <= 0.0 && r[mcol("value")] == 0.0 {
@@ -424,7 +412,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
             let v = f(r[mcol("value")]);
             value[g] += v;
             let w = f(r[mcol("wages")]);
-            wages[g] += w + f(r[mcol("cart_in")]) + f(r[mcol("cart_out")]) + f(r[mcol("managers")]);
+            wages[g] += w + f(r[mcol("cart_in")]) + f(r[mcol("cart_out")]);
             rent[g] += f(r[mcol("rent")]);
             // materials and fuel by good, in proportion to what each cost delivered
             let paid = f(r[mcol("inputs")]) + f(r[mcol("fuel")]);
@@ -508,7 +496,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let mut town_gauges = Vec::with_capacity(towns.len());
     // a town's income: what its households were paid for work, its works'
     // profit, its merchants' takings and the rents paid in it
-    let pay_cols: Vec<usize> = ["pay_works", "pay_land", "pay_projects", "cart_works", "cart_land", "cart_trade", "managers"].iter().map(|n| tcol(n)).collect();
+    let pay_cols: Vec<usize> = ["pay_works", "pay_land", "pay_projects", "cart_works", "cart_land", "cart_trade"].iter().map(|n| tcol(n)).collect();
     let other_cols: Vec<usize> = ["merchants_net", "rent_land", "rent_sites", "rent_town"].iter().map(|n| tcol(n)).collect();
     for &t in &towns {
         let (mut spent, mut work) = (0.0, 0.0);
@@ -702,19 +690,6 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let all_hands: f64 = towns.iter().map(|&t| ["hands_land", "hands_works", "carters", "navvies"].iter().map(|n| tf(t, tcol(n))).sum::<f64>()).sum();
     let services = C.good_name.iter().position(|n| n == "services");
 
-    // ---- who owns what
-    let nf = st.families.len();
-    let mut fam_works = vec![0.0; nf];
-    for fi in 0..st.F_count {
-        if st.f_alive[fi] {
-            if let Some(o) = families::owner_of_firm(st, fi) {
-                fam_works[o] += families::works_value(st, C, fi);
-            }
-        }
-    }
-    let families_works = fam_works.iter().map(|&v| ratio(v, isl.works_value)).collect();
-    let families_land = isl.to_families.iter().map(|fam| ratio(P.years_purchase * fam.rents, isl.land_value)).collect();
-
     GaugeYear {
         year,
         work_gross: isl.share_work,
@@ -746,8 +721,6 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         new_work: ratio(hands_new, all_hands),
         lost_services: services.map_or(f64::NAN, |g| goods_out[g].lost),
         lost_all: ratio(spoiled_v, made_v),
-        families_works,
-        families_land,
         goods: goods_out,
         towns: town_gauges,
         chain_error,

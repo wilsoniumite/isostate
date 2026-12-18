@@ -186,21 +186,7 @@ fn to_json<T: Serialize>(x: &T) -> Option<Value> {
 /// and not added here or there, which `tests/rulebook.rs` catches).
 fn skipped(P: &Params, name: &str) -> Option<Value> {
     match name {
-        "n_families" => to_json(&P.n_families),
-        "family_bonus" => to_json(&P.family_bonus),
-        "family_cons_income" => to_json(&P.family_cons_income),
-        "family_cons_wealth" => to_json(&P.family_cons_wealth),
         "years_purchase" => to_json(&P.years_purchase),
-        "land_rent_floor" => to_json(&P.land_rent_floor),
-        "family_start_share" => to_json(&P.family_start_share),
-        "family_start_cash" => to_json(&P.family_start_cash),
-        "family_reserve_months" => to_json(&P.family_reserve_months),
-        "family_max_share" => to_json(&P.family_max_share),
-        "family_max_price_ratio" => to_json(&P.family_max_price_ratio),
-        "family_seat_bonus" => to_json(&P.family_seat_bonus),
-        "family_birth_rate" => to_json(&P.family_birth_rate),
-        "absentee_cut" => to_json(&P.absentee_cut),
-        "university_gain" => to_json(&P.university_gain),
         "end_year" => to_json(&P.end_year),
         _ => params::rule_named(name).map(|r| (r.default)()),
     }

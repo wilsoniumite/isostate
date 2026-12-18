@@ -7,7 +7,7 @@
 //! its road rises a kind; and a course runs
 //! from the place of one of its cells to the place of the other.
 //!
-//! The cases are played under the game's rules with six families, with the
+//! The cases are played under the game's rules, with the
 //! three switches they lean on set by name (`courses`, `squares` and
 //! `traffic`, whose carting the courses wear by): the courses read the books
 //! and the year's carting and are read by no rule, so no other switch matters.
@@ -23,7 +23,6 @@ use isostate_core::*;
 fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     P.courses.enabled = true;
     P.squares.enabled = true;

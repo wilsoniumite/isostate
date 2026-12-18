@@ -30,8 +30,8 @@
 //!   found when it was. With the rule off nothing of care is sought, wanted,
 //!   built or bought, and the run is the island without it.
 //!
-//! Households alone pay. Landlords and families keep their own shares, which
-//! have none on care.
+//! Households alone pay. Landlords keep their own share, which has none on
+//! care.
 
 use serde::{Deserialize, Serialize};
 

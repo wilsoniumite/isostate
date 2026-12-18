@@ -772,7 +772,7 @@ mod tests {
     fn the_carts_and_the_traffic_view_find_no_way_on_the_main_thread() {
         use crate::overlay::{MapOverlay, Row, Scale, M};
         use std::sync::Arc;
-        let mut game = isostate_core::save::Game::small(7, 0, 0);
+        let mut game = isostate_core::save::Game::small(7, 0);
         assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
         for _ in 0..40 {
             game.year().unwrap();

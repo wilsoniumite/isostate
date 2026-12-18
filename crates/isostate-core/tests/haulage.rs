@@ -4,7 +4,7 @@
 //! traffic, not the railway's.
 //!
 //! The searches are checked on a made-up map. The island run is played on
-//! island 7 to 1906 under the game's rules with six families, with the two
+//! island 7 to 1906 under the game's rules, with the two
 //! switches set by name and every other rule as the game has it; what it checks
 //! holds on any island's history (a run against another run, a tree's steps,
 //! weights that add up), but for one thing: that island 7 has track by 1902.

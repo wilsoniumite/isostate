@@ -33,7 +33,7 @@ The takes use the merchants' numbers ([prices.md](prices.md)).
 - **The flow term reads what was offered,** or an unwanted co-product's price never falls toward nought. **The land is braked too,** or the pasture's unwanted output is stocked for ever.
 - **The books.** They count as made what was kept, so their goods' balance holds with no new line. What was thrown touches no purse and no stock and lives only in `State::joint.years`.
 - **Off, or on with no card of several outputs, the game is the game to the byte.** `on_with_the_games_content_the_run_is_the_games_to_the_byte` checks this on both starts. `a_pit_with_two_outputs_is_refused_under_the_switch_by_name` and `the_flow_term_reads_what_was_offered` (iron beside the coke furnace's slag, partly refused) hold steps 1 and 7.
-- **Readers of the named output alone,** for now: the mines; a family's depth of market (`families::market_depth`); the year's room of a trade (`works::town_trade`); `run.bin`, which writes each method's named output for the viewer. At every output's price, untaken, as a stand-in: the land machines (`machines.rs`) and the plant of the works of 1750 (`sim.rs`).
+- **Readers of the named output alone,** for now: the mines; a site's depth of market for the hand's tools (`edits::market_depth`); the year's room of a trade (`works::town_trade`); `run.bin`, which writes each method's named output for the viewer. At every output's price, untaken, as a stand-in: the land machines (`machines.rs`) and the plant of the works of 1750 (`sim.rs`).
 
 ## The bar, written before the trial
 

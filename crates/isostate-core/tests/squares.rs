@@ -6,8 +6,8 @@
 //! their year while it holds them, and nothing in the economy, the books, the
 //! news or the record moves with the switch.
 //!
-//! The cases are played under the whole of the game's rules (`test_params()`,
-//! six families), whatever they are as this is read: the squares read the
+//! The cases are played under the whole of the game's rules (`test_params()`),
+//! whatever they are as this is read: the squares read the
 //! books of every rule and are read by none, so no rule's switch is set here.
 #![allow(non_snake_case)]
 
@@ -20,7 +20,6 @@ use isostate_core::*;
 fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     P
 }
@@ -311,7 +310,7 @@ fn the_log_reads_back_what_was_written() {
 #[test]
 fn a_save_opens_with_its_squares_and_a_record_without_them_keeps_none() {
     // a game under the game's rules, three years, saved and opened
-    let mut g = save::Game::small(4, 6, 0);
+    let mut g = save::Game::small(4, 0);
     assert!(g.sim.params.squares.enabled);
     for _ in 0..3 {
         g.year().unwrap();

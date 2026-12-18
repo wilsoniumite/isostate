@@ -36,7 +36,7 @@
 use crate::accounts;
 use crate::econ;
 use crate::edits;
-use crate::families;
+use crate::trades::Trade;
 use crate::sim::Sim;
 use crate::util::{fmt_g6, fmt_pct, fmt_thousands_f0};
 
@@ -236,14 +236,6 @@ pub(crate) fn lower(s: &str) -> String {
     }
 }
 
-/// Who holds a family's share, by the family's name.
-fn family_name(sim: &Sim, k: usize) -> String {
-    match sim.st.families.get(k) {
-        Some(f) => format!("the {} family", f.surname),
-        None => format!("family {k}"),
-    }
-}
-
 // ---------------------------------------------------------------- a town
 
 /// The yearly counts are for founding and growth. A market founded at
@@ -366,7 +358,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     // its works, the largest by the plant they stand on at today's prices of
     // capital goods (output is in each good's units, so it cannot rank them)
     let mut g = Group::new("Works");
-    let mut here: Vec<(f64, usize)> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).map(|f| (families::works_value(st, C, f), f)).collect();
+    let mut here: Vec<(f64, usize)> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).map(|f| (crate::owners::works_value(st, C, f), f)).collect();
     here.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     g.row("standing", whole(here.len() as f64));
     for &(v, f) in here.iter().take(3) {
@@ -435,23 +427,20 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     // figures are of: the month about to be played, the months of this year
     // played so far, and last year's books.
     let mut g = Group::new(as_of(sim));
-    g.row("Owner", match families::owner_of_firm(st, f) {
-        Some(k) => family_name(sim, k).trim_start_matches("the ").to_string(),
-        None => format!("Savers of {}", st.town_name[t]),
-    });
+    g.row("Owner", format!("Savers of {}", st.town_name[t]));
     g.row("Market town", st.town_name[t].clone());
     // where its cell lies, from the middle of the cell (2 km across), from the island's north-west corner
     let km = crate::landform::CELL_M / 1000.0;
     g.row("Site", format!("{:.0} km E \u{b7} {:.0} km S", ((c % W) as f64 + 0.5) * km, ((c / W) as f64 + 0.5) * km));
     // works (docs/rules/works.md, L): a counted works, its shops on this site
-    if crate::works::counted(C, &sim.params, m) && families::owner_of_firm(st, f).is_none() {
+    if crate::works::counted(C, &sim.params, m) {
         g.row("Shops", whole(st.shops(f)));
     }
     g.row("Capacity", format!("{} {good}/mo", qty(st.f_K[f])));
     g.row("On order", format!("{} {good}/mo", qty(st.f_order_K[f])));
     g.row("Utilisation", pct(st.f_u[f]));
     g.row("Supplied", pct(st.f_fill[f]));
-    g.row("Value", money(families::works_value(st, C, f)));
+    g.row("Value", money(crate::owners::works_value(st, C, f)));
     g.row("Workers", whole(st.f_labor[f]));
     g.row("Cash", money(st.f_cash[f]));
     g.row("Ground rent", format!("{}/mo", money(st.f_rent[f])));
@@ -531,15 +520,10 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     let mut groups = Vec::new();
 
     let mut g = Group::new("Whose");
-    g.row("owner", match (families::owner_of_cell(st, c), market) {
-        (Some(k), _) => family_name(sim, k),
-        (None, Some(t)) => format!("the landlords of {}, no family", st.town_name[t]),
-        (None, None) => "no one".to_string(),
+    g.row("owner", match market {
+        Some(t) => format!("the landlords of {}", st.town_name[t]),
+        None => "no one".to_string(),
     });
-    // a square is priced on the rent it paid, which is kept only with families
-    if families::active(st) && st.cell_rent_year.len() == N {
-        g.row("its price", format!("{}, at {} years' purchase", whole(families::land_price(st, P, c)), fmt_g6(P.years_purchase)));
-    }
     groups.push(g);
 
     let mut g = Group::new("Market");
@@ -614,9 +598,6 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
 
     let mut g = Group::new("Rent and weather");
     g.row("rent bid for it now", format!("{} a month", amount(st.cell_rent[c])));
-    if let Some(&paid) = st.cell_rent_year.get(c) {
-        g.row(format!("rent it paid in {}", sim.year - 1), amount(paid));
-    }
     // the weather on the sectors that feel it and work some of the square
     if P.harvest.enabled && st.harvest_mult.cols == N && st.lam.cols == N && !st.urban[c] {
         for (s, label) in C.sector_label.iter().enumerate() {
@@ -903,7 +884,7 @@ impl Learnt {
 }
 
 /// A town knows an idea once its knowledge of it is above this (`firms`,
-/// `families`, `edits`: from here a works of it may be built in the town).
+/// `edits`: from here a works of it may be built in the town).
 pub const KNOWS: f64 = 0.02;
 
 /// Where an idea stands for one town.
@@ -1069,7 +1050,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             }
         }
     }
-    let mut tree: Vec<(Option<families::Group>, usize, TownIdea)> = Vec::new();
+    let mut tree: Vec<(Option<Trade>, usize, TownIdea)> = Vec::new();
     for k in 0..C.NT {
         let method = k < C.M;
         let kind = if method { "method" } else { "technique" };
@@ -1083,7 +1064,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
                 return if here { format!("It adds no works of its own, and changes how work is done{what}.") } else { format!("Known here, it would change how work is done{what}.") };
             }
             let good = lower(&C.good_label[C.method_out[k]]);
-            let trade = families::Group::of_method(C, k).map_or(String::new(), |g| format!(", in {}", lower(g.label())));
+            let trade = Trade::of_method(C, k).map_or(String::new(), |g| format!(", in {}", lower(g.label())));
             let what = format!("works of the kind {}, which make {good}{trade}", lower(&C.method_label[k]));
             if !here {
                 return format!("Known here, it would open {what}.");
@@ -1147,7 +1128,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             let said = format!("{}: found nowhere yet. {} {} Discover it here finds it in {} now, by hand.", C.tech_label[k], tree_waits(sim, k), opens(false), st.town_name[t]);
             TownIdea { name: C.tech_name[k].clone(), label: C.tech_label[k].clone(), kind, stands: Stands::Nowhere, year: None, how: "not yet found".to_string(), share, towns: 0, said, discover: true, rungs: None }
         };
-        tree.push((if method { families::Group::of_method(C, k) } else { None }, k, idea));
+        tree.push((if method { Trade::of_method(C, k) } else { None }, k, idea));
     }
 
     // known here first, by the year; then known elsewhere, by the year found; then found
@@ -1168,8 +1149,8 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             groups.push(IdeaGroup { name: name.to_string(), ideas });
         }
     };
-    let take = |keep: &dyn Fn(Option<families::Group>, usize) -> bool| tree.iter().filter(|x| keep(x.0, x.1)).map(|x| (x.1, x.2.clone())).collect::<Vec<_>>();
-    for g in families::Group::ALL {
+    let take = |keep: &dyn Fn(Option<Trade>, usize) -> bool| tree.iter().filter(|x| keep(x.0, x.1)).map(|x| (x.1, x.2.clone())).collect::<Vec<_>>();
+    for g in Trade::ALL {
         push(g.label(), order(take(&|grp, k| k < C.M && grp == Some(g)), &target));
     }
     push("Other works", order(take(&|grp, k| k < C.M && grp.is_none()), &target));

@@ -1,7 +1,6 @@
 //! The life cycle for works (`docs/rules/works.md`): money is conserved, a run is deterministic, works grow where they stand
 //! instead of multiplying, no cell holds more works than it has ground for, a
-//! year's new capacity stays within the year's room, and a family extends the
-//! works it has.
+//! year's new capacity stays within the year's room.
 #![allow(non_snake_case)]
 
 use isostate_core::mat::{FirmOrders, Mat};
@@ -40,16 +39,14 @@ fn water_sites_take_their_share_as_works_open_and_grow() {
     st.f_cell = vec![0, 0];
     st.f_steps = vec![works::Steps::one(edge), works::Steps::one(paper)];
     st.f_town = vec![0, 0];
-    st.f_owner = vec![0, 1];
     st.f_K = vec![K / 4.0, C.m_K0[paper] / 2.0];
     st.f_order_K = vec![0.0, 0.0];
     // At 5.5 kW another quarter fits exactly. Even an unbuilt order
     // must block a second claim on that 1.5 kW.
     assert!(works::cell_fits(&st, &C, &P, 0, edge, K / 4.0));
-    assert_eq!(works::family_extension(&st, &C, &P, 0, 0, edge, K / 4.0), Some(0));
     assert!(!works::cell_fits(&st, &C, &P, 0, edge, K / 4.0 + 1.0));
     st.f_order_K[0] = K / 4.0;
-    assert_eq!(works::family_extension(&st, &C, &P, 0, 0, edge, K / 4.0), None);
+    assert!(!works::cell_fits(&st, &C, &P, 0, edge, K / 4.0));
     assert!(works::room_on_cell(&st, &C, &P, 0, paper, 1.0).unwrap_err().contains("water power"));
     st.cell_K_share[0] = 1.0;
     assert!(!works::cell_fits(&st, &C, &P, 0, edge, K / 4.0));
@@ -66,10 +63,9 @@ fn water_sites_reject_a_missing_or_bad_rating() {
 }
 
 /// The game's rules on island `seed`.
-fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
+fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = n_families;
     P.end_year = Some(end_year);
     P
 }
@@ -132,7 +128,6 @@ fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
     assert_eq!(works::entry_K(&st, &C, &off, 0, m), off.entry_K_frac * C.m_K0[m]);
     assert_eq!(works::year_budget(&st, &C, &on, 0, m), 3181.0);
     assert_eq!(works::entry_K(&st, &C, &on, 0, m), 3181.0);
-    assert_eq!(works::within_purse(&C, &on, m, 5000.0, 100.0, 1.0), 3181.0);
     assert_eq!(works::sister_K(&C, &on, m, 500.0), 3181.0);
     assert_eq!(works::sites_with_room(&st, &C, &on, 0, m, 3181.0, vec![0]), vec![0]);
     st.works_added[(0, m)] = 100.0;
@@ -333,7 +328,6 @@ fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
     let mut P = params::test_land();
     P.seed = 4;
     P.end_year = Some(1750);
-    P.n_families = 6;
     P.works.plant_parts = true;
     landfall::set_start(&mut P, "landfall").unwrap();
     let mut s = sim::start(&P, test_content());
@@ -355,7 +349,7 @@ fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
 
 #[test]
 fn closed_firms_keep_their_ids_when_the_register_grows() {
-    let mut P = params(7, 0, 1750);
+    let mut P = params(7, 1750);
     P.F_max = 0;
     params::test_land_on(&mut P);
     let C = test_content();
@@ -383,7 +377,7 @@ fn closed_firms_keep_their_ids_when_the_register_grows() {
 
 #[test]
 fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
-    let mut P = params(7, 0, 1750);
+    let mut P = params(7, 1750);
     P.F_max = 65;
     params::test_land_on(&mut P);
     let C = test_content();
@@ -452,7 +446,7 @@ fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
 #[test]
 fn the_sums_of_the_life_cycle() {
     let C = test_content();
-    let on = params(7, 0, 1750);
+    let on = params(7, 1750);
     let m = method(&C, "smithy");
     let K0 = C.m_K0[m];
 
@@ -494,7 +488,7 @@ fn a_town(P: &Params, C: &Content) -> (State, usize, Mat, Vec<f64>) {
 #[test]
 fn the_years_room_at_its_edges() {
     let C = test_content();
-    let on = params(7, 0, 1750);
+    let on = params(7, 1750);
     let (mut st, i, _, _) = a_town(&on, &C);
     let m = method(&C, "smithy");
     let g = C.method_out[m];
@@ -516,7 +510,7 @@ fn the_years_room_at_its_edges() {
     assert!((works::room_left(&st, &C, &on, i, m) - 0.5 * base).abs() < 1e-9);
     assert_eq!(works::entry_K(&st, &C, &on, i, m), base);
     assert!(works::sites_with_room(&st, &C, &on, i, m, base, cells.clone()).is_empty());
-    // more than the room was ordered (a family's works does not ask): nothing is left, not less than nothing
+    // more than the room was ordered: nothing is left, not less than nothing
     st.works_added[(i, m)] = sold;
     assert_eq!(works::room_left(&st, &C, &on, i, m), 0.0);
 
@@ -532,47 +526,9 @@ fn the_years_room_at_its_edges() {
 }
 
 #[test]
-fn a_family_founds_the_works_it_can_pay_for() {
-    let P = params(7, 6, 1750);
-    let mut s = sim::start(&P, test_content());
-    let C = s.content.clone();
-    // the player's first decision, its trade (any will do)
-    let first = families::pending(&s.st, 0);
-    families::decide(&mut s.st, &C, &s.params, 0, first[0].id, 0, &mut s.events).expect("the first trade");
-    let seat = s.st.families[0].seat;
-    let option = |st: &State, cell: usize, m: usize| families::site_options(st, &C, &P, 0, cell).unwrap().swap_remove(m);
-    // an empty cell at the seat and a trade the family may found there
-    let (cell, m) = (0..s.st.N)
-        .filter(|&c| s.st.catch[c] == seat as i64 && s.st.cell_K_share[c] == 0.0)
-        .find_map(|c| families::site_options(&s.st, &C, &P, 0, c).ok()?.iter().find(|o| o.allowed.is_ok()).map(|o| (c, o.method)))
-        .expect("somewhere to build at the seat");
-    let base = P.entry_K_frac * C.m_K0[m];
-
-    // a large trade and a full purse: the works is sized to the trade
-    s.st.outflow[(seat, C.method_out[m])] = 1000.0 * C.m_K0[m];
-    s.st.families[0].cash = 1e12;
-    let big = option(&s.st, cell, m).sums.unwrap();
-    assert!(big.K > 10.0 * base, "sized to the market: {} against the smallest, {base}", big.K);
-    // a purse for three of the smallest works: that is the works the sums are for, and the works that is built
-    let unit = big.capital_cost / big.K;
-    s.st.families[0].cash = 3.0 * base * unit;
-    let small = option(&s.st, cell, m);
-    assert!(small.allowed.is_ok());
-    let small = small.sums.unwrap();
-    assert!(small.K < 3.0 * base && small.K > 2.9 * base, "{} against three of {base}", small.K);
-    assert!(small.capital_cost <= s.st.families[0].cash);
-    let fid = families::found_works(&mut s.st, &C, &P, 0, m, cell, s.year, &mut s.events).expect("the family can pay for it");
-    assert!((s.st.f_order_K[fid] - small.K).abs() < 1e-9);
-    assert!(s.st.families[0].cash >= 0.0);
-    // and a purse too small for the smallest works founds nothing
-    s.st.families[0].cash = 0.5 * base * unit;
-    assert!(families::found_works(&mut s.st, &C, &P, 0, m, cell, s.year, &mut s.events).unwrap_err().contains("costs"));
-}
-
-#[test]
 fn more_ground_is_never_free() {
     let C = test_content();
-    let on = params(7, 0, 1750);
+    let on = params(7, 1750);
     let (mut st, _, _, _) = a_town(&on, &C);
     let f = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && st.f_rent[f] > 0.0).expect("a works of 1750");
     let (i, m, c) = (st.f_town[f], st.method(f), st.f_cell[f]);
@@ -609,7 +565,7 @@ fn more_ground_is_never_free() {
 fn the_ground_a_works_takes_is_by_its_method() {
     // I. the game's content laid as a run lays it, under the game's rules with the
     // life cycle at its first numbers and the ground by method (quick: to 1750)
-    let on = params(7, 0, 1750);
+    let on = params(7, 1750);
     let C = tree::content(&test_params(), test_content()).expect("the game's content");
     let (offices, mill) = (method(&C, "offices"), method(&C, "textile_mill"));
     let K = 3.0 * C.m_K0[offices];
@@ -667,7 +623,7 @@ fn the_works_of_a_street_let_floor_in_the_blocks() {
     // J. the game's content laid as a run lays it, under the game's rules with the
     // life cycle at its first numbers, the ground by method and the works in the
     // blocks (quick: to 1750)
-    let on = params(7, 0, 1750);
+    let on = params(7, 1750);
     let C = tree::content(&test_params(), test_content()).expect("the game's content");
     // by cause: floor work (history's ground a hand at most 65 m²) that is sold where it is made
     let named = |names: &[&str]| names.iter().map(|n| method(&C, n)).collect::<Vec<_>>();
@@ -757,7 +713,7 @@ fn the_squares_of_a_works_whose_hands_leave() {
 #[test]
 fn a_concern_that_cannot_pay_keeps_everyones_money() {
     let C = test_content();
-    let on = params(7, 0, 1750);
+    let on = params(7, 1750);
     let (mut st, _, pbar, wbar) = a_town(&on, &C);
     let parent = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && C.method_name[st.method(f)] == "smithy").expect("a smithy of 1750");
     let (i, m) = (st.f_town[parent], st.method(parent));
@@ -799,41 +755,6 @@ fn a_concern_that_cannot_pay_keeps_everyones_money() {
     assert!((econ::money_total(&st) - rich).abs() < 1e-9 * rich);
 }
 
-#[test]
-fn a_family_extends_the_works_it_has() {
-    let count = |st: &State| -> (usize, f64) {
-        let own: Vec<usize> = alive(st).into_iter().filter(|&f| st.f_owner[f] >= 0).collect();
-        (own.len(), own.iter().map(|&f| st.f_K[f]).sum::<f64>())
-    };
-    // played with the chronicle off, which puts the extensions in the year's summary
-    let quiet = |mut P: Params| {
-        P.chronicle = Default::default();
-        P
-    };
-    let new = sim::run_with(&quiet(params(7, 6, 1799)), test_content(), false, true).expect("money is conserved");
-    let (n_new, K_new) = count(&new.state);
-    assert!(n_new > 0 && K_new > 0.0, "families have works");
-    // no family has two works of one method in one town while the first has room
-    let st = &new.state;
-    let C = &new.content;
-    let P = &new.params;
-    let own: Vec<usize> = alive(st).into_iter().filter(|&f| st.f_owner[f] >= 0 && st.f_parent[f] < 0).collect();
-    let mut twice = 0;
-    for &f in &own {
-        let m = st.method(f);
-        let roomy = |g: usize| st.f_K[g] + st.f_order_K[g] < 0.5 * works::max_K(C, P, m) && st.cell_K_share[st.f_cell[g]] < 0.5;
-        if own.iter().any(|&g| g < f && st.f_owner[g] == st.f_owner[f] && st.f_town[g] == st.f_town[f] && st.method(g) == m && roomy(g)) {
-            twice += 1;
-        }
-    }
-    assert!(10 * twice <= own.len(), "{twice} of {} family works were founded beside one with room", own.len());
-    // the player hears of each extension, with the works it was (under the
-    // game's rules the chronicle puts them in the year's summary instead:
-    // tests/chronicle.rs)
-    let told: Vec<&Event> = new.events.iter().filter(|e| e.family == Some(0) && e.title.contains(" family extends ")).collect();
-    assert!(!told.is_empty() && told.iter().all(|e| e.kind == "family" && e.firm.is_some() && e.town.is_some()), "{} extensions told", told.len());
-}
-
 /// The works of 1749 (`sim::seed_firms`, the reason "old"): how many there are,
 /// how many stand on a cell that another of their method in their town already
 /// holds, and the capacity each town has of each good.
@@ -866,20 +787,18 @@ fn the_works_of_1749_stand_on_cells_of_their_own() {
 
 #[test]
 fn a_works_pays_for_its_order_before_its_owners() {
-    // H. Played under the game's rules on island 7 with no families, in the first
-    // month of 1750.
+    // H. Played under the game's rules on island 7, in the first month of 1750.
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 0;
     P.end_year = Some(1750);
     let mut on = sim::start(&P, test_content());
     let C = on.content.clone();
     let f = (0..on.st.F_count)
-        .find(|&f| on.st.f_alive[f] && on.st.f_K[f] > 0.0 && on.st.f_order_K[f] == 0.0 && on.st.f_owner.get(f).is_none_or(|&o| o < 0))
-        .expect("a standing works with nothing on order and no owner");
+        .find(|&f| on.st.f_alive[f] && on.st.f_K[f] > 0.0 && on.st.f_order_K[f] == 0.0)
+        .expect("a standing works with nothing on order");
     let (t, m) = (on.st.f_town[f], on.st.method(f));
-    // an order of ten times its size, its money paid into its cash at once, as a
-    // family pays for an extension (`works::extend_for_family`)
+    // an order of ten times its size, its money paid into its cash at once, as
+    // the pool pays for a works that grows (`works::extend_sister`)
     let K = 10.0 * on.st.f_K[f];
     let cost: f64 = (0..C.G).map(|g| K * C.m_cap[(m, g)] * on.st.price[(t, g)]).sum();
     for g in 0..C.G {

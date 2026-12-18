@@ -59,7 +59,6 @@ fn strip() -> Replay {
         series: Vec::new(),
         series_len: 12,
         filled: 1,
-        owner: Vec::new(),
         built: Vec::new(),
         res: Vec::new(),
         works: Vec::new(),
@@ -173,7 +172,7 @@ fn where_the_clock_shows_a_month_prices_and_wages_are_the_months() {
     let mut months = Months::default();
     // January to March of the second year, as a live game sends them
     for (m, grain) in [(0, 1.3), (1, 1.25), (2, 1.2)] {
-        months.add(&isostate_core::LiveMonth { year: 1751, month: m, index: 12 + m, series: Vec::new(), wage: vec![2.5, 2.8], price: vec![grain, 0.0, 1.1, 0.9], cash: Vec::new(), events: Vec::new() });
+        months.add(&isostate_core::LiveMonth { year: 1751, month: m, index: 12 + m, series: Vec::new(), wage: vec![2.5, 2.8], price: vec![grain, 0.0, 1.1, 0.9], events: Vec::new() });
     }
     // the clock a little into April: March is the last month over
     let t = crate::clock::at(0, 3) + 0.04;
@@ -269,7 +268,7 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "owners", "cost", "gap"]);
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "cost", "gap"]);
     // (a good's trade and its routes lie over its prices: their stacks' first row is the Colour's)
     for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE && m != M::ROUTES) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));

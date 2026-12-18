@@ -9,11 +9,10 @@
 use isostate_core::record::{self, HANDS_FLOOR, HANDS_STEPS, hands_byte, hands_of_byte};
 use isostate_core::*;
 
-/// The game's rules with six families on island 7 to `end_year`, from `start`.
+/// The game's rules on island 7 to `end_year`, from `start`.
 fn params(start: &str, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, start).unwrap();
     P

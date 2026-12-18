@@ -22,9 +22,9 @@ impl Rng {
     }
 }
 
-/// The seven streams' names by their numbers. Stream 5, "rail", is drawn
-/// from by nothing now and is not made; its number stays its own, so that
-/// every other stream is the same.
+/// The seven streams' names by their numbers. Stream 5, "rail", and stream 6,
+/// "misc" (since 19 December 2026), are drawn from by nothing now and are not
+/// made; their numbers stay their own, so that every other stream is the same.
 pub const RNG_STREAMS: [&str; 7] = ["world", "names", "firms", "tech", "people", "rail", "misc"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,7 +34,6 @@ pub struct Rngs {
     pub firms: Rng,
     pub tech: Rng,
     pub people: Rng,
-    pub misc: Rng,
     /// The weather (`harvest`, stream 7).
     pub harvest: Rng,
 }
@@ -63,7 +62,6 @@ pub fn make_rngs(seed: u64) -> Rngs {
         firms: stream(2),
         tech: stream(3),
         people: stream(4),
-        misc: stream(6),
         harvest: stream(7),
     }
 }
@@ -374,7 +372,7 @@ mod tests {
     /// round's cumulative shares given or not.
     #[test]
     fn the_draw_by_running_sums_is_numpys() {
-        let mut make = make_rngs(11).misc;
+        let mut make = make_rngs(11).people;
         for case in 0..3000 {
             let n = 1 + integers(&mut make, 300);
             let steep = random(&mut make) * 6.0;

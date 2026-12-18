@@ -2162,7 +2162,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let _ = writeln!(pt, "#");
     let _ = writeln!(pt, "# and played by");
     let _ = writeln!(pt, "#");
-    let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \\");
+    let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --start settled,landfall --end-year 2050 \\");
     let _ = writeln!(pt, "#       --params data/worlds/matter/params.toml --out runs/worlds/matter");
     if let Some(cap) = ch.works_capacity {
         if cap == 0 {

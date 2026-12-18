@@ -4,9 +4,9 @@
 //! their bubble red?").
 //!
 //! `--census DIR` plays each of `SEEDS` (or the island `--seed` names) from 1750 to its last year
-//! under the game's rules with six families, every decision left to its default, and builds every
+//! under the game's rules, every decision left to its default, and builds every
 //! year's scenery as the game does when that year is on the clock, everything at the play level
-//! (`year::build_scenery`, `Lod::all`), and the fences round each family's land, with the
+//! (`year::build_scenery`, `Lod::all`), with the
 //! generators noting each building they make (`isostate_gen::tally`). Each game is written to `DIR/island-SEED.txt`: each kind, how many were
 //! built over the years and the year it was first built. Then `DIR/census.txt` is written from
 //! every game in DIR: each kind the showcase shows (the kinds its cells note as they are built,

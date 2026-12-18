@@ -13,7 +13,6 @@ use isostate_core::*;
 fn params(seed: u64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 0;
     P.longrun = LongrunParams::game();
     P
 }

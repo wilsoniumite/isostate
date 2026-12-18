@@ -7,7 +7,6 @@
 use isostate_globe::m;
 use crate::content::{Content, default_content, tech_index};
 use crate::econ;
-use crate::families;
 use crate::firms;
 use crate::harvest;
 use crate::land;
@@ -536,17 +535,13 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     }
     after_transport(st, C, P);
     // harvest: the books close on the year's crop and the coming year's weather is
-    // drawn, on the land as it has just been shared out and before the families
-    // act (they price land on the year's rents)
+    // drawn, on the land as it has just been shared out
     harvest::yearly(st, C, P, &mut rng.harvest, year, events, warm);
     if !warm {
         crate::turn_times::time(crate::turn_times::Step::RailPlan, || crate::railways::plan(st, C, P, year, &pbar, events));
         // canals (docs/rules/canals.md): their promoters look round too
         crate::canals::plan(st, C, P, year, &pbar, events);
         notable_closures(st, C, P, &closed, year, events);
-        // the families (if any) act last, on the year's prices; they draw from the
-        // misc stream, which nothing else uses
-        families::yearly(st, C, P, &mut rng.misc, year, events);
     }
 }
 
@@ -554,11 +549,7 @@ pub fn notable_closures(st: &State, C: &Content, _P: &Params, closed: &[usize], 
     let big: Vec<usize> = closed.iter().copied().filter(|&f| st.f_K[f] > 1.5 * C.m_K0[st.method(f)]).collect();
     for &fid in big.iter().take(2) {
         let i = st.f_town[fid];
-        let owner = families::owner_of_firm(st, fid);
-        let title = match owner {
-            Some(k) => format!("The {} family's {} closes", st.families[k].surname, st.f_name[fid]),
-            None => format!("{} closes", st.f_name[fid]),
-        };
+        let title = format!("{} closes", st.f_name[fid]);
         let mut ev = Event::new(
             year as f64 + 0.9,
             "closure",
@@ -576,7 +567,6 @@ pub fn notable_closures(st: &State, C: &Content, _P: &Params, closed: &[usize], 
         ev.town = Some(i);
         ev.cell = Some(st.f_cell[fid]);
         ev.firm = Some(fid);
-        ev.family = owner;
         events.push(ev);
     }
 }
@@ -685,10 +675,6 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     let n_years = (y1 - y0 + 1) as usize;
     observer::init(&mut st, &C, P, n_years * 12);
     let rec = record::init(&st, &C, P, n_years);
-    // families (if any) start here, on the warmed-up economy
-    families::init(&mut st, &C, P, &mut rngs.misc);
-    // chronicle: what the families start with counts as held
-    crate::chronicle::init(&mut st, &C, P);
     // accounts: the books open on the warmed-up economy
     crate::accounts::init(&mut st, &C, P);
     // gauges: read off the books at each year's end (docs/rules/gauges.md)
@@ -823,9 +809,6 @@ fn money_not_finite(st: &State) -> Option<String> {
     }
     if let Some(k) = st.projects.iter().position(|pr| !pr.cash.is_finite()) {
         return Some(format!("the cash of project {k}"));
-    }
-    if let Some(k) = st.families.iter().position(|f| !f.cash.is_finite()) {
-        return Some(format!("the cash of family {k}"));
     }
     None
 }

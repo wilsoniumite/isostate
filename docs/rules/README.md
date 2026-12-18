@@ -27,7 +27,7 @@ read from the older game, and the tag `v0.6.0` keeps that game whole.
 ## Taking the checksum again
 
 `crates/isostate-core/tests/golden_game.rs` plays planet 7 under the game's
-rules, with no great families, from each of the two starts, and compares four
+rules from each of the two starts, and compares four
 hashes of each (the economy, the books, the news and `run.bin`) with
 `golden_game.txt` and `golden_landfall.txt` beside it. The hashes say whether
 two machines play the same game; every change to the rules moves them, and

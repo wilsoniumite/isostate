@@ -79,9 +79,8 @@ fn a_run_conserves_money_and_repeats_itself() {
 }
 
 #[test]
-fn six_families_conserve_money() {
-    let mut P = engel_params(7);
-    P.n_families = 6;
+fn the_game_conserves_money() {
+    let P = engel_params(7);
     let r = run_to(&P, 1774);
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);

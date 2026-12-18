@@ -1,6 +1,6 @@
 //! A town's making (`making.rs`, the viewer's Making panel; asked for as
 //! `inspect::Thing::Making`): on island 7, played as the viewer plays a game
-//! (the game's rules as `save::Game::new` sets them, six families), in
+//! (the game's rules as `save::Game::new` sets them), in
 //! January 1760 and January 1830, every town that stands is asked for its
 //! making, and for each good what came into its pool (made here, came in from
 //! other towns, out of store) equals what left it (bought, sold to other towns,
@@ -70,7 +70,7 @@ fn check(g: &Game) {
             close(sum(&m, gi, &makes, &any), gb.made.max(0.0), of, &format!("{label}: the makers' ribbons"));
             close(sum(&m, gi, &|k| k == Kind::FromTowns, &any), gb.received, of, &format!("{label}: from other towns"));
             close(sum(&m, gi, &any, &|k| k == Kind::ToTowns), gb.sent, of, &format!("{label}: to other towns"));
-            close(sum(&m, gi, &any, &|k| k == Kind::Households), gb.households + gb.landlords + gb.families, of, &format!("{label}: the households"));
+            close(sum(&m, gi, &any, &|k| k == Kind::Households), gb.households + gb.landlords, of, &format!("{label}: the households"));
             close(sum(&m, gi, &any, &|k| matches!(k, Kind::Works | Kind::OtherWorks)), gb.works_inputs + gb.works_fuel, of, &format!("{label}: the works"));
             close(sum(&m, gi, &any, &|k| k == Kind::LandBuys), gb.land, of, &format!("{label}: the land"));
             close(sum(&m, gi, &any, &|k| k == Kind::Building), gb.building + gb.projects, of, &format!("{label}: building"));
@@ -126,7 +126,7 @@ fn check(g: &Game) {
 
 #[test]
 fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
-    let mut g = Game::small(7, 6, 0);
+    let mut g = Game::small(7, 0);
     // before a year has closed the books have nothing to show, and it says so
     let e = tell(&g.sim, Thing::Making(0)).expect_err("no year closed yet");
     assert!(e.starts_with("No year has closed yet") && e.ends_with('.'), "{e}");
@@ -144,7 +144,7 @@ fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
 fn without_the_books_the_making_is_refused_in_a_sentence() {
     // a game begun with the books switched off (until 3 December 2026, the
     // port's rules, which kept none)
-    let mut g = Game::small(7, 6, 0);
+    let mut g = Game::small(7, 0);
     let mut P = g.sim.params.clone();
     P.accounts.enabled = false;
     P.gauges.enabled = false;

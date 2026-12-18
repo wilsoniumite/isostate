@@ -6,7 +6,7 @@
 
 use isostate_core::content::method_index;
 use isostate_core::econ::{service_mix, service_mix_widths};
-use isostate_core::families::Group;
+use isostate_core::trades::Trade;
 use isostate_core::mat::Mat;
 use isostate_core::sim::{self, RunResult};
 use isostate_core::content::DEFAULT_CONTENT_TOML;
@@ -20,10 +20,9 @@ fn printed(C: &Content) -> String {
     format!("{C:?}")
 }
 
-fn game(seed: u64, families: usize, end_year: i64) -> Params {
+fn game(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = families;
     P.end_year = Some(end_year);
     P
 }
@@ -92,12 +91,12 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     assert_eq!((C.m_labor[new], C.m_heat[new], C.method_label[new].as_str()), (port.m_labor[old], port.m_heat[old], port.method_label[old].as_str()));
     // a weight for every need, none under nothing
     assert!(C.weights.len() == C.S && C.weights.iter().all(|&w| w >= 0.0));
-    // each new works says whose trade it is, so a family can own one
-    assert_eq!(Group::of_method(&C, method_index(&C, "masons")), Some(Group::Building));
-    assert_eq!(Group::of_method(&C, method_index(&C, "gasworks")), Some(Group::CoalMining));
-    assert_eq!(Group::of_method(&C, method_index(&C, "brewhouse")), Some(Group::Estates));
-    assert_eq!(Group::of_method(&C, method_index(&C, "emporium")), None, "shops belong to no family trade");
-    assert_eq!(Group::of_method(&C, method_index(&C, "smithy")), Some(Group::Engineering), "the port's own are as they were");
+    // each new works says whose trade it is
+    assert_eq!(Trade::of_method(&C, method_index(&C, "masons")), Some(Trade::Building));
+    assert_eq!(Trade::of_method(&C, method_index(&C, "gasworks")), Some(Trade::CoalMining));
+    assert_eq!(Trade::of_method(&C, method_index(&C, "brewhouse")), Some(Trade::Estates));
+    assert_eq!(Trade::of_method(&C, method_index(&C, "emporium")), None, "shops belong to no trade");
+    assert_eq!(Trade::of_method(&C, method_index(&C, "smithy")), Some(Trade::Engineering), "the port's own are as they were");
     for m in port.M..C.M {
         assert!(C.m_K0[m] > 0.0 && C.m_labor[m] > 0.0 && (0..C.G).any(|g| C.m_cap[(m, g)] > 0.0), "{}", C.method_name[m]);
         assert!(C.tech_known[m] || (0..C.G).any(|g| C.tech_disc[(m, g)] != 0.0), "{} can be found", C.method_name[m]);
@@ -183,7 +182,7 @@ fn an_overlay_that_is_wrong_says_so() {
     // needs that do not begin with the port's own, or lists of the wrong length
     assert!(bad("[services]\nnames = [\"warmth\", \"food\", \"shelter\", \"clothing\", \"implements\", \"comfort\"]\n").contains("needs"));
     assert!(bad("[services]\nnames = [\"food\", \"warmth\", \"shelter\", \"clothing\", \"implements\", \"comfort\", \"table\"]\n").contains("7 needs"));
-    // a key the loader does not know, and a family trade that is not one
+    // a key the loader does not know, and a trade that is not one
     assert!(bad("[[method]]\nname = \"smithy\"\nlabour = 2.0\n").contains("labour"));
     assert!(bad("[[method]]\nname = \"smithy\"\ngroup = \"alchemy\"\n").contains("alchemy"));
     // the port's file itself is not an overlay of anything missing: it lays cleanly over itself
@@ -222,11 +221,11 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
     // stage 1 by name: the game's own ceiling, 6, adds the content after 1900;
     // and on the tests' land (the shares below were measured on the old island, which went
     // on 17 December 2026, and hold here too)
-    let mut Pon = game(3, 0, 1760);
+    let mut Pon = game(3, 1760);
     Pon.tree.stage = 1;
     isostate_core::params::test_land_on(&mut Pon);
     let on = run(&Pon);
-    let mut P = game(3, 0, 1760);
+    let mut P = game(3, 1760);
     P.tree.stage = 0;
     isostate_core::params::test_land_on(&mut P);
     let off = run(&P);
@@ -252,9 +251,9 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
 
 #[test]
 fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
-    // forty years with six families: the first inventions on the new goods are
-    // found and built, and families found works in the new trades
-    let (a, b) = (run(&game(5, 6, 1790)), run(&game(5, 6, 1790)));
+    // forty years: the first inventions on the new goods are found and built,
+    // and works are founded in the new trades
+    let (a, b) = (run(&game(5, 1790)), run(&game(5, 1790)));
     assert_eq!(a.state.series.names, b.state.series.names);
     for (k, name) in a.state.series.names.iter().enumerate() {
         let (x, y) = (&a.state.series.data[k], &b.state.series.data[k]);
@@ -292,7 +291,7 @@ fn without_a_stage_plant_waiting_does_nothing() {
     // waiting acts only with a stage laid, the canals' stone clock stays where
     // the game's rules put it, and the run is the same run to the last bit with
     // it put back (to 1780, by when the first canal has been surveyed and dug)
-    let mut with = game(4, 6, 1780);
+    let mut with = game(4, 1780);
     with.tree.stage = 0;
     assert!(with.tree.canal_stone < 1.0);
     let mut without = with.clone();

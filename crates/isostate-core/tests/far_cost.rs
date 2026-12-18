@@ -3,7 +3,7 @@
 //! there, the money check holds every month, and `c` is reckoned at or above
 //! nothing and taken apart by good sums to it.
 //!
-//! The runs are played under the game's rules with six families, and seed 3. The tests lean on no island's history:
+//! The runs are played under the game's rules, and seed 3. The tests lean on no island's history:
 //! each sets one island against itself, or a reading against its own sum.
 #![allow(non_snake_case)]
 
@@ -12,7 +12,6 @@ use isostate_core::*;
 fn params(seed: u64, start: &str) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(1752);
     landfall::set_start(&mut P, start).unwrap();
     P

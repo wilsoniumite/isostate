@@ -13,10 +13,9 @@ use isostate_core::*;
 
 /// The port with kept town ground and the life cycle for works switched on:
 /// the two are played together, and the first builds on the second.
-fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
+fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = n_families;
     P.end_year = Some(end_year);
     P.works = WorksParams::game();
     P.towns = TownsParams::game();
@@ -38,7 +37,7 @@ fn arrays(blob: &[u8]) -> Vec<(String, Vec<u64>)> {
 #[test]
 fn the_sums_of_kept_ground() {
     let C = test_content();
-    let on = params(7, 0, 1750);
+    let on = params(7, 1750);
     let tp = &on.towns;
     let y0 = C.start_year;
     // a cell has room for d_new people the year it joins, and fills in toward the ceiling
@@ -77,7 +76,7 @@ fn the_sums_of_kept_ground() {
 
 #[test]
 fn a_town_cell_pays_at_least_the_ploughs_rent() {
-    let P = params(7, 0, 1750);
+    let P = params(7, 1750);
     let C = test_content();
     let s = sim::start(&P, C.clone());
     let st = &s.st;
@@ -125,7 +124,7 @@ fn a_town_cell_pays_at_least_the_ploughs_rent() {
 
 #[test]
 fn a_town_with_nowhere_to_grow_crowds_the_ground_it_has() {
-    let P = params(7, 0, 1750);
+    let P = params(7, 1750);
     let C = test_content();
     let mut s = sim::start(&P, C.clone());
     let st = &mut s.st;
@@ -156,7 +155,7 @@ fn a_town_with_nowhere_to_grow_crowds_the_ground_it_has() {
 
 #[test]
 fn a_long_deep_decline_gives_ground_up_one_cell_a_year() {
-    let P = params(7, 0, 1750);
+    let P = params(7, 1750);
     let C = test_content();
     let mut s = sim::start(&P, C.clone());
     let st = &mut s.st;
@@ -200,7 +199,7 @@ fn a_long_deep_decline_gives_ground_up_one_cell_a_year() {
 
 #[test]
 fn the_record_and_the_live_view_carry_the_three_layers() {
-    let P = params(3, 6, 1756);
+    let P = params(3, 1756);
     let C = test_content();
     let mut s = sim::start(&P, C.clone());
     let stat = live_static(&s.st, &C);
