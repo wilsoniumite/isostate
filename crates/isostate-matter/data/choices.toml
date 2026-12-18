@@ -189,72 +189,10 @@ district = "hay meadows"
 why = "Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed."
 
 # ------------------------------------------------------------------------------------------------ the ground
-# Every site a card digs or tills, and the field it lies in. Until the planet's ores are laid
-# (goods.md, piece 4), a raw good names the field it would come from: coal, ore, wood, land, water or sea.
-# A deposit is named without its grade and depth.
+# Every site a card digs or tills, and the field it lies in. A deposit's field is its ground, written on its
+# row of data/deposits.toml, which the region's crust lays from the planet (goods.md, piece 4); every ore dug
+# is a good of its own, dug by a mine on its deposit, so no other card digs.
 [field]
-"porphyry copper" = "ore"
-"volcanogenic massive sulfide" = "ore"
-"sediment-hosted copper" = "ore"
-"copper belt cobalt and copper" = "ore"
-"oxidised copper" = "ore"
-"native copper in basalt" = "ore"
-"banded iron formation" = "ore"
-"ironstone of the coal measures" = "ore"
-"oolitic ironstone" = "ore"
-"titaniferous magnetite" = "ore"
-"magmatic nickel sulfide" = "ore"
-"nickel laterite" = "ore"
-"layered intrusion chromite and platinum reef" = "ore"
-"podiform chromite" = "ore"
-"bauxite" = "ore"
-"gold placer" = "ore"
-"tin placer" = "ore"
-"heavy mineral sands" = "ore"
-"lode tin" = "ore"
-"tungsten skarn" = "ore"
-"tungsten vein" = "ore"
-"lead and zinc in limestone" = "ore"
-"sedimentary exhalative lead, zinc and silver" = "ore"
-"zinc oxide ore" = "ore"
-"silver vein" = "ore"
-"epithermal gold and silver" = "ore"
-"orogenic gold" = "ore"
-"cobalt, nickel, arsenide and silver veins" = "ore"
-"mercury" = "ore"
-"antimony vein" = "ore"
-"molybdenum porphyry" = "ore"
-"rare-metal pegmatite" = "ore"
-"carbonatite" = "ore"
-"ion-adsorption clay" = "ore"
-"phosphorite" = "ore"
-"marine evaporite" = "ore"
-"lithium brine" = "water"
-"sea water" = "sea"
-"nitrate caliche" = "ore"
-"borate lake beds" = "ore"
-"peat bog" = "coal"
-"lignite field" = "coal"
-"sub-bituminous coal field" = "coal"
-"bituminous coal field" = "coal"
-"anthracite field" = "coal"
-"oil shale" = "coal"
-"oil field" = "coal"
-"natural gas field" = "coal"
-"limestone" = "ore"
-"dolomite rock" = "ore"
-"silica sand" = "ore"
-"fireclay and kaolin" = "ore"
-"fluorspar vein" = "ore"
-"bedded barite" = "ore"
-"magnesite" = "ore"
-"gypsum bed" = "ore"
-"native sulfur in salt domes" = "ore"
-"flake graphite" = "ore"
-"cryolite pegmatite" = "ore"
-"celestine bed" = "ore"
-"beryllium tuff" = "ore"
-"thortveitite pegmatite" = "ore"
 # Sites that are no deposit: the land a crop or a herd stands on, the woods, the town's own ground, water
 # falling on a wheel, the wind, the pans the sea fills and the whales of the sea.
 farmland = "land"
@@ -270,6 +208,10 @@ whales = "sea"
 # hand (make_world.py and stage-final.py, 16 December 2026), kept by matter's key, and a few for goods new to
 # this export. Every other label is matter's name, cut as make_world.py's `display` cut it.
 [label]
+ore_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = "Cobalt arsenide ore"  # ore:195
+ore_sedimentary_exhalative_lead_zinc_and_silver_ore_rich_50_m = "Lead, zinc and silver ore"  # ore:153
+ore_zinc_oxide_ore_ore_rich = "Zinc oxide ore"  # ore:162
+ore_layered_intrusion_chromite_and_platinum_reef_ore_rich_50_m = "Platinum reef ore"  # ore:87
 ore_lithium_brine_ore_rich_50_m = "Lithium brine"  # ore:261
 ore_natural_gas_field_ore_rich_54_m = "Gas deposit"  # ore:333
 crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = "Broken cobalt ore"  # crushed:195

@@ -799,6 +799,10 @@ pub struct Folder<'a> {
     /// a plant a way row takes a share of (the export's cards of inventions: a ship's engines, a radio's
     /// transistors)
     pub fold_inv: bool,
+    /// The soil's nutrients (the export's `nat:N`, `nat:K`, `nat:P`): an ore below one of them is folded, never
+    /// bought, since it prices what a farm draws from its soil and no farm of 1750 bought ore for it (goods.md,
+    /// piece 4: every ore bought is dug by a mine on its deposit)
+    pub soil: BTreeSet<usize>,
 }
 
 impl Matter {
@@ -830,11 +834,12 @@ impl<'a> Folder<'a> {
     /// `need` of matter's good `g` into the card: a world good as an input (or, under heat, as heat), a free
     /// good dropped, any other good folded through its row.
     pub fn take(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize) {
-        self.take_on(acc, g, need, in_heat, depth, &mut Vec::new());
+        self.take_on(acc, g, need, in_heat, depth, &mut Vec::new(), false);
     }
 
     // Each good on the way down keeps a tally of how much of it its own inputs call for.
-    fn take_on(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize, path: &mut Vec<(usize, f64)>) {
+    #[allow(clippy::too_many_arguments)]
+    fn take_on(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize, path: &mut Vec<(usize, f64)>, soil: bool) {
         if need == 0.0 {
             return;
         }
@@ -851,7 +856,7 @@ impl<'a> Folder<'a> {
             *acc.dropped.entry(format!("{key} (a plant of the top layer, not a flow)")).or_insert(0.0) += need;
             return;
         }
-        let world = self.count.get(&g).or_else(|| self.map.of.get(&g));
+        let world = self.count.get(&g).or_else(|| self.map.of.get(&g)).filter(|_| !(soil && key.starts_with("ore:")));
         if let Some((w, per)) = world {
             let units = need / per;
             match self.map.fuel.get(w) {
@@ -887,6 +892,7 @@ impl<'a> Folder<'a> {
             return;
         }
         let heat = in_heat || matches!(good.kind, Kind::Heat(_));
+        let soil = soil || self.soil.contains(&g);
         let mut make = |amount: f64| {
             let x = amount / q;
             acc.folds.entry(mx.key(g)).or_insert_with(|| (row.name.clone(), 0.0)).1 += amount;
@@ -894,7 +900,7 @@ impl<'a> Folder<'a> {
             path.push((g, 0.0));
             for &(i, a) in &row.ins {
                 if i != g {
-                    self.take_on(acc, i, a * x, heat, depth + 1, path);
+                    self.take_on(acc, i, a * x, heat, depth + 1, path, soil);
                 }
             }
             path.pop().unwrap().1
@@ -1067,7 +1073,7 @@ fn folder<'a>(mx: &'a Matter, map: &'a Map, hand: &Hand, hm: Option<&HandMethod>
             count.insert(g, (w.clone(), kg / mx.mass(g, 0).unwrap_or(1.0)));
         }
     }
-    Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache, fold_inv: false })
+    Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache, fold_inv: false, soil: BTreeSet::new() })
 }
 
 /// A method's card from its row (see the module's head and docs/worlds/matter.md at v0.6.0).

@@ -112,6 +112,16 @@ pub struct LandGood {
     pub square: String,
     pub district: String,
     pub why: String,
+    /// A mine on its deposit (goods.md, piece 4): written by the export for every ore dug, never in the
+    /// choices. Its sector digs, is worked as the mines are, and has the tree's iron mine's alpha.
+    #[serde(skip)]
+    pub mine: bool,
+    /// For a mine: the first decade of matter's row, and the method of its first buyer where no buyer is
+    /// known in 1750 (the ore begins with it).
+    #[serde(skip)]
+    pub year: Option<i32>,
+    #[serde(skip)]
+    pub begins: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -474,6 +484,48 @@ pub fn export(root: &Path) -> Result<Export, String> {
             todo.push(i);
         }
     }
+    // ---- every ore dug from a deposit is a good of its own, dug by a mine on its deposit (goods.md, piece
+    // 4): it leaves the pit, so it changes hands, and the works that smelts or burns it buys it there. Folded
+    // into its buyer it would make that works dig, and a shipyard that folded magnesite would stand on it.
+    let mine_of = |g: usize| -> Option<LandGood> {
+        if !mx.key(g).starts_with("ore:") {
+            return None;
+        }
+        let &(r, year) = first.get(&g)?;
+        let row = &mx.hm.rows[r];
+        let ty = row.sites.iter().find_map(|(s, _)| deposit_of(&mx.hm.sites[*s].name))?;
+        if ty.ground == "sea" {
+            return None;
+        }
+        let what = ty.name.as_str();
+        Some(LandGood {
+            key: mx.key(g),
+            sector: format!("mine_{}", what.replace([' ', ',', '-'], "_").replace("__", "_")),
+            row: row.name.clone(),
+            measured: "ironmine".into(),
+            field: ty.ground.clone(),
+            class: if ty.ground == "coal" { "coalmine".into() } else { "ironmine".into() },
+            label: format!("{} mine", upper_first(what)),
+            square: format!("a {what} mine"),
+            district: format!("{what} mines"),
+            why: format!("An ore is dug by a mine on its deposit: {what}, which the game digs as {} (data/deposits.toml).", ty.ground),
+            mine: true,
+            year: Some(year),
+            begins: None,
+        })
+    };
+    let dug: Vec<usize> = market.iter().copied().filter(|g| !lands.contains_key(g)).collect();
+    for g in dug {
+        if let Some(l) = mine_of(g) {
+            lands.insert(g, l);
+        }
+    }
+    let row_of = |lands: &BTreeMap<usize, LandGood>, g: usize| -> Option<(usize, i32)> {
+        if let Some(l) = lands.get(&g) {
+            return mx.row(&l.row).map(|r| (r, l.year.unwrap_or(1750)));
+        }
+        first.get(&g).copied()
+    };
     let picked: BTreeSet<usize> = need.keys().copied().chain(lands.keys().copied()).collect();
     let bought_outside: BTreeSet<usize> = ch.buyer.iter().filter_map(|b| mx.good(&b.key)).collect();
 
@@ -481,7 +533,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
     // buyers, a household, or a machine's buyer
     let mut loads = BTreeMap::new();
     for &g in &market {
-        let (r, y) = row_of(g).ok_or_else(|| format!("{}: no row", mx.key(g)))?;
+        let (r, y) = row_of(&lands, g).ok_or_else(|| format!("{}: no row", mx.key(g)))?;
         let p = mx.prices_at(&cache, y).p[g];
         loads.insert(g, load(&mx, &ch, g, r, p));
     }
@@ -498,8 +550,10 @@ pub fn export(root: &Path) -> Result<Export, String> {
             }
         }
         for &g in &market {
-            cards.insert(g, card(&mx, &ch, &map, &unit_kg, tools_h, &cache, &market, g, row_of(g).ok_or_else(|| format!("{}: no row", mx.key(g)))?, need.get(&g), lands.get(&g))?);
+            cards.insert(g, card(&mx, &ch, &map, &unit_kg, tools_h, &cache, &market, g, row_of(&lands, g).ok_or_else(|| format!("{}: no row", mx.key(g)))?, need.get(&g), lands.get(&g))?);
         }
+        // (an ore below the soil's nutrients, a crop's spread of phosphate rock or potash, is folded however
+        // many buy it: it prices what the soil gives, `Folder::soil`)
         let names: BTreeMap<String, usize> = cards.iter().map(|(&g, c)| (c.name.clone(), g)).collect();
         let mut buyers: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
         for (&b, c) in &cards {
@@ -571,6 +625,33 @@ pub fn export(root: &Path) -> Result<Export, String> {
         }
     }
 
+    // ---- a mine whose ore nobody known in 1750 buys begins with its first buyer, as a works does above
+    let known: BTreeMap<String, (bool, i32)> = cards.values().filter(|c| c.land.is_none()).map(|c| (method_name(&c.name), (c.known, c.year))).collect();
+    let mut begins: Vec<(usize, String)> = Vec::new();
+    for c in cards.values().filter(|c| c.land.as_ref().is_some_and(|l| l.mine)) {
+        let buys = |m: &GMethod| m.inputs.contains_key(&c.name) || m.capital.contains_key(&c.name);
+        if base.game.methods.iter().any(|m| m.known && buys(m)) {
+            continue;
+        }
+        let mut first: Option<(i32, String)> = None;
+        let mut any_known = false;
+        for o in cards.values().filter(|o| o.g != c.g && o.land.is_none() && (o.inputs.contains_key(&c.name) || o.capital.contains_key(&c.name))) {
+            let (k, y) = known[&method_name(&o.name)];
+            any_known |= k;
+            if first.as_ref().is_none_or(|f| (y, method_name(&o.name)) < *f) {
+                first = Some((y, method_name(&o.name)));
+            }
+        }
+        if let (false, Some((_, by))) = (any_known, first) {
+            begins.push((c.g, by));
+        }
+    }
+    for (g, by) in begins {
+        if let Some(l) = cards.get_mut(&g).and_then(|c| c.land.as_mut()) {
+            l.begins = Some(by);
+        }
+    }
+
     // ---- prices: the compile's recursion over the whole world, at the game's wage
     let hand = &base.hand;
     let mut world = base.game.clone();
@@ -604,7 +685,11 @@ pub fn export(root: &Path) -> Result<Export, String> {
         let l = c.land.as_ref().unwrap();
         let m = hand.measured.get(&l.measured).ok_or_else(|| format!("data/choices.toml: [[land]] {}: no [measured.{}] in hand.toml", l.sector, l.measured))?;
         let h = c.acc.labour_h();
-        let alpha = c.acc.rent / (c.acc.rent + h);
+        let alpha = if l.mine {
+            base.game.sectors.iter().find(|s| s.name == "ironmine").map(|s| s.alpha).ok_or("the tree has no ironmine")?
+        } else {
+            c.acc.rent / (c.acc.rent + h)
+        };
         let a = HOURS_A_MONTH * m.l_over_lam.powf(alpha) / (h * m.f * m.mult);
         fixed.insert(c.name.clone(), h / HOURS_A_MONTH * hand.chosen.wage / (1.0 - alpha));
         sectors.push((l.clone(), c.name.clone(), alpha, a, h, c.acc.rent));
@@ -702,7 +787,8 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
     let (per, kg) = map_load(map, unit_kg, g, mx);
     let s = per / q;
     let name = game_name(mx, g);
-    let f = Folder { mx, map, fold: BTreeMap::new(), count: BTreeMap::new(), depth: ch.load.fold_depth, year, best: cache, fold_inv: true };
+    let soil = ["nat:N", "nat:K", "nat:P"].iter().filter_map(|k| mx.good(k)).collect();
+    let f = Folder { mx, map, fold: BTreeMap::new(), count: BTreeMap::new(), depth: ch.load.fold_depth, year, best: cache, fold_inv: true, soil };
     let mut acc = Acc::default();
     acc.add_row(mx, r, s);
     let mut inputs: BTreeMap<String, f64> = BTreeMap::new();
@@ -775,10 +861,21 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
     })
 }
 
-/// The field a site of matter's lies in, by the choices: a deposit by its name, a land site by its own.
+/// The field a site of matter's lies in: a deposit's ground (`data/deposits.toml`), which the region's
+/// crust lays from the planet (goods.md, piece 4); a site that is no deposit by the choices.
 fn field_of(ch: &Choices, site: &str) -> Option<String> {
-    let deposit = site.split(" ore,").next().unwrap_or(site);
-    ch.field.get(deposit).or_else(|| ch.field.get(site)).cloned()
+    deposit_of(site).map(|t| t.ground.clone()).or_else(|| ch.field.get(site).cloned())
+}
+
+/// The deposit type a site of matter's is an ore of ("porphyry copper ore, rich, 50 m"), if any.
+fn deposit_of(site: &str) -> Option<&'static crate::deposits::DepositType> {
+    let name = site.split(" ore,").next().unwrap_or(site);
+    crate::crust::deposit_types().iter().find(|t| t.name == name)
+}
+
+fn upper_first(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
 /// Row `r`'s plant bill for a works put up in `year` (`plant_bills::bill_at`): of matter's bills that fit the row,
@@ -1065,6 +1162,9 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
         if c.kg.is_none() {
             keys.push(format!("no_mass = {:?}", format!("matter counts it by the {}, {} to a load", mx.hm.goods[c.g].name, fmt(c.per))));
         }
+        if let Some(by) = c.land.as_ref().and_then(|l| l.begins.as_ref()) {
+            keys.push(format!("begins = {by:?}"));
+        }
         if !c.known && c.land.is_none() {
             keys.push(format!("begins = {:?}", method_name(&c.name)));
             if c.need.as_ref().is_some_and(|n| n != "works") {
@@ -1094,6 +1194,9 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
         let _ = writeln!(ct, "\n# {}: matter's {:?}; {:.4} hours a load, rent {:.4} hours; A from the game's measured 1750 on {} (hand.toml). {}", l.sector, l.row, h, rent, l.measured, l.why);
         let _ = writeln!(ct, "[[sector]]\nname = {:?}\nlabel = {:?}\ngood = {good:?}\nalpha = {}\nA = {}\nfield = {:?}\nclass = {:?}\nsquare = {:?}\ndistrict = {:?}",
             l.sector, l.label, fmt(*alpha), sig(*a, 5), l.field, l.class, l.square, l.district);
+        if l.mine {
+            let _ = writeln!(ct, "digs = true\nmine = true");
+        }
     }
     for c in cards.values().filter(|c| c.land.is_none()) {
         let folds: Vec<String> = c.acc.folds.iter().map(|(g, (r, q))| format!("{g} {q:.4} by {r:?}")).collect();
