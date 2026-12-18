@@ -51,11 +51,15 @@ pub const FIGURES: [(&str, &str); 16] = [
 /// Grain a head comes last: the table's seventeenth column.
 pub const GRAIN: (&str, &str) = ("grain_head", "grain/head");
 
-/// One history's year: the figures of `FIGURES` and then grain a head.
+/// The share of the hands that work the land (farm, pasture, meadow and woods, the sectors that do not dig),
+/// the table's eighteenth column: history's ruler for how many one hand on the land feeds.
+pub const LAND: (&str, &str) = ("ag_share", "on land");
+
+/// One history's year: the figures of `FIGURES`, then grain a head and the share on the land.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Year {
     pub year: i64,
-    pub v: [f64; 17],
+    pub v: [f64; 18],
     pub cpu_seconds: Option<f64>,
 }
 
@@ -92,7 +96,7 @@ pub fn ranges() -> Vec<Range> {
 }
 
 fn index(figure: &str) -> Option<usize> {
-    FIGURES.iter().chain([&GRAIN]).position(|(n, _)| *n == figure)
+    FIGURES.iter().chain([&GRAIN, &LAND]).position(|(n, _)| *n == figure)
 }
 
 /// The year just played, read off the state and the monthly series. `hungry` is
@@ -135,6 +139,7 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
             last("ages_school"),
             last("ages_children"),
             a_head("out_grain"),
+            mean("ag_share"),
         ],
         cpu_seconds,
     }
@@ -195,7 +200,7 @@ fn cell(k: usize, v: f64) -> String {
         return "-".into();
     }
     match k {
-        1 | 8 | 13 => format!("{:.1}%", 100.0 * v),
+        1 | 8 | 13 | 17 => format!("{:.1}%", 100.0 * v),
         0 | 4..=7 | 9 => format!("{v:.0}"),
         _ => format!("{v:.2}"),
     }
@@ -204,7 +209,7 @@ fn cell(k: usize, v: f64) -> String {
 /// The table of one history, with history's ranges where it has them.
 pub fn table(h: &History, ranges: &[Range]) -> String {
     let mut out = format!("planet {}, {}\n", h.seed, h.start);
-    let heads: Vec<&str> = FIGURES.iter().chain([&GRAIN]).map(|(_, head)| *head).collect();
+    let heads: Vec<&str> = FIGURES.iter().chain([&GRAIN, &LAND]).map(|(_, head)| *head).collect();
     let _ = writeln!(out, "{:>5} {}", "year", heads.iter().map(|x| format!("{x:>12}")).collect::<String>());
     let marked = marks(&h.years);
     let mut from = 0;
@@ -236,7 +241,7 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
 /// What all the histories come to: the last year's figures across them, and the slowest year.
 pub fn summary(hs: &[History]) -> String {
     let mut out = format!("{} histories, {} stopped\n", hs.len(), hs.iter().filter(|h| h.stopped.is_some()).count());
-    for (k, (name, _)) in FIGURES.iter().chain([&GRAIN]).enumerate() {
+    for (k, (name, _)) in FIGURES.iter().chain([&GRAIN, &LAND]).enumerate() {
         let v: Vec<f64> = hs.iter().filter_map(|h| h.years.last()).map(|y| y.v[k]).filter(|x| x.is_finite()).collect();
         if v.is_empty() {
             continue;
@@ -257,7 +262,7 @@ pub fn summary(hs: &[History]) -> String {
 /// Every year of every history, one row each.
 pub fn csv(hs: &[History]) -> String {
     let mut out = String::from("seed,start,year");
-    for (name, _) in FIGURES.iter().chain([&GRAIN]) {
+    for (name, _) in FIGURES.iter().chain([&GRAIN, &LAND]) {
         out.push(',');
         out.push_str(name);
     }

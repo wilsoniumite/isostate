@@ -113,12 +113,16 @@ pub struct Refine {
     /// a key the row needs
     #[serde(default)]
     pub key: Option<String>,
+    /// the deepest the row digs, metres: a works whose make reaches no deeper (a horse whim's shaft) fits only
+    /// rows at that depth or above
+    #[serde(default)]
+    pub deepest_m: Option<f64>,
 }
 
 impl Refine {
     /// How many fields narrow it.
     pub fn count(&self) -> usize {
-        [&self.template, &self.makes, &self.class, &self.name, &self.key].iter().filter(|x| x.is_some()).count()
+        [&self.template, &self.makes, &self.class, &self.name, &self.key].iter().filter(|x| x.is_some()).count() + usize::from(self.deepest_m.is_some())
     }
 }
 
@@ -308,30 +312,61 @@ pub fn fits(rf: &Refine, m: &Menu, pr: &Principles, r: usize) -> bool {
             return false;
         }
     }
+    if let Some(d) = rf.deepest_m {
+        if row.req.depth_m > d {
+            return false;
+        }
+    }
     true
+}
+
+/// The bills of row `r`'s kind whose refinement holds, the most narrowly refined first (the file's order among
+/// equals).
+pub fn candidates(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Vec<&'static BillData> {
+    let Some(k) = crate::kinds::kind_of(m, d, pr, r) else { return Vec::new() };
+    let kind = &crate::kinds::all()[k].name;
+    let bills = file().bill.iter().chain(pr.extra_bills.iter().flat_map(|f| f.bill.iter()));
+    let mut out: Vec<&'static BillData> = bills.filter(|b| &b.kind == kind && fits(&b.refine, m, pr, r)).collect();
+    out.sort_by_key(|b| std::cmp::Reverse(b.refine.count()));
+    out
+}
+
+/// A bill by its key, the crate's or an extra file's.
+fn computed(pr: &Principles, key: &str) -> Option<Bill> {
+    bills().into_iter().find(|b| b.key == key).or_else(|| pr.extra_bills.iter().find_map(|f| compute(f, key)))
+}
+
+/// Row `r`'s bill for a works put up at a given time: of the bills that fit the row, those that can be built
+/// then, that is, for which `cost` gives a cost (`None` where a good of the bill has no maker yet: a stamp's
+/// concrete block before Portland cement), the most narrowly refined, and of those the cheapest. A works is
+/// put up with what can be had, and of what can be had, with what costs least.
+pub fn bill_at(m: &Menu, d: &Data, pr: &Principles, r: usize, cost: &dyn Fn(&Bill) -> Option<f64>) -> Option<Bill> {
+    let mut best: Option<(Bill, usize, f64)> = None;
+    for b in candidates(m, d, pr, r) {
+        let Some(bill) = computed(pr, &b.key) else { continue };
+        let Some(c) = cost(&bill) else { continue };
+        let n = b.refine.count();
+        let better = match &best {
+            None => true,
+            Some((_, bn, bc)) => n > *bn || (n == *bn && c < *bc),
+        };
+        if better {
+            best = Some((bill, n, c));
+        }
+    }
+    best.map(|(b, _, _)| b)
 }
 
 /// The key of row `r`'s bill: of the bills of its kind whose refinement holds, the most narrowly refined
 /// (the first in the file among equals).
 pub fn key_for(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Option<&'static str> {
-    let k = crate::kinds::kind_of(m, d, pr, r)?;
-    let kind = &crate::kinds::all()[k].name;
-    let mut best: Option<(&BillData, usize)> = None;
-    let bills = file().bill.iter().chain(pr.extra_bills.iter().flat_map(|f| f.bill.iter()));
-    for b in bills.filter(|b| &b.kind == kind && fits(&b.refine, m, pr, r)) {
-        let n = b.refine.count();
-        if best.map(|(_, bn)| n > bn).unwrap_or(true) {
-            best = Some((b, n));
-        }
-    }
-    best.map(|(b, _)| b.key.as_str())
+    candidates(m, d, pr, r).first().map(|b| b.key.as_str())
 }
 
 /// Row `r`'s bill, by its kind (`kinds.rs`), refined by template or class where one kind holds works
 /// of different make.
 pub fn bill_for(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Option<Bill> {
-    let key = key_for(m, d, pr, r)?;
-    bills().into_iter().find(|b| b.key == key).or_else(|| pr.extra_bills.iter().find_map(|f| compute(f, key)))
+    computed(pr, key_for(m, d, pr, r)?)
 }
 
 /// The machinery kinds a bill may name, as matter-machines first wrote them (`prod:machinery:<kind>`, a

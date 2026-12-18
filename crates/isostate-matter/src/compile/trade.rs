@@ -95,7 +95,7 @@ impl Technique {
         }
     }
 
-    pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
+    pub fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
         let err = |why: &str| format!("technique {} ({}): {why}", self.method, self.good);
         if !id(&self.method) || !id(&self.group) || !id(&self.good)
             || self.works.trim().is_empty() || self.works.chars().any(char::is_control)
@@ -158,7 +158,7 @@ impl Technique {
 }
 
 impl Trade {
-    pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
+    pub fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
         let err = |why: &str| format!("trade {} ({}): {why}", self.good, self.method);
         if !id(&self.good) || !id(&self.method) || !id(&self.group)
             || [self.label.as_str(), self.works.as_str()].iter().any(|s| s.trim().is_empty() || s.chars().any(char::is_control))

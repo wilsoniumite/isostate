@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: The books keep each works' row for the last complete year only, so
-# run.bin carries one year of them; nothing in the economy, the books of towns
-# or the news moved.
-1750-1775 economy  0x247f3668ccb0830f
-1750-1775 books    0x6651499b0e62a097
-1750-1775 news     0xad22ec7bf66e1fad
-1750-1775 run.bin  0xfe5817b0b473d847
+# Taken: honest-goods: the mine and stamps of 1750, brick earth counted as
+# clay, a works' usual size from the least works a source names (the cap
+# most_value gone)
+1750-1775 economy  0xd499106c130eb3ab
+1750-1775 books    0x1bf516e995ef8a77
+1750-1775 news     0x41c19d59bae09e68
+1750-1775 run.bin  0xe25277c6a988511d
