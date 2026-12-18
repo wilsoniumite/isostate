@@ -35,7 +35,6 @@ All nine are built. Pieces 1 to 6 are on main; 7 to 9 are on `map-views-3`: a go
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
-- While a planet is made, its own title card and the Loading card say nearly the same thing, one at the top left and one at the foot (`loading.rs`). One of them goes.
 - Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
 - The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
 - A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.

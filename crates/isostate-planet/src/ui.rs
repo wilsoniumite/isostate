@@ -95,10 +95,16 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
         ..default()
     };
     let on = UiTargetCamera(cam);
+    // a watched view has no card of its own (`Ask::watch`): the host's Loading stands over it and
+    // says the planet's name and how far its making has gone, with the bar, and its card is there
+    // whether a planet stands behind it or not. The two said nearly the same thing until 18 December 2026
+    if watch {
+        return;
+    }
     // the planet's name and what is being done; a guest's Back beside the name
     commands.spawn((card(Node { max_width: Val::Px(560.0), ..at(Some(16.0), Some(16.0), None, None) }), on.clone())).with_children(|c| {
         c.spawn(Node { column_gap: Val::Px(14.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
-            if guest && !watch {
+            if guest {
                 r.spawn((button(Node::default()), Act::Back)).with_children(|b| {
                     b.spawn(text(f, "Back", 16.0, INK));
                 });
@@ -108,10 +114,6 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
         c.spawn((text(f, "", 15.0, MUTED), Status));
         c.spawn((text(f, "", 15.0, INK), About));
     });
-    // a watched view has nothing to press (`Ask::watch`)
-    if watch {
-        return;
-    }
     // the layers
     commands.spawn((card(at(Some(150.0), Some(16.0), None, None)), on.clone())).with_children(|c| {
         c.spawn(text(f, "Layers", 17.0, INK));

@@ -79,8 +79,8 @@ pub struct Ask {
     /// and everything of its own taken away (`leave`).
     pub guest: bool,
     /// Watched and not worked: the globe shown while a host makes its game
-    /// (the viewer's loading between the menu and the game). Only the
-    /// planet's name and what is being done are on its cards; the film plays
+    /// (the viewer's loading between the menu and the game). It has no cards:
+    /// the host's Loading says the planet's name and how far it has gone; the film plays
     /// as soon as it is there, the globe turns slowly by itself and may be
     /// turned by the pointer, and nothing is picked. The host takes it away
     /// (`take_away`); no `PlanetDone` is written.
