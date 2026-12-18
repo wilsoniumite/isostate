@@ -38,7 +38,7 @@ fn water_sites_take_their_share_as_works_open_and_grow() {
     st.F_count = 2;
     st.f_alive = vec![true, true];
     st.f_cell = vec![0, 0];
-    st.f_method = vec![edge, paper];
+    st.f_steps = vec![works::Steps::one(edge), works::Steps::one(paper)];
     st.f_town = vec![0, 0];
     st.f_owner = vec![0, 1];
     st.f_K = vec![K / 4.0, C.m_K0[paper] / 2.0];
@@ -163,7 +163,7 @@ fn whole_plant_never_gives_away_extra_starting_capacity() {
     C.m_K0[m] = 1.0; // split this town's trade over the six possible sites
     let sizes = |C: &Content, P: &Params| {
         let (st, _) = init_state(P, C);
-        alive(&st).into_iter().filter(|&f| st.f_method[f] == m).map(|f| st.f_K[f]).collect::<Vec<_>>()
+        alive(&st).into_iter().filter(|&f| st.method(f) == m).map(|f| st.f_K[f]).collect::<Vec<_>>()
     };
     let old = sizes(&C, &P);
     assert_eq!(old.len(), 6);
@@ -194,7 +194,7 @@ fn whole_plant_is_paid_once_and_the_unfinished_bill_can_be_abandoned() {
     let (mut st, mut streams) = init_state(&P, &C);
     let t = st.town_active.iter().position(|&a| a).unwrap();
     let cell = st.town_node[t];
-    assert!(!alive(&st).iter().any(|&i| st.f_method[i] == m && st.f_K[i] < 100.0));
+    assert!(!alive(&st).iter().any(|&i| st.method(i) == m && st.f_K[i] < 100.0));
     let n = st.F_count;
     let mut found = |st: &mut State, K| firms::create_firm(
         st, &C, &P, &mut streams.firms, t, m, cell, K, 0.0, state::Reason::default(), 1750, 1e5, Some("Test".into()), None,
@@ -344,7 +344,7 @@ fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
         let due = st.f_order_K[i];
         if due > 0.0 {
             open += 1;
-            let bill = s.content.m_cap.row(st.f_method[i]);
+            let bill = s.content.m_cap.row(st.method(i));
             for (&left, &part) in st.f_order.row(i).iter().zip(bill) {
                 assert!(left <= due * part + 1e-9);
             }
@@ -575,7 +575,7 @@ fn more_ground_is_never_free() {
     let on = params(7, 0, 1750);
     let (mut st, _, _, _) = a_town(&on, &C);
     let f = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && st.f_rent[f] > 0.0).expect("a works of 1750");
-    let (i, m, c) = (st.f_town[f], st.f_method[f], st.f_cell[f]);
+    let (i, m, c) = (st.f_town[f], st.method(f), st.f_cell[f]);
     let lease = st.works_lease[f];
     assert!((lease - works::land_held(&st, &C, &on, f)).abs() < 1e-12, "a works of 1750 has a lease on the land it stands on");
     let (rent, share, added) = (st.f_rent[f], st.cell_K_share[c], st.works_added[(i, m)]);
@@ -627,7 +627,7 @@ fn the_ground_a_works_takes_is_by_its_method() {
     let (mut st, _, _, _) = a_town(&on, &C);
     let f = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0).expect("a works of 1750");
     let c = st.f_cell[f];
-    st.f_method[f] = offices;
+    st.f_steps[f] = works::Steps::one(offices);
     st.f_K[f] = K;
     st.f_order_K[f] = 0.0;
     st.f_prod[f] = 1.0;
@@ -655,7 +655,7 @@ fn the_ground_a_works_takes_is_by_its_method() {
     assert_eq!((st.works_lease[f], st.f_rent[f]), (lease, rent));
     assert_eq!(works::land_held(&st, &C, &on, f), lease, "it holds what it leases");
     // nor does a works with ground by today's books ever give any back
-    st.f_method[f] = mill;
+    st.f_steps[f] = works::Steps::one(mill);
     st.works_lease[f] = 10.0 * works::land_take(&C, &on, mill, K);
     works::settle_ground(&mut st, &C, &on);
     assert_eq!(st.works_lease[f], 10.0 * works::land_take(&C, &on, mill, K));
@@ -697,7 +697,7 @@ fn the_works_of_a_street_let_floor_in_the_blocks() {
     let K = 3.0 * C.m_K0[offices];
     let take = works::land_take(&C, &on, offices, K);
     st.cell_K_share[c] += take - works::land_held(&st, &C, &on, f);
-    st.f_method[f] = offices;
+    st.f_steps[f] = works::Steps::one(offices);
     st.f_K[f] = K;
     st.f_order_K[f] = 0.0;
     st.f_prod[f] = 1.0;
@@ -759,8 +759,8 @@ fn a_concern_that_cannot_pay_keeps_everyones_money() {
     let C = test_content();
     let on = params(7, 0, 1750);
     let (mut st, _, pbar, wbar) = a_town(&on, &C);
-    let parent = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && C.method_name[st.f_method[f]] == "smithy").expect("a smithy of 1750");
-    let (i, m) = (st.f_town[parent], st.f_method[parent]);
+    let parent = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && C.method_name[st.method(f)] == "smithy").expect("a smithy of 1750");
+    let (i, m) = (st.f_town[parent], st.method(parent));
     let K = st.f_K[parent];
     // a sister works of the same concern, in the same town, with room
     let cell = st.town_cells[i].iter().copied().find(|&c| c != st.f_cell[parent] && st.land_use[c] != 0 && st.cell_K_share[c] < 0.1).expect("a cell");
@@ -820,9 +820,9 @@ fn a_family_extends_the_works_it_has() {
     let own: Vec<usize> = alive(st).into_iter().filter(|&f| st.f_owner[f] >= 0 && st.f_parent[f] < 0).collect();
     let mut twice = 0;
     for &f in &own {
-        let m = st.f_method[f];
+        let m = st.method(f);
         let roomy = |g: usize| st.f_K[g] + st.f_order_K[g] < 0.5 * works::max_K(C, P, m) && st.cell_K_share[st.f_cell[g]] < 0.5;
-        if own.iter().any(|&g| g < f && st.f_owner[g] == st.f_owner[f] && st.f_town[g] == st.f_town[f] && st.f_method[g] == m && roomy(g)) {
+        if own.iter().any(|&g| g < f && st.f_owner[g] == st.f_owner[f] && st.f_town[g] == st.f_town[f] && st.method(g) == m && roomy(g)) {
             twice += 1;
         }
     }
@@ -843,8 +843,8 @@ fn first_works(st: &State, C: &Content) -> (usize, usize, std::collections::BTre
     let mut n = 0;
     for f in (0..st.F_count).filter(|&f| st.f_reason[f].kind == "old") {
         n += 1;
-        *on_cell.entry((st.f_town[f], st.f_method[f], st.f_cell[f])).or_default() += 1;
-        *capacity.entry((st.f_town[f], C.method_out[st.f_method[f]])).or_default() += st.f_K[f];
+        *on_cell.entry((st.f_town[f], st.method(f), st.f_cell[f])).or_default() += 1;
+        *capacity.entry((st.f_town[f], st.output(C, f))).or_default() += st.f_K[f];
     }
     (n, on_cell.values().map(|&k| k - 1).sum(), capacity)
 }
@@ -877,7 +877,7 @@ fn a_works_pays_for_its_order_before_its_owners() {
     let f = (0..on.st.F_count)
         .find(|&f| on.st.f_alive[f] && on.st.f_K[f] > 0.0 && on.st.f_order_K[f] == 0.0 && on.st.f_owner.get(f).is_none_or(|&o| o < 0))
         .expect("a standing works with nothing on order and no owner");
-    let (t, m) = (on.st.f_town[f], on.st.f_method[f]);
+    let (t, m) = (on.st.f_town[f], on.st.method(f));
     // an order of ten times its size, its money paid into its cash at once, as a
     // family pays for an extension (`works::extend_for_family`)
     let K = 10.0 * on.st.f_K[f];

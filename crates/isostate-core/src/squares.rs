@@ -838,7 +838,7 @@ fn share_out(x: &[f64], held: &[usize], total: usize) -> Vec<usize> {
 /// docs/rules/works.md part J): a works of the blocks on a town's cell, which
 /// holds no square of its own but floor in the house blocks (`Table::floor`).
 pub fn floored(st: &State, C: &Content, P: &Params, f: usize) -> bool {
-    st.urban.get(st.f_cell[f]).copied().unwrap_or(false) && crate::works::in_blocks(C, P, st.f_method[f])
+    st.urban.get(st.f_cell[f]).copied().unwrap_or(false) && crate::works::in_blocks(C, P, st.method(f))
 }
 
 /// Squares each works should hold this year, by works, from the books. A
@@ -1301,7 +1301,7 @@ fn allot(st: &mut State, C: &Content, P: &Params, year: i64, opening: bool) {
         let mut h = std::mem::take(&mut st.sq.works[f]);
         h.cell = st.f_cell[f];
         let taken = if opening { st.f_born[f].clamp(i16::MIN as i64, i16::MAX as i64) as i16 } else { y16 };
-        grow(st, &mut h, Tenant::Works(f as u32), works_want(C, st.f_method[f]), want[f] - held, taken);
+        grow(st, &mut h, Tenant::Works(f as u32), works_want(C, st.method(f)), want[f] - held, taken);
         st.sq.works[f] = h;
     }
     for (&(r, c), &n) in &pit_want {
@@ -1325,7 +1325,7 @@ fn allot(st: &mut State, C: &Content, P: &Params, year: i64, opening: bool) {
     for f in 0..F {
         if st.f_alive[f] && floored(st, C, P, f) {
             let w = floor_want.entry(st.f_cell[f]).or_insert([0.0; 5]);
-            w[floor_use(C, st.f_method[f]) as usize] += crate::works::land_held(st, C, P, f) * (PER_CELL * 8) as f64;
+            w[floor_use(C, st.method(f)) as usize] += crate::works::land_held(st, C, P, f) * (PER_CELL * 8) as f64;
         }
     }
     let mut town_of = vec![-1i64; N];
@@ -1725,7 +1725,7 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
     for f in 0..st.F_count {
         if st.f_alive[f] && floored(st, C, P, f) {
             let w = floor_want.entry(st.f_cell[f]).or_insert([0.0; 5]);
-            w[floor_use(C, st.f_method[f]) as usize] += crate::works::land_held(st, C, P, f) * (PER_CELL * 8) as f64;
+            w[floor_use(C, st.method(f)) as usize] += crate::works::land_held(st, C, P, f) * (PER_CELL * 8) as f64;
         } else if st.f_alive[f] {
             ks[st.f_cell[f]] += crate::works::land_held(st, C, P, f);
         }

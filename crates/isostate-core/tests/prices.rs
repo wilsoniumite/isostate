@@ -136,7 +136,7 @@ fn a_new_town_takes_its_mother_towns_anchors() {
 /// Towns and goods where some works is making the good.
 fn made_somewhere(s: &Sim) -> Vec<(usize, usize)> {
     let (st, C) = (&s.st, &s.content);
-    let mut v: Vec<(usize, usize)> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0).map(|f| (st.f_town[f], C.method_out[st.f_method[f]])).collect();
+    let mut v: Vec<(usize, usize)> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0).map(|f| (st.f_town[f], st.output(C, f))).collect();
     v.sort();
     v.dedup();
     v
@@ -149,7 +149,7 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let C = &s.content;
     let iron = C.gi("iron");
     let (t, _) = *made_somewhere(&s).iter().find(|&&(_, g)| g == iron).expect("an iron town");
-    let iron_works: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && C.method_out[s.st.f_method[f]] == iron).collect();
+    let iron_works: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && s.st.output(C, f) == iron).collect();
     let step = |P: &Params, months: f64| -> (f64, f64, f64) {
         let mut st = s.st.clone();
         st.inv[(t, iron)] = months * st.outflow[(t, iron)];
@@ -239,7 +239,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
             for month in 0..12 {
                 let fi: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_K[f] > 1e-9).collect();
                 let ft: Vec<usize> = fi.iter().map(|&f| s.st.f_town[f]).collect();
-                let out: Vec<usize> = fi.iter().map(|&f| C.method_out[s.st.f_method[f]]).collect();
+                let out: Vec<usize> = fi.iter().map(|&f| s.st.output(&C, f)).collect();
                 let cap: Vec<f64> = fi.iter().map(|&f| s.st.f_K[f]).collect();
                 let take = prices::merchants_take(&s.st, &P, &ft, &out, &cap);
                 biting += take.iter().filter(|&&v| v < 1.0).count();

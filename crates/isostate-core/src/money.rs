@@ -136,7 +136,7 @@ pub fn limit(st: &State, C: &Content, h: Holder) -> f64 {
     match h {
         Holder::Merchants(t) => C.sum_goods(|g| st.inv[(t, g)].max(0.0).min(SELLABLE_MONTHS * st.outflow[(t, g)].max(0.0)) * st.price[(t, g)]),
         Holder::Works(f) => {
-            let (t, m) = (st.f_town[f], st.f_method[f]);
+            let (t, m) = (st.f_town[f], st.method(f));
             st.f_K[f].max(0.0) * C.sum_goods(|g| C.m_cap[(m, g)] * st.price[(t, g)])
         }
         _ => 0.0,

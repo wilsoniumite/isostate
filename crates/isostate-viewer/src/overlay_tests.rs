@@ -147,15 +147,15 @@ fn prices_and_wages_run_from_the_cheapest_town_to_the_dearest() {
     // coal has a price only at Brill: Ashby's squares are blank, and the inspector says so
     let w = wash_year(&r, 0, Overlay::Price, 1, None);
     assert_eq!(&tint(&w, 1)[..3], &rgb(BLANK));
-    assert_eq!(said(&r, 0, 2, Overlay::Price, 1, None).unwrap(), "Price: Ashby's market has no price for coal this year.");
-    assert_eq!(said(&r, 0, 3, Overlay::Price, 1, None).unwrap(), "Price: \u{00a3}0.80 for coal at Brill, the market this square trades in.");
+    assert_eq!(said(&r, 0, 2, Overlay::Price, 1, None).unwrap(), "Price of coal\tnone at Ashby");
+    assert_eq!(said(&r, 0, 3, Overlay::Price, 1, None).unwrap(), "Price of coal\t\u{00a3}0.80 at Brill");
     // a square outside every market area has no price to take
     let mut lone = strip();
     lone.catch[3] = 0;
-    assert_eq!(said(&lone, 0, 3, Overlay::Price, 0, None).unwrap(), "Price: it trades in no town's market.");
+    assert_eq!(said(&lone, 0, 3, Overlay::Price, 0, None).unwrap(), "Price of grain\tno market");
     let w = wash_year(&r, 0, Overlay::Wages, 0, None);
     assert!(w.legend.note.ends_with("The lowest pay is at Ashby, \u{00a3}2.00, the highest at Brill, \u{00a3}3.00."), "{}", w.legend.note);
-    assert_eq!(said(&r, 0, 2, Overlay::Wages, 0, None).unwrap(), "Wages: a month's work pays \u{00a3}2.00 at Ashby.");
+    assert_eq!(said(&r, 0, 2, Overlay::Wages, 0, None).unwrap(), "Wage\t\u{00a3}2.00 a month at Ashby");
 }
 
 #[test]
@@ -185,12 +185,12 @@ fn where_the_clock_shows_a_month_prices_and_wages_are_the_months() {
     assert!(w.legend.note.contains("at the month's end"), "{}", w.legend.note);
     // the month's prices, not the year's (which have Ashby the cheaper)
     assert!(w.legend.note.ends_with("The cheapest market is Brill at \u{00a3}1.10, the dearest Ashby at \u{00a3}1.20."), "{}", w.legend.note);
-    assert_eq!(said(&r, 0, 2, Overlay::Price, 0, Some(&month)).unwrap(), "Price: \u{00a3}1.20 for grain at Ashby in March 1751, the market this square trades in.");
-    assert_eq!(said(&r, 0, 2, Overlay::Price, 1, Some(&month)).unwrap(), "Price: Ashby's market has no price for coal this month.");
+    assert_eq!(said(&r, 0, 2, Overlay::Price, 0, Some(&month)).unwrap(), "Price of grain, March 1751\t\u{00a3}1.20 at Ashby");
+    assert_eq!(said(&r, 0, 2, Overlay::Price, 1, Some(&month)).unwrap(), "Price of coal, March 1751\tnone at Ashby");
     let w = wash_year(&r, 0, Overlay::Wages, 0, Some(&month));
     assert_eq!(w.legend.title, "Wages in March 1751");
     assert!(w.legend.note.contains("Ashby, \u{00a3}2.50"), "{}", w.legend.note);
-    assert_eq!(said(&r, 0, 2, Overlay::Wages, 0, Some(&month)).unwrap(), "Wages: a month's work paid \u{00a3}2.50 at Ashby in March 1751.");
+    assert_eq!(said(&r, 0, 2, Overlay::Wages, 0, Some(&month)).unwrap(), "Wage, March 1751\t\u{00a3}2.50 a month at Ashby");
     // the views that go by the year take no notice of a month
     assert_eq!(wash_year(&r, 0, Overlay::Rent, 0, Some(&month)).legend.title, wash_year(&r, 0, Overlay::Rent, 0, None).legend.title);
 }
@@ -200,13 +200,13 @@ fn the_inspector_says_what_the_overlay_shows() {
     let r = strip();
     assert_eq!(said(&r, 0, 0, Overlay::Rent, 0, None), None);
     // 12 months of the record's middle value: 10^(128/255*6 - 3) is about 1.03 a month
-    assert_eq!(said(&r, 0, 2, Overlay::Rent, 0, None).unwrap(), "Rent here: about \u{00a3}12 a year.");
+    assert_eq!(said(&r, 0, 2, Overlay::Rent, 0, None).unwrap(), "Rent\t\u{00a3}12 a year");
     // the record's top step is a floor, not a figure
-    assert_eq!(said(&r, 0, 3, Overlay::Rent, 0, None).unwrap(), "Rent here: \u{00a3}12k a year or more.");
-    assert_eq!(said(&r, 0, 2, Overlay::Areas, 0, None).unwrap(), "Market: it buys and sells at Ashby, one of 2 squares that do.");
-    assert_eq!(said(&r, 0, 1, Overlay::Reach, 0, None).unwrap(), "Way to market: Ashby's market is here.");
-    assert_eq!(said(&r, 0, 2, Overlay::Reach, 0, None).unwrap(), "Way to market: Ashby is as far as 6.0 km of flat open country.");
-    assert_eq!(said(&r, 0, 3, Overlay::Reach, 0, None).unwrap(), "Way to market: there is no way from here to any market.");
+    assert_eq!(said(&r, 0, 3, Overlay::Rent, 0, None).unwrap(), "Rent\t\u{00a3}12k+ a year");
+    assert_eq!(said(&r, 0, 2, Overlay::Areas, 0, None).unwrap(), "Market\tAshby \u{00b7} 2 squares");
+    assert_eq!(said(&r, 0, 1, Overlay::Reach, 0, None).unwrap(), "Way to market\tAshby, here");
+    assert_eq!(said(&r, 0, 2, Overlay::Reach, 0, None).unwrap(), "Way to market\t6.0 km to Ashby");
+    assert_eq!(said(&r, 0, 3, Overlay::Reach, 0, None).unwrap(), "Way to market\tnone");
 }
 
 #[test]
@@ -230,7 +230,7 @@ fn the_traffic_view_says_what_went_how_and_a_square_its_busiest_way() {
     assert_eq!(w.legend.title, "What the ways carried in 1752");
     assert!(w.legend.note.contains("97% by rail, 3% by cart") && w.legend.note.contains("near Ashby"), "{}", w.legend.note);
     let s = said(&r, 2, 2, Overlay::Traffic, 0, None).unwrap();
-    assert!(s.starts_with("Traffic: the busiest way from this square, to the east, carried ") && s.contains("by rail in the year; the next, west, ") && s.ends_with("by cart."), "{s}");
+    assert!(s.starts_with("Busiest way, east\t") && s.contains("by rail\nNext way, west\t") && s.ends_with("by cart"), "{s}");
     // a record that keeps no traffic says so
     let mut bare = strip_years(3);
     bare.traffic = Default::default();
@@ -350,7 +350,7 @@ fn made_here_shares_a_crop_by_its_ground_and_takes_a_pit_as_it_is() {
     let w = wash_year(&r, 1, Overlay::Made, 1, None);
     assert_eq!(&tint(&w, 1)[..3], &rgb(BLANK));
     assert_eq!(w.legend.title, "Where coal was made in 1751");
-    assert_eq!(said(&r, 1, 3, Overlay::Made, 1, None).unwrap(), "Output: about 5 of coal in the year, at the pit head.");
+    assert_eq!(said(&r, 1, 3, Overlay::Made, 1, None).unwrap(), "Output of coal\t5 at the pit head");
     // a good of the works goes over each town's own ground, here its middle
     let mut works = strip_years(2);
     works.holds.sectors.clear();
@@ -378,7 +378,7 @@ fn the_deposits_show_what_is_left_and_rule_round_what_was_worked() {
     assert_eq!((tint(&w, 1)[3], tint(&w, 2)[3]), (2, 1));
     assert_eq!(w.legend.low, "none");
     assert!(w.legend.note.ends_with("Of the coal the region began with, 58% is left."), "{}", w.legend.note);
-    assert_eq!(said(&r, 1, 1, Overlay::Deposits, 0, None).unwrap(), "Coal: 0.50 now, of 1.00 when the game began; it has been worked.");
+    assert_eq!(said(&r, 1, 1, Overlay::Deposits, 0, None).unwrap(), "Coal\t50% of the richest, 100% at the start, worked");
     // the whole run's high end is the first year's, before any was worked
     assert!((Scaling::reckon(&r, 1, Overlay::Deposits, 0, Range::Whole).ends.unwrap().hi - year_ends(&r, 0, Overlay::Deposits, 0).unwrap().hi).abs() < 1e-6);
     // a kind of ground the run does not hold says so

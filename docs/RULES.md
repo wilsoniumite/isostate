@@ -66,6 +66,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Cell limit and sister works, works.rs | land holds so much plant | half | `cell_limit` 0.8 of a cell; `hands_per_cell` 2000 m² a hand; shops in blocks of `block_m2` 65, `block_weight` 4; `BUILD_YEARS` 6 |
 | Walk to work, works.rs | commuting costs | half | 2% more labour a unit of path (`walk`) |
 | Review: grow, shrink, close, firms.rs:705-719 | profits and losses | made up in form | grow if return > hurdle and use > 0.65; shrink to 0.85 below use 0.25; close on 3 loss years, cash < −max(6 months, 0.4 × capital), or size < 0.03 of K0 |
+| Counted shops: `works` L, works.rs | small trades are many like shops, followed as a number | the computer's number | `counted_hands` 20 hands at the least size; a counted works' shops close as a flow, a third, a half and the rest in its three years of loss (the review's 3 spread). Held to agree with the works played one by one (tests/works_counted.rs) |
 | Depreciation, by_month.rs | wear | half | `depreciation` 4% a year for every plant |
 | Owners' shares, owners.rs | who paid in is paid out | true | |
 | Fuel ration, fuel.rs | works burn the fuel that came | true | |

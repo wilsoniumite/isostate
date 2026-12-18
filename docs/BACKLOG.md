@@ -8,10 +8,8 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| One window | One game | none yet | ready to start, [design](designs/front-door.md) |
-| Works hold steps, shops are counted | Economy | `works-steps` | being built, [design](designs/works.md) |
 | Ores from the planet | World | `ores-from-the-planet` | being built, [design](designs/goods.md) |
-| The layout | Window | `layout` | built; waits for one window and Stella's yes on pictures |
+| One window | One game | `one-window` | being built, [design](designs/front-door.md) |
 
 ## The order of work
 
@@ -19,21 +17,17 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 1. One window
 
-[Design](designs/front-door.md), piece 1. It touches the viewer's start and end, so it goes before the new layout. Saves has landed. With it goes the core's replay that is left (`save::load`, "drifted", refused orders): saves.md, "To finish", lists the files.
+[Design](designs/front-door.md), piece 1. Being built. With it goes the core's replay that is left (`save::load`, "drifted", refused orders): saves.md, "To finish", lists the files.
 
-### 2. The layout
-
-[Design](designs/screens.md), 1. Built on its branch. Lands after one window. Then the kit and the goods screen.
-
-### 3. Works hold steps, shops are counted
-
-[Design](designs/works.md), W1 and W2. The big one for speed.
-
-### 4. Ores from the planet
+### 2. Ores from the planet
 
 [Design](designs/goods.md), piece 4. Every ore dug from its deposit.
 
-### 5. Prices that ration
+### 3. Map views
+
+[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces, the first the table of measures. Stella's words of 18 December are under Notes. After one window, since both reach the viewer's map.
+
+### 4. Prices that ration
 
 [Design](designs/market.md), pieces 2 and 3. Works' purses still dip below nothing until it is built.
 
@@ -42,6 +36,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
+- The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
 - A colony saved in 1900 opens in the window in about 30 seconds, where it should take five: the works of every cell are laid out on the map at once, on the window's thread (`scatter::place_new_firms`). Keep their ground in the save, or lay them out beside the window.
 - A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.
 - Works' purses still go below nothing in nearly every month, by up to 2% of the island's money: a works buys its inputs and pays its hands at prices that do not ration, and borrows only against its plant (`econ.rs`, `money::pay`). Goes with market, piece 3, prices that ration.
@@ -95,4 +90,5 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 
 A note typed in the game (N) or said in a talk goes here first, dated and word for word, and leaves when a piece has taken it in.
 
+- **18 December, said in a talk, of the map:** "I think I'd like a richer map view, but it's up to you. I think I've realized the map view for me, the maps and the graphs and information like that is key to the sandbox really, and I think you could do things like layer map views on top of each other or really want to do more complex stuff. I mean, I remember that it was already quite complex, but I wanted even more when I was thinking about it, just so many different things." For: map views, order of work 4.
 - **18 December, said in a talk, of regions missing an ore:** "So I was thinking about that ore thing that you mentioned, and that's one of those areas where we might have to force the richness of ores a bit higher, or even after the planet generation, force ores onto the region that you start on, just to make things more playable, because maybe IRL, you need the whole planet to be able to run the full economy front to back. But because you pick a small region, you could just get an economy that just doesn't quite work, just out of bad luck. [...] I think it's very good that you saw that, the reason it wasn't making the goods is because just the ores weren't there, and that's not a fault per se. [...] one option is just not solve it and warn the player basically that a region is missing an important ore, which is actually how Dwarf Fortress does it, and to be honest, I don't think it's too bad. [...] We could do some very rudimentary timed sim so that that ore is available for trade if you don't have it. [...] it would be kind of nice to be able to have a truly isolated state." For: the region's grounds at the pick (small pieces).

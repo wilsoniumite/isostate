@@ -156,10 +156,6 @@ const FAINT_MOST: usize = 4;
 const THINNEST: f32 = 0.5;
 /// The panel's place on the window: clear of the bar across the top, the
 /// timeline under it and the card on the right (main.rs's `INSPECT_W`).
-const PANEL_LEFT: f32 = 14.0;
-const PANEL_TOP: f32 = 86.0;
-const PANEL_RIGHT: f32 = 14.0 + 380.0 + 12.0;
-const PANEL_BOTTOM: f32 = 70.0;
 const PAD: f32 = 16.0;
 /// Space above and below the chart for the title and the foot. The key
 /// takes as many extra lines as its sections need on this screen.
@@ -168,7 +164,7 @@ const FOOT: f32 = 30.0;
 
 /// The chart's size for a window of this size, in pixels of the interface.
 fn chart_size(win: Vec2) -> Vec2 {
-    Vec2::new((win.x - PANEL_LEFT - PANEL_RIGHT - 2.0 * PAD).max(420.0), (win.y - PANEL_TOP - PANEL_BOTTOM - 2.0 * PAD - HEAD - FOOT).max(240.0))
+    Vec2::new((crate::layout::wide(win).x - 2.0 * PAD).max(420.0), (crate::layout::wide(win).y - 2.0 * PAD - HEAD - FOOT).max(240.0))
 }
 
 // ---------------------------------------------------------------- the layout
@@ -733,13 +729,9 @@ fn image(w: usize, h: usize, px: Vec<u8>) -> Image {
 // ---------------------------------------------------------------- the systems
 
 fn spawn_panel(mut commands: Commands) {
-    commands.spawn((crate::window_memory::HudTop::default(),
+    commands.spawn((
+        crate::layout::Place::fill(crate::layout::Slot::Wide),
         Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(PANEL_LEFT),
-            top: Val::Px(PANEL_TOP),
-            right: Val::Px(PANEL_RIGHT),
-            bottom: Val::Px(PANEL_BOTTOM),
             padding: UiRect::all(Val::Px(PAD)),
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(4.0),
@@ -994,7 +986,7 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, info: Optio
                 name.insert((Interaction::default(), Tip::new(title, tip)));
             }
             if matches!(info, Some((false, _))) {
-                col.spawn(text(f, "The clock is looking back: the chart is of the last year closed, and follows the present.", 11.5, MUTED));
+                crate::ui::badge(col, f, "Past year", "The clock is looking back: the chart is of the last year closed, and follows the present.");
             }
         });
         crate::ui::chip_button(row, f, "Close", false, INK, CloseMaking);
@@ -1268,7 +1260,7 @@ fn key(p: &mut ChildSpawnerCommands, f: &Handle<Font>, pl: &Plan, layout: &KeyLa
         } else {
             foot.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row() }).with_children(|r| {
                 r.spawn(text(f, &count, 12.0, MUTED));
-                r.spawn(text(f, "Click a colour to follow its flows or a name to open its card", 11.5, MUTED));
+                crate::ui::how_to_read(r, f, "Click a colour to follow its flows, or a name to open its card.");
             });
         }
     });
@@ -1427,7 +1419,10 @@ pub struct Item {
     pub label: String,
     pub edit: Result<Edit, String>,
     pub tool: Tool,
+    /// terms and figures under the chip
     pub line: String,
+    /// what the chip does, said in its line's tooltip
+    pub tip: String,
 }
 
 /// The menu of a kind: its title, what the hand did to it here, the chips for
@@ -1439,6 +1434,8 @@ pub struct Menu {
     pub done: Vec<String>,
     pub items: Vec<Item>,
     pub head: String,
+    /// what turning a way off does, in the head's tooltip
+    pub head_tip: String,
     pub ways: Vec<(String, Option<Item>)>,
 }
 
@@ -1474,8 +1471,9 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
                 // the tray's own quote (an edit given at 1 January is carried out then, and any
                 // other waits for the next 1 January), and where the site is
                 line: format!("{} · Site {}", crate::sandbox::quote(&o.label, o.cost, o.ret, "1 January"), crate::sandbox::site_words(o.cell, width)),
+                tip: String::new(),
             },
-            Err(why) => Item { label: label.into(), edit: Err(format!("{}: nothing was built.", cap(why))), tool: works, line: format!("None is offered: {why}.") },
+            Err(why) => Item { label: label.into(), edit: Err(format!("{}: nothing was built.", cap(why))), tool: works, line: "None offered".into(), tip: format!("None is offered: {why}.") },
         });
     }
     if let Some(s) = k.standing.first() {
@@ -1485,21 +1483,18 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
             edit: Ok(Edit::CloseWorks { works: s.works }),
             tool: works,
             line: format!(
-                "Closes {} ({}, {}), the smallest of the {n}, at the year's turn.",
+                "{} · {} · smallest of {n}",
                 s.name,
-                s.label.to_lowercase(),
-                if s.plant < 0.05 {
-                    "with no equipment yet".to_string()
-                } else {
-                    format!("up to {} {good} a month", if s.plant < 10.0 { format!("{:.1}", s.plant) } else { sum(s.plant) })
-                }
+                if s.plant < 0.05 { "no equipment yet".to_string() } else { format!("up to {} {good}/mo", if s.plant < 10.0 { format!("{:.1}", s.plant) } else { sum(s.plant) }) }
             ),
+            tip: format!("Closes {} ({}), the smallest of the {n}, at the year's turn.", s.name, s.label.to_lowercase()),
         });
         items.push(Item {
             label: "Close all and forbid this kind here".into(),
             edit: Ok(Edit::CloseKind { town: m.town, good: k.good_name.clone() }),
             tool: works,
-            line: format!("Closes all {n} at the year's turn, and turns off every way of making {good} in {}.", m.name),
+            line: format!("{n} works · at the year's turn"),
+            tip: format!("Closes all {n} at the year's turn, and turns off every way of making {good} in {}.", m.name),
         });
     }
     if faint && !known_faint {
@@ -1508,7 +1503,8 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
                 label: "Discover it here".into(),
                 edit: Ok(crate::sandbox::discover_edit(x.discover.clone().unwrap_or_default(), m.town)),
                 tool: Tool::Idea,
-                line: format!("{} is found in {} at once, by hand: a quarter of the town knows it, and it spreads from there.", x.label, m.name),
+                line: format!("{} · 25% of {} at once", x.label, m.name),
+                tip: format!("{} is found in {} at once, by hand: a quarter of the town knows it, and it spreads from there.", x.label, m.name),
             });
         }
     }
@@ -1516,9 +1512,9 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
         .methods
         .iter()
         .map(|x| {
-            let off = Item { label: format!("Turn off {}", x.label), edit: Ok(Edit::Forbid { town: m.town, method: x.name.clone() }), tool: works, line: String::new() };
+            let off = Item { label: format!("Turn off {}", x.label), edit: Ok(Edit::Forbid { town: m.town, method: x.name.clone() }), tool: works, line: String::new(), tip: String::new() };
             if x.forbidden {
-                let on = Item { label: format!("Turn on {}", x.label), edit: Ok(Edit::Allow { town: m.town, method: x.name.clone() }), tool: works, line: String::new() };
+                let on = Item { label: format!("Turn on {}", x.label), edit: Ok(Edit::Allow { town: m.town, method: x.name.clone() }), tool: works, line: String::new(), tip: String::new() };
                 let left = match x.standing { 0 => String::new(), 1 => ", still used by one firm".into(), n => format!(", still used by {n} firms") };
                 (format!("{}: turned off here by hand{left}", x.label), Some(on))
             } else if x.standing > 0 {
@@ -1526,17 +1522,18 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
             } else if x.known {
                 (format!("{}: known here, used by none", x.label), Some(off))
             } else if let Some(idea) = &x.discover {
-                let find = Item { label: format!("Discover {} here", x.label), edit: Ok(crate::sandbox::discover_edit(idea.clone(), m.town)), tool: Tool::Idea, line: String::new() };
+                let find = Item { label: format!("Discover {} here", x.label), edit: Ok(crate::sandbox::discover_edit(idea.clone(), m.town)), tool: Tool::Idea, line: String::new(), tip: String::new() };
                 (format!("{}: found nowhere yet", x.label), Some(find))
             } else if x.towns > 0 {
-                (format!("{}: known in {} town{}, not here yet; it comes along the trade", x.label, x.towns, if x.towns == 1 { "" } else { "s" }), None)
+                (format!("{}: known in {} town{}, not here yet", x.label, x.towns, if x.towns == 1 { "" } else { "s" }), None)
             } else {
                 (format!("{}: found, and not known here yet", x.label), None)
             }
         })
         .collect();
-    let head = format!("Ways of making {good}. Turning off a method stops new firms using it. Existing firms keep it until they close.");
-    Some(Menu { title, done: k.by_hand.clone(), items, head, ways })
+    let head = format!("Ways of making {good}");
+    let head_tip = "Turning off a method stops new firms using it. Existing firms keep it until they close. A way known in other towns comes here along the trade.".to_string();
+    Some(Menu { title, done: k.by_hand.clone(), items, head, head_tip, ways })
 }
 
 /// The menu's card.
@@ -1674,16 +1671,26 @@ fn draw_menu(
     commands.entity(chart).with_children(|c| {
         c.spawn((node, BackgroundColor(Color::srgb(1.0, 0.99, 0.96)), BorderColor::all(HAND_INK.with_alpha(0.7)), Interaction::default(), FocusPolicy::Block, GlobalZIndex(14), FlowMenu)).with_children(|card| {
             card.spawn(text(&f, &format!("By hand: {}", menu.title), 14.0, HAND_INK));
-            for l in menu.done.iter().rev().take(3).rev() {
-                card.spawn(text(&f, l, 11.0, HAND_INK.with_alpha(0.85)));
+            // what the hand did to this kind here: a term and a count, the lines (the newest three) in its tooltip
+            if !menu.done.is_empty() {
+                let lines: Vec<String> = menu.done.iter().rev().take(3).rev().cloned().collect();
+                let term = format!("Done by hand here \u{b7} {}", menu.done.len());
+                card.spawn((text(&f, &term, 11.0, HAND_INK.with_alpha(0.85)), Tip::new(&term, TipBody { term: term.clone(), says: words::plain(lines.join("\n")), ..default() })));
             }
             for item in &menu.items {
                 card.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
                     row.spawn(Node::default()).with_children(|r| crate::ui::chip_button(r, &f, &item.label, false, HAND_INK, HandChip(item.clone())));
-                    crate::ui::money_line(row, &f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED });
+                    if !item.line.is_empty() {
+                        // the line is terms and figures; what the chip does is in its tooltip
+                        let mut line = row.spawn(Node::default());
+                        if !item.tip.is_empty() {
+                            line.insert(Tip::new(&item.label, TipBody { term: item.label.clone(), says: words::plain(item.tip.clone()), ..default() }));
+                        }
+                        line.with_children(|l| crate::ui::money_line(l, &f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED }));
+                    }
                 });
             }
-            card.spawn((Node { margin: UiRect::top(Val::Px(6.0)), ..default() }, text(&f, &menu.head, 11.0, MUTED)));
+            card.spawn((Node { margin: UiRect::top(Val::Px(6.0)), ..default() }, text(&f, &menu.head, 11.0, MUTED), Tip::new(&menu.head, TipBody { term: menu.head.clone(), says: words::plain(menu.head_tip.clone()), ..default() })));
             for (words, chip) in &menu.ways {
                 card.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
                     row.spawn(text(&f, words, 11.5, INK));

@@ -264,6 +264,16 @@ impl<K: Bin + Ord> Bin for BTreeSet<K> {
     }
 }
 
+/// A works' steps, as their list.
+impl Bin for isostate_core::works::Steps {
+    fn put(&self, w: &mut Vec<u8>) {
+        self.iter().collect::<Vec<usize>>().put(w);
+    }
+    fn get(r: &mut &[u8]) -> Self {
+        isostate_core::works::Steps::of(&Vec::<usize>::get(r)).expect("a works has a step")
+    }
+}
+
 /// The new land's island, which is off under the game's rules: never written.
 impl Bin for Box<Landform> {
     fn put(&self, _w: &mut Vec<u8>) {
@@ -633,8 +643,8 @@ state_parts! {
     town_active: "towns", town_node: "towns", town_founded: "towns", town_new: "towns", town_name: "towns", used_names: "towns", pop: "towns",
     land_use: "cells", cover: "cells", road: "cells", rail: "cells", road_quiet: "cells", firm_at: "cells", cell_K_share: "cells", land_rent_only: "cells",
     derelict_timer: "cells", cell_rent: "cells", cell_flow: "cells", traffic: "cells", urban: "cells", urban_res: "cells", water: "cells",
-    F_count: "firms", f_alive: "firms", f_method: "firms", f_cell: "firms", f_town: "firms", f_born: "firms", f_died: "firms", f_loss_years: "firms",
-    f_parent: "firms", f_K: "firms", f_order_K: "firms", f_cash: "firms", f_rent: "firms", f_u: "firms", f_fill: "firms", f_prod: "firms",
+    F_count: "firms", f_alive: "firms", f_steps: "firms", f_cell: "firms", f_town: "firms", f_born: "firms", f_died: "firms", f_loss_years: "firms",
+    f_parent: "firms", f_K: "firms", f_shops: "firms", f_joined: "firms", f_order_K: "firms", f_cash: "firms", f_rent: "firms", f_u: "firms", f_fill: "firms", f_prod: "firms",
     f_profit_acc: "firms", f_out_acc: "firms", f_cost_m: "firms", f_labor: "firms", f_order: "firms", f_name: "firms", f_reason: "firms",
     new_firms_year: "firms", closed_year: "firms",
     hh_cash: "money", lord_cash: "money", merch_cash: "money", hh_income: "money", lord_income: "money", hh_income_prev: "money", lord_income_prev: "money",

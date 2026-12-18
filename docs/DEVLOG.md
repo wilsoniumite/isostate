@@ -4,7 +4,7 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-18: honest goods, first money, saves
+## 2026-12-18: honest goods, first money, saves, the layout, counted shops
 
 **Goods from one command.** `cargo run -p isostate-matter -- compile` writes every file of `data/matter`, and a test fails when the files differ from what it writes. Goods are named by matter's keys (meat, el_cu, machine_hoist) and no longer by row numbers. Every number a person chose for the goods is listed, with its reason, in [goods-choices.md](designs/goods-choices.md).
 
@@ -19,6 +19,10 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 **Saves that keep the world.** A saved game holds the whole state, packed, with a picture and a head that the Load page reads, and opens straight to its month. Nothing is played again. Every field of the state is kept by a `keep!` list, so a field that is not kept does not compile, and a fingerprint refuses a file of another shape in one sentence. Saved at 1800 and opened, a game plays on equal to the byte. A colony of 1900 is 129 MB and opens in about 30 seconds, most of it laying out the works on the map. In the game: Load game, with Copy and Delete.
 
 ## 2026-12-17: one game
+
+**The layout.** A rail of pages on the left (Goods, People, Towns, Ideas, Money, News, and Edit and Rules at its foot) and one panel beside it, with a trail at its head such as Region, Bramham, coal. A click on a town, a works or a good opens it in that panel, in place of the three cards that piled up on the right. The date and the speeds sit top right, the map's views and their legend in a column on the right, 22% of the window. The tray of tools is gone: people, money and a university are edited on the town's page, a works closed on its own, the ground's brush on the Deposits view. Panels show terms, numbers and bars; their sentences moved into tooltips ([screens.md](designs/screens.md), 1). Stella of the pictures: "I think the layout change is definitely an improvement."
+
+**Works hold steps, and small shops are counted.** A works holds a list of steps, one each for now, and every read of its method or output goes through it, so a works of several steps under one roof can come next ([works.md](designs/works.md), W1). A step that needs fewer than 20 hands at its least size is counted: its shops in one town on one cell are one row with a number of shops and what the new ones still have on order. Three things had to be right before counting played like the shops one by one, each found by tracing where the two games parted: a shop being built must not hold back those at work, a works losing money closes its shops a few at a time, and a shop on order counts at its ordered size. The two games cannot agree within a few per cent by 1900, because a change of one part in a million million already moves output and prices by a third; so the test holds counting to the size of that nudge, and it moves output 11% further than the nudge does on six islands. The colony of planet 7 plays its slowest year in 2.9 seconds where it took 7.0, and 1750 to 2000 in 344 seconds where it took 734. Counting per town and not per cell would be faster still, and would lose where each shop stands on the map.
 
 **The 300-goods game is the main line.** Stella: "Yeah, make it the main line." Version 0.6.0 keeps the 30-goods game under its tag. In the game: the main menu, Start game.
 

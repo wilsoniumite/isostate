@@ -189,7 +189,7 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
     let pop = mean("pop");
     let mut made = vec![false; C.G];
     for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0) {
-        for &(g, _) in &C.method_outputs[st.f_method[f]] {
+        for &(g, _) in &C.method_outputs[st.method(f)] {
             made[g] = true;
         }
     }
@@ -206,7 +206,8 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
             mean("gdp_pc"),
             last("towns"),
             made.iter().filter(|&&m| m).count() as f64,
-            st.f_alive.iter().filter(|&&a| a).count() as f64,
+            // works (L): a counted works counts its shops
+            (0..st.F_count).filter(|&f| st.f_alive[f]).map(|f| st.shops(f)).sum::<f64>(),
             hungry as f64,
             debt / st.money_now.max(f64::MIN_POSITIVE),
             last("rail_km"),

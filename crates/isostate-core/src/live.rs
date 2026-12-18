@@ -594,7 +594,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         .map(|f| LiveFirm {
             id: f,
             name: st.f_name[f].clone(),
-            method: st.f_method[f],
+            method: st.method(f),
             cell: st.f_cell[f],
             town: st.f_town[f],
             born: st.f_born[f],

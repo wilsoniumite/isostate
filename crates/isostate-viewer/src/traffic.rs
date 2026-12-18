@@ -221,40 +221,8 @@ pub fn partners(r: &Replay, k: usize, t: usize, most: usize) -> Vec<Partner> {
     by
 }
 
-/// How many partners a town's card names.
+/// How many partners a town's page lists (town_page.rs).
 pub const PARTNERS: usize = 5;
-
-fn goods_words(r: &Replay, p: &Pair) -> String {
-    let names: Vec<String> = p.lead.iter().filter(|&&g| g != tf::NO_GOOD).filter_map(|&g| r.header.goods.get(g as usize)).map(|g| g.label.to_lowercase()).collect();
-    names.join(", ")
-}
-
-fn worth(v: f32) -> String {
-    format!("\u{00a3}{}", crate::ui::thousands(crate::overlay::round_sig(v).max(v.min(1.0))))
-}
-
-/// The lines a town's card ends with: "Trades most with, in 1900", then each
-/// of its five largest partners with what goes each way. None where the run
-/// kept no books, or the town traded with nobody that year.
-pub fn trade_lines(r: &Replay, k: usize, t: usize) -> Option<String> {
-    let ps = partners(r, k, t, PARTNERS);
-    if ps.is_empty() {
-        return None;
-    }
-    let year = r.y0 + k as i32;
-    let mut s = format!("Trades most with, in {year} (the year's worth at the seller's prices; weight in the goods' units):");
-    for p in &ps {
-        let name = r.header.towns.get(p.town).map_or("another town", |t| t.name.as_str());
-        let side = |q: &Option<Pair>, verb: &str| -> Option<String> {
-            q.filter(|q| q.value >= 0.5).map(|q| format!("{verb} {} of {} ({} by weight)", worth(q.value), goods_words(r, &q), crate::ui::thousands(q.weight)))
-        };
-        let parts: Vec<String> = [side(&p.sold, "sells it"), side(&p.bought, "buys from it")].into_iter().flatten().collect();
-        if !parts.is_empty() {
-            s.push_str(&format!("\n{name}: {}.", parts.join("; ")));
-        }
-    }
-    Some(s)
-}
 
 // ------------------------------------------------------------------ the carts
 

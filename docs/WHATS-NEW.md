@@ -4,6 +4,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Small shops are counted together.** Twenty smithies in a town are one row now, with a count of shops. The slowest year of a colony takes under 3 seconds where it took 7. The smiths did not notice.
+
+**One panel on the left.** A rail of pages sits on the left: Goods, People, Towns, Ideas, Money and News. Beside it opens one panel, with a trail at its head. The date and the speeds are top right, the map's views on the right. The tray of tools is gone: each edit sits on the page of what it changes.
+
 **Saves that keep the world.** A saved game opens at its month without playing its years again. Load game shows each save's date, people and picture, and can copy or delete it. Saves from before this version no longer open. They had a good run.
 
 **Honest goods.** A farm hand of 1750 feeds what one fed then. People are no longer rich from the first month, and the settled start keeps its people. Mines are timber, a horse and a pump until concrete is found. A good nobody can make shows no price.

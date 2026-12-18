@@ -7,6 +7,7 @@
 | [saves.md](saves.md) | Saves that keep the world. First on the road |
 | [front-door.md](front-door.md) | One window, the planet page, named planets |
 | [screens.md](screens.md) | The layout, the goods screen, the map's layers, the slice, people |
+| [map-views.md](map-views.md) | The map's views: layers stacked, the graph on the timeline, time, comparing |
 | [goods.md](goods.md) | Goods from matter, everything raw from a place, who knows how |
 | [works.md](works.md) | Shops counted, works named, several steps under one roof, capital |
 | [market.md](market.md) | Prices that ration, merchants, freight and news |

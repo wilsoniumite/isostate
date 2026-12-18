@@ -109,7 +109,7 @@ fn a_growing_branch_cannot_profit_by_discounting_the_wool() {
     // what the family has of the loom's trade, built and on order: a branch
     // extends a works it has before it founds another (docs/rules/works.md, part E)
     let held = |st: &isostate_core::State| -> f64 {
-        (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_owner[f] == 0 && st.f_method[f] == m).map(|f| st.f_K[f] + st.f_order_K[f]).sum()
+        (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_owner[f] == 0 && st.method(f) == m).map(|f| st.f_K[f] + st.f_order_K[f]).sum()
     };
     let before = held(st);
     // (the price the works gets is the town's less the merchant's spread, works.md part C)

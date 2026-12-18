@@ -326,9 +326,11 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
     p.spawn((Node { height: Val::Px(1.0), margin: UiRect::vertical(Val::Px(6.0)), ..default() }, BackgroundColor(RULE)));
     p.spawn(text(f, &format!("Its ideas, {} to {}", l.from, l.to), 15.5, INK));
     let count = |s: Stands| l.groups.iter().flat_map(|g| g.1.iter()).filter(|c| c.2 == s).count();
-    p.spawn(text(f, &format!("{} known here, {} known elsewhere in the region (greyed), {} found nowhere yet (faint).", count(Stands::Here), count(Stands::Elsewhere), count(Stands::Nowhere)), 12.0, MUTED));
+    p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
+        row.spawn(text(f, &format!("Here {} \u{00b7} elsewhere {} \u{00b7} nowhere {}", count(Stands::Here), count(Stands::Elsewhere), count(Stands::Nowhere)), 12.0, MUTED));
+        crate::ui::how_to_read(row, f, "Known here; known elsewhere in the region (greyed); found nowhere yet (faint). A short tick for each idea learnt from the other towns, a tall one for each found here, in the hand's ink if by hand. Click an idea to see what it opened, where it is known, or what it waits on. A click on one found nowhere yet discovers it here by hand, and the card then offers to take it back.");
+    });
     strip(p, f, l);
-    p.spawn(text(f, "A short tick for each idea learnt from the other towns, a tall one for each found here, in the hand's ink if by hand.", 11.0, MUTED));
     // the line of the idea chosen; after a discovery here by hand, what it waited on before and the
     // chip that takes it back
     match &l.chosen {
@@ -344,9 +346,7 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
                 });
             }
         }
-        None => {
-            p.spawn((text(f, "Click an idea to see what it opened, where it is known, or what it waits on. A click on one found nowhere yet (faint) discovers it here by hand, and the card then offers to take it back.", 11.5, MUTED), Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
-        }
+        None => {}
     }
     let chosen = l.chosen.as_ref().map(|c| c.0.as_str());
     for (g, (name, ideas)) in l.groups.iter().enumerate() {
