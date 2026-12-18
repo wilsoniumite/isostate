@@ -1794,6 +1794,15 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
 #[derive(Component)]
 struct LegendCard;
 
+/// The column's list, which scrolls inside its card (`ui::scroll_list`) when the chosen view's
+/// legend is longer than the room under the clock (a window 720 tall, the Deposits view and its brush).
+#[derive(Component)]
+struct LegendBody;
+
+/// The chosen view's row and its legend under it, which the list scrolls to when a view is chosen.
+#[derive(Component)]
+struct Chosen;
+
 /// Room for a good's name between Back and Next on the price map's card: a label of 24 characters.
 const GOOD_BOX_W: f32 = 172.0;
 /// The card's padding either side: its figures are laid out to the column's width less this.
@@ -1824,24 +1833,66 @@ pub struct TrendChip(pub Option<Span>);
 pub struct MoverRow(pub usize);
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostStartup, setup).add_systems(Update, (input, paint, legend_card).chain());
+    app.add_systems(PostStartup, setup).add_systems(Update, (input, paint, legend_card, reveal).chain());
 }
 
 fn setup(mut commands: Commands) {
-    // the map's column, under the clock (layout.rs); its contents are made by legend_card
-    commands.spawn((
-        ui::card(Node {
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(2.0),
-            padding: UiRect::axes(Val::Px(CARD_PAD), Val::Px(10.0)),
-            border_radius: BorderRadius::all(Val::Px(16.0)),
-            overflow: Overflow::scroll_y(),
-            ..default()
-        }),
-        crate::layout::Place::fit(crate::layout::Slot::Column),
-        LegendCard,
-        crate::showcase::NotInShowcase,
-    ));
+    // the map's column, under the clock (layout.rs); its list scrolls under the wheel (ui.rs's
+    // `wheel_lists`), and its contents are made by legend_card
+    commands
+        .spawn((
+            ui::card(Node {
+                flex_direction: FlexDirection::Column,
+                padding: UiRect::new(Val::Px(CARD_PAD), Val::Px(CARD_PAD - ui::THUMB_ROOM), Val::Px(10.0), Val::Px(10.0)),
+                border_radius: BorderRadius::all(Val::Px(16.0)),
+                ..default()
+            }),
+            bevy::ui::RelativeCursorPosition::default(),
+            crate::layout::Place::fit(crate::layout::Slot::Column),
+            LegendCard,
+            crate::showcase::NotInShowcase,
+        ))
+        .with_children(|p| {
+            let card = p.target_entity();
+            ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(2.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, LegendBody, |_| {});
+        });
+}
+
+/// A view chosen, the list scrolls as little as it must to show its row and its legend whole, or
+/// its row at the top where the legend is longer than the room.
+#[allow(clippy::type_complexity)]
+fn reveal(
+    ov: Res<MapOverlay>,
+    mut last: Local<Option<Overlay>>,
+    mut pending: Local<bool>,
+    chosen: Query<(&ComputedNode, &bevy::ui::UiGlobalTransform), (With<Chosen>, Without<LegendBody>)>,
+    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform), With<LegendBody>>,
+) {
+    if ov.kind != *last {
+        *last = ov.kind;
+        *pending = ov.kind.is_some();
+    }
+    if !*pending {
+        return;
+    }
+    let Ok((mut s, list, at)) = body.single_mut() else { return };
+    let spans: Vec<(f32, f32)> = chosen.iter().filter(|(c, _)| c.size().y > 0.0).map(|(c, t)| (t.translation.y - c.size().y / 2.0, t.translation.y + c.size().y / 2.0)).collect();
+    // (laid out the frame after the card was made again)
+    if spans.len() < 2 || list.size().y <= 0.0 {
+        return;
+    }
+    *pending = false;
+    let k = list.inverse_scale_factor;
+    let (view_top, room) = (at.translation.y - list.size().y / 2.0, list.size().y);
+    let now = list.scroll_position.y;
+    // in the list's own pixels, from the top of what it holds
+    let top = spans.iter().map(|s| s.0).fold(f32::MAX, f32::min) - view_top + now;
+    let bottom = spans.iter().map(|s| s.1).fold(f32::MIN, f32::max) - view_top + now;
+    let most = (list.content_size().y - room).max(0.0);
+    let want = now.max(bottom - room).min(top).clamp(0.0, most);
+    if (want - now).abs() > 0.5 {
+        s.0.y = want * k;
+    }
 }
 
 /// M steps through the overlays (with Shift, backwards) and G through the
@@ -2152,7 +2203,8 @@ fn legend_card(
     sheet: Option<Res<crate::shots::Sheet>>,
     layout: Res<crate::layout::Layout>,
     mut drawn_w: Local<f32>,
-    mut card: Query<(Entity, Option<&Children>, &mut Visibility), With<LegendCard>>,
+    mut card: Query<&mut Visibility, With<LegendCard>>,
+    body: Query<(Entity, Option<&Children>), With<LegendBody>>,
 ) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
     // the legend's figures are laid out to the column's width, which a narrower window narrows
@@ -2160,7 +2212,7 @@ fn legend_card(
     if ov.card == Some(ov.version) && *drawn_w == card_w {
         return;
     }
-    let Ok((e, children, mut vis)) = card.single_mut() else { return };
+    let (Ok(mut vis), Ok((e, children))) = (card.single_mut(), body.single()) else { return };
     // the standard shots are of the island: the map's column is left out of them while the map is plain, as the news is
     vis.set_if_neq(if sheet.is_some() && ov.kind.is_none() { Visibility::Hidden } else { Visibility::Inherited });
     ov.card = Some(ov.version);
@@ -2198,7 +2250,9 @@ fn legend_card(
                 FocusPolicy::Block,
                 OverlayChip(Some(o)),
             ));
-            if !on {
+            if on {
+                r.insert(Chosen);
+            } else {
                 r.insert((ui::Hoverable, ui::ClearAtRest));
             }
             r.with_children(|row| {
@@ -2221,7 +2275,7 @@ fn legend_card(
                 continue;
             }
             let Some(l) = &legend else { continue };
-            p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::new(Val::Px(0.0), Val::Px(0.0), Val::Px(2.0), Val::Px(8.0)), ..default() }).with_children(|p| legend_body(p, &f, o, l, card_w, accent, trend_on, &chosen));
+            p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::new(Val::Px(0.0), Val::Px(0.0), Val::Px(2.0), Val::Px(8.0)), ..default() }, Chosen)).with_children(|p| legend_body(p, &f, o, l, card_w, accent, trend_on, &chosen));
         }
     });
 }
