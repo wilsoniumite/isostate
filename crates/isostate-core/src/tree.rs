@@ -1003,7 +1003,9 @@ pub fn keeps(C: &Content, g: usize) -> bool {
 /// months of sales they mean to hold (`stock_months`, or the island's
 /// `price_target_months`) times the smoothed sales `outflow`, as a share of the
 /// larger. For a good that does not keep, the month's asking against its
-/// making, `(asked - made) / max(asked, made)`, and nothing where neither.
+/// making, `(asked - made) / max(asked, made)`. Nothing where the larger of the
+/// two is a crumb (`prices::UNIT_CRUMB`): a millionth of a unit missing is no
+/// shortage.
 pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, asked: f64, made: f64) -> f64 {
     // a good that spoils is read as one that does not keep
     let months = C.stock_months.get(g).copied().flatten();
@@ -1011,7 +1013,7 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
     match months {
         Some(m) if m == 0.0 => {
             let big = asked.max(made);
-            if big > 0.0 { (asked - made) / big } else { 0.0 }
+            if big >= crate::prices::UNIT_CRUMB { (asked - made) / big } else { 0.0 }
         }
         Some(m) => gap_of(m * outflow, stock),
         None => gap_of(P.price_target_months * outflow, stock),
@@ -1019,10 +1021,10 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
 }
 
 /// How far `stock` is below `target`, as a share of the larger, and nothing
-/// where both are nothing.
+/// where both are crumbs (`prices::UNIT_CRUMB`).
 fn gap_of(target: f64, stock: f64) -> f64 {
     let big = target.max(stock);
-    if big > 0.0 { (target - stock) / big } else { 0.0 }
+    if big >= crate::prices::UNIT_CRUMB { (target - stock) / big } else { 0.0 }
 }
 
 /// The stock the merchants mean to hold of good `g` against smoothed sales of

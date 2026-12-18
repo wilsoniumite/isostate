@@ -6,7 +6,8 @@
 //!   error when the month's money check fails, `sim::check_money`, so a run
 //!   that plays through has also held the money check in every month);
 //! - keep every price, stock and wage a number, in every town on the map, at
-//!   the end of every month, and every price and the wage in the series;
+//!   the end of every month, and the wage in the series, and every price in
+//!   it but that of a good with a price in no town, which is none;
 //! - give a game saved in the middle of `SAVED` that, opened again, plays on
 //!   to the end of `SAME` exactly as the game that was never closed
 //!   (`save::check`, the fingerprint of the whole history so far);
@@ -62,11 +63,29 @@ fn all_numbers(game: &Game, start: &str) {
 fn month(game: &mut Game, start: &str) {
     let (year, m) = (game.sim.year, game.month);
     match game.month() {
-        Ok(true) => {
-            game.turn();
+        Ok(end) => {
+            priced_or_none(game, start);
+            if end {
+                game.turn();
+            }
         }
-        Ok(false) => {}
         Err(e) => panic!("{start}: the run stopped in month {} of {year}: {e}", m + 1),
+    }
+}
+
+/// The month just played gave every good a price in the island's series if
+/// it had one in some town, and none (not a number) if it had one in no town
+/// (docs/rules/prices.md, "No price without a maker"): the only way a price
+/// in the series may fail to be a number.
+fn priced_or_none(game: &Game, start: &str) {
+    let st = &game.sim.st;
+    let c = &game.sim.content;
+    let k = game.sim.t - 1;
+    for g in 0..c.G {
+        let some = (0..st.T_max).any(|t| st.town_active[t] && isostate_core::prices::has_price(st, t, g));
+        let v = st.series.get(&format!("price_{}", c.good_name[g]))[k];
+        let ok = if some { v.is_finite() } else { v.is_nan() };
+        assert!(ok, "{start}: the series' price of {} is {v} in {}-{:02}, and it has a price in {} town", c.good_name[g], 1750 + k / 12, 1 + k % 12, if some { "some" } else { "no" });
     }
 }
 
@@ -90,35 +109,14 @@ fn whole_game(landfall: bool) {
         }
     }
 
-    // the series: every price and the wage, in every month played; a good with a
-    // price in no town has none (not a number), and that is the only way a price
-    // may fail to be a number (docs/rules/prices.md, "No price without a maker")
+    // the series: the wage in every month played (and every price, month by
+    // month, in `priced_or_none`)
     let series = &game.sim.st.series;
     let months = game.sim.t;
-    for (name, data) in series.names.iter().zip(&series.data) {
-        if name == "wage" || name.starts_with("price_") {
-            let bad = |v: &f64| if name == "wage" { !v.is_finite() } else { v.is_infinite() };
-            if let Some(k) = data[..months].iter().position(bad) {
-                panic!("{start}: {name} is {} in {}-{:02}", data[k], 1750 + k / 12, 1 + k % 12);
-            }
-        }
+    let wage = series.get("wage");
+    if let Some(k) = wage[..months].iter().position(|v| !v.is_finite()) {
+        panic!("{start}: the wage is {} in {}-{:02}", wage[k], 1750 + k / 12, 1 + k % 12);
     }
-
-    // makers: of the goods begun by the last year, the share made in it
-    let c = &game.sim.content;
-    let begun: Vec<usize> = (0..c.G).filter(|&g| c.good_begun(g, LAST, &game.sim.st.tech_year)).collect();
-    let made: Vec<usize> =
-        begun.iter().copied().filter(|&g| series.get(&format!("out_{}", c.good_name[g]))[months - 12..months].iter().any(|&q| q > 0.0)).collect();
-    let share = made.len() as f64 / begun.len() as f64;
-    let unmade: Vec<&str> = begun.iter().filter(|g| !made.contains(g)).map(|&g| c.good_name[g].as_str()).collect();
-    eprintln!(
-        "{start}: {} of {} goods begun by {LAST} (of {} in all) were made in it; {:.0} s to here",
-        made.len(),
-        begun.len(),
-        c.G,
-        clock.elapsed().as_secs_f64()
-    );
-    assert!(share >= MAKERS, "{start}: only {} of the {} goods begun by {LAST} had a maker in it; none made: {}", made.len(), begun.len(), unmade.join(" "));
 
     // the game saved in SAVED, opened again, goes on to the same SAME
     let text = saved.expect("the game passed the middle of the year it is saved in");
@@ -136,6 +134,23 @@ fn whole_game(landfall: bool) {
         same,
         "{start}: the game saved in {SAVED} and opened again is not the same game at the end of {SAME} as the one never closed"
     );
+
+    // makers: of the goods begun by the last year, the share made in it
+    let c = &game.sim.content;
+    let begun: Vec<usize> = (0..c.G).filter(|&g| c.good_begun(g, LAST, &game.sim.st.tech_year)).collect();
+    let made: Vec<usize> =
+        begun.iter().copied().filter(|&g| series.get(&format!("out_{}", c.good_name[g]))[months - 12..months].iter().any(|&q| q > 0.0)).collect();
+    let share = made.len() as f64 / begun.len() as f64;
+    let unmade: Vec<&str> = begun.iter().filter(|g| !made.contains(g)).map(|&g| c.good_name[g].as_str()).collect();
+    eprintln!(
+        "{start}: {} of {} goods begun by {LAST} (of {} in all) were made in it; {:.0} s to here",
+        made.len(),
+        begun.len(),
+        c.G,
+        clock.elapsed().as_secs_f64()
+    );
+    assert!(share >= MAKERS, "{start}: only {} of the {} goods begun by {LAST} had a maker in it; none made: {}", made.len(), begun.len(), unmade.join(" "));
+
     eprintln!("{start}: done in {:.0} s", clock.elapsed().as_secs_f64());
 }
 
