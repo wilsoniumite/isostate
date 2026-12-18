@@ -1692,10 +1692,12 @@ fn paint_migration(x: &Ctx) -> Wash {
         return wash_of(cells, Vec::new(), no_scale(title, format!("Nobody moved from one town to another in {}.", x.year())), 0.5, false);
     }
     let everyone = crate::arcs::all_moved(r, k).max(between);
+    let drawn = crate::arcs::people_drawn(&all);
     let mut note = format!(
-        "Each arc is the people who moved from one town to another in the year, wide where they left and narrow where they arrived. {} moved between towns, and the arcs, the largest moves, carry {} of them.",
+        "Each arc is what one town lost to another in the year, those who went each way set against each other: wide where they left, narrow where they arrived. The largest are drawn, until they carry half of it. Each town's ring is what it gained, in green, or lost, in rust. {} moved between towns, {} of them net along {} arcs.",
         ui::thousands(everyone),
-        ui::thousands(between)
+        ui::thousands(drawn.iter().map(|m| m.2).sum::<f32>()),
+        drawn.len()
     );
     if by_sea > 0.0 {
         note += &format!(" {} came by ship, drawn from the sea to the port they landed at.", ui::thousands(by_sea));

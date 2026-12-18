@@ -37,6 +37,9 @@ pub fn plugin(app: &mut App) {
     app.add_systems(Update, (make, place, click_works).chain().after(crate::overlay::paint));
 }
 
+/// The Migration's rings: a town that gained people, and one that lost them.
+pub const GAINED: Color = Color::srgba(0.12, 0.52, 0.45, 0.9);
+pub const LOST: Color = Color::srgba(0.72, 0.30, 0.12, 0.9);
 /// The paper of the marks.
 const PAPER: Color = Color::srgba(0.99, 0.97, 0.92, 0.88);
 /// The contours' ink, as the ground's shader draws their lines (terrain.wesl).
@@ -65,6 +68,21 @@ fn make(mut commands: Commands, ov: Res<MapOverlay>, data: Res<Data>, font: Res<
             BorderColor::all(INK.with_alpha(0.85)),
             Visibility::Hidden,
             // (under the towns' names, which stand over their discs)
+            GlobalZIndex(-2),
+            At { p: ground(x, z), half: Vec2::splat(radius) },
+        ));
+    }
+    // the Migration's rings: round each town's disc (or its point, where it has none), as wide as
+    // what it gained, in the sea's green, or lost, in rust
+    for &(t, width, gained) in &ov.marks.rings {
+        let Some(&(x, z)) = r.header.towns.get(t).and_then(|tw| data.cen.get(tw.node)) else { continue };
+        let disc = ov.marks.discs.iter().find(|d| d.0 == t).map_or(3.0, |d| d.1);
+        let radius = disc + 1.0 + width;
+        let d = 2.0 * radius;
+        commands.spawn((
+            Node { position_type: PositionType::Absolute, width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(width)), border_radius: BorderRadius::all(Val::Px(radius)), ..default() },
+            BorderColor::all(if gained { GAINED } else { LOST }),
+            Visibility::Hidden,
             GlobalZIndex(-2),
             At { p: ground(x, z), half: Vec2::splat(radius) },
         ));

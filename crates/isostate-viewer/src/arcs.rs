@@ -90,8 +90,16 @@ pub fn drawn(mut arcs: Vec<(usize, usize, f32)>) -> Vec<(usize, usize, f32)> {
 pub const FAINT: f32 = 1.0 / 40.0;
 /// The most arcs drawn in a year.
 pub const MOST: usize = 120;
-/// The most people's arcs drawn in a year: each is long, and fewer read (all the record keeps).
-const PEOPLE_MOST: usize = isostate_core::record::MOVE_MOST;
+/// The people's arcs drawn in a year: the largest net moves between two towns that together carry
+/// this share of the year's net moves between towns, and no more than `PEOPLE_MOST` of them. Until 18
+/// December 2026 every pair the record keeps was drawn both ways, sixty at most, and a late year
+/// was a bundle of long straight arcs across the whole map, most of them a pair's two ways
+/// cancelling; the rest of the moves now stand in each town's ring (`rings`).
+pub const PEOPLE_SHARE: f32 = 0.5;
+const PEOPLE_MOST: usize = 16;
+/// The widest a town's ring of migration is drawn, in pixels, and the narrowest drawn at all.
+pub const RING_MAX: f32 = 7.0;
+const RING_LEAST: f32 = 1.5;
 
 /// What each town's arcs of good `g` in year `k` add up to: what went out of it, and what came in.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -146,8 +154,7 @@ pub fn reached(r: &Replay, cen: &[(f32, f32)], k: usize, good: usize) -> Vec<cra
 /// The same for the migration's arcs: between towns, and from the sea to a port.
 pub fn reached_moves(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<crate::edges::Reaches> {
     let all = moves(r, k);
-    let mut between = drawn(all.iter().filter_map(|&(a, b, q)| Some((a?, b, q))).collect());
-    between.drain(..between.len().saturating_sub(PEOPLE_MOST));
+    let between = people_drawn(&all);
     let mut out: Vec<crate::edges::Reaches> = between.into_iter().filter_map(|(a, b, q)| Some(crate::edges::Reaches { from: Some(a), to: b, q, p0: town_at(r, cen, a)?, p1: town_at(r, cen, b)? })).collect();
     out.extend(all.iter().filter(|m| m.0.is_none()).filter_map(|&(_, b, q)| Some(crate::edges::Reaches { from: None, to: b, q, p0: offshore(r, cen, b)?, p1: town_at(r, cen, b)? })));
     out
@@ -163,6 +170,60 @@ fn town_at(r: &Replay, cen: &[(f32, f32)], t: usize) -> Option<Vec2> {
 pub fn moves(r: &Replay, k: usize) -> Vec<(Option<usize>, usize, f32)> {
     let sea = isostate_core::record::FROM_SEA;
     r.holds.moves.get(k).into_iter().flatten().filter(|m| m.1 != sea).map(|&(a, b, q)| ((a != sea).then_some(a as usize), b as usize, q)).collect()
+}
+
+/// Who moved between each pair of towns in year `k`, net: the two ways of a pair set against
+/// each other, from the town that lost people to the one that gained them, largest first.
+pub fn net_moves(all: &[(Option<usize>, usize, f32)]) -> Vec<(usize, usize, f32)> {
+    let mut pairs: std::collections::BTreeMap<(usize, usize), f32> = Default::default();
+    for &(a, b, q) in all {
+        let Some(a) = a else { continue };
+        if a == b {
+            continue;
+        }
+        // (kept as low to high, the way from the lower town counted up)
+        let (key, sign) = if a < b { ((a, b), 1.0) } else { ((b, a), -1.0) };
+        *pairs.entry(key).or_default() += sign * q;
+    }
+    let mut out: Vec<(usize, usize, f32)> = pairs.into_iter().filter(|(_, q)| q.abs() > 0.0).map(|((a, b), q)| if q > 0.0 { (a, b, q) } else { (b, a, -q) }).collect();
+    out.sort_by(|x, y| y.2.total_cmp(&x.2).then((x.0, x.1).cmp(&(y.0, y.1))));
+    out
+}
+
+/// The people's arcs drawn between towns of a year's moves: the largest net moves, until they
+/// carry `PEOPLE_SHARE` of the year's net moves between towns, `PEOPLE_MOST` at most, smallest first.
+pub fn people_drawn(all: &[(Option<usize>, usize, f32)]) -> Vec<(usize, usize, f32)> {
+    let net = net_moves(all);
+    let sum: f32 = net.iter().map(|m| m.2).sum();
+    let mut out = Vec::new();
+    let mut carried = 0.0;
+    for m in net.into_iter().take(PEOPLE_MOST) {
+        if carried >= sum * PEOPLE_SHARE {
+            break;
+        }
+        carried += m.2;
+        out.push(m);
+    }
+    out.reverse();
+    out
+}
+
+/// Each town's ring of year `k`'s migration: what it gained or lost in all the moves the record
+/// keeps, the settlers by sea among them, as (town, width in pixels, gained). The greatest is
+/// `RING_MAX` wide, and a town that gained or lost under a fortieth of that is left without.
+pub fn rings(r: &Replay, k: usize) -> Vec<(usize, f32, bool)> {
+    let mut by: std::collections::BTreeMap<usize, f32> = Default::default();
+    for (a, b, q) in moves(r, k) {
+        *by.entry(b).or_default() += q;
+        if let Some(a) = a {
+            *by.entry(a).or_default() -= q;
+        }
+    }
+    let top = by.values().map(|v| v.abs()).fold(0.0f32, f32::max);
+    if top <= 0.0 {
+        return Vec::new();
+    }
+    by.into_iter().filter(|(_, v)| v.abs() >= top * FAINT).map(|(t, v)| (t, (RING_MAX * (v.abs() / top).sqrt()).max(RING_LEAST), v > 0.0)).collect()
 }
 
 /// All who moved from town to town in year `k`, the small moves with the large.
@@ -197,13 +258,11 @@ pub fn offshore(r: &Replay, cen: &[(f32, f32)], t: usize) -> Option<Vec2> {
     Some(at + dir * OFFSHORE)
 }
 
-/// The migration's arcs of year `k`: the largest of who moved between towns, and every port's
-/// settlers from the sea, `near` times as wide as over the whole region.
+/// The migration's arcs of year `k`: the largest net moves between towns (`people_drawn`), and
+/// every port's settlers from the sea, `near` times as wide as over the whole region.
 pub fn lay_moves(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, near: f32) -> Builder {
     let all = moves(r, k);
-    let between: Vec<(usize, usize, f32)> = all.iter().filter_map(|&(a, b, q)| Some((a?, b, q))).collect();
-    let mut between = drawn(between);
-    between.drain(..between.len().saturating_sub(PEOPLE_MOST));
+    let between = people_drawn(&all);
     let mut arcs: Vec<(Vec2, Vec2, f32, [f32; 4])> = between.into_iter().filter_map(|(a, b, q)| Some((town_at(r, cen, a)?, town_at(r, cen, b)?, q, PEOPLE_INK))).collect();
     arcs.extend(all.iter().filter(|m| m.0.is_none()).filter_map(|&(_, b, q)| Some((offshore(r, cen, b)?, town_at(r, cen, b)?, q, SAIL_INK))));
     arcs.sort_by(|x, y| x.2.total_cmp(&y.2));
