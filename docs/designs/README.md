@@ -12,6 +12,8 @@
 | [works.md](works.md) | Shops counted, works named, several steps under one roof, capital |
 | [market.md](market.md) | Prices that ration, merchants, freight and news |
 | [incomes.md](incomes.md) | Incomes from work and property, one rule for every need |
+| [rate.md](rate.md) | One price for waiting, saving with a reason, the bank, what ground is worth. Written 18 December |
+| [hours.md](hours.md) | A household's day: hours sold, worked for itself, or kept. Written 18 December |
 | [regions.md](regions.md) | Bigger regions, more towns |
 
 **What they lean on.** Older, shorter now, still right in what they decide. Where one of them and a page above disagree, the page above is right.
