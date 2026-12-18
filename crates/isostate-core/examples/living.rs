@@ -1,0 +1,102 @@
+//! The living of 1750 taken apart, year by year: the welfare ratio (the hands'
+//! budget a head over the bare living a head, the report's `living`), what a farm
+//! hand makes, the farms' share of the work, the workers a head, what a month's
+//! wage buys in grain, food's share of the budget, and the hungry months.
+//!
+//!     cargo run -p isostate-core --release --example living -- --seed 1 --start settled --end-year 1850 [--people N]
+//!
+//! `--people` sets the people of 1750 past the island setting's range (a trial of
+//! the start's density, not a setting a player has).
+#![allow(non_snake_case)]
+use isostate_core::params::Rules;
+use isostate_core::{report, sim};
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+    let seed: u64 = arg("--seed").map_or(1, |s| s.parse().expect("a seed"));
+    let start = arg("--start").unwrap_or_else(|| "settled".into());
+    let end: i64 = arg("--end-year").map_or(1900, |s| s.parse().expect("a year"));
+    let every: i64 = arg("--every").map_or(10, |s| s.parse().expect("years"));
+    let mut P = report::params(seed, &start, Some(end)).expect("the planet");
+    if let Some(n) = arg("--people") {
+        let n: f64 = n.parse().expect("people");
+        if P.start.landfall {
+            P.start.people = n;
+        } else {
+            P.pop0 = n.round() as i64;
+        }
+    }
+    let mut sim = sim::try_start(&P, Rules::Game.content()).expect("a start");
+    let C = sim.content.clone();
+    let farm = C.sector_name.iter().position(|n| n == "farm").expect("a farm sector");
+    let grain = C.sector_good[farm];
+    let land_cells = sim.st.world.land.iter().filter(|&&l| l).count() as f64;
+    println!("planet {seed}, {start}, {} people in 1750 on {land_cells} land squares of 4 km2", P.pop0);
+    println!(
+        "{:>5} {:>9} {:>6} {:>7} {:>7} {:>6} {:>6} {:>6} {:>7} {:>7} {:>7} {:>6} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5}",
+        "year", "people", "a km2", "living", "wage/gr", "wk/hd", "farm%", "land%", "make/hd", "L/sq", "farmsq", "food%", "rwage", "hungr", "wage", "school", "kids", "secs"
+    );
+    let mut slowest = (0.0f64, 0i64);
+    let mut hungry_total = 0usize;
+    while sim.year <= end {
+        let (mut fo, mut fl, mut fa, mut emp, mut ag) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        let mut hungry = 0;
+        let cpu0 = report::thread_cpu_seconds();
+        for month in 0..12 {
+            sim::run_month(&mut sim, month).expect("a month");
+            let st = &sim.st;
+            hungry += (st.engel.meals.month.hungry > 0.0) as usize;
+            for u in 0..st.ex_sector.len().min(st.ex_out.len()).min(st.ex_labor.len()) {
+                if st.ex_sector[u] == farm {
+                    fo += isostate_core::content::made(&C.sector_outputs[farm], st.ex_out[u]).filter(|&(g, _)| g == grain).map(|(_, q)| q).sum::<f64>();
+                    fl += st.ex_labor[u];
+                    fa += st.ex_lam[u];
+                }
+            }
+            let ms = &st.month_stats;
+            emp += ms.employment.iter().sum::<f64>();
+            ag += ms.ex_labor_by_sector.iter().zip(&C.sector_digs).filter_map(|(&h, &d)| (!d).then_some(h)).sum::<f64>();
+        }
+        hungry_total += hungry;
+        let year = sim.year;
+        sim::end_year(&mut sim);
+        let secs = report::thread_cpu_seconds().zip(cpu0).map_or(f64::NAN, |(b, a)| b - a);
+        if secs > slowest.0 {
+            slowest = (secs, year);
+        }
+        let st = &sim.st;
+        let t1 = sim.t;
+        let mean = |name: &str| {
+            let v = st.series.get(name);
+            let y: Vec<f64> = v[t1.saturating_sub(12)..t1.min(v.len())].iter().copied().filter(|x| x.is_finite()).collect();
+            if y.is_empty() { f64::NAN } else { y.iter().sum::<f64>() / y.len() as f64 }
+        };
+        let pop = mean("pop");
+        let last = |name: &str| st.series.get(name).get(t1.wrapping_sub(1)).copied().unwrap_or(f64::NAN);
+        if (year - 1750) % every == 0 || year == end {
+            println!(
+                "{:>5} {:>9.0} {:>6.1} {:>7.2} {:>7.2} {:>6.3} {:>6.1} {:>6.1} {:>7.1} {:>7.1} {:>7.0} {:>6.1} {:>6.2} {:>5} {:>6.2} {:>6.1} {:>5.2} {:>5.2}",
+                year,
+                pop,
+                pop / (4.0 * land_cells),
+                mean("real_income"),
+                mean("wage") / (mean("price_grain") * C.subsistence[0]),
+                emp / 12.0 / pop,
+                100.0 * fl / emp,
+                100.0 * ag / emp,
+                fo / fl.max(1e-9),
+                fl / fa.max(1e-9),
+                fa / 12.0,
+                100.0 * mean("budget_food"),
+                mean("real_wage"),
+                hungry,
+                mean("wage"),
+                last("ages_school"),
+                last("ages_children"),
+                secs,
+            );
+        }
+    }
+    println!("hungry months in all: {hungry_total}; slowest year {} at {:.2} s of processor", slowest.1, slowest.0);
+}
