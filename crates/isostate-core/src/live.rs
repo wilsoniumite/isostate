@@ -370,6 +370,14 @@ pub struct LiveYear {
     /// log's layout (None while the rule is off, or before the first line).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rails: Option<LiveWays>,
+    /// routes (routes.rs): the year's steps of the towns' trees that the goods went by and
+    /// that are new or changed, the same bytes the record keeps for the year, in the ways'
+    /// handing over (None while the traffic is not kept).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub routes: Option<LiveWays>,
+    /// migration: the year's movers from town to town above the record's floor, and the
+    /// settlers by sea (`record::year_moves`), the rows the record keeps for the year.
+    pub moves: Vec<(u16, u16, f32)>,
 }
 
 /// courses: one year's log of the ways, as `LiveYear::ways` hands it over.
@@ -510,12 +518,14 @@ pub struct LiveCursor {
     ways: u64,
     /// the railway's course: the year's ends of the rail log told so far (`RailBook::told`).
     rails: u64,
+    /// routes: the year's ends of the routes' log told so far (`RouteBook::told`).
+    routes: u64,
 }
 
 impl LiveCursor {
     /// A cursor that has sent nothing; its first `live_year` reports the first year.
     pub fn new(C: &Content) -> LiveCursor {
-        LiveCursor { next_year: C.start_year, firms: 0, towns: 0, events: 0, alive: Vec::new(), kept: Vec::new(), squares: 0, ways: 0, rails: 0 }
+        LiveCursor { next_year: C.start_year, firms: 0, towns: 0, events: 0, alive: Vec::new(), kept: Vec::new(), squares: 0, ways: 0, rails: 0, routes: 0 }
     }
 
     /// A cursor that has sent everything up to the run as it stands: for a
@@ -533,6 +543,7 @@ impl LiveCursor {
             squares: st.sq.told,
             ways: st.wc.told,
             rails: st.rc.told,
+            routes: st.tf.routes.told,
         }
     }
 
@@ -666,7 +677,19 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         squares: live_squares(cursor, st),
         ways: live_ways(cursor, st),
         rails: live_rails(cursor, st),
+        routes: live_routes(cursor, st),
+        moves: record::year_moves(st, P, year),
     }
+}
+
+/// routes: the year's log, or the whole book where the cursor has missed a year's end.
+fn live_routes(cursor: &mut LiveCursor, st: &State) -> Option<LiveWays> {
+    if !st.tf.routes.kept() {
+        return None;
+    }
+    let whole = cursor.routes + 1 != st.tf.routes.told;
+    cursor.routes = st.tf.routes.told;
+    Some(LiveWays { whole, log: if whole { st.tf.routes.whole() } else { st.tf.routes.log.clone() } })
 }
 
 /// The railway's course: the year's rail log, or the whole book where the cursor has missed a year's end.

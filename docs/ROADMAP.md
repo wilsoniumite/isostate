@@ -24,7 +24,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 **Window** · [design](designs/screens.md)
 - [x] The layout: rail and panel on the left, time and layers on the right, the tray gone
 - [ ] The kit and the goods screen
-- [ ] The map as layers · [design](designs/map-views.md)
+- [x] The map as layers · [design](designs/map-views.md)
 - [ ] The People screen (when incomes are real)
 
 **World** · [goods](designs/goods.md), [regions](designs/regions.md)

@@ -50,8 +50,12 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// works' steps for its method, and the shops a counted works stands for; 13
 /// every ground the region holds in place of coal and ore, goods.md, piece 4; 14
 /// the record without its own copy of each town's prices, `town_price`, which
-/// the books hold: map-views.md, piece 5.)
-pub const LAYOUT: u32 = 15;
+/// the books hold: map-views.md, piece 5; 15 the paths the goods took,
+/// `RouteBook` and the record's `route_log`, piece 7; 16 the movers between towns
+/// and the settlers by sea, `moves`, and the squares' great families, `owner_log`, piece 8;
+/// 17 the households by group and one rule for every need, the kitchens' `Reading`,
+/// `StapleMarket` and `ShortMeal` and the content's `weights`: incomes.md, pieces 1 and 2.)
+pub const LAYOUT: u32 = 17;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -60,7 +64,7 @@ pub const LAYOUT: u32 = 15;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x3854_915d_f3b7_bd7b;
+pub const SHAPE: u64 = 0xca4a_4e69_56fa_ac4f;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1355,7 +1359,7 @@ keep!(PortState { berth, year, traffic, works, built, begun, years });
 use crate::purse::PurseState;
 keep!(PurseState { treasury, rate, school_law, school_level, pension_age, pension_share, cut, schools_step, schools_year, pension_step, acts, teachers_want, teachers, pupils, pensioners, level_hist, month, now, base_last, base_hist, news, years, uni });
 use crate::record::Record;
-keep!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, rail_log, rail_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality });
+keep!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, rail_log, rail_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality, route_log, route_first, moves, moves_first, owner_log, owner_first, owner_told });
 use crate::firms::SameCounts;
 keep!(SameCounts { w, rows });
 
@@ -1364,7 +1368,9 @@ keep!(Steps { first, more });
 use crate::observer::Series;
 keep!(Series { names, meta, data, index });
 use crate::traffic::TrafficState;
-keep!(TrafficState { goods, mode, through, years });
+keep!(TrafficState { goods, mode, through, years, routes });
+use crate::routes::RouteBook;
+keep!(RouteBook { trees, log, told });
 use crate::land::Uses;
 keep!(Uses { industry, urban, derelict, names, square, district });
 use crate::ways::WayBook;

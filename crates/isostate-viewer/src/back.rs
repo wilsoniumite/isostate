@@ -189,6 +189,13 @@ fn cut_years(r: &mut Replay, kept: usize) {
     if h.flows.iter().all(|f| f.is_empty()) {
         h.flows.clear();
     }
+    // who moved from town to town, which the Migration measure draws
+    for row in h.moves.iter_mut().skip(kept) {
+        row.clear();
+    }
+    if h.moves.iter().all(|m| m.is_empty()) {
+        h.moves.clear();
+    }
     // the year's pits, quarries and mines
     for row in r.workings.iter_mut().skip(kept) {
         row.clear();
@@ -209,6 +216,7 @@ fn cut_years(r: &mut Replay, kept: usize) {
     // (courses: the ways' log of the years forgotten; and the rail log's)
     t.ways.forget(kept);
     t.rails.forget(kept);
+    t.routes.forget(kept);
 }
 
 /// The panels and the scenery that a take back makes forget.

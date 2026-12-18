@@ -1330,6 +1330,102 @@ fn a_goods_arcs_add_up_to_each_towns_sent_and_received_in_the_books() {
 }
 
 #[test]
+fn a_games_routes_are_its_recordings_and_lay_its_trade_on_its_traffic() {
+    // The routes of a good (routes.rs): the steps of the towns' trees a game's thread hands
+    // over each year (`LiveYear::routes`) are what its recording keeps; on every link that
+    // carried trade alone, the books' trade laid on them is the traffic record to the byte's
+    // step; and a good's year laid on them reaches its towns. Island 7 under the game's rules,
+    // played to 1770.
+    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut board = Board::new(&game.sim);
+    while game.last_year() < 1770 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let r = &board.r;
+    let k = (game.last_year() - s.content.start_year) as usize;
+    assert!(r.traffic.routes.kept() && rec.traffic.routes.kept());
+    for j in 0..=k {
+        let (a, b) = (r.traffic.routes.bytes(j).unwrap(), rec.traffic.routes.bytes(j).unwrap());
+        assert!(a.1 == b.1, "year {j}: the routes the game handed over and those recorded");
+    }
+    for j in [k / 2, k] {
+        let c = crate::routes::check(&rec, j).expect("the year's routes and traffic are kept");
+        assert!(c.lost == 0.0 && c.laid > 0.0, "year {j}: {c:?}");
+        assert!(c.alone > 50 && c.agree == c.alone, "year {j}: {c:?}");
+    }
+    // a crop's year: from its fields to the markets, and on between towns
+    let most = (0..r.header.goods.len()).map(|g| crate::routes::carried(r, k, g).expect("routes").0.len()).max().unwrap_or(0);
+    assert!(most > 100, "no good went over more than {most} links");
+}
+
+#[test]
+fn the_settlers_arcs_from_the_sea_add_up_to_the_settlers_counted_and_who_moved_is_recorded() {
+    // Migration (arcs.rs `moves`): in a landfall game's first ten years, the settlers' arcs
+    // from the sea to the harbour add up, year by year, to the settlers the game counted
+    // (`ImmigrationState::years`); and who moved from town to town, as the thread hands it
+    // over each year, is what the recording keeps. Island 7 at landfall, on the tests' land.
+    let mut game = Game::on_test_land(iso::params::Rules::Game, 7, 0, 0, 1900, true, Default::default(), &Default::default()).unwrap();
+    assert!(game.sim.params.immigration.enabled, "settlers come by sea at landfall");
+    let mut board = Board::new(&game.sim);
+    for _ in 0..10 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = iso::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let y0 = s.content.start_year;
+    let (mut arcs, mut counted) = (0.0f64, 0.0f64);
+    for k in 0..10 {
+        assert_eq!(board.r.holds.moves[k], rec.holds.moves[k], "year {k}: who moved, as handed over and as recorded");
+        let by_sea: f64 = crate::arcs::moves(&rec, k).iter().filter(|m| m.0.is_none()).map(|m| m.2 as f64).sum();
+        let came: f64 = s.st.immigration.years.iter().filter(|y| y.0 == y0 + k as i64).map(|y| y.1).sum();
+        assert!((by_sea - came).abs() <= 1e-4 * came.max(1.0), "{}: the arcs from the sea carry {by_sea}, the game counted {came}", y0 + k as i64);
+        (arcs, counted) = (arcs + by_sea, counted + came);
+    }
+    assert!(counted > 100.0, "only {counted} settlers came in ten years");
+    // every settler came to a harbour: a town on the coast, from where its arc begins at sea
+    let ports: std::collections::BTreeSet<usize> = (0..10).flat_map(|k| crate::arcs::moves(&rec, k)).filter(|m| m.0.is_none()).map(|m| m.1).collect();
+    let cen: Vec<(f32, f32)> = (0..rec.n).map(|c| ((c % rec.w) as f32 + 0.5, (c / rec.w) as f32 + 0.5)).collect();
+    for t in ports {
+        assert!(s.st.world.coast[s.st.town_node[t]], "settlers to {t}, not on the coast");
+        // (the arc begins on the water off the port)
+        let p = crate::arcs::offshore(&rec, &cen, t).expect("the sea off a port");
+        let c = (p.y.clamp(0.0, rec.h as f32 - 1.0) as usize) * rec.w + p.x.clamp(0.0, rec.w as f32 - 1.0) as usize;
+        assert!(!crate::overlay::land(&rec, c), "the arc to {t} begins on land at {p}");
+    }
+    eprintln!("{arcs:.0} settlers by sea in ten years, {counted:.0} counted");
+}
+
+#[test]
+fn the_great_families_land_is_its_recording() {
+    // Owners (the core's record.rs `owner_log`): the squares each great family holds, year by
+    // year, read from the recording's log of changes, are what the thread handed over whole
+    // each year. Island 7 with six great families, on the tests' land, ten years.
+    let mut game = Game::on_test_land(iso::params::Rules::Game, 7, 6, 0, 1900, false, Default::default(), &Default::default()).unwrap();
+    let mut board = Board::new(&game.sim);
+    for _ in 0..10 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = iso::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let n = rec.n;
+    assert!(!rec.owner.is_empty() && !board.r.owner.is_empty());
+    assert!(board.r.owner[..10 * n] == rec.owner[..10 * n], "the families' squares differ");
+    let held = rec.owner[9 * n..10 * n].iter().filter(|&&o| o >= 0).count();
+    assert!(held > 20, "only {held} squares are held by a great family");
+}
+
+#[test]
 fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // The roads the carts wore (`network::drawn_links`), measured on a recorded run:
     // island 7 under the game's rules, which keep the traffic, played forty years and

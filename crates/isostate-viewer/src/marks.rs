@@ -5,6 +5,10 @@
 //! line's figure on a scrap of paper. The Labels row's figures are written
 //! into the towns' own name labels (main.rs `label_towns`).
 //!
+//! A click on a works symbol opens the page of the largest works on its square, or of its
+//! pit, quarry or mine where it has no works (`click_works`), as a click on the works itself
+//! does.
+//!
 //! The marks are made again only when what they show changes
 //! (`overlay::Marks`), and each frame only put where the camera sees their
 //! point, as the towns' names are: a few dozen nodes of the interface.
@@ -25,8 +29,12 @@ pub struct At {
     pub half: Vec2,
 }
 
+/// A works symbol, by its square.
+#[derive(Component, Clone, Copy)]
+pub struct WorksMark(pub usize);
+
 pub fn plugin(app: &mut App) {
-    app.add_systems(Update, (make, place).chain().after(crate::overlay::paint));
+    app.add_systems(Update, (make, place, click_works).chain().after(crate::overlay::paint));
 }
 
 /// The paper of the marks.
@@ -72,6 +80,9 @@ fn make(mut commands: Commands, ov: Res<MapOverlay>, data: Res<Data>, font: Res<
             Visibility::Hidden,
             GlobalZIndex(-4),
             At { p: ground(x, z), half: Vec2::splat(half) },
+            Interaction::default(),
+            bevy::ui::FocusPolicy::Block,
+            WorksMark(c),
         ));
     }
     for ((x, z), words) in &ov.marks.contours {
@@ -104,5 +115,57 @@ fn place(cams: Query<(&Camera, &GlobalTransform), With<MainCam>>, mut q: Query<(
                 vis.set_if_neq(Visibility::Hidden);
             }
         }
+    }
+}
+
+/// What a works symbol on square `c` opens in year `k`: the works there that can make the most
+/// (at the goods' first prices, as the symbol is sized), or with none, its working pit.
+pub fn works_on(r: &crate::replay::Replay, k: usize, c: usize) -> Option<crate::Pick> {
+    let price = |g: usize| r.header.goods.get(g).and_then(|g| g.price).filter(|p| *p > 0.0).unwrap_or(1.0) as f64;
+    let mut best: Option<(f64, usize)> = None;
+    for (f, firm) in r.header.firms.iter().enumerate().filter(|(_, firm)| firm.cell == c) {
+        let (Some(&first), Some(&len), Some(&off)) = (r.firm_first.get(f), r.firm_len.get(f), r.firm_off.get(f)) else { continue };
+        if (k as i32) < first || k as i32 >= first + len {
+            continue;
+        }
+        let Some(&cap) = r.firm_k.get(off.max(0) as usize + (k as i32 - first) as usize) else { continue };
+        let Some(g) = r.header.methods.get(firm.method).map(|m| m.out) else { continue };
+        let v = cap as f64 * price(g);
+        if best.is_none_or(|b| v > b.0) {
+            best = Some((v, f));
+        }
+    }
+    if let Some((_, f)) = best {
+        return Some(crate::Pick::Firm(f));
+    }
+    r.workings.get(k).into_iter().flatten().find(|w| w.cell as usize == c).map(|w| crate::Pick::Pit { cell: c, class: w.class })
+}
+
+/// A works symbol clicked opens the page of what stands on its square (`works_on`).
+fn click_works(marks: Query<(&Interaction, &WorksMark), Changed<Interaction>>, data: Res<Data>, tl: Res<crate::Timeline>, mut picked: ResMut<crate::Picked>) {
+    for (i, m) in &marks {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        let k = (tl.t.floor() as usize).min(data.r.ny - 1);
+        if let Some(p) = works_on(&data.r, k, m.0) {
+            picked.what = Some(p);
+            picked.stamp = picked.stamp.wrapping_add(1);
+            picked.at = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_works_symbol_opens_the_largest_works_on_its_square_or_its_pit() {
+        // the test strip has a pit at square 3 and no works: its symbol opens the pit; a square
+        // with neither opens nothing
+        let r = crate::overlay::tests::strip_years(2);
+        assert_eq!(works_on(&r, 1, 3), Some(crate::Pick::Pit { cell: 3, class: 8 }));
+        assert_eq!(works_on(&r, 1, 1), None);
     }
 }

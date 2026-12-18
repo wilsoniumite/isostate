@@ -15,6 +15,10 @@
 
 mod ages_chart;
 mod arcs;
+mod routes;
+mod sheet;
+mod edges;
+mod swipe;
 mod console;
 mod back;
 mod probe;
@@ -1884,6 +1888,10 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(graph::plugin)
         .add_plugins(traffic::plugin)
         .add_plugins(arcs::plugin)
+        .add_plugins(routes::plugin)
+        .add_plugins(swipe::plugin)
+        .add_plugins(sheet::plugin)
+        .add_plugins(edges::plugin)
         .add_plugins(cursor::plugin)
         .add_plugins(pick::plugin)
         .add_plugins(boats::plugin)
@@ -1937,6 +1945,8 @@ fn game_resources(app: &mut App) {
     fresh::<graph::Graph>(app);
     fresh::<graph::Play>(app);
     fresh::<ground::Brush>(app);
+    fresh::<sheet::Sheet>(app);
+    fresh::<edges::Reach>(app);
     fresh::<cursor::ScriptPointer>(app);
     fresh::<cursor::HoverCost>(app);
     fresh::<cursor::Hovered>(app);

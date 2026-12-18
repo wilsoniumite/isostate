@@ -107,10 +107,18 @@ struct PatchworkParams {
     base: f32,
     // 1 draws the Contours row's lines, from the third band of the overlay's texture
     contours: f32,
+    // the swipe of a comparison (swipe.rs): left of this x, in the window's pixels, the map
+    // view's wash is the other year's, from the fourth and fifth bands of the overlay's
+    // texture; below 0, no swipe
+    swipe: f32,
     // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
     // (0 leaves the shore where the mesh crosses the tide)
     sea_shore: f32,
 }
+
+// 3 where this pixel lies on the compared year's side of the swipe, 0 elsewhere: the band of
+// the overlay's texture its tints are read from (set at the top of `fragment`)
+var<private> compare_band: i32 = 0;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> ground: PatchworkParams;
 // per parcel (eight texels in a row for each block of the field system), this
@@ -1999,7 +2007,7 @@ fn debug_colour(cls: u32) -> vec3<f32> {
 
 fn overlay_tap(c: vec2<i32>) -> vec4<f32> {
     let lim = vec2<i32>(i32(ground.width) - 1, i32(ground.height) - 1);
-    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim), 0);
+    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim) + vec2<i32>(0, compare_band * i32(ground.height)), 0);
 }
 
 // How a cell's tint lies (overlay.rs `Lie`), from the lower half of the
@@ -2008,7 +2016,7 @@ fn overlay_tap(c: vec2<i32>) -> vec4<f32> {
 // tint of the land under a built cell's tint, for ground there that is not built.
 fn overlay_lie(c: vec2<i32>) -> vec4<f32> {
     let lim = vec2<i32>(i32(ground.width) - 1, i32(ground.height) - 1);
-    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim) + vec2<i32>(0, i32(ground.height)), 0);
+    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim) + vec2<i32>(0, (1 + compare_band) * i32(ground.height)), 0);
 }
 
 // world::warp_raw: the warp that bends the squares into the shapes built
@@ -2255,6 +2263,8 @@ fn one_thread(rv: vec4<f32>, px: f32) -> f32 {
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
+    // (the compared year's side of a swipe reads its tints from the texture's fourth band)
+    compare_band = select(0, 3, ground.swipe >= 0.0 && in.position.x < ground.swipe);
     // (the height as the rules read it: the same land whatever the relief drawn)
     let h = ruled_height(in.world_position.y, ground.relief);
 
@@ -2645,7 +2655,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     if (ground.contours > 0.0) {
         // in slate blue, apart from the markets' warm dashes and the traffic's browns (marks.rs `SLATE`)
-        col = mix(col, vec3<f32>(0.25, 0.31, 0.40), 0.85 * contour_ink(p) * landk * (1.0 - wetk));
+        // (the contours are the clock's year's: none on the compared year's side of a swipe)
+        let own_year = select(1.0, 0.0, compare_band != 0);
+        col = mix(col, vec3<f32>(0.25, 0.31, 0.40), 0.85 * contour_ink(p) * landk * (1.0 - wetk) * own_year);
     }
 
     pbr_input.material.base_color = vec4<f32>(srgb_to_linear(clamp(col, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);
