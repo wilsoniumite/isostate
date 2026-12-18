@@ -8,7 +8,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Ores from the planet | World | `ores-from-the-planet` | being built, [design](designs/goods.md) |
+| Ores from the planet | World | `ores-from-the-planet` | built; waits for the gate, [design](designs/goods.md) |
 | One window | One game | `one-window` | being built, [design](designs/front-door.md) |
 
 ## The order of work
@@ -47,7 +47,10 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
 - What's new sits over the news cards at the top right.
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
-- A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found (`market_news.rs`).
+- A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found, nor a well's oil or gas (`market_news.rs`).
+- A cheap, heavy ore other than salt is worked only in a town: its works stands there, the ore is carted to it, and its price may rise to 40 times its pit's cost and no further, which cannot carry the carting (`mines.rs`, the prospect's `npr`; `longrun::ceiling`). So nitrate, bauxite and gypsum are never dug on planet 7. The saltern stands on its ground by its card; the rule, that a works on a cheap, heavy ore stands at the pit as salt was boiled at the spring and iron smelted by its mine, goes with where works stand (works.md).
+- Quicklime is roasted from gypsum, because matter found that its cheapest way (`make_cp_oxide_ca`); lime was burnt from limestone, which the region has.
+- One card stands in for every deposit type of a ground: the copper ore is native copper's in basalt wherever the ground is porphyry or sediment (`data/deposits.toml`, `ground`).
 - Every method with "mill" in its name is sent to the water, a millwright too (`squares.rs`, `works_want`). Matter knows which methods turn a water wheel, and can write it on their cards. Goes with honest goods.
 - Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 

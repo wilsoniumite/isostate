@@ -4,7 +4,11 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-18: honest goods, first money, saves, the layout, counted shops
+## 2026-12-18: honest goods, first money, saves, the layout, counted shops, ores from the planet
+
+**Ores from the planet.** Matter's crust lays all 64 deposit types under each 500 m node of the region as the planet hands it over, read at the sixteen points where the globe reads its riches, and the region's file keeps them. Each type names the ground the game digs it as: copper, iron, coal, salt and potash, and 44 more. Every ore is a good dug by a mine on its ground, so a region with no copper in reach makes no copper. Every shore has the sea's salt, and a saltern dries or boils it where it lies, as Cheshire's wiches and every coast did, so no works carts two loads of water with each load of salt. A crop's soil is priced in its card, and no farm buys nitrate or ore. On planet 1 the iron of 1754, made before the first iron mine, came from the iron ore the towns began with. In the game: Map, Copper in the ground.
+
+**No ore is forced.** A small region can lack an ore the whole planet holds, and its economy goes without what that ore makes. The planet stays honest: nothing is laid on a region to make it whole, and nothing comes from outside it. Under the scale of every ground, the Deposits view's Missing row names the grounds the region lacks, and each one's tooltip names the goods it stops. Choosing a region by its grounds waits for the start's pick. In the game: Map, Copper in the ground, Missing.
 
 **Goods from one command.** `cargo run -p isostate-matter -- compile` writes every file of `data/matter`, and a test fails when the files differ from what it writes. Goods are named by matter's keys (meat, el_cu, machine_hoist) and no longer by row numbers. Every number a person chose for the goods is listed, with its reason, in [goods-choices.md](designs/goods-choices.md).
 
