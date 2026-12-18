@@ -9,9 +9,9 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | Piece | Line | Branch | State |
 |---|---|---|---|
 | One budget, cleared together | Economy | `one-budget` | being built, [design](designs/incomes.md) |
-| Map views, 7 to 9 | Window | `map-views-3` | built, to land, [design](designs/map-views.md) |
+| The window's small pieces | Window | `window-small` | being built: grounds at the pick, a 1900 save opening fast, cards that overlap, migration that reads |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
-| Who knows how | World | `who-knows-how` | being built, [design](designs/goods.md) |
+| Who knows how | World | `who-knows-how` | parked: waits for one budget ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
@@ -26,15 +26,18 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1. Then prices that ration comes back from its branch.
 
-### 3. Map views, 7 to 9
+### 3. Who knows how comes back
 
-All nine are built. Pieces 1 to 6 are on main; 7 to 9 are on `map-views-3`: a good's routes on the paths the core now keeps, migration and the great families' land, and the swipe and the sheet of twelve years. A works' symbol opens its page, and an arc to a far town ends at the screen's edge in an arrow with the town's name. Left from 7 to 9: the great families' land shows in no game begun today, which has no great families; the sheet lays its twelve years on a scale of their own, not the legend's; the swipe compares the Colour row alone, the other rows staying the clock's year's; the district goods' routes are laid by the Output view's spread, so a crop's paths from its fields are as rough as that spread. Left from 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic give it no line, having no figure at a town or a square (`graph::follows`); contours through figures that step at squares' edges run straight along them.
+When one budget lands: merge it into `who-knows-how`, re-export, replay the report and `fit-ideas --rounds 2`. Map views are all on main; what is left of them is in [map-views.md](designs/map-views.md).
 
 ## Small pieces
 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
+- In the game, workers earn about six bare livings a head in 1750 on main, where Allen's baskets give history 1 to 1.5 (Humphries & Weisdorf 2016, Table 1). Food's floor matches Allen's 1,941 kcal; the money wage against the price of food does not. So food is 9-15% of a labourer's budget against history's 50-70%, and before 1790 almost no hands work iron or machinery. Being traced on `one-budget`; the next piece after it.
+- Families have 1.8 children by 1900 against England's about 3.5, because schooling reaches ten years (the births rule; main's own report shows it). Who knows how found it: when the germ theory comes on time rather than decades early, people in 1900 fall by a third.
+- `tasks::tests::a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too` fails on `who-knows-how` from its first round, likely through what is known at the start. Not traced; it comes back with the branch.
 - Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
 - The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
 - A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.
@@ -52,6 +55,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Quicklime is roasted from gypsum, because matter found that its cheapest way (`make_cp_oxide_ca`); lime was burnt from limestone, which the region has.
 - One card stands in for every deposit type of a ground: the copper ore is native copper's in basalt wherever the ground is porphyry or sediment (`data/deposits.toml`, `ground`).
 - Every method with "mill" in its name is sent to the water, a millwright too (`squares.rs`, `works_want`). Matter knows which methods turn a water wheel, and can write it on their cards. Goes with honest goods.
+
 - Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 
 **Next**
