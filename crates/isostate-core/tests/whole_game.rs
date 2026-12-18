@@ -145,7 +145,6 @@ fn whole_game(landfall: bool) {
     let made: Vec<usize> =
         begun.iter().copied().filter(|&g| series.get(&format!("out_{}", c.good_name[g]))[months - 12..months].iter().any(|&q| q > 0.0)).collect();
     let share = made.len() as f64 / begun.len() as f64;
-    { let w = &game.sim.st.world; let s = |f: &[f64]| (f.iter().sum::<f64>(), f.iter().filter(|&&v| v > 0.0).count()); eprintln!("DIAG {start} FIELDS iron {:?} coal {:?}", s(w.ore_field("iron").unwrap()), s(w.ore_field("coal").unwrap())); }
     let unmade: Vec<&str> = begun.iter().filter(|g| !made.contains(g)).map(|&g| c.good_name[g].as_str()).collect();
     eprintln!(
         "{start}: {} of {} goods begun by {LAST} (of {} in all) were made in it; {:.0} s to here",
