@@ -95,14 +95,33 @@ pub fn plugin(app: &mut App, first: Program) {
         .insert_resource(FirstState(first))
         .init_resource::<Since>()
         .init_resource::<GameParts>()
+        .init_resource::<Standing>()
         .add_systems(Update, open.run_if(in_state(Program::Opening)))
         .add_systems(OnEnter(AtMenu), begin_menu)
-        .add_systems(OnExit(AtMenu), end_menu)
+        .add_systems(OnExit(AtMenu), end_menu.in_set(Sweep))
         .add_systems(OnEnter(Program::Loading), begin_loading)
-        .add_systems(OnExit(Program::Loading), end_loading)
+        .add_systems(OnExit(Program::Loading), end_loading.in_set(Sweep))
         .add_systems(OnEnter(Program::Playing), (begin_playing.before(GameBegins), game_startup.after(GameBegins)))
-        .add_systems(OnExit(Program::Playing), end_playing.in_set(GameEnds))
+        .add_systems(OnExit(Program::Playing), end_playing.in_set(Sweep))
         .add_observer(keep_ticks);
+    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render.add_systems(bevy::render::Render, forget_gone_views.in_set(bevy::render::RenderSystems::Cleanup));
+    }
+}
+
+/// The renderer's bind groups for unpacking bins and placing uniforms, of the views gone, let
+/// go. Bevy 0.20.1 makes them again each frame for each view, keyed by the view, and never takes
+/// out those of a view that has gone: each holds the buffers of its view's batches, some 160
+/// small ones a game, and they hold the block of graphics memory each lies in (256 MB with
+/// Bevy's own setting). A game left and begun ten times kept 2.5 GB that way.
+fn forget_gone_views(views: Query<&bevy::render::view::ExtractedView>, unpacking: Option<ResMut<bevy::pbr::BinUnpackingBindGroups>>, uniforms: Option<ResMut<bevy::pbr::UniformAllocationBindGroups>>) {
+    let live: HashSet<bevy::render::view::RetainedViewEntity> = views.iter().map(|v| v.retained_view_entity).collect();
+    if let Some(mut u) = unpacking {
+        u.0.retain(|k, _| live.contains(&k.view));
+    }
+    if let Some(mut u) = uniforms {
+        u.0.retain(|k, _| live.contains(&k.view));
+    }
 }
 
 /// The game's own systems as it begins: after its tick is taken and its
@@ -110,13 +129,24 @@ pub fn plugin(app: &mut App, first: Program) {
 #[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct GameBegins;
 
-/// What the game does as it ends, before what it made is swept away.
+/// What a state made swept away as it ends: what a state does as it ends comes before.
 #[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct GameEnds;
+pub struct Sweep;
 
-fn open(first: Res<FirstState>, mut next: ResMut<NextState<Program>>) {
-    next.set(first.0);
+/// The first state set, and the program's own resources, as they stand once it has started,
+/// noted: they last the run (`Standing`).
+fn open(world: &mut World) {
+    let first = world.resource::<FirstState>().0;
+    world.resource_mut::<NextState<Program>>().set(first);
+    let ids: Vec<ComponentId> = world.iter_resources().map(|(id, _, _)| id).collect();
+    world.insert_resource(Standing(ids.into_iter().collect()));
 }
+
+/// The resources there were as the program started: each lasts the run, whatever a state puts
+/// in its place (the game's `fresh` ones are made again as it ends). Any other of the house's
+/// resources put in during a state goes as the state ends.
+#[derive(Resource, Default)]
+struct Standing(HashSet<ComponentId>);
 
 /// The ticks kept here stay comparable with the world's, as Bevy keeps its own.
 fn keep_ticks(check: On<bevy::ecs::change_detection::CheckChangeTicks>, mut since: ResMut<Since>) {
@@ -188,23 +218,24 @@ fn sweep(world: &mut World, since: Tick, what: &str) {
     let monitor = world.component_id::<bevy::window::Monitor>();
     let lasting = world.component_id::<Lasting>();
     let resource = world.component_id::<bevy::ecs::resource::IsResource>();
+    let standing = &world.resource::<Standing>().0;
     let mut gone = Vec::new();
     let mut resources = Vec::new();
     for e in world.iter_entities() {
-        if !e.spawn_tick().is_newer_than(since, now) {
-            continue;
-        }
         let has = |id: Option<ComponentId>| id.is_some_and(|id| e.contains_id(id));
-        if has(window) || has(monitor) || has(lasting) {
-            continue;
-        }
         if has(resource) {
-            // (a resource's entity holds it: the house's own go, Bevy's stay)
+            // (a resource's entity holds it, and may be the one an earlier state's of its kind
+            // had: it is told by when the resource was put in. The house's own go, unless they
+            // stand for the run; Bevy's stay.)
             let Some(r) = e.get::<bevy::ecs::resource::IsResource>() else { continue };
             let id = r.resource_component_id();
-            if world.components().get_info(id).is_some_and(|i| ours(&i.name().to_string())) {
+            let put = e.get_change_ticks_by_id(id).is_some_and(|t| t.added.is_newer_than(since, now));
+            if put && !standing.contains(&id) && world.components().get_info(id).is_some_and(|i| ours(&i.name().to_string())) {
                 resources.push(id);
             }
+            continue;
+        }
+        if !e.spawn_tick().is_newer_than(since, now) || has(window) || has(monitor) || has(lasting) {
             continue;
         }
         gone.push(e.id());

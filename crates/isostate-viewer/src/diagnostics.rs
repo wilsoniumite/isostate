@@ -682,6 +682,49 @@ mod os {
 
 /// How much memory the program holds, and has taken for itself (on Windows its private bytes;
 /// elsewhere the same resident set), in bytes: for a scripted run's `memory` step (script.rs).
+/// The bytes the program's own code holds, counted as they are asked for and given back: what
+/// the system says the program has taken also holds the graphics driver's and what the heap keeps
+/// for later, and this is only the program's (the script's `rounds` reads both).
+pub fn in_use() -> u64 {
+    IN_USE.load(std::sync::atomic::Ordering::Relaxed) as u64
+}
+
+static IN_USE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The system's allocator, counting (`in_use`): main.rs makes it the program's.
+pub struct Counted;
+
+// SAFETY: each call is the system allocator's own, with the same layout; the count beside it
+// changes nothing of what is given
+unsafe impl std::alloc::GlobalAlloc for Counted {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        let p = unsafe { std::alloc::System.alloc(layout) };
+        if !p.is_null() {
+            IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        }
+        p
+    }
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        let p = unsafe { std::alloc::System.alloc_zeroed(layout) };
+        if !p.is_null() {
+            IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        }
+        p
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        unsafe { std::alloc::System.dealloc(ptr, layout) };
+        IN_USE.fetch_sub(layout.size(), std::sync::atomic::Ordering::Relaxed);
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
+        let p = unsafe { std::alloc::System.realloc(ptr, layout, new_size) };
+        if !p.is_null() {
+            IN_USE.fetch_add(new_size, std::sync::atomic::Ordering::Relaxed);
+            IN_USE.fetch_sub(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        }
+        p
+    }
+}
+
 pub fn memory() -> (Option<u64>, Option<u64>) {
     #[cfg(windows)]
     return (os::memory(), os::taken());

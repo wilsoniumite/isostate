@@ -35,6 +35,11 @@ mod ui;
 /// pictures', or a host's that takes its pictures with none (the start page's).
 pub use shots::Target;
 
+/// The host's font, where the view is a guest: its cards are written in it, and no font is made
+/// for each opening (each font made is kept by the text system for as long as the program runs).
+#[derive(Resource)]
+pub struct HostFont(pub Handle<Font>);
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Instant;
@@ -447,11 +452,11 @@ pub const SPACE: Color = Color::srgb(0.035, 0.04, 0.06);
 /// `ClearColor` and `GlobalAmbientLight` are never touched. A `Making` put in
 /// the world before the `Ask` is read in place of the planet's (the tests').
 #[allow(clippy::too_many_arguments)]
-fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>) {
+fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, host_font: Option<Res<HostFont>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>) {
     if view.is_some() {
         return;
     }
-    let font = fonts.add(Font::from_bytes(FREDOKA.to_vec()));
+    let font = host_font.map_or_else(|| fonts.add(Font::from_bytes(FREDOKA.to_vec())), |h| h.0.clone());
     commands.insert_resource(ui::UiFont(font.clone()));
     let orbit = Orbit::at(20.0, 0.0, 3.2);
     let mut cam = commands.spawn((

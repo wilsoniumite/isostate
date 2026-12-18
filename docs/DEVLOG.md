@@ -18,6 +18,8 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 **Saves that keep the world.** A saved game holds the whole state, packed, with a picture and a head that the Load page reads, and opens straight to its month. Nothing is played again. Every field of the state is kept by a `keep!` list, so a field that is not kept does not compile, and a fingerprint refuses a file of another shape in one sentence. Saved at 1800 and opened, a game plays on equal to the byte. A colony of 1900 is 129 MB and opens in about 30 seconds, most of it laying out the works on the map. In the game: Load game, with Copy and Delete.
 
+**One window.** The menu, the planet, the loading and the game are states of one program, and the window stays open between them. A game is made on a thread while the window shows its planet being made, and a bar. Leaving a game saves it behind the menu, which is up at once. The second program, its handed-on arguments and the Copy command button are gone. Ten rounds of menu, game and menu in one run hold their memory (a script, `rounds:10`, checks it). In the game: the main menu, Start game; and in the game, Help, Start page.
+
 ## 2026-12-17: one game
 
 **The 300-goods game is the main line.** Stella: "Yeah, make it the main line." Version 0.6.0 keeps the 30-goods game under its tag. In the game: the main menu, Start game.

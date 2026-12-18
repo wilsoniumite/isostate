@@ -1359,9 +1359,8 @@ fn saved(mut loading: ResMut<crate::loading::Loading>, mut page: ResMut<Page>) {
 #[derive(Resource)]
 struct PageSize((u32, u32));
 
-fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>, mut images: ResMut<Assets<Image>>, page: Res<Page>, size: Res<PageSize>, shooting: Option<ResMut<Shooting>>, mut map: ResMut<MapState>) {
-    let font = fonts.add(Font::from_bytes(crate::FREDOKA.to_vec()));
-    commands.insert_resource(UiFont(font.clone()));
+fn setup(mut commands: Commands, ui_font: Res<UiFont>, mut images: ResMut<Assets<Image>>, page: Res<Page>, size: Res<PageSize>, shooting: Option<ResMut<Shooting>>, mut map: ResMut<MapState>) {
+    let font = ui_font.0.clone();
     // (the tooltips keep themselves inside the main camera's view)
     let mut cam = commands.spawn((Camera2d, IsDefaultUiCamera, crate::MainCam));
     if let Some(mut shooting) = shooting {

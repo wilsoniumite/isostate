@@ -89,7 +89,7 @@ pub fn plugin(app: &mut App) {
         .init_resource::<Loading>()
         .add_systems(OnEnter(Program::Loading), enter)
         .add_systems(Update, (start, done, draw).chain().run_if(in_state(Program::Loading)))
-        .add_systems(OnExit(Program::Loading), leave);
+        .add_systems(OnExit(Program::Loading), leave.before(crate::program::Sweep));
 }
 
 #[derive(Component)]
@@ -105,7 +105,7 @@ const FILLED: Color = crate::sandbox::HAND_INK;
 
 /// The Loading laid out, the planet's view put behind it where it is worth it,
 /// and the game's making begun (or begun once the view has begun the planet).
-fn enter(mut commands: Commands, mut loading: ResMut<Loading>, begin: Res<Begin>, mut fonts: ResMut<Assets<Font>>, mut next: ResMut<NextState<Program>>) {
+fn enter(mut commands: Commands, mut loading: ResMut<Loading>, begin: Res<Begin>, ui_font: Res<crate::UiFont>, mut next: ResMut<NextState<Program>>, script: Option<Res<crate::script::Script>>) {
     // a game the command line asked for is made already
     if begin.0.is_some() {
         return;
@@ -138,10 +138,14 @@ fn enter(mut commands: Commands, mut loading: ResMut<Loading>, begin: Res<Begin>
                 // (the view makes it, and says how far it has gone; the game waits to find it in hand)
                 loading.waits_for_view = Some(isostate_planet::planets_made());
             }
+            // (a script's pictures are drawn with no window: the planet into its picture too)
+            if let Some(s) = &script {
+                commands.insert_resource(isostate_planet::Target(s.image()));
+            }
             commands.insert_resource(ask);
         }
     }
-    let f = fonts.add(Font::from_bytes(crate::FREDOKA.to_vec()));
+    let f = ui_font.0.clone();
     // (drawn over the planet's camera, which clears to space; with no planet behind it, on the page's ground)
     let cam = commands.spawn((Camera2d, Camera { order: 2, clear_color: ClearColorConfig::Custom(GROUND), ..default() }, IsDefaultUiCamera, crate::MainCam, LoadingCam)).id();
     commands
@@ -270,6 +274,7 @@ fn leave(world: &mut World) {
     if world.contains_resource::<isostate_planet::Ask>() {
         isostate_planet::take_away(world);
     }
+    world.remove_resource::<isostate_planet::Target>();
     let mut loading = world.resource_mut::<Loading>();
     loading.waits_for_view = None;
     loading.shown = Default::default();

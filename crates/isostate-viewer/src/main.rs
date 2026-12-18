@@ -1024,6 +1024,9 @@ fn news_toasts(events: &[replay::Event], from: f32, to: f32, known: usize, now: 
         .collect()
 }
 
+/// The interface's font: one for the whole run, made as the program begins. (Each font made
+/// anew keeps its letters' pictures and its place in the text system for as long as the program
+/// runs, so a font made for each game would grow the memory by each.)
 #[derive(Resource)]
 struct UiFont(Handle<Font>);
 
@@ -1202,6 +1205,10 @@ enum Pick {
     /// simulation's 2 km cell under it, which is what an edit or a question to the simulation names
     Place { x: f32, z: f32, cell: usize },
 }
+
+// (the bytes the program's code holds, counted: diagnostics::in_use)
+#[global_allocator]
+static ALLOCATOR: diagnostics::Counted = diagnostics::Counted;
 
 static FREDOKA: &[u8] = include_bytes!("../assets/fonts/Fredoka.ttf");
 
@@ -1726,6 +1733,13 @@ fn run(start: Start) -> i32 {
         }
         Start::Game(g) => (g.headless, g.size, g.fps, g.measure),
     };
+    // the graphics memory taken in blocks of at most 64 MB, not 256: a game left lets go of all it
+    // drew, but a few small buffers of the renderer's stay for the run in the block they were put
+    // in, and keep the whole block (program.rs; the script's rounds measure it)
+    let render = bevy::render::RenderPlugin {
+        render_creation: bevy::render::settings::RenderCreation::Automatic(Box::new(bevy::render::settings::WgpuSettings { memory_hints: bevy::render::settings::MemoryHints::MemoryUsage, ..default() })),
+        ..default()
+    };
     if headless {
         // (a timing of the page runs its frames as fast as they come, so that a frame's time is its work)
         let wait = match &start {
@@ -1734,12 +1748,13 @@ fn run(start: Start) -> i32 {
         };
         app.add_plugins(
             DefaultPlugins
+                .set(render)
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
                 .disable::<WinitPlugin>(),
         )
         .add_plugins(ScheduleRunnerPlugin::run_loop(wait));
     } else {
-        app.add_plugins(DefaultPlugins.set(WindowPlugin {
+        app.add_plugins(DefaultPlugins.set(render).set(WindowPlugin {
             primary_window: Some(Window {
                 title: build_line(),
                 resolution: WindowResolution::new(size.0, size.1),
@@ -1775,7 +1790,8 @@ fn run(start: Start) -> i32 {
     // the cards the start page and the game share: What's new, the backlog, the tooltips; and
     // what they are written in and say of where notes go, which each state sets its own of
     let font = app.world_mut().resource_mut::<Assets<Font>>().add(Font::from_bytes(FREDOKA.to_vec()));
-    app.insert_resource(UiFont(font));
+    app.insert_resource(UiFont(font.clone()));
+    app.insert_resource(isostate_planet::HostFont(font));
     app.insert_resource(note::About { island: "the start page".into(), settings: "none: no game is open".into(), anew: None, kept_in: "nothing is kept from the page".into(), folder: Ok(saves::notes()) });
     app.add_plugins(whats_new::plugin).add_plugins(backlog_seen::plugin).add_plugins(tips::plugin);
     // the states, the start page, the globe and the loading between them
@@ -1798,7 +1814,7 @@ fn run(start: Start) -> i32 {
         panic!("the game's plugins made resources that are neither made fresh nor kept for the run (main.rs `game_resources`): {}", unsorted.join(", "));
     }
     app.add_systems(OnEnter(program::Program::Playing), install.in_set(program::GameBegins));
-    app.add_systems(OnExit(program::Program::Playing), leave_game.before(program::GameEnds));
+    app.add_systems(OnExit(program::Program::Playing), leave_game.before(program::Sweep));
     if let Start::Game(g) = start {
         app.world_mut().resource_mut::<loading::Begin>().0 = Some(g);
     }
@@ -2266,14 +2282,11 @@ fn setup_world(
     mut ground_mats: ResMut<Assets<terrain::GroundMaterial>>,
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
     mut images: ResMut<Assets<Image>>,
-    mut fonts: ResMut<Assets<Font>>,
     mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
 ) {
     let (r, g) = (&data.r, &data.g);
     let lk: &Look = &look;
     let k = tl.t.floor() as usize;
-    commands.insert_resource(UiFont(fonts.add(Font::from_bytes(FREDOKA.to_vec()))));
-
     // ground: one heightfield, its patchwork painted per pixel from the year's land mix
     // (task C, the land) the year's land is worked out once, for its parcels and for its wood and heath
     let land = world::year_land(r, g, k);

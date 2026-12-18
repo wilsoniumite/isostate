@@ -546,6 +546,9 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if steps.iter().any(|s| matches!(s, Step::Scenery(_))) {
         crate::PRINT_YEAR_MESHES.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render.add_systems(bevy::render::Render, render_held.in_set(bevy::render::RenderSystems::Cleanup));
+    }
     app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default() })
         .add_systems(PostStartup, move |mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>| {
             // with no window, the camera draws into a picture the shot step can save
@@ -1070,9 +1073,72 @@ fn fail(why: &str) -> ! {
     std::process::exit(1);
 }
 
+impl Script {
+    /// The picture the script's cameras draw into, with no window.
+    pub fn image(&self) -> Handle<Image> {
+        self.image.clone()
+    }
+}
+
+/// What the render world held at its last frame: its entities, meshes, pictures and meshes'
+/// places in its buffers (`held`).
+static RENDER_HELD: std::sync::Mutex<(u32, usize, usize, usize, Option<(u64, u64)>)> = std::sync::Mutex::new((0, 0, 0, 0, None));
+
+fn render_held(world: &mut World) {
+    use bevy::render::render_asset::RenderAssets;
+    let meshes = world.get_resource::<RenderAssets<bevy::render::mesh::RenderMesh>>().map_or(0, |a| a.iter().count());
+    let images = world.get_resource::<RenderAssets<bevy::render::texture::GpuImage>>().map_or(0, |a| a.iter().count());
+    let places = world.get_resource::<bevy::render::mesh::allocator::MeshAllocator>().map_or(0, |a| a.index_allocation_count());
+    // (the graphics memory the program has, and of it what is in use, where the driver says)
+    let report = world.get_resource::<bevy::render::renderer::RenderDevice>().and_then(|d| d.wgpu_device().generate_allocator_report());
+    let gpu = report.as_ref().map(|r| (r.total_reserved_bytes, r.total_allocated_bytes));
+    if let Some(r) = report.filter(|_| std::env::var_os("ISOSTATE_GPU_BLOCKS").is_some() && WANT_BLOCKS.swap(false, std::sync::atomic::Ordering::Relaxed)) {
+        let mut names: std::collections::BTreeMap<&str, usize> = Default::default();
+        for a in &r.allocations {
+            *names.entry(a.name.as_str()).or_default() += 1;
+        }
+        eprintln!("gpu allocations by name: {names:?}");
+        let views: Vec<String> = world.query::<&bevy::render::view::ExtractedView>().iter(world).map(|v| format!("{:?}", v.retained_view_entity)).collect();
+        eprintln!("views drawn: {}", views.join(", "));
+        use bevy::render::render_phase::ViewBinnedRenderPhases;
+        let o = world.get_resource::<ViewBinnedRenderPhases<bevy::core_pipeline::core_3d::Opaque3d>>().map(|p| p.keys().map(|k| format!("{k:?}")).collect::<Vec<_>>());
+        let s = world.get_resource::<ViewBinnedRenderPhases<bevy::pbr::Shadow>>().map(|p| p.keys().map(|k| format!("{k:?}")).collect::<Vec<_>>());
+        let pre = world.get_resource::<ViewBinnedRenderPhases<bevy::core_pipeline::prepass::Opaque3dPrepass>>().map(|p| p.len());
+        eprintln!("opaque phases: {o:?}; shadow phases: {s:?}; prepass phases {pre:?}");
+        for (i, b) in r.blocks.iter().enumerate() {
+            let a = &r.allocations[b.allocations.clone()];
+            let used: u64 = a.iter().map(|a| a.size).sum();
+            let names: Vec<String> = a.iter().take(6).map(|a| format!("{} {} KB", a.name, a.size / 1024)).collect();
+            eprintln!("gpu block {i}: {} MB, {} allocations, {} MB used: {}", b.size >> 20, a.len(), used >> 20, names.join("; "));
+        }
+    }
+    *RENDER_HELD.lock().unwrap_or_else(|e| e.into_inner()) = (world.entities().count_spawned(), meshes, images, places, gpu);
+}
+
+static WANT_BLOCKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Megabytes, or "?" where the system was not asked.
 fn mb(b: Option<u64>) -> String {
     b.map_or("?".to_string(), |b| format!("{:.0} MB", b as f64 / 1_048_576.0))
+}
+
+/// What the world holds: its entities, and the meshes, pictures and materials in hand.
+fn held(world: &World) -> String {
+    let n = |len: Option<usize>| len.map_or("?".to_string(), |l| l.to_string());
+    let r = *RENDER_HELD.lock().unwrap_or_else(|e| e.into_inner());
+    let gpu = r.4.map_or(String::new(), |(reserved, used)| format!("; graphics memory {} kept, {} in use", mb(Some(reserved)), mb(Some(used))));
+    format!(
+        "{} in the program's own use; {} entities, {} meshes, {} pictures, {} materials; drawn, {} entities, {} meshes ({} of them indexed), {} pictures",
+        mb(Some(crate::diagnostics::in_use())),
+        world.entities().count_spawned(),
+        n(world.get_resource::<Assets<Mesh>>().map(|a| a.len())),
+        n(world.get_resource::<Assets<Image>>().map(|a| a.len())),
+        n(world.get_resource::<Assets<StandardMaterial>>().map(|a| a.len())),
+        r.0,
+        r.1,
+        r.3,
+        r.2
+    ) + &gpu
 }
 
 /// Whether the program stands at the start page, with nothing left of the game being saved.
@@ -1370,8 +1436,9 @@ fn step(world: &mut World, sc: &mut Script) {
                 }
             }
             Step::Memory(note) => {
+                WANT_BLOCKS.store(true, std::sync::atomic::Ordering::Relaxed);
                 let (held, taken) = crate::diagnostics::memory();
-                println!("script: memory{}: {} held, {} taken", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken));
+                println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
             }
             Step::Rounds(n) => {
                 if !sc.begun {
@@ -1388,7 +1455,7 @@ fn step(world: &mut World, sc: &mut Script) {
                         let (held, taken) = crate::diagnostics::memory();
                         sc.round.done += 1;
                         sc.round.taken.push(taken.unwrap_or(0));
-                        println!("script: round {} of {}: memory at the menu {} held, {} taken", sc.round.done, sc.round.of, mb(held), mb(taken));
+                        println!("script: round {} of {}: memory at the menu {} held, {} taken; {}", sc.round.done, sc.round.of, mb(held), mb(taken), self::held(world));
                     }
                 }
                 done = sc.round.done >= sc.round.of && sc.round.stage == Stage::Idle;
