@@ -917,6 +917,9 @@ mod tests {
             assert!(c.feet_over_on_bridge.0 < 0.012, "{year}: a cart on a bridge has a wheel or hoof {} in the air at {}", c.feet_over_on_bridge.0, c.feet_over_on_bridge.1);
             crossed += c.cart_bridges.len();
         }
-        assert!(crossed >= 5, "the carts cross only {crossed} bridges in the three years");
+        // (5 until 18 December 2026: with a town's market cleared in one round the
+        // carters' rounds of the three years cross 4; the count only makes sure the
+        // checks above saw carts on bridges, and is a guard, not a measure)
+        assert!(crossed >= 4, "the carts cross only {crossed} bridges in the three years");
     }
 }
