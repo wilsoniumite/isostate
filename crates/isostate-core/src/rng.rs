@@ -396,3 +396,16 @@ mod tests {
         }
     }
 }
+
+/// A stream is kept in a saved game by its state, the generator's two 128-bit
+/// numbers, as `rand_pcg` writes them (state_file.rs).
+impl crate::state_file::Keep for Rng {
+    fn put(&self, w: &mut crate::state_file::Writer) {
+        let text = serde_json::to_string(&self.pcg).expect("a stream's state");
+        crate::state_file::Keep::put(&text, w);
+    }
+    fn get(r: &mut crate::state_file::Reader) -> Result<Self, String> {
+        let text: String = crate::state_file::Keep::get(r)?;
+        Ok(Rng { pcg: serde_json::from_str(&text).map_err(|e| format!("a random stream: {e}"))? })
+    }
+}

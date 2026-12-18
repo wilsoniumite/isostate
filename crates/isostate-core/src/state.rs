@@ -230,6 +230,9 @@ pub struct State {
     pub hh_cash: Vec<f64>,
     pub lord_cash: Vec<f64>,
     pub merch_cash: Vec<f64>,
+    /// What purses owe, each to a named lender, in order of borrower and then
+    /// lender (`money::pay`, docs/rules/money.md).
+    pub debts: Vec<crate::money::Debt>,
     pub hh_income: Vec<f64>,
     pub lord_income: Vec<f64>,
     pub hh_income_prev: Vec<f64>,
@@ -238,6 +241,9 @@ pub struct State {
     pub issued: f64,
     /// (T, G)
     pub price: Mat,
+    /// Whether each good has a price in each town (`t * G + g`), worked out at
+    /// the start of each month (`prices::priced`); empty before the first.
+    pub priced: Vec<bool>,
     pub pexp: Mat,
     /// (NS + 1, N): each cell's land shares by sector; the last row is wild land.
     pub lam: Mat,

@@ -1697,3 +1697,12 @@ mod tests {
         assert!((cost - (4.0 + 2.0 * 2f64.sqrt() + 0.66)).abs() < 1e-3, "{cost}");
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Table { middles, links, crossings, at });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Built { link, year, town, lords, cost, span, inherited });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Link { a, b, first, n, span, still, ferry, charge, detour });

@@ -2915,6 +2915,8 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 name = "isostate-core"
 version = "0.7.0-dev"
 dependencies = [
+ "crc32fast",
+ "flate2",
  "isostate-globe",
  "miniz_oxide 0.8.9",
  "rand",
@@ -2974,6 +2976,7 @@ dependencies = [
  "isostate-core",
  "isostate-gen",
  "isostate-planet",
+ "png",
  "rayon",
  "serde",
  "serde_json",
@@ -4131,6 +4134,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "caa0f4137e1c0a72f4c651489402276c8e8e1cf081f3b0ba156d2cbeef09e86a"
 dependencies = [
  "rand_core",
+ "serde",
 ]
 
 [[package]]

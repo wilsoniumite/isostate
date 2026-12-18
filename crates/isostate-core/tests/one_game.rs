@@ -9,19 +9,20 @@ fn firms_and_carters_buy_the_machines_the_workshops_make() {
     let machine = |name: &str| c.tasks.uses.iter().find(|u| u.name == name).unwrap();
     assert!(machine("hoist").on_works && machine("electric_drive").on_works);
     assert!(machine("lorry").on_carting);
-    for (name, id, idea, per_load, tonnes, hands) in [
-        ("hoist", "2410", "hoist", 0.0111786, 29.3, 18.558),
-        ("lorry", "2417", "motor_vehicle", 0.420158, 1.1, 3.0),
+    // A load of a machine is one machine (crates/isostate-matter/data/choices.toml, [load]).
+    for (name, good, idea, per_load, tonnes, hands) in [
+        ("hoist", "machine_hoist", "hoist", 1.0, 28.7904341, 18.558),
+        ("lorry", "machine_lorry", "motor_vehicle", 1.0, 1.07452171, 3.0),
     ] {
         let u = machine(name);
-        let g = c.gi(&format!("m{id}"));
-        let recipe = tech(&format!("craft_{id}"));
+        let g = c.gi(good);
+        let recipe = tech(&format!("make_{good}"));
         assert!(c.tech_needs[recipe].contains(&tech(idea)) && !c.tech_known[recipe]);
         assert_eq!(u.idea, Some(tech(idea)));
         assert_eq!(u.plant.len(), 1);
         assert_eq!(u.plant[0].0, g);
         assert!((u.plant[0].1 * per_load - 1.0).abs() < 1e-8);
-        assert!((u.plant[0].1 * c.unit_t[g].unwrap() - tonnes).abs() < 1e-8);
+        assert!((u.plant[0].1 * c.unit_t[g].unwrap() - tonnes).abs() < 1e-6);
         assert!((c.tasks.spread[u.class][0].1 * u.scale * hands - 1.0).abs() < 1e-8);
         assert!(c.props.row(g).iter().all(|&x| x == 0.0));
     }
@@ -32,7 +33,7 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
     use isostate_core::{edits::{self, Edit}, sim, tasks::HAUL};
     let mut island = Game::begin(Rules::Game, 7, 6, 123, 1900, false, Switches::default())?.sim;
     let town = (0..island.st.T_max).max_by(|&a, &b| island.st.pop[a].total_cmp(&island.st.pop[b])).unwrap();
-    for tech in ["hoist", "motor_vehicle", "craft_2410", "craft_2417"] {
+    for tech in ["hoist", "motor_vehicle", "make_mat_natural_rubber", "make_machine_hoist", "make_machine_lorry"] {
         edits::carry_out(&mut island, &Edit::Discover { tech: tech.into(), town })?;
     }
     // Both markets have the knowledge and fuel. Only one can sell plant.
@@ -41,8 +42,8 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
         let mut s = island.clone();
         let c = &island.content;
         for t in (0..s.st.T_max).filter(|&t| s.st.town_active[t]) {
-            for name in ["coal", "oil", "m2410", "m2417"] {
-                if supplied || !name.starts_with('m') {
+            for name in ["coal", "oil", "machine_hoist", "machine_lorry"] {
+                if supplied || !name.starts_with("machine_") {
                     s.st.inv[(t, c.gi(name))] = s.st.pop[t];
                 }
             }
@@ -56,13 +57,13 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
         }
         let st = &s.st;
         let column = |name| c.tasks.plant_goods.iter().position(|&g| g == c.gi(name)).unwrap();
-        let (crane, truck) = (column("m2410"), column("m2417"));
+        let (crane, truck) = (column("machine_hoist"), column("machine_lorry"));
         assert!(st.tasks.f_order.iter().any(|r| r[crane] > 0.0));
         assert_eq!(st.tasks.f_plant.iter().any(|r| r[crane] > 0.0), supplied);
         assert_eq!(st.tasks.cart_plant.iter().any(|r| r[truck] > 0.0), supplied);
         assert_eq!(st.tasks.cart_held.iter().any(|r| r[HAUL] > 0.0), supplied);
         assert_eq!(st.tasks.f_held.iter().enumerate().any(|(f, part)| {
-            st.f_alive[f] && c.method_name[st.f_method[f]].starts_with("craft_") && part[HAUL] > 0.0
+            st.f_alive[f] && c.method_name[st.f_method[f]].starts_with("make_") && part[HAUL] > 0.0
         }), supplied);
     }
     Ok(())
@@ -74,14 +75,14 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         let mut game = Game::begin(Rules::Game, 7, 6, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        assert_eq!((c.G, c.M), (300, 321));
-        let hay = c.gi("m1691");
+        assert_eq!((c.G, c.M), (221, 242));
+        let hay = c.gi("grass");
         let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
         assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
         assert_eq!(c.sector_good[meadow], hay);
-        assert!(!c.method_name.iter().any(|n| n == "craft_1691"));
+        assert!(!c.method_name.iter().any(|n| n == "make_grass"));
         // The staple is the flour milled from 18.1 kg of grain.
-        for (food, energy) in [("m1698", 18.1 * 2.5), ("m1699", 18.1 * 0.65), ("m1705", 48.)] {
+        for (food, energy) in [("meat", 18.1 * 2.5), ("milk", 18.1 * 0.65), ("food_kept", 48.)] {
             assert!((c.props[(c.gi(food), 0)] * 18.1 * 2.72 - energy).abs() < 1e-6);
         }
         assert!(p.tree.causes && p.tasks.rungs);
@@ -98,8 +99,9 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         }
         // The schedule applies only to hours that Matter leaves to be
         // divided. Keyed recipes already account for their machines.
-        let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("craft_")).collect();
-        assert_eq!(craft.len(), 263);
+        let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("make_")).collect();
+        assert_eq!(craft.len(), 184);
+        let kept = include_str!("../../../data/matter/market_tasks.toml");
         let mut scheduled = 0;
         for (m, name) in craft {
             let shares = c.tasks.method[m];
@@ -107,15 +109,10 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
                 assert!((shares.iter().sum::<f64>() - 1.0).abs() < 1e-9, "{name}");
                 scheduled += 1;
             } else {
-                assert!(matches!(name.as_str(),
-                    "craft_1662" | "craft_1663" | "craft_1664" | "craft_1702"
-                    | "craft_1708" | "craft_1709" | "craft_1711" | "craft_1712" | "craft_1713"
-                    | "craft_1714" | "craft_1715" | "craft_2395" | "craft_2437" | "craft_2438"
-                    | "craft_2439" | "craft_2458" | "craft_1969" | "craft_2515"
-                ), "missing tasks for {name}");
+                assert!(kept.contains(&format!("# {name} kept as written")), "missing tasks for {name}");
             }
         }
-        assert_eq!(scheduled, 245);
+        assert_eq!(scheduled, 172);
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
         // Even a very rich landlord cannot eat or brew an unlimited

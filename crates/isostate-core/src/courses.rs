@@ -1813,3 +1813,24 @@ pub fn probe(st: &mut State) -> LineProbe {
     }
     out
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(CourseBook { bits, heavy, worn, drawn, first, through, place, placed, courses, near, patches, nodes_sea, rivers, told_drawn, new_places, new_courses, log, told, found, dropped, worn_sq, edge, lifted, prices, made, bills, priced, priced_year, planned, searched, memo, plain });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Patch { metres, river, ground });
+
+impl crate::state_file::Keep for Memo {
+    fn put(&self, w: &mut crate::state_file::Writer) {
+        crate::state_file::Keep::put(&self.0, w);
+    }
+    fn get(r: &mut crate::state_file::Reader) -> Result<Self, String> {
+        Ok(Memo(crate::state_file::Keep::get(r)?))
+    }
+}
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Remembered { key, laid, lifted, along, seen });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Laid { course, built, dropped, edge });

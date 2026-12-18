@@ -8,43 +8,46 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Saves that keep the world | One game | none yet | ready to start, [design](designs/saves.md) |
+| One window | One game | none yet | ready to start, [design](designs/front-door.md) |
+| Works hold steps, shops are counted | Economy | `works-steps` | being built, [design](designs/works.md) |
+| Ores from the planet | World | `ores-from-the-planet` | being built, [design](designs/goods.md) |
+| The layout | Window | `layout` | built; waits for one window and Stella's yes on pictures |
 
 ## The order of work
 
 The next pieces, in the order they should start. Four builders at most, one for each line of the road.
 
-### 1. Saves that keep the world
+### 1. One window
 
-[Design](designs/saves.md). Nothing long can be played, or judged, without it.
+[Design](designs/front-door.md), piece 1. It touches the viewer's start and end, so it goes before the new layout. Saves has landed. With it goes the core's replay that is left (`save::load`, "drifted", refused orders): saves.md, "To finish", lists the files.
 
-### 2. Nobody pays with money they lack
+### 2. The layout
 
-[Design](designs/market.md), piece 1, with no price without a maker. For a second builder beside the others: it is all in the economy, clear of the saves and the viewer.
+[Design](designs/screens.md), 1. Built on its branch. Lands after one window. Then the kit and the goods screen.
 
-### 3. One window
+### 3. Works hold steps, shops are counted
 
-[Design](designs/front-door.md), piece 1. It touches the viewer's start and end, so it goes before the new layout.
+[Design](designs/works.md), W1 and W2. The big one for speed.
 
-### 4. The layout
+### 4. Ores from the planet
 
-[Design](designs/screens.md), 1. The rail, the panel, the time and the layers' column, and the tray gone. Then the kit and the goods screen.
+[Design](designs/goods.md), piece 4. Every ore dug from its deposit.
 
-### 5. Honest goods
+### 5. Prices that ration
 
-[Design](designs/goods.md), pieces 1 to 3. Begin with the farm, where one hand feeds ten people in 1750: it makes everybody rich at once, and the settled start dies out of it. Ores from the planet can start beside it.
-
-### 6. Works hold steps, shops are counted
-
-[Design](designs/works.md), W1 and W2, after piece 2.
+[Design](designs/market.md), pieces 2 and 3. Works' purses still dip below nothing until it is built.
 
 ## Small pieces
 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
-- Merchants' purses go below nothing: they pay for imports with no look at the cash (`econ.rs`), and a closed works' loss lands on them (`firms.rs`). Goes with market, piece 1.
-- A price climbs to 40 times its usual level on next to nothing (`econ.rs`, the 1e-9 guard). Goes with market, piece 3.
+- A colony saved in 1900 opens in the window in about 30 seconds, where it should take five: the works of every cell are laid out on the map at once, on the window's thread (`scatter::place_new_firms`). Keep their ground in the save, or lay them out beside the window.
+- A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.
+- Works' purses still go below nothing in nearly every month, by up to 2% of the island's money: a works buys its inputs and pays its hands at prices that do not ration, and borrows only against its plant (`econ.rs`, `money::pay`). Goes with market, piece 3, prices that ration.
+- Plant a works orders is delivered after the month's other buyers have been served, and at the pace's share, so while bricks or tools are short its plant wears out faster than it arrives and the colony's wage halves in its first twenty years (`econ.rs`, `capacity_orders`; [goods-choices.md](designs/goods-choices.md), the wage).
+- Planet 2's colony goes hungry in 151 months to 1900 where main had 20, from April 1768, after money must be had before it is paid. Not traced: the purse probe with `PURSES_HUNGER` shows who. One planet proves nothing; read it beside planets 1 and 3.
+- A lender counts a merchants' stock up to 8 months of its sales, a number picked by hand at the glut brake's (`money.rs`, `SELLABLE_MONTHS`). What a stock will fetch should say it.
 - Quitting while a planet is made leaves its lock, and the next start waits up to ten minutes (`globeland/planet.rs`).
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
 - What's new sits over the news cards at the top right.
@@ -57,6 +60,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Roads cross rivers where the simulation has no ford or bridge.
 - Canals are dug and drawn only in the Traffic view.
 - On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for the road above, each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
+- A link is drawn across a river its course in the core never met, so the run holds no crossing for it and the map draws a ford by the river's width (`Crossed::Unbuilt`). Seen on the first-money branch: island 6 of the tests' land in 1800, link 892–939 at 28.32,18.41.
 - Fences are drawn twice along some fields, and shallow water looks like a swimming pool (Stella, 12 December).
 - Fields and farmsteads stand in marsh.
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.
@@ -68,8 +72,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Stray bands on walls from the kit's `Side::with`.
 
 **On the screen**
-- A price is shown for goods nobody makes.
-- Delete and copy a saved game.
 - The note line (N) has no cursor and no undo.
 - "Island" where the game means region.
 - The game running behind the main menu.

@@ -367,7 +367,11 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
             c.main_bridges += bridges.len();
             c.wet_main_links += wet_here as usize;
             c.drowned_main_links += drowned_here as usize;
-            main.push((way.pts, ribbon, bridges, carrying));
+            // a cart on a ford rides its gravel bar (`RoadFord::wade`), which where the bank is at
+            // the water's height stands a little above the ribbon (`network::driven`)
+            let mut riding = carrying;
+            riding.extend(network::fords_of(&way, true, r.crossed(a, b, k)).iter().map(|f| (f.point(0.0), f.point(1.0), f.wade())));
+            main.push((way.pts, ribbon, bridges, riding));
         }
     }
     // the main roads' meeting places that lie under a bridge's roadway, which carts keep away from
@@ -384,7 +388,7 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
     let mut crossed = vec![false; main.iter().map(|m| m.2.len()).sum()];
     // the surface a cart should ride at a point of a main link's middle line, worked out here afresh
     // and not read from `network::driven_on`, which the carts' paths are made from: the highest of
-    // the ribbon, the roadway of each of its bridges and the top of a causeway
+    // the ribbon, the roadway of each of its bridges, the top of a causeway and a ford's bar
     let height = |x: f32, z: f32| world::height_at(g, x, z);
     let surface_at = |li: usize, p: Vec2| -> f32 {
         let (_, ribbon, bridges, runs) = &main[li];

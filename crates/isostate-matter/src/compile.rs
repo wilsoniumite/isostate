@@ -206,6 +206,10 @@ pub struct Hand {
     /// at the core's ceiling. Keep the price from the card as their base.
     #[serde(default)]
     pub open_dear: bool,
+    /// Land goods costed by their sector's row alone, not by the diet their [good.NAME] names (the game's
+    /// grain, once meat and milk have markets of their own: crates/isostate-matter/data/choices.toml).
+    #[serde(default)]
+    pub land_alone: Vec<String>,
 }
 
 /// An alternative plant for a named method. Weigh the plant in the goods
@@ -734,6 +738,9 @@ pub struct Acc {
     pub folds: BTreeMap<String, (String, f64)>,
     /// what was dropped, and why
     pub dropped: BTreeMap<String, f64>,
+    /// kilograms of air and water taken in on the way, which matter's rows take free (docs/designs/units.md):
+    /// the export's check that a good weighs no more than its inputs counts them
+    pub free_kg: f64,
 }
 
 impl Acc {
@@ -743,7 +750,7 @@ impl Acc {
     pub fn est_h(&self) -> f64 {
         self.est.iter().sum()
     }
-    fn add_row(&mut self, mx: &Matter, r: usize, x: f64) {
+    pub fn add_row(&mut self, mx: &Matter, r: usize, x: f64) {
         let sp = &mx.split[r];
         let row = &mx.hm.rows[r];
         let sum: f64 = sp.split.iter().sum();
@@ -788,6 +795,10 @@ pub struct Folder<'a> {
     pub depth: usize,
     pub year: i32,
     pub best: &'a std::cell::RefCell<BTreeMap<i32, solve::Prices>>,
+    /// fold a good of matter's top layer (`prod:inv:`) through its row, as a component, rather than drop it as
+    /// a plant a way row takes a share of (the export's cards of inventions: a ship's engines, a radio's
+    /// transistors)
+    pub fold_inv: bool,
 }
 
 impl Matter {
@@ -830,10 +841,11 @@ impl<'a> Folder<'a> {
         let mx = self.mx;
         let good = &mx.hm.goods[g];
         if good.is_free() {
+            acc.free_kg += need * mx.kg(g);
             return;
         }
         let key = mx.key(g);
-        if key.starts_with("prod:inv:") {
+        if key.starts_with("prod:inv:") && !self.fold_inv && !self.map.of.contains_key(&g) {
             // a plant of matter's top layer (a station, a works), which a way row takes a share of: plant, not
             // a flow, and the core's plant is the card's capital
             *acc.dropped.entry(format!("{key} (a plant of the top layer, not a flow)")).or_insert(0.0) += need;
@@ -1055,7 +1067,7 @@ fn folder<'a>(mx: &'a Matter, map: &'a Map, hand: &Hand, hm: Option<&HandMethod>
             count.insert(g, (w.clone(), kg / mx.mass(g, 0).unwrap_or(1.0)));
         }
     }
-    Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache })
+    Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache, fold_inv: false })
 }
 
 /// A method's card from its row (see the module's head and docs/worlds/matter.md at v0.6.0).
@@ -1188,7 +1200,9 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         return Err(format!("fixed_inputs: {} needs a complete bill without a value split or heat_as", gm.name));
     }
     if let Some(b) = trial {
-        if b.row != *rn || hm.finish.is_some() || share < 1.0 {
+        // a finish forms each kilogram of the row's material into a kilogram of the good, so a bill a kilogram
+        // of the good a year stands for both
+        if b.row != *rn || share < 1.0 {
             return Err(format!("plant_bill: {} needs the same unsplit row", gm.name));
         }
         b.add_renewal(game, &gm.output, fixed_inputs, &mut acc.inputs)?;
@@ -1231,6 +1245,9 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
                 None => bill_left.push(format!("{k} {amt:.4e} a kg a year: no such good")),
             }
         }
+        // the hours to build and erect it, and those of its materials, are left out: the core's plant is goods,
+        // and its one good of building work is masonry, stone and lime laid, which would turn the hours into
+        // stone (docs/designs/goods-choices.md, "Plant")
         if ca.labour_h() > 0.0 {
             bill_left.push(format!("{:.3} hours a unit of monthly capacity in the bill's materials", ca.labour_h()));
         }
@@ -1289,7 +1306,7 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     let mut per_unit = kg / mx.row_mass(r, main, 0).unwrap_or(1.0);
     let mut acc = Acc::default();
     let mut basket = Vec::new();
-    match hand.good.get(&gs.good).and_then(|g| g.diet.as_ref()) {
+    match hand.good.get(&gs.good).and_then(|g| g.diet.as_ref()).filter(|_| !hand.land_alone.contains(&gs.good)) {
         // the good is a diet: each part's kilograms of matter's food by its own row, the rest folded
         Some(key) => {
             let diet = read_diet(DIET)?;

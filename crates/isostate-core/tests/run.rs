@@ -90,7 +90,6 @@ fn invariants_hold_every_year() {
                 assert!(p.is_finite() && p > 0.0, "{y}: price[{t},{g}] = {p}");
                 if st.town_active[t] {
                     // the bounds the long run keeps (`longrun::floor`, `longrun::ceiling`)
-                    // (or the fixed ones a good nobody has opens at: `tree::opening_price`)
                     let (lo, hi) = (isostate_core::longrun::floor(st, &P, &C, g), isostate_core::longrun::ceiling(st, &P, &C, g));
                     let (lo, hi) = (lo.min(P.price_floor * C.base_price[g]), hi.max(P.price_ceiling * C.base_price[g]));
                     let (lo, hi) = (lo.min(before[g].0), hi.max(before[g].1));

@@ -510,3 +510,9 @@ mod tests {
         }
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Cohorts { width, people, carried });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Carried { school, raised });

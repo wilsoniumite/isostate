@@ -239,6 +239,10 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             if crate::edits::forbidden(st, i, m) {
                 continue;
             }
+            // prices (docs/rules/prices.md): nor one that needs a good with no price here
+            if !crate::prices::can_source(st, C, i, m) {
+                continue;
+            }
             let town = town.get_or_insert_with(|| Town::new(st, C, i));
             if town.cells.is_empty() {
                 continue;
@@ -442,7 +446,7 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
             } else {
                 *town.hunit.entry(c).or_insert_with(|| {
                     for (x, &g) in fp.iter_mut().zip(fuels) {
-                        *x = pin(g, c);
+                        *x = if crate::prices::has_price(st, i, g) { pin(g, c) } else { f64::INFINITY };
                     }
                     heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
                 })

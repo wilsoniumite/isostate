@@ -111,47 +111,53 @@ puts the new trades into Markets and Making. The core embeds the tables
 so that a saved game, the viewer and the command-line programme agree
 even outside the checkout. The builder needs no path to a private world.
 
-The first 36 goods came from the foundry trial. For the other 264,
-`markets.csv` records the Matter key, process row, units in one load and
-the opening assumptions. Use the key when comparing catalogues. Row
-numbers can change. Start with a finished good that households or works
-want, follow its inputs upstream and check that somebody can make the
-first batch. The catalogue's cheapest available process in a sampled
-decade supplied the first recipe. Inputs with no market of their own were
-folded into their buyers where possible. Some components and co-products
-are still missing.
+Every file here but this one is written by one command, run from the
+checkout:
 
-Run `python tools/market_tasks.py` to refresh `market_tasks.toml` from
-the process and output recorded in `markets.csv`. Add `--check` to check
-the table without overwriting it. The game now divides the direct work
-of 245 of the 263 added methods between hauling, tending, clerical work,
-judgement and presence. The proportions come from Matter's estimate of
-hand work at 1750. They change which tasks a machine can perform, while
-the total cost of labour before mechanisation still comes from the recipe.
-Sixteen methods already distinguish hand and machine work in Matter.
-Another two, Spanning floor and Motor ship, have no direct hours in that
-table. These eighteen keep the recipe's labour and acquire no further
-machines from this table.
+```text
+cargo run -p isostate-matter -- compile          # writes data/matter/
+cargo run -p isostate-matter -- compile --check  # writes nothing, fails if they differ
+```
+
+Do not edit them by hand: change matter, or the choices in
+`crates/isostate-matter/data/choices.toml` and `hand.toml`, each with
+its reason, and run the command again. A test fails when the files
+here differ from what it writes. Every number chosen by hand is listed
+in `docs/designs/goods-choices.md`.
+
+The first 36 goods are the compile's: the tree's 30 and the foundry
+trial's six trades. The others are named by matter's keys (`meat` is
+`nat:meat`, `el_cu` is `el:Cu`; an ore or a broken ore by matter's own
+name of it). `markets.csv` records each one's key, process row, load,
+need, price, works size, hours, the ground it digs and its plant. The
+export takes the finished goods picked in the choices and, upstream of
+them, every good of matter that two works or more buy; a step one works
+alone buys is folded into it. It refuses a good with no maker or no
+buyer, a card that makes mass, a raw good with no ground under it and
+a return on plant in 1750 outside -50 to 200 per cent a year.
+
+`market_tasks.toml` divides the direct work of the export's methods
+between hauling, tending, clerical work, judgement and presence, from
+matter's hours by class at 1750. A method matter keys by hand and
+machine, or that has no hours of its own, keeps its recipe's labour.
 
 The other market, fodder, comes from land. See the [farm bills](#farm-bills).
 
-The crane maker supplies the works and the motor works supplies the
-carters. A household no longer buys either as a general implement.
+The crane maker (`machine_hoist`) supplies the works and the motor
+works (`machine_lorry`) supplies the carters. A household no longer buys either as a general implement.
 The motor vehicle and the use of rubber precede building a lorry. The
 steam winder precedes building the hoist. A workshop compares the
 available drives by cost. Learning about electricity leaves the steam
 hoist available to a town with no power.
 
-For these two trades, a market load holds the fraction of a machine
-in `markets.csv`. Use the reciprocal for the plant bill. Multiply the
-machine bill's material mass by that fraction for freight. As in Matter,
+For these two trades a load is one machine. As in Matter,
 divide the first hauling task by the machine's hands and the low end
 of the hauling schedule. The crane's 18.558 hands come from the handling
 calculation in `labour::hoist_handling_hands`. Each machine has one
 operator. The existing coal and oil allowances are provisional.
 
-Opening prices, plant sizes, household service values and discovery
-thresholds are first estimates. A large return on a small shop can be
+Household service values and discovery thresholds are first
+estimates. A large return on a small shop can be
 a bad unit or a missing input. The first meals are almost all grain.
 An inactive market is worth investigating before adding a source of
 demand. A merchant or firm can still spend more than it has.
@@ -164,9 +170,11 @@ a positive value. In those runs, look at `works_slots_used` and
 ## Farm bills
 
 Meat and milk have their own markets. The farm therefore grows cereal
-alone. Its coefficients and starting price come from the wheat card
-before the diet was folded into it (`dd580e19` in the foundry world).
-One load of grain is 18.1 kg before milling. Four fifths reach the table,
+alone: its card is matter's wheat by plough and sickle (the compile
+with `land_alone = ["grain"]`), with the farm's year of work beyond the
+field's, 441 hours a tonne in all (`WHEAT_YEAR_H_T` in
+`crates/isostate-matter/src/living.rs`, after Clark's 250 bushels a
+farm worker). One load of grain is 18.1 kg before milling. Four fifths reach the table,
 at 3.4 Mcal/kg, so the common ration is 49.232 Mcal. An 18.1 kg load of
 fresh meat supplies 45.25 Mcal. Milk gives 11.765. A load of preserved
 meat supplies 48 Mcal, from 19.2 kg meat and 5.76 kg salt. Its freight
@@ -174,23 +182,16 @@ uses the input mass as a first estimate. See `write_food` in
 `crates/isostate-matter/src/living.rs`.
 
 The meadow uses the ploughed hay at three tonnes per hectare in
-`crates/isostate-matter/data/diet.toml`. A 12 tonne fodder works with no
-land used to make the same good. Both cutting hay and grazing now bid
+`crates/isostate-matter/data/diet.toml`. Both cutting hay and grazing now bid
 for pasture. The map has one colour for that ground and distributes
 estimated output of both goods over it. Hay has the same task shares as
 grazing for now.
 
-The milk portion in the foundry diet uses 1.1040 hours of work and
-0.6607 hours of rent for 9.595306 kg. The cow's milk takes 0.0168
-hours of direct work and 0.98 kg of hay per kg. Deduct that work,
-divide the remainder and the rent by the hay consumed and scale to
-18.1 kg. This gives 1.8147 hours of work and 1.2718 hours of rent.
-The income share of land is 0.4120. At 2.5 per 208 hours the load
-costs 0.03710. Using the measurements of grazing land in `hand.toml`,
-the productivity coefficient is
-`208 × 5.24718^0.412 / (1.8147 × 0.418731 × 1.15839)`, about 468.
-The starting quotes for milk and meat include the change in feed cost
-at 0.98 and 6.5625 loads respectively. The salt house pays for the meat
+The meadow's card is the export's: matter's hay at three tonnes a
+hectare, its hours and rent folded as any land card's, and A from the
+pasture's measured 1750 in `hand.toml`. Milk and meat are priced by
+the cards' recursion over the cow's rows, with hay bought from the
+meadow. The salt house pays for the meat
 it uses. The herd itself is still costed in separate shares for each
 output. A single animal supplying several products remains to be modelled.
 
@@ -204,7 +205,7 @@ cargo run -p isostate-viewer
 ```
 
 The test begins both starts, checks the rules and the groups for all
-300 goods, plays into the second year, saves and reloads, then compares
+goods, plays into the second year, saves and reloads, then compares
 the next month with uninterrupted play. It also checks refusal of the
 earlier layout. The economic history itself is free to change. The
 older release's full checks and historical expectations still need

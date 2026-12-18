@@ -2405,6 +2405,10 @@ mod tests {
         let houses = |l: &Layout| -> Vec<(((i32, u8), i32), u32, [u32; 2], i32, What)> {
             l.standing.iter().zip(&l.whats).map(|(s, w)| ((s.lot.pl.run, s.lot.pl.index), s.lot.cell, [s.lot.pl.p.x.to_bits(), s.lot.pl.p.y.to_bits()], s.year, *w)).collect()
         };
+        // (a road not worn is drawn as a street; the case must have some in one of the two
+        // years, or it would compare a town with itself: until 18 December 2026 it had some in
+        // 1870, and since the merchants pay no more than they hold every road of 1870 is worn)
+        let mut streets_seen = 0;
         for k in [120, 150] {
             let worn = laid(&r, &g, k, &|_, _| false);
             crate::network::ALL_IN_TEST.with(|a| a.set(true));
@@ -2412,9 +2416,11 @@ mod tests {
             crate::network::ALL_IN_TEST.with(|a| a.set(false));
             let streets = worn.lane_of.iter().filter(|of| of.unworn).count();
             eprintln!("{}: {} houses, {streets} lengths of road not worn drawn as streets", r.y0 + k as i32, before.standing.len());
-            assert!(before.standing.len() > 2000 && streets > 0, "year {k}: {} houses, {streets} streets", before.standing.len());
+            assert!(before.standing.len() > 2000, "year {k}: {} houses", before.standing.len());
             assert!(houses(&worn) == houses(&before), "year {k}: a house moved");
+            streets_seen += streets;
         }
+        assert!(streets_seen > 0, "no road of 1870 or 1900 goes unworn, so no street is drawn and the case compares a town with itself");
     }
 
     /// The roads on curves (`road_course`) against the houses, on recorded

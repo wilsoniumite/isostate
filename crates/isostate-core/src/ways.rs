@@ -680,11 +680,16 @@ fn subscribe(st: &mut State, towns: &[usize], cost: f64) -> Option<(f64, Vec<(bo
     Some((raised, subs))
 }
 
-/// Share `amount` among the subscribers in proportion to what each put in. A
-/// negative amount is a last call on them.
+/// Share `amount`, what is left of a line's or a port's cash when it opens,
+/// among the subscribers in proportion to what each put in. A line orders no
+/// more than its cash will pay for ([`within_means`], whose margin is wider
+/// than any rounding), so it never has less than nothing left, and nobody is
+/// called on for more (money, docs/rules/money.md: nobody pays with money they
+/// lack).
 pub(crate) fn repay(st: &mut State, subs: &[(bool, usize, f64)], amount: f64) {
+    debug_assert!(amount >= 0.0, "a line left {amount} when it opened: within_means let it order past its cash");
     let total: f64 = subs.iter().map(|s| s.2).sum();
-    if total <= 0.0 {
+    if total <= 0.0 || !(amount > 0.0) {
         return;
     }
     for &(lords, t, put) in subs {
@@ -1071,14 +1076,11 @@ fn month_bill(rq: &[f64], price: &[f64], wages: f64) -> f64 {
     (1.0 + wages) * rq.iter().zip(price).map(|(q, p)| q * p).sum::<f64>()
 }
 
-/// The month's order of materials for a line of the game's promoters, cut down to
-/// what its cash will pay for at today's prices. A project of no way's (months 0)
-/// buys on regardless and are topped up afterwards; these never owe anything, so
-/// dear rails slow a line down and a rush is held back by the money behind it.
+/// The month's order of materials for a line, a berth or a bridge, cut down to
+/// what its cash will pay for at today's prices (money, docs/rules/money.md:
+/// nobody pays with money they lack). These never owe anything, so dear rails
+/// slow a line down and a rush is held back by the money behind it.
 pub fn within_means(pr: &Project, rq: &mut [f64], price: &[f64]) {
-    if pr.months <= 0.0 {
-        return;
-    }
     let bill = month_bill(rq, price, navvy_share(pr));
     let cash = pr.cash.max(0.0);
     if bill > cash {
@@ -1545,3 +1547,6 @@ mod tests {
         assert_eq!((canal.wages, railway.wages), (P.canals.wages, 0.3));
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Line { start, opened, serves, a, b, target, new_cells, km, cost, roi, spent });

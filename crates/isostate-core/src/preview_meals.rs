@@ -73,8 +73,8 @@ impl Menu {
                 staple = Some((j, p));
             }
             let i = match c.good_name[g].as_str() {
-                "m1698" | "m1705" => 0,
-                "m1699" => 1,
+                "meat" | "food_kept" => 0,
+                "milk" => 1,
                 _ => continue,
             };
             if variety[i].is_none_or(|(_, best)| p < best) {
@@ -457,8 +457,8 @@ impl Meals {
                 for (j, &(g, _)) in foods.iter().enumerate() {
                     let held = &mut self.by_food[t * foods.len() + j][i];
                     match c.good_name[g].as_str() {
-                        "m1698" | "m1705" => month.meat[i] += *held * (1. - keep),
-                        "m1699" => month.milk[i] += *held * (1. - keep),
+                        "meat" | "food_kept" => month.meat[i] += *held * (1. - keep),
+                        "milk" => month.milk[i] += *held * (1. - keep),
                         _ => {}
                     }
                     *held *= keep;
@@ -633,7 +633,7 @@ mod tests {
         c.servers[0] = (0..4).map(|g| (g, 1.)).collect();
         c.subsistence[0] = 1.;
         let mut price = Mat::zeros(1, 4);
-        for (g, (name, p)) in [("grain", 1.), ("m1698", 4.), ("m1705", 3.8), ("m1699", 1.9)].into_iter().enumerate() {
+        for (g, (name, p)) in [("grain", 1.), ("meat", 4.), ("food_kept", 3.8), ("milk", 1.9)].into_iter().enumerate() {
             c.good_name[g] = name.into();
             c.props[(g, 0)] = 1.;
             price[(0, g)] = p;
@@ -659,7 +659,7 @@ mod tests {
     fn milk_delivered_to_one_group_cannot_fill_another_groups_grain_order() {
         let mut c = crate::default_content();
         c.servers[0] = vec![(0, 1.), (1, 0.25)];
-        c.good_name[1] = "m1699".into();
+        c.good_name[1] = "milk".into();
         let plans = Orders { by_food: vec![[0.7, 0., 0., 0., 0.], [0., 0., 0., 0., 0.5]], ..Orders::default() };
         let mut m = Meals { pantry: vec![[0.; 5]], ..Meals::default() };
         let mut fill = Mat::zeros(1, c.G);
@@ -670,3 +670,6 @@ mod tests {
         assert!((m.month.milk[4] - 0.5).abs() < 1e-10);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Meals { pantry, by_food, peak_dearth, month });

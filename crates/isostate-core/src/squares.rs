@@ -1875,3 +1875,12 @@ pub fn check(st: &State, C: &Content, P: &Params, year: i64) -> Result<(), Strin
     // the check of each works against its ground, above, is the one that holds
     Ok(())
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(SquareBook { index, tables, spare, works, pits, rivers, year, split, short, changes, told, took, holds });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Change { at, tenant, year, face, floor });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Table { cell, tenant, year, face, floor, water, bad, wet, to_water, houses, park, told });

@@ -64,3 +64,17 @@ year = 1900
 low = 3.3
 high = 3.7
 source = "children a woman, England and Wales about 1900 (from memory)"
+
+[[range]]
+figure = "ag_share"
+year = 1750
+low = 0.4
+high = 0.5
+source = "the share of England's working men in agriculture about 1750, near 45 per cent (Wrigley; Shaw-Taylor and Wrigley, from memory); one hand on the land fed four or five"
+
+[[range]]
+figure = "ag_share"
+year = 1900
+low = 0.08
+high = 0.15
+source = "the share of the occupied in agriculture, England and Wales, census of 1901, about a tenth (from memory)"

@@ -533,6 +533,10 @@ macro_rules! state_parts {
                 pp_rng: { set_stream(8); Bin::get(r) },
                 cn: { set_stream(9); Bin::get(r) },
                 families: Vec::new(),
+                // money (docs/rules/money.md): the debts are not in this rough picture,
+                // and what has a price is worked out again as each month begins
+                debts: Default::default(),
+                priced: Default::default(),
                 acct: Default::default(),
                 // gauges (docs/rules/gauges.md): carried across as the books are
                 gauges: Default::default(),

@@ -961,3 +961,122 @@ pub fn utc(secs: u64) -> String {
     let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02} UTC", rest / 3_600, rest % 3_600 / 60)
 }
+
+// ---------------------------------------------------------------- kept in a saved game (state_file.rs)
+
+use crate::state_file::{keep, keep_enum, keep_json};
+keep!(Game { sim, rules, orders, started, month, waiting, outcomes, begun });
+keep_enum!(Rules { Game });
+keep_json!(Given, Order);
+keep!(Outcome { order, result });
+keep_enum!(Done { Done, Waits });
+keep!(Switches { settlers, ideas_by_sea, experimental });
+
+/// The head of a save of `game` written at `now` (seconds since 1970): what the
+/// Load page lists (state_file.rs, `Head`).
+pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file::Head {
+    let P = &game.sim.params;
+    let region = match (P.land.globe.lat, P.land.globe.lon) {
+        (Some(lat), Some(lon)) => format!("{:.0}\u{b0}{} {:.0}\u{b0}{}", lat.abs(), if lat < 0.0 { "S" } else { "N" }, lon.abs(), if lon < 0.0 { "W" } else { "E" }),
+        _ => "where the planet puts it".to_string(),
+    };
+    crate::state_file::Head {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        name: name.to_string(),
+        saved: utc(now),
+        written: now,
+        planet: P.seed,
+        settings: game.island(),
+        land_model: P.land.globe.model(),
+        region,
+        start: if game.at_landfall() { "landfall" } else { "settled" }.to_string(),
+        year: game.last_year(),
+        month: game.month,
+        to: game.to(),
+        people: game.sim.st.pop.iter().sum::<f64>().max(0.0).round() as u64,
+        started: game.started,
+        edits: game.orders.len() + game.waiting.len(),
+        orders: game.orders.len(),
+        mark: mark_words(*order_marks(&game.orders).last().expect("the mark of no orders")),
+        shape: mark_words(shape()),
+        check: check(&game.sim),
+        rules: rules_id(game.rules).fingerprint,
+        auto,
+        settlers: game.begun.settlers,
+        ideas_by_sea: game.begun.ideas_by_sea,
+        experimental: game.begun.experimental,
+    }
+}
+
+impl crate::state_file::Head {
+    /// The switches the game was begun with, as its head keeps them.
+    pub fn switches(&self) -> Switches {
+        Switches { settlers: self.settlers, ideas_by_sea: self.ideas_by_sea, experimental: self.experimental }
+    }
+}
+
+/// The marks of a list of orders, each of the list as far as it: the first
+/// of no orders, the last of them all. Two lists of which one begins with
+/// the other have the same mark that far (FNV-1a, chained over each order as
+/// JSON).
+pub fn order_marks(orders: &[Given]) -> Vec<u64> {
+    let mut marks = Vec::with_capacity(orders.len() + 1);
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    marks.push(h);
+    for given in orders {
+        for b in serde_json::to_string(given).unwrap_or_default().bytes().chain([b'\n']) {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        marks.push(h);
+    }
+    marks
+}
+
+/// The fingerprint of what a game is kept as (`state_file::fingerprint`),
+/// worked out once.
+pub fn shape() -> u64 {
+    static SHAPE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *SHAPE.get_or_init(crate::state_file::fingerprint::<Game>)
+}
+
+/// A mark as a save's head writes it (`Head::mark`).
+pub fn mark_words(mark: u64) -> String {
+    format!("{mark:016x}")
+}
+
+/// A save of `game` as the bytes of its file, with its head, and the blocks
+/// written, to copy from the next time (state_file.rs).
+pub fn file_of(game: &Game, name: &str, auto: bool, png: Option<&[u8]>, now: u64, last: &crate::state_file::Packed) -> (crate::state_file::Head, Vec<u8>, crate::state_file::Packed) {
+    let head = head(game, name, auto, now);
+    let (blocks, _) = crate::state_file::pack_value(game, last);
+    let bytes = crate::state_file::file_bytes(&head, png, &blocks);
+    (head, bytes, crate::state_file::Packed::of(&blocks))
+}
+
+/// The parameters of the game a save's head says, without opening it: what
+/// the Load page asks to know whether the planet it stands on is kept yet
+/// (`globeland::cached` of the seed and `land.globe`).
+pub fn head_params(head: &crate::state_file::Head) -> Result<Params, String> {
+    let mut P = params_to(Rules::Game, head.planet, 0, head.to)?;
+    if head.start == "landfall" {
+        crate::landfall::landfall(&mut P);
+    }
+    head.settings.set(&mut P)?;
+    P.land.globe.set_model(head.land_model)?;
+    Ok(P)
+}
+
+/// Write `game` to `path` as a save named `name`, with the picture `png` if
+/// there is one, copying from `last` the blocks it already holds (state_file.rs).
+/// Says the blocks written, to copy from the next time.
+pub fn write_file(path: &std::path::Path, game: &Game, name: &str, auto: bool, png: Option<&[u8]>, now: u64, last: &crate::state_file::Packed) -> Result<crate::state_file::Packed, String> {
+    crate::state_file::write(path, &head(game, name, auto, now), png, game, last)
+}
+
+/// Open the save at `path`: its head, and the game as it was left, in the
+/// month it was left (state_file.rs). Nothing is played.
+pub fn open_file(path: &std::path::Path) -> Result<(crate::state_file::Head, Game, crate::state_file::Packed), String> {
+    let (head, _png, game, packed) = crate::state_file::read::<Game>(path)?;
+    Ok((head, game, packed))
+}

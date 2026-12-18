@@ -752,3 +752,6 @@ pub fn header(st: &State) -> Option<serde_json::Value> {
     fields["years"] = serde_json::to_value(&st.gauges.years).expect("the gauges serialise");
     Some(fields)
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Gauges { on, years, last, level, wage0, room0, room_forks, presence });

@@ -125,14 +125,6 @@ pub fn number_word(n: usize) -> String {
     W.get(n).map(|s| s.to_string()).unwrap_or_else(|| n.to_string())
 }
 
-pub fn capitalised(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(first) => first.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
-}
-
 /// Which news the News panel lists.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NewsShow {

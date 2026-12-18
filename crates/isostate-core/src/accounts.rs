@@ -89,7 +89,7 @@ pub const GOODS_FIELDS: [&str; 22] = [
     "stock_open",   // in the merchants' hands as the year began
     "stock",        // and as it ended
     "asked",        // everything buyers asked for; less what was bought, the unmet requests
-    "price",        // mean of the twelve month-end prices
+    "price",        // mean of the month-end prices of the months it had one; 0 in a year it had none
     "price_low",
     "price_high",
     "anchor",       // mean of the merchants' anchor (prices mechanism), 0 when it is off
@@ -695,6 +695,14 @@ pub struct Month<'a> {
     pub imports: &'a Mat,
     pub w: &'a [f64],
     pub supply: &'a [f64],
+    /// By town and land use (`t * NS + s`), the share of what the land's produce
+    /// fetched, less the merchants' spread, that they paid (money.md); empty where
+    /// they paid all of it everywhere.
+    pub paid: &'a [f64],
+    /// By town, the share of their wage and carting the land's hands and carters
+    /// were paid (money.md: where the land fetched less than it cost and its
+    /// landlords could not bear the loss); all ones elsewhere.
+    pub hands_paid: &'a [f64],
 }
 
 impl Books {
@@ -1004,7 +1012,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             let (out, hands, cart) = (r[0], r[1], r[2]);
             // (joint, docs/rules/joint.md: of what the merchants took)
             let value = crate::joint::sector_revenue(st, C, s, t, p) * out;
-            let wages = m.w[t] * hands;
+            // (money.md: what the merchants paid for it, where they could not pay all)
+            let paid = value * m.paid.get(t * NS + s).copied().unwrap_or(1.0);
+            let wages = m.w[t] * hands * m.hands_paid.get(t).copied().unwrap_or(1.0);
             let mut inputs = 0.0;
             for (c, &g) in land_goods.iter().enumerate() {
                 inputs += r[3 + c] * p[(t, g)];
@@ -1020,7 +1030,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                     }
                 }
             }
-            let rent = value * (1.0 - spread) - cart - wages - inputs;
+            let rent = paid * (1.0 - spread) - cart - wages - inputs;
             let l = &mut a.land[(t * NS + s) * KL..][..KL];
             l[L_OUT] += out;
             l[L_VALUE] += value;
@@ -1364,14 +1374,21 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
         a.hh_in += hh_inc[t];
         a.towns[t * KT + T_MERCH_NET] += merch[t];
         // the month's closing price, of every slot: one with no town yet stands at
-        // the price it will open at, and that is what the month's message says too
+        // the price it will open at, and that is what the month's message says too;
+        // a good with no price in the town has none (prices.md, "No price without a maker")
         for g in 0..G {
-            a.months[((a.month.min(11) * T + t) * G + g) * KMO] = st.price[(t, g)];
+            let p = if crate::prices::has_price(st, t, g) { st.price[(t, g)] } else { f64::NAN };
+            a.months[((a.month.min(11) * T + t) * G + g) * KMO] = p;
         }
         if !st.town_active[t] {
             continue;
         }
         for g in 0..G {
+            // (a good with no price in the town that month adds nothing to the
+            // year's price, its low, its high or its anchor: prices.md)
+            if !crate::prices::has_price(st, t, g) {
+                continue;
+            }
             let k = (t * G + g) * KG;
             let pr = st.price[(t, g)];
             a.goods[k + G_PRICE] += pr;
@@ -1442,11 +1459,20 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         for g in 0..G {
             let r = &mut a.goods[(t * G + g) * KG..(t * G + g + 1) * KG];
             r[G_STOCK] = st.inv[(t, g)];
+            // the year's price is the mean of the months it had one (prices.md, "No
+            // price without a maker"), and none for a year it had none
+            let priced = (0..a.month.min(12)).filter(|&mo| a.months[((mo * T + t) * G + g) * KMO].is_finite()).count();
+            let n = if st.town_active[t] { priced.max(1) as f64 } else { n };
             r[G_PRICE] /= n;
             r[G_ANCHOR] /= n;
             if !r[G_LOW].is_finite() {
-                // a town not yet founded has no months: its price is the one it stands at
-                (r[G_PRICE], r[G_LOW], r[G_HIGH]) = (st.price[(t, g)], st.price[(t, g)], st.price[(t, g)]);
+                if st.town_active[t] && priced == 0 && a.month > 0 {
+                    // none: nought, as an anchor that is off is (the books keep only numbers)
+                    (r[G_PRICE], r[G_LOW], r[G_HIGH], r[G_ANCHOR]) = (0.0, 0.0, 0.0, 0.0);
+                } else {
+                    // a town not yet founded has no months: its price is the one it stands at
+                    (r[G_PRICE], r[G_LOW], r[G_HIGH]) = (st.price[(t, g)], st.price[(t, g)], st.price[(t, g)]);
+                }
             }
             let bought = r[G_HH] + r[G_LORDS] + r[G_FAM] + r[G_INPUTS] + r[G_FUEL] + r[G_LAND] + r[G_BUILD] + r[G_PROJ];
             let left = r[G_MADE] + r[G_RECV] + r[G_MOVED] + r[G_OVERSOLD] - bought - r[G_SENT] - r[G_SPOILED] - (r[G_STOCK] - r[G_OPEN]);
@@ -2194,3 +2220,9 @@ pub fn header(st: &State) -> Option<Value> {
         "island": serde_json::to_value(&b.years).expect("the island's account serialises"),
     }))
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Books { on, start_year, dims, cur, stock, mk, ml, mgoods, digs, div, fund_open, m_rents, m_fam_rents, years, hist, last_months, last_works_in, last_wages, last_cash, seconds });
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Acc { goods, land, methods, towns, needs, trade, uses, keep_works, works, works_in, months, wages, cash, month, fam, rent_sector, fund_in, lords_in, lords_div, hh_in, fund_div, issue, state_pay, state_pensions, state_tax, income_err });

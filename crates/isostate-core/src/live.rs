@@ -256,6 +256,10 @@ pub struct LiveFirm {
     pub owner: Option<usize>,
     /// The numbers that justified it (`Reason::kind` is "old", "new", "expansion" or "family").
     pub reason: Reason,
+    /// The year it closed, for one that closed before it was told of (in the
+    /// year it was founded, or before the game began): it is in no year's
+    /// `closed_firms`, which lists those told of as standing.
+    pub died: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -453,7 +457,8 @@ pub fn live_month(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, 
         Some(end) => (end.wage, end.price, end.cash),
         None => (
             (0..T).map(|i| if st.town_active[i] { st.wage[i] as f32 } else { 0.0 }).collect(),
-            (0..T * G).map(|k| st.price.data[k] as f32).collect(),
+            // prices (docs/rules/prices.md): none for a good that has none in the town
+            (0..T * G).map(|k| if crate::prices::has_price(st, k / G, k % G) { st.price.data[k] as f32 } else { f32::NAN }).collect(),
             st.families.iter().map(|f| f.cash).collect(),
         ),
     };
@@ -509,6 +514,24 @@ impl LiveCursor {
     /// A cursor that has sent nothing; its first `live_year` reports the first year.
     pub fn new(C: &Content) -> LiveCursor {
         LiveCursor { next_year: C.start_year, firms: 0, towns: 0, events: 0, alive: Vec::new(), kept: Vec::new(), squares: 0, ways: 0, rails: 0 }
+    }
+
+    /// A cursor that has sent everything up to the run as it stands: for a
+    /// game opened from a save, whose past the viewer takes from the record
+    /// and not year by year (state_file.rs). Its next `live_year` reports the
+    /// year being played.
+    pub fn caught_up(st: &State, events: &[Event], year: i64) -> LiveCursor {
+        LiveCursor {
+            next_year: year,
+            firms: st.F_count,
+            towns: st.town_name.len(),
+            events: events.len(),
+            alive: st.f_alive[..st.F_count].to_vec(),
+            kept: events.iter().map(|e| e.kept).collect(),
+            squares: st.sq.told,
+            ways: st.wc.told,
+            rails: st.rc.told,
+        }
     }
 
     /// How many works, towns and items of news have been sent, for a viewer
@@ -574,6 +597,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
             parent: (st.f_parent[f] >= 0).then_some(st.f_parent[f] as usize),
             owner: families::owner_of_firm(st, f),
             reason: st.f_reason[f].clone(),
+            died: (!st.f_alive[f]).then_some(st.f_died[f]),
         })
         .collect();
     let closed_firms: Vec<usize> = (0..cursor.alive.len()).filter(|&f| cursor.alive[f] && !st.f_alive[f]).collect();
