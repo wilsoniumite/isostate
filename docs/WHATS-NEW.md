@@ -4,6 +4,22 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
+
+**Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.
+
+**Migration you can read.** Each pair of towns shows one arc, who left minus who came back. Only the largest are drawn. Each town wears a ring, green where it gained and rust where it lost. The map no longer looks like a plate of spaghetti.
+
+**One card while a planet is made.** The Loading alone says how far the planet has come. The planet's own title card no longer says it twice.
+
+**Two years, one map.** Compare puts a line across the map with an older year's colours on its left. Drag it to see what changed. The Sheet lays twelve years side by side; click one to go there.
+
+**Arrows to far towns.** An arc to a town off the screen ends in an arrow with its name. Clicking a firm's mark opens its page. Nobody has to wonder where Bramheath went.
+
+**Migration on the map.** Arcs show who moved from town to town each year, wide where they left. Settlers' arcs come in from the sea to the harbour they landed at. A new colony looks like a very popular ferry.
+
+**A good's routes.** The map draws the ways a good went by in a year. It leaves its fields and pits for market, then goes on from town to town. Marks move along them the way it went. Grain runs into Melbeck down every lane, and the carters finally get some credit.
+
 **Trade drawn from seller to buyer.** A good's trade between towns shows as arcs, wide at the seller and narrow at the buyer. Coal leaves the cheap west for the east, where it costs more. Works and pits show as small squares in their goods' colours.
 
 **Every number goes to the map.** A town's page, a square's and a good's card show a small Map mark by each figure. A click paints that figure over the whole region. People per km² and output per head are new. The map finally answers the question every town asks: am I the only one?

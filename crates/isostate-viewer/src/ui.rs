@@ -2183,8 +2183,8 @@ fn meals_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, meals: &isostate_co
         let split = shares.iter().position(|(key, _)| key == isostate_core::inspect::FOOD_VARIETY).unwrap_or(shares.len());
         let (rations, variety) = shares.split_at(split);
         for (caption, figures) in [
-            ("Share of a ration, smallest budget first", rations),
-            ("Share of food from meat and milk", variety),
+            ("Share of a ration, workers then owners", rations),
+            ("Share of food beyond the staple", variety),
         ] {
             if figures.is_empty() { continue; }
             c.spawn(text(f, caption, 13.0, MUTED));
@@ -2430,7 +2430,7 @@ mod tests {
         use isostate_core::inspect::{FOOD_EATEN, Group, Thing, Told};
         let mut answers = crate::inspector::Answers::default();
         assert!(region_meals(Some(&answers), true).is_none());
-        let group = Group { name: FOOD_EATEN.into(), rows: vec![("Month".into(), "December 1750".into()), ("Budget 1".into(), "107.5%".into())] };
+        let group = Group { name: FOOD_EATEN.into(), rows: vec![("Month".into(), "December 1750".into()), ("Workers".into(), "107.5%".into())] };
         answers.keep(Thing::Island, Ok(Told { groups: vec![group.clone()], ..default() }));
         assert_eq!(region_meals(Some(&answers), true), Some(&group));
         assert!(region_meals(Some(&answers), false).is_none());

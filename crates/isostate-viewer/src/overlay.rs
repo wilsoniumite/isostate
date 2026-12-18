@@ -349,6 +349,12 @@ pub struct MapOverlay {
     pub kept: Vec<Kept>,
     /// whether the kept stacks have been read from the saves' folder
     kept_read: bool,
+    /// the year (as an index) the Colour row is compared with across the swipe (swipe.rs), and
+    /// where the swipe stands, a share of the window's width from its left
+    pub compare: Option<usize>,
+    pub swipe_at: f32,
+    /// the sheet of years side by side is open (sheet.rs)
+    pub sheet: bool,
 }
 
 /// A stack the player kept under a name (`KEPT_FILE`).
@@ -430,6 +436,9 @@ pub struct Marks {
     pub contours: Vec<((f32, f32), String)>,
     /// the Works row's symbols: the square, the half of its side in pixels, and its colour
     pub works: Vec<(usize, f32, [u8; 3])>,
+    /// the Migration's rings: each town that gained or lost people in the year, the ring's width
+    /// in pixels, and whether it gained (`arcs::rings`)
+    pub rings: Vec<(usize, f32, bool)>,
 }
 
 /// The widest a town's disc is drawn, in pixels: the radius of the greatest figure on its scale.
@@ -451,6 +460,7 @@ struct Painted {
     month: Option<usize>,
     span: Option<Since>,
     ends: u64,
+    compare: Option<usize>,
 }
 
 /// What the brush has painted since the last year came, until the next one
@@ -516,6 +526,25 @@ impl MapOverlay {
             off_rows: [None; NROWS],
             kept: Vec::new(),
             kept_read: false,
+            compare: None,
+            swipe_at: 0.5,
+            sheet: false,
+        }
+    }
+
+    /// Compare the Colour row with year `k` across the swipe, or stop (`None`).
+    pub fn set_compare(&mut self, k: Option<usize>) {
+        if self.compare != k {
+            self.compare = k;
+            self.version += 1;
+        }
+    }
+
+    /// Open or shut the sheet of years.
+    pub fn set_sheet(&mut self, on: bool) {
+        if self.sheet != on {
+            self.sheet = on;
+            self.version += 1;
         }
     }
 
@@ -1687,6 +1716,14 @@ pub struct ScaleChip(pub M, pub bool);
 #[derive(Component, Clone, Copy)]
 pub struct TrendChip(pub Option<Span>);
 
+/// The legend's Compare chips (swipe.rs): off, or on, with the year held or thirty years back.
+#[derive(Component, Clone, Copy)]
+pub struct CompareChip(pub bool);
+
+/// The legend's Sheet chip: the sheet of years side by side (sheet.rs).
+#[derive(Component, Clone, Copy)]
+pub struct SheetChip;
+
 /// The change in per cent a year (false) or in the measure's own unit (true).
 #[derive(Component, Clone, Copy)]
 pub struct UnitChip(pub bool);
@@ -1966,6 +2003,7 @@ fn input(
     ranges: Query<(&Interaction, &RangeChip), Changed<Interaction>>,
     scales: Query<(&Interaction, &ScaleChip), Changed<Interaction>>,
     trends: Query<(&Interaction, &TrendChip), Changed<Interaction>>,
+    compares: Query<(&Interaction, Option<&CompareChip>, Option<&SheetChip>), (Changed<Interaction>, Or<(With<CompareChip>, With<SheetChip>)>)>,
     units: Query<(&Interaction, &UnitChip), Changed<Interaction>>,
     since_chips: Query<(&Interaction, Option<&SinceChip>, Option<&SinceOff>), (Changed<Interaction>, Or<(With<SinceChip>, With<SinceOff>)>)>,
     mut movers: Query<(&Interaction, &MoverRow, &mut BackgroundColor), Changed<Interaction>>,
@@ -1974,6 +2012,20 @@ fn input(
     mut o: ResMut<crate::Orbit>,
     mut picked: ResMut<crate::Picked>,
 ) {
+    for (i, c, sheet) in &compares {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        if let Some(c) = c {
+            let k = (tl.t.floor() as usize).min(data.r.ny - 1);
+            let with = ov.since_year.filter(|&y| y != k).unwrap_or(k.saturating_sub(30));
+            ov.set_compare(c.0.then_some(with));
+        }
+        if sheet.is_some() {
+            let open = !ov.sheet;
+            ov.set_sheet(open);
+        }
+    }
     let own = ov.trend.is_some_and(|t| t.own);
     for (i, t) in &trends {
         let want = t.0.map(|s| Since::from(s).in_own(own));
@@ -2267,6 +2319,7 @@ pub(crate) fn paint(
         month,
         span,
         ends: ov.ends.version,
+        compare: ov.compare,
     };
     if ov.painted == Some(key(&ov)) {
         return;
@@ -2275,6 +2328,8 @@ pub(crate) fn paint(
     let mut legends: [Option<Legend>; NROWS] = Default::default();
     let mut scales = [None; NROWS];
     let mut w: Option<Wash> = None;
+    // the compared year's wash, across the swipe (swipe.rs)
+    let mut other: Option<Wash> = None;
     let mut marks = Marks::default();
     let mut band: Option<Vec<u8>> = None;
     for (row, m) in stack.layers() {
@@ -2285,10 +2340,27 @@ pub(crate) fn paint(
             Row::Colour => {
                 let painted = match (scaling, span) {
                     (Some(scaling), Some(span)) => trend_wash(r, k, m, which, span, scaling),
-                    (Some(scaling), None) => {
-                        scales[row as usize] = scaling.ends.map(|e| Scale::of(e, scaling.log));
-                        wash(r, k, m, which, here(m.row().monthly), scaling)
-                    }
+                    (Some(scaling), None) => match ov.compare.filter(|&j| j != k && j < r.filled.min(r.ny)) {
+                        // compared across the swipe: both years on one scale, from the lower
+                        // end of either to the higher, so a colour is the same figure on both sides
+                        Some(j) => {
+                            let theirs = scaling_for(&mut ov, &data, j, m, which, scaling.range, None, stills.is_some());
+                            let ends = match (scaling.ends, theirs.ends) {
+                                (Some(a), Some(b)) => Some(Ends { lo: a.lo.min(b.lo), hi: a.hi.max(b.hi) }),
+                                (a, b) => a.or(b),
+                            };
+                            let both = Scaling { ends, ..scaling };
+                            scales[row as usize] = ends.map(|e| Scale::of(e, both.log));
+                            let mut painted = wash(r, k, m, which, here(m.row().monthly), both);
+                            other = Some(wash(r, j, m, which, None, both));
+                            painted.legend.note = format!("{} Left of the line, {}; right of it, {}, on one scale.", painted.legend.note, r.y0 + j as i32, r.y0 + k as i32);
+                            painted
+                        }
+                        None => {
+                            scales[row as usize] = scaling.ends.map(|e| Scale::of(e, scaling.log));
+                            wash(r, k, m, which, here(m.row().monthly), scaling)
+                        }
+                    },
                     (None, _) => wash(r, k, m, which, here(m.row().monthly), Scaling { range: Range::Year, ends: None, log: false }),
                 };
                 legends[row as usize] = Some(painted.legend.clone());
@@ -2356,7 +2428,10 @@ pub(crate) fn paint(
                     None => wash(r, k, m, which, None, Scaling { range: Range::Year, ends: None, log: false }),
                 };
                 let mut l = painted.legend;
-                if row == Row::Borders {
+                if row == Row::Flows && m == M::MIGRATION {
+                    marks.rings = crate::arcs::rings(r, k);
+                }
+                if row == Row::Borders && m == M::AREAS {
                     l = measure::no_scale(format!("{} in {}", m.row().term, r.y0 + k as i32), "Lines where one town's market area meets the next.".into());
                 }
                 legends[row as usize] = Some(l);
@@ -2370,11 +2445,17 @@ pub(crate) fn paint(
     // the Borders row: each square's market is its region, and the regions are ruled round; with
     // nothing under them the lines alone are drawn over the ground as it is
     let tint = if w.is_some() { 1.0 } else { 0.0 };
-    let borders = stack.get(Row::Borders) == Some(M::AREAS);
+    // (or each square's great family, nought where none holds it: owners.rs's land ruled round)
+    let ruled = stack.get(Row::Borders);
+    let borders = ruled == Some(M::AREAS) || ruled == Some(M::OWNERS);
     if borders {
         let w = w.get_or_insert_with(|| Wash { cells: vec![0u8; r.n * 4], under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.06, lines: true });
         for c in (0..r.n).filter(|&c| land(r, c)) {
-            w.cells[c * 4 + 3] = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
+            w.cells[c * 4 + 3] = if ruled == Some(M::OWNERS) {
+                r.owner.get(k * r.n + c).map_or(0, |&o| if o >= 0 { (o as u8).saturating_add(1).min(254) } else { 0 })
+            } else {
+                market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8)
+            };
         }
         w.lines = true;
     }
@@ -2390,18 +2471,29 @@ pub(crate) fn paint(
     let handle = mats.get(&sm.terrain).map(|m| m.extension.overlay.clone());
     // the tints, under them how each lies (`Lie`: nothing but the land for most measures), and
     // under that the Contours row's field
-    let built = w.as_ref().is_some_and(|w| w.under.chunks(4).any(|t| t[0] != 0));
+    let lies = |w: &Wash| w.under.chunks(4).any(|t| t[0] != 0);
+    let built = w.as_ref().is_some_and(lies) || other.as_ref().is_some_and(lies);
     if w.is_some() || band.is_some() {
         if let Some(mut img) = handle.as_ref().and_then(|h| images.get_mut(h)) {
-            let mut data = w.as_ref().map_or_else(|| vec![0u8; r.n * 4], |w| w.cells.clone());
-            match w.as_ref().filter(|_| built) {
-                Some(w) => data.extend_from_slice(&w.under),
-                None => data.resize(r.n * 8, 0),
-            }
+            // five bands: the tints, how they lie, the contours' field, and the compared year's
+            // tints and how they lie (`blank`)
+            let mut data = Vec::with_capacity(r.n * 20);
+            let tints = |data: &mut Vec<u8>, w: Option<&Wash>, at: usize| {
+                match w {
+                    Some(w) => data.extend_from_slice(&w.cells),
+                    None => data.resize(at + r.n * 4, 0),
+                }
+                match w.filter(|_| built).filter(|w| w.under.len() == r.n * 4) {
+                    Some(w) => data.extend_from_slice(&w.under),
+                    None => data.resize(at + r.n * 8, 0),
+                }
+            };
+            tints(&mut data, w.as_ref(), 0);
             match &band {
                 Some(b) => data.extend_from_slice(b),
                 None => data.resize(r.n * 12, 0),
             }
+            tints(&mut data, other.as_ref().or(w.as_ref()), r.n * 12);
             img.data = Some(data);
         }
     }
@@ -2513,14 +2605,19 @@ pub fn contour_band(r: &Replay, grid: &[f32], levels: &[f32], words: &[String]) 
 
 /// An empty overlay texture, for the ground material to start with: a texel
 /// a cell, the tints in its first band, how each lies in its second (`Lie`),
-/// and the Contours row's field in its third, so three times as tall as the map.
+/// the Contours row's field in its third, and in its fourth and fifth the
+/// compared year's tints and how they lie, for the swipe (swipe.rs); so five
+/// times as tall as the map.
 pub fn blank(r: &Replay) -> Image {
     let mut img = terrain::cell_image(r, vec![0; r.n * 4], TextureFormat::Rgba8Unorm);
-    let size = bevy::render::render_resource::Extent3d { width: r.w as u32, height: 3 * r.h as u32, depth_or_array_layers: 1 };
+    let size = bevy::render::render_resource::Extent3d { width: r.w as u32, height: BANDS * r.h as u32, depth_or_array_layers: 1 };
     img.texture_descriptor.size = size;
-    img.data = Some(vec![0; r.n * 12]);
+    img.data = Some(vec![0; r.n * 4 * BANDS as usize]);
     img
 }
+
+/// The bands of the overlay's texture (`blank`).
+pub const BANDS: u32 = 5;
 
 /// What the legend's Scale says.
 pub const SCALE_SAYS: &str = "How the figures lie on the colours. By ratio, each step of colour is so many times the one before. Even, each step adds the same amount, so the largest stand out.";
@@ -2576,6 +2673,7 @@ fn legend_card(
     let naming = search.focus == Some(crate::search::NAME);
     let rows_shown = ov.on() && !ov.list;
     let held = ov.since_year.map(|y| r.y0 + y as i32);
+    let compare = ov.compare.map(|y| r.y0 + y as i32);
     let good_of = |m: M| match m.row().takes {
         Takes::Ground => KINDS.get(ov.deposit).map(|k| k.label.to_string()),
         Takes::Good => r.header.goods.get(ov.good).map(|g| g.label.clone()),
@@ -2689,7 +2787,7 @@ fn legend_card(
                         if row == Row::Colour {
                             b.insert(Chosen);
                         }
-                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, &chosen_good, row == Row::Colour));
+                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, compare, ov.sheet, &chosen_good, row == Row::Colour));
                     }
                     Row::Contours if !l.low.is_empty() => {
                         p.spawn((text(&f, &l.low, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(0.0), Val::Px(4.0)), ..default() }));
@@ -2826,7 +2924,8 @@ fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f:
 /// the chips for how its colours are taken and which good it maps.
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
-fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, chosen: &str, colour: bool) {
+#[allow(clippy::too_many_arguments)]
+fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool) {
     if kind.row().takes != Takes::Nothing {
         // which good: one step back or on (the goods' page chooses it too)
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
@@ -2955,6 +3054,17 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
                 ui::small_button(row, f, "\u{00d7}", SinceOff);
             }
         });
+        if trend_on.is_none() && l.range.is_some() {
+            // the year compared across a swipe, and the sheet of years side by side
+            let tip = crate::tips::Tip::new("Compare", crate::tips::TipBody { term: "Compare".into(), says: crate::words::glossary().pieces("A line across the map with another year's colours on its left, on one scale with the clock's year: drag it. The year held, or thirty years back. The sheet shows twelve years side by side.", None), ..default() });
+            p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, ..default() }, Interaction::default(), tip)).with_children(|row| {
+                row.spawn(text(f, "Compare", 12.0, MUTED));
+                chip_button(row, f, "Off", compare.is_none(), accent, CompareChip(false));
+                let with = compare.or(held).map_or("30 years back".to_string(), |y| format!("With {y}"));
+                chip_button(row, f, &with, compare.is_some(), accent, CompareChip(true));
+                chip_button(row, f, "Sheet", sheet, accent, SheetChip);
+            });
+        }
         if let Some(t) = trend_on {
             // in per cent a year, or in the measure's own unit
             let unit = if kind.row().money { "\u{00a3}" } else if kind.row().unit.trim().is_empty() { "Own unit" } else { kind.row().unit.trim() };
@@ -2969,4 +3079,4 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
 
 #[cfg(test)]
 #[path = "overlay_tests.rs"]
-mod tests;
+pub(crate) mod tests;

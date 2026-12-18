@@ -50,6 +50,12 @@ People save for old age, for a bad harvest and for their children, and more when
 3. **The yearly table** of need and good by town and group, and the People screen ([screens.md](screens.md)).
 4. **Saving,** with the rate (rate.md, R2).
 
+## Built
+
+On 18 December 2026, on the branch `one-budget` ([rules/wants.md](../rules/wants.md)):
+- Piece 1 in part: two groups by what they live on, the hands and the owners, each with its own purse and the owners counted among the people. The five fifths went. Not yet: groups of hands by class (they earn one wage a town), the old and those without work as a group, owners counted by what they own, and `families.rs` out of the core.
+- Piece 2: one rule for every need, on a bench of single households (`tests/wants.rs`). The special case for meat and milk, the drink limit, the landlords' diet and the lean of 1900 went. Food's number for variety is fitted to Allen and others (2009); the others are still picked by hand.
+
 ## Done when
 
 No budget is a fixed share of anything, no good is named in the code of the wants, and the screen shows a town's weavers switching from wool to cotton in the year cotton got cheap.

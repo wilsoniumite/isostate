@@ -323,8 +323,7 @@ members = ["care"]
 names = ["food", "warmth", "shelter", "clothing", "implements", "comfort"]
 labels = ["Food", "Warmth", "Shelter", "Clothing", "Implements", "Comfort"]
 subsistence = [1.0, 0.25, 0.06, 0.03, 0.002, 0.0]   # per capita per month
-shares = [0.28, 0.14, 0.22, 0.19, 0.07, 0.10]       # marginal budget shares above subsistence
-lord_shares = [0.04, 0.08, 0.30, 0.22, 0.08, 0.28]  # landlords spend on comfort, not bread
+weights = [0.28, 0.14, 0.22, 0.19, 0.07, 0.10]      # how much each need's good counts above its floor (docs/rules/wants.md)
 stage = 0
 
 [services.props]
@@ -350,22 +349,29 @@ services = { comfort = 1.0 }
 names = ["food", "warmth", "shelter", "clothing", "implements", "comfort", "table", "wares"]
 labels = ["Food", "Fuel and light", "Shelter", "Clothing", "Implements", "Comfort", "Drink and groceries", "Household goods"]
 subsistence = [1.0, 0.25, 0.06, 0.03, 0.002, 0.0, 0.0, 0.0]   # per head per month; unchanged, none for the new needs
-shares = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03]        # at subsistence and a bit (stage 0: 0.28, 0.14, 0.22, 0.19, 0.07, 0.10)
-shares_rich = [0.05, 0.06, 0.2, 0.17, 0.07, 0.28, 0.07, 0.1]   # far above it, for the Engel rule (its own six: 0.05, 0.06, 0.24, 0.22, 0.07, 0.36)
-# The Engel rule's lean after 1900 (docs/rules/engel.md, "After 1900: the lean toward services"): from
-# 1901 the richer set above moves a seventieth of the way each year to this one, which takes 0.20 of a
-# further shilling from shelter and clothing (bricks, stone, timber and wool) and gives it to comfort
-# (shops, trades and offices). The two experiments of 20 November 2026 moved the same 0.20 at once.
-# RUN: first 0.10 from each. On islands 1 to 8 that left building 0.039 of hands in 2050, under the real
-# band of 0.05 to 0.08, and the works that make at 0.22, over theirs; moved once to 0.06 from shelter and
-# 0.14 from clothing: building 0.055, land 0.127 for 0.147, the city and services as they were.
-shares_lean = [0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.1]
-lord_shares = [0.03, 0.07, 0.28, 0.19, 0.07, 0.24, 0.04, 0.08]   # (stage 0: 0.04, 0.08, 0.30, 0.22, 0.08, 0.28)
-theta = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0]   # household goods are unlike each other: at 2.0 each keeps its share of the money
+# Each need's weight in the one rule for every need (docs/rules/wants.md): how much its good counts above
+# its floor, the same for every group and every year. They were the marginal budget shares of the linear
+# expenditure system at subsistence and a bit (stage 0: 0.28, 0.14, 0.22, 0.19, 0.07, 0.10), picked by hand;
+# with ends on food and drink they are no longer shares of anything. The richer set, its lean after 1900 and
+# the landlords' own set went on 18 December 2026.
+weights = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03]
+# Each need's number for variety: the width of the logit over the goods that serve it above its floor (a good
+# a share dearer a unit gets exp(-share / width) of the cheapest's weight). Food's is 2.0, fitted to one source
+# opened on 18 December 2026: Allen, Bassino, Ma, Moll-Murata and van Zanden, "Wages, prices, and living
+# standards in China, 1738-1925" (LSE working paper 123/09, 2009), Tables 4 and 5. Above the bare-bones basket
+# (about 1,940 kcal a day of oats) the respectable European basket of 1750 adds about 560 kcal a day, of which
+# meat (26 kg a year, about 177 kcal a day) is about a third, while meat cost about 2.5 times bread a calorie at
+# London's prices (3.19 against 1.28 grams of silver a kg; about 2,480 and 2,450 kcal a kg). exp(-1.5 / w) =
+# 0.32 / 0.68 gives w = 2.0. The others are picked by hand: 0.25 where the goods are much alike (fuels, cloth,
+# building), 2.0 for household goods, which are unlike each other.
+theta = [2.0, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0]
 stage = 1
-# Needs with an end, read by the five kitchens (engel.preview_meals). Food's end is 1.7 a head a month: the
-# floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the supply of a rich country today.
-ends = { food = 1.7 }
+# Needs with an end (docs/rules/wants.md): past it a further unit does no good. Food's end is 1.7 a head a
+# month: the floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the supply of a
+# rich country today. Drink's end is one load of beer a head a month (picked by hand: it was the kitchens'
+# `DRINK_PER_HEAD`, where a load of grain brewed at home counted as one load too; now it is counted by what each
+# serves, so home brewing at 0.15 reaches it only with many loads).
+ends = { food = 1.7, table = 1.0 }
 
 [services.change.props]
 building = { shelter = 3.0 }   # stone, brick and timber put up by men who know how
@@ -405,11 +411,8 @@ stage = 6
 names = ["food", "warmth", "shelter", "clothing", "implements", "comfort", "table", "wares", "care"]
 labels = ["Food", "Fuel and light", "Shelter", "Clothing", "Implements", "Comfort", "Drink and groceries", "Household goods", "Care"]
 subsistence = [1.0, 0.25, 0.06, 0.03, 0.002, 0.0, 0.0, 0.0, 0.0]
-shares = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03, 0.0]
-shares_rich = [0.05, 0.06, 0.2, 0.17, 0.07, 0.28, 0.07, 0.1, 0.0]
-shares_lean = [0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.1, 0.0]
-lord_shares = [0.03, 0.07, 0.28, 0.19, 0.07, 0.24, 0.04, 0.08, 0.0]
-theta = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0, 0.25]
+weights = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03, 0.0]
+theta = [2.0, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0, 0.25]
 
 # Heat value of fuels, used both by households (warmth) and industry (heat input).
 [heat]

@@ -90,6 +90,16 @@ pub fn drawn(mut arcs: Vec<(usize, usize, f32)>) -> Vec<(usize, usize, f32)> {
 pub const FAINT: f32 = 1.0 / 40.0;
 /// The most arcs drawn in a year.
 pub const MOST: usize = 120;
+/// The people's arcs drawn in a year: the largest net moves between two towns that together carry
+/// this share of the year's net moves between towns, and no more than `PEOPLE_MOST` of them. Until 18
+/// December 2026 every pair the record keeps was drawn both ways, sixty at most, and a late year
+/// was a bundle of long straight arcs across the whole map, most of them a pair's two ways
+/// cancelling; the rest of the moves now stand in each town's ring (`rings`).
+pub const PEOPLE_SHARE: f32 = 0.5;
+const PEOPLE_MOST: usize = 16;
+/// The widest a town's ring of migration is drawn, in pixels, and the narrowest drawn at all.
+pub const RING_MAX: f32 = 7.0;
+const RING_LEAST: f32 = 1.5;
 
 /// What each town's arcs of good `g` in year `k` add up to: what went out of it, and what came in.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -121,18 +131,153 @@ const RISE: f32 = 0.05;
 const PIECES: usize = 24;
 /// The arcs' ink: a dark umber, half see-through, so the colour under them reads.
 const INK: [f32; 4] = [0.22, 0.14, 0.09, 0.55];
+/// The migration's ink: people, not goods, in a dark slate, as see-through; and over the sea,
+/// where a dark ink is lost, the settlers' in a pale sail's.
+const PEOPLE_INK: [f32; 4] = [0.15, 0.21, 0.32, 0.6];
+const SAIL_INK: [f32; 4] = [0.98, 0.95, 0.86, 0.85];
+/// People's arcs are fewer than a good's, and drawn wider.
+const PEOPLE_WIDE: f32 = 1.1;
 
 /// The arcs of good `g` in year `k`, `near` times as wide as over the whole region.
 pub fn lay(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, good: usize, near: f32) -> Builder {
+    let at = |t: usize| town_at(r, cen, t);
+    let arcs = drawn(arcs(r, k, good)).into_iter().filter_map(|(a, b, q)| Some((at(a)?, at(b)?, q, INK))).collect();
+    lay_arcs(g, arcs, near, WIDE)
+}
+
+/// The towns at the ends of the trade's arcs drawn in year `k`, with what each carries and the
+/// points it joins, for the arrows to towns off the screen (edges.rs).
+pub fn reached(r: &Replay, cen: &[(f32, f32)], k: usize, good: usize) -> Vec<crate::edges::Reaches> {
+    drawn(arcs(r, k, good)).into_iter().filter_map(|(a, b, q)| Some(crate::edges::Reaches { from: Some(a), to: b, q, p0: town_at(r, cen, a)?, p1: town_at(r, cen, b)? })).collect()
+}
+
+/// The same for the migration's arcs: between towns, and from the sea to a port.
+pub fn reached_moves(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<crate::edges::Reaches> {
+    let all = moves(r, k);
+    let between = people_drawn(&all);
+    let mut out: Vec<crate::edges::Reaches> = between.into_iter().filter_map(|(a, b, q)| Some(crate::edges::Reaches { from: Some(a), to: b, q, p0: town_at(r, cen, a)?, p1: town_at(r, cen, b)? })).collect();
+    out.extend(all.iter().filter(|m| m.0.is_none()).filter_map(|&(_, b, q)| Some(crate::edges::Reaches { from: None, to: b, q, p0: offshore(r, cen, b)?, p1: town_at(r, cen, b)? })));
+    out
+}
+
+/// A town's square on the map.
+fn town_at(r: &Replay, cen: &[(f32, f32)], t: usize) -> Option<Vec2> {
+    r.header.towns.get(t).and_then(|tw| cen.get(tw.node)).map(|&(x, z)| Vec2::new(x, z))
+}
+
+/// Who moved from town to town in year `k`, a pair at a time (the largest, those the record
+/// keeps), and the settlers by sea to each port, from no town (`None`).
+pub fn moves(r: &Replay, k: usize) -> Vec<(Option<usize>, usize, f32)> {
+    let sea = isostate_core::record::FROM_SEA;
+    r.holds.moves.get(k).into_iter().flatten().filter(|m| m.1 != sea).map(|&(a, b, q)| ((a != sea).then_some(a as usize), b as usize, q)).collect()
+}
+
+/// Who moved between each pair of towns in year `k`, net: the two ways of a pair set against
+/// each other, from the town that lost people to the one that gained them, largest first.
+pub fn net_moves(all: &[(Option<usize>, usize, f32)]) -> Vec<(usize, usize, f32)> {
+    let mut pairs: std::collections::BTreeMap<(usize, usize), f32> = Default::default();
+    for &(a, b, q) in all {
+        let Some(a) = a else { continue };
+        if a == b {
+            continue;
+        }
+        // (kept as low to high, the way from the lower town counted up)
+        let (key, sign) = if a < b { ((a, b), 1.0) } else { ((b, a), -1.0) };
+        *pairs.entry(key).or_default() += sign * q;
+    }
+    let mut out: Vec<(usize, usize, f32)> = pairs.into_iter().filter(|(_, q)| q.abs() > 0.0).map(|((a, b), q)| if q > 0.0 { (a, b, q) } else { (b, a, -q) }).collect();
+    out.sort_by(|x, y| y.2.total_cmp(&x.2).then((x.0, x.1).cmp(&(y.0, y.1))));
+    out
+}
+
+/// The people's arcs drawn between towns of a year's moves: the largest net moves, until they
+/// carry `PEOPLE_SHARE` of the year's net moves between towns, `PEOPLE_MOST` at most, smallest first.
+pub fn people_drawn(all: &[(Option<usize>, usize, f32)]) -> Vec<(usize, usize, f32)> {
+    let net = net_moves(all);
+    let sum: f32 = net.iter().map(|m| m.2).sum();
+    let mut out = Vec::new();
+    let mut carried = 0.0;
+    for m in net.into_iter().take(PEOPLE_MOST) {
+        if carried >= sum * PEOPLE_SHARE {
+            break;
+        }
+        carried += m.2;
+        out.push(m);
+    }
+    out.reverse();
+    out
+}
+
+/// Each town's ring of year `k`'s migration: what it gained or lost in all the moves the record
+/// keeps, the settlers by sea among them, as (town, width in pixels, gained). The greatest is
+/// `RING_MAX` wide, and a town that gained or lost under a fortieth of that is left without.
+pub fn rings(r: &Replay, k: usize) -> Vec<(usize, f32, bool)> {
+    let mut by: std::collections::BTreeMap<usize, f32> = Default::default();
+    for (a, b, q) in moves(r, k) {
+        *by.entry(b).or_default() += q;
+        if let Some(a) = a {
+            *by.entry(a).or_default() -= q;
+        }
+    }
+    let top = by.values().map(|v| v.abs()).fold(0.0f32, f32::max);
+    if top <= 0.0 {
+        return Vec::new();
+    }
+    by.into_iter().filter(|(_, v)| v.abs() >= top * FAINT).map(|(t, v)| (t, (RING_MAX * (v.abs() / top).sqrt()).max(RING_LEAST), v > 0.0)).collect()
+}
+
+/// All who moved from town to town in year `k`, the small moves with the large.
+pub fn all_moved(r: &Replay, k: usize) -> f32 {
+    let sea = isostate_core::record::FROM_SEA;
+    r.holds.moves.get(k).into_iter().flatten().filter(|m| m.0 == sea && m.1 == sea).map(|m| m.2).sum()
+}
+
+/// How far out to sea a settlers' arc begins, in squares.
+const OFFSHORE: f32 = 22.0;
+
+/// Where the settlers to a port come from: the open sea off it, the way most of the water within
+/// a dozen squares of it lies.
+pub fn offshore(r: &Replay, cen: &[(f32, f32)], t: usize) -> Option<Vec2> {
+    let node = r.header.towns.get(t)?.node;
+    let (x0, y0) = ((node % r.w) as i32, (node / r.w) as i32);
+    let mut dir = Vec2::ZERO;
+    for dy in -12..=12 {
+        for dx in -12..=12 {
+            let (x, y) = (x0 + dx, y0 + dy);
+            if (dx == 0 && dy == 0) || x < 0 || y < 0 || x >= r.w as i32 || y >= r.h as i32 || dx * dx + dy * dy > 144 {
+                continue;
+            }
+            if !crate::overlay::land(r, y as usize * r.w + x as usize) {
+                dir += Vec2::new(dx as f32, dy as f32).normalize();
+            }
+        }
+    }
+    let at = town_at(r, cen, t)?;
+    // (a port on no open water within reach takes its settlers from the north, the sea's side of a map drawn with the sea above)
+    let dir = if dir.length() > 1e-3 { dir.normalize() } else { Vec2::new(0.0, -1.0) };
+    Some(at + dir * OFFSHORE)
+}
+
+/// The migration's arcs of year `k`: the largest net moves between towns (`people_drawn`), and
+/// every port's settlers from the sea, `near` times as wide as over the whole region.
+pub fn lay_moves(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, near: f32) -> Builder {
+    let all = moves(r, k);
+    let between = people_drawn(&all);
+    let mut arcs: Vec<(Vec2, Vec2, f32, [f32; 4])> = between.into_iter().filter_map(|(a, b, q)| Some((town_at(r, cen, a)?, town_at(r, cen, b)?, q, PEOPLE_INK))).collect();
+    arcs.extend(all.iter().filter(|m| m.0.is_none()).filter_map(|&(_, b, q)| Some((offshore(r, cen, b)?, town_at(r, cen, b)?, q, SAIL_INK))));
+    arcs.sort_by(|x, y| x.2.total_cmp(&y.2));
+    lay_arcs(g, arcs, near, PEOPLE_WIDE)
+}
+
+/// Arcs from `p0` to `p1` carrying `q`, smallest first, tapered and bowed, each in its ink, the
+/// largest `wide` across over the whole region.
+fn lay_arcs(g: &world::Ground, arcs: Vec<(Vec2, Vec2, f32, [f32; 4])>, near: f32, wide: f32) -> Builder {
     let mut b = Builder::default();
-    let arcs = drawn(arcs(r, k, good));
     let top = arcs.iter().map(|a| a.2).fold(0.0f32, f32::max);
     if top <= 0.0 {
         return b;
     }
-    let at = |t: usize| r.header.towns.get(t).and_then(|tw| cen.get(tw.node)).map(|&(x, z)| Vec2::new(x, z));
-    for (i, (from, to, q)) in arcs.into_iter().enumerate() {
-        let (Some(p0), Some(p1)) = (at(from), at(to)) else { continue };
+    for (i, (p0, p1, q, ink)) in arcs.into_iter().enumerate() {
         let d = p1 - p0;
         let len = d.length();
         if len < 1e-3 {
@@ -140,7 +285,7 @@ pub fn lay(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, good: us
         }
         let right = Vec2::new(-d.y, d.x) / len;
         let mid = (p0 + p1) * 0.5 + right * (BOW * len);
-        let w0 = (NARROW + (WIDE - NARROW) * (q / top).sqrt()) * near;
+        let w0 = (NARROW + (wide - NARROW) * (q / top).sqrt()) * near;
         let up = 1e-5 * i as f32;
         let pts: Vec<(Vec3, f32)> = (0..=PIECES)
             .map(|j| {
@@ -157,7 +302,7 @@ pub fn lay(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, good: us
             let side = Vec3::new(-dir.z, 0.0, dir.x);
             let (a0, a1) = (a - side * wa * 0.5, a + side * wa * 0.5);
             let (c0, c1) = (c - side * wc * 0.5, c + side * wc * 0.5);
-            b.quad(a0, c0, c1, a1, INK);
+            b.quad(a0, c0, c1, a1, ink);
         }
     }
     b
@@ -179,23 +324,39 @@ fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials
 /// The arcs laid again when the year, the good, the run or the camera's step changes, while the
 /// Flows row holds the trade; hidden otherwise. A year's arcs are a few hundred at most, laid
 /// here in well under a millisecond.
-fn draw(ov: Res<MapOverlay>, tl: Res<crate::Timeline>, data: Res<Data>, orbit: Res<crate::Orbit>, mut meshes: ResMut<Assets<Mesh>>, mut q: Query<(&Mesh3d, &mut Visibility), With<Arcs>>, mut drawn: Local<Option<(usize, usize, usize, i32)>>) {
+#[allow(clippy::too_many_arguments)]
+fn draw(
+    ov: Res<MapOverlay>,
+    tl: Res<crate::Timeline>,
+    data: Res<Data>,
+    orbit: Res<crate::Orbit>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut q: Query<(&Mesh3d, &mut Visibility), With<Arcs>>,
+    mut drawn: Local<Option<(usize, usize, usize, i32)>>,
+    mut reach: ResMut<crate::edges::Reach>,
+) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
     let Ok((mesh, mut vis)) = q.single_mut() else { return };
-    if ov.stack.get(Row::Flows) != Some(M::TRADE) {
+    let flows = ov.stack.get(Row::Flows);
+    if flows != Some(M::TRADE) && flows != Some(M::MIGRATION) {
         vis.set_if_neq(Visibility::Hidden);
         *drawn = None;
+        if !reach.0.is_empty() {
+            reach.0.clear();
+        }
         return;
     }
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
     let (step, near) = crate::traffic::nearer(orbit.dist);
-    let key = (k, ov.good, r.filled, step);
+    // (the good is no matter to the migration; usize::MAX stands for it)
+    let key = (k, if flows == Some(M::TRADE) { ov.good } else { usize::MAX }, r.filled, step);
     if *drawn != Some(key) {
         *drawn = Some(key);
         if let Some(mut m) = meshes.get_mut(&mesh.0) {
-            *m = meshkit::into_mesh(lay(r, &data.g, &data.cen, k, ov.good, near));
+            *m = meshkit::into_mesh(if flows == Some(M::TRADE) { lay(r, &data.g, &data.cen, k, ov.good, near) } else { lay_moves(r, &data.g, &data.cen, k, near) });
         }
+        reach.0 = if flows == Some(M::TRADE) { reached(r, &data.cen, k, ov.good) } else { reached_moves(r, &data.cen, k) };
     }
     vis.set_if_neq(Visibility::Inherited);
 }

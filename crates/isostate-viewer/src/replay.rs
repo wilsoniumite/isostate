@@ -672,6 +672,10 @@ pub struct Holds {
     /// quantity (`arcs::Flow`), for the Trade measure's arcs. Empty where the
     /// books were not kept.
     pub flows: Vec<Vec<crate::arcs::Flow>>,
+    /// Who moved from town to town in each year, above the core's floor, and the settlers who
+    /// came by ship to each port, from `isostate_core::record::FROM_SEA`: (from, to, people),
+    /// for the Migration measure's arcs. Empty in a record made before 18 December 2026.
+    pub moves: Vec<Vec<(u16, u16, f32)>>,
 }
 
 /// The fields that are deposits, in the order `Holds::left` numbers them.
@@ -1473,6 +1477,28 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         Some(l) => eprintln!("{path} keeps its railways' course in a layout the viewer does not know ({l}; it reads {}), so its railways are drawn straight", isostate_core::courses::LOG_LAYOUT),
         None => {}
     }
+    // routes (the core's routes.rs): the steps of the towns' trees the goods went by, both
+    // arrays or neither; a run that keeps none has no Routes of a good to draw
+    #[derive(Deserialize)]
+    struct RoutesOnly {
+        routes: Option<SquaresHeader>,
+    }
+    let routes_layout = serde_json::from_slice::<RoutesOnly>(&buf[4..base]).ok().and_then(|s| s.routes).map(|s| s.layout);
+    match routes_layout {
+        Some(isostate_core::routes::LOG_LAYOUT) if has("route_first") && has("route_log") => {
+            let (first, log) = (i32s("route_first")?, typed(path, buf, base, find("route_log")?, "uint8")?);
+            if first.len() != ny + 1 {
+                return Err(format!("{path}: its routes' log says where {} years begin, and the run has {ny}", first.len().saturating_sub(1)));
+            }
+            let first: Vec<usize> = first.iter().map(|&f| f.max(0) as usize).collect();
+            if let Some(k) = (0..ny).find(|&k| first[k] > first[k + 1] || first[k + 1] > log.len()) {
+                return Err(format!("{path}: its routes' log of year {k} runs from byte {} to {}, and the log has {}", first[k], first[k + 1], log.len()));
+            }
+            traffic.routes = crate::traffic::Ways::of_record(log.into(), &first);
+        }
+        Some(l) => eprintln!("{path} keeps the paths its goods took in a layout the viewer does not know ({l}; it reads {}), so the routes of a good are not drawn", isostate_core::routes::LOG_LAYOUT),
+        None => {}
+    }
     if has("acct_trade_off") && has("acct_trade_key") && has("acct_trade_val") {
         #[derive(Deserialize)]
         struct BooksOnly {
@@ -1488,6 +1514,40 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         let (off, key, val) = (i32s("acct_trade_off")?, i32s("acct_trade_key")?, f32s("acct_trade_val")?);
         traffic.pairs = crate::traffic::pairs_of_books(&off, &key, &val, &weight, first, ny);
         holds.flows = crate::arcs::flows_of_books(&off, &key, &val, first, ny);
+    }
+    // migration (the core's record.rs `moves`): who moved from town to town, and who came by sea
+    if has("move_first") && has("move_key") && has("move_val") {
+        let (first, key, val) = (i32s("move_first")?, i32s("move_key")?, f32s("move_val")?);
+        let rows = val.len();
+        if first.len() == ny + 1 && key.len() == rows * 2 {
+            holds.moves = (0..ny)
+                .map(|k| {
+                    let (a, b) = (first[k].max(0) as usize, (first[k + 1].max(0) as usize).min(rows));
+                    (a..b).map(|i| (key[i * 2] as u16, key[i * 2 + 1] as u16, val[i])).collect()
+                })
+                .collect();
+        }
+    }
+    // owners (the core's record.rs `owner_log`): each year's squares whose great family changed,
+    // laid out year by year as a game hands the whole map over
+    let mut owner: Vec<i8> = Vec::new();
+    if has("owner_first") && has("owner_key") {
+        let (first, key) = (i32s("owner_first")?, i32s("owner_key")?);
+        let rows = key.len() / 2;
+        if first.len() == ny + 1 {
+            let n = w * h;
+            let mut now = vec![-1i8; n];
+            owner = vec![-1; ny * n];
+            for k in 0..ny {
+                let (a, b) = (first[k].max(0) as usize, (first[k + 1].max(0) as usize).min(rows));
+                for i in a..b {
+                    if let Some(o) = now.get_mut(key[i * 2].max(0) as usize) {
+                        *o = key[i * 2 + 1].clamp(-1, 127) as i8;
+                    }
+                }
+                owner[k * n..(k + 1) * n].copy_from_slice(&now);
+            }
+        }
     }
     let mut r = Replay {
         traffic,
@@ -1526,7 +1586,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         series_names,
         header,
         filled: ny,
-        owner: Vec::new(),
+        owner,
         built,
         res,
         works,

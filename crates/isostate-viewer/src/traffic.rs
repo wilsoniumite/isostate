@@ -42,6 +42,9 @@ pub struct Traffic {
     /// where the railways run and at what level, as the simulation keeps them: the rail log,
     /// in the ways' log's layout (the core's rail_course.rs; read by `rails.rs`)
     pub rails: Ways,
+    /// the paths the goods took, the steps of the towns' trees each year that are new or
+    /// changed, in the ways' log's layout (the core's routes.rs; read by `routes.rs`)
+    pub routes: Ways,
 }
 
 /// The ways' log, year by year (the core's docs/rules/courses.md, "In the
@@ -73,6 +76,12 @@ impl Ways {
             Default::default()
         });
         Some((*whole, year))
+    }
+
+    /// Year `k`'s bytes as they came, and whether they are the whole book; None for a year not filled.
+    pub fn bytes(&self, k: usize) -> Option<(bool, &[u8])> {
+        let (whole, log, a, b) = self.years.get(k)?.as_ref()?;
+        Some((*whole, &log[*a..*b]))
     }
 
     /// A number for year `k`'s log as it stands (nought for a year not filled), which changes

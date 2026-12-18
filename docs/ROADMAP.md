@@ -24,27 +24,30 @@ Four lines of work that can go side by side. Within a line, in this order.
 **Window** · [design](designs/screens.md)
 - [x] The layout: rail and panel on the left, time and layers on the right, the tray gone
 - [ ] The kit and the goods screen
-- [ ] The map as layers · [design](designs/map-views.md)
+- [x] The map as layers · [design](designs/map-views.md)
 - [ ] The People screen (when incomes are real)
 
-**World** · [goods](designs/goods.md), [regions](designs/regions.md)
+**World** · [goods](designs/goods.md), [regions](designs/regions.md), [the opening](designs/opening.md)
 - [x] Honest goods: one command, real names, what is false refused
 - [x] Ores from the planet, and every ore dug from its deposit
 - [ ] Crops from the climate, and fish (built on its branch; waits for one budget and the land's season: [goods.md](designs/goods.md), "Crops, parked")
-- [ ] Who knows how: one number for all ideas
+- [ ] Who knows how: one number for all ideas (built on its branch; waits for one budget: [goods.md](designs/goods.md), "Who knows how, parked")
+- [ ] The opening: a trial with nine times the people, which can be played now; then 1750 peopled as the land feeds, half of the land settled and half new, on towns by cause and the reckoning's resting state ([opening](designs/opening.md))
 - [ ] Towns by cause, then regions half as long again
 
-**Economy** · [works](designs/works.md), [prices](designs/market.md), [the rate](designs/rate.md), [incomes](designs/incomes.md), [hours](designs/hours.md)
+**Economy** · [works](designs/works.md), [prices](designs/market.md), [the rate](designs/rate.md), [incomes](designs/incomes.md), [hours](designs/hours.md), [the reckoning](designs/reckoning.md)
 - [x] No price without a maker; nobody pays with money they lack
 - [x] W1 and W2: works hold steps, shops are counted
-- [ ] One budget, cleared together: purses by group, one rule for every need, a town's markets cleared with the households' choice (incomes 1 and 2)
+- [x] One budget: purses by group, one rule for every need (incomes 1 and 2); a town's market cleared with the households' choice in one round
 - [ ] The land plans on its season; the rate, R1: one price for waiting, on the loans there are
+- [ ] The reckoning: what every good costs to make in every town, in hours, ground, waiting and carriage. It watches first (1), which can be built now. Then plans read it (2), with the land's season and R1
+- [ ] Markets cleared together, a few rounds a month: what a short good leaves spent on what is still there (waits for the rate: [market.md](designs/market.md), "What it needs first")
 - [ ] Prices that ration (built on its branch; [what it needs first](designs/market.md))
-- [ ] Saving with a reason (R2); hours chosen (hours, 1 and 2); the yearly table and the People screen (incomes 3)
-- [ ] The bank, and what ground is worth (R3 to R5)
-- [ ] W3: plant at its real size, once the towns of 1750 are peopled as the land feeds (World, towns by cause)
+- [ ] Saving with a reason (R2) and what ground is worth (R5); hours chosen (hours, 1 and 2); the resting state (the reckoning, 3); the yearly table and the People screen (incomes 3)
+- [ ] The bank (R3 and R4)
+- [ ] W3: plant at its real size, once the towns of 1750 are peopled as the land feeds (World, the opening)
 - [ ] Work for oneself: free land and the house (hours, 3 to 5)
-- [ ] W5 and W6: several steps under one roof, make or buy, on one reckoning of what a good costs
+- [ ] W5 and W6: several steps under one roof, make or buy, on the reckoning
 
 **Front door** · [design](designs/front-door.md)
 - [ ] The plates move while the planet is made

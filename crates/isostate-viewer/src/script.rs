@@ -132,7 +132,7 @@
 //!     chip:NAME       click a ready stack on the map's column: rent, areas,
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
-//!                     made_head, trade, works, or plain (and pill, the
+//!                     made_head, trade, works, routes, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -159,6 +159,13 @@
 //!     unit:own        the change in the measure's own unit, or (unit:rate)
 //!     unit:rate       in per cent a year: the legend's In chips
 //!     tradecheck:GOOD@YEAR  print how a good's arcs add up against the books
+//!     routecheck:YEAR  print how the trade laid on the kept paths meets the traffic record
+//!     swipe:YEAR      compare the Colour row with YEAR across the swipe (swipe.rs), as the
+//!     swipe:off       legend's Compare chip does with a year held; swipeat:SHARE stands the
+//!     swipeat:SHARE   line that share of the window's width from its left
+//!     sheet           open the sheet of years (sheet.rs), timed from now; sheet:off shuts
+//!     sheet:off       it, and sheet:time prints how long its maps took to lay
+//!     sheet:time
 //!     mark:TERM       press the map mark of a panel's row by its term
 //!     mark:shift:TERM (mark:Town on a town's page, mark:Rent on a square's,
 //!                     mark:Prices on a good's card); with shift: into Contours
@@ -269,6 +276,12 @@ enum Step {
     Mark(String, bool),
     /// print how a good's arcs in a year add up against each town's books
     TradeCheck(String, i32),
+    RouteCheck(i32),
+    /// the year compared across the swipe, or none; and where the line stands
+    Swipe(Option<i32>),
+    SwipeAt(f32),
+    /// the sheet of years opened (timed), shut, or its time printed
+    Sheet(Option<bool>),
     /// a town among the movers on the legend card, by its place among them
     /// (0 to 2 rising, 3 to 5 falling)
     Mover(usize),
@@ -575,6 +588,14 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 Some((g, y)) => Step::TradeCheck(g, y),
                 None => return Err(format!("{part}: tradecheck:GOOD@YEAR, as tradecheck:coal@1850")),
             },
+            "routecheck" => Step::RouteCheck(num("a year")? as i32),
+            "swipe" if arg.eq_ignore_ascii_case("off") => Step::Swipe(None),
+            "swipe" => Step::Swipe(Some(num("a year")? as i32)),
+            "swipeat" => Step::SwipeAt(num("a share of the window's width")? as f32),
+            "sheet" if arg.is_empty() => Step::Sheet(Some(true)),
+            "sheet" if arg.eq_ignore_ascii_case("off") => Step::Sheet(Some(false)),
+            "sheet" if arg.eq_ignore_ascii_case("time") => Step::Sheet(None),
+            "sheet" => return Err(format!("{part}: sheet, sheet:off or sheet:time")),
             "mark" => match arg.strip_prefix("shift:") {
                 Some(t) => Step::Mark(t.to_string(), true),
                 None => Step::Mark(arg.to_string(), false),
@@ -1874,6 +1895,46 @@ fn step(world: &mut World, sc: &mut Script) {
                         let arcs = crate::arcs::arcs(r, k, g).len();
                         println!("script: tradecheck {good} {year}: {arcs} arcs, {towns} towns trading, sent by the arcs {out:.1} and by the books {books:.1}, the largest gap at a town {gap:.2e} of its figure");
                     }
+                }
+            }
+            Step::Swipe(year) => {
+                let y0 = world.resource::<Data>().r.y0;
+                let k = year.map(|y| (y - y0).max(0) as usize);
+                world.resource_mut::<crate::overlay::MapOverlay>().set_compare(k);
+                frame = true;
+            }
+            Step::SwipeAt(share) => {
+                world.resource_mut::<crate::overlay::MapOverlay>().swipe_at = share.clamp(0.02, 0.98);
+                frame = true;
+            }
+            Step::Sheet(Some(true)) => {
+                crate::sheet::ask(world);
+                frame = true;
+            }
+            Step::Sheet(Some(false)) => {
+                world.resource_mut::<crate::overlay::MapOverlay>().set_sheet(false);
+                frame = true;
+            }
+            Step::Sheet(None) => match world.resource::<crate::sheet::Sheet>().ms {
+                Some(ms) => println!("script: sheet: its {} maps laid in {ms:.0} ms", crate::sheet::YEARS),
+                None => println!("script: sheet: not laid (no Colour row by a number, or the sheet is shut)"),
+            },
+            Step::RouteCheck(year) => {
+                let r = &world.resource::<Data>().r;
+                let k = (year - r.y0).max(0) as usize;
+                let t0 = std::time::Instant::now();
+                match crate::routes::check(r, k) {
+                    None => println!("script: routecheck {year}: the record keeps no routes or no traffic for the year"),
+                    Some(c) => println!(
+                        "script: routecheck {year}: {} links carried trade, {} of them trade alone, {} of those at the record's byte to its step (the farthest {} steps off); {:.0} of the trade's weight laid, {:.0} with no kept path; {:.0} ms",
+                        c.links,
+                        c.alone,
+                        c.agree,
+                        c.worst,
+                        c.laid,
+                        c.lost,
+                        t0.elapsed().as_secs_f64() * 1e3
+                    ),
                 }
             }
             Step::Mark(term, shift) => {

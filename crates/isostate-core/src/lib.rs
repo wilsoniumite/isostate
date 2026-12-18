@@ -102,6 +102,7 @@ pub mod purse;
 pub mod rail_course;
 pub mod railways;
 pub mod record;
+pub mod routes;
 pub mod report;
 pub mod rng;
 pub mod rulebook;

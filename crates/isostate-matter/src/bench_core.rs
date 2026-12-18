@@ -230,7 +230,7 @@
 //! - Food is served by meat (the probe's mutton) and grain, clothing by wool and flax. The two needs'
 //!   subsistence, marginal shares and widths are the game's calibration, read from `data/content.toml`
 //!   at run time, the game's own stage (6), each change laid over the one before: food 1.0 and
-//!   clothing 0.03 a head a month, shares 0.25 and 0.17, widths 0.25 and 0.25 as the file now stands.
+//!   clothing 0.03 a head a month, weights 0.25 and 0.17, widths 2.0 and 0.25 as the file now stands (the game itself spends them by the one rule for every need, docs/rules/wants.md, not by this system).
 //!   The other needs are outside the case: their subsistence is left out and their marginal shares go
 //!   to them, spent outside the case. So the budget a head is what is left after the other needs'
 //!   subsistence.
@@ -508,7 +508,7 @@ pub fn needs_from_content(text: &str, stage: i64, names: &[&str]) -> Result<Vec<
     let num = |x: &toml::Value| x.as_float().or_else(|| x.as_integer().map(|i| i as f64));
     let mut cur_names = list(svc, "names").ok_or("no services.names")?;
     let mut sub = list(svc, "subsistence").ok_or("no services.subsistence")?;
-    let mut shares = list(svc, "shares").ok_or("no services.shares")?;
+    let mut shares = list(svc, "weights").ok_or("no services.weights")?;
     let mut theta = list(svc, "theta");
     if let Some(changes) = svc.get("change").and_then(|c| c.as_array()) {
         for ch in changes {
@@ -521,7 +521,7 @@ pub fn needs_from_content(text: &str, stage: i64, names: &[&str]) -> Result<Vec<
             if let Some(x) = list(ch, "subsistence") {
                 sub = x;
             }
-            if let Some(x) = list(ch, "shares") {
+            if let Some(x) = list(ch, "weights") {
                 shares = x;
             }
             if let Some(x) = list(ch, "theta") {

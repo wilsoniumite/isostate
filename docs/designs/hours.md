@@ -57,7 +57,7 @@ The four shares of `who_works` become outcomes. Care's rule and its cap go: care
 
 1. **The bench.** Single households, poor, middling and rich, with and without free land, with and without money that comes by head, choosing shillings and hours by one rule. It is the bench of incomes.md, piece 2, and is built with it.
 2. **Hours in the game.** Hours a worker by group and town, set at each year's end. The supply of hands is people in work times hours. Two gauges: hours a worker, and the share who cannot refuse.
-3. **Work on free land.** The colony's floor.
+3. **Work on free land.** The colony's floor, and the old country's too once the two share a map ([opening.md](opening.md)).
 4. **The house.** Its hours by what the town has; care given or bought. The 0.70 goes.
 5. **The old and the young.** Leaving work when savings or a pension allow, and school as waiting that pays later. Built with saving ([rate.md](rate.md), piece 2).
 
