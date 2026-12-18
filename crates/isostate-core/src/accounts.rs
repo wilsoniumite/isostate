@@ -695,6 +695,9 @@ pub struct Month<'a> {
     pub imports: &'a Mat,
     pub w: &'a [f64],
     pub supply: &'a [f64],
+    /// By town, the share of what its land's and works' make fetched that the
+    /// merchants paid (money.md: 1 where they could pay all of it).
+    pub paid: &'a [f64],
 }
 
 impl Books {
@@ -1003,7 +1006,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             let r = &ml[(t * NS + s) * ML..][..ML];
             let (out, hands, cart) = (r[0], r[1], r[2]);
             // (joint, docs/rules/joint.md: of what the merchants took)
-            let value = crate::joint::sector_revenue(st, C, s, t, p) * out;
+            let value = crate::joint::sector_revenue(st, C, s, t, p) * out * m.paid.get(t).copied().unwrap_or(1.0);
             let wages = m.w[t] * hands;
             let mut inputs = 0.0;
             for (c, &g) in land_goods.iter().enumerate() {

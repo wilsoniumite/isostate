@@ -580,10 +580,11 @@ pub fn hold_unpriced(st: &mut State, C: &Content, P: &Params) {
 /// before open at what their cheapest known maker there would ask: a run's
 /// inputs, heat and hands at the town's prices and wage, over what the run
 /// makes of the good, less what it makes of others. A good that is only held
-/// (brought in, or left over) keeps the price it had.
+/// (brought in, or left over), or whose maker wants a good with no price, opens
+/// at its base price.
 pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
     let G = C.G;
-    if was.len() != st.priced.len() {
+    if was.len() != st.priced.len() || st.priced.len() != st.price.data.len() {
         return;
     }
     let fuels = &C.fuel_goods;
@@ -621,7 +622,10 @@ pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
                     best = unit;
                 }
             }
-            if best.is_finite() {
+            // a good only held, or whose maker here wants what has no price, opens at
+            // its base price: never at the ceiling it was held at while it had none
+            let best = if best.is_finite() { best } else { C.base_price[g] };
+            {
                 // (within the long run's bounds, which every price keeps)
                 let best = best.clamp(crate::longrun::floor(st, P, C, g), crate::longrun::ceiling(st, P, C, g));
                 st.price[(t, g)] = best;

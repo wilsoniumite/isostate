@@ -122,12 +122,19 @@ pub fn lenders(st: &State, h: Holder) -> Option<[Holder; 2]> {
     Some([Holder::Landlords(t), Holder::Households(t)])
 }
 
+/// The most of a stock a lender counts, in months of what it sells: past it
+/// the stock is a glut, and the merchants' own brake on one stops taking more
+/// there (`prices.glut_stop_months`, 8). Picked by hand, until a lender judges.
+pub const SELLABLE_MONTHS: f64 = 8.0;
+
 /// The most `h` may owe: what its stock is worth at the town's prices. The
-/// merchants' stock is the goods on their shelves, a works' its plant (each
-/// unit of capacity at what its goods cost in the town today).
+/// merchants' stock is the goods on their shelves, as much of each as
+/// [`SELLABLE_MONTHS`] of its sales and shipments (`st.outflow`): a stock nobody
+/// buys is worth nothing to a lender. A works' stock is its plant, each unit of
+/// capacity at what its goods cost in the town today.
 pub fn limit(st: &State, C: &Content, h: Holder) -> f64 {
     match h {
-        Holder::Merchants(t) => C.sum_goods(|g| st.inv[(t, g)].max(0.0) * st.price[(t, g)]),
+        Holder::Merchants(t) => C.sum_goods(|g| st.inv[(t, g)].max(0.0).min(SELLABLE_MONTHS * st.outflow[(t, g)].max(0.0)) * st.price[(t, g)]),
         Holder::Works(f) => {
             let (t, m) = (st.f_town[f], st.f_method[f]);
             st.f_K[f].max(0.0) * C.sum_goods(|g| C.m_cap[(m, g)] * st.price[(t, g)])

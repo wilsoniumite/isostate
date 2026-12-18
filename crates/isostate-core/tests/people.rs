@@ -64,6 +64,9 @@ fn people_conserve_money_and_runs_are_deterministic() {
     // six families too, as the game is played; run_year checks the money stock every month
     let mut P = params(1809);
     P.n_families = 6;
+    // (planet 5: on 7 the first town comes by a hair, in the 1750s or not at all,
+    // as small changes to the economy go; on 5 two are founded either way)
+    P.seed = 5;
     let run = || sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let (a, b) = std::thread::scope(|s| {
         let h = s.spawn(run);
