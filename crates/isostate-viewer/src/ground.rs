@@ -29,7 +29,7 @@ use isostate_core::edits::{Edit, Ground};
 
 use crate::game::Game;
 use crate::live::Live;
-use crate::overlay::{MapOverlay, Overlay, Preview};
+use crate::overlay::{MapOverlay, Preview, Stack, M};
 use crate::sandbox::{Sandbox, Tool};
 use crate::ui::UiState;
 use crate::{Data, MainCam, Timeline, Toasts};
@@ -130,7 +130,7 @@ pub struct Brush {
     /// the tool is in hand (camera_input lets the left button paint)
     held: bool,
     /// the view before the tool was taken up, and the kind it last showed
-    view: Option<(Option<Overlay>, usize)>,
+    view: Option<(Stack, usize)>,
     shown: Option<usize>,
 }
 
@@ -170,10 +170,10 @@ fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Bru
         Some((kind, _, _)) => {
             brush.held = true;
             if brush.view.is_none() {
-                brush.view = Some((ov.kind, ov.deposit));
+                brush.view = Some((ov.stack, ov.deposit));
             }
-            if brush.shown != Some(kind) || ov.kind != Some(Overlay::Deposits) || ov.deposit != kind {
-                ov.set(Some(Overlay::Deposits));
+            if brush.shown != Some(kind) || ov.colour() != Some(M::DEPOSITS) || ov.deposit != kind {
+                ov.show(M::DEPOSITS);
                 ov.deposit = kind;
                 brush.shown = Some(kind);
             }
@@ -183,8 +183,8 @@ fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Bru
             brush.stroke = None;
             brush.shown = None;
             if let Some((kind, deposit)) = brush.view.take() {
-                if ov.kind == Some(Overlay::Deposits) {
-                    ov.set(kind);
+                if ov.colour() == Some(M::DEPOSITS) {
+                    ov.stack = kind;
                     ov.deposit = deposit;
                 }
             }

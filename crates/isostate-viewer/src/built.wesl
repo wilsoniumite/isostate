@@ -34,6 +34,8 @@ struct WinterParams {
     ice: vec4<f32>,
     bare_earth: vec4<f32>,
     winter_grass: vec4<f32>,
+    // the map view's faded base: the paper, linear, and in w how far toward it what is built is paled
+    fade: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> winter: WinterParams;
@@ -106,6 +108,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             col = mix(col, winter.ice.rgb, 0.85 * up * smoothstep(0.25, 0.7, frost_k));
         }
     }
+    col = mix(col, winter.fade.rgb, winter.fade.w);
     pbr_input.material.base_color = vec4<f32>(col, 1.0);
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);

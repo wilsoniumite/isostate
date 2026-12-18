@@ -500,7 +500,7 @@ struct BuildHere;
 
 /// The ground's brush is on the Deposits view: it is put down when the view goes.
 fn tool_view(mut sb: ResMut<Sandbox>, ov: Res<crate::overlay::MapOverlay>) {
-    if sb.tool == Tool::Ground && ov.kind != Some(crate::overlay::Overlay::Deposits) {
+    if sb.tool == Tool::Ground && ov.colour() != Some(crate::overlay::M::DEPOSITS) {
         sb.tool = Tool::Look;
         sb.version += 1;
     }

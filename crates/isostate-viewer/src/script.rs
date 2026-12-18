@@ -128,10 +128,20 @@
 //!
 //! and for the map views and the Markets panel:
 //!
-//!     chip:NAME       click a chip of the legend card: rent, areas, reach,
-//!                     price, made, wages, growth, residents, deposits, plain,
-//!                     or pill for the Map views button that stands there
-//!                     while the map is plain
+//!     chip:NAME       click a ready stack on the map's column: rent, areas,
+//!                     reach, price, made, wages, growth, residents, deposits,
+//!                     traffic, workers, market, or plain (and pill, the
+//!                     same) for the Plain map button
+//!     base:WORD       the base under the stack's rows: diorama, faded or paper
+//!     pin             pin the trail's place on the graph over the timeline
+//!                     (graph.rs), as its Pin button does; up to four
+//!     area:X0,Z0,X1,Z1  draw an area on the map between two corners, as
+//!                     Shift and a drag does; area:none clears it
+//!     layer:ROW       turn a row of the stack on or off: colour, contours,
+//!                     borders, flows, towns or labels
+//!     search:WORDS    type WORDS in the column's search (search.rs), which
+//!                     lists its answers in place of the stacks; search:enter
+//!                     takes the first, as Enter does
 //!     good:next       the legend's steps through the goods whose price or
 //!     good:back       making is mapped, or the kinds of ground
 //!     range:year      the legend's chip for how the colours' ends are taken:
@@ -166,7 +176,7 @@ use bevy::ui::{FocusPolicy, ScrollPosition, UiSystems};
 
 use crate::game::Game;
 use crate::live::Live;
-use crate::overlay::{GoodStep, MapOverlay, Overlay, OverlayChip};
+use crate::overlay::{GoodStep, MapOverlay, StackChip};
 use crate::ui::{self, GoodRow, MarketsChip, MarketsShow, UiState};
 use crate::program::Program;
 use crate::{world, Data, MainCam, Orbit, Picked, Timeline};
@@ -213,6 +223,16 @@ enum Step {
     Hold(KeyCode, bool),
     /// a chip of the legend card: an overlay, or none for Plain map and the pill
     Chip(String),
+    /// words typed in the map's search, or None for Enter, which takes its first answer
+    Search(Option<String>),
+    /// the base under the stack's rows
+    Base(crate::overlay::Base),
+    /// the trail's place pinned on the graph
+    Pin,
+    /// an area drawn on the map between two corners, or cleared
+    Area(Option<(f32, f32, f32, f32)>),
+    /// a row of the stack turned on or off
+    StackRow(crate::overlay::Row),
     /// the legend's step through the goods: 1 on, -1 back
     Good(i32),
     /// the legend's chip for how the colours' ends are taken
@@ -483,7 +503,25 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill")),
+            "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
+            "search" => Step::Search(Some(arg.to_string())),
+            "base" => Step::Base(match arg {
+                "diorama" => crate::overlay::Base::Diorama,
+                "faded" => crate::overlay::Base::Faded,
+                "paper" => crate::overlay::Base::Paper,
+                _ => return Err(format!("{part}: the base is diorama, faded or paper")),
+            }),
+            "pin" => Step::Pin,
+            "area" if arg.eq_ignore_ascii_case("none") => Step::Area(None),
+            "area" => match nums()?.as_slice() {
+                [x0, z0, x1, z1] => Step::Area(Some((*x0, *z0, *x1, *z1))),
+                _ => return Err(format!("{part}: area takes x0,z0,x1,z1 or none")),
+            },
+            "layer" => Step::StackRow(match crate::overlay::Row::ALL.into_iter().find(|&r| crate::overlay::row_word(r).eq_ignore_ascii_case(arg)) {
+                Some(r) => r,
+                None => return Err(format!("{part}: the rows are colour, contours, borders, flows, towns and labels")),
+            }),
             "range" => Step::Range(crate::ranges::Range::parse(arg).ok_or_else(|| format!("{part}: range:year, range:30 or range:all"))?),
             "scale" => match arg.to_ascii_lowercase().as_str() {
                 "even" => Step::Scale(true),
@@ -925,7 +963,11 @@ fn rule_chip(world: &mut World, name: &str, word: &str) -> Result<Option<Entity>
 fn print_map(world: &World, note: &str) {
     let (ov, ui, data) = (world.resource::<MapOverlay>(), world.resource::<UiState>(), world.resource::<Data>());
     let good = |i: usize| data.r.header.goods.get(i).map_or("?", |g| g.name.as_str());
-    let map = ov.kind.map_or("plain".to_string(), |k| format!("{k:?}").to_lowercase());
+    let map = match (ov.on(), ov.ready()) {
+        (false, _) => "plain".to_string(),
+        (true, Some(i)) => crate::overlay::READY[i].word.to_string(),
+        (true, None) => format!("own:{}", ov.stack.layers().map(|(_, m)| m.word()).collect::<Vec<_>>().join("+")),
+    };
     let half = match ui.markets {
         MarketsShow::Island => "island",
         MarketsShow::Prices => "goods",
@@ -934,7 +976,7 @@ fn print_map(world: &World, note: &str) {
     let panel = ui.tab.map_or("none".to_string(), |t| format!("{t:?}").to_lowercase());
     // a view that colours by a number adds its range, its ends and its round figures
     let k = (world.resource::<Timeline>().t.floor() as usize).min(data.r.ny - 1);
-    let range = if ov.kind.is_some_and(|k| k.scaled()) { format!(" {}", ov.range_said(&data.r, k)) } else { String::new() };
+    let range = if ov.stack.main().is_some_and(|k| k.scaled()) { format!(" {}", ov.range_said(&data.r, k)) } else { String::new() };
     let o = world.resource::<Orbit>();
     println!(
         "script: {}map: {map:<6} price of: {:<9} panel: {panel:<8} markets half: {half:<6} open good: {}{range} camera: {:.1},{:.1} at {:.1}",
@@ -945,6 +987,12 @@ fn print_map(world: &World, note: &str) {
         o.target.z,
         o.dist
     );
+    // and the graph on the timeline, while a view is on
+    if ov.on() {
+        let g = world.resource::<crate::graph::Graph>();
+        let lines: Vec<String> = g.drawn.iter().map(|l| l.place.name(&data.r)).collect();
+        println!("script: graph: {} lines ({}), painted {} times, the last in {:.1} ms and the longest in {:.1} ms, {} pins", lines.len(), lines.join(", "), g.painted, g.paint_ms.0, g.paint_ms.1, g.pins.len());
+    }
 }
 
 /// The thing of one kind that the pointer could reach, chosen by `want`: on
@@ -1645,10 +1693,55 @@ fn step(world: &mut World, sc: &mut Script) {
             }
             Step::Chip(name) => {
                 // Plain map and the pill are the same chip: the one that asks for no overlay
-                let want: Option<Overlay> = crate::overlay::parse(&name, &world.resource::<Data>().r).and_then(|p| p.kind);
-                match find_marked::<OverlayChip>(world, &format!("chip:{name}"), |c| c.0 == want) {
+                let want: Option<usize> = crate::overlay::parse(&name, &world.resource::<Data>().r).and_then(|p| p.stack);
+                match find_marked::<StackChip>(world, &format!("chip:{name}"), |c| c.0 == want) {
+                    Ok(e) => press(world, sc, e),
+                    // while a stack's rows show, the stacks are behind the column's Stacks button:
+                    // it is pressed, and the chip a few frames after
+                    Err(_) if !sc.begun && want.is_some() && world.resource::<MapOverlay>().on() && !world.resource::<MapOverlay>().list => {
+                        world.resource_mut::<MapOverlay>().list_stacks();
+                        (sc.begun, sc.frames, done) = (true, 4, false);
+                    }
+                    Err(_) if sc.begun && sc.frames > 0 => {
+                        sc.frames -= 1;
+                        done = false;
+                    }
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::Pin => {
+                let place = crate::graph::held(world.resource::<crate::graph::Graph>(), world.resource::<crate::Picked>());
+                match place {
+                    Some(p) => world.resource_mut::<crate::graph::Graph>().pin(p),
+                    None => println!("script: nothing to pin: pick a town or a square first"),
+                }
+                frame = true;
+            }
+            Step::Area(corners) => {
+                let area = corners.map(|(x0, z0, x1, z1)| crate::graph::Area::of(&world.resource::<Data>().r, (x0, z0), (x1, z1)));
+                world.resource_mut::<crate::graph::Graph>().area = area;
+                frame = true;
+            }
+            Step::Base(b) => {
+                match find_marked::<crate::overlay::BaseChip>(world, "base", |c| c.0 == b) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::StackRow(row) => {
+                match find_marked::<crate::overlay::RowToggle>(world, "row", |c| c.0 == row) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::Search(words) => {
+                let mut s = world.resource_mut::<crate::search::Search>();
+                match words {
+                    Some(w) => s.set(crate::search::MAP, &w),
+                    None => s.enter = Some(crate::search::MAP),
                 }
                 frame = true;
             }
@@ -1660,7 +1753,7 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Range(range) => {
-                match find_marked::<crate::overlay::RangeChip>(world, &format!("range:{}", range.word()), |c| c.0 == range) {
+                match find_marked::<crate::overlay::RangeChip>(world, &format!("range:{}", range.word()), |c| c.1 == range) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
                 }
@@ -1668,7 +1761,7 @@ fn step(world: &mut World, sc: &mut Script) {
             }
             Step::Scale(even) => {
                 let what = if even { "scale:even" } else { "scale:ratio" };
-                match find_marked::<crate::overlay::ScaleChip>(world, what, |c| c.0 == even) {
+                match find_marked::<crate::overlay::ScaleChip>(world, what, |c| c.1 == even) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
                 }
@@ -1893,8 +1986,8 @@ mod tests {
         assert_eq!(parse("key:Nope").err().unwrap(), "key:Nope: no key called Nope");
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");
