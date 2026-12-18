@@ -428,7 +428,21 @@ struct OlderRow;
 struct ShowOlder;
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<WhatsNew>().add_systems(Startup, begin).add_systems(PostStartup, spawn_card).add_systems(Update, (arrive, clicks, older, open_entries, lay_rows, draw).chain());
+    app.init_resource::<WhatsNew>().add_systems(Startup, begin).add_systems(PostStartup, spawn_card).add_systems(Update, (arrive, clicks, older, open_entries, lay_rows, draw, chip_shown).chain());
+}
+
+/// The chip at the map's top left is shown in a game while something is new and the card has not
+/// been opened, and nowhere else: not on the start page, which has a button of its own, nor in the
+/// showcase. Until 18 December 2026 it was shown once, when the devlog had been read, and the start
+/// page hid it while it stood; a game begun from the page, the devlog long read, never had it.
+fn chip_shown(wn: Res<WhatsNew>, program: Option<Res<State<crate::program::Program>>>, showcase: Option<Res<crate::showcase::stage::Showcase>>, mut chip: Query<&mut Visibility, With<StartChip>>) {
+    // (a program with no states, as a test's, is a game)
+    let playing = program.is_none_or(|p| *p.get() == crate::program::Program::Playing);
+    let shown = playing && showcase.is_none() && wn.ready && wn.new > 0 && !wn.looked;
+    let want = if shown { Visibility::Inherited } else { Visibility::Hidden };
+    for mut v in &mut chip {
+        v.set_if_neq(want);
+    }
 }
 
 /// Start reading the devlog on a thread of its own.
@@ -530,7 +544,7 @@ fn version_rows(list: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handl
 }
 
 /// Take what the thread read, once it has.
-fn arrive(reading: Option<Res<Reading>>, mut wn: ResMut<WhatsNew>, mut head: Query<&mut Text, With<CardHead>>, mut count: Query<&mut Text, (With<StartCount>, Without<CardHead>)>, mut chip: Query<&mut Visibility, With<StartChip>>) {
+fn arrive(reading: Option<Res<Reading>>, mut wn: ResMut<WhatsNew>, mut head: Query<&mut Text, With<CardHead>>, mut count: Query<&mut Text, (With<StartCount>, Without<CardHead>)>) {
     if wn.ready {
         return;
     }
@@ -554,11 +568,6 @@ fn arrive(reading: Option<Res<Reading>>, mut wn: ResMut<WhatsNew>, mut head: Que
     }
     for mut t in &mut count {
         t.0 = ready.new.to_string();
-    }
-    if ready.new > 0 && !wn.looked {
-        for mut v in &mut chip {
-            *v = Visibility::Inherited;
-        }
     }
     wn.page = ready.new.max(FIRST_ROWS).min(ready.entries.len());
     wn.entries = ready.entries;

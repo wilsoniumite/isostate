@@ -2575,11 +2575,8 @@ fn grounds_take(map: Res<MapState>, mut line: Query<(&mut Text, &mut TextColor, 
 }
 
 /// The count of what is new on What's new's button, once the devlog is read;
-/// the game's chip for it, which stands at the top right of a game, is not shown here.
-fn news_count(wn: Res<crate::whats_new::WhatsNew>, mut chip: Query<&mut Visibility, With<crate::whats_new::StartChip>>, mut count: Query<(&mut Node, &Children), With<NewCount>>, mut texts: Query<&mut Text>, mut done: Local<bool>) {
-    for mut v in &mut chip {
-        v.set_if_neq(Visibility::Hidden);
-    }
+/// the game's chip for it, which stands at the map's top left in a game, is not shown here (whats_new.rs `chip_shown`).
+fn news_count(wn: Res<crate::whats_new::WhatsNew>, mut count: Query<(&mut Node, &Children), With<NewCount>>, mut texts: Query<&mut Text>, mut done: Local<bool>) {
     if *done || !wn.ready {
         return;
     }
