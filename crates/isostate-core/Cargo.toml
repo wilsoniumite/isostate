@@ -58,7 +58,11 @@ wage-trace = []
 
 [dependencies]
 rand = { version = "0.10.3", default-features = false }
-rand_pcg = "0.10"
+# serde: a stream's state is kept in a saved game (state_file.rs)
+rand_pcg = { version = "0.10", features = ["serde"] }
+# a saved game's blocks, packed and checked (state_file.rs): both in the build already, under png
+flate2 = "1.1.11"
+crc32fast = "1.5.4"
 serde = { version = "1.0.229", features = ["derive"] }
 # float_roundtrip: a number read back from JSON is the number that was written, to the last
 # bit (without it serde_json's fast parser can be one ulp off), so that a sweep compared

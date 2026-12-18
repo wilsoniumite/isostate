@@ -785,10 +785,10 @@ fn parse(v: &[String]) -> Result<Args, String> {
         eprintln!("--sandbox changes a game by hand, and {} is a recorded history with no simulation behind it: it is opened as it was recorded", a.run);
     }
     if let (true, Some(file)) = (a.landfall, &a.load) {
-        return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game is played again from the start it says without being told, so leave --landfall out to go on with {file}"));
+        return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game opens as it was left, from the start it was begun with, so leave --landfall out to go on with {file}"));
     }
     if let (false, Some(file)) = (a.island.plain(), &a.load) {
-        return Err(format!("--island makes a new island, and --load goes on with one: a saved game is played again on the island it was made with without being told, so leave --island out to go on with {file}"));
+        return Err(format!("--island makes a new island, and --load goes on with one: a saved game opens as it was left, on the island it was made with, so leave --island out to go on with {file}"));
     }
     // the island's settings are tried on the start asked for now, before an island is made for a range no game can have
     if !a.island.plain() {
@@ -1321,7 +1321,7 @@ fn main() {
     // goods are the rules' own (those of a saved game, or the game's for a new one). A recorded
     // run's goods are known once it is read, which is quick, and are checked then.
     if args.new {
-        let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
+        let rules = isostate_core::params::Rules::Game;
         // (with the production tree laid as the rules lay it: town gas and beer are the tree's goods)
         let c = isostate_core::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
         let goods: Vec<replay::Good> = c.good_name.iter().zip(&c.good_label).map(|(name, label)| replay::Good { name: name.clone(), label: label.clone(), weight: None, price: None, begins: None }).collect();
@@ -1781,7 +1781,7 @@ fn note_about(args: &Args, r: &Replay, live: bool, headless: bool, showcase: Opt
     // (a live game's land is the run's own; a recording's is in its header)
     let land = if r.land.is_some() || r.header.land.is_some() { "on the new land" } else { "on the old island" };
     let (island, kept_in) = if live {
-        let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
+        let rules = isostate_core::params::Rules::Game;
         let rules = match rules {
             isostate_core::params::Rules::Game => "the game's rules",
         };
@@ -1835,15 +1835,13 @@ fn begun(args: &Args, seed: u64) -> Option<Begun> {
         live::Keeping::Session => saves::session(seed),
         live::Keeping::Nowhere => return None,
     };
-    let s = isostate_core::save::Save::from_text(&std::fs::read_to_string(path).ok()?).ok()?;
-    Some(Begun::from_save(&s))
+    let (h, _) = isostate_core::state_file::read_head(std::path::Path::new(&path)).ok()?;
+    Some(Begun::from_head(&h))
 }
 
 impl Begun {
-    fn from_save(s: &isostate_core::save::Save) -> Begun {
-        // (a save that does not say its last year is a game to 1900)
-        let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea, experimental: s.experimental };
-        Begun { seed: s.seed, landfall: s.landfall, switches, island: s.island.clone(), to: Some(s.to.unwrap_or(1900)) }
+    fn from_head(h: &isostate_core::state_file::Head) -> Begun {
+        Begun { seed: h.planet, landfall: h.start == "landfall", switches: h.switches(), island: h.settings.clone(), to: Some(h.to) }
     }
 
     /// In words: "from landfall, rain=600,lakes=0, played to 1950".

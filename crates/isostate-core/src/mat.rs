@@ -118,3 +118,6 @@ impl PartialEq for FirmOrders {
         self.cols() == other.cols() && self.rows() == other.rows() && (0..self.rows()).all(|f| self.row(f) == other.row(f))
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(FirmOrders { slots, zero });

@@ -1230,3 +1230,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Months { w, h, temp_c, rain_mm, runoff_mm, koppen, lat_deg });

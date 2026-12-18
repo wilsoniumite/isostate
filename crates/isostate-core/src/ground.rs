@@ -540,3 +540,5 @@ pub fn year_end(st: &mut State, P: &Params, year: i64) {
 
 // ---------------------------------------------------------------- the facts
 
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(GroundState { on, year_now, dens, filled, room, rent, rent0, anchor0, tram_year, years, paid, budget, worst, added, farthest });

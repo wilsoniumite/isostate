@@ -1039,3 +1039,6 @@ mod tests {
         assert!(months_for(5.0, 10.0) == 12.0 && months_for(30.0, 10.0) == 36.0);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Route { a, b, year, cells, new, gain, cost, bill, bill_money, links });

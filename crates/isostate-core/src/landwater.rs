@@ -836,3 +836,6 @@ mod tests {
         assert_eq!(wet[bank], WET_MARSH);
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep_variants!(RiverEnd { Sea, Lake(i), River(i), Land });
