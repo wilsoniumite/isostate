@@ -222,7 +222,7 @@ pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usiz
     let mut share = vec![0.0; fuels.len()];
     let hunit: Vec<f64> = (0..n)
         .map(|j| {
-            let fp: Vec<f64> = fuels.iter().map(|&g| pin[(j, g)]).collect();
+            let fp: Vec<f64> = fuels.iter().map(|&g| if crate::prices::has_price(st, i, g) { pin[(j, g)] } else { f64::INFINITY }).collect();
             heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
         })
         .collect();
@@ -639,6 +639,10 @@ pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng,
             if crate::edits::forbidden(st, i, m) {
                 continue;
             }
+            // prices (docs/rules/prices.md): nor one that needs a good with no price here
+            if !crate::prices::can_source(st, C, i, m) {
+                continue;
+            }
             let cells = candidate_cells(st, C, P, i, m, rng);
             if cells.is_empty() {
                 continue;
@@ -696,8 +700,10 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         let roi = crate::by_month::year_profit(st, fid) / capval.max(1e-9);
         let u = st.f_u[fid];
         let building = works::building(P, K, st.f_order_K[fid]);
-        if st.f_cash[fid] < 0.0 && year - st.f_born[fid] <= 3 {
-            let need = -st.f_cash[fid];
+        // money (docs/rules/money.md): what it owes counts against its cash
+        let works = crate::money::Holder::Works(fid);
+        if crate::money::net(st, works) < 0.0 && year - st.f_born[fid] <= 3 {
+            let need = -crate::money::net(st, works);
             st.f_cash[fid] += back_firm(st, C, P, fid, need);
         }
         if K > 0.0 {
@@ -708,7 +714,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         } else {
             st.f_loss_years[fid] = 0;
         }
-        let insolvent = st.f_cash[fid] < -(6.0 * st.f_cost_m[fid]).max(0.4 * capval) - 1.0;
+        let insolvent = crate::money::net(st, works) < -(6.0 * st.f_cost_m[fid]).max(0.4 * capval) - 1.0;
         let tiny = st.f_K[fid] < 0.03 * C.m_K0[m] && !building;
         let stale = building && K <= 0.0 && works::unbuilt_too_long(year - st.f_born[fid]);
         if insolvent || tiny || stale || st.f_loss_years[fid] >= 3 {
@@ -730,11 +736,11 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                 }
             } else {
                 let cost = dK * unit_cap_all;
-                let short = cost * 1.1 - st.f_cash[fid];
+                let short = cost * 1.1 - crate::money::net(st, works);
                 if short > 0.0 {
                     st.f_cash[fid] += back_firm(st, C, P, fid, short);
                 }
-                if st.f_cash[fid] > 0.5 * cost {
+                if crate::money::net(st, works) > 0.5 * cost {
                     for g in 0..C.G {
                         st.f_order[(fid, g)] += dK * C.m_cap[(m, g)];
                     }
@@ -880,6 +886,15 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
 
 pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64) {
     let i = st.f_town[fid];
+    // money (docs/rules/money.md): its cash pays its lenders back first, all it
+    // owes or all it holds, and what it still owes is struck out, which they
+    // lose; then what is left of its cash is paid out to its owners, or what it
+    // lacks is a last loss on its town's merchants, who sold it its goods
+    let works = crate::money::Holder::Works(fid);
+    if st.f_cash[fid] > 0.0 {
+        crate::money::settle(st, C, P, works);
+    }
+    crate::money::write_off(st, works);
     let cash = st.f_cash[fid];
     if cash >= 0.0 {
         match families::owner_of_firm(st, fid) {
@@ -891,7 +906,9 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
             None => crate::owners::pay_out(st, P, fid, cash),
         }
     } else {
-        st.merch_cash[i] += cash; // creditors take the loss
+        // what they cannot pay or borrow stays on their purse, below nothing
+        let paid = crate::money::pay(st, C, P, crate::money::Holder::Merchants(i), -cash);
+        st.merch_cash[i] += cash + paid;
     }
     let held = works::land_held(st, C, P, fid); // works: the land it gives up
     // unfinished orders: nothing more is bought

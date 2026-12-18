@@ -33,7 +33,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 
 | Rule, file | Cause | Grade | Numbers picked by hand |
 |---|---|---|---|
-| Merchants' prices: `prices`, prices.rs, econ.rs | merchants raise prices as shelves thin | made up in form | `markup` 0.5, glut brake 4 to 8 months, `crumb` 0.01; `price_speed` 0.03, `price_flow` 0.08, target stock `price_target_months` 2; each move within `MAX_STEP` ±0.12 in logs a month (prices.rs:41) |
+| Merchants' prices: `prices`, prices.rs, econ.rs | merchants raise prices as shelves thin | made up in form | `markup` 0.5, glut brake 4 to 8 months, `crumb` 0.01, a crumb of a unit `UNIT_CRUMB` 0.01 read as nothing; `price_speed` 0.03, `price_flow` 0.08, target stock `price_target_months` 2; each move within `MAX_STEP` ±0.12 in logs a month (prices.rs:41) |
 | Goods that spoil not stocked, prices.rs:180 | services and town gas cannot be kept | true | cut at `SPOILS` 0.1 a month |
 | Ceiling and floor, longrun.rs | none: a numeric guard | made up | `price_ceiling` 40×, `price_floor` 0.05× the base; the ceiling rides on the higher of the cost of living and the wage scale, the floor on the cost of living, over `anchor_years` 5 (longrun.rs:122-140) |
 | Wage search, econ.rs, longrun.rs:39-40 | the labour market clears | half | within half to twice last month's; `WAGE_LO` 0.02, `WAGE_HI` 500 × the higher of the anchor and the wage scale (longrun.rs:144) |
@@ -46,6 +46,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Smoothings, econ.rs:1352-1353, 1832 | none | made up | fill 0.7/0.3, use 0.9/0.1, sales 0.8/0.2 |
 | Merchants' and firms' cash, econ.rs | working capital | made up | firms keep `firm_buffer_months` 4, pay `firm_div_rate` 40% of the excess; merchants 2 months, 15% |
 | Money issue: `money`, money.rs:45 | new money | made up | 1.75% a year |
+| Paying and lending: `money::pay`, money.rs | nobody pays with money they lack | half | lenders the town's landlords and households, at no interest; a merchants' stock counted to `SELLABLE_MONTHS` 8 of its sales |
 | Common fund, commons.rs, econ.rs:1893 | rent shared by head | made up | pays 0.9 a month of what it holds, nothing while in debt |
 | Land market, land.rs | land goes to the highest rent | half | logit `land_theta` 3, `land_adjust` 0.2 a year, `land_fixed_cost` 0.15 |
 | Pace of plant orders: `pace`, pace.rs | plant comes in over a year | half | one twelfth a month (`months` 12); the warm-up's quarter (`QUARTER_SHARE` 0.25) |

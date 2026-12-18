@@ -187,3 +187,128 @@ fn what_the_player_does_moves_money_between_purses_and_makes_none() {
     }
     assert!(founded > 0 && bought > 0, "the case is gone: the family founded {founded} works and bought land {bought} times");
 }
+
+// ---------------------------------------------------------------- nobody pays with money they lack
+
+/// An island of the tests' rules as it stands before its first month, with the
+/// merchants of town 0 holding `cash` and its landlords and households `lent` each.
+fn purses(cash: f64, lent: f64) -> (State, Content, Params) {
+    let P = params(3, 0);
+    let C = test_content();
+    let (mut st, _) = init_state(&P, &C);
+    st.merch_cash[0] = cash;
+    st.lord_cash[0] = lent;
+    st.hh_cash[0] = lent;
+    (st, C, P)
+}
+
+#[test]
+fn a_purse_pays_what_it_holds_and_borrows_the_rest_against_its_stock() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(10.0, 1e9);
+    let merchants = Holder::Merchants(0);
+    let worth = money::limit(&st, &C, merchants);
+    assert!(worth > 100.0 && worth < 1e9, "the merchants' shelves are worth {worth}");
+    let before = econ::money_total(&st);
+    // ten in hand, fifteen borrowed: all of it paid, and the purse at nothing
+    assert_eq!(money::pay(&mut st, &C, &P, merchants, 25.0), 25.0);
+    assert_eq!(st.merch_cash[0], 0.0);
+    assert!((money::owed(&st, merchants) - 15.0).abs() < 1e-12);
+    assert!((st.lord_cash[0] + st.hh_cash[0] - (2e9 - 15.0)).abs() < 1e-3, "the lenders gave what was lent");
+    // the debt is booked against each lender, and the money only moved
+    assert_eq!(st.debts.len(), 2);
+    assert!(st.debts.iter().all(|d| d.borrower == merchants && d.owed > 0.0));
+    assert!((econ::money_total(&st) + 25.0 - before).abs() < 1e-9);
+    // no more than the shelves are worth may be owed: the rest is refused
+    let paid = money::pay(&mut st, &C, &P, merchants, 10.0 * worth);
+    assert!((money::owed(&st, merchants) - worth).abs() < 1e-9 * worth, "owes {} on shelves worth {worth}", money::owed(&st, merchants));
+    assert!(paid < 10.0 * worth && st.merch_cash[0] == 0.0);
+    // the next income pays the debt back first, to each lender by what it is owed
+    let (l0, h0) = (st.lord_cash[0], st.hh_cash[0]);
+    st.merch_cash[0] = 5.0;
+    assert_eq!(money::settle(&mut st, &C, &P, merchants), 0.0);
+    assert_eq!(st.merch_cash[0], 0.0);
+    assert!((st.lord_cash[0] + st.hh_cash[0] - l0 - h0 - 5.0).abs() < 1e-3);
+    // and a purse below nothing borrows to stand at nothing, to the last digit
+    st.merch_cash[0] = 0.0;
+    money::write_off(&mut st, merchants);
+    st.merch_cash[0] = -3.0;
+    assert_eq!(money::settle(&mut st, &C, &P, merchants), 0.0);
+    assert_eq!(st.merch_cash[0], 0.0);
+    assert!((money::owed(&st, merchants) - 3.0).abs() < 1e-12);
+}
+
+#[test]
+fn a_purse_that_may_not_borrow_pays_no_more_than_it_holds() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(0.0, 7.0);
+    for h in [Holder::Households(0), Holder::Landlords(0)] {
+        assert_eq!(money::pay(&mut st, &C, &P, h, 10.0), 7.0);
+        assert_eq!(money::cash(&st, h), 0.0);
+        assert_eq!(money::owed(&st, h), 0.0);
+    }
+    // merchants whose town's lenders hold nothing pay nothing they lack
+    assert_eq!(money::pay(&mut st, &C, &P, Holder::Merchants(0), 1.0), 0.0);
+    assert!(st.debts.is_empty());
+}
+
+#[test]
+fn a_lender_lends_only_what_it_will_not_spend() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(0.0, 1e6);
+    let (lords, hh) = (Holder::Landlords(0), Holder::Households(0));
+    // what each would spend next month, by its own rule of spending, it keeps
+    let keep = |st: &State, h| money::spends(st, &P, h);
+    let spare = money::spare(&st, &P, lords) + money::spare(&st, &P, hh);
+    assert!(spare > 0.0 && spare < 2e6, "the lenders may lend {spare} of 2e6");
+    assert!((money::spare(&st, &P, hh) - (1e6 - keep(&st, hh))).abs() < 1e-6);
+    let paid = money::pay(&mut st, &C, &P, Holder::Merchants(0), 1e12);
+    assert!(paid <= spare * (1.0 + 1e-12), "lent {paid} where {spare} was spare");
+    for h in [lords, hh] {
+        assert!(money::cash(&st, h) >= keep(&st, h) * (1.0 - 1e-9), "{h:?} lent what it means to spend");
+    }
+    // a landlord with a loss of the month still to come keeps what meets it
+    let (mut st, _, P) = purses(0.0, 1e6);
+    let before = money::spare(&st, &P, lords);
+    st.lord_income[0] = -1000.0;
+    assert!((money::spare(&st, &P, lords) - (before - 1000.0).max(0.0)).abs() < 1e-6);
+}
+
+#[test]
+fn a_closed_works_debts_are_struck_out_and_no_money_moves() {
+    use isostate_core::money::{self, Holder};
+    let (mut st, C, P) = purses(0.0, 1e9);
+    let f = (0..st.F_count).find(|&f| st.f_alive[f] && st.f_K[f] > 0.0).expect("a works stands");
+    let works = Holder::Works(f);
+    st.f_cash[f] = -2.0;
+    assert_eq!(money::settle(&mut st, &C, &P, works), 0.0, "its plant is worth {}", money::limit(&st, &C, works));
+    assert_eq!(st.f_cash[f], 0.0);
+    let before = econ::money_total(&st);
+    assert!((money::write_off(&mut st, works) - 2.0).abs() < 1e-12);
+    assert_eq!(econ::money_total(&st), before);
+    assert_eq!(money::owed(&st, works), 0.0);
+}
+
+#[test]
+fn a_good_nobody_can_make_or_holds_has_no_price_and_nobody_asks_for_it() {
+    let P = params(3, 0);
+    let C = test_content();
+    let (st, rngs) = init_state(&P, &C);
+    let mut sim = sim::start_from(&P, C, st, rngs);
+    sim.st.watch_markets = true;
+    let mut none = 0;
+    for month in 0..12 {
+        sim::run_month(&mut sim, month).expect("a month");
+        let (st, G) = (&sim.st, sim.content.G);
+        for t in (0..st.town_active.len()).filter(|&t| st.town_active[t]) {
+            for g in 0..G {
+                if !isostate_core::prices::has_price(st, t, g) {
+                    none += 1;
+                    assert_eq!(st.month_requests[(t, g)], 0.0, "{} asked for in town {t}", sim.content.good_name[g]);
+                    assert_eq!(st.inv[(t, g)], 0.0);
+                }
+            }
+        }
+    }
+    assert!(none > 0, "the tests' island has goods nobody can make in its first year");
+}

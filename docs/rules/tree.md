@@ -12,7 +12,7 @@ What can be made, of what, and how an island comes to know it: the goods, method
 6. **Goods that begin later.** A good with `begins = "<idea>"` is `Begins::Idea`; it has begun once that idea is known (`Content::good_begun`). `shop_when_known` keeps it out of the households' and landlords' baskets until then (`household_props`, `household_servers`).
 7. **Sums over the goods** are taken in the goods' order, one term at a time (`Content::sum_goods`, `sum_goods_of`, `sum_methods_of`, `util::sum_in_order`).
 8. **Plant waits** (`econ::step_month`, `tree::plant_waits`, `served_first`). Where a market is short, the day's trade (households, the works' inputs and fuel, the land's machines) is served first; orders for plant and for railway and canal materials share what is left. Only with a stage laid.
-9. **What the engine reads off the cards:** `decay` and `stock0` (`tree::decay`, `stock0`), a logit width per need (`theta`, `widths`), `traded = false` for goods made where used (`traded_goods`), `stock_months` and `opens_dear` (`price_gap`, `opening_price`), `seed = true` for the trades open in 1750 (`seed_plan`), and the observer's share groups (`share_groups`, `crossings`).
+9. **What the engine reads off the cards:** `decay` and `stock0` (`tree::decay`, `stock0`), a logit width per need (`theta`, `widths`), `traded = false` for goods made where used (`traded_goods`), `stock_months` (`price_gap`), `seed = true` for the trades open in 1750 (`seed_plan`), and the observer's share groups (`share_groups`, `crossings`).
 
 ## Its numbers
 
@@ -37,7 +37,7 @@ What can be made, of what, and how an island comes to know it: the goods, method
 - **Nothing may be read by a good's place.** Decay and opening stock were once tables by place, and a good written among the first sixteen shifted every row. Each good carries its own on its card now.
 - `begins` takes an idea's name only; a year is refused. `shop_when_known` needs `begins`, and each need must keep another supplier at the opening, or the content is refused (`shopping_cannot_wait_for_the_only_way_to_meet_a_need`).
 - A good that does not keep (`stock_months = 0`, electricity) loses what is left at the month's end; its price moves on `(asked - made) / max(asked, made)`, since a stock rule would settle only where a quarter is lost. The books count the loss as spoiled (`month_loss`).
-- `opens_dear` opens a good at its ceiling: at its base price a good nobody can make would be the cheapest fuel, and a works makes what its scarcest input allows.
+- `opens_dear` is read by nothing since 18 December 2026: a good nobody can make has no price ([prices.md](prices.md), "No price without a maker"), so it is no fuel or choice of anybody's, and it opens at its maker's cost the month it can be made.
 - Under plant waits the price still answers to everything asked, the waiting orders too. `served_first`'s test holds that nobody gets more than the market has.
 - The record writes `begins` for a later good only; the viewer lists a good from the month any of it is first made (`replay::begun`), since the record keeps the idea's name and not its year.
 - To find where two runs part, `probe` in `tests/new_good.rs` (ignored, run by name) steps two islands together and names the first month and field that differ.
