@@ -3276,9 +3276,10 @@ fn toasts(
     mut boxq: Query<(Entity, Option<&Children>, &mut Visibility, &mut Node), With<ToastBox>>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
-    // with the news open the panel says it all; the standard shots are of the island, not the news
+    // with the news open the panel says it all, unless a wide card stands over it; the standard
+    // shots are of the island, not the news
     for (_, _, mut v, _) in &mut boxq {
-        v.set_if_neq(if ui.tab == Some(ui::Tab::News) || sheet.is_some() { Visibility::Hidden } else { Visibility::Inherited });
+        v.set_if_neq(if (ui.tab == Some(ui::Tab::News) && !layout.wide_open) || sheet.is_some() { Visibility::Hidden } else { Visibility::Inherited });
     }
     let r = &data.r;
     let now = time.elapsed_secs();

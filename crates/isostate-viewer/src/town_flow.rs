@@ -1671,8 +1671,11 @@ fn draw_menu(
     commands.entity(chart).with_children(|c| {
         c.spawn((node, BackgroundColor(Color::srgb(1.0, 0.99, 0.96)), BorderColor::all(HAND_INK.with_alpha(0.7)), Interaction::default(), FocusPolicy::Block, GlobalZIndex(14), FlowMenu)).with_children(|card| {
             card.spawn(text(&f, &format!("By hand: {}", menu.title), 14.0, HAND_INK));
-            for l in menu.done.iter().rev().take(3).rev() {
-                card.spawn(text(&f, l, 11.0, HAND_INK.with_alpha(0.85)));
+            // what the hand did to this kind here: a term and a count, the lines (the newest three) in its tooltip
+            if !menu.done.is_empty() {
+                let lines: Vec<String> = menu.done.iter().rev().take(3).rev().cloned().collect();
+                let term = format!("Done by hand here \u{b7} {}", menu.done.len());
+                card.spawn((text(&f, &term, 11.0, HAND_INK.with_alpha(0.85)), Tip::new(&term, TipBody { term: term.clone(), says: words::plain(lines.join("\n")), ..default() })));
             }
             for item in &menu.items {
                 card.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
