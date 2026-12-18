@@ -39,18 +39,16 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - One budget: only food and drink have ends, so a richer household spends on warmth, clothes and room without end; the old richer set sent that money to comfort. Ends for warmth, clothes and room need matter's measures of them mapped first (the game's unit of warmth and of shelter against heat a year and floor a head), and then a source that calls a level an end. Allen's baskets give floors and a respectable level, not ends.
 - Families have 1.8 children by 1900 against England's about 3.5, because schooling reaches ten years (the births rule; main's own report shows it). Who knows how found it: when the germ theory comes on time rather than decades early, people in 1900 fall by a third.
 - `tasks::tests::a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too` fails on `who-knows-how` from its first round, likely through what is known at the start. Not traced; it comes back with the branch.
-- While a planet is made, its own title card and the Loading card say nearly the same thing, one at the top left and one at the foot (`loading.rs`). One of them goes.
 - Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
 - The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
-- A colony saved in 1900 opens in the window in about 30 seconds, where it should take five: the works of every cell are laid out on the map at once, on the window's thread (`scatter::place_new_firms`). Keep their ground in the save, or lay them out beside the window.
 - A colony saved in 1900 is 129 MB, where it should be under 100: the books are 46 MB and the record 25 (saves.md, "Built"). Years kept as their change from the year before would do it.
 - Works' purses still go below nothing in nearly every month, by up to 2% of the island's money: a works buys its inputs and pays its hands at prices that do not ration, and borrows only against its plant (`econ.rs`, `money::pay`). Goes with market, piece 3, prices that ration.
 - Plant a works orders is delivered after the month's other buyers have been served, and at the pace's share, so while bricks or tools are short its plant wears out faster than it arrives and the colony's wage halves in its first twenty years (`econ.rs`, `capacity_orders`; [goods-choices.md](designs/goods-choices.md), the wage).
 - A lender counts a merchants' stock up to 8 months of its sales, a number picked by hand at the glut brake's (`money.rs`, `SELLABLE_MONTHS`). What a stock will fetch should say it.
-- Quitting while a planet is made leaves its lock, and the next start waits up to ten minutes (`globeland/planet.rs`).
+- Quitting while a planet is made leaves its lock, and the next start waits up to ten minutes (`globeland/planet.rs`, `Turn`). The mend is written and tested (window-small, reverted in its own commit: the system's lock on the file, `File::try_lock`, which goes with the program), but `planet.rs`'s code is the key of every kept planet (`maker.rs`), so it makes every planet again. Take it with the next change that does.
 - `globeland::made_anew` is no longer used since one window.
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
-- What's new sits over the news cards at the top right.
+- What's new's chip never shows in a game, nor its count: the devlog's reading never arrives (`whats_new::begin` puts in `Reading` at the program's start, and `arrive` finds no answer in it; 600 frames on the page and in a game begun from it, and in a game opened by `--load`). Seen on window-small, 18 December, after the layout put the chip at the map's top left, clear of the news.
 - The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
 - A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found, nor a well's oil or gas (`market_news.rs`).
 - Planet 2's colony, with its ores from the planet, is hungry 82 months to 1900 where main's was 18, its real wage is 0.48 against 0.93, and it lays no rail. Its region holds no copper, and it first digs iron ore in 1788 while it finds tin, tungsten and antimony in the 1750s: a survey's hit now counts any of the region's grounds, so its towns test the rock that yields many ores and not the iron they want (`market_news.rs`, `survey`). Not proved: a survey that counts its finds ore by ore would show it.
@@ -62,7 +60,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 
 **Next**
-- The region's grounds at the pick: where a start is chosen, each region shows the grounds it holds and the key ones it lacks (iron, coal, copper, salt, clay, limestone), and the planet's default start holds them all. After one window; the pick is in its flow.
 - Trade with a world outside the region: parked past 1.0. The region is an isolated state; an outside price would be a number nobody made.
 
 **On the map**

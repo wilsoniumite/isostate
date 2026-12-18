@@ -15,8 +15,8 @@
 //! over the land below the mountains and inside the frontier, cells; over the
 //! island's, `globeland::ISLAND_CORN_LAND`), the mean fertility of that land,
 //! the cells with coal and with ore,
-//! and the year's rain on the land (the driest tenth, the median, the wettest
-//! tenth, mm).
+//! the year's rain on the land (the driest tenth, the median, the wettest
+//! tenth, mm), and the key grounds the region lacks (`globeland::KEY_GROUNDS`).
 //!
 //! `--knobs NAME=VALUE,...` makes each planet with those of the globe's knobs.
 //! `--coal` prints, beside each planet's line, how its coal is graded: the
@@ -58,7 +58,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let list = seeds(a.first().map_or("1-8", String::as_str));
     let coal = a.iter().any(|s| s == "--coal");
-    println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %\tlakes km2\tlargest lake km2");
+    println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %\tlakes km2\tlargest lake km2\tkey grounds lacking");
     // `--knobs NAME=VALUE,...`: the globe's knobs for every planet asked for (island.rs)
     let knobs = a.iter().position(|s| s == "--knobs").and_then(|i| a.get(i + 1)).cloned();
     for seed in list {
@@ -100,7 +100,7 @@ fn main() {
         rain.sort_by(f64::total_cmp);
         let at = |p: f64| rain.get(((rain.len().max(1) - 1) as f64 * p) as usize).copied().unwrap_or(0.0);
         println!(
-            "{seed}\t{:.0}° {} {:.0}° {}\t{}\t{:.0}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.1}\t{:.2}\t{:.2}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.2}\t{:.3}\t{}\t{}\t{:.0}/{:.0}/{:.0}\t{:.0}\t{:.1}\t{:.0}\t{:.0}",
+            "{seed}\t{:.0}° {} {:.0}° {}\t{}\t{:.0}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.1}\t{:.2}\t{:.2}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.2}\t{:.3}\t{}\t{}\t{:.0}/{:.0}/{:.0}\t{:.0}\t{:.1}\t{:.0}\t{:.0}\t{}",
             area.lat_deg.abs(),
             if area.lat_deg < 0.0 { "S" } else { "N" },
             area.lon_deg.abs(),
@@ -136,6 +136,8 @@ fn main() {
             // mend fills to their sills): together, and the largest
             mended.lakes.iter().map(|l| l.area_km2).sum::<f64>(),
             mended.lakes.iter().map(|l| l.area_km2).fold(0.0, f64::max),
+            // the grounds a start cannot well do without that the region lacks (`globeland::KEY_GROUNDS`)
+            Some(globeland::key_grounds_lacking(&w).join(", ")).filter(|s| !s.is_empty()).unwrap_or_else(|| "none".into()),
         );
         if coal {
             coal_line("the field", &w);

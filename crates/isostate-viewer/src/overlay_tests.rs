@@ -827,3 +827,23 @@ fn trade_is_arcs_from_seller_to_buyer_and_works_a_row_of_their_own() {
     assert_eq!(Kept::parse(&old.line()), Some(old));
     assert_eq!(stack::ready("trade").map(|i| READY[i].stack.get(Row::Flows)), Some(Some(M::TRADE)));
 }
+
+#[test]
+fn migration_draws_each_pairs_net_and_rings_the_rest_round_its_towns() {
+    let mut r = strip_years(2);
+    let sea = isostate_core::record::FROM_SEA;
+    // Ashby sends Brill 30 and Brill sends Ashby 10; 4 land at Brill from the sea; and the year's sum
+    r.holds.moves = vec![Vec::new(), vec![(0, 1, 30.0), (1, 0, 10.0), (sea, 1, 4.0), (sea, sea, 44.0)]];
+    let all = crate::arcs::moves(&r, 1);
+    // the two ways set against each other: one arc, from Ashby to Brill, of 20
+    assert_eq!(crate::arcs::net_moves(&all), [(0, 1, 20.0)]);
+    assert_eq!(crate::arcs::people_drawn(&all), [(0, 1, 20.0)]);
+    // a pair that cancels draws nothing
+    assert!(crate::arcs::net_moves(&[(Some(0), 1, 5.0), (Some(1), 0, 5.0)]).is_empty());
+    // the rings: Brill gained 24 (the settlers among them), Ashby lost 20
+    let rings = crate::arcs::rings(&r, 1);
+    assert_eq!(rings.len(), 2);
+    assert_eq!((rings[0].0, rings[0].2), (0, false));
+    assert_eq!((rings[1].0, rings[1].1, rings[1].2), (1, crate::arcs::RING_MAX, true));
+    assert!(rings[0].1 < rings[1].1 && rings[0].1 > 0.0);
+}

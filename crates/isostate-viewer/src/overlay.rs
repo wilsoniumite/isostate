@@ -436,6 +436,9 @@ pub struct Marks {
     pub contours: Vec<((f32, f32), String)>,
     /// the Works row's symbols: the square, the half of its side in pixels, and its colour
     pub works: Vec<(usize, f32, [u8; 3])>,
+    /// the Migration's rings: each town that gained or lost people in the year, the ring's width
+    /// in pixels, and whether it gained (`arcs::rings`)
+    pub rings: Vec<(usize, f32, bool)>,
 }
 
 /// The widest a town's disc is drawn, in pixels: the radius of the greatest figure on its scale.
@@ -2425,6 +2428,9 @@ pub(crate) fn paint(
                     None => wash(r, k, m, which, None, Scaling { range: Range::Year, ends: None, log: false }),
                 };
                 let mut l = painted.legend;
+                if row == Row::Flows && m == M::MIGRATION {
+                    marks.rings = crate::arcs::rings(r, k);
+                }
                 if row == Row::Borders && m == M::AREAS {
                     l = measure::no_scale(format!("{} in {}", m.row().term, r.y0 + k as i32), "Lines where one town's market area meets the next.".into());
                 }
