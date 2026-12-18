@@ -193,33 +193,15 @@ fn known_here(b: &crate::replay::Builds, active: &[u8], methods: usize, k: usize
 }
 
 /// A town may know how to make a good even when no works can afford to.
-pub(crate) fn town_methods(r: &Replay, k: usize, t: usize) -> Option<String> {
+/// The methods known in town `t` in year `k`, and those known anywhere in the region: a town's
+/// page draws them as a bar (town_page.rs).
+pub(crate) fn methods_count(r: &Replay, k: usize, t: usize) -> Option<(usize, usize)> {
     if r.n_towns != r.builds.know_towns {
         return None;
     }
-    let methods = &r.header.methods;
-    let at = |year| known_here(&r.builds, &r.town_active, methods.len(), year, t);
-    let here = at(k)?;
+    let here = known_here(&r.builds, &r.town_active, r.header.methods.len(), k, t)?;
     let island = known(r, k)?;
-    let count = here.iter().filter(|&&v| v).count();
-    let total = island.iter().filter(|&&v| v).count();
-    let mut s = format!("Methods known here\n{count} of the {total} known on the island.");
-    let mut list = |title: &str, a: &[bool], b: &[bool]| {
-        let diff: Vec<_> = (0..methods.len()).filter(|&m| a[m] && !b[m]).collect();
-        if diff.is_empty() {
-            return;
-        }
-        let names = diff.iter().take(3).map(|&m| methods[m].label.as_str()).collect::<Vec<_>>().join(", ");
-        s.push_str(&format!("\n{title}\n{names}"));
-        if diff.len() > 3 {
-            s.push_str(&format!(" and {} more", diff.len() - 3));
-        }
-    };
-    if let Some(last) = k.checked_sub(1).and_then(at) {
-        list("New here this year", &here, &last);
-    }
-    list("Known elsewhere", &island, &here);
-    Some(s)
+    Some((here.iter().filter(|&&v| v).count(), island.iter().filter(|&&v| v).count()))
 }
 
 #[test]
@@ -407,6 +389,15 @@ impl Walk {
         self.more = [false; 2];
     }
 
+    /// Back to the `n`th good or group of the trail, as its step at the panel's head asks (trail.rs).
+    pub fn back_to(&mut self, n: usize) {
+        if n < self.trail.len() {
+            self.here = Some(self.trail[n]);
+            self.trail.truncate(n);
+            self.more = [false; 2];
+        }
+    }
+
     pub fn back(&mut self) {
         if let Some(last) = self.trail.pop() {
             self.here = Some(last);
@@ -418,7 +409,6 @@ impl Walk {
 #[derive(Component)]
 pub enum Action {
     Open(Set),
-    Back,
     Close,
     Fold(usize),
 }
@@ -475,7 +465,6 @@ fn click(mut ui: ResMut<UiState>, picked: Res<crate::Picked>, mut stamp: Local<u
         }
         match *action {
             Action::Open(set) => ui.card.open(set),
-            Action::Back => ui.card.back(),
             Action::Close => ui.card = default(),
             Action::Fold(side) => ui.card.more[side] ^= true,
         }
@@ -564,6 +553,7 @@ fn draw(
     mut images: ResMut<Assets<Image>>,
     mut state: Local<Shown>,
     mut ready: ResMut<Ready>,
+    head: Res<crate::trail::Head>,
     mut panel: Query<(Entity, &mut Visibility), With<Panel>>,
     scroll: Query<&ScrollPosition, With<Rows>>,
 ) {
@@ -588,7 +578,7 @@ fn draw(
         return;
     };
     let changed = closed.is_some_and(|k| state.receive(r, set, k, live.as_deref(), game.as_ref().map_or(0, |g| g.answered), &mut answers));
-    if !changed && state.drawn == *walk && (closed.is_some() || state.asked.is_none()) {
+    if !changed && !head.is_changed() && state.drawn == *walk && (closed.is_some() || state.asked.is_none()) {
         return;
     }
     let position = (state.drawn.here == Some(set)).then(|| scroll.single().ok().cloned()).flatten().unwrap_or_default();
@@ -611,19 +601,22 @@ fn draw(
         } else {
             "Good"
         };
+        // the panel's trail (trail.rs): the rail's page, what was clicked, and the goods walked through
+        p.spawn(crate::trail::row()).with_children(|t| {
+            crate::trail::step(t, f, &head.page, crate::trail::Crumb::Page);
+            if let Some(thing) = &head.thing {
+                crate::trail::step(t, f, thing, crate::trail::Crumb::Thing);
+            }
+            for (i, &s) in walk.trail.iter().enumerate() {
+                crate::trail::step(t, f, title(book, s), crate::trail::Crumb::Good(i));
+            }
+        });
         p.spawn(line()).with_children(|h| {
             h.spawn(text(f, name, 23.0, INK));
             h.spawn(Node { flex_grow: 1.0, ..default() });
             h.spawn(text(f, &format!("{kind}  ·  {section}{year}"), 13.0, MUTED));
             ui::small_button(h, f, "Close", Action::Close);
         });
-        if let Some(prev) = walk.trail.last() {
-            p.spawn(line()).with_children(|trail| {
-                ui::small_button(trail, f, &format!("‹ {}", title(book, *prev)), Action::Back);
-                let names = walk.trail.iter().rev().skip(1).map(|&s| title(book, s)).collect::<Vec<_>>().join("  ‹  ");
-                trail.spawn(text(f, &names, 12.5, MUTED));
-            });
-        }
         match held {
             Some((_, k, Ok(card))) => {
                 let prices = goods_list::prices(book, r);

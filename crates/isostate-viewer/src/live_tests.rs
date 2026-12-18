@@ -1271,9 +1271,8 @@ fn a_games_traffic_and_trade_between_towns_are_its_recordings() {
     let ps = crate::traffic::partners(&board.r, k, t, crate::traffic::PARTNERS);
     assert_eq!(ps.len(), crate::traffic::PARTNERS);
     assert!(ps.windows(2).all(|w| w[0].worth() >= w[1].worth()));
-    let lines = crate::traffic::trade_lines(&board.r, k, t).unwrap();
-    eprintln!("{lines}");
-    assert!(lines.starts_with("Trades most with") && lines.lines().count() == 1 + crate::traffic::PARTNERS, "{lines}");
+    // (the town's page draws each as a row of bars, with the goods worth most each way: town_page.rs)
+    assert!(ps.iter().all(|p| [p.sold, p.bought].iter().flatten().any(|q| q.value > 0.0 && q.lead[0] != isostate_core::traffic::NO_GOOD)), "a partner with nothing named: {:?}", ps.iter().map(|p| p.town).collect::<Vec<_>>());
 }
 
 #[test]

@@ -1,0 +1,150 @@
+//! A town's page in the panel (docs/designs/screens.md, sections 1 and 2):
+//! terms and figures where the note of a town was sentences. Its people, the
+//! methods known there as a bar, and its trade as rows: a partner each, what
+//! the town sold it and what it bought from it as two bars on one scale, and
+//! the goods worth most each way. A partner's row picks that town.
+//!
+//! The figures are the run's, for the year on the clock, as the sentences'
+//! were (`traffic::partners`, `goods_card::methods_count`).
+
+// see the note at the top of ui.rs
+#![allow(deprecated)]
+
+use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::prelude::*;
+use bevy::ui::FocusPolicy;
+
+use crate::replay::Replay;
+use crate::ui::{self, text, INK, MUTED, RULE};
+use crate::{Data, Pick, Picked, Timeline, UiFont};
+
+/// Where a town's page is drawn in the note of what was clicked (main.rs).
+#[derive(Component)]
+pub struct TownPage;
+
+/// The ink of what a town sells, and of what it buys.
+pub const SOLD: Color = Color::srgb(0.30, 0.55, 0.36);
+pub const BOUGHT: Color = Color::srgb(0.78, 0.50, 0.24);
+
+/// The widest a trade bar is drawn, on the panel's width.
+const BAR_W: f32 = 120.0;
+
+pub fn plugin(app: &mut App) {
+    app.add_systems(Update, draw.after(crate::inspect_panel));
+}
+
+fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<Timeline>, data: Res<Data>, q: Query<Entity, With<TownPage>>, mut seen: Local<Option<(Option<Pick>, usize, usize)>>) {
+    let k = (tl.t.floor() as usize).min(data.r.ny - 1);
+    let key = (picked.what, k, data.r.filled);
+    if *seen == Some(key) {
+        return;
+    }
+    let Ok(e) = q.single() else { return };
+    *seen = Some(key);
+    let f = font.0.clone();
+    commands.entity(e).despawn_children();
+    if let Some(Pick::Town(t)) = picked.what {
+        if t < data.r.header.towns.len() {
+            commands.entity(e).with_children(|p| page(p, &f, &data.r, k, t));
+        }
+    }
+}
+
+/// A term and its figure on one line, the term muted.
+pub fn term(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, value: &str) {
+    p.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+        row.spawn((text(f, label, 14.0, MUTED), TextLayout::default().with_no_wrap()));
+        row.spawn((text(f, value, 14.0, INK), TextLayout::default().with_no_wrap()));
+    });
+}
+
+/// A heading inside the page, with a rule over it.
+pub fn heading(p: &mut ChildSpawnerCommands, f: &Handle<Font>, words: &str, tip: Option<crate::tips::Tip>) {
+    let mut h = p.spawn((Node { border: UiRect::top(Val::Px(1.0)), padding: UiRect::top(Val::Px(6.0)), margin: UiRect::top(Val::Px(6.0)), ..default() }, BorderColor::all(RULE)));
+    h.with_children(|h| {
+        let mut t = h.spawn(text(f, words, 15.5, INK));
+        if let Some(tip) = tip {
+            t.insert(tip);
+        }
+    });
+}
+
+/// A bar of `share` (0 to 1) of `width`, in `ink` on the rule's colour.
+pub fn bar(p: &mut ChildSpawnerCommands, width: f32, share: f32, ink: Color) {
+    p.spawn((Node { width: Val::Px(width), height: Val::Px(7.0), border_radius: BorderRadius::all(Val::Px(3.5)), overflow: Overflow::clip(), ..default() }, BackgroundColor(RULE))).with_children(|b| {
+        b.spawn((Node { width: Val::Percent((share.clamp(0.0, 1.0) * 100.0).max(if share > 0.0 { 2.0 } else { 0.0 })), height: Val::Percent(100.0), ..default() }, BackgroundColor(ink)));
+    });
+}
+
+fn tip(term: &str, says: &str) -> crate::tips::Tip {
+    crate::tips::Tip::new(term, crate::tips::TipBody { term: term.to_string(), says: crate::words::glossary().pieces(says, None), ..default() })
+}
+
+fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t: usize) {
+    let town = &r.header.towns[t];
+    let i = k * r.n_towns + t;
+    let year = r.y0 + k as i32;
+    let founded = if town.founded < r.y0 { format!("before {}", r.y0) } else { town.founded.to_string() };
+    term(p, f, "Founded", &founded);
+    p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, tip("People", "Market area: everyone who buys and sells at the town's market, in the town and the country round it. Town: those who live on its built ground."))).with_children(|p| {
+        term(p, f, "Market area", &crate::fmt_pop(r.town_pop.get(i).copied().unwrap_or(0.0)));
+        term(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)));
+    });
+    if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
+        p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."))).with_children(|row| {
+            row.spawn((text(f, "Methods", 14.0, MUTED), TextLayout::default().with_no_wrap()));
+            row.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|r| {
+                bar(r, 110.0, here as f32 / all.max(1) as f32, INK.with_alpha(0.6));
+                r.spawn((text(f, &format!("{here}/{all}"), 14.0, INK), TextLayout::default().with_no_wrap()));
+            });
+        });
+    }
+    trade(p, f, r, k, t, year);
+}
+
+/// The town's trade: its largest partners, each a row with two bars on one scale.
+fn trade(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t: usize, year: i32) {
+    let ps = crate::traffic::partners(r, k, t, crate::traffic::PARTNERS);
+    if ps.is_empty() {
+        return;
+    }
+    heading(p, f, &format!("Trade, {year}"), Some(tip("Trade", "The town's largest partners in the year: what it sold each (green) and what it bought from each (amber), worth at the seller's prices, on one scale. The goods named are those worth most each way. A row opens that town.")));
+    let most = ps.iter().flat_map(|q| [q.sold.map_or(0.0, |s| s.value), q.bought.map_or(0.0, |b| b.value)]).fold(0.0f32, f32::max).max(1.0);
+    p.spawn(Node { column_gap: Val::Px(12.0), margin: UiRect::bottom(Val::Px(2.0)), ..default() }).with_children(|key| {
+        for (words, ink) in [("Sold", SOLD), ("Bought", BOUGHT)] {
+            key.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|k| {
+                k.spawn((Node { width: Val::Px(10.0), height: Val::Px(7.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(ink)));
+                k.spawn(text(f, words, 12.5, MUTED));
+            });
+        }
+    });
+    for q in &ps {
+        let name = r.header.towns.get(q.town).map_or("another town", |t| t.name.as_str());
+        p.spawn((
+            Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+            BackgroundColor(Color::NONE),
+            Interaction::default(),
+            FocusPolicy::Block,
+            ui::TownRow(q.town),
+        ))
+        .with_children(|row| {
+            row.spawn((text(f, name, 14.5, INK), TextLayout::default().with_no_wrap()));
+            for (side, ink) in [(q.sold, SOLD), (q.bought, BOUGHT)] {
+                let Some(side) = side.filter(|s| s.value >= 0.5) else { continue };
+                row.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|line| {
+                    bar(line, BAR_W, side.value / most, ink);
+                    line.spawn((Node { width: Val::Px(56.0), justify_content: JustifyContent::End, flex_shrink: 0.0, ..default() },)).with_children(|v| {
+                        v.spawn((text(f, &ui::money(side.value), 13.0, INK), TextLayout::default().with_no_wrap()));
+                    });
+                    let goods = lead_goods(r, &side);
+                    line.spawn((text(f, &goods, 12.5, MUTED), TextLayout::default().with_no_wrap(), Node { flex_shrink: 1.0, overflow: Overflow::clip_x(), ..default() }));
+                });
+            }
+        });
+    }
+}
+
+/// The goods worth most in one way of a trade, by their labels.
+fn lead_goods(r: &Replay, p: &isostate_core::traffic::Pair) -> String {
+    p.lead.iter().filter(|&&g| g != isostate_core::traffic::NO_GOOD).filter_map(|&g| r.header.goods.get(g as usize)).map(|g| g.label.to_lowercase()).collect::<Vec<_>>().join(", ")
+}

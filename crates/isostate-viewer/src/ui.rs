@@ -1116,7 +1116,7 @@ pub fn esc_card(
     }
 }
 
-fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut help: Query<&mut Visibility, With<HelpCard>>, cards: Res<crate::game::CardOpen>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
+fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut picked: ResMut<crate::Picked>, mut help: Query<&mut Visibility, With<HelpCard>>, cards: Res<crate::game::CardOpen>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
     // the panels and the help wait while a card wants an answer
     if cards.0 {
         return;
@@ -1125,7 +1125,7 @@ fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut help: Q
     let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8];
     for (&k, &item) in digits.iter().zip(Rail::all(sandbox.is_some()).iter()) {
         if keys.just_pressed(k) {
-            item.press(&mut ui);
+            rail_press(item, &mut ui, &mut picked);
         }
     }
     if keys.just_pressed(KeyCode::KeyH) {
@@ -1138,13 +1138,20 @@ fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut help: Q
 /// The side panel shows while a page is chosen (the ideas stand in the wide
 /// place of their own), and asks the layout for its width; a game's tools
 /// show on the Edit page.
-fn panel_visibility(ui: Res<UiState>, mut width: ResMut<crate::layout::PanelWidth>, mut panel: Query<&mut Visibility, With<SidePanel>>, mut tray: Query<&mut Node, With<TraySlot>>) {
+fn panel_visibility(ui: Res<UiState>, picked: Res<crate::Picked>, mut width: ResMut<crate::layout::PanelWidth>, mut panel: Query<&mut Visibility, With<SidePanel>>, mut tray: Query<&mut Node, With<TraySlot>>) {
     let open = ui.tab.is_some_and(|t| t != Tab::Ideas);
     let want = if open { Visibility::Inherited } else { Visibility::Hidden };
     for mut v in &mut panel {
         v.set_if_neq(want);
     }
-    let w = crate::layout::PanelWidth(open.then_some(crate::layout::PANEL_W));
+    // the panel's place is as wide as what stands in it: a good's page, a page or what was clicked, or nothing
+    let w = crate::layout::PanelWidth(if ui.card.is_open() {
+        Some(crate::layout::PAGE_W)
+    } else if open || picked.what.is_some() {
+        Some(crate::layout::PANEL_W)
+    } else {
+        None
+    });
     if *width != w {
         *width = w;
     }
@@ -1309,10 +1316,22 @@ fn speed_words(
     }
 }
 
-fn tab_clicks(mut ui: ResMut<UiState>, q: Query<(&Interaction, &RailButton), Changed<Interaction>>) {
+/// A press on the rail, or its key, opens its page in the panel, and puts away what was clicked
+/// and the good opened from it, which stood in the same place (trail.rs). A page under them comes
+/// back to the front, and is not shut.
+fn rail_press(item: Rail, ui: &mut UiState, picked: &mut crate::Picked) {
+    let covered = picked.what.is_some() || ui.card.is_open();
+    (picked.what, picked.at) = (None, None);
+    ui.card = default();
+    if !(covered && item.lit(ui)) {
+        item.press(ui);
+    }
+}
+
+fn tab_clicks(mut ui: ResMut<UiState>, mut picked: ResMut<crate::Picked>, q: Query<(&Interaction, &RailButton), Changed<Interaction>>) {
     for (i, b) in &q {
         if *i == Interaction::Pressed {
-            b.0.press(&mut ui);
+            rail_press(b.0, &mut ui, &mut picked);
         }
     }
 }

@@ -92,6 +92,8 @@ mod tips;
 mod town_ideas;
 // MAKING: a town's making as a panel (town_flow.rs)
 mod town_flow;
+mod town_page;
+mod trail;
 mod traffic;
 mod stock;
 mod trains;
@@ -1647,6 +1649,8 @@ fn main() {
         .init_resource::<Rails>()
         .add_plugins(ui::plugin)
         .add_plugins(layout::plugin)
+        .add_plugins(trail::plugin)
+        .add_plugins(town_page::plugin)
         .add_plugins(game::plugin)
         .add_plugins(sandbox::plugin)
         .add_plugins(hand_tab::plugin)
@@ -3081,6 +3085,8 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
             ))
             .with_children(|p| {
                 let card = p.target_entity();
+                // the panel's trail: the rail's page this was opened from (trail.rs)
+                p.spawn((trail::row(), trail::ThingTrail));
                 // the title, and Close, which puts the note away as Escape does (Lexi 6)
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(10.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }).with_children(|row| {
                     // the title; a town's is its name, which a click opens for typing a new one in its
@@ -3093,6 +3099,8 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                 p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() }, town_flow::MakingBlock));
                 ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(4.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, InspectBody, |p| {
                     p.spawn((text(f, "", 14.0, MUTED), InspectText));
+                    // a town's page, as terms, figures and bars (town_page.rs)
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), ..default() }, town_page::TownPage));
                     // a firm's card, as terms and numbers (firm_card.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), ..default() }, firm_card::FirmCard));
                     // in a sandbox, what the simulation knows of the thing (inspector.rs)
@@ -3854,25 +3862,10 @@ const DISP_NAMES: [&str; 12] = ["sea", "farmland", "pasture", "woodland", "heath
 /// title, the rest the body. A works has a card of its own (firm_card.rs),
 /// and here only its name.
 fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize) -> String {
-    let year = r.y0 + k as i32;
     match what {
         Pick::Firm(f) => r.header.firms[f].name.clone(),
-        Pick::Town(t) => {
-            let town = &r.header.towns[t];
-            let i = k * r.n_towns + t;
-            let since = if town.founded < r.y0 { format!("a market town before {}", r.y0) } else { format!("founded {}", town.founded) };
-            let mut s = format!("{}\n{}\n{} people in its market area, {} in the town, in {}.", town.name, since, fmt_pop(r.town_pop[i]), fmt_pop(r.town_urban[i]), year);
-            if let Some(lines) = goods_card::town_methods(r, k, t) {
-                s.push_str("\n\n");
-                s.push_str(&lines);
-            }
-            // traffic (the core's docs/rules/traffic.md): its five largest partners, from the books
-            if let Some(lines) = traffic::trade_lines(r, k, t) {
-                s.push_str("\n\n");
-                s.push_str(&lines);
-            }
-            s
-        }
+        // (a town's figures are its page's, town_page.rs: here only its name)
+        Pick::Town(t) => r.header.towns[t].name.clone(),
         Pick::Pit { cell, class } => pick::describe_pit(r, cen, cell, class, k),
         Pick::Place { x, z, cell } => pick::describe_place(r, cen, x, z, cell, k),
     }

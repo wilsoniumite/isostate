@@ -328,6 +328,8 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "4" => KeyCode::Digit4,
         "5" => KeyCode::Digit5,
         "6" => KeyCode::Digit6,
+        "7" => KeyCode::Digit7,
+        "8" => KeyCode::Digit8,
         "a" => KeyCode::KeyA,
         "d" => KeyCode::KeyD,
         "e" => KeyCode::KeyE,
