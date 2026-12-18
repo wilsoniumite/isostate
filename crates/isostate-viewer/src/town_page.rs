@@ -89,12 +89,16 @@ fn tip(term: &str, says: &str) -> crate::tips::Tip {
     crate::tips::Tip::new(term, crate::tips::TipBody { term: term.to_string(), says: crate::words::glossary().pieces(says, None), ..default() })
 }
 
-fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t: usize) {
+/// When the town was founded: its year, or "before" the run's first year for one older than the run.
+pub fn founded(r: &Replay, t: usize) -> String {
     let town = &r.header.towns[t];
+    if town.founded < r.y0 { format!("before {}", r.y0) } else { town.founded.to_string() }
+}
+
+fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t: usize) {
     let i = k * r.n_towns + t;
     let year = r.y0 + k as i32;
-    let founded = if town.founded < r.y0 { format!("before {}", r.y0) } else { town.founded.to_string() };
-    term(p, f, "Founded", &founded);
+    term(p, f, "Founded", &founded(r, t));
     p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, tip("People", "Market area: everyone who buys and sells at the town's market, in the town and the country round it. Town: those who live on its built ground."))).with_children(|p| {
         term(p, f, "Market area", &crate::fmt_pop(r.town_pop.get(i).copied().unwrap_or(0.0)));
         term(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)));

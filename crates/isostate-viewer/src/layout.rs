@@ -23,11 +23,10 @@ pub const RAIL_W: f32 = 70.0;
 pub const PANEL_W: f32 = 380.0;
 /// The timeline's height.
 pub const TIMELINE_H: f32 = 46.0;
-/// The map's column, and the clock above it: narrower in a window under 1600 wide.
+/// The map's column, and the clock above it: 22% of the window, from 280 to 340 wide (280 in a
+/// window 1280 wide, where a good's page beside the rail still leaves the map a fifth).
 pub const COLUMN_W: f32 = 340.0;
-pub const COLUMN_NARROW_W: f32 = 300.0;
-/// The window width under which the column is the narrow one.
-const NARROW_UNDER: f32 = 1600.0;
+pub const COLUMN_NARROW_W: f32 = 280.0;
 /// A wide page in the panel (a good's) is at most this wide.
 pub const PAGE_W: f32 = crate::goods_card::WIDTH;
 /// The news is no narrower than this beside the chip at the map's top left.
@@ -121,11 +120,7 @@ pub struct Rects {
 
 /// The width of the map's column in a window `w` wide.
 pub fn column_w(w: f32) -> f32 {
-    if w < NARROW_UNDER {
-        COLUMN_NARROW_W
-    } else {
-        COLUMN_W
-    }
+    (0.22 * w).clamp(COLUMN_NARROW_W, COLUMN_W)
 }
 
 impl Rects {

@@ -4916,11 +4916,12 @@ mod tests {
 
     #[test]
     fn a_town_older_than_the_run_is_dated_by_the_run_s_first_year() {
-        // Ashby was founded in 1700; a run that begins in 1800 says so, and not 1750
+        // Ashby was founded in 1700; a run that begins in 1800 says so, and not 1750 (the town's
+        // page says when it was founded: town_page.rs; the card's head is the town's name)
         let r = replay::tiny(1800);
-        let said = describe(&r, &[], Pick::Town(0), 0);
-        assert!(said.starts_with("Ashby\na market town before 1800\n"), "{said}");
-        assert!(describe(&replay::tiny(1750), &[], Pick::Town(0), 0).contains("a market town before 1750"));
+        assert_eq!(describe(&r, &[], Pick::Town(0), 0), "Ashby");
+        assert_eq!(town_page::founded(&r, 0), "before 1800");
+        assert_eq!(town_page::founded(&replay::tiny(1750), 0), "before 1750");
     }
 
     #[test]

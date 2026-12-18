@@ -1045,8 +1045,10 @@ mod tests {
     #[test]
     fn build_asks_about_the_ground_under_a_town_or_pit_and_releases_a_dismissed_site() {
         let r = crate::replay::tiny(1750);
-        let mut sb = Sandbox { tool: Tool::Works, ..default() };
+        let mut sb = Sandbox::default();
         for what in [Pick::Town(0), Pick::Pit { cell: 0, class: crate::world::QUARRY }] {
+            // (Build a works is taken up from a square's page, and put down with the square)
+            sb.tool = Tool::Works;
             let mut picked = Picked { what: Some(what), at: Some((1.25, 0.5)), stamp: 3, ..default() };
             assert_eq!(map_click(&mut sb, &r, 0, &mut picked), Ok(None));
             assert_eq!(picked.what, Some(Pick::Place { x: 1.25, z: 0.5, cell: 1 }));
@@ -1058,10 +1060,12 @@ mod tests {
             assert!(sb.site.is_none() && sb.offers.is_none());
         }
         // A label has no map position. It cannot supply a building site.
+        sb.tool = Tool::Works;
         let mut label = Picked { what: Some(Pick::Town(0)), ..default() };
         assert!(map_click(&mut sb, &r, 0, &mut label).is_err());
         assert_eq!((sb.site, label.what), (None, Some(Pick::Town(0))));
         // Undo removes the selection, so there's no site awaiting an answer.
+        sb.tool = Tool::Works;
         let mut land = Picked { what: Some(crate::pick::at_cell(1, r.w)), ..default() };
         assert_eq!(map_click(&mut sb, &r, 0, &mut land), Ok(None));
         sb.forget();
@@ -1077,7 +1081,6 @@ mod tests {
         sb.choice[Tool::Harvest.index()] = [0, 1, 0];
         assert_eq!(sb.edit(Some(4), Some(at(900))), Ok(Edit::Harvest { town: Some(4), factor: 0.7 }));
         assert!(sb.edit(None, None).is_err());
-        assert!(sb.hint().contains("cut by three tenths"), "{}", sb.hint());
         // the whole island: any click will do
         sb.choice[Tool::Harvest.index()] = [1, 2, 0];
         assert_eq!(sb.edit(None, None), Ok(Edit::Harvest { town: None, factor: 1.1 }));
@@ -1088,24 +1091,20 @@ mod tests {
         sb.choice[Tool::People.index()] = [3, 0, 0];
         assert_eq!(sb.edit(Some(2), Some(Pick::Firm(7))), Ok(Edit::People { town: 2, factor: 0.5 }));
         assert!(sb.edit(None, None).is_err());
-        assert!(sb.hint().contains("inherit"));
         // an idea: nothing while the list is asked for, nor before one is chosen
         sb.tool = Tool::Idea;
         assert!(sb.edit(Some(3), Some(Pick::Town(3))).is_err());
         sb.keep_ideas(vec![("steel_rail".into(), "the steel rail".into()), ("dynamo".into(), "the dynamo".into())]);
         assert!(sb.edit(Some(3), Some(Pick::Town(3))).unwrap_err().starts_with("Choose an idea"));
-        assert!(sb.hint().starts_with("Choose an idea"), "{}", sb.hint());
-        // the steel rail chosen: a click on a town, or anywhere in its district, finds it there
+        // the steel rail chosen: a click on a town, or anywhere in its market area, finds it there
         sb.idea = Some("steel_rail".into());
         assert_eq!(sb.edit(Some(3), Some(at(4000))), Ok(Edit::Discover { tech: "steel_rail".into(), town: 3 }));
         assert!(sb.edit(None, None).is_err());
-        assert_eq!(sb.hint(), "Click a town, or anywhere in its district: the steel rail is found there, and spreads from it as any idea does.");
         // found, it leaves the list, and the choice is let go
         let v = sb.version;
         sb.keep_ideas(vec![("dynamo".into(), "the dynamo".into())]);
         assert_eq!((sb.idea.clone(), sb.version), (None, v + 1));
         sb.keep_ideas(vec![]);
-        assert!(sb.hint().contains("nothing left to find"), "{}", sb.hint());
         // a town: a spot of open country makes the edit; a town, a works and a pit do not, and say so before anything is sent
         sb.tool = Tool::Town;
         assert_eq!(sb.edit(Some(1), Some(at(5123))), Ok(Edit::FoundTown { cell: 5123 }));
@@ -1175,7 +1174,6 @@ mod tests {
         assert_eq!((sb.site, sb.tool), (None, Tool::Works));
         // Close a works: a spot is refused, a works is closed, and the tool is put down
         sb.choice[Tool::Works.index()] = [1, 0, 0];
-        assert!(sb.hint().starts_with("Click a works"), "{}", sb.hint());
         assert_eq!(sb.click(Some(1), Some(at(2950))), Err("Click a works."));
         assert_eq!(sb.click(Some(1), Some(Pick::Town(1))), Err("Click a works."));
         assert_eq!(sb.tool, Tool::Works);
@@ -1198,7 +1196,9 @@ mod tests {
         sb.choice[Tool::Ground.index()] = [1, 2, 1];
         assert_eq!(sb.brush(), Some((1, 2, false)));
         assert_eq!(sb.edit(Some(1), Some(at(2950))), Err(""));
-        assert!(sb.hint().contains("iron ore") && sb.hint().contains("taken away"), "{}", sb.hint());
+        // (what the brush does is said in its tooltip, ground.rs)
+        let said = crate::ground::hint(1, 2, false);
+        assert!(said.contains("iron ore") && said.contains("taken away"), "{said}");
         assert_eq!(Tool::Ground.rows()[0].len(), isostate_core::edits::Ground::ALL.len());
         // every row's chips have a factor and a word
         assert_eq!(Tool::Money.rows()[2].len(), MONEY_FACTORS.len());

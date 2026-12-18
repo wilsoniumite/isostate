@@ -882,7 +882,7 @@ fn summary_words(i: &IslandIdeas) -> String {
     let start = i.rows().filter(|r| r.at_start).count();
     let waiting = i.rows().filter(|r| r.found.is_none()).count();
     format!(
-        "{} ideas: {start} known in {}, {found} found since, {waiting} not yet found.",
+        "{} ideas: {start} in {}, {found} found since, {waiting} still to find",
         i.rows().count(),
         i.from
     )
