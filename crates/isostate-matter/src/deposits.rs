@@ -17,7 +17,9 @@ pub struct DepositType {
     pub tonnage_mt: f64,
     pub element: String,
     /// What the game digs it as (goods.md, piece 4): the deposits one mine of the game works alike, named
-    /// for the ore (`data/deposits.toml`'s header says which hold more than one type, and why).
+    /// for the ore (`data/deposits.toml`'s header says which hold more than one type, and why). A world's
+    /// own file may leave it out (its types are matter's alone, and the game never digs them): none then.
+    #[serde(default)]
     pub ground: String,
     pub share: f64,
     pub minerals: Vec<(String, f64)>,
