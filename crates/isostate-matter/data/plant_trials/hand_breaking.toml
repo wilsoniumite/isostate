@@ -18,12 +18,11 @@
 method = "limestone_crusher"
 row = "crush limestone ore, rich"
 annual_kg = 170305.0
-materials_kg = { tools = 2.722 }
 hand_breaking_h_t = 17.6155
-# Mended 18 December 2026 (honest-goods): two hammers alone left the crusher 0.0003 of plant a load of
-# monthly capacity and a return of 800 per cent a year in 1750, which the export refuses. The yard left out
-# is put back as hours of building work: a levelled and drained yard for the heaps, two riddles for screening
-# and a lean-to for the tools. Estimated, because no source opened gives it: one man for a working week, 40 hours.
-build_hours = 40.0
+# Mended 18 December 2026 (honest-goods): two hammers alone left the crusher 0.0003 of plant a load of monthly
+# capacity and a return of 800 per cent a year in 1750, which the export refuses. The yard the estimate left out
+# is put back as goods: a lean-to over the tools and two riddles for screening, poles and boards (300 kg of
+# timber), and a barrow (20 kg of lumber). Estimated, because no source opened gives them.
+materials_kg = { tools = 2.722, timber = 300.0, lumber = 20.0 }
 estimate = "two hammers a hand, one quarter of the hard limestone road rate at ten hours a day"
-left_out = "hammer handles and replacement beyond ordinary wear (heap space and screening are in build_hours)"
+left_out = "hammer handles and replacement beyond ordinary wear, and levelling the yard"

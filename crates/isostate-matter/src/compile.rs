@@ -235,10 +235,6 @@ pub struct PlantBill {
     /// stamp mill. An estimate of the full working time per tonne.
     #[serde(default)]
     pub hand_breaking_h_t: Option<f64>,
-    /// Hours to build and erect the whole plant, where an estimate gives them; else its materials are put in
-    /// place as the game's building work puts them (`put_in_place`, the building trade's own card).
-    #[serde(default)]
-    pub build_hours: Option<f64>,
     pub estimate: String,
     pub left_out: String,
 }
@@ -1029,8 +1025,6 @@ pub struct Card {
     /// own hours per world unit by class, including forming but excluding folds, and the share estimated
     pub own: [f64; 5],
     pub est_share: f64,
-    /// hours to build and erect a unit of monthly capacity, written into the plant as the game's building work
-    pub build_h: f64,
 }
 
 impl Card {
@@ -1227,15 +1221,8 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let labor = labour_at_usual_size(acc.labour_h() + acc.rent, a0);
     // the plant bill, its goods folded to the world's (their hours and heat left out: the core's plant is goods)
     let (mut capital, mut bill, mut bill_left) = (None, String::new(), Vec::new());
-    let mut build_h = 0.0;
     if let Some(trial) = trial {
         capital = Some(trial.capital(game, &gm.output)?);
-        // erection: the estimate's hours, or its materials put in place at the building trade's rate
-        let scale = 12.0 * game.unit_kg(&gm.output).unwrap_or(f64::NAN) / trial.annual_kg;
-        build_h = match trial.build_hours {
-            Some(h) => h * scale,
-            None => -trial.materials_kg.values().sum::<f64>() * scale,
-        };
         bill = format!("trial at {} kg a year (estimated, {})", trial.annual_kg, trial.estimate);
         if let Some(hours) = trial.hand_breaking_h_t {
             let _ = write!(bill, ", breaking by hand at {hours} hours a tonne");
@@ -1258,8 +1245,15 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
                 None => bill_left.push(format!("{k} {amt:.4e} a kg a year: no such good")),
             }
         }
-        // the hours to build and erect it, and those of its materials folded in, are the game's building work
-        build_h = b.build_hours * rowmain_per_world * 12.0 + ca.labour_h();
+        // the hours to build and erect it, and those of its materials, are left out: the core's plant is goods,
+        // and its one good of building work is masonry, stone and lime laid, which would turn the hours into
+        // stone (docs/designs/goods-choices.md, "Plant")
+        if ca.labour_h() > 0.0 {
+            bill_left.push(format!("{:.3} hours a unit of monthly capacity in the bill's materials", ca.labour_h()));
+        }
+        if b.build_hours > 0.0 {
+            bill_left.push(format!("{:.3} hours to build and erect a unit of monthly capacity", b.build_hours * rowmain_per_world * 12.0));
+        }
         if ca.heat > 0.0 {
             bill_left.push(format!("{:.3} units of heat in the bill's materials", ca.heat));
         }
@@ -1270,7 +1264,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
     }
     let min_capacity = trial.and_then(|b| b.min_capacity);
-    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, min_capacity, bill, bill_left, own, est_share, build_h })
+    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, min_capacity, bill, bill_left, own, est_share })
 }
 
 /// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
@@ -1729,23 +1723,6 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
         match &hm.keep {
             Some(why) => kept.push((m.name.clone(), why.clone())),
             None => cards.push(method_card(mx, &game, &hand, &map, &cache, m, hm)?),
-        }
-    }
-    // the plant's erection as building work: hours over the building trade's hours a unit, or (a negative
-    // build_h, a trial with no hours) kilograms over what a unit of it puts in place
-    if let Some(bc) = cards.iter().find(|c| c.output == "building" && game.methods.iter().any(|m| m.name == c.method && m.known)) {
-        let a0 = game.methods.iter().find(|m| m.name == bc.method).map_or(1.0, |m| m.a0);
-        let hours_a_unit = bc.labor * HOURS_A_MONTH * 1.8 / a0;
-        let kg_a_unit: f64 = bc.inputs.iter().map(|(k, q)| q * game.unit_kg(k).unwrap_or(0.0)).sum();
-        for c in cards.iter_mut() {
-            let units = if c.build_h > 0.0 { c.build_h / hours_a_unit } else { -c.build_h / kg_a_unit };
-            if let Some(k) = c.capital.as_mut().filter(|_| units > 0.0 && units.is_finite()) {
-                *k.entry("building".into()).or_insert(0.0) += units;
-                for l in c.bill_left.iter_mut().filter(|l| l.contains("erection")) {
-                    l.push_str(" (its erection now counted as building work)");
-                }
-                c.bill.push_str(&format!(", erected as {} of building work", fmt(units)));
-            }
         }
     }
     for t in &techniques {

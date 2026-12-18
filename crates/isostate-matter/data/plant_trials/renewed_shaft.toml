@@ -13,9 +13,8 @@
 method = "bloomery"
 row = "wrought iron by bloomery"
 annual_kg = 260.0
-materials_kg = { clay = 70.0 }
+# The same bellows and shelter as clay_shaft.toml's (mended 18 December 2026, honest-goods).
+materials_kg = { clay = 70.0, lumber = 20.0, timber = 300.0 }
 renewal_kg_per_kg = { clay = 14.0 }
 estimate = "Elba shaft, renewing the full clay mass per firing at 5 kg rough bloom counted as bar"
-# The same shaft's erection as clay_shaft.toml's (mended 18 December 2026, honest-goods).
-build_hours = 200.0
-left_out = "labour for repairs (the plinth, former, air supply, tools and erection are in build_hours, as clay_shaft.toml's)"
+left_out = "plinth, former, the bellows' leather, tongs and hammers, erection and labour for repairs"

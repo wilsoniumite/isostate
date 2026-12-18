@@ -6,12 +6,12 @@
 # the oldest standing in Britain) is about 18 m high and 12 m across at the base (from memory). A shell of
 # 0.6 m of brick on a cone of that size is about 215 cubic metres, some 390 tonnes of brick; the furnace inside
 # about 50 tonnes of firebrick; six pots of fireclay of half a tonne each. Output: 200 tonnes of glass a year,
-# a middling house (from memory). The building work is the materials put in place at the building trade's
-# rate (compile.rs, build_h). Left out: the lehr, the pot room and the warehouses beside the cone.
+# a middling house (from memory). Left out: the hours of laying the brick, as the compile leaves every bill's
+# hours of erection out (docs/designs/goods-choices.md, "Plant"), and the lehr, the pot room and the warehouses.
 [[plant_bill]]
 method = "glasshouse"
 row = "glass (potash, of the forest) by melt sand with wood ash and lime"
 annual_kg = 200000.0
 materials_kg = { bricks = 390000.0, firebrick = 50000.0, clay = 3000.0 }
 estimate = "a brick cone of 390 t over a firebrick furnace of 50 t, six clay pots, 200 t of glass a year"
-left_out = "the lehr, the pot room and the warehouses"
+left_out = "the hours of laying the brick, the lehr, the pot room and the warehouses"

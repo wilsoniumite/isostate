@@ -24,12 +24,12 @@
 method = "bloomery"
 row = "wrought iron by bloomery"
 annual_kg = 260.0
-materials_kg = { clay = 70.0 }
 # Mended 18 December 2026 (honest-goods): the shaft alone left the bloomery 0.001 of plant a load of monthly
-# capacity and a return of 4,000 per cent a year in 1750, which the export refuses. The parts left out are
-# put back as hours of building work: the plinth and former, a pair of hand bellows of wood and leather, the
-# smith's tongs and hammers and a shelter over the hearth. Estimated, because no source opened gives them:
-# two men for two weeks, 200 hours.
-build_hours = 200.0
+# capacity and a return of 4,000 per cent a year in 1750, which the export refuses. The parts the estimate left
+# out are put back as goods: a pair of hand bellows, boards on a frame (20 kg of lumber; their leather is left
+# out, the game has none) and a shelter of poles and bark over the hearth (300 kg of timber). Estimated, because
+# no source opened gives them. The smith's tongs and hammers are left out: as tools they would make the first
+# bloomery wait on the smithy, which waits on the bloomery's iron, and a colony with none could make no iron.
+materials_kg = { clay = 70.0, lumber = 20.0, timber = 300.0 }
 estimate = "Elba clay shaft alone, allowing the full 5 kg rough bloom as bar per firing"
-left_out = "shaft repairs between firings (the plinth, former, air supply, tools and erection are in build_hours)"
+left_out = "plinth, former, the bellows' leather, tongs and hammers, erection and shaft repairs between firings"
