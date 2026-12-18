@@ -27,6 +27,8 @@ pub struct Words(pub u8);
 
 /// The field the map's column draws.
 pub const MAP: u8 = 1;
+/// The field the map's column names a stack in, to keep it.
+pub const NAME: u8 = 2;
 
 /// The longest a search may be.
 const LONGEST: usize = 40;

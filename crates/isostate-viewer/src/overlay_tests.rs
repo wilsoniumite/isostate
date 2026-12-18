@@ -252,7 +252,7 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
     assert_eq!(seen, all);
     // backwards from the plain map is the last of them, and the pill remembers it
     ov.step(true);
-    assert_eq!(ov.stack.main(), Some(M::WORKERS));
+    assert_eq!(ov.ready(), stack::ready("market"));
     ov.set(None);
     assert_eq!(ov.last, READY.len() - 1);
 }
@@ -261,10 +261,15 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers"]);
-    for m in M::all() {
-        assert_eq!(READY.iter().filter(|s| s.stack.main() == Some(m)).count(), 1, "{m:?}");
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people"]);
+    for m in M::all().filter(|&m| m != M::PEOPLE) {
+        let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
+        assert_eq!(READY[i].stack.main(), Some(m));
         assert!(is_word(m.word()), "{m:?}");
+        // and each measure lies in the rows it says it may
+        for (row, m) in READY[i].stack.layers() {
+            assert!(m.row().rows.contains(&row), "{m:?} in {row:?}");
+        }
     }
     // a market's own figure is ruled round its market area; the traffic lies on paper
     assert_eq!(READY[stack::ready("price").unwrap()].stack.get(Row::Borders), Some(M::AREAS));
@@ -286,7 +291,7 @@ fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one
 #[test]
 fn the_search_finds_measures_and_a_measure_with_its_good() {
     let r = strip();
-    let words = |q: &str| search_hits(&r, q).iter().map(|h| hit_words(&r, h)).collect::<Vec<_>>();
+    let words = |q: &str| search_hits(&r, q, None).iter().map(|h| hit_words(&r, h)).collect::<Vec<_>>();
     assert_eq!(words("rent"), ["Rent"]);
     assert_eq!(words("work land"), ["Workers on the land"]);
     assert_eq!(words("price coal"), ["Prices \u{00b7} Coal"]);
@@ -591,4 +596,74 @@ fn the_views_by_ratio_can_be_laid_evenly() {
         assert!(sen.split_whitespace().count() <= 18 && sen.ends_with('.') && !sen.contains([':', ';', '(', ')']), "{sen}");
     }
     assert!(crate::words::kept_out_in(SCALE_SAYS).is_empty(), "{:?}", crate::words::kept_out_in(SCALE_SAYS));
+}
+
+#[test]
+fn a_stack_kept_by_name_reads_back_as_it_was_and_a_broken_line_is_left_out() {
+    let market = READY[stack::ready("market").unwrap()].stack;
+    let kept = Kept { name: "Coal round Melbeck".into(), stack: market, good: Some("coal".into()) };
+    assert_eq!(kept.line(), "Coal round Melbeck\tfaded\tprice,reach,areas,traffic,people,price\tcoal");
+    assert_eq!(Kept::parse(&kept.line()), Some(kept));
+    let plain = Kept { name: "Only the borders".into(), stack: Stack::PLAIN.with(Row::Borders, M::AREAS), good: None };
+    assert_eq!(Kept::parse(&plain.line()), Some(plain));
+    // a measure not known, a measure in a row it cannot lie in, a base not known, no name
+    for bad in ["A\tfaded\trent,-,-,-,-,gold\t-", "A\tfaded\tpeople,-,-,-,-,-\t-", "A\tsepia\t-,-,-,-,-,-\t-", "\tpaper\t-,-,-,-,-,-\t-", "A\tpaper"] {
+        assert_eq!(Kept::parse(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn a_rows_box_turns_it_off_and_on_again_with_the_measure_it_held() {
+    let mut ov = MapOverlay::new(stack::ready("market"), 0);
+    ov.toggle(Row::Towns);
+    assert_eq!(ov.stack.get(Row::Towns), None);
+    ov.toggle(Row::Towns);
+    assert_eq!(ov.stack.get(Row::Towns), Some(M::PEOPLE));
+    // a row never held takes the first measure that may lie in it
+    let mut ov = MapOverlay::new(stack::ready("rent"), 0);
+    ov.toggle(Row::Contours);
+    assert_eq!(ov.stack.get(Row::Contours), Some(M::RENT));
+    ov.toggle(Row::Labels);
+    assert!(ov.stack.get(Row::Labels).is_some_and(|m| m.row().rows.contains(&Row::Labels)));
+}
+
+#[test]
+fn the_contours_lie_between_the_round_figures_and_are_labelled_where_they_cross() {
+    // a ramp of figures, 0 to 99 along a row of a hundred squares, ten rows deep
+    let mut r = strip();
+    (r.w, r.h, r.n) = (100, 10, 1000);
+    let grid: Vec<f32> = (0..1000).map(|c| (c % 100) as f32).collect();
+    let levels = [0.0, 25.0, 50.0, 75.0];
+    let words: Vec<String> = levels.iter().map(|v| format!("{v}")).collect();
+    let (cells, labels) = contour_band(&r, &grid, &levels, &words);
+    // the field rises by one at each level, in sixteen bits, plus one
+    let u = |c: usize| ((cells[c * 4] as u32) << 8 | cells[c * 4 + 1] as u32) as f32 / 256.0 - 1.0;
+    assert!((u(1) - 0.04).abs() < 0.01 && (u(30) - 1.2).abs() < 0.01 && (u(60) - 2.4).abs() < 0.01, "{} {} {}", u(1), u(30), u(60));
+    // a figure right on a level lies a little above it, so that a plateau there is not all line
+    assert!(u(25) > 1.02 && u(25) < 1.05, "{}", u(25));
+    assert_eq!(cells[3], 255);
+    // the lines at 25, 50 and 75 are labelled, each where it crosses, nine squares apart at least
+    let mut got: Vec<&str> = labels.iter().map(|l| l.1.as_str()).collect();
+    got.dedup();
+    assert_eq!(got, ["25", "50", "75"]);
+    for (p, w) in &labels {
+        let v: f32 = w.parse().unwrap();
+        assert!((p.0 - 0.5 - v).abs() < 1.01, "{w} at {p:?}");
+    }
+    // a square with no figure has none in the band
+    let mut holes = grid.clone();
+    holes[5] = f32::NAN;
+    let (cells, _) = contour_band(&r, &holes, &levels, &words);
+    assert_eq!(cells[5 * 4 + 2], 0);
+}
+
+#[test]
+fn a_towns_people_are_its_figure_and_the_widest_disc_stands_for_a_round_one() {
+    let r = strip();
+    // the people of Ashby and Brill
+    assert_eq!(measure::people(&r, 0, 0, 0), Some(100.0));
+    assert_eq!(measure::people(&r, 0, 0, 1), Some(50.0));
+    assert_eq!(round_up(100.0), 100.0);
+    assert_eq!(round_up(101.0), 200.0);
+    assert_eq!(round_up(0.3), 0.5);
 }

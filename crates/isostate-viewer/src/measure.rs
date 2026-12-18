@@ -30,6 +30,7 @@ impl M {
     pub const DEPOSITS: M = M(8);
     pub const TRAFFIC: M = M(9);
     pub const WORKERS: M = M(10);
+    pub const PEOPLE: M = M(11);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -76,6 +77,8 @@ pub enum Of {
     Area,
     /// a way between two squares
     Way,
+    /// a town, with its district
+    Town,
 }
 
 /// What a measure asks to be told besides the year.
@@ -129,6 +132,14 @@ pub enum TrendLie {
 pub struct Measure {
     /// its word on the command line, in scripts and in a kept stack
     pub word: &'static str,
+    /// the rows of a stack it may lie in
+    pub rows: &'static [Row],
+    /// each square's figure in a year (NaN where none), where it goes square by square: what the
+    /// Contours row draws its lines through
+    pub grid: Option<fn(&Replay, usize, usize) -> Option<Vec<f32>>>,
+    /// a town's figure in a year, where it has one: what the Towns row sizes its discs by and the
+    /// Labels row writes under a name
+    pub town: Option<fn(&Replay, usize, usize, usize) -> Option<f32>>,
     /// its term on the column: the glossary's word for it
     pub term: &'static str,
     pub of: Of,
@@ -162,9 +173,12 @@ pub struct Measure {
 
 /// The table. Today's ten views, in the order of their old chips, and
 /// Workers on the land.
-pub static MEASURES: [Measure; 11] = [
+pub static MEASURES: [Measure; 12] = [
     Measure {
         word: "rent",
+        rows: &[Row::Colour, Row::Contours],
+        grid: Some(grid_rent),
+        town: None,
         term: "Rent",
         of: Of::Square,
         unit: "£ /yr",
@@ -183,6 +197,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "areas",
+        rows: &[Row::Colour, Row::Borders],
+        grid: None,
+        town: None,
         // (the glossary's own term, so that "Markets" is the panel alone: docs/designs/goods-ui.md at v0.6.0)
         term: "Market areas",
         of: Of::Area,
@@ -202,6 +219,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "reach",
+        rows: &[Row::Colour, Row::Contours],
+        grid: Some(grid_reach),
+        town: None,
         term: "Reach",
         of: Of::Square,
         unit: "km",
@@ -220,6 +240,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "price",
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(|r, k, g, t| price(r, k, t, g)),
         term: "Prices",
         of: Of::Area,
         unit: "£",
@@ -244,6 +267,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "made",
+        rows: &[Row::Colour, Row::Towns, Row::Labels],
+        grid: None,
+        town: Some(|r, k, g, t| r.holds.made(k, t, g, r.header.goods.len()).filter(|&v| v > 0.0)),
         term: "Output",
         of: Of::Square,
         unit: "/yr",
@@ -268,6 +294,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "wages",
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(|r, k, _, t| wage(r, k, t)),
         term: "Wages",
         of: Of::Area,
         unit: "£ /mo",
@@ -286,6 +315,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "growth",
+        rows: &[Row::Colour],
+        grid: None,
+        town: None,
         term: "Town growth",
         of: Of::Square,
         unit: "",
@@ -304,6 +336,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "residents",
+        rows: &[Row::Colour],
+        grid: None,
+        town: None,
         term: "Residents",
         of: Of::Square,
         unit: "people",
@@ -322,6 +357,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "deposits",
+        rows: &[Row::Colour, Row::Contours],
+        grid: Some(|r, k, i| ground_map(r, k, i).map(|g| (0..r.n).map(|c| if land(r, c) { g.cells[c] } else { f32::NAN }).collect())),
+        town: None,
         term: "Deposits",
         of: Of::Square,
         unit: "",
@@ -344,6 +382,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "traffic",
+        rows: &[Row::Flows],
+        grid: None,
+        town: None,
         term: "Traffic",
         of: Of::Way,
         unit: "/yr",
@@ -362,6 +403,9 @@ pub static MEASURES: [Measure; 11] = [
     },
     Measure {
         word: "workers",
+        rows: &[Row::Colour, Row::Contours],
+        grid: Some(grid_workers),
+        town: None,
         term: "Workers on the land",
         of: Of::Square,
         unit: "/km²",
@@ -376,6 +420,28 @@ pub static MEASURES: [Measure; 11] = [
         paint: paint_workers,
         said: said_workers,
         tick: |v| format!("{v:.0}"),
+        trend: None,
+    },
+    Measure {
+        word: "people",
+        rows: &[Row::Towns, Row::Labels],
+        grid: None,
+        town: Some(people),
+        term: "People",
+        of: Of::Town,
+        unit: "people",
+        total: true,
+        takes: Takes::Nothing,
+        // (a disc's area is its figure: no scale of tints)
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: sample_people,
+        paint: paint_people,
+        said: said_people,
+        tick: ui::thousands,
         trend: None,
     },
 ];
@@ -1082,4 +1148,49 @@ fn paint_workers(x: &Ctx) -> Wash {
 fn said_workers(r: &Replay, k: usize, c: usize, _: usize, _: Option<&Month>) -> Option<String> {
     let v = workers_km2(r, k, c)?;
     Some(if v > 0.0 { format!("Workers on the land\t{} /km\u{00b2}", if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }) } else { "Workers on the land\tnone".to_string() })
+}
+
+// ------------------------------------------------------------------ the readers of squares
+
+fn grid_of(r: &Replay, f: impl Fn(usize) -> Option<f32>) -> Vec<f32> {
+    (0..r.n).map(|c| if land(r, c) { f(c).unwrap_or(f32::NAN) } else { f32::NAN }).collect()
+}
+
+fn grid_rent(r: &Replay, k: usize, _: usize) -> Option<Vec<f32>> {
+    (!r.rent.is_empty()).then(|| grid_of(r, |c| rent_year(r, k, c)))
+}
+
+fn grid_reach(r: &Replay, k: usize, _: usize) -> Option<Vec<f32>> {
+    (!r.dist.is_empty()).then(|| grid_of(r, |c| reach_km(r, k, c)))
+}
+
+fn grid_workers(r: &Replay, k: usize, _: usize) -> Option<Vec<f32>> {
+    (!r.holds.hands.is_empty()).then(|| grid_of(r, |c| workers_km2(r, k, c)))
+}
+
+// ------------------------------------------------------------------ people
+
+/// The people of a town and its district at the end of year `k`, where the town stands.
+pub fn people(r: &Replay, k: usize, _: usize, t: usize) -> Option<f32> {
+    let active = r.town_active.get(k * r.n_towns + t).is_some_and(|&a| a > 0);
+    r.town_pop.get(k * r.n_towns + t).copied().filter(|v| active && v.is_finite() && *v > 0.0)
+}
+
+fn sample_people(r: &Replay, k: usize, _: usize) -> Option<Vec<f32>> {
+    let v: Vec<f32> = (0..r.n_towns).filter_map(|t| people(r, k, 0, t)).collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// People are a total of towns, drawn as discs: as a Colour they leave the land alone and say so.
+fn paint_people(x: &Ctx) -> Wash {
+    let mut cells = x.cells();
+    x.blank(&mut cells);
+    let all: f32 = (0..x.r.n_towns).filter_map(|t| people(x.r, x.k, 0, t)).sum();
+    let note = format!("The people of each town and its district, as discs sized by their number. {} in the region.", ui::thousands(all));
+    wash_of(cells, Vec::new(), no_scale(format!("People in {}", x.year()), note), 0.06, false)
+}
+
+fn said_people(r: &Replay, k: usize, c: usize, _: usize, _: Option<&Month>) -> Option<String> {
+    let t = market(r, k, c)?;
+    Some(format!("People\t{} at {}", ui::thousands(people(r, k, 0, t)?), town_name(r, t)))
 }

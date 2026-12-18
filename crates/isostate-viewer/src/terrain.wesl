@@ -99,6 +99,14 @@ struct PatchworkParams {
     // each year of the leaves the canopy goes by (canopy.rs Years): its tint,
     // linear, and 1 while it is in leaf, 0 while its limbs are bare
     leaves: array<vec4<f32>, 32>,
+    // the map view's stack (overlay.rs, stack.rs): 1 where the Colour row
+    // tints the land, 0 where the wash only rules the Borders row's lines
+    overlay_tint: f32,
+    // the base under the rows: 0 the diorama, 1 faded, 2 paper (the ground's
+    // relief with water and ways)
+    base: f32,
+    // 1 draws the Contours row's lines, from the third band of the overlay's texture
+    contours: f32,
     // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
     // (0 leaves the shore where the mesh crosses the tide)
     sea_shore: f32,
@@ -2056,6 +2064,50 @@ fn built_reach(f: vec2<f32>, t00: vec4<f32>, t10: vec4<f32>, t01: vec4<f32>, t11
     return vec4<f32>(tint, max(built, gone) * smoothstep(0.5, 0.9, reach));
 }
 
+// The Contours row's field at cell `c`, from the third band of the overlay's
+// texture (overlay.rs `contour_band`): where the cell's figure lies among the
+// legend's round figures, 0 at the first and 1 at each next, in sixteen bits
+// of r and g; b is 1 where the cell has a figure.
+fn contour_tap(c: vec2<i32>) -> vec2<f32> {
+    let lim = vec2<i32>(i32(ground.width) - 1, i32(ground.height) - 1);
+    let t = textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim) + vec2<i32>(0, 2 * i32(ground.height)), 0);
+    return vec2<f32>((t.r * 255.0 * 256.0 + t.g * 255.0) / 256.0, t.b);
+}
+
+// How much of a contour's ink lies at `p`: a thin dark line wherever the
+// field, read smoothly between the cells' middles, crosses a whole number,
+// kept about a pixel and a quarter wide whatever the distance; nothing where a
+// cell round the spot has no figure.
+fn contour_ink(p: vec2<f32>) -> f32 {
+    let b = p - 0.5;
+    let i0 = vec2<i32>(floor(b));
+    let f = b - floor(b);
+    let a = contour_tap(i0);
+    let c = contour_tap(i0 + vec2<i32>(1, 0));
+    let d = contour_tap(i0 + vec2<i32>(0, 1));
+    let e = contour_tap(i0 + vec2<i32>(1, 1));
+    let u = mix(mix(a.x, c.x, f.x), mix(d.x, e.x, f.x), f.y);
+    // (the width is taken before anything is left out, as a derivative must be)
+    let w = max(fwidth(u), 1e-4);
+    let off = abs(u - round(u)) / w;
+    let has = step(0.5, min(min(a.y, c.y), min(d.y, e.y)));
+    return has * (1.0 - smoothstep(0.7, 1.4, off));
+}
+
+// The base under the map view's rows (stack.rs `Base`): faded pales the
+// ground toward the paper; paper is the paper itself over the land, with
+// the hills' light and shade left to the lighting.
+const BASE_PAPER: vec3<f32> = vec3<f32>(0.914, 0.882, 0.816);
+fn base_look(col: vec3<f32>, land: f32) -> vec3<f32> {
+    if (ground.base > 1.5) {
+        return mix(col, BASE_PAPER, land);
+    }
+    if (ground.base > 0.5) {
+        return mix(col, BASE_PAPER, 0.45 * land);
+    }
+    return col;
+}
+
 // The overlay washed over the ground colour `col` at `p`: the tint of the
 // square the economy works in, as flat colour on a paper map, with the fields
 // and hedges showing through faintly. The edges of the squares wander a
@@ -2105,9 +2157,9 @@ fn overlay_wash(col: vec3<f32>, p: vec2<f32>, foot: f32, land: f32, built: f32) 
         return col;
     }
     let tint = mix((w00 * t00.rgb + w10 * t10.rgb + w01 * t01.rgb + w11 * t11.rgb) / cover, bt.rgb, bt.w);
-    // the ground under the wash, as light and dark only
+    // the ground under the wash, as light and dark only; with no Colour row the ground is left as it is
     let grey = dot(col, vec3<f32>(0.30, 0.59, 0.11));
-    var washed = tint * (0.74 + 0.52 * grey);
+    var washed = mix(col, tint * (0.74 + 0.52 * grey), ground.overlay_tint);
     // the square this spot is in, and its neighbours across the two nearest edges
     let right = f.x >= 0.5;
     let down = f.y >= 0.5;
@@ -2573,10 +2625,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             }
         }
     }
-    // a map overlay, when one is chosen; without one nothing here runs
+    // a map view, when one is chosen; without one nothing here runs
+    if (ground.base > 0.5) {
+        col = base_look(col, landk * (1.0 - wetk));
+    }
     if (ground.overlay > 0.0) {
         let on_built = select(0.0, 1.0, cls == URBAN || cls == WORKS || cls == DERELICT);
         col = overlay_wash(col, p, foot, landk * (1.0 - wetk), on_built);
+    }
+    if (ground.contours > 0.0) {
+        // in slate, apart from the markets' warm ink and the traffic's browns (marks.rs `SLATE`)
+        col = mix(col, vec3<f32>(0.05, 0.08, 0.13), 0.85 * contour_ink(p) * landk * (1.0 - wetk));
     }
 
     pbr_input.material.base_color = vec4<f32>(srgb_to_linear(clamp(col, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);

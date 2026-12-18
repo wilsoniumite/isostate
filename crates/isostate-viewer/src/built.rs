@@ -37,6 +37,9 @@ pub struct WinterParams {
     pub ice: Vec4,
     pub bare_earth: Vec4,
     pub winter_grass: Vec4,
+    /// the map view's faded base (`stack::Base::Faded`): in xyz the paper, linear, and in w how
+    /// far what is built is paled toward it (0 as it is)
+    pub fade: Vec4,
 }
 
 impl MaterialExtension for Winter {
@@ -77,6 +80,7 @@ pub fn params(lk: &Look, phase: f32) -> WinterParams {
         ice: lin(w.ice),
         bare_earth: lin(w.bare_earth),
         winter_grass: lin(w.winter_grass),
+        fade: Vec4::ZERO,
     }
 }
 
@@ -128,7 +132,7 @@ mod tests {
         let src = include_str!("built.wesl");
         let body = src.split("struct WinterParams {").nth(1).expect("built.wesl declares WinterParams").split('}').next().unwrap();
         let fields: Vec<&str> = body.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("//")).map(|l| l.split(':').next().unwrap()).collect();
-        assert_eq!(fields, ["amounts", "snow", "frost", "ice", "bare_earth", "winter_grass"]);
+        assert_eq!(fields, ["amounts", "snow", "frost", "ice", "bare_earth", "winter_grass", "fade"]);
         // and the marks it reads are the palette's
         use isostate_gen::colour::settles::{FROST, ICE, NOTHING, SNOW};
         assert!(SNOW > 0.75 && FROST < 0.75 && FROST > 0.375 && ICE < 0.375 && ICE > 0.125 && NOTHING < 0.125);

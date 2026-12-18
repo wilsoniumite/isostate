@@ -57,6 +57,7 @@ mod loading;
 mod living;
 mod sites;
 mod look;
+mod marks;
 mod meshkit;
 mod network;
 mod newland;
@@ -1089,6 +1090,10 @@ struct ToastBox;
 #[derive(Component)]
 struct TownLabel(usize);
 /// The name on a town's label, which a click picks the town by.
+/// The figure the map view's Labels row writes under a town's name.
+#[derive(Component)]
+struct LabelFigure;
+
 #[derive(Component)]
 struct LabelPill(usize);
 #[derive(Component)]
@@ -1873,6 +1878,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(ground::plugin)
         .add_plugins(overlay::plugin)
         .add_plugins(search::plugin)
+        .add_plugins(marks::plugin)
         .add_plugins(traffic::plugin)
         .add_plugins(cursor::plugin)
         .add_plugins(pick::plugin)
@@ -2811,7 +2817,8 @@ fn seasons(
     for h in &sm.built {
         if built_mats.get(h).is_some_and(|m| m.extension.params.amounts != winter.amounts) {
             if let Some(mut m) = built_mats.get_mut(h) {
-                m.extension.params = winter;
+                // (the map view's fade is the map's own: overlay.rs `base_scenery`)
+                m.extension.params = built::WinterParams { fade: m.extension.params.fade, ..winter };
             }
         }
     }
@@ -3413,13 +3420,15 @@ fn town_label(commands: &mut Commands, f: &Handle<Font>, t: usize, name: &str) {
             // (a click on the name picks the town: `label_clicks`)
             #[allow(deprecated)]
             p.spawn((
-                Node { padding: UiRect::axes(Val::Px(8.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
+                Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, padding: UiRect::axes(Val::Px(8.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
                 BackgroundColor(Color::srgba(0.99, 0.97, 0.92, 0.82)),
                 Interaction::default(),
                 LabelPill(t),
             ))
             .with_children(|q| {
                 q.spawn(text(f, name, 15.0, INK));
+                // the map view's Labels row writes its figure for the town here (overlay.rs `Marks`)
+                q.spawn((text(f, "", 12.0, INK), Node { display: Display::None, ..default() }, LabelFigure));
             });
         });
 }
@@ -3450,9 +3459,10 @@ fn labels(
     mut q: Query<(&TownLabel, &mut Node, &mut Visibility, &Children)>,
     mut boxes: Query<&Children, Without<TownLabel>>,
     mut fonts: Query<&mut TextFont>,
-    mut inks: Query<&mut TextColor>,
+    mut inks: Query<&mut TextColor, Without<LabelFigure>>,
     mut pills: Query<&mut BackgroundColor, With<LabelPill>>,
-    mut texts: Query<&mut Text>,
+    mut texts: Query<&mut Text, Without<LabelFigure>>,
+    mut figures: Query<(&mut Text, &mut Node, &mut TextColor), (With<LabelFigure>, Without<TownLabel>)>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
     let r = &data.r;
@@ -3485,8 +3495,10 @@ fn labels(
         match cam.world_to_viewport(cam_t, p) {
             Ok(v) => {
                 // (written only where they differ, as they do only while the camera moves: ui::put)
+                // the map view's figure for the town, under its name, lifts the label by a line
+                let figure = ov.marks.figures.iter().find(|f| f.0 == t).map(|f| f.1.as_str());
                 ui::put(&mut node, |n| &mut n.left, Val::Px(v.x - 110.0));
-                ui::put(&mut node, |n| &mut n.top, Val::Px(v.y - 34.0));
+                ui::put(&mut node, |n| &mut n.top, Val::Px(v.y - 34.0 - if figure.is_some() { 15.0 } else { 0.0 }));
                 vis.set_if_neq(Visibility::Visible);
                 // a city's name stands out: larger, and white on the ink (Lexi 54)
                 let city = ui::is_city(order[rank].1);
@@ -3500,6 +3512,18 @@ fn labels(
                     }
                     if let Ok(inner) = boxes.get_mut(c) {
                         for tc in inner.iter() {
+                            if let Ok((mut tx, mut n, mut ink)) = figures.get_mut(tc) {
+                                let want = figure.unwrap_or("");
+                                if tx.0 != want {
+                                    tx.0 = want.to_string();
+                                }
+                                ui::put(&mut n, |n| &mut n.display, if figure.is_some() { Display::Flex } else { Display::None });
+                                let col = if city { Color::WHITE } else { INK };
+                                if ink.0 != col {
+                                    ink.0 = col;
+                                }
+                                continue;
+                            }
                             // a town renamed by hand (naming.rs)
                             if let Ok(mut tx) = texts.get_mut(tc) {
                                 if tx.0 != r.header.towns[t].name {

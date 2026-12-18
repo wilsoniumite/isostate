@@ -112,8 +112,20 @@ const fn by_market(m: M) -> Stack {
     Stack::PLAIN.with(Row::Colour, m).with(Row::Borders, M::AREAS)
 }
 
+/// A good's market, all at once: its price in colour, the reach of the roads as contours, the
+/// market areas ruled round, the traffic as flows, the towns as discs sized by their people and
+/// the price written under each name, over the faded diorama.
+const MARKET: Stack = Stack::PLAIN
+    .on(Base::Faded)
+    .with(Row::Colour, M::PRICE)
+    .with(Row::Contours, M::REACH)
+    .with(Row::Borders, M::AREAS)
+    .with(Row::Flows, M::TRAFFIC)
+    .with(Row::Towns, M::PEOPLE)
+    .with(Row::Labels, M::PRICE);
+
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 11] = [
+pub static READY: [Ready; 12] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT) },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS) },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH) },
@@ -125,6 +137,7 @@ pub static READY: [Ready; 11] = [
     Ready { word: "deposits", name: "Deposits", stack: colour(M::DEPOSITS) },
     Ready { word: "traffic", name: "Traffic", stack: Stack::PLAIN.on(Base::Paper).with(Row::Flows, M::TRAFFIC) },
     Ready { word: "workers", name: "Workers on the land", stack: colour(M::WORKERS) },
+    Ready { word: "market", name: "A good's market", stack: MARKET },
 ];
 
 /// The ready stack a word names.

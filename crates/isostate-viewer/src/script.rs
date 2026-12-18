@@ -130,8 +130,11 @@
 //!
 //!     chip:NAME       click a ready stack on the map's column: rent, areas,
 //!                     reach, price, made, wages, growth, residents, deposits,
-//!                     traffic, workers, or plain (and pill, the same) for
-//!                     the Plain map button
+//!                     traffic, workers, market, or plain (and pill, the
+//!                     same) for the Plain map button
+//!     base:WORD       the base under the stack's rows: diorama, faded or paper
+//!     layer:ROW       turn a row of the stack on or off: colour, contours,
+//!                     borders, flows, towns or labels
 //!     search:WORDS    type WORDS in the column's search (search.rs), which
 //!                     lists its answers in place of the stacks; search:enter
 //!                     takes the first, as Enter does
@@ -218,6 +221,10 @@ enum Step {
     Chip(String),
     /// words typed in the map's search, or None for Enter, which takes its first answer
     Search(Option<String>),
+    /// the base under the stack's rows
+    Base(crate::overlay::Base),
+    /// a row of the stack turned on or off
+    StackRow(crate::overlay::Row),
     /// the legend's step through the goods: 1 on, -1 back
     Good(i32),
     /// the legend's chip for how the colours' ends are taken
@@ -488,9 +495,19 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill")),
             "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
             "search" => Step::Search(Some(arg.to_string())),
+            "base" => Step::Base(match arg {
+                "diorama" => crate::overlay::Base::Diorama,
+                "faded" => crate::overlay::Base::Faded,
+                "paper" => crate::overlay::Base::Paper,
+                _ => return Err(format!("{part}: the base is diorama, faded or paper")),
+            }),
+            "layer" => Step::StackRow(match crate::overlay::Row::ALL.into_iter().find(|&r| crate::overlay::row_word(r).eq_ignore_ascii_case(arg)) {
+                Some(r) => r,
+                None => return Err(format!("{part}: the rows are colour, contours, borders, flows, towns and labels")),
+            }),
             "range" => Step::Range(crate::ranges::Range::parse(arg).ok_or_else(|| format!("{part}: range:year, range:30 or range:all"))?),
             "scale" => match arg.to_ascii_lowercase().as_str() {
                 "even" => Step::Scale(true),
@@ -1663,6 +1680,20 @@ fn step(world: &mut World, sc: &mut Script) {
                 }
                 frame = true;
             }
+            Step::Base(b) => {
+                match find_marked::<crate::overlay::BaseChip>(world, "base", |c| c.0 == b) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::StackRow(row) => {
+                match find_marked::<crate::overlay::RowToggle>(world, "row", |c| c.0 == row) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
             Step::Search(words) => {
                 let mut s = world.resource_mut::<crate::search::Search>();
                 match words {
@@ -1912,8 +1943,8 @@ mod tests {
         assert_eq!(parse("key:Nope").err().unwrap(), "key:Nope: no key called Nope");
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");
