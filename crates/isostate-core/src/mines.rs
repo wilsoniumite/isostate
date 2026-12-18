@@ -957,13 +957,41 @@ pub fn snapshot(rec: &mut Record, st: &State, k: usize) {
 /// it burns one. Every other good the region goes without, since the game has
 /// no trade beyond it. With no world, as though every ground were held.
 pub fn makeable(world: Option<&crate::world::World>, C: &Content) -> Vec<bool> {
+    makeable_where(C, &|field: &str| world.is_none_or(|w| holds(w, field)))
+}
+
+/// Whether the region holds any of the ground `field` names (a sector's
+/// field that is no ground, as farmland, always).
+fn holds(w: &crate::world::World, field: &str) -> bool {
+    !crate::world::is_ground(field) || w.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0))
+}
+
+/// The grounds the region lacks that stop a good it could otherwise make
+/// (the Deposits view's "Missing"), in the order of `data/deposits.toml`, each
+/// with the goods it alone stops: those the region could make were that
+/// ground there too. A ground whose lack stops nothing is not named.
+pub fn missing(world: &crate::world::World, C: &Content) -> Vec<(String, Vec<usize>)> {
+    let here = makeable(Some(world), C);
+    let mut out = Vec::new();
+    for ground in isostate_matter::crust::grounds() {
+        if holds(world, &ground) {
+            continue;
+        }
+        let with = makeable_where(C, &|field: &str| holds(world, field) || crate::world::ground_of(field) == ground);
+        let stops: Vec<usize> = (0..C.G).filter(|&g| with[g] && !here[g]).collect();
+        if !stops.is_empty() {
+            out.push((ground, stops));
+        }
+    }
+    out
+}
+
+/// `makeable`, with the grounds held as `held` says.
+fn makeable_where(C: &Content, held: &dyn Fn(&str) -> bool) -> Vec<bool> {
     let mut can = vec![false; C.G];
     for (s, outs) in C.sector_outputs.iter().enumerate() {
-        let field = &C.sector_field[s];
-        if let Some(world) = world.filter(|_| crate::world::is_ground(field)) {
-            if !world.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0)) {
-                continue;
-            }
+        if !held(&C.sector_field[s]) {
+            continue;
         }
         for &(g, _) in outs {
             can[g] = true;

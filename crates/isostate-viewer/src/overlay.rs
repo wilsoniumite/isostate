@@ -1196,6 +1196,15 @@ pub struct Legend {
     /// where the view's figures can lie by ratio or evenly (`switches_scale`):
     /// Some(true) by ratio, Some(false) evenly
     pub ratio: Option<bool>,
+    /// the Deposits view's "Missing": each ground the region lacks that stops
+    /// a good, and the goods it stops (`Holds::missing`)
+    pub missing: Vec<(String, Vec<String>)>,
+}
+
+/// A legend of the Deposits view, with the grounds the region lacks below it.
+fn with_missing(mut l: Legend, r: &Replay) -> Legend {
+    l.missing = r.holds.missing.clone();
+    l
 }
 
 pub struct Wash {
@@ -1308,7 +1317,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
     let region = |c: usize| market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
     let mut put = |c: usize, col: [u8; 3]| cells[c * 4..c * 4 + 4].copy_from_slice(&[col[0], col[1], col[2], region(c)]);
     let lands = (0..r.n).filter(|&c| land(r, c));
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
+    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new() };
     // the scale the range gives; a view with no figures at all says so before it is wanted
     let scale = scaling.ends.map(|e| Scale::of(e, scaling.log));
     let words = |sc: &Scale, stops: &[u32; 5], pinned_word: Option<&str>| -> (Vec<[u8; 3]>, Vec<(f32, String)>, String, String, String) {
@@ -1317,7 +1326,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
     };
     let legend = |title: String, note: String, stops: &[u32; 5], sc: &Scale, pinned_word: Option<&str>| {
         let (ramp, ticks, low, high, ends) = words(sc, stops, pinned_word);
-        Legend { title, note, ramp, ticks, low, high, ends, range: Some(scaling.range), keys: Vec::new(), movers: None, ratio: kind.switches_scale().then_some(scaling.log) }
+        Legend { title, note, ramp, ticks, low, high, ends, range: Some(scaling.range), keys: Vec::new(), movers: None, ratio: kind.switches_scale().then_some(scaling.log), missing: Vec::new() }
     };
     match kind {
         Overlay::Rent => {
@@ -1510,13 +1519,13 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 for c in lands {
                     put(c, rgb(BLANK));
                 }
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not hold what the ground holds.".into()), soft: 0.5, lines: false };
+                return Wash { under: Vec::new(), cells, legend: with_missing(none(title, "This record does not hold what the ground holds.".into()), r), soft: 0.5, lines: false };
             };
             let Some(sc) = scale else {
                 for c in lands {
                     put(c, rgb(BLANK));
                 }
-                return Wash { under: Vec::new(), cells, legend: none(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), soft: 0.5, lines: false };
+                return Wash { under: Vec::new(), cells, legend: with_missing(none(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), r), soft: 0.5, lines: false };
             };
             let is_deposit = replay::DEPOSIT_FIELDS.contains(&kd.field);
             for c in lands {
@@ -1540,7 +1549,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 },
                 _ => String::new(),
             };
-            Wash { under: Vec::new(), cells, legend: legend(title, note, &kd.stops, &sc, Some("none")), soft: 0.5, lines: is_deposit }
+            Wash { under: Vec::new(), cells, legend: with_missing(legend(title, note, &kd.stops, &sc, Some("none")), r), soft: 0.5, lines: is_deposit }
         }
         Overlay::Traffic => {
             // the land as plain paper, so that the ribbons laid over it (`traffic.rs`) read
@@ -1647,7 +1656,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         Overlay::Residents => (0.06, false),
         _ => (0.06, true),
     };
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
+    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new() };
     let blank = |cells: &mut Vec<u8>| {
         for c in (0..r.n).filter(|&c| land(r, c)) {
             let b = rgb(BLANK);
@@ -1714,6 +1723,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         keys,
         movers: Some(trend::movers(r, &m)),
         ratio: None,
+        missing: Vec::new(),
     };
     Wash { under, cells, legend, soft, lines }
 }
@@ -2294,6 +2304,18 @@ fn legend_card(
                 for (c, words) in &l.keys {
                     row.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
                     row.spawn((text(&f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(8.0)), ..default() }));
+                }
+            });
+        }
+        if !l.missing.is_empty() {
+            // the grounds the region lacks: each a term, its tooltip the goods it stops
+            p.spawn(Node { width: Val::Px(CARD_W), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(2.0), margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
+                row.spawn(text(&f, "Missing", 12.0, MUTED));
+                for (ground, stops) in &l.missing {
+                    let term = ground.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(ground.chars().skip(1)).collect());
+                    let says = format!("The region holds no {ground} within a working's reach, so it goes without {}.", stops.join(", ").to_lowercase());
+                    let body = crate::tips::TipBody { term: term.clone(), says: crate::words::plain(says), small: true, ..default() };
+                    row.spawn((text(&f, &term, 12.5, INK), Interaction::default(), crate::tips::Tip::new(format!("missing {ground}"), body)));
                 }
             });
         }

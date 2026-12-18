@@ -112,9 +112,11 @@ pub struct LandGood {
     pub square: String,
     pub district: String,
     pub why: String,
-    /// A mine on its deposit (goods.md, piece 4): written by the export for every ore dug, never in the
-    /// choices. Its sector digs, is worked as the mines are, and has the tree's iron mine's alpha.
-    #[serde(skip)]
+    /// A mine on its deposit (goods.md, piece 4): written by the export for every ore dug, and in the
+    /// choices for a works that stands on its ground (a saltern on the brine or the shore). Its sector digs,
+    /// is worked as the mines are, and has the tree's iron mine's alpha; the ore of its ground its card takes
+    /// is folded, never bought (`Folder::soil`).
+    #[serde(default)]
     pub mine: bool,
     /// For a mine: the first decade of matter's row, and the method of its first buyer where no buyer is
     /// known in 1750 (the ore begins with it).
@@ -787,7 +789,12 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
     let (per, kg) = map_load(map, unit_kg, g, mx);
     let s = per / q;
     let name = game_name(mx, g);
-    let soil = ["nat:N", "nat:K", "nat:P"].iter().filter_map(|k| mx.good(k)).collect();
+    let mut soil: BTreeSet<usize> = ["nat:N", "nat:K", "nat:P"].iter().filter_map(|k| mx.good(k)).collect();
+    // a works that stands on its ground takes the ground's ore where it is dug (a saltern its brine)
+    if let Some(l) = land.filter(|l| l.mine) {
+        let rows = &mx.hm.rows;
+        soil.extend((0..mx.hm.goods.len()).filter(|&o| o != g && mx.key(o).starts_with("ore:") && rows.iter().any(|r| r.main == o && r.sites.iter().any(|(s, _)| deposit_of(&mx.hm.sites[*s].name).is_some_and(|t| t.ground == l.field)))));
+    }
     let f = Folder { mx, map, fold: BTreeMap::new(), count: BTreeMap::new(), depth: ch.load.fold_depth, year, best: cache, fold_inv: true, soil };
     let mut acc = Acc::default();
     acc.add_row(mx, r, s);

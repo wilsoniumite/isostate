@@ -56,6 +56,10 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Every method with "mill" in its name is sent to the water, a millwright too (`squares.rs`, `works_want`). Matter knows which methods turn a water wheel, and can write it on their cards. Goes with honest goods.
 - Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 
+**Next**
+- The region's grounds at the pick: where a start is chosen, each region shows the grounds it holds and the key ones it lacks (iron, coal, copper, salt, clay, limestone), and the planet's default start holds them all. After one window; the pick is in its flow.
+- Trade with a world outside the region: parked past 1.0. The region is an isolated state; an outside price would be a number nobody made.
+
 **On the map**
 - Roads cross rivers where the simulation has no ford or bridge.
 - Canals are dug and drawn only in the Traffic view.
@@ -89,4 +93,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 
 ## Notes
 
-A note typed in the game (N) or said in a talk goes here first, dated and word for word, and leaves when a piece has taken it in. None is waiting.
+A note typed in the game (N) or said in a talk goes here first, dated and word for word, and leaves when a piece has taken it in.
+
+- **18 December, said in a talk, of regions missing an ore:** "So I was thinking about that ore thing that you mentioned, and that's one of those areas where we might have to force the richness of ores a bit higher, or even after the planet generation, force ores onto the region that you start on, just to make things more playable, because maybe IRL, you need the whole planet to be able to run the full economy front to back. But because you pick a small region, you could just get an economy that just doesn't quite work, just out of bad luck. [...] I think it's very good that you saw that, the reason it wasn't making the goods is because just the ores weren't there, and that's not a fault per se. [...] one option is just not solve it and warn the player basically that a region is missing an important ore, which is actually how Dwarf Fortress does it, and to be honest, I don't think it's too bad. [...] We could do some very rudimentary timed sim so that that ore is available for trade if you don't have it. [...] it would be kind of nice to be able to have a truly isolated state." For: the region's grounds at the pick (small pieces).

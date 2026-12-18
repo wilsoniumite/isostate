@@ -188,6 +188,19 @@ square = "a hay meadow"
 district = "hay meadows"
 why = "Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed."
 
+[[land]]
+key = "cp:Chloride:Na"
+sector = "saltern"
+row = "evaporate lithium brine ore, rich, 50 m in pans in the sun"
+measured = "ironmine"
+field = "salt and potash"
+class = "ironmine"
+mine = true
+label = "Saltern"
+square = "a saltern"
+district = "salterns"
+why = "Salt was boiled or dried where the brine rose or the sea came in, at the wiches of Cheshire and the salterns of every coast: carted to a town as brine, two loads of water would have gone with each load of salt."
+
 # ------------------------------------------------------------------------------------------------ the ground
 # Every site a card digs or tills, and the field it lies in. A deposit's field is its ground, written on its
 # row of data/deposits.toml, which the region's crust lays from the planet (goods.md, piece 4); every ore dug

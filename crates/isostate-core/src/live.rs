@@ -96,6 +96,9 @@ pub struct LiveStatic {
     /// The resource fields, 0 to 255: `STATIC_FIELDS` order, names in `field_names`.
     pub fields: Vec<Vec<u8>>,
     pub field_names: Vec<String>,
+    /// The grounds the region lacks that stop a good, each with the goods it
+    /// stops, by their labels (`mines::missing`; the Deposits view's "Missing").
+    pub missing: Vec<(String, Vec<String>)>,
     pub goods: Vec<LiveGood>,
     pub methods: Vec<LiveMethod>,
     pub techs: Vec<LiveTech>,
@@ -133,6 +136,7 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
         down: w.down.iter().map(|&d| d as i32).collect(),
         fields: record::field_names(w).iter().map(|f| record::field_bytes_of(w, f)).collect(),
         field_names: record::field_names(w),
+        missing: crate::mines::missing(w, C).into_iter().map(|(ground, stops)| (ground, stops.iter().map(|&g| C.good_label[g].clone()).collect())).collect(),
         goods: (0..C.G)
             .map(|g| LiveGood {
                 name: C.good_name[g].clone(),
