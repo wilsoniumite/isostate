@@ -892,6 +892,14 @@ Lexi's messages of 18 December after the forty-eighth batch, filed unchanged. 19
 
 194. Start round 167
 
+### The fiftieth batch (18 December 2026)
+
+Lexi's messages of 18 December after the forty-ninth batch, filed unchanged. 195 was answered in chat: Stella's asks of `for-lexi.md`, old and new, split into what to work on (the card for any clicked thing, planets with names, the planet seen forming, sound, the menu's live background, the screens still open from 5 December) and what to look at (the screen's new layout, `designs/screens.md` and `front-door.md`, the map views while 7 to 9 are built, the goods screen's pictures, and which of `contrib/lexperimental`'s looks Stella takes), with what Cloud Claude thinks would help most: rounds 166 and 167 shown to Stella to land, her choice of the looks, the new layout and map views looked at while they can still change, and sound after the card. 196 is the merge of `main`'s map views 4 to 6 and its designs for the rate and for hours into both branches, with one sum of `main`'s that overflows in a test build counted another way (under Questions for Stella).
+
+195. With all these new main pushes can you summarise what Stella has asked me to do (separated by what to work on and what to look at / give my opinion on. And do include older notes from her if they're still relevant to do) as well as giving me a list of what you deem would be beneficial I do
+
+196. Merge main now
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
@@ -1008,6 +1016,7 @@ The new tests:
 - **Lexi 2, which way round.** Lexi suggested zooming to the pointer while Shift is held. It is built the other way: the wheel zooms to the pointer, and Shift zooms to the middle, because most map games behave like that. *Settled on 2 December:* Lexi said it is what she meant (her note was worded the other way round) and that she likes how it works.
 - **Lexi 43, deleting and copying saved games: not done.** The saves are built so that a game cannot be lost (`saves.rs`, its head: one autosave an island, earlier years and earlier games kept beside it, a lock). A delete and a copy both need a decision first. Should a delete remove the file, or move it aside where it can be got back? And since the autosave's name is the island and its families, where does a copy go, and under what name, so that it is not mistaken for the island's own game? Found along the way, piece 1, is about the same files.
 - **`main`'s viewer does not build on Linux or macOS (18 December 2026).** The commit that made the program one window (`16f72185`, "the menu, the Loading and the game are states of one program") took out, with `for_child` and the log handed on to a second program, the Unix half of `diagnostics.rs`'s `os::memory` (the resident set, read from `/proc/self/status`), which the file still calls in three places: on Windows it builds, and elsewhere the build stops there. It is put back as it was on `contrib/lexi`, in the merge of `main` of 18 December, for Stella to take or to mend her own way.
+- **A view's year held, on the command line, overflows in a test build (18 December 2026).** `overlay::is_word` asks `trend::parse_word` with the run's first year as `i32::MIN`, so `+since1800` counts `1800 - i32::MIN` years, which a build that checks its sums (the workspace's `dev` profile, as `cargo test` builds) stops at: `overlay::tests::the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing` fails on `main` (Map views 4, `16bbe819`). On `contrib/lexi` the years are counted by `abs_diff`, the same number where it fits and no overflow where it does not; for Stella to take or to mend her own way.
 
 ## A first sort
 
