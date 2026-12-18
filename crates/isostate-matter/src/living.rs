@@ -57,9 +57,20 @@ fn req(keys: &[&str]) -> Req {
 /// of wheat-equivalent, all of a farm's work. The field's work here (120 hours a hectare and 30 a tonne at 1.5 t)
 /// and the horses' draught folded in come to 176 hours a tonne at the compile, of the row's units of 0.974 kg; 245 more a tonne of them make 441 a tonne of grain. Read as the
 /// cereal's own hours, it takes the farm's average over all it grows (its cattle and sheep among them) as the
-/// cereal's: an estimate. Every wheat row carries it, the reaper's and the tractor's too, so that a machine of
-/// the field saves the field's work and not the year's: the threshing machine's saving is not counted (a want).
+/// cereal's: an estimate. The pasture's and the herd's rows count their own hours as well, so the cattle's share
+/// of it is counted twice (a want: the share is not known here). And it is 1850's figure, where 1750's farms
+/// probably took more hours a tonne (not read: an estimate). The sickle's row carries it whole; a method with machines carries it in the same proportion as its
+/// own hours a tonne stand to the sickle's (`year_h_t`), since the thresher does the flail's work and the
+/// tractor the cart's.
 pub const WHEAT_YEAR_H_T: f64 = 245.0;
+
+/// The year's work a tonne of wheat by a method that takes `h_t` hours a tonne in the field, where the plough
+/// and sickle take `sickle_h_t`: WHEAT_YEAR_H_T in the same proportion. The work that follows the crop
+/// (threshing, carting, dressing) is the work the reaper and thresher and then the tractor and combine took
+/// over, so a farm of 2000 at 8 t a hectare carries 65 hours a hectare of it, not 1850's 1,960.
+pub fn year_h_t(h_t: f64, sickle_h_t: f64) -> f64 {
+    WHEAT_YEAR_H_T * h_t / sickle_h_t
+}
 
 fn h(l: f64) -> (f64, f64) {
     (l, 0.2 * l)
@@ -218,8 +229,9 @@ pub fn write(c: &mut Ctx) {
                 };
                 ins.extend(extra_in);
                 ins.push((*mover, w_ha * df));
-                // the year's other work on a farm of the hand, beyond the field's: see WHEAT_YEAR_H_T
-                let year = if name == "wheat" { WHEAT_YEAR_H_T } else { 0.0 };
+                // the year's other work on the farm, beyond the field's, which machines cut as they cut the
+                // field's own: see WHEAT_YEAR_H_T
+                let year = if name == "wheat" { year_h_t(*h_t, methods[0].2) } else { 0.0 };
                 let lab = h_ha + (h_t + extra + year) * y;
                 c.make("crop", format!("{name} at {y} t a hectare by {mname}"), ins, vec![(good, kg)], h(lab), vec![], req(&keys), None);
             }
