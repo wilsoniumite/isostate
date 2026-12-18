@@ -20,7 +20,7 @@ members = ["mat_natural_rubber", "mat_synthetic_rubber", "mat_pvc", "mat_polyeth
 name = "matter_salts_and_acids"
 label = "Salts and acids"
 section = "chemicals"
-members = ["cpd_h2so4", "cp_chloride_na", "cpd_hcl", "cpd_nano3", "cpd_hf", "cpd_c2h6", "calcium_carbonate"]
+members = ["cpd_h2so4", "cp_chloride_na", "cpd_hcl", "cpd_hf", "cpd_c2h6", "calcium_carbonate"]
 
 [[goods_group]]
 name = "matter_livestock_and_food"

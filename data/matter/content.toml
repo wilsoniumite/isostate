@@ -1,4 +1,4 @@
-# THE MATTER WORLD the game plays: 245 goods. Written by the export; do not edit it by hand:
+# THE MATTER WORLD the game plays: 244 goods. Written by the export; do not edit it by hand:
 #
 #   cargo run -p isostate-matter -- compile
 #
@@ -81,7 +81,7 @@ goods = [
   { name = "ore_carbonatite_ore_rich_50_m", label = "Carbonatite ore", weight = 1, price = 0.000846584635, color = "#cdba85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_ndfeb" },  # ore:231; price by the cards' recursion (land)
   { name = "ore_ion_adsorption_clay_ore_rich", label = "Ion-adsorption clay ore", weight = 1, price = 0.000674520737, color = "#c8a579", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_colour_television" },  # ore:237; price by the cards' recursion (land)
   { name = "ore_lithium_brine_ore_rich_50_m", label = "Lithium brine", weight = 1, price = 0.00000683237098, color = "#b18a48", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # ore:261; price by the cards' recursion (land)
-  { name = "ore_nitrate_caliche_ore_rich", label = "Nitrate caliche ore", weight = 1, price = 0.000950087549, color = "#bd945f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # ore:270; price by the cards' recursion (land)
+  { name = "ore_nitrate_caliche_ore_rich", label = "Nitrate caliche ore", weight = 1, price = 0.000950087549, color = "#bd945f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_film_print" },  # ore:270; price by the cards' recursion (land)
   { name = "ore_oil_field_ore_rich_60_m", label = "Oil field ore", weight = 1, price = 0.00125741201, color = "#b89a53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_el_al" },  # ore:318; price by the cards' recursion (land)
   { name = "ore_natural_gas_field_ore_rich_54_m", label = "Gas deposit", weight = 1, price = 0.0000168903786, color = "#bd8a5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_cpd_c2h6" },  # ore:333; price by the cards' recursion (land)
   { name = "ore_fluorspar_vein_ore_rich_50_m", label = "Fluorspar vein ore", weight = 1, price = 0.00132801723, color = "#b89353", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_cpd_hf" },  # ore:360; price by the cards' recursion (land)
@@ -101,7 +101,6 @@ goods = [
   { name = "cpd_hcl", label = "Hydrochloric acid", weight = 1, price = 0.00860395403, color = "#c89f79", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_cpd_hcl" },  # cpd:HCl; price by the cards' recursion (make_cpd_hcl)
   { name = "el_cl", label = "Chlorine", weight = 1, price = 0.011575768, color = "#c3806c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_el_cl" },  # el:Cl; price by the cards' recursion (make_el_cl)
   { name = "cp_oxide_ca", label = "Calcium oxide", weight = 1, price = 0.00944883041, color = "#cdbd85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # cp:Oxide:Ca; price by the cards' recursion (make_cp_oxide_ca)
-  { name = "cpd_nano3", label = "Sodium nitrate", weight = 1, price = 0.0523853343, color = "#c8a879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # cpd:NaNO3; price by the cards' recursion (make_cpd_nano3)
   { name = "cpd_hf", label = "Hydrogen fluoride", weight = 1, price = 0.022415964, color = "#b89e53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_cpd_hf" },  # cpd:HF; price by the cards' recursion (make_cpd_hf)
   { name = "el_zn", label = "Zinc", weight = 1, price = 0.0557571184, color = "#b86653", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # el:Zn; price by the cards' recursion (make_el_zn)
   { name = "el_ag", label = "Silver", weight = 1, price = 0.983067532, color = "#bd755f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_el_ag" },  # el:Ag; price by the cards' recursion (make_el_ag)
@@ -136,9 +135,9 @@ goods = [
   { name = "mat_lime_concrete", label = "Lime concrete", weight = 1, price = 0.00594379016, color = "#79c8b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_lime_concrete", shop_when_known = true },  # mat:lime_concrete; price by the cards' recursion (make_mat_lime_concrete)
   { name = "mat_concrete", label = "Concrete", weight = 1, price = 0.00564391502, color = "#85cdc1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_concrete", shop_when_known = true },  # mat:concrete; price by the cards' recursion (make_mat_concrete)
   { name = "mat_reinforced_concrete", label = "Reinforced concrete", weight = 1, price = 0.0204571785, color = "#92d2ca", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_reinforced_concrete", shop_when_known = true },  # mat:reinforced_concrete; price by the cards' recursion (make_mat_reinforced_concrete)
-  { name = "mat_hemp", label = "Hemp", weight = 1, price = 0.0835719534, color = "#b979c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # mat:hemp; price by the cards' recursion (make_mat_hemp)
-  { name = "mat_cotton", label = "Cotton", weight = 1, price = 0.155745145, color = "#c285cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # mat:cotton; price by the cards' recursion (make_mat_cotton)
-  { name = "mat_leather", label = "Leather", weight = 1, price = 0.828840381, color = "#a948b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # mat:leather; price by the cards' recursion (make_mat_leather)
+  { name = "mat_hemp", label = "Hemp", weight = 1, price = 0.0807292988, color = "#b979c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # mat:hemp; price by the cards' recursion (make_mat_hemp)
+  { name = "mat_cotton", label = "Cotton", weight = 1, price = 0.150770499, color = "#c285cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # mat:cotton; price by the cards' recursion (make_mat_cotton)
+  { name = "mat_leather", label = "Leather", weight = 1, price = 0.859947866, color = "#a948b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # mat:leather; price by the cards' recursion (make_mat_leather)
   { name = "mat_natural_rubber", label = "Natural rubber", weight = 1, price = 0.0879001023, color = "#5f8cbd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_natural_rubber", shop_when_known = true },  # mat:natural_rubber; price by the cards' recursion (make_mat_natural_rubber)
   { name = "mat_synthetic_rubber", label = "Synthetic rubber", weight = 1, price = 0.00852690957, color = "#85a0cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_synthetic_rubber" },  # mat:synthetic_rubber; price by the cards' recursion (make_mat_synthetic_rubber)
   { name = "mat_pvc", label = "PVC", weight = 1, price = 0.0116723811, color = "#4891b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_pvc" },  # mat:pvc; price by the cards' recursion (make_mat_pvc)
@@ -149,20 +148,20 @@ goods = [
   { name = "mat_steel_magnet", label = "Magnet steel", weight = 1, price = 0.145426061, color = "#92b1d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_steel_magnet" },  # mat:steel_magnet; price by the cards' recursion (make_mat_steel_magnet)
   { name = "mat_ferrite_magnet", label = "Ferrite magnet", weight = 1, price = 0.154526826, color = "#537cb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_ferrite_magnet" },  # mat:ferrite_magnet; price by the cards' recursion (make_mat_ferrite_magnet)
   { name = "mat_ndfeb", label = "Neodymium magnet", weight = 1, price = 0.163012566, color = "#5f82bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_ndfeb" },  # mat:ndfeb; price by the cards' recursion (make_mat_ndfeb)
-  { name = "grass", label = "Fodder", weight = 1, price = 0.0356280119, color = "#8ec879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:grass; price by the cards' recursion (land)
+  { name = "grass", label = "Fodder", weight = 1, price = 0.0370975375, color = "#8ec879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:grass; price by the cards' recursion (land)
   { name = "beeswax", label = "Beeswax", weight = 1, price = 4.16655816, color = "#8dbd5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:beeswax; price by the cards' recursion (make_beeswax)
   { name = "ice", label = "Pond ice", weight = 1, price = 0.00145198239, color = "#93c36c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:ice; price by the cards' recursion (make_ice)
-  { name = "meat", label = "Meat", weight = 1, price = 0.261671939, color = "#99c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # nat:meat; price by the cards' recursion (make_meat)
-  { name = "milk", label = "Milk", weight = 1, price = 0.0390763428, color = "#a0cd85", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # nat:milk; price by the cards' recursion (make_milk)
-  { name = "tallow", label = "Tallow", weight = 1, price = 0.279116734, color = "#a8d292", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:tallow; price by the cards' recursion (make_tallow)
-  { name = "food_kept", label = "Preserved meat", weight = 1, price = 0.215494145, color = "#a5c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # prod:food:kept; price by the cards' recursion (make_food_kept)
+  { name = "meat", label = "Meat", weight = 1, price = 0.271879082, color = "#99c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # nat:meat; price by the cards' recursion (make_meat)
+  { name = "milk", label = "Milk", weight = 1, price = 0.0406006096, color = "#a0cd85", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # nat:milk; price by the cards' recursion (make_milk)
+  { name = "tallow", label = "Tallow", weight = 1, price = 0.290004354, color = "#a8d292", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:tallow; price by the cards' recursion (make_tallow)
+  { name = "food_kept", label = "Preserved meat", weight = 1, price = 0.223804481, color = "#a5c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # prod:food:kept; price by the cards' recursion (make_food_kept)
   { name = "dye", label = "Dye", weight = 1, price = 0.0732443674, color = "#bd85cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, no_mass = "matter counts it by the dye, a kg, 1 to a load" },  # prod:dye; price by the cards' recursion (make_dye)
   { name = "clothing", label = "Winter clothes", weight = 1, price = 3.21832666, color = "#a148b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:clothing; price by the cards' recursion (make_clothing)
-  { name = "canvas", label = "Canvas", weight = 1, price = 3.04319694, color = "#538eb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:canvas; price by the cards' recursion (make_canvas)
-  { name = "cloth_flax", label = "Flax cloth", weight = 1, price = 2.83578037, color = "#bf6cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:flax; price by the cards' recursion (make_cloth_flax)
-  { name = "cloth_cotton", label = "Cotton cloth", weight = 1, price = 3.47164411, color = "#c779c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:cotton; price by the cards' recursion (make_cloth_cotton)
-  { name = "cloth_silk", label = "Silk cloth", weight = 1, price = 23.4755169, color = "#cd85cb", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:silk; price by the cards' recursion (make_cloth_silk)
-  { name = "cloth_hemp", label = "Hemp cloth", weight = 1, price = 1.88815903, color = "#d292ce", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:hemp; price by the cards' recursion (make_cloth_hemp)
+  { name = "canvas", label = "Canvas", weight = 1, price = 3.0409404, color = "#538eb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:canvas; price by the cards' recursion (make_canvas)
+  { name = "cloth_flax", label = "Flax cloth", weight = 1, price = 2.83364838, color = "#bf6cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:flax; price by the cards' recursion (make_cloth_flax)
+  { name = "cloth_cotton", label = "Cotton cloth", weight = 1, price = 3.46637885, color = "#c779c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:cotton; price by the cards' recursion (make_cloth_cotton)
+  { name = "cloth_silk", label = "Silk cloth", weight = 1, price = 23.9421292, color = "#cd85cb", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:silk; price by the cards' recursion (make_cloth_silk)
+  { name = "cloth_hemp", label = "Hemp cloth", weight = 1, price = 1.88515031, color = "#d292ce", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:cloth:hemp; price by the cards' recursion (make_cloth_hemp)
   { name = "cloth_nylon", label = "Nylon cloth", weight = 1, price = 0.420178751, color = "#b148a6", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_cloth_nylon", shop_when_known = true },  # prod:cloth:nylon; price by the cards' recursion (make_cloth_nylon)
   { name = "furnace_1200", label = "Lining 1200 °C", weight = 1, price = 0.00815994335, color = "#539db8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:furnace:1200; price by the cards' recursion (make_furnace_1200)
   { name = "furnace_1400", label = "Lining 1400 °C", weight = 1, price = 0.00815994335, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:furnace:1400; price by the cards' recursion (make_furnace_1400)
@@ -181,7 +180,7 @@ goods = [
   { name = "building_20", label = "20-storey floor", weight = 1.2219631, price = 0.855355012, color = "#5fbdb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0221175321 },  # prod:building:20; price by the cards' recursion (make_building_20)
   { name = "building_40", label = "40-storey floor", weight = 2.03266206, price = 1.39519263, color = "#53b8ab", decay = 0.004, stock0 = 0.0, unit_t = 0.0367911833 },  # prod:building:40; price by the cards' recursion (make_building_40)
   { name = "building_80", label = "80-storey floor", weight = 4.12666658, price = 2.80288813, color = "#92d2c0", decay = 0.004, stock0 = 0.0, unit_t = 0.0746926651 },  # prod:building:80; price by the cards' recursion (make_building_80)
-  { name = "line_house", label = "Power line to house", weight = 19.454522, price = 1.02650567, color = "#48b1a3", decay = 0.004, stock0 = 0.0, unit_t = 0.352126848 },  # prod:line:house; price by the cards' recursion (make_line_house)
+  { name = "line_house", label = "Power line to house", weight = 19.454522, price = 1.01512102, color = "#48b1a3", decay = 0.004, stock0 = 0.0, unit_t = 0.352126848 },  # prod:line:house; price by the cards' recursion (make_line_house)
   { name = "pipe_water_main", label = "Water main", weight = 3.69354098, price = 2.48569248, color = "#92d2ce", decay = 0.004, stock0 = 0.0, unit_t = 0.0668530917 },  # prod:pipe:water_main; price by the cards' recursion (make_pipe_water_main)
   { name = "edge_wood", label = "Woodworking edge", weight = 1, price = 0.532382638, color = "#5399b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:edge:wood; price by the cards' recursion (make_edge_wood)
   { name = "machining_soft", label = "Soft metal cutting", weight = 1, price = 57.0133877, color = "#6ca2c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:machining:soft; price by the cards' recursion (make_machining_soft)
@@ -189,34 +188,34 @@ goods = [
   { name = "machining_hard", label = "Hard metal cutting", weight = 1, price = 413.88746, color = "#85adcd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_machining_hard", shop_when_known = true },  # prod:machining:hard; price by the cards' recursion (make_machining_hard)
   { name = "light_engine_petrol", label = "Light petrol engine", weight = 1, price = 0.329961714, color = "#537fb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_light_engine_petrol" },  # prod:light_engine:petrol; price by the cards' recursion (make_light_engine_petrol)
   { name = "machine_hoist", label = "Steam hoist", weight = 1590.63172, price = 403.886268, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 28.7904341, begins = "make_machine_hoist" },  # prod:machine:hoist; price by the cards' recursion (make_machine_hoist)
-  { name = "machine_electric_drive", label = "Electric crane", weight = 553.60046, price = 190.592253, color = "#6ca5c3", decay = 0.004, stock0 = 0.0, unit_t = 10.0201683, begins = "make_machine_electric_drive", shop_when_known = true },  # prod:machine:electric_drive; price by the cards' recursion (make_machine_electric_drive)
-  { name = "machine_cutter", label = "Electric coal cutter", weight = 55.6951337, price = 17.5515049, color = "#79aac8", decay = 0.004, stock0 = 0.0, unit_t = 1.00808192, begins = "make_machine_cutter", shop_when_known = true },  # prod:machine:cutter; price by the cards' recursion (make_machine_cutter)
+  { name = "machine_electric_drive", label = "Electric crane", weight = 553.60046, price = 190.588995, color = "#6ca5c3", decay = 0.004, stock0 = 0.0, unit_t = 10.0201683, begins = "make_machine_electric_drive", shop_when_known = true },  # prod:machine:electric_drive; price by the cards' recursion (make_machine_electric_drive)
+  { name = "machine_cutter", label = "Electric coal cutter", weight = 55.6951337, price = 17.5465221, color = "#79aac8", decay = 0.004, stock0 = 0.0, unit_t = 1.00808192, begins = "make_machine_cutter", shop_when_known = true },  # prod:machine:cutter; price by the cards' recursion (make_machine_cutter)
   { name = "machine_coal_cutter", label = "Coal cutter", weight = 39.0589441, price = 13.906081, color = "#85afcd", decay = 0.004, stock0 = 0.0, unit_t = 0.706966888 },  # prod:machine:coal_cutter; price by the cards' recursion (make_machine_coal_cutter)
   { name = "machine_pit_haulage", label = "Pit locomotive", weight = 792.65913, price = 259.884469, color = "#92b5d2", decay = 0.004, stock0 = 0.0, unit_t = 14.3471302, begins = "make_machine_pit_haulage", shop_when_known = true },  # prod:machine:pit_haulage; price by the cards' recursion (make_machine_pit_haulage)
   { name = "machine_tractor", label = "Farm tractor", weight = 64.609174, price = 21.809634, color = "#5383b8", decay = 0.004, stock0 = 0.0, unit_t = 1.16942605, begins = "make_machine_tractor", shop_when_known = true },  # prod:machine:tractor; price by the cards' recursion (make_machine_tractor)
   { name = "machine_lorry", label = "Lorry", weight = 59.3658402, price = 23.608714, color = "#5f89bd", decay = 0.004, stock0 = 0.0, unit_t = 1.07452171, begins = "make_machine_lorry" },  # prod:machine:lorry; price by the cards' recursion (make_machine_lorry)
   { name = "machine_combine", label = "Horse-drawn combine", weight = 187.739604, price = 89.4515325, color = "#6c8fc3", decay = 0.004, stock0 = 0.0, unit_t = 3.39808683, begins = "make_machine_combine", shop_when_known = true },  # prod:machine:combine; price by the cards' recursion (make_machine_combine)
-  { name = "machine_moving_line", label = "Moving line", weight = 1374.90159, price = 476.13023, color = "#7996c8", decay = 0.004, stock0 = 0.0, unit_t = 24.8857189, begins = "make_machine_moving_line", shop_when_known = true },  # prod:machine:moving_line; price by the cards' recursion (make_machine_moving_line)
-  { name = "machine_automatic_machine", label = "Automatic machine", weight = 468.758929, price = 183.99413, color = "#85bacd", decay = 0.004, stock0 = 0.0, unit_t = 8.48453662, begins = "make_machine_automatic_machine", shop_when_known = true },  # prod:machine:automatic_machine; price by the cards' recursion (make_machine_automatic_machine)
-  { name = "machine_robot", label = "Assembly robot", weight = 98.8178025, price = 31.8178473, color = "#92bed2", decay = 0.004, stock0 = 0.0, unit_t = 1.78860223, begins = "make_machine_robot", shop_when_known = true },  # prod:machine:robot; price by the cards' recursion (make_machine_robot)
+  { name = "machine_moving_line", label = "Moving line", weight = 1374.90159, price = 476.124481, color = "#7996c8", decay = 0.004, stock0 = 0.0, unit_t = 24.8857189, begins = "make_machine_moving_line", shop_when_known = true },  # prod:machine:moving_line; price by the cards' recursion (make_machine_moving_line)
+  { name = "machine_automatic_machine", label = "Automatic machine", weight = 468.758929, price = 183.990297, color = "#85bacd", decay = 0.004, stock0 = 0.0, unit_t = 8.48453662, begins = "make_machine_automatic_machine", shop_when_known = true },  # prod:machine:automatic_machine; price by the cards' recursion (make_machine_automatic_machine)
+  { name = "machine_robot", label = "Assembly robot", weight = 98.8178025, price = 31.81641, color = "#92bed2", decay = 0.004, stock0 = 0.0, unit_t = 1.78860223, begins = "make_machine_robot", shop_when_known = true },  # prod:machine:robot; price by the cards' recursion (make_machine_robot)
   { name = "machine_typewriter", label = "Typewriter", weight = 1, price = 0.410321593, color = "#5392b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:machine:typewriter; price by the cards' recursion (make_machine_typewriter)
   { name = "machine_office_machines", label = "Adding machine", weight = 1, price = 0.486832493, color = "#5f96bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:machine:office_machines; price by the cards' recursion (make_machine_office_machines)
   { name = "machine_office_computing", label = "Office computer", weight = 71.0397006, price = 22.2638458, color = "#6c9cc3", decay = 0.004, stock0 = 0.0, unit_t = 1.28581858, begins = "make_machine_office_computing", shop_when_known = true },  # prod:machine:office_computing; price by the cards' recursion (make_machine_office_computing)
   { name = "shelter", label = "Shelter", weight = 1, price = 0.7022961, color = "#53b8ab", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:shelter; price by the cards' recursion (make_shelter)
   { name = "tableware", label = "Tableware", weight = 1, price = 0.20384686, color = "#5f85bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:tableware; price by the cards' recursion (make_tableware)
   { name = "high_pressure_engine", label = "High-pressure engine", weight = 277.690144, price = 76.5875057, color = "#92bcd2", decay = 0.004, stock0 = 0.0, unit_t = 5.02619161, begins = "make_high_pressure_engine" },  # prod:inv:high_pressure_engine; price by the cards' recursion (make_high_pressure_engine)
-  { name = "dynamo", label = "Dynamo", weight = 76.2463311, price = 20.417242, color = "#85a5cd", decay = 0.004, stock0 = 0.0, unit_t = 1.38005859, begins = "make_dynamo" },  # prod:inv:dynamo; price by the cards' recursion (make_dynamo)
+  { name = "dynamo", label = "Dynamo", weight = 76.2463311, price = 20.411424, color = "#85a5cd", decay = 0.004, stock0 = 0.0, unit_t = 1.38005859, begins = "make_dynamo" },  # prod:inv:dynamo; price by the cards' recursion (make_dynamo)
   { name = "transformer", label = "Transformer", weight = 165.745856, price = 45.8509909, color = "#486fb1", decay = 0.004, stock0 = 0.0, unit_t = 3, begins = "make_transformer" },  # prod:inv:transformer; price by the cards' recursion (make_transformer)
   { name = "induction_motor", label = "Induction motor", weight = 4.58563536, price = 1.40405261, color = "#539db8", decay = 0.004, stock0 = 0.0, unit_t = 0.083, begins = "make_induction_motor" },  # prod:inv:induction_motor; price by the cards' recursion (make_induction_motor)
   { name = "diesel_engine", label = "Diesel engine", weight = 165.751381, price = 52.2464185, color = "#6ca5c3", decay = 0.004, stock0 = 0.0, unit_t = 3.0001, begins = "make_diesel_engine" },  # prod:inv:diesel_engine; price by the cards' recursion (make_diesel_engine)
   { name = "solar_panel", label = "Solar panel", weight = 1.50939227, price = 0.541324757, color = "#92bed2", decay = 0.004, stock0 = 0.0, unit_t = 0.02732, begins = "make_solar_panel", shop_when_known = true },  # prod:inv:solar_panel; price by the cards' recursion (make_solar_panel)
   { name = "lithium_battery", label = "Lithium battery", weight = 1, price = 0.328464098, color = "#6c9cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_lithium_battery" },  # prod:inv:lithium_battery; price by the cards' recursion (make_lithium_battery)
   { name = "heat_pump", label = "Heat pump", weight = 6.3480663, price = 1.79860745, color = "#79a1c8", decay = 0.004, stock0 = 0.0, unit_t = 0.1149, begins = "make_heat_pump", shop_when_known = true },  # prod:inv:heat_pump; price by the cards' recursion (make_heat_pump)
-  { name = "stage_coach", label = "Stage coach", weight = 48.0662983, price = 28.2910113, color = "#85a7cd", decay = 0.004, stock0 = 0.0, unit_t = 0.87 },  # prod:inv:stage_coach; price by the cards' recursion (make_stage_coach)
-  { name = "electric_tram", label = "Electric tram", weight = 695.030862, price = 261.764889, color = "#6ca8c3", decay = 0.004, stock0 = 0.0, unit_t = 12.5800586, begins = "make_electric_tram", shop_when_known = true },  # prod:inv:electric_tram; price by the cards' recursion (make_electric_tram)
+  { name = "stage_coach", label = "Stage coach", weight = 48.0662983, price = 28.3819637, color = "#85a7cd", decay = 0.004, stock0 = 0.0, unit_t = 0.87 },  # prod:inv:stage_coach; price by the cards' recursion (make_stage_coach)
+  { name = "electric_tram", label = "Electric tram", weight = 695.030862, price = 261.758891, color = "#6ca8c3", decay = 0.004, stock0 = 0.0, unit_t = 12.5800586, begins = "make_electric_tram", shop_when_known = true },  # prod:inv:electric_tram; price by the cards' recursion (make_electric_tram)
   { name = "motor_ship", label = "Motor ship", weight = 161857.844, price = 13474.5573, color = "#5f8cbd", decay = 0.004, stock0 = 0.0, unit_t = 2929.62697, begins = "make_motor_ship", shop_when_known = true },  # prod:inv:motor_ship; price by the cards' recursion (make_motor_ship)
-  { name = "safety_bicycle", label = "Safety bicycle", weight = 1, price = 0.35157792, color = "#85a0cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_safety_bicycle", shop_when_known = true },  # prod:inv:safety_bicycle; price by the cards' recursion (make_safety_bicycle)
-  { name = "motor_car", label = "Motor car", weight = 46.8524473, price = 17.84531, color = "#92c1d2", decay = 0.004, stock0 = 0.0, unit_t = 0.848029297, begins = "make_motor_car", shop_when_known = true },  # prod:inv:motor_car; price by the cards' recursion (make_motor_car)
+  { name = "safety_bicycle", label = "Safety bicycle", weight = 1, price = 0.352753739, color = "#85a0cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_safety_bicycle", shop_when_known = true },  # prod:inv:safety_bicycle; price by the cards' recursion (make_safety_bicycle)
+  { name = "motor_car", label = "Motor car", weight = 46.8524473, price = 17.881691, color = "#92c1d2", decay = 0.004, stock0 = 0.0, unit_t = 0.848029297, begins = "make_motor_car", shop_when_known = true },  # prod:inv:motor_car; price by the cards' recursion (make_motor_car)
   { name = "mass_car", label = "Factory car", weight = 29.5213394, price = 9.71210042, color = "#5395b8", decay = 0.004, stock0 = 0.0, unit_t = 0.534336242, begins = "make_mass_car", shop_when_known = true },  # prod:inv:mass_car; price by the cards' recursion (make_mass_car)
   { name = "motor_bus", label = "Motor bus", weight = 292.713657, price = 115.526815, color = "#5f9abd", decay = 0.004, stock0 = 0.0, unit_t = 5.29811719, begins = "make_motor_bus", shop_when_known = true },  # prod:inv:motor_bus; price by the cards' recursion (make_motor_bus)
   { name = "tractor", label = "Petrol tractor", weight = 62.1016057, price = 20.2564428, color = "#4876b1", decay = 0.004, stock0 = 0.0, unit_t = 1.12403906, begins = "make_tractor", shop_when_known = true },  # prod:inv:tractor; price by the cards' recursion (make_tractor)
@@ -227,7 +226,7 @@ goods = [
   { name = "telegraph_instrument", label = "Telegraph instrument", weight = 1, price = 0.293039228, color = "#6c95c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_telegraph_instrument", shop_when_known = true },  # prod:inv:telegraph_instrument; price by the cards' recursion (make_telegraph_instrument)
   { name = "telephone", label = "Telephone", weight = 1, price = 0.379487454, color = "#85a2cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_telephone", shop_when_known = true },  # prod:inv:telephone; price by the cards' recursion (make_telephone)
   { name = "phonograph", label = "Phonograph", weight = 1, price = 0.607776712, color = "#5f9dbd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_phonograph", shop_when_known = true },  # prod:inv:phonograph; price by the cards' recursion (make_phonograph)
-  { name = "wireless_telegraph", label = "Wireless telegraph", weight = 382.876165, price = 114.716265, color = "#6ca2c3", decay = 0.004, stock0 = 0.0, unit_t = 6.93005859, begins = "make_wireless_telegraph", shop_when_known = true },  # prod:inv:wireless_telegraph; price by the cards' recursion (make_wireless_telegraph)
+  { name = "wireless_telegraph", label = "Wireless telegraph", weight = 382.876165, price = 114.710267, color = "#6ca2c3", decay = 0.004, stock0 = 0.0, unit_t = 6.93005859, begins = "make_wireless_telegraph", shop_when_known = true },  # prod:inv:wireless_telegraph; price by the cards' recursion (make_wireless_telegraph)
   { name = "vacuum_tube", label = "Vacuum tube", weight = 1, price = 0.367843292, color = "#79a7c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_vacuum_tube" },  # prod:inv:vacuum_tube; price by the cards' recursion (make_vacuum_tube)
   { name = "radio_set", label = "Radio set", weight = 1, price = 0.562253286, color = "#92b3d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_radio_set", shop_when_known = true },  # prod:inv:radio_set; price by the cards' recursion (make_radio_set)
   { name = "transistor", label = "Transistor", weight = 1, price = 2.03330742, color = "#487ab1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_transistor" },  # prod:inv:transistor; price by the cards' recursion (make_transistor)
@@ -250,7 +249,7 @@ goods = [
   { name = "sewing_machine", label = "Sewing machine", weight = 1, price = 0.457361314, color = "#5392b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_sewing_machine", shop_when_known = true },  # prod:inv:sewing_machine; price by the cards' recursion (make_sewing_machine)
   { name = "washing_machine", label = "Washing machine", weight = 3.34198895, price = 1.22605493, color = "#5f96bd", decay = 0.004, stock0 = 0.0, unit_t = 0.06049, begins = "make_washing_machine", shop_when_known = true },  # prod:inv:washing_machine; price by the cards' recursion (make_washing_machine)
   { name = "refrigerator", label = "Refrigerator", weight = 2.85414365, price = 0.890061451, color = "#6c9cc3", decay = 0.004, stock0 = 0.0, unit_t = 0.05166, begins = "make_refrigerator", shop_when_known = true },  # prod:inv:refrigerator; price by the cards' recursion (make_refrigerator)
-  { name = "vacuum_cleaner", label = "Vacuum cleaner", weight = 1, price = 0.279187691, color = "#79a1c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_vacuum_cleaner", shop_when_known = true },  # prod:inv:vacuum_cleaner; price by the cards' recursion (make_vacuum_cleaner)
+  { name = "vacuum_cleaner", label = "Vacuum cleaner", weight = 1, price = 0.27865206, color = "#79a1c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_vacuum_cleaner", shop_when_known = true },  # prod:inv:vacuum_cleaner; price by the cards' recursion (make_vacuum_cleaner)
   { name = "gas_cooker", label = "Gas cooker", weight = 2.81767956, price = 0.830143569, color = "#85a7cd", decay = 0.004, stock0 = 0.0, unit_t = 0.051, begins = "make_gas_cooker", shop_when_known = true },  # prod:inv:gas_cooker; price by the cards' recursion (make_gas_cooker)
   { name = "microwave_oven", label = "Microwave oven", weight = 1, price = 0.312166205, color = "#92aed2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_microwave_oven", shop_when_known = true },  # prod:inv:microwave_oven; price by the cards' recursion (make_microwave_oven)
   { name = "air_conditioner", label = "Air conditioner", weight = 2.34530387, price = 0.674407327, color = "#4873b1", decay = 0.004, stock0 = 0.0, unit_t = 0.04245, begins = "make_air_conditioner", shop_when_known = true },  # prod:inv:air_conditioner; price by the cards' recursion (make_air_conditioner)
@@ -268,7 +267,7 @@ goods = [
   { name = "rock_drill", label = "Rock drill", weight = 4.6961326, price = 1.45949411, color = "#92c1d2", decay = 0.004, stock0 = 0.0, unit_t = 0.085, begins = "make_rock_drill", shop_when_known = true },  # prod:inv:rock_drill; price by the cards' recursion (make_rock_drill)
   { name = "steam_shovel", label = "Steam shovel", weight = 1824.65147, price = 360.36154, color = "#4891b1", decay = 0.004, stock0 = 0.0, unit_t = 33.0261916, begins = "make_steam_shovel", shop_when_known = true },  # prod:inv:steam_shovel; price by the cards' recursion (make_steam_shovel)
   { name = "cinema", label = "Cinema", weight = 599.393954, price = 523.561222, color = "#79b0c8", decay = 0.004, stock0 = 0.0, unit_t = 10.8490306, begins = "make_cinema", shop_when_known = true },  # prod:inv:cinema; price by the cards' recursion (make_cinema)
-  { name = "film_print", label = "Film print", weight = 1.3839779, price = 0.441290315, color = "#85b4cd", decay = 0.004, stock0 = 0.0, unit_t = 0.02505, begins = "make_film_print", shop_when_known = true },  # prod:inv:film_print; price by the cards' recursion (make_film_print)
+  { name = "film_print", label = "Film print", weight = 1.3839779, price = 0.430200376, color = "#85b4cd", decay = 0.004, stock0 = 0.0, unit_t = 0.02505, begins = "make_film_print", shop_when_known = true },  # prod:inv:film_print; price by the cards' recursion (make_film_print)
   { name = "industrial_robot", label = "Industrial robot", weight = 48.6100597, price = 14.599843, color = "#92bad2", decay = 0.004, stock0 = 0.0, unit_t = 0.87984208, begins = "make_industrial_robot", shop_when_known = true },  # prod:inv:industrial_robot; price by the cards' recursion (make_industrial_robot)
   { name = "modern_car", label = "Modern car", weight = 69.4137773, price = 18.8359022, color = "#4885b1", decay = 0.004, stock0 = 0.0, unit_t = 1.25638937, begins = "make_modern_car", shop_when_known = true },  # prod:inv:modern_car; price by the cards' recursion (make_modern_car)
   { name = "electric_car", label = "Electric car", weight = 129.624418, price = 36.8754526, color = "#538ab8", decay = 0.004, stock0 = 0.0, unit_t = 2.34620197, begins = "make_electric_car", shop_when_known = true },  # prod:inv:electric_car; price by the cards' recursion (make_electric_car)
@@ -286,23 +285,23 @@ building_4 = { shelter = 12.9505925 }
 building_40 = { shelter = 23.2532105 }
 building_8 = { shelter = 12.2382927 }
 building_80 = { shelter = 46.7148022 }
-canvas = { wares = 2.34092073 }
+canvas = { wares = 2.33918493 }
 chainsaw = { implements = 0.361277345 }
 cinema = { comfort = 158.654916 }
-cloth_cotton = { clothing = 1.92869117 }
-cloth_flax = { clothing = 1.57543354 }
-cloth_hemp = { clothing = 1.04897724 }
+cloth_cotton = { clothing = 1.92576603 }
+cloth_flax = { clothing = 1.5742491 }
+cloth_hemp = { clothing = 1.04730573 }
 cloth_nylon = { clothing = 0.233432639 }
-cloth_silk = { clothing = 13.0419538 }
+cloth_silk = { clothing = 13.3011829 }
 clothing = { clothing = 1.78795926 }
 colour_television = { comfort = 0.12832778 }
 combine_harvester = { implements = 157.511795 }
 cotton_gin = { implements = 4.93182803 }
 edge_wood = { implements = 0.665478297 }
 electric_car = { comfort = 11.1743796 }
-electric_tram = { comfort = 79.3226937 }
+electric_tram = { comfort = 79.3208762 }
 envelope = { shelter = 11.2167925 }
-film_print = { comfort = 0.133724338 }
+film_print = { comfort = 0.13036375 }
 flat_television = { comfort = 0.075661289 }
 floor = { shelter = 11.2237065 }
 food_kept = { food = 0.974975626 }
@@ -314,17 +313,17 @@ ice = { wares = 0.00111690953 }
 incandescent_lamp = { wares = 0.841526154 }
 industrial_robot = { implements = 18.2498037 }
 laptop = { comfort = 0.173059939 }
-line_house = { shelter = 17.1084278 }
-machine_automatic_machine = { implements = 229.992663 }
+line_house = { shelter = 16.9186836 }
+machine_automatic_machine = { implements = 229.987872 }
 machine_coal_cutter = { implements = 17.3826012 }
 machine_combine = { implements = 111.814416 }
-machine_cutter = { implements = 21.9393811 }
-machine_electric_drive = { implements = 238.240317 }
-machine_moving_line = { implements = 595.162788 }
+machine_cutter = { implements = 21.9331526 }
+machine_electric_drive = { implements = 238.236244 }
+machine_moving_line = { implements = 595.155601 }
 machine_office_computing = { implements = 27.8298073 }
 machine_office_machines = { implements = 0.608540616 }
 machine_pit_haulage = { implements = 324.855587 }
-machine_robot = { implements = 39.7723091 }
+machine_robot = { implements = 39.7705124 }
 machine_tractor = { implements = 27.2620424 }
 machine_typewriter = { implements = 0.512901991 }
 machining_hard = { implements = 517.359325 }
@@ -340,7 +339,7 @@ mat_carbide = { implements = 0.797274674 }
 mat_concrete = { shelter = 0.0940652503 }
 mat_glass_wool = { shelter = 6.10297969 }
 mat_hss = { implements = 0.550137831 }
-mat_leather = { wares = 0.637569524 }
+mat_leather = { wares = 0.661498358 }
 mat_lime_concrete = { shelter = 0.0990631694 }
 mat_natural_rubber = { implements = 0.109875128 }
 mat_pewter = { wares = 0.136680202 }
@@ -355,7 +354,7 @@ milking_machine = { implements = 2.00621909 }
 mobile_phone = { comfort = 0.31987772 }
 modern_car = { comfort = 5.70784915 }
 motor_bus = { comfort = 35.0081258 }
-motor_car = { comfort = 5.4076697 }
+motor_car = { comfort = 5.41869423 }
 motor_ship = { comfort = 4083.19917 }
 penny_post = { comfort = 644.464242 }
 personal_computer = { comfort = 0.140014472 }
@@ -366,7 +365,7 @@ radio_set = { comfort = 0.170379784 }
 reaper = { implements = 13.6807767 }
 refrigerator = { wares = 0.684662654 }
 rock_drill = { implements = 1.82436763 }
-safety_bicycle = { comfort = 0.106538764 }
+safety_bicycle = { comfort = 0.106895072 }
 safety_lamp = { implements = 0.341098203 }
 screw_lathe = { implements = 18.738223 }
 seed_drill = { implements = 7.33398876 }
@@ -376,11 +375,11 @@ slide_rule = { comfort = 0.232923857 }
 smartphone = { comfort = 0.465360877 }
 solar_panel = { implements = 0.676655946 }
 spinning_jenny = { implements = 3.90423172 }
-stage_coach = { comfort = 8.57303374 }
+stage_coach = { comfort = 8.60059507 }
 steam_hammer = { implements = 360.521137 }
 steam_shovel = { implements = 450.451925 }
 tableware = { wares = 0.156805277 }
-tallow = { wares = 0.21470518 }
+tallow = { wares = 0.223080272 }
 telegraph_instrument = { comfort = 0.088799766 }
 telephone = { comfort = 0.114996198 }
 television_set = { comfort = 0.183027779 }
@@ -388,10 +387,10 @@ threshing_machine = { implements = 54.3606679 }
 tractor = { implements = 25.3205535 }
 transistor_radio = { comfort = 0.0226039291 }
 tungsten_lamp = { wares = 0.267012051 }
-vacuum_cleaner = { wares = 0.214759763 }
+vacuum_cleaner = { wares = 0.214347738 }
 washing_machine = { wares = 0.943119177 }
 water_frame = { implements = 32.9830081 }
-wireless_telegraph = { comfort = 34.7625046 }
+wireless_telegraph = { comfort = 34.7606871 }
 
 
 # farm: matter's "wheat at 1.5 t a hectare by plough and sickle" (18.1 kg a unit); 8.0086 hours a unit, 100.0 per cent on estimates or fallbacks; rent 2.7647 hours a unit
@@ -1318,13 +1317,13 @@ district = "cryolite pegmatite mines"
 digs = true
 mine = true
 
-# meadow: matter's "hay at 3 t a hectare by plough and sickle"; 1.6925 hours a load, rent 1.2718 hours; A from the game's measured 1750 on pasture (hand.toml). Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed.
+# meadow: matter's "hay at 3 t a hectare by plough and sickle"; 1.8147 hours a load, rent 1.2718 hours; A from the game's measured 1750 on pasture (hand.toml). Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed.
 [[sector]]
 name = "meadow"
 label = "Hay meadow"
 good = "grass"
-alpha = 0.429040282
-A = 515.98
+alpha = 0.412044931
+A = 467.85
 field = "pasture"
 class = "pasture"
 square = "a hay meadow"
@@ -1549,24 +1548,6 @@ heat = 0.00962391137
 labor = 0.00120220581
 capital = { bar_iron = 0.0037474517, iron = 0.79252898, lumber = 0.197056367, mat_brickwork_lime = 3.49421344, tools = 0.0119551094 }
 K0 = 572
-A0 = 1.0
-known = true
-group = "coal"
-fixed_inputs = true
-
-# cpd:NaNO3: matter's "purify nitratine to NaNO3" (from 1750), 18.1 of its units a load; 3.2232 hours a load
-# folded: crushed:270 263.8484 by "crush nitrate caliche ore, rich"; min:nitratine 18.4694 by "hand-sorting of crushed nitrate caliche ore, rich"; work 0.9357 by "a water wheel"
-# ground: water 158.9647
-# plant: salt works (life 25 years, estimated), crushing:timber stamps; its hands' tools, a month of their wages; left out: 1.0618 hours to build and erect a load of monthly capacity; 2 folded rows with no bill
-[[method]]
-name = "make_cpd_nano3"
-label = "Sodium nitrate works"
-output = "cpd_nano3"
-inputs = { ore_nitrate_caliche_ore_rich = 14.5772595 }
-heat = 0
-labor = 0.00860905681
-capital = { bar_iron = 0.0233236152, bricks = 0.736289899, iron = 0.583090379, lumber = 1.26738743, machinery = 0.00854974177, tools = 0.0856111457 }
-K0 = 103
 A0 = 1.0
 known = true
 group = "coal"
@@ -2195,41 +2176,39 @@ fixed_inputs = true
 needs = ["make_mat_concrete"]
 discover = { tools = 30000 }
 
-# mat:hemp: matter's "hemp at 1.5 t a hectare by plough and sickle" (from 1750), 18.1 of its units a load; 7.4498 hours a load
-# folded: cp:Chloride:K 1.3804 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; crushed:252 4.3041 by "crush phosphorite ore, rich"; draught 3.6200 by "a horse's draught"; min:francolite 1.9368 by "hand-sorting of crushed phosphorite ore, rich"; nat:K 0.7240 by "KCl spread"; nat:N 0.7240 by "Chile nitrate spread"; nat:P 0.1086 by "ground phosphate rock"; nat:co2 29.4767 by "draw carbon dioxide from the air"; nat:land 0.0121 by "a hectare of farmland, a year"; ore:252 4.3041 by "mine phosphorite ore, rich"; ore:261 57.5187 by "mine lithium brine ore, rich, 50 m"; work 0.0442 by "a water wheel"
-# ground: land 0.0170, phosphate 4.3041, salt and potash 57.5187, sea 0.0000, water 7.5124
-# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' salt works, crushing:timber stamps, heavy chemicals; its hands' tools, a month of their wages; left out: 0.0494 hours to build and erect a load of monthly capacity
+# mat:hemp: matter's "hemp at 1.5 t a hectare by plough and sickle" (from 1750), 18.1 of its units a load; 8.4279 hours a load
+# folded: cp:Chloride:K 1.3804 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; cpd:NaNO3 4.3932 by "purify nitratine to NaNO3"; crushed:252 4.3041 by "crush phosphorite ore, rich"; crushed:270 64.0409 by "crush nitrate caliche ore, rich"; draught 3.6200 by "a horse's draught"; min:francolite 1.9368 by "hand-sorting of crushed phosphorite ore, rich"; min:nitratine 4.4829 by "hand-sorting of crushed nitrate caliche ore, rich"; nat:K 0.7240 by "KCl spread"; nat:N 0.7240 by "Chile nitrate spread"; nat:P 0.1086 by "ground phosphate rock"; nat:co2 29.4767 by "draw carbon dioxide from the air"; nat:land 0.0121 by "a hectare of farmland, a year"; ore:252 4.3041 by "mine phosphorite ore, rich"; ore:261 57.5187 by "mine lithium brine ore, rich, 50 m"; ore:270 64.0409 by "mine nitrate caliche ore, rich"; work 0.2721 by "a water wheel"
+# ground: land 0.0170, nitrate 64.0409, phosphate 4.3041, salt and potash 57.5187, sea 0.0000, water 46.2295
+# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' salt works, crushing:timber stamps, heavy chemicals; its hands' tools, a month of their wages; left out: 0.3072 hours to build and erect a load of monthly capacity
 [[method]]
 name = "make_mat_hemp"
 label = "Hemp works"
 output = "mat_hemp"
-inputs = { cpd_nano3 = 0.242718641 }
+inputs = {  }
 heat = 0
-labor = 0.0266916886
-capital = { bar_iron = 0.000380471066, bricks = 0.0100611472, cpd_nano3 = 0.485437281, el_pb = 0.0372122797, iron = 0.00951177665, lumber = 0.0324745411, machinery = 0.000116829268, tools = 0.265430476 }
-K0 = 64.7
+labor = 0.0293041787
+capital = { bar_iron = 0.00604154723, bricks = 0.188772431, el_pb = 0.0372122797, iron = 0.151038681, lumber = 0.340093094, machinery = 0.00219201097, tools = 0.291409891 }
+K0 = 67
 A0 = 1.0
 known = true
 group = "textiles"
-fixed_inputs = true
 
-# mat:cotton: matter's "cotton at 1 t a hectare by plough and sickle" (from 1750), 18.1 of its units a load; 15.0235 hours a load
-# folded: cp:Chloride:K 1.0353 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; crushed:252 10.0429 by "crush phosphorite ore, rich"; draught 5.4300 by "a horse's draught"; min:francolite 4.5193 by "hand-sorting of crushed phosphorite ore, rich"; nat:K 0.5430 by "KCl spread"; nat:N 1.2670 by "Chile nitrate spread"; nat:P 0.2534 by "ground phosphate rock"; nat:co2 29.4767 by "draw carbon dioxide from the air"; nat:land 0.0181 by "a hectare of farmland, a year"; ore:252 10.0429 by "mine phosphorite ore, rich"; ore:261 43.1390 by "mine lithium brine ore, rich, 50 m"; work 0.0585 by "a water wheel"
-# ground: land 0.0254, phosphate 10.0429, salt and potash 43.1390, sea 0.0000, water 9.9397
-# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' salt works, crushing:timber stamps, heavy chemicals; its hands' tools, a month of their wages; left out: 0.0726 hours to build and erect a load of monthly capacity
+# mat:cotton: matter's "cotton at 1 t a hectare by plough and sickle" (from 1750), 18.1 of its units a load; 16.7352 hours a load
+# folded: cp:Chloride:K 1.0353 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; cpd:NaNO3 7.6881 by "purify nitratine to NaNO3"; crushed:252 10.0429 by "crush phosphorite ore, rich"; crushed:270 112.0716 by "crush nitrate caliche ore, rich"; draught 5.4300 by "a horse's draught"; min:francolite 4.5193 by "hand-sorting of crushed phosphorite ore, rich"; min:nitratine 7.8450 by "hand-sorting of crushed nitrate caliche ore, rich"; nat:K 0.5430 by "KCl spread"; nat:N 1.2670 by "Chile nitrate spread"; nat:P 0.2534 by "ground phosphate rock"; nat:co2 29.4767 by "draw carbon dioxide from the air"; nat:land 0.0181 by "a hectare of farmland, a year"; ore:252 10.0429 by "mine phosphorite ore, rich"; ore:261 43.1390 by "mine lithium brine ore, rich, 50 m"; ore:270 112.0716 by "mine nitrate caliche ore, rich"; work 0.4573 by "a water wheel"
+# ground: land 0.0254, nitrate 112.0716, phosphate 10.0429, salt and potash 43.1390, sea 0.0000, water 77.6947
+# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' salt works, crushing:timber stamps, heavy chemicals; its hands' tools, a month of their wages; left out: 0.5236 hours to build and erect a load of monthly capacity
 [[method]]
 name = "make_mat_cotton"
 label = "Cotton works"
 output = "mat_cotton"
-inputs = { cpd_nano3 = 0.424757621 }
+inputs = {  }
 heat = 0
-labor = 0.0503173815
-capital = { bar_iron = 0.000887765821, bricks = 0.00754586038, cpd_nano3 = 0.849515242, el_pb = 0.0493279057, iron = 0.0221941455, lumber = 0.0628874983, machinery = 0.0000876219513, tools = 0.500371733 }
-K0 = 34.7
+labor = 0.0548892391
+capital = { bar_iron = 0.0107946491, bricks = 0.320290606, el_pb = 0.0493279057, iron = 0.269866228, lumber = 0.601219966, machinery = 0.00371918993, tools = 0.545835711 }
+K0 = 35.9
 A0 = 1.0
 known = true
 group = "textiles"
-fixed_inputs = true
 
 # mat:leather: matter's "tan hides with bark" (from 1750), 18.1 of its units a load; 10.7019 hours a load
 # folded: nat:bark 18.1000 by "strip oak bark"; nat:hide 51.7143 by "keep a dairy cow (a year): its a raw hide"
@@ -2243,7 +2222,7 @@ inputs = { grass = 20 }
 heat = 0
 labor = 0.0285841963
 capital = { grass = 40, tools = 0.284250162 }
-K0 = 6.53
+K0 = 6.29
 A0 = 1.0
 known = true
 group = "textiles"
@@ -2481,7 +2460,7 @@ inputs = { grass = 6.5625 }
 heat = 0
 labor = 0.00543870192
 capital = { grass = 13.125, tools = 0.054084148 }
-K0 = 20.7
+K0 = 19.9
 A0 = 1.0
 known = true
 group = "estates"
@@ -2497,7 +2476,7 @@ inputs = { grass = 0.98 }
 heat = 0
 labor = 0.000812179487
 capital = { grass = 1.96, tools = 0.0080765661 }
-K0 = 138
+K0 = 133
 A0 = 1.0
 known = true
 group = "estates"
@@ -2513,7 +2492,7 @@ inputs = { grass = 7 }
 heat = 0
 labor = 0.00580128205
 capital = { grass = 14, tools = 0.0576897579 }
-K0 = 19.4
+K0 = 18.7
 A0 = 1.0
 known = true
 group = "estates"
@@ -2529,7 +2508,7 @@ inputs = { cp_chloride_na = 0.230769231, meat = 0.769230769 }
 heat = 0
 labor = 0.000929692636
 capital = { cp_chloride_na = 0.461538462, meat = 1.53846154, tools = 0.0092451535 }
-K0 = 25.1
+K0 = 24.2
 A0 = 1.0
 known = true
 group = "estates"
@@ -2583,18 +2562,18 @@ known = true
 group = "engineering"
 fixed_inputs = true
 
-# prod:cloth:flax: matter's "flax spun and woven by hand" (from 1750), 95.7671958 of its units a load; 395.4755 hours a load
-# folded: cp:Chloride:K 1.0353 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; crushed:252 2.8694 by "crush phosphorite ore, rich"; draught 5.4300 by "a horse's draught"; mat:flax 18.1000 by "flax at 1 t a hectare by plough and sickle"; min:francolite 1.2912 by "hand-sorting of crushed phosphorite ore, rich"; nat:K 0.5430 by "KCl spread"; nat:N 0.5430 by "Chile nitrate spread"; nat:P 0.0724 by "ground phosphate rock"; nat:co2 29.4767 by "draw carbon dioxide from the air"; nat:land 0.0181 by "a hectare of farmland, a year"; ore:252 2.8694 by "mine phosphorite ore, rich"; ore:261 43.1390 by "mine lithium brine ore, rich, 50 m"; work 0.0318 by "a water wheel"
-# ground: land 0.0254, phosphate 2.8694, salt and potash 43.1390, sea 0.0000, water 5.4077
-# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' salt works, crushing:timber stamps, heavy chemicals; its hands' tools, a month of their wages; left out: 0.0360 hours to build and erect a load of monthly capacity
+# prod:cloth:flax: matter's "flax spun and woven by hand" (from 1750), 95.7671958 of its units a load; 396.2091 hours a load
+# folded: cp:Chloride:K 1.0353 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; cpd:NaNO3 3.2949 by "purify nitratine to NaNO3"; crushed:252 2.8694 by "crush phosphorite ore, rich"; crushed:270 48.0307 by "crush nitrate caliche ore, rich"; draught 5.4300 by "a horse's draught"; mat:flax 18.1000 by "flax at 1 t a hectare by plough and sickle"; min:francolite 1.2912 by "hand-sorting of crushed phosphorite ore, rich"; min:nitratine 3.3621 by "hand-sorting of crushed nitrate caliche ore, rich"; nat:K 0.5430 by "KCl spread"; nat:N 0.5430 by "Chile nitrate spread"; nat:P 0.0724 by "ground phosphate rock"; nat:co2 29.4767 by "draw carbon dioxide from the air"; nat:land 0.0181 by "a hectare of farmland, a year"; ore:252 2.8694 by "mine phosphorite ore, rich"; ore:261 43.1390 by "mine lithium brine ore, rich, 50 m"; ore:270 48.0307 by "mine nitrate caliche ore, rich"; work 0.2027 by "a water wheel"
+# ground: land 0.0254, nitrate 48.0307, phosphate 2.8694, salt and potash 43.1390, sea 0.0000, water 34.4456
+# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' salt works, crushing:timber stamps, heavy chemicals; its hands' tools, a month of their wages; left out: 0.2293 hours to build and erect a load of monthly capacity
 [[method]]
 name = "make_cloth_flax"
 label = "Flax cloth works"
 output = "cloth_flax"
-inputs = { cpd_nano3 = 0.182038981, dye = 0.517142857 }
+inputs = { dye = 0.517142857 }
 heat = 0
-labor = 1.06648204
-capital = { bar_iron = 0.000253647377, bricks = 0.00754586038, cpd_nano3 = 0.364077961, dye = 1.03428571, el_pb = 0.0276928593, iron = 0.00634118443, lumber = 0.0226194434, machinery = 0.0000876219513, tools = 10.60543 }
+labor = 1.0684414
+capital = { bar_iron = 0.0044994545, bricks = 0.141579323, dye = 1.03428571, el_pb = 0.0276928593, iron = 0.112486363, lumber = 0.253333358, machinery = 0.00164400823, tools = 10.6249145 }
 K0 = 2
 A0 = 1.0
 known = true
@@ -2644,7 +2623,7 @@ inputs = { dye = 0.517142857, mat_hemp = 1 }
 heat = 0
 labor = 0.673746778
 capital = { dye = 1.03428571, mat_hemp = 2, tools = 6.69994807 }
-K0 = 2.86
+K0 = 2.87
 A0 = 1.0
 known = true
 group = "textiles"
@@ -2968,7 +2947,7 @@ inputs = { mat_hemp = 3.78388411, mat_wire_iron = 15.6706379 }
 heat = 0
 labor = 0.0289723895
 capital = { mat_hemp = 7.56776821, mat_wire_iron = 31.3412758, tools = 0.288110476 }
-K0 = 5.27
+K0 = 5.33
 A0 = 1.0
 known = true
 group = "building"
@@ -3560,7 +3539,7 @@ inputs = { machining_medium = 0.0000558004576, mat_leather = 0.0357122928, mat_n
 heat = 0
 labor = 0.000106600129
 capital = { machining_medium = 0.000111600915, mat_leather = 0.0714245857, mat_natural_rubber = 0.214273757, steel = 1.71419006, tools = 0.00106006493 }
-K0 = 15.4
+K0 = 15.3
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4495,24 +4474,24 @@ fixed_inputs = true
 needs = ["make_mat_glass"]
 discover = { machinery = 16000 }
 
-# prod:inv:film_print: matter's "a print of a film, two hours on celluloid" (from 1910), 1 of its units a load; 0.1128 hours a load
-# folded: cpd:HNO3 5.0000 by "nitric acid from saltpetre"; heat:200 2.0075 by "burn methane with cold blast in fireclay at 200 C"; min:methane 0.0676 by "gas plant of natural gas field ore, rich, 54 m"
-# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals; its hands' tools, a month of their wages; left out: 0.1068 hours to build and erect a load of monthly capacity
+# prod:inv:film_print: matter's "a print of a film, two hours on celluloid" (from 1910), 1 of its units a load; 0.7039 hours a load
+# folded: cpd:HNO3 5.0000 by "nitric acid from saltpetre"; cpd:NaNO3 6.7443 by "purify nitratine to NaNO3"; crushed:270 70.2236 by "crush nitrate caliche ore, rich"; heat:200 2.0075 by "burn methane with cold blast in fireclay at 200 C"; min:methane 0.0676 by "gas plant of natural gas field ore, rich, 54 m"; min:nitratine 6.8819 by "froth flotation of crushed nitrate caliche ore, rich"; work 3.5268 by "a motor"
+# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals, salt works, crushing; its hands' tools, a month of their wages; left out: 0.3563 hours to build and erect a load of monthly capacity
 [[method]]
 name = "make_film_print"
 label = "Film print works"
 output = "film_print"
-inputs = { cpd_h2so4 = 0.214972646, cpd_nano3 = 0.372611654, el_ag = 0.00276243094, ore_natural_gas_field_ore_rich_54_m = 0.0049827521, paper = 2.20507166 }
+inputs = { cpd_h2so4 = 0.214972646, el_ag = 0.00276243094, electricity = 0.00422408173, ore_natural_gas_field_ore_rich_54_m = 0.0049827521, ore_nitrate_caliche_ore_rich = 3.87975483, paper = 2.20507166 }
 heat = 0
-labor = 0.000301180119
-capital = { cpd_h2so4 = 0.429945291, cpd_nano3 = 0.745223307, el_ag = 0.00552486188, el_pb = 0.119530643, lumber = 0.0382514288, ore_natural_gas_field_ore_rich_54_m = 0.00996550421, paper = 4.41014333, tools = 0.00299502903 }
-K0 = 12.3
+labor = 0.00187997564
+capital = { bricks = 0.274350197, cpd_h2so4 = 0.429945291, el_ag = 0.00552486188, el_pb = 0.119530643, electricity = 0.00844816346, iron = 0.0513203569, lumber = 0.0890130713, machinery = 0.00318573342, mat_concrete = 0.100502366, ore_natural_gas_field_ore_rich_54_m = 0.00996550421, ore_nitrate_caliche_ore_rich = 7.75950966, paper = 4.41014333, steel = 0.0174489213, tools = 0.018695064 }
+K0 = 12.6
 A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_h2so4", "make_el_ag"]
-discover = { machinery = 24000 }
+discover = { electricity = 45000 }
 
 # prod:inv:industrial_robot: matter's "an industrial robot arm" (from 1990), 1 of its units a load; 1.8303 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages

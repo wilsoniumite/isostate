@@ -552,8 +552,8 @@ pub fn export(root: &Path) -> Result<Export, String> {
         for &g in &market {
             cards.insert(g, card(&mx, &ch, &map, &unit_kg, tools_h, &cache, &market, g, row_of(&lands, g).ok_or_else(|| format!("{}: no row", mx.key(g)))?, need.get(&g), lands.get(&g))?);
         }
-        // (an ore below the soil's nutrients, a crop's spread of phosphate rock or potash, is folded however
-        // many buy it: it prices what the soil gives, `Folder::soil`)
+        // (what lies below the soil's nutrients, a crop's spread of nitrate, phosphate rock or potash, is folded
+        // however many buy it: it prices what the soil gives, `Folder::soil`)
         let names: BTreeMap<String, usize> = cards.iter().map(|(&g, c)| (c.name.clone(), g)).collect();
         let mut buyers: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
         for (&b, c) in &cards {

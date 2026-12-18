@@ -799,9 +799,9 @@ pub struct Folder<'a> {
     /// a plant a way row takes a share of (the export's cards of inventions: a ship's engines, a radio's
     /// transistors)
     pub fold_inv: bool,
-    /// The soil's nutrients (the export's `nat:N`, `nat:K`, `nat:P`): an ore below one of them is folded, never
-    /// bought, since it prices what a farm draws from its soil and no farm of 1750 bought ore for it (goods.md,
-    /// piece 4: every ore bought is dug by a mine on its deposit)
+    /// The soil's nutrients (the export's `nat:N`, `nat:K`, `nat:P`): every good below one of them is folded,
+    /// never bought, since it prices what a farm draws from its soil, and no farm of 1750 bought Chile nitrate
+    /// or ore for it (goods.md, piece 4: every ore bought is dug by a mine on its deposit)
     pub soil: BTreeSet<usize>,
 }
 
@@ -856,7 +856,7 @@ impl<'a> Folder<'a> {
             *acc.dropped.entry(format!("{key} (a plant of the top layer, not a flow)")).or_insert(0.0) += need;
             return;
         }
-        let world = self.count.get(&g).or_else(|| self.map.of.get(&g)).filter(|_| !(soil && key.starts_with("ore:")));
+        let world = self.count.get(&g).or_else(|| self.map.of.get(&g)).filter(|_| !soil);
         if let Some((w, per)) = world {
             let units = need / per;
             match self.map.fuel.get(w) {
