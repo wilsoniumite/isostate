@@ -961,3 +961,57 @@ pub fn utc(secs: u64) -> String {
     let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02} UTC", rest / 3_600, rest % 3_600 / 60)
 }
+
+// ---------------------------------------------------------------- kept in a saved game (state_file.rs)
+
+use crate::state_file::{keep, keep_enum, keep_json};
+keep!(Game { sim, rules, orders, started, month, waiting, outcomes, begun });
+keep_enum!(Rules { Game });
+keep_json!(Given, Order);
+keep!(Outcome { order, result });
+keep_enum!(Done { Done, Waits });
+keep!(Switches { settlers, ideas_by_sea, experimental });
+
+/// The head of a save of `game` written at `now` (seconds since 1970): what the
+/// Load page lists (state_file.rs, `Head`).
+pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file::Head {
+    let P = &game.sim.params;
+    let region = match (P.land.globe.lat, P.land.globe.lon) {
+        (Some(lat), Some(lon)) => format!("{:.0}\u{b0}{} {:.0}\u{b0}{}", lat.abs(), if lat < 0.0 { "S" } else { "N" }, lon.abs(), if lon < 0.0 { "W" } else { "E" }),
+        _ => "where the planet puts it".to_string(),
+    };
+    crate::state_file::Head {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        name: name.to_string(),
+        saved: utc(now),
+        written: now,
+        planet: P.seed,
+        settings: game.island(),
+        land_model: P.land.globe.model(),
+        region,
+        start: if game.at_landfall() { "landfall" } else { "settled" }.to_string(),
+        year: game.last_year(),
+        month: game.month,
+        to: game.to(),
+        people: game.sim.st.pop.iter().sum::<f64>().max(0.0).round() as u64,
+        started: game.started,
+        edits: game.orders.len() + game.waiting.len(),
+        check: check(&game.sim),
+        rules: rules_id(game.rules).fingerprint,
+        auto,
+    }
+}
+
+/// Write `game` to `path` as a save named `name`, with the picture `png` if
+/// there is one, copying from `last` the blocks it already holds (state_file.rs).
+/// Says the blocks written, to copy from the next time.
+pub fn write_file(path: &std::path::Path, game: &Game, name: &str, auto: bool, png: Option<&[u8]>, now: u64, last: &crate::state_file::Packed) -> Result<crate::state_file::Packed, String> {
+    crate::state_file::write(path, &head(game, name, auto, now), png, game, last)
+}
+
+/// Open the save at `path`: its head, and the game as it was left, in the
+/// month it was left (state_file.rs). Nothing is played.
+pub fn open_file(path: &std::path::Path) -> Result<(crate::state_file::Head, Game, crate::state_file::Packed), String> {
+    let (head, _png, game, packed) = crate::state_file::read::<Game>(path)?;
+    Ok((head, game, packed))
+}

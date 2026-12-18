@@ -815,4 +815,3 @@ pub fn links_out(st: &State) -> Vec<LinkOut> {
     }
     out
 }
-

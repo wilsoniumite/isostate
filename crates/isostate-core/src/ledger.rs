@@ -365,3 +365,7 @@ mod tests {
         }
     }
 }
+
+// kept in a saved game (state_file.rs)
+crate::state_file::keep!(Line { town, who, goods, fold, ask, got, by_rule });
+crate::state_file::keep_enum!(Fold { ByTown, EachRow });
