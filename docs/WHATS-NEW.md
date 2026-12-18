@@ -8,6 +8,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
 
+**Maps in layers, graphs on the timeline.** The map's column stacks views: price in colour, reach as contours, towns as discs. Each layer has its own weight, so the price of grain shows through the traffic. A strip over the timeline graphs a place, four pins or a drawn area against the region. The borders no longer pretend to be roads.
+
+**A search for the map.** The map's column has a search box. Type coal, and it offers coal's price, output and deposits. Workers on the land is a new view. The map now follows the good you open.
+
 **Ores come from the planet.** Every ore is dug where the planet laid it. A region with no copper goes without copper. Every coast makes its own salt. The map's Missing row names what the region lacks.
 
 **One window.** The menu and the game share one window now. While a game is made, you watch its planet being made. Leaving a game brings back the menu at once. The window no longer blinks out and back like a shy lighthouse.

@@ -771,7 +771,7 @@ mod tests {
     /// roads seek their ways over the ground: both are asserted.
     #[test]
     fn the_carts_and_the_traffic_view_find_no_way_on_the_main_thread() {
-        use crate::overlay::{MapOverlay, Overlay, Scale};
+        use crate::overlay::{MapOverlay, Row, Scale, M};
         use std::sync::Arc;
         let mut game = isostate_core::save::Game::small(7, 0, 0);
         assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
@@ -843,8 +843,8 @@ mod tests {
         assert!(carts(&mut w) > 0);
         assert_eq!(w.resource::<Roads>().year(), Some(k));
         // the view opened: its ribbons are of the year whose roads are on screen, along the ways found
-        w.resource_mut::<MapOverlay>().kind = Some(Overlay::Traffic);
-        w.resource_mut::<MapOverlay>().scale = Some(Scale { lo: 1.0, hi: 1000.0, log: true });
+        w.resource_mut::<MapOverlay>().show(M::TRAFFIC);
+        w.resource_mut::<MapOverlay>().scales[Row::Flows as usize] = Some(Scale { lo: 1.0, hi: 1000.0, log: true });
         // (laid off the main thread, and shown when laid: a frame each, a little apart, until they are)
         let shown = |w: &mut World| w.query_filtered::<&Visibility, With<crate::traffic::Ribbons>>().iter(w).all(|v| *v == Visibility::Inherited);
         let mut opened = 0.0f64;
@@ -863,7 +863,7 @@ mod tests {
         // passed alone.) The ribbons laid before stay on screen while the
         // new ones are laid, so the frames are run for long enough to take the laying in, some
         // ten times the 20 ms it takes.
-        w.resource_mut::<MapOverlay>().scale = Some(Scale { lo: 1.0, hi: 2000.0, log: true });
+        w.resource_mut::<MapOverlay>().scales[Row::Flows as usize] = Some(Scale { lo: 1.0, hi: 2000.0, log: true });
         let mut again = 0.0f64;
         for _ in 0..40 {
             again = again.max(run(&mut w));

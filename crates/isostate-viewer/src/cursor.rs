@@ -186,7 +186,7 @@ fn outlines(mut o: ResMut<Outline>, data: Res<Data>, tl: Res<Timeline>, picked: 
 }
 
 /// A closed line on the map, draped on the ground a hair above it.
-fn closed(b: &mut Builder, data: &Data, pts: &[(f32, f32)], floor: f32, width: f32, col: [f32; 4]) {
+pub fn closed(b: &mut Builder, data: &Data, pts: &[(f32, f32)], floor: f32, width: f32, col: [f32; 4]) {
     if pts.len() < 3 {
         return;
     }

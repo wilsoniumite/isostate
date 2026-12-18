@@ -298,7 +298,7 @@ struct Seen {
     leaf: [bool; isostate_gen::trees::LEAF_GROUPS],
     tab: Option<crate::ui::Tab>,
     dirty: u64,
-    map: (Option<crate::overlay::Overlay>, usize),
+    map: (crate::overlay::Stack, usize, usize),
     cam: (Vec3, f32, f32, f32),
     entities: u32,
     /// whole years and camera's builds begun to go on screen (`Shown::swaps`)
@@ -844,7 +844,7 @@ fn end(world: &mut World) {
             leaf: std::array::from_fn(|g| isostate_gen::trees::in_leaf(phase, g)),
             tab: ui.tab,
             dirty: ui.dirty,
-            map: (ov.kind, ov.kind.map_or(ov.good, |k| ov.which(k))),
+            map: ov.seen(),
             cam: (orbit.target, orbit.yaw, orbit.tilt(), orbit.dist),
             entities: world.entities().count_spawned(),
             swaps: world.resource::<Shown>().swaps,

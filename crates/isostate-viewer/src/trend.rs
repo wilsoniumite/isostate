@@ -71,13 +71,14 @@ pub fn parse_word(w: &str) -> Option<Option<Span>> {
     Span::parse(rest).map(Some)
 }
 
-/// Whether a view has a trend: those that colour by an amount that can rise
-/// and fall in proportion. The market areas are no amount; the way to market
-/// and the deposits are, but their change is a road or a pit, which the plain
-/// view shows; when town ground joined does not change. The traffic's ribbons
-/// are not coloured by change (the build notes say why).
-pub fn trends(kind: Overlay) -> bool {
-    matches!(kind, Overlay::Residents | Overlay::Wages | Overlay::Rent | Overlay::Price | Overlay::Made)
+/// Whether a measure has a trend: those that colour by an amount that can
+/// rise and fall in proportion (the table's `trend`). The market areas are no
+/// amount; the way to market and the deposits are, but their change is a road
+/// or a pit, which the plain view shows; when town ground joined does not
+/// change. The traffic's ribbons are not coloured by change (the build notes
+/// say why).
+pub fn trends(kind: M) -> bool {
+    kind.trends()
 }
 
 /// Under this, the scale's ends never stand: a calm island, whose figures
@@ -134,69 +135,18 @@ pub struct Figures {
     /// each town's figure: its own (wages, prices, what it made), or its
     /// squares' together (residents, all of them; rent, the mean of its market's)
     pub towns: Vec<Option<f32>>,
+    /// where it goes by towns, whether each town's figure lies on its own
+    /// ground only (a good of the works) or over its whole market area
+    pub on_town_ground: bool,
 }
 
-/// The figures of year `k` a view's trend is reckoned from. None where the
-/// view has no trend or the year shows nothing.
-pub fn figures(r: &Replay, k: usize, kind: Overlay, which: usize) -> Option<Figures> {
+/// The figures of year `k` a view's trend is reckoned from (the table's
+/// `Trend::figures`). None where the view has no trend or the year shows nothing.
+pub fn figures(r: &Replay, k: usize, kind: M, which: usize) -> Option<Figures> {
     if k >= r.filled.min(r.ny) {
         return None;
     }
-    let nt = r.header.towns.len();
-    let lands = || (0..r.n).filter(|&c| land(r, c));
-    match kind {
-        Overlay::Residents => {
-            if !r.kept() {
-                return None;
-            }
-            let mut cells = vec![None; r.n];
-            let mut towns = vec![0.0f32; nt];
-            for c in lands().filter(|&c| r.joined(k, c).is_some()) {
-                let v = r.residents(k, c);
-                if v > 0.0 {
-                    cells[c] = Some(v);
-                    if let Some(t) = market(r, k, c) {
-                        towns[t] += v;
-                    }
-                }
-            }
-            Some(Figures { cells, towns: towns.into_iter().map(Some).collect() })
-        }
-        Overlay::Rent => {
-            if r.rent.is_empty() {
-                return None;
-            }
-            let mut cells = vec![None; r.n];
-            let mut sum = vec![(0.0f32, 0usize); nt];
-            for c in lands() {
-                let Some(v) = rent_year(r, k, c).filter(|&v| v > 0.0) else { continue };
-                cells[c] = Some(v);
-                if let Some(t) = market(r, k, c) {
-                    sum[t].0 += v;
-                    sum[t].1 += 1;
-                }
-            }
-            Some(Figures { cells, towns: sum.into_iter().map(|(s, n)| (n > 0).then(|| s / n as f32)).collect() })
-        }
-        Overlay::Wages | Overlay::Price => {
-            if !(if kind == Overlay::Wages { !r.town_wage.is_empty() } else { !r.town_price.is_empty() && made(r, k, which, None) }) {
-                return None;
-            }
-            let mut towns = vec![None; nt];
-            for t in markets(r, k) {
-                towns[t] = if kind == Overlay::Wages { wage(r, k, t) } else { price(r, k, t, which) };
-            }
-            Some(Figures { cells: Vec::new(), towns })
-        }
-        Overlay::Made => {
-            let m = made_map(r, k, which)?;
-            let mut towns: Vec<Option<f32>> = m.towns.iter().map(|&v| Some(v)).collect();
-            towns.resize(nt, None);
-            let cells = if m.by_land { m.cells.into_iter().map(Some).collect() } else { Vec::new() };
-            Some(Figures { cells, towns })
-        }
-        _ => None,
-    }
+    (kind.row().trend.as_ref()?.figures)(r, k, which)
 }
 
 /// What became of each square and each town of a view over the span to year `k`.
@@ -216,20 +166,20 @@ pub struct TrendMap {
 
 /// The trend of a view over `span` to year `k`. None before the span's first
 /// year is held, or where the view has no trend or shows nothing in year `k`.
-pub fn trend_map(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span) -> Option<TrendMap> {
+pub fn trend_map(r: &Replay, k: usize, kind: M, which: usize, span: Span) -> Option<TrendMap> {
     if !trends(kind) {
         return None;
     }
     let from = k.checked_sub(span.years())?;
     let now = figures(r, k, kind, which)?;
     // a good not made at the span's start has no figures then: every town's making of it is new
-    let then = figures(r, from, kind, which).unwrap_or(Figures { cells: vec![None; now.cells.len()], towns: vec![None; now.towns.len()] });
+    let then = figures(r, from, kind, which).unwrap_or(Figures { cells: vec![None; now.cells.len()], towns: vec![None; now.towns.len()], on_town_ground: now.on_town_ground });
     let n = span.years();
     let towns: Vec<Change> = (0..now.towns.len()).map(|t| rate(then.towns.get(t).copied().flatten(), now.towns[t], n)).collect();
     let by_town = now.cells.is_empty();
     let mut cells = vec![Change::Nothing; r.n];
     if by_town {
-        let works = kind == Overlay::Made;
+        let works = now.on_town_ground;
         for c in (0..r.n).filter(|&c| land(r, c)) {
             let Some(t) = market(r, k, c) else { continue };
             // a good of the works is each town's over its own ground, as the plain view lays it
@@ -264,7 +214,7 @@ impl TrendMap {
 /// Year `k`'s own ends of a view's trend: even about nought, each as far out
 /// as the rate the twentieth part of the squares or towns lie beyond on either
 /// side together (`ranges::trimmed`), never nearer than `LEAST_END`.
-pub fn trend_ends(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span) -> Option<Ends> {
+pub fn trend_ends(r: &Replay, k: usize, kind: M, which: usize, span: Span) -> Option<Ends> {
     let m = trend_map(r, k, kind, which, span)?;
     let mut size: Vec<f32> = m.rates().into_iter().map(f32::abs).collect();
     size.sort_by(f32::total_cmp);

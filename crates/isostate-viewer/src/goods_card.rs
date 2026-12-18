@@ -375,6 +375,11 @@ impl Walk {
         self.here.is_some()
     }
 
+    /// The good or group open, the trail's last step (the map's good follows it: overlay.rs).
+    pub fn here(&self) -> Option<Set> {
+        self.here
+    }
+
     pub fn open(&mut self, set: Set) {
         if self.here == Some(set) {
             return;

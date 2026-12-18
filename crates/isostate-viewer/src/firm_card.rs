@@ -443,11 +443,11 @@ fn draw(
     live: Option<Res<crate::live::Live>>,
     q: Query<(Entity, Option<&Children>), With<FirmCard>>,
     mut drawn: Local<Option<Plan>>,
-    mut seen: Local<Option<(Option<Pick>, usize, u64, Option<crate::overlay::Overlay>, usize, Option<usize>, bool)>>,
+    mut seen: Local<Option<(Option<Pick>, usize, u64, (crate::overlay::Stack, usize, usize), Option<usize>, bool)>>,
 ) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
     // nothing it is made from has changed: the plan is not made again
-    let key = (picked.what, k, answers.as_ref().map_or(0, |a| a.version), ov.kind, ov.kind.map_or(0, |kind| ov.which(kind)), ov.month(), live.as_ref().is_some_and(|l| crate::inspector::at_present(&tl, &data, l)));
+    let key = (picked.what, k, answers.as_ref().map_or(0, |a| a.version), ov.seen(), ov.month(), live.as_ref().is_some_and(|l| crate::inspector::at_present(&tl, &data, l)));
     if *seen == Some(key) {
         return;
     }

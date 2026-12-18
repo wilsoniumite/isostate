@@ -250,7 +250,7 @@ pub struct Choices {
     /// which of `RELIEFS`
     pub relief: usize,
     pub size: (u32, u32),
-    /// a map view's word (`overlay::Overlay::word`), or None for the plain map
+    /// a map view's word (`overlay::Ready::word`), or None for the plain map
     pub view: Option<String>,
     /// the island's settings (isostate_core::island), each None as the usual
     /// island has it; said on the command line only where the start and the
@@ -504,7 +504,7 @@ impl Field {
 
 /// The map views, as their chips name them, and their words (`overlay.rs`).
 fn views() -> Vec<(Option<String>, String)> {
-    std::iter::once((None, "Plain".to_string())).chain(crate::overlay::Overlay::ALL.iter().map(|o| (Some(o.word().to_string()), o.chip().to_string()))).collect()
+    std::iter::once((None, "Plain".to_string())).chain(crate::overlay::READY.iter().map(|s| (Some(s.word.to_string()), s.name.to_string()))).collect()
 }
 
 /// Where `x` is in `list`, or the nearest below it.

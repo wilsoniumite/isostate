@@ -169,6 +169,16 @@ impl Rects {
         self
     }
 
+    /// The places with the strip of graph over the timeline (graph.rs) `h` tall: everything that
+    /// stood down to the timeline stops above the strip.
+    pub fn with_strip(mut self, h: f32) -> Rects {
+        for r in [&mut self.rail, &mut self.panel, &mut self.wide, &mut self.page, &mut self.column, &mut self.map, &mut self.toasts] {
+            r.h = (r.h - h).max(0.0);
+        }
+        self.map_foot.y -= h;
+        self
+    }
+
     pub fn get(&self, s: Slot) -> R {
         match s {
             Slot::Rail => self.rail,
@@ -205,6 +215,10 @@ pub struct Layout {
     pub wide_open: bool,
 }
 
+/// How tall the strip of graph over the timeline stands (graph.rs): nought while no map view is on.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
+pub struct StripHeight(pub f32);
+
 /// The panel's width, as the side panel asks for it (ui.rs): none while it is shut.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct PanelWidth(pub Option<f32>);
@@ -216,7 +230,7 @@ impl Default for PanelWidth {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Layout>().init_resource::<PanelWidth>().add_systems(PostUpdate, place.before(bevy::ui::UiSystems::Layout));
+    app.init_resource::<Layout>().init_resource::<PanelWidth>().init_resource::<StripHeight>().add_systems(PostUpdate, place.before(bevy::ui::UiSystems::Layout));
 }
 
 /// Work the places out again when anything they come from has changed, and put each card in its own.
@@ -224,6 +238,7 @@ fn place(
     windows: Query<&Window, With<PrimaryWindow>>,
     cams: Query<&Camera>,
     panel: Res<PanelWidth>,
+    strip: Res<StripHeight>,
     mut layout: ResMut<Layout>,
     clocks: Query<(&Place, &ComputedNode)>,
     wides: Query<(&Place, &Visibility)>,
@@ -240,6 +255,9 @@ fn place(
     // the clock's card is as tall as what it holds (a sandbox's has Run on)
     let clock_h = clocks.iter().find(|(p, _)| p.slot == Slot::Clock).map_or(0.0, |(_, c)| c.size().y * c.inverse_scale_factor);
     let mut rects = Rects::of(size.x, size.y, top, clock_h, panel.0);
+    if strip.0 > 0.0 {
+        rects = rects.with_strip(strip.0);
+    }
     let wide_open = wides.iter().any(|(p, v)| p.slot == Slot::Wide && *v != Visibility::Hidden);
     if wide_open {
         rects = rects.with_wide_open();
