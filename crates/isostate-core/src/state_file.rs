@@ -48,6 +48,15 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// (Layout 10 follows the save as a list of edits, whose last layout was 9.)
 pub const LAYOUT: u32 = 10;
 
+/// The fingerprint of what a game is kept as in this layout (`fingerprint`
+/// of `save::Game`). A test holds the two together: a change to what a
+/// struct keeps changes the fingerprint, and then `LAYOUT` is changed too and
+/// this set to the new fingerprint. (A fingerprint changed by nothing kept,
+/// as a type moved to another module of the same name, or a new compiler's
+/// way of naming a type, is set here without changing `LAYOUT`.) A save's
+/// head carries it, and a save whose fingerprint is another is not opened.
+pub const SHAPE: u64 = 0xb26c_ad26_4955_473a;
+
 // ---------------------------------------------------------------- writing and reading
 
 /// Where kept bytes go: a buffer that is cut into blocks as it grows.
@@ -214,6 +223,11 @@ pub trait Keep: Sized {
     /// The least bytes one value takes, for `Reader::len`.
     const LEAST: usize = 0;
 
+    /// What a value is kept as, for the layout's fingerprint (`Shape`): a
+    /// struct its fields, by name and type, and an enum its kinds. A number,
+    /// or a type kept by hand, adds nothing: its parent names its type.
+    fn shape(_: &mut Shape) {}
+
     /// A struct's fields by name, each as its bytes: to find what differs
     /// between two values, and what each part weighs. Empty for anything else.
     fn parts(&self) -> Vec<(&'static str, Vec<u8>)> {
@@ -365,6 +379,9 @@ impl Keep for String {
 }
 
 impl<T: Keep> Keep for Vec<T> {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+    }
     const LEAST: usize = 8;
     fn put(&self, w: &mut Writer) {
         self.len().put(w);
@@ -378,6 +395,9 @@ impl<T: Keep> Keep for Vec<T> {
 }
 
 impl<T: Keep> Keep for Box<[T]> {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+    }
     const LEAST: usize = 8;
     fn put(&self, w: &mut Writer) {
         self.len().put(w);
@@ -389,6 +409,9 @@ impl<T: Keep> Keep for Box<[T]> {
 }
 
 impl<T: Keep> Keep for Box<T> {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+    }
     const LEAST: usize = T::LEAST;
     fn put(&self, w: &mut Writer) {
         (**self).put(w);
@@ -401,6 +424,9 @@ impl<T: Keep> Keep for Box<T> {
 /// Kept as the value it points to. Two `Arc`s of one value come back as two
 /// values: where sharing matters (the books' history) one `Arc` is kept.
 impl<T: Keep> Keep for Arc<T> {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+    }
     const LEAST: usize = T::LEAST;
     fn put(&self, w: &mut Writer) {
         (**self).put(w);
@@ -411,6 +437,9 @@ impl<T: Keep> Keep for Arc<T> {
 }
 
 impl<T: Keep> Keep for Option<T> {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+    }
     const LEAST: usize = 1;
     fn put(&self, w: &mut Writer) {
         match self {
@@ -431,6 +460,10 @@ impl<T: Keep> Keep for Option<T> {
 }
 
 impl<T: Keep, E: Keep> Keep for Result<T, E> {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+        E::shape(s);
+    }
     const LEAST: usize = 1;
     fn put(&self, w: &mut Writer) {
         match self {
@@ -454,6 +487,9 @@ impl<T: Keep, E: Keep> Keep for Result<T, E> {
 }
 
 impl<T: Keep, const K: usize> Keep for [T; K] {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+    }
     const LEAST: usize = T::LEAST * K;
     fn put(&self, w: &mut Writer) {
         T::put_many(self, w);
@@ -468,6 +504,9 @@ macro_rules! keep_tuple {
     ($($n:tt $t:ident),*) => {
         impl<$($t: Keep),*> Keep for ($($t,)*) {
             const LEAST: usize = 0 $(+ $t::LEAST)*;
+            fn shape(s: &mut Shape) {
+                $( $t::shape(s); )*
+            }
             fn put(&self, w: &mut Writer) {
                 $( self.$n.put(w); )*
             }
@@ -484,6 +523,10 @@ keep_tuple!(0 A, 1 B, 2 C, 3 D, 4 E);
 keep_tuple!(0 A, 1 B, 2 C, 3 D, 4 E, 5 F);
 
 impl<K: Keep + Ord, V: Keep> Keep for BTreeMap<K, V> {
+    fn shape(s: &mut Shape) {
+        K::shape(s);
+        V::shape(s);
+    }
     const LEAST: usize = 8;
     fn put(&self, w: &mut Writer) {
         self.len().put(w);
@@ -505,6 +548,9 @@ impl<K: Keep + Ord, V: Keep> Keep for BTreeMap<K, V> {
 }
 
 impl<K: Keep + Ord> Keep for BTreeSet<K> {
+    fn shape(s: &mut Shape) {
+        K::shape(s);
+    }
     const LEAST: usize = 8;
     fn put(&self, w: &mut Writer) {
         self.len().put(w);
@@ -525,6 +571,10 @@ impl<K: Keep + Ord> Keep for BTreeSet<K> {
 /// A map with no order of its own, written in the order of its keys, so that
 /// the same map is the same bytes.
 impl<K: Keep + Ord + std::hash::Hash + Eq, V: Keep, S: std::hash::BuildHasher + Default> Keep for HashMap<K, V, S> {
+    fn shape(s: &mut Shape) {
+        K::shape(s);
+        V::shape(s);
+    }
     const LEAST: usize = 8;
     fn put(&self, w: &mut Writer) {
         let mut pairs: Vec<(&K, &V)> = self.iter().collect();
@@ -547,6 +597,9 @@ impl<K: Keep + Ord + std::hash::Hash + Eq, V: Keep, S: std::hash::BuildHasher + 
 }
 
 impl<K: Keep + Ord + std::hash::Hash + Eq, S: std::hash::BuildHasher + Default> Keep for std::collections::HashSet<K, S> {
+    fn shape(s: &mut Shape) {
+        K::shape(s);
+    }
     const LEAST: usize = 8;
     fn put(&self, w: &mut Writer) {
         let mut keys: Vec<&K> = self.iter().collect();
@@ -567,6 +620,9 @@ impl<K: Keep + Ord + std::hash::Hash + Eq, S: std::hash::BuildHasher + Default> 
 }
 
 impl<T: Keep> Keep for std::collections::VecDeque<T> {
+    fn shape(s: &mut Shape) {
+        T::shape(s);
+    }
     const LEAST: usize = 8;
     fn put(&self, w: &mut Writer) {
         self.len().put(w);
@@ -598,6 +654,12 @@ macro_rules! keep {
             fn get(r: &mut $crate::state_file::Reader) -> Result<Self, String> {
                 Ok($t { $( $f: $crate::state_file::Keep::get(r).map_err(|e| format!("{}.{}: {e}", stringify!($t), stringify!($f)))?, )* $( $d: Default::default(), )* })
             }
+            fn shape(s: &mut $crate::state_file::Shape) {
+                if s.new_kind(stringify!($t)) {
+                    let fields = vec![ $( (stringify!($f), $crate::state_file::Shape::field(s, |x: &$t| &x.$f)), )* ];
+                    s.kind(stringify!($t), &fields);
+                }
+            }
         }
     };
     ($t:ident { $($f:ident),* $(,)? }) => {
@@ -608,6 +670,12 @@ macro_rules! keep {
             }
             fn get(r: &mut $crate::state_file::Reader) -> Result<Self, String> {
                 Ok($t { $( $f: $crate::state_file::Keep::get(r).map_err(|e| format!("{}.{}: {e}", stringify!($t), stringify!($f)))?, )* })
+            }
+            fn shape(s: &mut $crate::state_file::Shape) {
+                if s.new_kind(stringify!($t)) {
+                    let fields = vec![ $( (stringify!($f), $crate::state_file::Shape::field(s, |x: &$t| &x.$f)), )* ];
+                    s.kind(stringify!($t), &fields);
+                }
             }
             fn parts(&self) -> Vec<(&'static str, Vec<u8>)> {
                 vec![ $( (stringify!($f), $crate::state_file::bytes_of(&self.$f)), )* ]
@@ -630,6 +698,11 @@ macro_rules! keep_json {
                 let text: String = $crate::state_file::Keep::get(r)?;
                 serde_json::from_str(&text).map_err(|e| format!("{}: {e}", stringify!($t)))
             }
+            fn shape(s: &mut $crate::state_file::Shape) {
+                if s.new_kind(stringify!($t)) {
+                    s.kind(stringify!($t), &[("as", "JSON".to_string())]);
+                }
+            }
         }
     )*};
 }
@@ -650,6 +723,11 @@ macro_rules! keep_enum {
                 let all = [$($t::$v),*];
                 let k: u8 = $crate::state_file::Keep::get(r)?;
                 all.get(k as usize).copied().ok_or_else(|| format!("{} of kind {k}", stringify!($t)))
+            }
+            fn shape(s: &mut $crate::state_file::Shape) {
+                if s.new_kind(stringify!($t)) {
+                    s.kind(stringify!($t), &[ $( (stringify!($v), String::new()), )* ]);
+                }
             }
         }
     };
@@ -696,10 +774,77 @@ macro_rules! keep_variants {
                 )*
                 Err(format!("{} of kind {tag}", stringify!($t)))
             }
+            fn shape(s: &mut $crate::state_file::Shape) {
+                if s.new_kind(stringify!($t)) {
+                    let mut kinds: Vec<(&'static str, String)> = Vec::new();
+                    $(
+                        #[allow(unused_mut)]
+                        let mut carries: Vec<String> = Vec::new();
+                        $( $( carries.push(stringify!($x).to_string()); )* )?
+                        $( $( carries.push(format!("{}: {}", stringify!($f), $crate::state_file::Shape::field(s, |x: &$t| match x { $t::$v { $f, .. } => $f, _ => unreachable!() }))); )* )?
+                        kinds.push((stringify!($v), carries.join(", ")));
+                    )*
+                    s.kind(stringify!($t), &kinds);
+                }
+            }
         }
     };
 }
 pub(crate) use keep_variants;
+
+/// What a game is kept as, struct by struct, for the fingerprint of the
+/// layout (`fingerprint`): each struct's fields by name and type, and each
+/// enum's kinds. A field added, taken away, moved or given another type
+/// changes it, and so the bytes of every save; a test holds it to `SHAPE`,
+/// so that `LAYOUT` is changed with it and an earlier save is refused in a
+/// sentence, not read into the wrong places.
+#[derive(Default)]
+pub struct Shape {
+    kinds: BTreeMap<&'static str, String>,
+}
+
+impl Shape {
+    /// Whether the kind of that name is yet to be described (and it is now
+    /// taken as described, so that a kind that holds itself ends).
+    pub fn new_kind(&mut self, name: &'static str) -> bool {
+        if self.kinds.contains_key(name) {
+            return false;
+        }
+        self.kinds.insert(name, String::new());
+        true
+    }
+
+    pub fn kind(&mut self, name: &'static str, parts: &[(&'static str, String)]) {
+        let words: Vec<String> = parts.iter().map(|(n, t)| if t.is_empty() { n.to_string() } else { format!("{n}: {t}") }).collect();
+        self.kinds.insert(name, words.join("; "));
+    }
+
+    /// The type of a field, without the paths of its modules, and what it
+    /// is kept as described too.
+    pub fn field<S, T: Keep>(&mut self, _: impl Fn(&S) -> &T) -> String {
+        T::shape(self);
+        let mut out = String::new();
+        // (the last name of each path: `alloc::vec::Vec<f64>` is `Vec<f64>`)
+        for piece in std::any::type_name::<T>().split_inclusive(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':')) {
+            let (name, rest) = piece.split_at(piece.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':')).unwrap_or(piece.len()));
+            out.push_str(name.rsplit("::").next().unwrap_or(name));
+            out.push_str(rest);
+        }
+        out
+    }
+
+    /// Every kind described, one to a line, in the order of their names.
+    pub fn words(&self) -> String {
+        self.kinds.iter().map(|(k, v)| format!("{k} {{ {v} }}\n")).collect()
+    }
+}
+
+/// The fingerprint of what a `T` is kept as (`Shape`): FNV-1a of its words.
+pub fn fingerprint<T: Keep>() -> u64 {
+    let mut s = Shape::default();
+    T::shape(&mut s);
+    s.words().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3))
+}
 
 // ---------------------------------------------------------------- packing
 
@@ -916,6 +1061,9 @@ pub struct Head {
     pub orders: usize,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub mark: String,
+    /// the fingerprint of what the game is kept as (`fingerprint`, `SHAPE`)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub shape: String,
     /// the fingerprint of the run (`save::check`)
     pub check: String,
     /// the rules' fingerprint (`save::rules_id`)
@@ -1095,6 +1243,10 @@ pub fn write<T: Keep>(path: &Path, head: &Head, png: Option<&[u8]>, value: &T, l
 pub fn read<T: Keep>(path: &Path) -> Result<(Head, Option<Vec<u8>>, T, Packed), String> {
     let bytes: Arc<[u8]> = std::fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?.into();
     let (head, png, blocks) = split_file(bytes)?;
+    // (a head with no fingerprint was written before heads carried one)
+    if !head.shape.is_empty() && head.shape != format!("{:016x}", fingerprint::<T>()) {
+        return Err(format!("saved by version {}, which keeps a game otherwise than this one does in the same layout, so it is not opened", head.version));
+    }
     let value = unpack_value(&blocks)?;
     Ok((head, png, value, Packed::of(&blocks)))
 }

@@ -3111,7 +3111,15 @@ mod tests {
         }
         let found = saves::listed_in(&dir);
         assert_eq!(found.len(), 1, "{:?}", found.iter().map(|l| l.path.clone()).collect::<Vec<_>>());
-        assert!(found.iter().all(|l| l.seed == 11 && l.year == 1749));
+        assert!(found.iter().all(|l| l.seed == 11 && l.year == 1749 && l.switches.plain()));
+        // a game begun with a switch as its start does not have it is listed with its switches,
+        // and its row says so (`save_row`, "Custom rules")
+        let mut custom = game.clone();
+        custom.begun.settlers = Some(false);
+        std::fs::write(dir.join("sandbox/island-11.isosave"), isostate_core::save::file_of(&custom, "Planet 11", false, None, 0, &Default::default()).1).unwrap();
+        let found = saves::listed_in(&dir);
+        assert_eq!(found[0].switches, custom.begun);
+        assert!(!found[0].switches.plain());
         assert_eq!(saves::named_for("island-7.isosave"), Some(7));
         assert_eq!(saves::named_for("island-7.json"), None);
         assert_eq!(saves::named_for("island-7.previous.isosave"), None);

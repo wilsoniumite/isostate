@@ -152,3 +152,49 @@ fn a_damaged_save_is_refused_and_says_so() {
     assert!(save::open_file(&path).err().unwrap().contains("not a saved game"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// What a game is kept as is held to the layout's number: a field added,
+/// taken away, moved or given another type changes the fingerprint, and the
+/// test says to change `LAYOUT` with it, so that a save of the layout before
+/// is refused in a sentence and not read field by field into the wrong
+/// places. A save whose head carries another fingerprint is refused too.
+#[test]
+fn what_a_game_is_kept_as_is_held_to_the_layout() {
+    let now = state_file::fingerprint::<Game>();
+    assert_eq!(
+        now,
+        state_file::SHAPE,
+        "what a game is kept as has changed (fingerprint {now:#018x}, the layout's {:#018x}): give state_file::LAYOUT the next number and state_file::SHAPE the new fingerprint (only the fingerprint, where nothing kept has changed: a type moved to another module of the same name). What it is kept as now:\n{}",
+        state_file::SHAPE,
+        {
+            let mut s = state_file::Shape::default();
+            <Game as state_file::Keep>::shape(&mut s);
+            s.words()
+        }
+    );
+    // (the fingerprint sees the fields of the state, by name and type)
+    let mut s = state_file::Shape::default();
+    <Game as state_file::Keep>::shape(&mut s);
+    let words = s.words();
+    let line = |kind: &str| words.lines().find(|l| l.starts_with(&format!("{kind} {{ "))).unwrap_or_default().to_string();
+    assert!(line("Game").starts_with("Game { sim: Sim;") && line("Sim").contains("st: State") && line("State").contains("pop: Vec<f64>"), "{}\n{}\n{}", line("Game"), line("Sim"), &line("State")[..200]);
+
+    let mut g = Game::small(7, 0, 0);
+    play_to(&mut g, 1751, 0);
+    let dir = folder("shape");
+    let path = dir.join("game.isosave");
+    save::write_file(&path, &g, "shape", false, None, 0, &Packed::default()).unwrap();
+    let (head, _) = state_file::read_head(&path).unwrap();
+    assert_eq!(head.shape, save::mark_words(now));
+    assert!(save::open_file(&path).is_ok());
+    // the same file, its head saying it keeps a game otherwise
+    let bytes = std::fs::read(&path).unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+    let at = text.find(&head.shape).expect("the fingerprint in the head");
+    let mut other = bytes.clone();
+    other[at] = if other[at] == b'0' { b'1' } else { b'0' };
+    std::fs::write(&path, &other).unwrap();
+    let why = save::open_file(&path).err().expect("a save of another shape is refused");
+    assert!(why.contains("keeps a game otherwise") && !why.contains('\n'), "{why}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1841,8 +1841,7 @@ fn begun(args: &Args, seed: u64) -> Option<Begun> {
 
 impl Begun {
     fn from_head(h: &isostate_core::state_file::Head) -> Begun {
-        let switches = isostate_core::save::Switches { settlers: h.settlers, ideas_by_sea: h.ideas_by_sea, experimental: h.experimental };
-        Begun { seed: h.planet, landfall: h.start == "landfall", switches, island: h.settings.clone(), to: Some(h.to) }
+        Begun { seed: h.planet, landfall: h.start == "landfall", switches: h.switches(), island: h.settings.clone(), to: Some(h.to) }
     }
 
     /// In words: "from landfall, rain=600,lakes=0, played to 1950".

@@ -998,12 +998,20 @@ pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file:
         edits: game.orders.len() + game.waiting.len(),
         orders: game.orders.len(),
         mark: mark_words(*order_marks(&game.orders).last().expect("the mark of no orders")),
+        shape: mark_words(shape()),
         check: check(&game.sim),
         rules: rules_id(game.rules).fingerprint,
         auto,
         settlers: game.begun.settlers,
         ideas_by_sea: game.begun.ideas_by_sea,
         experimental: game.begun.experimental,
+    }
+}
+
+impl crate::state_file::Head {
+    /// The switches the game was begun with, as its head keeps them.
+    pub fn switches(&self) -> Switches {
+        Switches { settlers: self.settlers, ideas_by_sea: self.ideas_by_sea, experimental: self.experimental }
     }
 }
 
@@ -1023,6 +1031,13 @@ pub fn order_marks(orders: &[Given]) -> Vec<u64> {
         marks.push(h);
     }
     marks
+}
+
+/// The fingerprint of what a game is kept as (`state_file::fingerprint`),
+/// worked out once.
+pub fn shape() -> u64 {
+    static SHAPE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *SHAPE.get_or_init(crate::state_file::fingerprint::<Game>)
 }
 
 /// A mark as a save's head writes it (`Head::mark`).

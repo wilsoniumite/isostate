@@ -681,7 +681,7 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
                 to: s.to,
                 refused: None,
                 landfall: s.start == "landfall",
-                switches: Default::default(),
+                switches: s.switches(),
                 island: s.settings.clone(),
                 when,
                 started: s.started,
