@@ -99,6 +99,13 @@ pub struct WorksParams {
     /// the start because it affects the works a town can inherit.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub whole_plant: bool,
+    /// L. A step whose hands at its least size (`least_hands`) are fewer than
+    /// this is counted: the town's shops of it on one cell are one record that
+    /// keeps their number (`State::f_shops`), and a new shop there joins it.
+    /// The computer's number, not the story's: the same trade counted and
+    /// played one by one must come out the same (`tests/works_counted.rs`).
+    /// 0: every works is named and played by itself.
+    pub counted_hands: f64,
 }
 
 impl crate::params::Rule for WorksParams {
@@ -121,6 +128,7 @@ impl Default for WorksParams {
             block_weight: 4.0,
             plant_parts: false,
             whole_plant: false,
+            counted_hands: 20.0,
         }
     }
 }
@@ -129,6 +137,206 @@ impl WorksParams {
     /// The game's life cycle.
     pub fn game() -> WorksParams {
         WorksParams::default()
+    }
+}
+
+/// The steps of a works, in the order its goods pass through them
+/// (docs/designs/works.md, W1). A step is one way of making something: a
+/// method of the content. Every works holds one step today; the yard that
+/// hands goods from one step to the next comes with W5, and the list is kept
+/// apart from the methods so that every read of a works' method and of its
+/// output already goes through [`State::method`] and [`State::output`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Steps {
+    /// The first step, held in place so that a works of one step asks for no
+    /// list of its own.
+    pub(crate) first: usize,
+    /// The steps after the first, in order: none today.
+    pub(crate) more: Vec<usize>,
+}
+
+impl Steps {
+    /// A works of the one step `m`.
+    pub fn one(m: usize) -> Steps {
+        Steps { first: m, more: Vec::new() }
+    }
+
+    /// The steps `list` in order; none where the list is empty.
+    pub fn of(list: &[usize]) -> Option<Steps> {
+        let (&first, more) = list.split_first()?;
+        Some(Steps { first, more: more.to_vec() })
+    }
+
+    /// The steps in order.
+    pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
+        std::iter::once(self.first).chain(self.more.iter().copied())
+    }
+
+    /// How many steps there are.
+    pub fn len(&self) -> usize {
+        1 + self.more.len()
+    }
+
+    /// Never: a works has at least one step.
+    pub fn is_empty(&self) -> bool {
+        false
+    }
+
+    /// The step whose good names the works: the last, whose output leaves
+    /// the yard.
+    pub fn last(&self) -> usize {
+        self.more.last().copied().unwrap_or(self.first)
+    }
+}
+
+impl State {
+    /// The method of works `f`: the step whose good names it and that the
+    /// market, the books and the pictures read (its last; its one today).
+    pub fn method(&self, f: usize) -> usize {
+        self.f_steps[f].last()
+    }
+
+    /// The good works `f` is known by: the named output of [`State::method`].
+    pub fn output(&self, C: &Content, f: usize) -> usize {
+        C.method_out[self.method(f)]
+    }
+}
+
+// ---------------------------------------------------------------- L. shops are counted
+
+/// The hands a works of method `m` has at its least size: the content's `K0`
+/// (which matter's export writes as the least works of the row's plant bill,
+/// `plant_bills.rs` `least`, where a source names one, and otherwise as the
+/// usual size: `isostate-matter` `export::plant`) times its hands a unit at
+/// that size and at a skill of one (`econ::unit_factors`).
+pub fn least_hands(C: &Content, m: usize) -> f64 {
+    let K0 = C.m_K0[m];
+    K0 * crate::econ::unit_factors(C, crate::care::method(C), m, K0, 1.0).2
+}
+
+/// L. Whether method `m` is counted: its shops on a cell are one record.
+pub fn counted(C: &Content, P: &Params, m: usize) -> bool {
+    P.works.counted_hands > 0.0 && least_hands(C, m) < P.works.counted_hands
+}
+
+impl State {
+    /// The shops works `f` stands for: one for a named works, as many as have
+    /// joined it for a counted one (`works::join`).
+    pub fn shops(&self, f: usize) -> f64 {
+        self.f_shops.get(f).copied().unwrap_or(1.0).max(1.0)
+    }
+
+    /// The capacity of one of works `f`'s shops: the size its running costs
+    /// are reckoned at (`econ::unit_factors`). The shops that joined it count
+    /// at the size they are building (`f_joined`), so that a shop on order
+    /// does not make the others look small.
+    pub fn shop_K(&self, f: usize) -> f64 {
+        (self.f_K[f] + self.f_joined.get(f).copied().unwrap_or(0.0)) / self.shops(f)
+    }
+}
+
+/// Whether works `f` is a counted one: of a counted step, and its town's (a
+/// family's works are named).
+pub fn is_counted(st: &State, C: &Content, P: &Params, f: usize) -> bool {
+    counted(C, P, st.method(f)) && st.f_owner.get(f).is_none_or(|&o| o < 0)
+}
+
+/// L. `share` of counted works `f`'s shops close, a whole number of them and
+/// at least one: their capacity, what they had on order and their part of the
+/// cash go (the cash to the works' holders, `owners::pay_out`), and the
+/// ground they held is given back at the year's settling (`settle_ground`).
+/// False, and nothing done, where that would be every shop: the works closes.
+pub fn close_shops(st: &mut State, C: &Content, P: &Params, f: usize, share: f64) -> bool {
+    let n = st.shops(f);
+    let k = (n * share).round().max(1.0);
+    if k >= n {
+        return false;
+    }
+    let keep = 1.0 - k / n;
+    let _ = C;
+    st.f_K[f] *= keep;
+    st.f_order_K[f] *= keep;
+    st.f_order.row_mut(f).iter_mut().for_each(|v| *v *= keep);
+    if let Some(j) = st.f_joined.get_mut(f) {
+        *j *= keep;
+    }
+    st.f_labor[f] *= keep;
+    if st.f_cash[f] > 0.0 {
+        let out = st.f_cash[f] * (1.0 - keep);
+        st.f_cash[f] -= out;
+        crate::owners::pay_out(st, P, f, out);
+    }
+    st.f_shops[f] = n - k;
+    true
+}
+
+/// The counted records open now, by town, method and cell: where a new shop of
+/// a counted trade joins the shops already there. Only the town's own
+/// (no family holds them) take shops in.
+#[derive(Default)]
+pub struct Pools(std::collections::BTreeMap<(usize, usize, usize), usize>);
+
+impl Pools {
+    pub fn new(st: &State, C: &Content, P: &Params) -> Pools {
+        let mut by = std::collections::BTreeMap::new();
+        if P.works.counted_hands <= 0.0 {
+            return Pools(by);
+        }
+        let counted: Vec<bool> = (0..C.M).map(|m| counted(C, P, m)).collect();
+        for f in 0..st.F_count {
+            if st.f_alive[f] && counted[st.method(f)] && st.f_owner.get(f).is_none_or(|&o| o < 0) {
+                by.entry((st.f_town[f], st.method(f), st.f_cell[f])).or_insert(f);
+            }
+        }
+        Pools(by)
+    }
+
+    /// The record that shops of method `m` in town `i` on cell `c` join.
+    pub fn at(&self, i: usize, m: usize, c: usize) -> Option<usize> {
+        self.0.get(&(i, m, c)).copied()
+    }
+
+    /// A counted record opened in the pass.
+    pub fn opened(&mut self, st: &State, C: &Content, P: &Params, f: usize) {
+        if counted(C, P, st.method(f)) && st.f_owner.get(f).is_none_or(|&o| o < 0) {
+            self.0.entry((st.f_town[f], st.method(f), st.f_cell[f])).or_insert(f);
+        }
+    }
+}
+
+/// L. A new shop of capacity `K` joins counted works `f`: its plant is
+/// ordered as the works' own growth is (`ordered`), `cash` goes into the
+/// works' cash and `paid` is what each holder paid in (`owners::paid_in`).
+pub fn join(st: &mut State, C: &Content, P: &Params, f: usize, K: f64, cash: f64, paid: [f64; 4]) {
+    let m = st.method(f);
+    crate::owners::paid_in(st, C, P, f, paid);
+    st.f_cash[f] += cash;
+    for g in 0..C.G {
+        st.f_order[(f, g)] += K * C.m_cap[(m, g)];
+    }
+    st.f_order_K[f] += K;
+    ordered(st, C, P, f, K);
+    st.f_shops[f] = st.shops(f) + 1.0;
+    st.f_joined[f] += K;
+    // the new shop has lost no years
+    st.f_loss_years[f] = 0;
+}
+
+/// The capacity works `f` has on order for its own shops: its order less what
+/// the shops that joined it still build (`join`), which is built for them and
+/// does not make the rest wait (`building`).
+pub fn own_order(st: &State, f: usize) -> f64 {
+    (st.f_order_K[f] - st.f_joined.get(f).copied().unwrap_or(0.0)).max(0.0)
+}
+
+/// Works `f`'s order fell from `before` to what it is now (`econ`, as plant
+/// arrives): the shops that joined it built their part of what arrived, in
+/// proportion to what they had on order.
+pub fn built(st: &mut State, f: usize, before: f64) {
+    if let Some(j) = st.f_joined.get_mut(f) {
+        if *j > 0.0 {
+            *j = if before > 0.0 { (*j * st.f_order_K[f] / before).min(st.f_order_K[f]).max(0.0) } else { 0.0 };
+        }
     }
 }
 
@@ -222,7 +430,7 @@ pub fn ground_mut(st: &mut State, f: usize) -> &mut f64 {
 /// where its method lets floor in the books and the cell is a town's.
 pub fn opened_on_floor(st: &mut State, C: &Content, P: &Params, f: usize) {
     if f < st.works_floor.len() {
-        st.works_floor[f] = floor_in_books(C, P, st.f_method[f]) && st.urban.get(st.f_cell[f]).copied().unwrap_or(false);
+        st.works_floor[f] = floor_in_books(C, P, st.method(f)) && st.urban.get(st.f_cell[f]).copied().unwrap_or(false);
     }
 }
 
@@ -241,7 +449,7 @@ pub fn hands_a_cell(C: &Content, P: &Params, m: usize) -> f64 {
 pub fn land_held(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
     let need = ground_need(st, C, P, f);
     match st.works_lease.get(f) {
-        Some(&lease) if by_method(C, st.f_method[f]) => need.max(lease),
+        Some(&lease) if by_method(C, st.method(f)) => need.max(lease),
         _ => need,
     }
 }
@@ -254,7 +462,7 @@ pub fn land_held(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
 /// hands), and never more than the book's.
 pub fn ground_need(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
     let K = st.f_K[f] + st.f_order_K[f];
-    let m = st.f_method[f];
+    let m = st.method(f);
     let book = land_take(C, P, m, K);
     if by_method(C, m) {
         book * machines_factor(st, f) / st.f_prod[f].max(1.0)
@@ -303,7 +511,7 @@ pub fn settle_ground(st: &mut State, C: &Content, P: &Params) {
         if !st.f_alive[f] {
             continue;
         }
-        let m = st.f_method[f];
+        let m = st.method(f);
         let c = st.f_cell[f];
         let lease = st.works_lease[f];
         if by_method(C, m) {
@@ -380,7 +588,7 @@ pub fn water_fits(st: &State, C: &Content, cell: usize, m: usize, K: f64) -> boo
     }
     for (f, &c) in st.f_cell[..st.F_count].iter().enumerate() {
         if c == cell && st.f_alive[f] {
-            let other = st.f_method[f];
+            let other = st.method(f);
             let kw = C.m_water_kw[other];
             if kw > 0.0 {
                 load += kw * (st.f_K[f] + st.f_order_K[f]) / C.m_K0[other];
@@ -465,7 +673,7 @@ impl Sisters {
         let mut by = vec![Vec::new(); st.T_max * C.M];
         for f in 0..st.F_count {
             if st.f_alive[f] && st.f_K[f] > 0.0 {
-                by[st.f_town[f] * C.M + st.f_method[f]].push(f);
+                by[st.f_town[f] * C.M + st.method(f)].push(f);
             }
         }
         Sisters { methods: C.M, by }
@@ -485,7 +693,7 @@ impl Sisters {
 /// a unit of capacity's plant with its machines for tasks, as a new sister
 /// works is costed (`firms::spawn_sister`).
 pub fn extend_sister(st: &mut State, C: &Content, P: &Params, sisters: &Sisters, parent: usize, dK: f64, unit_cap: f64) -> bool {
-    let (i, m, owner) = (st.f_town[parent], st.f_method[parent], st.f_owner.get(parent).copied().unwrap_or(-1));
+    let (i, m, owner) = (st.f_town[parent], st.method(parent), st.f_owner.get(parent).copied().unwrap_or(-1));
     let line = root(st, parent);
     // (the tie is settled by plant and then by number, so the list's order does not matter)
     let target = sisters
@@ -495,7 +703,7 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, sisters: &Sisters,
         .filter(|&f| {
             f != parent
                 && st.f_alive[f]
-                && st.f_method[f] == m
+                && st.method(f) == m
                 && st.f_town[f] == i
                 && st.f_owner.get(f).copied().unwrap_or(-1) == owner
                 && st.f_K[f] > 0.0
@@ -734,7 +942,7 @@ pub fn best_first(st: &State, C: &Content, P: &Params, pbar: &Mat, alive: &mut [
     }
     let mut r = vec![0.0; st.f_alive.len()];
     for &f in alive.iter() {
-        let unit_cap = C.sum_goods(|g| C.m_cap[(st.f_method[f], g)] * pbar[(st.f_town[f], g)]);
+        let unit_cap = C.sum_goods(|g| C.m_cap[(st.method(f), g)] * pbar[(st.f_town[f], g)]);
         r[f] = st.f_profit_acc[f] / (st.f_K[f].max(1e-9) * unit_cap).max(1e-9);
     }
     alive.sort_by(|&a, &b| r[b].total_cmp(&r[a]).then(a.cmp(&b)));
@@ -747,15 +955,17 @@ pub fn growth_allowed(st: &State, C: &Content, P: &Params, f: usize, dK: f64) ->
     if !rationed(P) {
         return dK;
     }
-    let (i, m) = (st.f_town[f], st.f_method[f]);
-    let allowed = dK.min(room_left(st, C, P, i, m)).min(P.works.room_share * year_budget(st, C, P, i, m));
+    let (i, m) = (st.f_town[f], st.method(f));
+    // (L: a counted works takes the shares its shops would each take)
+    let share = (P.works.room_share * st.shops(f)).min(1.0);
+    let allowed = dK.min(room_left(st, C, P, i, m)).min(share * year_budget(st, C, P, i, m));
     if allowed < 1e-6 * st.f_K[f] { 0.0 } else { allowed }
 }
 
 /// A works was opened with capacity K on order: the capacity counts against
 /// the year's room, and its lease covers the land that capacity takes.
 pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
-    let (i, m) = (st.f_town[f], st.f_method[f]);
+    let (i, m) = (st.f_town[f], st.method(f));
     if st.works_added.rows > 0 {
         st.works_added[(i, m)] += K;
     }
@@ -778,7 +988,7 @@ pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
 /// and stay away, and a standing one extends its lease at the rate it already
 /// pays.
 pub fn ordered(st: &mut State, C: &Content, P: &Params, f: usize, dK: f64) {
-    let (i, m, c) = (st.f_town[f], st.f_method[f], st.f_cell[f]);
+    let (i, m, c) = (st.f_town[f], st.method(f), st.f_cell[f]);
     if st.works_added.rows > 0 {
         st.works_added[(i, m)] += dK;
     }
@@ -826,7 +1036,7 @@ pub fn family_extension(st: &State, C: &Content, P: &Params, k: usize, t: usize,
             st.f_alive[f]
                 && st.f_owner[f] == k as i64
                 && st.f_town[f] == t
-                && st.f_method[f] == m
+                && st.method(f) == m
                 && st.f_K[f] + st.f_order_K[f] + K <= max_K(C, P, m)
                 && cell_fits(st, C, P, st.f_cell[f], m, K)
         })
@@ -839,7 +1049,7 @@ pub fn family_extension(st: &State, C: &Content, P: &Params, k: usize, t: usize,
 /// what the branches did (`chronicle::branch_summary`).
 #[allow(clippy::too_many_arguments)]
 pub fn extend_for_family(st: &mut State, C: &Content, P: &Params, k: usize, f: usize, K: f64, cost: f64, year: i64, events: &mut Vec<Event>) {
-    let m = st.f_method[f];
+    let m = st.method(f);
     st.families[k].cash -= cost;
     st.families[k].income.invested += cost;
     st.f_cash[f] += cost;

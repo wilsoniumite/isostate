@@ -11,9 +11,8 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: merging honest-goods into first-money: matter's goods, the farm and
-# the mines of 1750, paid with money held
-1750-1775 economy  0xf3500d63c79a1060
-1750-1775 books    0x596bdfdf7bbfa2b7
-1750-1775 news     0xae89ce6264ad2838
-1750-1775 run.bin  0xdc1e366423ebe1b5
+# Taken: works (W2): the shops of a counted step on one cell are one record
+1750-1775 economy  0x9d4c944beff16991
+1750-1775 books    0x6380fdb14c24343b
+1750-1775 news     0xc62f450956507a89
+1750-1775 run.bin  0xaefe73bc554bf5ae

@@ -158,7 +158,7 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
             }
         }
         for f in 0..st.F_count {
-            if st.f_alive[f] && C.method_makes(st.f_method[f], g) && st.f_K[f] > 0.0 {
+            if st.f_alive[f] && C.method_makes(st.method(f), g) && st.f_K[f] > 0.0 {
                 is_src[st.f_cell[f]] = true;
                 any = true;
             }

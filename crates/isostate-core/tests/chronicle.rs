@@ -324,7 +324,7 @@ fn a_first_of_its_kind_is_the_first_ever() {
     let held = (0..s.st.F_count).filter(|&f| s.st.f_owner[f] >= 0).count();
     assert!(held > 0 && !s.st.chron.kinds.is_empty());
     for f in (0..s.st.F_count).filter(|&f| s.st.f_owner[f] >= 0) {
-        assert!(s.st.chron.kinds.contains(&(s.st.f_owner[f] as usize, s.st.f_method[f])));
+        assert!(s.st.chron.kinds.contains(&(s.st.f_owner[f] as usize, s.st.method(f))));
     }
 }
 

@@ -1,6 +1,6 @@
 # Works: shops are counted, works are named, steps share a roof
 
-Written on 17 December 2026 from Stella's idea of that day and the stock-take beside it. Nothing here is built. It replaces "Capital as a market, built of plants" (step 5 of the old order).
+Written on 17 December 2026 from Stella's idea of that day and the stock-take beside it. W1 and W2 were built on 18 December 2026 ("Measured", below); the rest is not. It replaces "Capital as a market, built of plants" (step 5 of the old order).
 
 ## The idea, in Stella's words
 
@@ -95,6 +95,68 @@ Each piece ends in something to look at, and replaces what it makes pointless in
 | W8 | **The site drawn from its steps,** and the works' card as a small flow. | A picture of one works with five steps that Stella likes |
 
 W1 comes first. W2 gives the speed that bigger regions wait for, so it comes next. W8 can be built beside W2 to W4, on made-up lists of steps. W3 to W6 are one line of work for one builder after another.
+
+## Measured
+
+W1 and W2, 18 December 2026, Claude.
+
+**W1** moved no hash: both starts of planet 7 played the same to the byte.
+
+**W2, how it was built.** A step is counted where its hands at its least size are under 20: `K0`, which matter's export writes from the plant bill's `least` where a source names the least works and otherwise as the usual size, times its hands a unit at that size. That counts 121 of the 133 steps that had works open in the colony of planet 7 in 1900, and 25,466 of its 27,779 works; named are the services' offices, steam sawmills and breweries, soap boilers, the limestone crusher, the machining shops, hand looms, the post, saw pits and the mule. The shops are counted by town, step **and cell**, not by town and step: a cell's delivered prices, walk to work, ground and neighbours are the same for every shop on it, so nothing the month reads is averaged away, and the map still shows what is simulated. A town's shops of one trade stand on about two cells each, so this keeps a third of the records rather than a ninth.
+
+Three things had to be right before counted and one by one agreed. Each was found by playing both and reading where they parted, not by moving a number:
+1. A new shop's building must not hold back the shops already at work. While it did, a record that kept taking shops in never grew: the counted trades' plant fell to half of the one-by-one game's.
+2. Shops close as a flow. A record closed whole after three years of loss: the island's salt shops (eleven of them on one cell in 1753, a return of minus 1 per cent) went at once, where played one by one the new ones stayed. Now a third close after the first year of loss, half the rest after the second, the last after the third: the same three years, with the shops' years spread.
+3. A shop on order counts at the size it is building. Counted at nothing, it made the shops look small, and a record of small shops closes as "tiny".
+
+Two things that should have helped did not, and were taken out: running costs at the size whose root is the shops' mean root (shops of uneven size cost less than shops of their mean size), and a new shop starting half used. Each moved the six islands further from the one-by-one game than the plain mean, mostly on the two landfalls of planets 3 and 7. Why is not understood.
+
+**The test** (`tests/works_counted.rs`). A history to 1900 is chaotic: the hurdle moved by one part in a million million moves the islands' output, prices and hands by about a third. So the six islands (planets 3, 7 and 11, both starts, to 1900) were each played four times: one by one, counted, and one by one with the hurdle nudged up and down. Distances are over the last decade: output weighed by value, prices as the mean distance of the logarithms weighed by value, hands by step.
+
+| Island | works one by one | counted records (shops) | counted: output, prices, hands | nudged: output, prices, hands |
+|---|---|---|---|---|
+| planet 3, settled | 17,790 | 6,343 (20,076) | 0.29, 0.18, 0.38 | 0.24, 0.18, 0.27 |
+| planet 3, landfall | 25,630 | 7,846 (21,649) | 0.70, 0.93, 0.44 | 0.55, 0.60, 0.44 |
+| planet 7, settled | 24,530 | 8,348 (26,014) | 0.52, 0.31, 0.36 | 0.33, 0.44, 0.44 |
+| planet 7, landfall | 27,779 | 10,022 (28,053) | 0.29, 0.26, 0.40 | 0.43, 0.33, 0.21 |
+| planet 11, settled | 18,080 | 6,221 (19,448) | 0.29, 0.27, 0.20 | 0.21, 0.27, 0.28 |
+| planet 11, landfall | 27,636 | 7,608 (21,695) | 0.16, 0.20, 0.34 | 0.28, 0.19, 0.42 |
+| mean | | | **0.38, 0.36, 0.35** | **0.34, 0.33, 0.34** |
+
+Counting moves the islands 11, 7 and 2 per cent further than a change that means nothing, on the mean of the six. The test holds it within a quarter. "Within a few per cent" in the brief cannot be had at 1900: two games one by one that differ in the last digit of one number are a third apart.
+
+**Speed**, the colony of planet 7 (landfall, six families, as the stock-take's `stock_speed`), 1750 to 2000, processor time a year, each build timed twice side by side on an otherwise quiet machine; the two runs of each build were the same game and within 1 per cent of each other.
+
+| Years | before, s a year | after, s a year | works before | records after (shops) | people before | people after |
+|---|---|---|---|---|---|---|
+| 1750-1774 | 0.19 | 0.17 | 1,334 | 513 (1,115) | 27,658 | 28,072 |
+| 1775-1799 | 0.45 | 0.27 | 4,997 | 1,717 (4,150) | 80,870 | 80,248 |
+| 1800-1824 | 0.63 | 0.38 | 6,211 | 2,359 (5,470) | 193,481 | 188,011 |
+| 1825-1849 | 0.96 | 0.57 | 10,842 | 3,845 (9,197) | 378,508 | 354,790 |
+| 1850-1874 | 1.66 | 0.91 | 19,040 | 6,373 (16,338) | 602,355 | 545,056 |
+| 1875-1899 | 2.37 | 1.43 | 26,777 | 9,420 (23,982) | 896,481 | 802,966 |
+| 1900-1924 | 4.37 | 2.24 | 30,774 | 10,120 (28,841) | 1,176,930 | 1,084,190 |
+| 1925-1949 | 5.55 | 2.52 | 33,592 | 11,021 (32,376) | 1,465,238 | 1,398,110 |
+| 1950-1974 | 6.56 | 2.48 | 35,529 | 11,480 (33,901) | 1,586,377 | 1,592,296 |
+| 1975-1999 | 6.37 | 2.68 | 36,852 | 10,735 (34,905) | 1,543,165 | 1,707,050 |
+| 2000 | 5.98 | 2.89 | 36,711 | 10,780 (34,959) | 1,540,494 | 1,708,059 |
+
+Slowest year: **7.02 s before (1960), 2.89 and 2.91 s after** (2000 and 1937), under the aim of 3 s by a hair. The whole 251 years: 734 s of processor time before, 344 after. People and works are the last year of each span; the people differ because the two are different histories, not because counting moved them (see the test).
+
+What the time still goes on: before, the slowest year cost about 205 microseconds of processor for each works open; after, about 270 for each record. Part of a year does not scale with the works at all (the households, the land, the year's end), and is now a larger share of it. Counting by town and step alone would leave about a third as many records again; it was not done, for the reasons above.
+
+**The report**, `report --seeds 1-3 --start both --end-year 1900`, its 1900 row (people, real wage, output a head, towns, works, slowest year of processor time). "Works" counts shops after.
+
+| Island | before | after |
+|---|---|---|
+| planet 1, settled | 389,137; 4.77; 5.69; 25; 18,503; 3.73 s | 365,593; 4.09; 5.26; 30; 17,684; 3.11 s |
+| planet 1, landfall | 964,066; 0.81; 2.19; 27; 23,883; 4.53 s | 862,104; 0.66; 1.97; 30; 30,319; 2.20 s |
+| planet 2, settled | 396,723; 3.50; 5.42; 27; 16,686; 3.59 s | 463,850; 3.72; 5.66; 34; 22,902; 3.00 s |
+| planet 2, landfall | 900,820; 0.94; 2.05; 23; 17,874; 3.45 s | 989,236; 0.93; 2.24; 24; 18,743; 1.95 s |
+| planet 3, settled | 336,558; 4.46; 5.83; 28; 17,790; 3.59 s | 383,942; 4.42; 5.52; 30; 20,076; 2.91 s |
+| planet 3, landfall | 1,272,152; 0.35; 0.84; 32; 25,630; 4.84 s | 792,709; 1.38; 3.35; 30; 21,649; 2.34 s |
+
+Planet 3's landfall moves most, and it is the island a nudge moves most too (its people by 30 per cent). The money check held every month in all twelve.
 
 ## What else it touches
 
