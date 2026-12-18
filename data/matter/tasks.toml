@@ -558,7 +558,6 @@ rungs = [
     { idea = "fork_lift", ceiling = 3.0, source = "Bogardus and Burt (1959), table 2: a ton assembled with fork truck and pallets, 2.4 times the hand truck, on 1.2" },
     { idea = "thyristor_drive", ceiling = 3.2, source = "DOE, Hydraulic Institute and Europump (2004): a drive matched to its load, the low end for lifting and carrying" },
 ]
-replaces = "hoist"
 
 # The tractor: hauling on the farms, the pastures and the woods (ploughing, carting the crop, dragging
 # timber), from the content after 1900 (`tree.stage` 6). It is made of machinery and steel, six tenths
@@ -627,7 +626,6 @@ rungs = [
     { idea = "power_loader", ceiling = 1.52, source = "4.49 / 2.96: 89.8 cwt a man-shift at the face in the first half of 1962, Hansard, HC Deb 23 July 1962, c101W" },
     { idea = "powered_supports", ceiling = 2.88, source = "8.53 / 2.96: 8.53 tonnes a man-shift at the face in 1978, Hansard, HC Deb 5 February 1979, c36W" },
 ]
-replaces = "hoist"
 
 # The combine and the milking machine: tending on the farms and the pastures (reaping, threshing,
 # milking, driving the field's machines), from the content after 1900. Made of machinery and steel,

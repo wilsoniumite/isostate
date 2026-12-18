@@ -1072,6 +1072,11 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             return Err(format!("tasks: [[use]] {} replaced badly", u.name));
         }
     }
+    // the works buy the hoist from its makers even after electric drives are devised (its block above): the
+    // tree's own table has the drive replace it, which the matter world's never did
+    if ch.task_use.iter().any(|u| u.name == "hoist") {
+        tasks = tasks.replace("\nreplaces = \"hoist\"\n", "\n");
+    }
     // ---- market_tasks.toml: each export method's hours by class
     let mut mt = String::from("# Written by the export (cargo run -p isostate-matter -- compile) from matter's hours by class at 1750.\n# Shares in order of haul, tend, clerk, judge and presence.\n\n");
     for c in cards.values() {
