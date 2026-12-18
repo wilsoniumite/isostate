@@ -76,15 +76,15 @@ fn survey_choices_see_reports_but_only_the_probe_sees_the_seam() {
     let coal = c.sector_field.iter().position(|f| f == "coal").unwrap();
     let mut st = pair();
     let mut ds = Deposits::none(1, 4, 1);
-    ds.coal.grade.fill(1.);
-    ds.coal.top_m = vec![151., 150., 3., 100.];
-    ds.coal.shown[2] = 1.;
+    for (k, top) in [151., 150., 3., 100.].into_iter().enumerate() {
+        ds.kind_mut("coal").set(k, 1., top, if k == 2 { 1. } else { 0. });
+    }
     st.N = 4;
     st.world = World {
         W: 4,
         H: 1,
         land: vec![true; 4],
-        coal: vec![1.; 4],
+        ores: vec![crate::world::OreField { ground: "coal".into(), field: vec![1.; 4] }],
         landform: Some(Box::new(Landform {
             rock: vec![1, 2, 1, 2],
             height: vec![1.; 4],
@@ -133,15 +133,15 @@ fn ground_laid_by_hand_is_public_without_a_survey() {
     let mut game = Game::new(7, 6, 0);
     let st = &game.sim.st;
     let news = st.market_news.as_ref().unwrap();
-    let row = |coal| {
-        news.surveys.minerals.iter().find(|m| m.coal == coal).unwrap().sector_row
+    let row = |ground: &str| {
+        news.surveys.minerals.iter().find(|m| m.ground == ground).unwrap().sector_row
     };
-    let (coal, ore) = (row(true), row(false));
+    let (coal, ore) = (row("coal"), row("iron"));
     let ds = &st.world.landform.as_ref().unwrap().deposits;
     let cell = (0..st.N).find(|&c| {
         st.world.land[c] && !st.urban[c] && st.catch[c] >= 0
             && !news.proved(coal, c) && !news.proved(ore, c)
-            && ds.nodes(c, st.world.W).all(|k| !ds.coal.holds(k) && !ds.ore.holds(k))
+            && ds.nodes(c, st.world.W).all(|k| ds.kinds.iter().all(|d| !d.holds(k)))
     }).unwrap();
     let before = news.surveys.local.clone();
     for kind in [Ground::Coal, Ground::IronOre] {

@@ -1469,8 +1469,8 @@ fn woods_may_stand(st: &State, C: &Content, c: usize) -> bool {
 /// The field of a deposit, to change.
 fn deposit_mut(world: &mut crate::world::World, kind: Ground) -> &mut Vec<f64> {
     match kind {
-        Ground::Coal => &mut world.coal,
-        Ground::IronOre => &mut world.ore,
+        Ground::Coal => world.ore_field_mut("coal"),
+        Ground::IronOre => world.ore_field_mut(crate::world::IRON),
         Ground::Clay => &mut world.clay,
         Ground::Stone | Ground::Timber => &mut world.rock,
     }
@@ -1487,7 +1487,9 @@ pub fn ground_plan(st: &State, C: &Content, kind: Ground, lay: bool, size: u8, s
             (stroke(&st.cover, w, lay, size, squares, top), 0.0)
         }
         _ => {
-            let f = st.world.field(kind.field()).expect("one of the world's fields");
+            // (a region with none of the ground has no field of it: none anywhere)
+            let none = vec![0.0; st.N];
+            let f = st.world.field(kind.field()).unwrap_or(&none);
             let rich = richness(f, &st.world.land);
             (stroke(f, w, lay, size, squares, |c| if st.world.land[c] { rich } else { 0.0 }), rich)
         }

@@ -80,6 +80,12 @@ fn crop(a: &Area, x0: usize, y0: usize, w: usize, h: usize) -> Area {
     }
     let cells: Vec<usize> = (y0..y0 + h).flat_map(|y| (x0..x0 + w).map(move |x| y * a.w + x)).collect();
     let m = &a.months;
+    // the deposits of the piece's nodes, in their order
+    let (mut dep_first, mut deposits) = (vec![0u32], Vec::new());
+    for &n in &nodes {
+        deposits.extend_from_slice(a.deposits_at(n));
+        dep_first.push(deposits.len() as u32);
+    }
     Area {
         w,
         h,
@@ -89,12 +95,8 @@ fn crop(a: &Area, x0: usize, y0: usize, w: usize, h: usize) -> Area {
         laid_m: pick_f32(&a.laid_m),
         ice_m: pick_f32(&a.ice_m),
         rock: nodes.iter().map(|&n| a.rock[n]).collect(),
-        coal: pick_f32(&a.coal),
-        iron: pick_f32(&a.iron),
-        coal_top_m: pick_f32(&a.coal_top_m),
-        iron_top_m: pick_f32(&a.iron_top_m),
-        coal_shown: pick_f32(&a.coal_shown),
-        iron_shown: pick_f32(&a.iron_shown),
+        dep_first,
+        deposits,
         rcv,
         end,
         order: a.order.iter().filter(|&&n| inside(n as usize)).map(|&n| to(n as usize)).collect(),
@@ -126,9 +128,9 @@ fn crop(a: &Area, x0: usize, y0: usize, w: usize, h: usize) -> Area {
 fn letter(w: &World, c: usize) -> char {
     if !w.land[c] {
         '~'
-    } else if w.coal[c] > 0.0 {
+    } else if w.ore_at("coal", c) > 0.0 {
         'c'
-    } else if w.ore[c] > 0.0 {
+    } else if w.ore_at("iron", c) > 0.0 {
         'o'
     } else if w.navigable[c] {
         'r'
@@ -173,8 +175,8 @@ fn main() {
         count(&|c| w.terrain[c] == HILLS),
         count(&|c| w.terrain[c] == MOUNTAINS),
         count(&|c| w.land[c] && w.forest0[c] > 0.5),
-        count(&|c| w.coal[c] > 0.0),
-        count(&|c| w.ore[c] > 0.0),
+        count(&|c| w.ore_at("coal", c) > 0.0),
+        count(&|c| w.ore_at("iron", c) > 0.0),
         count(&|c| w.terrain[c] == SEA),
         w.town_sites.len()
     );

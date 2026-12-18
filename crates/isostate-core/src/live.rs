@@ -29,7 +29,7 @@ use crate::content::Content;
 use crate::families::{self, FamilyReport, Group};
 use crate::observer::annual;
 use crate::params::Params;
-use crate::record::{self, DISP, LAYERS, ProjectSnap, STATIC_FIELDS};
+use crate::record::{self, DISP, LAYERS, ProjectSnap};
 use crate::state::{Event, Reason, State};
 
 #[derive(Clone, Debug, Serialize)]
@@ -131,8 +131,8 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
         river: record::river_bytes(w),
         nav: w.navigable.iter().map(|&n| n as u8).collect(),
         down: w.down.iter().map(|&d| d as i32).collect(),
-        fields: STATIC_FIELDS.iter().map(|f| record::field_bytes(w.field(f).expect("one of the world's fields"))).collect(),
-        field_names: STATIC_FIELDS.iter().map(|f| f.to_string()).collect(),
+        fields: record::field_names(w).iter().map(|f| record::field_bytes_of(w, f)).collect(),
+        field_names: record::field_names(w),
         goods: (0..C.G)
             .map(|g| LiveGood {
                 name: C.good_name[g].clone(),

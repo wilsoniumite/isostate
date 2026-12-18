@@ -131,7 +131,7 @@ fn a_planet_just_made_is_the_planet_read_back() {
     let (wm, wb) = (globeland::build(&made, 1, P.W, P.H, P.n_towns, &P.land), globeland::build(&back, 1, P.W, P.H, P.n_towns, &P.land));
     assert_eq!((&wm.land, &wm.terrain, &wm.town_sites), (&wb.land, &wb.terrain, &wb.town_sites));
     let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<u64>>();
-    for (name, m, b) in [("fertility", &wm.fertility, &wb.fertility), ("coal", &wm.coal, &wb.coal), ("ore", &wm.ore, &wb.ore)] {
+    for (name, m, b) in [("fertility", &wm.fertility, &wb.fertility), ("coal", &wm.ore_or_zero("coal"), &wb.ore_or_zero("coal")), ("ore", &wm.ore_or_zero("iron"), &wb.ore_or_zero("iron"))] {
         assert!(bits(m) == bits(b), "the {name} built on the area made is not the {name} built on it read back");
     }
 }
@@ -272,7 +272,7 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
             let edge = c % W == 0 || c / W == 0 || c % W == W - 1 || c / W == H - 1;
             assert_eq!(lf.is_wild(c), edge);
             if edge && world.land[c] {
-                assert!(world.fertility[c] == 0.0 && world.coal[c] == 0.0 && world.ore[c] == 0.0);
+                assert!(world.fertility[c] == 0.0 && world.ore_at("coal", c) == 0.0 && world.ore_at("iron", c) == 0.0);
             }
         }
         assert!(world.town_sites.iter().all(|&c| !lf.is_wild(c)));

@@ -61,7 +61,7 @@ fn land_hash(w: &World) -> u64 {
     h.bools(&w.river);
     h.bools(&w.navigable);
     h.bools(&w.coast);
-    for field in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore, &w.coal, &w.jitter, &w.forest0] {
+    for field in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore_or_zero("iron"), &w.ore_or_zero("coal"), &w.jitter, &w.forest0] {
         h.f64s(field);
     }
     w.town_sites.iter().for_each(|&c| h.word(c as u64));
@@ -130,8 +130,8 @@ fn the_tests_land_holds_what_the_tests_lean_on_and_opens_at_once() {
     let n = |f: &dyn Fn(usize) -> bool| (0..w.W * w.H).filter(|&c| f(c)).count();
     let says = format!(
         "coal {}, ore {}, coast {}, navigable {}, hills {}, woods {}, sea {}, first towns {}",
-        n(&|c| w.coal[c] > 0.0),
-        n(&|c| w.ore[c] > 0.0),
+        n(&|c| w.ore_at("coal", c) > 0.0),
+        n(&|c| w.ore_at("iron", c) > 0.0),
         n(&|c| w.coast[c]),
         n(&|c| w.navigable[c]),
         n(&|c| w.terrain[c] == HILLS),

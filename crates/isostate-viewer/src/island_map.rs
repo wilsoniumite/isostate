@@ -425,8 +425,9 @@ fn draw_land(world: &World, sites: &[usize], globe: Option<&isostate_core::globe
             continue;
         }
         let (x, y) = ((c % cols) as f32, (c / cols) as f32);
-        let ore_bodies = world.ore[c] > ORE_MARK && world.ore[c] > 0.4 * world.coal[c] + 1e-9;
-        for (on, (ox, oy), col) in [(world.coal[c] > 0.0, (0.3, 0.3), COAL), (ore_bodies, (0.7, 0.3), ORE), (world.rock[c] >= STONE_MARK, (0.3, 0.7), STONE), (world.clay[c] >= CLAY_MARK, (0.7, 0.7), CLAY)] {
+        let (coal, ore) = (world.ore_at("coal", c), world.ore_at("iron", c));
+        let ore_bodies = ore > ORE_MARK && ore > 0.4 * coal + 1e-9;
+        for (on, (ox, oy), col) in [(coal > 0.0, (0.3, 0.3), COAL), (ore_bodies, (0.7, 0.3), ORE), (world.rock[c] >= STONE_MARK, (0.3, 0.7), STONE), (world.clay[c] >= CLAY_MARK, (0.7, 0.7), CLAY)] {
             if on {
                 canvas.dot((x + ox, y + oy), 0.62, col, 1.0);
             }

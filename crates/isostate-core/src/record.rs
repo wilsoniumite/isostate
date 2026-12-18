@@ -821,6 +821,24 @@ pub(crate) fn today() -> String {
 /// The resource fields stored once per run, 0 to 255 per cell.
 pub const STATIC_FIELDS: [&str; 7] = ["fertility", "ore", "coal", "rock", "clay", "pasture", "forest_pot"];
 
+/// The fields a record keeps: `STATIC_FIELDS` ("ore" is iron), then every
+/// other ground the region holds (`World::ores`), by its name.
+pub fn field_names(world: &World) -> Vec<String> {
+    let mut out: Vec<String> = STATIC_FIELDS.iter().map(|f| f.to_string()).collect();
+    for o in &world.ores {
+        if o.ground != "coal" && o.ground != crate::world::IRON {
+            out.push(o.ground.clone());
+        }
+    }
+    out
+}
+
+/// A field of the world as 0 to 255 per cell, nought everywhere for a ground
+/// the region holds none of.
+pub fn field_bytes_of(world: &World, name: &str) -> Vec<u8> {
+    world.field(name).map_or_else(|| vec![0; world.W * world.H], field_bytes)
+}
+
 /// Height, 0 to 255 per cell.
 pub fn elev_bytes(world: &World) -> Vec<u8> {
     world.h.iter().map(|&h| to_u8((h * 255.0).round_ties_even())).collect()
@@ -874,8 +892,8 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     arrays.push(u8_array("nav", vec![H, W], world.navigable.iter().map(|&n| n as u8).collect()));
     let down: Vec<i32> = world.down.iter().map(|&d| d as i32).collect();
     arrays.push(i32_array("down", vec![N], &down));
-    for f in STATIC_FIELDS {
-        arrays.push(u8_array(f, vec![H, W], field_bytes(world.field(f).expect("one of the world's fields"))));
+    for f in field_names(world) {
+        arrays.push(u8_array(&f, vec![H, W], field_bytes_of(world, &f)));
     }
     if !lite {
         for (name, layer) in LAYERS.iter().zip(&rec.layers) {

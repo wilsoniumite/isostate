@@ -70,6 +70,84 @@ pub struct History {
     pub start: String,
     pub years: Vec<Year>,
     pub stopped: Option<String>,
+    /// The ores (goods.md, piece 4): what the region's mines dug, and every
+    /// good made where an ore it needs was never dug (`Ores`).
+    pub ores: Ores,
+}
+
+/// What the mines dug in a history, and what was made without them.
+#[derive(Clone, Debug, Default)]
+pub struct Ores {
+    /// The grounds the region holds.
+    pub grounds: Vec<String>,
+    /// Each ore dug by a mine (a sector that digs a ground), with the tonnes-loads raised to the end and
+    /// the first year it was raised.
+    pub dug: Vec<(String, f64, i64)>,
+    /// A town made a good whose every maker buys an ore that no mine of the region had raised by then,
+    /// or steel before any iron ore was raised: each once, with its first year.
+    pub faults: Vec<String>,
+}
+
+impl Ores {
+    /// The year's reading: what the mines raised, and what was made without them.
+    fn read(&mut self, sim: &Sim) {
+        let (st, c) = (&sim.st, &sim.content);
+        if self.grounds.is_empty() {
+            self.grounds = st.world.ores.iter().map(|o| o.ground.clone()).collect();
+        }
+        let made = |g: usize| (0..st.T_max).map(|t| st.town_prod_year[(t, g)]).sum::<f64>();
+        // the ores: the goods of the sectors that dig a ground
+        let ores: Vec<usize> = (0..c.NS).filter(|&s| c.sector_digs[s] && crate::world::is_ground(&c.sector_field[s])).map(|s| c.sector_good[s]).collect();
+        for &g in &ores {
+            let q = made(g);
+            let name = &c.good_name[g];
+            match self.dug.iter_mut().find(|d| &d.0 == name) {
+                Some(d) => d.1 += q,
+                None if q > 0.0 => self.dug.push((name.clone(), q, sim.year)),
+                None => {}
+            }
+        }
+        let dug = |g: usize| self.dug.iter().any(|d| d.0 == c.good_name[g] && d.1 > 0.0);
+        let mut faults = Vec::new();
+        for g in 0..c.G {
+            // (every method that makes it, the named output or another of its run's)
+            let makers: Vec<usize> = (0..c.M).filter(|&m| c.method_outputs[m].iter().any(|o| o.0 == g && o.1 > 0.0)).collect();
+            if makers.is_empty() || ores.contains(&g) {
+                continue;
+            }
+            // (a crumb made is nothing made, as the price rule reads it: a works asking a crumb of an ore
+            // is filled whole, prices.rs, "A crumb is no shortage")
+            for t in (0..st.T_max).filter(|&t| st.town_prod_year[(t, g)] > crate::prices::UNIT_CRUMB) {
+                let lacks: Vec<usize> = ores.iter().copied().filter(|&o| makers.iter().all(|&m| c.m_in[(m, o)] > 0.0) && !dug(o)).collect();
+                if let Some(&o) = lacks.first() {
+                    faults.push(format!("{} made in town {t} with no {} dug: {:.3} loads", c.good_name[g], c.good_name[o], st.town_prod_year[(t, g)]));
+                }
+            }
+        }
+        if let (Some(steel), Some(iron_ore)) = (c.good_name.iter().position(|n| n == "steel"), c.good_name.iter().position(|n| n == "iron_ore")) {
+            if made(steel) > crate::prices::UNIT_CRUMB && !dug(iron_ore) {
+                faults.push("steel made with no iron ore dug".into());
+            }
+        }
+        for f in faults {
+            let key = f.split(':').next().unwrap_or(&f).to_string();
+            if !self.faults.iter().any(|x| x.starts_with(&key)) {
+                self.faults.push(format!("{f} ({})", sim.year));
+            }
+        }
+    }
+
+    /// The history's line of it.
+    pub fn line(&self) -> String {
+        let dug: Vec<String> = self.dug.iter().map(|(n, q, y)| format!("{n} {q:.0} from {y}")).collect();
+        format!(
+            "  ores: {} grounds held ({}); dug: {}; made without its ore dug: {}",
+            self.grounds.len(),
+            self.grounds.join(", "),
+            if dug.is_empty() { "none".into() } else { dug.join(", ") },
+            if self.faults.is_empty() { "nothing".into() } else { self.faults.join("; ") }
+        )
+    }
 }
 
 /// A range history gives for a figure in a year, as `data/history_ranges.toml` writes it.
@@ -166,7 +244,7 @@ pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, S
 
 /// One history, year by year.
 pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
-    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None };
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default() };
     let run = || -> Result<(), String> {
         let P = params(seed, start, end_year)?;
         let mut sim = sim::try_start(&P, Rules::Game.content())?;
@@ -180,6 +258,7 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
             sim::end_year(&mut sim);
             let cpu = thread_cpu_seconds().zip(cpu0).map(|(b, a)| b - a);
             h.years.push(read_year(&sim, hungry, cpu));
+            h.ores.read(&sim);
         }
         Ok(())
     };
@@ -237,6 +316,7 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
         None => "money check held every month".into(),
     };
     let _ = writeln!(out, "  {money}; slowest year {}", slow.map_or("-".into(), |(s, y)| format!("{y}, {s:.2} s of processor")));
+    let _ = writeln!(out, "{}", h.ores.line());
     out
 }
 

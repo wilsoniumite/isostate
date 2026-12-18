@@ -947,3 +947,42 @@ pub fn snapshot(rec: &mut Record, st: &State, k: usize) {
 
 // ---------------------------------------------------------------- for the census and the sweep
 
+
+// ---------------------------------------------------------------- what the region can make
+
+/// The goods the region can ever make (goods.md, piece 4), whatever is found:
+/// what a land sector gives (a mine's ore only where the region holds its
+/// ground, `World::ores`), and what some method makes whose every input and
+/// every good of its plant the region can make, with a fuel it can make where
+/// it burns one. Every other good the region goes without, since the game has
+/// no trade beyond it.
+pub fn makeable(world: &crate::world::World, C: &Content) -> Vec<bool> {
+    let mut can = vec![false; C.G];
+    for (s, outs) in C.sector_outputs.iter().enumerate() {
+        let field = &C.sector_field[s];
+        if crate::world::is_ground(field) && !world.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0)) {
+            continue;
+        }
+        for &(g, _) in outs {
+            can[g] = true;
+        }
+    }
+    loop {
+        let mut more = false;
+        for m in 0..C.M {
+            let fuel = C.m_heat[m] <= 0.0 || C.fuel_goods.iter().any(|&f| can[f]);
+            if !fuel || (0..C.G).any(|g| C.m_in[(m, g)] > 0.0 && !can[g]) {
+                continue;
+            }
+            for &(g, y) in &C.method_outputs[m] {
+                if y > 0.0 && !can[g] {
+                    can[g] = true;
+                    more = true;
+                }
+            }
+        }
+        if !more {
+            return can;
+        }
+    }
+}

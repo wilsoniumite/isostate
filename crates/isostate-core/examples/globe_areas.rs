@@ -49,7 +49,7 @@ fn tenths(mut v: Vec<f64>) -> String {
 }
 
 fn coal_line(name: &str, w: &World) {
-    let v: Vec<f64> = w.coal.iter().copied().filter(|&v| v > 0.0).collect();
+    let v: Vec<f64> = w.ore_field("coal").unwrap_or(&[]).iter().copied().filter(|&v| v > 0.0).collect();
     let full = v.iter().filter(|&&x| x >= 1.0).count();
     println!("    {name}: coal cells {}, their field by tenths (10, 25, 50, 75, 90): {}; at the field's most {:.0}%; summed {:.0}", v.len(), tenths(v.clone()), 100.0 * full as f64 / v.len().max(1) as f64, v.iter().sum::<f64>());
 }
@@ -123,8 +123,8 @@ fn main() {
             corn,
             corn / globeland::ISLAND_CORN_LAND,
             corn / inside.max(1) as f64,
-            w.coal.iter().filter(|&&v| v > 0.0).count(),
-            w.ore.iter().filter(|&&v| v > 0.0).count(),
+            w.ore_field("coal").unwrap_or(&[]).iter().filter(|&&v| v > 0.0).count(),
+            w.ore_field("iron").unwrap_or(&[]).iter().filter(|&&v| v > 0.0).count(),
             at(0.1),
             at(0.5),
             at(0.9),
@@ -144,7 +144,7 @@ fn main() {
             let m = &mended;
             let mut grade = Vec::new();
             for c in 0..n {
-                if w.coal[c] <= 0.0 {
+                if w.ore_at("coal", c) <= 0.0 {
                     continue;
                 }
                 let (mut s, mut k) = (0.0f64, 0usize);
@@ -152,7 +152,7 @@ fn main() {
                     for i in 0..g {
                         let nd = ((c / w.W) * g + j) * area.fw() + (c % w.W) * g + i;
                         if !m.sea[nd] && m.lake[nd] == none {
-                            s += area.coal[nd] as f64;
+                            s += globeland::node_x(&area, "coal", nd) as f64 * 255.0;
                             k += 1;
                         }
                     }
@@ -172,7 +172,7 @@ fn main() {
                     for i in 0..g {
                         let nd = ((c / w.W) * g + j) * area.fw() + (c % w.W) * g + i;
                         if !m.sea[nd] && m.lake[nd] == none {
-                            s += area.coal[nd] as f64;
+                            s += globeland::node_x(&area, "coal", nd) as f64 * 255.0;
                             k += 1;
                         }
                     }

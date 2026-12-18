@@ -67,6 +67,9 @@ serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtr
 toml = "1.2.1"
 # the globe's land (docs/designs/globe.md at v0.6.0, stage 5b): our own crate, read only with `land.globe` on
 isostate-globe = { path = "../isostate-globe" }
+# the region's deposits (goods.md, piece 4): matter's crust lays them from the planet when a region is
+# handed over (`globeland::Area::from_flat`), and names the grounds the content's mines dig
+isostate-matter = { path = "../isostate-matter" }
 # the tests' land is a planet's region deflated (`globeland::frozen`): already in the build, under
 # the planet's view and the pictures' png
 miniz_oxide = "0.8.9"
