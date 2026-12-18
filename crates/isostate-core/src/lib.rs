@@ -101,6 +101,7 @@ pub mod prospect;
 pub mod purse;
 pub mod rail_course;
 pub mod railways;
+pub mod reckoning;
 pub mod record;
 pub mod routes;
 pub mod report;

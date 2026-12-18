@@ -552,6 +552,8 @@ macro_rules! state_parts {
                 acct: Default::default(),
                 // gauges (docs/rules/gauges.md): carried across as the books are
                 gauges: Default::default(),
+                // reckoning (docs/rules/reckoning.md): carried across as the gauges are
+                reckoning: Default::default(),
                 // the menders (docs/rules/crossings.md): carried across as the books are
                 menders: Default::default(),
                 // longrun (docs/rules/longrun.md): carried across as the menders are
@@ -724,6 +726,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.engel.meals = carry.engel.meals.clone();
     st.acct = carry.acct.clone();
     st.gauges = carry.gauges.clone();
+    st.reckoning = carry.reckoning.clone();
     st.menders = carry.menders.clone();
     st.longrun = carry.longrun.clone();
 

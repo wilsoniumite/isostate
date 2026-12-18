@@ -588,6 +588,10 @@ pub struct State {
     /// The gauges read off the books (docs/rules/gauges.md; empty while
     /// `gauges` is off). Nothing in the economy reads them either.
     pub gauges: crate::gauges::Gauges,
+    /// The reckoning: what each good costs to make or bring in each town, each
+    /// year (docs/rules/reckoning.md; empty while it is off). Nothing in the
+    /// economy reads it; the gauges do.
+    pub reckoning: crate::reckoning::Reckoning,
 
     /// crossings (docs/rules/crossings.md; empty while it does not act): the
     /// menders at work this month on the road works, by town (`crossings::take_menders`).

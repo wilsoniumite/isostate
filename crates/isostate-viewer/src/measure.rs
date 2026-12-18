@@ -41,6 +41,8 @@ impl M {
     pub const ROUTES: M = M(19);
     pub const MIGRATION: M = M(20);
     pub const OWNERS: M = M(21);
+    pub const COST: M = M(22);
+    pub const GAP: M = M(23);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -191,7 +193,7 @@ pub struct Measure {
 /// (the people of the town itself, the methods known), and the totals as a
 /// rate of ground or of people, which the Colour row can wash (people and
 /// output per km², output per head).
-pub static MEASURES: [Measure; 22] = [
+pub static MEASURES: [Measure; 24] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -710,6 +712,58 @@ pub static MEASURES: [Measure; 22] = [
         tick: |_| String::new(),
         trend: None,
     },
+    // the reckoning (docs/rules/reckoning.md): what a good costs to make or bring in each town,
+    // and how far its market price stands off that
+    Measure {
+        word: "cost",
+        at: None,
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(|r, k, g, t| r.holds.reckoned(k, t, g, r.header.goods.len())),
+        term: "Cost to make",
+        of: Of::Area,
+        unit: "£",
+        total: false,
+        takes: Takes::Good,
+        spec: Some(Spec { log: false, pinned: None }),
+        range: Range::Thirty,
+        money: true,
+        towns: true,
+        monthly: false,
+        sample: sample_cost,
+        paint: paint_cost,
+        said: said_cost,
+        tick: money_tick,
+        trend: Some(Trend {
+            figures: figures_cost,
+            what: |label| format!("What {label} costs to make"),
+            lead: |label, year, y0, _| format!("What {label} cost to make or bring in each town in {year} against {y0}"),
+            soft: 0.06,
+            lie: TrendLie::Land,
+        }),
+    },
+    Measure {
+        word: "gap",
+        at: None,
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(|r, k, g, t| r.holds.gap(k, t, g, r.header.goods.len()).map(|v| 100.0 * v)),
+        term: "Price over cost",
+        of: Of::Area,
+        unit: "%",
+        total: false,
+        takes: Takes::Good,
+        spec: Some(Spec { log: false, pinned: None }),
+        range: Range::Thirty,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: sample_gap,
+        paint: paint_gap,
+        said: said_gap,
+        tick: |v| if v.abs() < 0.5 { "0%".into() } else { format!("{v:+.0}%") },
+        trend: None,
+    },
 ];
 
 /// A sum of money's round figure on a legend: whole pounds without pence.
@@ -1039,6 +1093,118 @@ fn figures_price(r: &Replay, k: usize, which: usize) -> Option<trend::Figures> {
 
 fn figures_wages(r: &Replay, k: usize, _: usize) -> Option<trend::Figures> {
     (!r.town_wage.is_empty()).then(|| towns_figures(r, k, |t| wage(r, k, t)))
+}
+
+// ------------------------------------------------------------------ the reckoning
+
+/// The four parts of a reckoned price, as the goods screen and the notes name them.
+pub const PARTS: [&str; 4] = ["hours", "ground", "waiting", "carriage"];
+
+/// Where a reckoned price comes from, in words: a way of making or a town.
+pub fn cost_from(r: &Replay, code: i32) -> String {
+    let (nm, ns) = (r.header.methods.len(), r.holds.sectors.len());
+    match isostate_core::reckoning::Source::of_code(code.max(0) as u32, nm, ns) {
+        isostate_core::reckoning::Source::Method(m) => r.header.methods.get(m).map_or("works".into(), |m| m.label.to_lowercase()),
+        isostate_core::reckoning::Source::Sector(s) => r.holds.sectors.get(s).map_or("the land".into(), |s| s.label.to_lowercase()),
+        isostate_core::reckoning::Source::Town(t) => format!("brought from {}", town_name(r, t)),
+        isostate_core::reckoning::Source::None => "nowhere".into(),
+    }
+}
+
+fn sample_cost(r: &Replay, k: usize, which: usize) -> Option<Vec<f32>> {
+    let ng = r.header.goods.len();
+    let v: Vec<f32> = markets(r, k).into_iter().filter_map(|t| r.holds.reckoned(k, t, which, ng)).collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// The gaps' figures, each with its mirror, so that the scale stands evenly about nothing.
+fn sample_gap(r: &Replay, k: usize, which: usize) -> Option<Vec<f32>> {
+    let ng = r.header.goods.len();
+    let v: Vec<f32> = markets(r, k).into_iter().filter_map(|t| r.holds.gap(k, t, which, ng)).flat_map(|g| [100.0 * g, -100.0 * g]).collect();
+    (!v.is_empty()).then_some(v)
+}
+
+fn figures_cost(r: &Replay, k: usize, which: usize) -> Option<trend::Figures> {
+    let ng = r.header.goods.len();
+    (!r.holds.reckoned.is_empty()).then(|| towns_figures(r, k, |t| r.holds.reckoned(k, t, which, ng)))
+}
+
+fn paint_cost(x: &Ctx) -> Wash {
+    cost_or_gap(x, false)
+}
+
+fn paint_gap(x: &Ctx) -> Wash {
+    cost_or_gap(x, true)
+}
+
+fn cost_or_gap(x: &Ctx, gap: bool) -> Wash {
+    let (r, k) = (x.r, x.k);
+    let ng = r.header.goods.len();
+    let mut cells = x.cells();
+    let good = x.which;
+    let label = r.header.goods.get(good).map_or("goods".to_string(), |g| g.label.to_lowercase());
+    let value = |t: usize| if gap { r.holds.gap(k, t, good, ng).map(|v| 100.0 * v) } else { r.holds.reckoned(k, t, good, ng) };
+    let title = if gap { format!("The price of {label} over its cost in {}", x.year()) } else { format!("What {label} costs to make in {}", x.year()) };
+    let towns: Vec<(usize, f32)> = markets(r, k).into_iter().filter_map(|t| value(t).map(|v| (t, v))).collect();
+    let lo = towns.iter().copied().min_by(|a, b| a.1.total_cmp(&b.1));
+    let hi = towns.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
+    let (Some(lo), Some(hi), Some(sc)) = (lo, hi, x.scale()) else {
+        x.blank(&mut cells);
+        let note = if r.holds.reckoned.is_empty() {
+            "This record does not hold the reckoning of what goods cost to make.".to_string()
+        } else {
+            format!("No town could make or bring {label} in {}.", x.year())
+        };
+        return wash_of(cells, Vec::new(), no_scale(title, note), 0.06, false);
+    };
+    for c in x.lands() {
+        let tint = market(r, k, c).and_then(value).map_or(rgb(BLANK), |v| if gap { diverge(sc.at(v)) } else { ramp(&MADDER, sc.at(v)) });
+        x.put(&mut cells, c, tint);
+    }
+    let words = |v: f32| if gap { (MEASURES[M::GAP.0 as usize].tick)(v) } else { coin(v) };
+    let lead = if gap {
+        "Each market area takes its town's price of the year over what the good cost to make there or to bring in, less one: blue where it sells for more than it costs, red where it sells for less. A gap above draws new firms; a gap below closes them."
+    } else {
+        "Each market area takes what the good cost its town to make, by the least costly way the town knows, at the year's wage and rent and 12% a year on the equipment, or to bring in from the town where it cost least. It changes nothing in the game."
+    };
+    let note = if lo.0 == hi.0 {
+        format!("{lead} {} at {}.", words(lo.1), town_name(r, lo.0))
+    } else if gap {
+        format!("{lead} Lowest at {}, {}; highest at {}, {}.", town_name(r, lo.0), words(lo.1), town_name(r, hi.0), words(hi.1))
+    } else {
+        format!("{lead} Lowest at {}, {}; highest at {}, {}.", town_name(r, lo.0), words(lo.1), town_name(r, hi.0), words(hi.1))
+    };
+    let mut legend = x.legend(title, note, &MADDER, &sc, None);
+    if gap {
+        legend.ramp = (0..24).map(|i| diverge(i as f32 / 23.0)).collect();
+    }
+    wash_of(cells, Vec::new(), legend, 0.06, false)
+}
+
+fn said_cost(r: &Replay, k: usize, c: usize, good: usize, _: Option<&Month>) -> Option<String> {
+    let g = r.header.goods.get(good)?;
+    let ng = r.header.goods.len();
+    let term = format!("Cost of {}", g.label.to_lowercase());
+    let t = market(r, k, c)?;
+    Some(match r.holds.reckoned_parts(k, t, good, ng) {
+        Some((parts, from)) => {
+            let p = r.holds.reckoned(k, t, good, ng).unwrap_or(f32::NAN);
+            let shares: Vec<String> = PARTS.iter().zip(parts).map(|(n, s)| format!("{n} {:.0}%", 100.0 * s)).collect();
+            format!("{term}\t{} at {}, {}; {}", coin(p), town_name(r, t), cost_from(r, from), shares.join(", "))
+        }
+        None => format!("{term}\tnone at {}", town_name(r, t)),
+    })
+}
+
+fn said_gap(r: &Replay, k: usize, c: usize, good: usize, _: Option<&Month>) -> Option<String> {
+    let g = r.header.goods.get(good)?;
+    let ng = r.header.goods.len();
+    let t = market(r, k, c)?;
+    let term = format!("Price of {} over cost", g.label.to_lowercase());
+    Some(match (r.holds.price(k, t, good, ng), r.holds.reckoned(k, t, good, ng)) {
+        (Some(p), Some(q)) => format!("{term}\t{:+.0}% at {}: {} against {}", 100.0 * (p / q - 1.0), town_name(r, t), coin(p), coin(q)),
+        _ => format!("{term}\tnone at {}", town_name(r, t)),
+    })
 }
 
 // ------------------------------------------------------------------ output

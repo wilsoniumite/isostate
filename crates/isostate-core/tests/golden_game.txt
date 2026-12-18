@@ -11,10 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: who earns: a hand is a man's year, men, women and children at their
-# own pay; the works' pool and the merchants' dividends the owners', the new
-# money as money is held; the work series named in workers per person
+# Taken: who earns merged with the reckoning: the books and run.bin as the
+# reckoning reads and keeps them
 1750-1775 economy  0xf67fac9fbbf39a3b
-1750-1775 books    0x9e91455d0bf2c0f3
+1750-1775 books    0xe72c41a245f4b5b3
 1750-1775 news     0xfadf4c1e745c759f
-1750-1775 run.bin  0x47ef22f6fa62a95d
+1750-1775 run.bin  0x5f111aebd4417643

@@ -1,6 +1,6 @@
 # The reckoning: what a thing costs to make here
 
-Written on 18 December 2026 by Claude, as a second answer to Stella's question of that day (quoted in [hours.md](hours.md)), after her blog, both papers, the labour repository and the game were read again. She said: "yeah, write them up and send them to the managing session". The other page of that answer is [opening.md](opening.md). Nothing here is built. This page takes "One reckoning" out of [works.md](works.md), where it was the last piece of its line, and makes it a piece of its own, built first.
+Written on 18 December 2026 by Claude, as a second answer to Stella's question of that day (quoted in [hours.md](hours.md)), after her blog, both papers, the labour repository and the game were read again. She said: "yeah, write them up and send them to the managing session". The other page of that answer is [opening.md](opening.md). Piece 1 is built, and its rules are [rules/reckoning.md](../rules/reckoning.md); the rest is not. This page takes "One reckoning" out of [works.md](works.md), where it was the last piece of its line, and makes it a piece of its own, built first.
 
 ## Today
 
@@ -92,7 +92,7 @@ Each ends in something to look at.
 | 3 | **The resting state.** The wage from both sides, the rents and the rate. Built on the bench of hours 1 and 2 and of R1, R2 and R5. | The opening of opening.md. A what-if shows where it is heading. |
 | 4 | **Make or buy** is W6 of works.md, reading this. | As works.md says. |
 
-Piece 1 can start now. It is a new module that reads the state and writes records, with a row on the goods screen and two measures for the map, so it meets nobody's files in the month. Piece 2 goes with the land's season and R1. Piece 3 goes with saving and hours.
+Piece 1 is built (18 December 2026). It is a new module that reads the state and writes records, with a row on the goods screen and two measures for the map, so it meets nobody's files in the month. Piece 2 goes with the land's season and R1. Piece 3 goes with saving and hours.
 
 ## Rulers
 

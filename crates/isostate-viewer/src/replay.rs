@@ -652,6 +652,15 @@ pub struct Holds {
     /// them, laid out as `made` (the books' `sent` and `received`).
     pub sent: Vec<f32>,
     pub received: Vec<f32>,
+    /// The reckoning (the core's `reckoning.rs`): what each good cost to make
+    /// or bring in each town in a year, laid out as `made` (NaN for none);
+    /// its four parts, hours, ground, waiting and carriage, as shares of it
+    /// from 0 to 255, four to a place; and where it came from
+    /// (`isostate_core::reckoning::Source::code`). Empty where the run kept
+    /// no reckoning (a record made before 18 December 2026).
+    pub reckoned: Vec<f32>,
+    pub reckoned_parts: Vec<u8>,
+    pub reckoned_from: Vec<i32>,
     /// The timber standing on each cell as each year ends, 0 to 255 on the
     /// fields' scale, `[year, cell]`; empty where it is not known (a recorded run).
     pub cover: Vec<u8>,
@@ -708,6 +717,25 @@ impl Holds {
         Some((self.books(&self.sent, k, t, g, ng)?, self.books(&self.received, k, t, g, ng)?))
     }
 
+    /// What good `g` cost to make or bring in town `t` in year `k`, if the run reckoned it.
+    pub fn reckoned(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
+        self.books(&self.reckoned, k, t, g, ng).filter(|p| *p > 0.0)
+    }
+
+    /// Its four parts as shares of it (hours, ground, waiting, carriage), and where it came from.
+    pub fn reckoned_parts(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<([f32; 4], i32)> {
+        self.reckoned(k, t, g, ng)?;
+        let i = (k * self.made_towns + t) * ng + g;
+        let p = self.reckoned_parts.get(i * 4..i * 4 + 4)?;
+        Some(([0, 1, 2, 3].map(|j| p[j] as f32 / 255.0), self.reckoned_from.get(i).copied().unwrap_or(0)))
+    }
+
+    /// The market's price over what it cost to make or bring, less one: above
+    /// nothing where a good sells for more than it costs.
+    pub fn gap(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
+        Some(self.price(k, t, g, ng)? / self.reckoned(k, t, g, ng)? - 1.0)
+    }
+
     fn books(&self, v: &[f32], k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
         if t >= self.made_towns {
             return None;
@@ -729,13 +757,21 @@ impl Holds {
                 self.made_towns = nt;
             }
             self.made[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.made);
-            for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received)] {
+            for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received), (&mut self.reckoned, &y.reckoned)] {
                 if year.len() == nt * ng {
                     if all.len() != ny * nt * ng {
                         *all = vec![0.0; ny * nt * ng];
                     }
                     all[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(year);
                 }
+            }
+            if y.reckoned_parts.len() == nt * ng * 4 && y.reckoned_from.len() == nt * ng {
+                if self.reckoned_parts.len() != ny * nt * ng * 4 {
+                    self.reckoned_parts = vec![0; ny * nt * ng * 4];
+                    self.reckoned_from = vec![0; ny * nt * ng];
+                }
+                self.reckoned_parts[k * nt * ng * 4..(k + 1) * nt * ng * 4].copy_from_slice(&y.reckoned_parts);
+                self.reckoned_from[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.reckoned_from);
             }
         }
         if y.cover.len() == n {
@@ -773,6 +809,10 @@ pub struct HoldsYear {
     pub price: Vec<f32>,
     pub sent: Vec<f32>,
     pub received: Vec<f32>,
+    /// the reckoning's price, parts and source, `[town, good]` as `made` (`Holds::reckoned`)
+    pub reckoned: Vec<f32>,
+    pub reckoned_parts: Vec<u8>,
+    pub reckoned_from: Vec<i32>,
     /// the books' flows between towns
     pub flows: Vec<crate::arcs::Flow>,
     /// `[cell]`
@@ -1347,6 +1387,23 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                 for (i, row) in table.chunks_exact(kg).enumerate() {
                     (holds.made[i], holds.price[i], holds.sent[i], holds.received[i]) = (row[made_col], row[price_col], row[sent_col], row[recv_col]);
                 }
+            }
+        }
+    }
+    // the reckoning, `[year, town, good]`, laid out as the books' table is (a record since 18 December 2026)
+    if has("reckoned") && has("reckoned_parts") && has("reckoned_from") && holds.made_towns > 0 {
+        let (nt, ng) = (holds.made_towns, header.goods.len());
+        let shape = find("reckoned")?.shape.clone();
+        if shape.len() == 3 && shape[0] <= ny && shape[1] == nt && shape[2] == ng {
+            let (price, parts, from) = (f32s("reckoned")?, u8s("reckoned_parts")?, i32s("reckoned_from")?);
+            let n = shape[0] * nt * ng;
+            if price.len() == n && parts.len() == n * 4 && from.len() == n {
+                holds.reckoned = vec![0.0; ny * nt * ng];
+                holds.reckoned_parts = vec![0; ny * nt * ng * 4];
+                holds.reckoned_from = vec![0; ny * nt * ng];
+                holds.reckoned[..n].copy_from_slice(&price);
+                holds.reckoned_parts[..n * 4].copy_from_slice(&parts);
+                holds.reckoned_from[..n].copy_from_slice(&from);
             }
         }
     }

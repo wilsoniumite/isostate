@@ -313,6 +313,11 @@ pub struct Params {
     /// books and not at the end, since it belongs with them.)
     #[serde(default, skip_serializing_if = "is_default")]
     pub gauges: crate::gauges::GaugesParams,
+    /// What each good costs to make or bring in each town, reckoned once a
+    /// year in hours, ground, waiting and carriage (see
+    /// docs/rules/reckoning.md). An observer, and it needs the books.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub reckoning: crate::reckoning::ReckoningParams,
     /// New money issued on the island's true total, at the rate it has had
     /// (see docs/rules/money.md).
     #[serde(default, skip_serializing_if = "is_default")]
@@ -557,6 +562,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::tree::TreeParams>("tree"),
     said::<crate::accounts::AccountsParams>("accounts"),
     said::<crate::gauges::GaugesParams>("gauges"),
+    said::<crate::reckoning::ReckoningParams>("reckoning"),
     said::<crate::money::MoneyParams>("money"),
     said::<crate::longrun::LongrunParams>("longrun"),
     said::<crate::tasks::TasksParams>("tasks"),
@@ -852,6 +858,7 @@ pub fn default_params() -> Params {
         tree: crate::tree::TreeParams { causes: true, ..crate::tree::TreeParams::game() },
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
+        reckoning: crate::reckoning::ReckoningParams::game(),
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
         tasks: crate::tasks::TasksParams { rungs: true, ..crate::tasks::TasksParams::game() },
