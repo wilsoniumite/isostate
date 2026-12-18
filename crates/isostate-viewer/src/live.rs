@@ -789,8 +789,10 @@ impl Board {
         add_news(&mut r, &sim.events);
         r.header.events.sort_by(|a, b| a.year.total_cmp(&b.year));
         // the years still to be played stand as they stand in a game watched before they come
-        let (n, filled) = (r.n, r.filled);
-        r.mix_s[filled * n..].copy_from_slice(&fresh.mix_s[filled * n..]);
+        let (from, to) = (r.filled * r.n, r.mix_s.len().min(fresh.mix_s.len()));
+        if from < to {
+            r.mix_s[from..to].copy_from_slice(&fresh.mix_s[from..to]);
+        }
         let mut learnt = iso::inspect::Learnt::default();
         learnt.year_end(sim);
         Ok(Board { cursor: iso::live::LiveCursor::caught_up(&sim.st, &sim.events, sim.year), r, learnt })
