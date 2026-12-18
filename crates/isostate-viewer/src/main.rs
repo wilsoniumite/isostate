@@ -79,6 +79,7 @@ mod season_hold;
 mod scatter;
 mod sea_lanes;
 mod script;
+mod search;
 mod shots;
 mod showcase;
 // the page a start with nothing on the command line opens (start_page.rs)
@@ -1534,8 +1535,8 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
             Some(p) => {
                 println!("{}", describe(&r, &cen, p, k0));
                 // with --overlay, what that overlay says of the spot, as the inspector would
-                if let Some(overlay::Choice { kind: Some(kind), which, .. }) = args.overlay.as_deref().and_then(|w| overlay::parse(w, &r)) {
-                    if let Some(line) = overlay::said(&r, k0, pick_cell(&r, p), kind, which.unwrap_or(0), None) {
+                if let Some(kind) = args.overlay.as_deref().and_then(|w| overlay::parse(w, &r)).and_then(|c| c.stack.map(|s| (overlay::READY[s].stack.main(), c.which))).and_then(|(m, which)| m.map(|m| (m, which))) {
+                    if let Some(line) = overlay::said(&r, k0, pick_cell(&r, p), kind.0, kind.1.unwrap_or(0), None) {
                         println!("\n{line}");
                     }
                 }
@@ -1871,6 +1872,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(naming::plugin)
         .add_plugins(ground::plugin)
         .add_plugins(overlay::plugin)
+        .add_plugins(search::plugin)
         .add_plugins(traffic::plugin)
         .add_plugins(cursor::plugin)
         .add_plugins(pick::plugin)
@@ -1921,6 +1923,7 @@ fn game_resources(app: &mut App) {
     fresh::<naming::Naming>(app);
     fresh::<naming::Outgoing>(app);
     fresh::<naming::SaveName>(app);
+    fresh::<search::Search>(app);
     fresh::<ground::Brush>(app);
     fresh::<cursor::ScriptPointer>(app);
     fresh::<cursor::HoverCost>(app);
@@ -4189,10 +4192,10 @@ fn inspect_panel(
     txt: Query<Entity, (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
     mut body: Query<&mut bevy::ui::ScrollPosition, With<InspectBody>>,
-    mut last: Local<Option<(Option<Pick>, usize, Option<overlay::Overlay>, usize, Option<usize>, Option<overlay::trend::Span>)>>,
+    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Span>)>>,
 ) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
-    let key = (picked.what, k, ov.kind, ov.kind.map_or(0, |kind| ov.which(kind)), ov.month(), ov.trend_shown());
+    let key = (picked.what, k, ov.seen(), ov.month(), ov.trend_shown());
     if *last == Some(key) {
         return;
     }
@@ -5169,7 +5172,7 @@ mod tests {
         app.update();
         assert_eq!(showing(&mut app), (2 * LEAF_GROUPS, all));
         // a map view goes on: every mesh of the trees is hidden, the conifers and the bare limbs too
-        app.world_mut().resource_mut::<overlay::MapOverlay>().set(Some(overlay::Overlay::Rent));
+        app.world_mut().resource_mut::<overlay::MapOverlay>().show(overlay::M::RENT);
         app.update();
         assert_eq!(showing(&mut app), (0, all), "trees show under a map view");
         // the season moves on under the view, right round the year: they stay hidden (the

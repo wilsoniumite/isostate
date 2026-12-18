@@ -4,7 +4,9 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-18: honest goods, first money, saves, the layout, counted shops
+## 2026-12-18: honest goods, first money, saves, the layout, counted shops, map views
+
+**The map's views are rows of one table.** Every quantity the map shows is a measure, a row of `measure.rs`: its term, what it is of, its unit, its scale, and the readers that paint a year and describe a square. Today's ten views are ten rows and ten stacks ready made, the `Overlay` enum and its ten matches are gone, and Workers on the land came as one more row. The map's column searches the measures, and its good follows the good opened on the panel. Planet 7's views at 1811 and 1900 paint as they did, within the noise between two runs of the old build. In the game: the map's column, Search measures.
 
 **Goods from one command.** `cargo run -p isostate-matter -- compile` writes every file of `data/matter`, and a test fails when the files differ from what it writes. Goods are named by matter's keys (meat, el_cu, machine_hoist) and no longer by row numbers. Every number a person chose for the goods is listed, with its reason, in [goods-choices.md](designs/goods-choices.md).
 

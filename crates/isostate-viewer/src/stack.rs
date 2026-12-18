@@ -1,0 +1,138 @@
+//! A map view is a stack of layers (docs/designs/map-views.md, "A view is a
+//! stack"): a base, and rows that each hold one measure or none, drawn from
+//! the bottom: Colour, Contours, Borders, Flows, Symbols at towns, Labels.
+//! The column opens on stacks ready made, today's ten views and the new ones
+//! below them.
+
+use super::*;
+
+/// A row of the stack, from the bottom.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Row {
+    /// one quantity of squares or market areas, washed over the ground
+    Colour,
+    /// a second quantity, as lines at the legend's round figures
+    Contours,
+    /// lines round areas
+    Borders,
+    /// widths along the ways
+    Flows,
+    /// discs at towns, sized by a quantity
+    Towns,
+    /// the towns' names, with a figure under each
+    Labels,
+}
+
+/// How many rows a stack has.
+pub const NROWS: usize = 6;
+
+impl Row {
+    /// From the bottom, as they are drawn.
+    pub const ALL: [Row; NROWS] = [Row::Colour, Row::Contours, Row::Borders, Row::Flows, Row::Towns, Row::Labels];
+}
+
+/// The base under the rows: the diorama as it is, faded, or paper (the
+/// ground's relief with water and ways, and no houses or trees).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[allow(dead_code)]
+pub enum Base {
+    #[default]
+    Diorama,
+    Faded,
+    Paper,
+}
+
+/// A view: its base, and the measure each row holds.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Stack {
+    pub base: Base,
+    pub rows: [Option<M>; NROWS],
+}
+
+#[allow(dead_code)]
+impl Stack {
+    pub const PLAIN: Stack = Stack { base: Base::Diorama, rows: [None; NROWS] };
+
+    pub fn get(&self, row: Row) -> Option<M> {
+        self.rows[row as usize]
+    }
+
+    pub fn set(&mut self, row: Row, m: Option<M>) {
+        self.rows[row as usize] = m;
+    }
+
+    /// The stack with one row set.
+    pub const fn with(mut self, row: Row, m: M) -> Stack {
+        self.rows[row as usize] = Some(m);
+        self
+    }
+
+    pub const fn on(mut self, base: Base) -> Stack {
+        self.base = base;
+        self
+    }
+
+    /// Whether it draws anything over the plain map.
+    pub fn is_plain(&self) -> bool {
+        *self == Stack::PLAIN
+    }
+
+    /// Whether any row holds this measure.
+    pub fn shows(&self, m: M) -> bool {
+        self.rows.contains(&Some(m))
+    }
+
+    /// Its first measure: the Colour row's, or else the lowest row's. The
+    /// command line's range, trend and scale are this one's.
+    pub fn main(&self) -> Option<M> {
+        self.layers().map(|l| l.1).next()
+    }
+
+    /// The measures its rows hold, from the bottom, each with its row.
+    pub fn layers(&self) -> impl Iterator<Item = (Row, M)> + '_ {
+        Row::ALL.into_iter().filter_map(|row| self.get(row).map(|m| (row, m)))
+    }
+}
+
+/// A stack ready made, as the column lists it.
+pub struct Ready {
+    /// its word on the command line, in scripts and in a note
+    pub word: &'static str,
+    /// its name on the column
+    pub name: &'static str,
+    pub stack: Stack,
+}
+
+const fn colour(m: M) -> Stack {
+    Stack::PLAIN.with(Row::Colour, m)
+}
+
+/// A quantity of market areas, with the areas ruled round.
+const fn by_market(m: M) -> Stack {
+    Stack::PLAIN.with(Row::Colour, m).with(Row::Borders, M::AREAS)
+}
+
+/// The stacks ready made: today's ten views, in the order of their old chips, then the new.
+pub static READY: [Ready; 11] = [
+    Ready { word: "rent", name: "Rent", stack: colour(M::RENT) },
+    Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS) },
+    Ready { word: "reach", name: "Reach", stack: colour(M::REACH) },
+    Ready { word: "price", name: "Prices", stack: by_market(M::PRICE) },
+    Ready { word: "made", name: "Output", stack: by_market(M::MADE) },
+    Ready { word: "wages", name: "Wages", stack: by_market(M::WAGES) },
+    Ready { word: "growth", name: "Town growth", stack: colour(M::GROWTH) },
+    Ready { word: "residents", name: "Residents", stack: colour(M::RESIDENTS) },
+    Ready { word: "deposits", name: "Deposits", stack: colour(M::DEPOSITS) },
+    Ready { word: "traffic", name: "Traffic", stack: Stack::PLAIN.on(Base::Paper).with(Row::Flows, M::TRAFFIC) },
+    Ready { word: "workers", name: "Workers on the land", stack: colour(M::WORKERS) },
+];
+
+/// The ready stack a word names.
+pub fn ready(word: &str) -> Option<usize> {
+    READY.iter().position(|s| s.word.eq_ignore_ascii_case(word))
+}
+
+/// The ready stack a stack is, if it is one.
+pub fn ready_of(s: &Stack) -> Option<usize> {
+    READY.iter().position(|r| r.stack == *s)
+}

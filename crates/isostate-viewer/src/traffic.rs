@@ -22,7 +22,7 @@ use bevy::prelude::*;
 use isostate_core::traffic::{self as tf, Pair};
 
 use crate::meshkit::{self, Builder};
-use crate::overlay::{MapOverlay, Overlay, Scale};
+use crate::overlay::{MapOverlay, Scale, M};
 use crate::replay::Replay;
 use crate::world::{self, Ground};
 use crate::Data;
@@ -553,8 +553,8 @@ pub(crate) fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mu
 pub(crate) fn lay(ov: Res<MapOverlay>, roads: Res<crate::carts::Roads>, data: Res<Data>, orbit: Res<crate::Orbit>, mut meshes: ResMut<Assets<Mesh>>, mut q: Query<(&Mesh3d, &mut Visibility), With<Ribbons>>, hand: Option<Res<crate::handover::HandOver>>, mut laying: Local<Laying>) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
     let Ok((mesh, mut vis)) = q.single_mut() else { return };
-    let shown = ov.kind == Some(Overlay::Traffic) && data.r.traffic.kept();
-    let (Some(sc), Some(k)) = (ov.scale.filter(|_| shown), roads.year()) else {
+    let shown = ov.stack.get(crate::overlay::Row::Flows) == Some(M::TRAFFIC) && data.r.traffic.kept();
+    let (Some(sc), Some(k)) = (ov.flow_scale().filter(|_| shown), roads.year()) else {
         vis.set_if_neq(Visibility::Hidden);
         (laying.asked, laying.task) = (None, None);
         return;

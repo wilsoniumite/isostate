@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**A search for the map.** The map's column has a search box. Type coal, and it offers coal's price, output and deposits. Workers on the land is a new view. The map now follows the good you open.
+
 **One window.** The menu and the game share one window now. While a game is made, you watch its planet being made. Leaving a game brings back the menu at once. The window no longer blinks out and back like a shy lighthouse.
 
 **Small shops are counted together.** Twenty smithies in a town are one row now, with a count of shops. The slowest year of a colony takes under 3 seconds where it took 7. The smiths did not notice.

@@ -1168,8 +1168,6 @@ pub fn row_colours(mut q: Query<(&Interaction, &RowHover, &mut BackgroundColor),
 #[allow(clippy::too_many_arguments)]
 fn markets_clicks(
     mut ui: ResMut<UiState>,
-    mut ov: ResMut<crate::overlay::MapOverlay>,
-    data: Res<Data>,
     rows: Query<(&Interaction, &GoodRow), Changed<Interaction>>,
     sections: Query<(&Interaction, &crate::goods_list::SectionRow), Changed<Interaction>>,
     groups: Query<(&Interaction, &crate::goods_list::GroupRow), Changed<Interaction>>,
@@ -1182,18 +1180,12 @@ fn markets_clicks(
             ui.dirty += 1;
         }
     }
-    let book = &data.r.goods;
     for (i, g) in &rows {
         if *i == Interaction::Pressed {
             ui.card.open(isostate_core::goods_groups::Set::Good(g.0));
             ui.good = if ui.good == Some(g.0) { None } else { Some(g.0) };
+            // (the map follows the good opened: overlay.rs, `follow_trail`)
             ui.dirty += 1;
-            // the price map follows: the good whose history is open is the good it shows (a made-up one has no map)
-            if let Some(real) = book.real.get(g.0).copied().flatten().filter(|_| ui.good.is_some()) {
-                if ov.good != real {
-                    ov.good = real;
-                }
-            }
         }
     }
     for (i, s) in &sections {
