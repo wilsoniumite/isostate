@@ -50,7 +50,12 @@ fn in_hands_the_freight_is_the_hands_at_a_wage_on_both_starts() {
     // the band's own words, one and a half times the settled 0.012 and more, take in)
     // (on 18 December 2026 again, with one budget cleared together, the colony's first
     // wage carts at 0.0179: its households choose by one rule for every need)
-    for (start, first) in [("settled", (0.011, 0.018)), ("landfall", (0.017, 0.040))] {
+    // (a third time on 18 December 2026, with the town's market cleared in one
+    // round: the colony's money for goods no shop of it has stays in the purse,
+    // where a second round had spent it on what was there, so the warm-up spends
+    // less and its last wage carts at 0.0169, against the settled island's 0.0133;
+    // the band is a guard on the freight, not a ruler of history, and moves to 0.015)
+    for (start, first) in [("settled", (0.011, 0.018)), ("landfall", (0.015, 0.040))] {
         let r = run_on(start, carriage::Wage::Town);
         let (st, P) = (&r.state, &r.params);
         let w = carriage::island_wage(st);

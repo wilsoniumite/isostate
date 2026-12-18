@@ -3,8 +3,7 @@
 //! First single households of the game's own needs and goods: poor, middling
 //! and rich, each in a good year and a dear one. Then one town of three goods
 //! and two groups, cleared together within one budget: a dear harvest cuts meat
-//! before bread, and a loaf that is not there sends its shilling to the next
-//! food before it goes to cloth.
+//! before bread, and a loaf that is not there leaves its shilling in the purse.
 #![allow(non_snake_case)]
 
 use isostate_core::content::DEFAULT_CONTENT_TOML;
@@ -185,7 +184,7 @@ fn a_dear_harvest_cuts_meat_before_bread() {
 }
 
 #[test]
-fn a_loaf_that_is_not_there_sends_its_shilling_to_the_next_food_first() {
+fn a_loaf_that_is_not_there_leaves_its_shilling_in_the_purse() {
     let price = [1.0, 2.5, 1.0];
     let plenty = town(&price, &[1e9; 3]);
     // half the bread the town would buy is on the shelves
@@ -193,11 +192,14 @@ fn a_loaf_that_is_not_there_sends_its_shilling_to_the_next_food_first() {
     let short = town(&price, &[0.5 * want, 1e9, 1e9]);
     // the shelves are emptied of bread and no more is sold than there was
     assert!((total(&short, BREAD) - 0.5 * want).abs() < 1e-9 * want);
-    assert!(short.rounds > 1);
-    // the hands' shilling for bread goes to meat, and none of it to cloth
-    let meat = short.got[0][MEAT] - plenty.got[0][MEAT];
-    let cloth = short.got[0][CLOTH] - plenty.got[0][CLOTH];
-    assert!(meat > 0.0 && cloth.abs() < 1e-9 * plenty.got[0][CLOTH], "meat {meat}, cloth {cloth}");
+    // the hands' shilling for the bread not there stays in the purse: no more
+    // meat and no more cloth than with plenty (the second round waits for the
+    // rate, docs/designs/market.md)
+    for g in [MEAT, CLOTH] {
+        assert!((short.got[0][g] - plenty.got[0][g]).abs() < 1e-9 * plenty.got[0][g], "good {g}");
+    }
+    let held = 180.0 - short.spend[0].iter().sum::<f64>();
+    assert!((held - 0.5 * plenty.got[0][BREAD] * price[BREAD]).abs() < 1e-9 * 180.0, "held {held}");
     // with no food at all on the shelves, the food money is held, not spent on cloth
     let bare = town(&price, &[0.0, 0.0, 1e9]);
     assert!((bare.got[0][CLOTH] - plenty.got[0][CLOTH]).abs() < 1e-9 * plenty.got[0][CLOTH]);
@@ -208,8 +210,8 @@ fn a_loaf_that_is_not_there_sends_its_shilling_to_the_next_food_first() {
         let cost: f64 = (0..3).map(|g| short.got[k][g] * price[g]).sum();
         assert!(spent <= money * (1.0 + 1e-12) && (spent - cost).abs() < 1e-9 * money);
     }
-    // the other buyers of the day's trade get the first round's share
-    assert!((short.fill[BREAD] - total(&short, BREAD) / short.first.iter().map(|r| r[BREAD]).sum::<f64>()).abs() < 1e-9);
+    // every group and the other buyers of the day's trade get one share
+    assert!((short.fill[BREAD] - total(&short, BREAD) / short.ask.iter().map(|r| r[BREAD]).sum::<f64>()).abs() < 1e-9);
 }
 
 #[test]
@@ -224,8 +226,8 @@ fn others_and_plant_are_served_as_the_market_always_served_them() {
     let stock = [100.0, 1e9, 1e9];
     let mk = Market { price: &price, stock: &stock, others: &others, plant: &plant, plant_waits: true };
     let c = wants::clear_town(&mk, &buyers, &needs, &servers);
-    // bread: the households and the works share the first round alike
-    let first: f64 = c.first[0][BREAD];
+    // bread: the households and the works share it alike
+    let first: f64 = c.ask[0][BREAD];
     assert!((c.fill[BREAD] - 100.0 / (first + 60.0)).abs() < 1e-12);
     // cloth: plant waits for the day's trade, and there is plenty
     assert_eq!(c.fill_plant[CLOTH], 1.0);

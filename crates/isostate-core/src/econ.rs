@@ -1203,14 +1203,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // ---------------- the town's market, cleared with its households (wants.rs)
     // Each group chooses at the month's prices within its budget, each good's
     // stock is shared at one share over all who asked of it, and what a group
-    // could not get it spends again on what is still on the shelves, a few
-    // rounds. Prices do not move here: this changes who asks, not how prices move.
+    // could not get leaves its money in the purse. Prices do not move here:
+    // this changes who asks, not how prices move.
     // tree: plant waits. Where the market is short, the day's trade is served
     // first (households, the works' own inputs and fuel, the land's machines)
     // and the orders for plant and for the materials of railways and canals
     // share what is left. A works half built can wait a season for its bricks;
     // a bricklayer with a house half up cannot. Without the tree, plant is
-    // served with the first round at the port's one share.
+    // served with the day's trade at the port's one share.
     let plant_waits = C.stage > 0;
     let foods = &C.servers[0];
     let mut fill = Mat::zeros(T, G);
@@ -1274,8 +1274,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             staple[t] = foods.iter().position(|&(g, _)| g == g0);
         }
     }
-    // the households' and the owners' lines: what they asked over the rounds,
-    // and what they got
+    // the households' and the owners' lines: what they asked, and what they got
     ledger.ask((Buyer::Households, Trade::Day), Line::new(towns.clone(), towns.clone(), Fold::EachRow, hh_ask.clone()).by_rule());
     ledger.ask((Buyer::Landlords, Trade::Day), Line::new(towns.clone(), towns.clone(), Fold::EachRow, lord_ask.clone()).by_rule());
     for k in 0..T * G {
