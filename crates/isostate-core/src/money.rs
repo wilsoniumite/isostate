@@ -20,6 +20,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::content::Content;
 use crate::params::Params;
 use crate::state::State;
 
@@ -56,4 +57,222 @@ pub fn rate(P: &Params) -> f64 {
 /// `econ::money_total` then, while nothing is between purses.
 pub fn month_base(st: &State) -> f64 {
     crate::econ::money_total(st)
+}
+
+// ---------------------------------------------------------------- paying and borrowing
+//
+// docs/rules/money.md, "Nobody pays with money they lack": one function takes
+// money out of a purse ([`pay`]). It takes what the purse holds and refuses the
+// rest, unless the payer may borrow ([`lenders`]); then it borrows the rest of
+// the town's landlords and households, as far as they hold it and as far as
+// what the payer's stock is worth ([`limit`]), and books each loan against its
+// lender ([`Debt`]). Until savings and interest are built (W4 in
+// docs/designs/works.md) the loans bear no interest, and a debt is paid back
+// first out of the borrower's next income ([`settle`]).
+
+/// A purse that pays, lends or borrows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Holder {
+    /// A town's households.
+    Households(usize),
+    /// A town's landlords.
+    Landlords(usize),
+    /// A town's merchants.
+    Merchants(usize),
+    /// A works, by its number.
+    Works(usize),
+}
+
+/// What `borrower` owes `lender`: money lent, at no interest, to be paid back
+/// first out of the borrower's next income.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Debt {
+    pub borrower: Holder,
+    pub lender: Holder,
+    pub owed: f64,
+}
+
+fn purse(st: &mut State, h: Holder) -> &mut f64 {
+    match h {
+        Holder::Households(t) => &mut st.hh_cash[t],
+        Holder::Landlords(t) => &mut st.lord_cash[t],
+        Holder::Merchants(t) => &mut st.merch_cash[t],
+        Holder::Works(f) => &mut st.f_cash[f],
+    }
+}
+
+/// The cash in `h`'s purse.
+pub fn cash(st: &State, h: Holder) -> f64 {
+    match h {
+        Holder::Households(t) => st.hh_cash[t],
+        Holder::Landlords(t) => st.lord_cash[t],
+        Holder::Merchants(t) => st.merch_cash[t],
+        Holder::Works(f) => st.f_cash[f],
+    }
+}
+
+/// Whom `h` may borrow of: a town's merchants and its works borrow of the
+/// town's landlords and households; nobody else borrows.
+pub fn lenders(st: &State, h: Holder) -> Option<[Holder; 2]> {
+    let t = match h {
+        Holder::Merchants(t) => t,
+        Holder::Works(f) => st.f_town[f],
+        _ => return None,
+    };
+    Some([Holder::Landlords(t), Holder::Households(t)])
+}
+
+/// The most `h` may owe: what its stock is worth at the town's prices. The
+/// merchants' stock is the goods on their shelves, a works' its plant (each
+/// unit of capacity at what its goods cost in the town today).
+pub fn limit(st: &State, C: &Content, h: Holder) -> f64 {
+    match h {
+        Holder::Merchants(t) => C.sum_goods(|g| st.inv[(t, g)].max(0.0) * st.price[(t, g)]),
+        Holder::Works(f) => {
+            let (t, m) = (st.f_town[f], st.f_method[f]);
+            st.f_K[f].max(0.0) * C.sum_goods(|g| C.m_cap[(m, g)] * st.price[(t, g)])
+        }
+        _ => 0.0,
+    }
+}
+
+/// The debts of `h`, as a range of `st.debts` (kept in order of borrower, then lender).
+fn range(st: &State, h: Holder) -> std::ops::Range<usize> {
+    let a = st.debts.partition_point(|d| d.borrower < h);
+    let b = a + st.debts[a..].partition_point(|d| d.borrower == h);
+    a..b
+}
+
+/// What `h` owes, to every lender.
+pub fn owed(st: &State, h: Holder) -> f64 {
+    st.debts[range(st, h)].iter().map(|d| d.owed).sum()
+}
+
+/// What `h` holds less what it owes.
+pub fn net(st: &State, h: Holder) -> f64 {
+    cash(st, h) - owed(st, h)
+}
+
+/// The most `h` could pay now: its cash, and what it may still borrow.
+pub fn means(st: &State, C: &Content, h: Holder) -> f64 {
+    cash(st, h).max(0.0) + room(st, C, h)
+}
+
+/// What `h` may still borrow: what its lenders hold, as far as its limit allows.
+pub fn room(st: &State, C: &Content, h: Holder) -> f64 {
+    let Some(ls) = lenders(st, h) else { return 0.0 };
+    let held: f64 = ls.iter().map(|&l| cash(st, l).max(0.0)).sum();
+    held.min((limit(st, C, h) - owed(st, h)).max(0.0))
+}
+
+/// Borrow up to `amount` for `h`, of its lenders in proportion to what each
+/// holds, and book each loan. Returns what was lent.
+fn borrow(st: &mut State, C: &Content, h: Holder, amount: f64) -> f64 {
+    let Some(ls) = lenders(st, h) else { return 0.0 };
+    let amount = amount.min(room(st, C, h));
+    if !(amount > 0.0) {
+        return 0.0;
+    }
+    let held: Vec<f64> = ls.iter().map(|&l| cash(st, l).max(0.0)).collect();
+    let all: f64 = held.iter().sum();
+    // the purse as it should stand: nothing, to the last digit, for one that lacked
+    let target = cash(st, h) + amount;
+    let mut lent = 0.0;
+    for (k, &l) in ls.iter().enumerate() {
+        // the last lender gives what the first did not, so that rounding lends no more than was asked
+        let part = if k + 1 == ls.len() { (target - cash(st, h)).min(held[k]) } else { amount * held[k] / all };
+        if part > 0.0 {
+            *purse(st, l) -= part;
+            *purse(st, h) += part;
+            lent += part;
+            book(st, h, l, part);
+        }
+    }
+    lent
+}
+
+fn book(st: &mut State, borrower: Holder, lender: Holder, amount: f64) {
+    let r = range(st, borrower);
+    let at = r.start + st.debts[r.clone()].partition_point(|d| d.lender < lender);
+    match st.debts.get_mut(at) {
+        Some(d) if d.borrower == borrower && d.lender == lender => d.owed += amount,
+        _ => st.debts.insert(at, Debt { borrower, lender, owed: amount }),
+    }
+}
+
+/// Take `amount` out of `h`'s purse: what it holds, and the rest borrowed if
+/// it may borrow. Returns what was paid, which is all of `amount` or less; the
+/// caller credits the payee with that and no more.
+pub fn pay(st: &mut State, C: &Content, h: Holder, amount: f64) -> f64 {
+    if !(amount > 0.0) {
+        return 0.0;
+    }
+    let have = cash(st, h).max(0.0);
+    if have < amount {
+        borrow(st, C, h, amount - have);
+    }
+    let paid = amount.min(cash(st, h).max(0.0));
+    *purse(st, h) -= paid;
+    paid
+}
+
+/// After a month's takings and payments have reached `h`'s purse: a purse
+/// below nothing borrows what it lacks (as far as it may), and a purse in
+/// debt pays back what it can, to each lender in proportion to what it is
+/// owed. Returns what it still lacks: nothing unless its lenders refused.
+pub fn settle(st: &mut State, C: &Content, h: Holder) -> f64 {
+    let c = cash(st, h);
+    if c < 0.0 {
+        borrow(st, C, h, -c);
+        return (-cash(st, h)).max(0.0);
+    }
+    let r = range(st, h);
+    if c > 0.0 && !r.is_empty() {
+        let owe: f64 = st.debts[r.clone()].iter().map(|d| d.owed).sum();
+        if c >= owe {
+            // all of it, so that no crumb of a debt is left
+            for k in r.clone() {
+                let (l, x) = (st.debts[k].lender, st.debts[k].owed);
+                *purse(st, l) += x;
+                *purse(st, h) -= x;
+            }
+            st.debts.drain(r);
+        } else {
+            // all the cash, each lender by what it is owed, the last what is left of
+            // it, so that the purse stands at nothing to the last digit
+            let share = c / owe;
+            for k in r.clone() {
+                let x = if k + 1 == r.end { cash(st, h) } else { st.debts[k].owed * share };
+                let l = st.debts[k].lender;
+                st.debts[k].owed -= x;
+                *purse(st, l) += x;
+                *purse(st, h) -= x;
+            }
+            let k = r.end - 1;
+            if st.debts[k].owed <= 0.0 {
+                st.debts.remove(k);
+            }
+        }
+    }
+    0.0
+}
+
+/// The debts of `h` struck out: a works that closes owes what it cannot pay,
+/// and its lenders lose it. No money moves; what was lent was spent long ago.
+pub fn write_off(st: &mut State, h: Holder) -> f64 {
+    let r = range(st, h);
+    let lost = st.debts[r.clone()].iter().map(|d| d.owed).sum();
+    st.debts.drain(r);
+    lost
+}
+
+/// What every town's merchants owe, by town.
+pub fn merchants_owe(st: &State) -> Vec<f64> {
+    let mut out = vec![0.0; st.merch_cash.len()];
+    for d in &st.debts {
+        if let Holder::Merchants(t) = d.borrower {
+            out[t] += d.owed;
+        }
+    }
+    out
 }

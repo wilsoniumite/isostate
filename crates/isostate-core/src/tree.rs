@@ -1011,17 +1011,18 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
     match months {
         Some(m) if m == 0.0 => {
             let big = asked.max(made);
-            if big > 1e-12 { (asked - made) / big } else { 0.0 }
+            if big > 0.0 { (asked - made) / big } else { 0.0 }
         }
-        Some(m) => {
-            let target = m * outflow;
-            (target - stock) / target.max(stock).max(1e-9)
-        }
-        None => {
-            let target = P.price_target_months * outflow;
-            (target - stock) / target.max(stock).max(1e-9)
-        }
+        Some(m) => gap_of(m * outflow, stock),
+        None => gap_of(P.price_target_months * outflow, stock),
     }
+}
+
+/// How far `stock` is below `target`, as a share of the larger, and nothing
+/// where both are nothing.
+fn gap_of(target: f64, stock: f64) -> f64 {
+    let big = target.max(stock);
+    if big > 0.0 { (target - stock) / big } else { 0.0 }
 }
 
 /// The stock the merchants mean to hold of good `g` against smoothed sales of
@@ -1036,19 +1037,6 @@ pub fn stock_target(C: &Content, P: &Params, g: usize, outflow: f64) -> Option<f
         Some(m) => Some(m * outflow),
         None => Some(P.price_target_months * outflow),
     }
-}
-
-/// The price a good opens at in every town: its base price, or its ceiling for
-/// a good the overlay marks `opens_dear`. Such a good is had nowhere in 1750
-/// and cannot be made for a century, and at its base price it would be bought
-/// as if it could: electricity is then the cheapest fuel on the island, and
-/// every works would put most of its heat on a fuel it could not get (a works
-/// makes what its scarcest input allows); electrical goods the cheapest of the
-/// household goods. The price rule would carry either to its ceiling anyway,
-/// where nobody makes it (the stock's gap, or the asking's, is 1 while it is
-/// asked for and not had), but only after some forty months of hunger for it.
-pub fn opening_price(st: &crate::state::State, C: &Content, P: &Params, g: usize) -> f64 {
-    if C.opens_dear.get(g).copied().unwrap_or(false) { crate::longrun::ceiling(st, P, C, g) } else { C.base_price[g] }
 }
 
 /// Opening stock a head of good `g`: what its card in the content says, and

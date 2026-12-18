@@ -116,14 +116,15 @@ pub fn heat_mix(fuel_price: &[f64], heatval: &[f64], theta: f64, share: &mut [f6
         s[k] = fuel_price[k] / heatval[k];
         smin = smin.min(s[k]);
     }
+    // a fuel with no price (infinitely dear) has no share, and is left out of the sum
     for k in 0..n {
-        z[k] = m::exp(-(s[k] / smin - 1.0) / theta);
+        z[k] = if s[k].is_finite() { m::exp(-(s[k] / smin - 1.0) / theta) } else { 0.0 };
     }
     let zsum = pairwise_sum(&z[..n]);
     for k in 0..n {
         share[k] = z[k] / zsum;
     }
-    pairwise_sum_by(n, |k| share[k] * s[k])
+    pairwise_sum_by(n, |k| if share[k] > 0.0 { share[k] * s[k] } else { 0.0 })
 }
 
 /// Linear expenditure system over services with a subsistence floor.
@@ -548,6 +549,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // money (docs/rules/money.md): the month's issue is reckoned on the money
     // there is now, before any of it is between purses
     let money_base = crate::money::month_base(st);
+    // prices (docs/rules/prices.md, "No price without a maker"): which goods have a
+    // price where this month, and those that have one for the first time open at
+    // what their maker would ask
+    let was = std::mem::take(&mut st.priced);
+    st.priced = prices::priced(st, C);
+    prices::open_new(st, C, P, &was);
     // longrun (docs/rules/longrun.md): the freight, and below the bounds on the
     // wage and on prices, ride on the year's anchor (the constants while it is
     // off); the freight is read where it is used, as `carriage::freight_at`,
@@ -556,7 +563,26 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // ---------------- households: what they want to buy
     // tree: a width for each need where the content gives one, else the port's one
     let props = C.household_props(&st.tech_year);
-    let (share, unit) = service_mix_widths(&st.price, &props, &crate::tree::widths(C, P));
+    // (a good with no price in the town is no choice of theirs)
+    let offered = prices::offered(st);
+    let (mut share, mut unit) = service_mix_widths(&offered, &props, &crate::tree::widths(C, P));
+    // a need no good with a price here serves is bought of nothing: its share of the
+    // budget is not spent, as it was not while such goods stood at forty times their
+    // price, and its cost a unit is reckoned at the prices the goods stand at
+    if unit.data.iter().any(|u| !u.is_finite()) {
+        let (_, unit0) = service_mix_widths(&st.price, &props, &crate::tree::widths(C, P));
+        let S = props.cols;
+        for t in 0..T {
+            for s_ in 0..S {
+                if !unit[(t, s_)].is_finite() {
+                    unit[(t, s_)] = unit0[(t, s_)];
+                    for g in 0..G {
+                        share[(t, g * S + s_)] = 0.0;
+                    }
+                }
+            }
+        }
+    }
     let mut urban_pay = vec![0.0; T];
     let mut pc = vec![0.0; T];
     let budgets: Vec<f64> = (0..T)
@@ -608,7 +634,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             None => crate::wants::choose(hpc, &unit, gamma, beta, crate::wants::Rich::One(&rich), &P.engel, None),
         }
     };
-    let (q_hh, subcost, meal_orders) = st.engel.meals.orders(C, &st.pop, &pc, &unit, &st.price, &props, at_table.as_ref(), choose);
+    let (q_hh, subcost, meal_orders) = st.engel.meals.orders(C, &st.pop, &pc, &unit, &offered, &props, at_table.as_ref(), choose);
     // Landlords choose independently before the households' actual food
     // purchases replace the common mix in the spending accounts.
     let lord_ends = Some(C.ends.as_slice());
@@ -803,7 +829,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut fuel_price = vec![0.0; NF];
     for i in 0..NFI {
         for (k, &g) in fuels.iter().enumerate() {
-            fuel_price[k] = pin[(i, g)];
+            // (a fuel with no price in the town is none of the works')
+            fuel_price[k] = if prices::has_price(st, ft[i], g) { pin[(i, g)] } else { f64::INFINITY };
         }
         hunit[i] = heat_mix(&fuel_price, &heat_f, P.heat_theta, hshare.row_mut(i));
     }
@@ -1725,6 +1752,31 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             }
         }
         crate::agents::accept_imports(P, C, &A_idx, &tg, &st.inv, &ledger.asked, &st.outflow, &mut qt);
+        // money (docs/rules/money.md, "Nobody pays with money they lack"): a town's
+        // merchants bring in no more than they can pay for, goods and carriage, out
+        // of what they hold after the month's takings and what they may borrow
+        for (j, &tj) in A_idx.iter().enumerate() {
+            let mut cost = 0.0;
+            for (i, &ti) in A_idx.iter().enumerate() {
+                let base = (i * na + j) * G;
+                cost += C.sum_goods(|g| qt[base + g] * (p[(ti, g)] + tau[base + g]));
+            }
+            if !(cost > 0.0) {
+                continue;
+            }
+            let merchants = crate::money::Holder::Merchants(tj);
+            let can = (st.merch_cash[tj] + merch[tj] + crate::money::room(st, C, merchants)).max(0.0);
+            if cost > can {
+                // a hair under, so that rounding never leaves them a farthing short
+                let scale = can / cost * (1.0 - 1e-12);
+                for i in 0..na {
+                    let base = (i * na + j) * G;
+                    for &g in &tg {
+                        qt[base + g] *= scale;
+                    }
+                }
+            }
+        }
         let mut ex_q = Mat::zeros(na, G);
         let mut im_q = Mat::zeros(na, G);
         for i in 0..na {
@@ -1828,6 +1880,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         });
     }
 
+    // money (docs/rules/money.md): the month's takings and payments reach the
+    // merchants' purses before prices move; a purse below nothing borrows what it
+    // lacks of the town's landlords and households, and one in debt pays back first
+    add_to(&mut st.merch_cash, &merch);
+    for t in 0..T {
+        crate::money::settle(st, C, crate::money::Holder::Merchants(t));
+    }
+
     lap(&mut laps, Step::MonthTrade);
     // ---------------- prices respond to inventories (level) and to this month's
     // imbalance between wanted and arriving goods (flow), which damps cycles
@@ -1846,8 +1906,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             if joint && crate::joint::made_together(st, g) {
                 arriving = prod_TG[(t, g)] + thrown_TG[(t, g)] + imports[(t, g)];
             }
-            let imbalance = if r + arriving > 1e-9 { (r - arriving) / (r + arriving).max(1e-9) } else { 0.0 };
-            if st.town_active[t] {
+            let imbalance = if r + arriving > 0.0 { (r - arriving) / (r + arriving) } else { 0.0 };
+            // prices (docs/rules/prices.md): a good with no price here has none to
+            // move, and nothing asked and nothing sold moves nothing
+            let quiet = r == 0.0 && outflow == 0.0;
+            if st.town_active[t] && prices::has_price(st, t, g) && !quiet {
                 let lo_p = crate::longrun::floor(st, P, C, g);
                 let hi_p = crate::longrun::ceiling(st, P, C, g);
                 // prices: the rule moves a slow anchor, and the price stands
@@ -1867,8 +1930,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     lap(&mut laps, Step::MonthPrices);
     // ---------------- dividends, common fund, issuance
-    add_to(&mut st.merch_cash, &merch);
     let mut fdiv = vec![0.0; T];
+    // money (docs/rules/money.md): a works below nothing borrows what it lacks of
+    // its town's landlords and households, as far as its plant is worth, and a works
+    // in debt pays back out of its cash before its owners see any of it
+    for i in 0..st.F_count {
+        if st.f_alive[i] && st.f_cash[i] != 0.0 {
+            crate::money::settle(st, C, crate::money::Holder::Works(i));
+        }
+    }
     // owners (docs/rules/owners.md): the landlords' part of the works' dividends, by town
     let mut lord_div = Vec::new();
     if NFI > 0 {
@@ -1933,6 +2003,19 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     st.hh_income.iter_mut().for_each(|v| *v = 0.0);
     st.lord_income.iter_mut().for_each(|v| *v = 0.0);
     families::end_month(st);
+    // money (docs/rules/money.md): what the merchants and the works still lack
+    // they borrow of their towns' landlords and households, who now hold the
+    // month's income
+    for t in 0..T {
+        if st.merch_cash[t] < 0.0 {
+            crate::money::settle(st, C, crate::money::Holder::Merchants(t));
+        }
+    }
+    for i in 0..st.F_count {
+        if st.f_alive[i] && st.f_cash[i] < 0.0 {
+            crate::money::settle(st, C, crate::money::Holder::Works(i));
+        }
+    }
 
     lap(&mut laps, Step::MonthDividends);
     // ---------------- bookkeeping for the year and for observers

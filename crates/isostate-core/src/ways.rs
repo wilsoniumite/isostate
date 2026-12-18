@@ -680,16 +680,28 @@ fn subscribe(st: &mut State, towns: &[usize], cost: f64) -> Option<(f64, Vec<(bo
     Some((raised, subs))
 }
 
-/// Share `amount` among the subscribers in proportion to what each put in. A
-/// negative amount is a last call on them.
-pub(crate) fn repay(st: &mut State, subs: &[(bool, usize, f64)], amount: f64) {
+/// Share `amount`, what is left of a line's or a port's cash when it opens,
+/// among the subscribers in proportion to what each put in. A line orders no
+/// more than its cash will pay for ([`within_means`]), so nothing below nothing
+/// is ever left; were it, it would be a last call on the subscribers, each
+/// paying through `money::pay`, which takes no more than a purse holds.
+pub(crate) fn repay(st: &mut State, C: &Content, subs: &[(bool, usize, f64)], amount: f64) {
     let total: f64 = subs.iter().map(|s| s.2).sum();
     if total <= 0.0 {
         return;
     }
     for &(lords, t, put) in subs {
+        let share = amount * put / total;
+        let who = if lords { crate::money::Holder::Landlords(t) } else { crate::money::Holder::Households(t) };
         let cash = if lords { &mut st.lord_cash } else { &mut st.hh_cash };
-        cash[t] += amount * put / total;
+        if share >= 0.0 {
+            cash[t] += share;
+        } else {
+            // what the purse cannot pay stays on it, below nothing, as the money must
+            let paid = crate::money::pay(st, C, who, -share);
+            let cash = if lords { &mut st.lord_cash } else { &mut st.hh_cash };
+            cash[t] -= -share - paid;
+        }
     }
 }
 
@@ -1071,14 +1083,11 @@ fn month_bill(rq: &[f64], price: &[f64], wages: f64) -> f64 {
     (1.0 + wages) * rq.iter().zip(price).map(|(q, p)| q * p).sum::<f64>()
 }
 
-/// The month's order of materials for a line of the game's promoters, cut down to
-/// what its cash will pay for at today's prices. A project of no way's (months 0)
-/// buys on regardless and are topped up afterwards; these never owe anything, so
-/// dear rails slow a line down and a rush is held back by the money behind it.
+/// The month's order of materials for a line, a berth or a bridge, cut down to
+/// what its cash will pay for at today's prices (money, docs/rules/money.md:
+/// nobody pays with money they lack). These never owe anything, so dear rails
+/// slow a line down and a rush is held back by the money behind it.
 pub fn within_means(pr: &Project, rq: &mut [f64], price: &[f64]) {
-    if pr.months <= 0.0 {
-        return;
-    }
     let bill = month_bill(rq, price, navvy_share(pr));
     let cash = pr.cash.max(0.0);
     if bill > cash {
@@ -1154,7 +1163,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
             opened(st, &pr, year_float);
         }
         let subs = std::mem::take(&mut pr.subs);
-        repay(st, &subs, pr.cash);
+        repay(st, C, &subs, pr.cash);
         let spent = pr.paid_in - pr.cash;
         pr.cash = 0.0;
         book.lines.push(Line {

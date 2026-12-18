@@ -467,3 +467,145 @@ mod tests {
         assert!(unkept(0.5) && !unkept(SPOILS) && !unkept(0.03));
     }
 }
+
+// ---------------------------------------------------------------- no price without a maker
+//
+// docs/rules/prices.md, "No price without a maker": a good that no method a town
+// knows can make, that the land does not give and that nobody holds has no
+// price there. It is not in the households' choice nor among a works' fuels, no
+// works is proposed that would need it, its price does not move, and no screen
+// shows one. A good carried between towns has a price in every town if it has
+// one in any, since the merchants could bring it.
+
+/// Whether each good has a price in each town, by town and then good (`t * G + g`).
+pub fn priced(st: &State, C: &Content) -> Vec<bool> {
+    let (T, G) = (st.price.rows, C.G);
+    let mut out = vec![false; T * G];
+    // what the land gives, it gives in every town
+    let mut land = vec![false; G];
+    for outs in &C.sector_outputs {
+        for &(g, _) in outs {
+            land[g] = true;
+        }
+    }
+    for t in 0..T {
+        let row = &mut out[t * G..(t + 1) * G];
+        for g in 0..G {
+            row[g] = land[g] || st.inv[(t, g)] > 0.0;
+        }
+    }
+    for m in 0..C.M {
+        for t in 0..T {
+            if st.know[(t, m)] > crate::prices::KNOWN {
+                for &(g, _) in &C.method_outputs[m] {
+                    out[t * G + g] = true;
+                }
+            }
+        }
+    }
+    for g in (0..G).filter(|&g| C.traded.get(g).copied().unwrap_or(true)) {
+        let anywhere = (0..T).any(|t| st.town_active[t] && out[t * G + g]);
+        for t in 0..T {
+            out[t * G + g] = anywhere;
+        }
+    }
+    out
+}
+
+/// How much of a method a town must know before it counts as known there: the
+/// same as entry asks before it proposes a works of it.
+pub const KNOWN: f64 = 0.02;
+
+/// Whether good `g` has a price in town `t` (`State::priced`; every good has
+/// one in a state that has not yet been through a month).
+pub fn has_price(st: &State, t: usize, g: usize) -> bool {
+    st.priced.get(t * st.price.cols + g).copied().unwrap_or(true)
+}
+
+/// The prices as a buyer sees them: the town's price, or none (infinitely dear)
+/// for a good that has none there. The households' choice and the works' fuels
+/// read these, and a good that is infinitely dear is left out of both.
+pub fn offered(st: &State) -> crate::mat::Mat {
+    let mut p = st.price.clone();
+    if st.priced.len() == p.data.len() {
+        for (x, &ok) in p.data.iter_mut().zip(&st.priced) {
+            if !ok {
+                *x = f64::INFINITY;
+            }
+        }
+    }
+    p
+}
+
+/// Whether a works of method `m` could be built and run in town `t`: every
+/// good of its plant and its inputs has a price there, and so has a fuel if
+/// it burns any.
+pub fn can_source(st: &State, C: &Content, t: usize, m: usize) -> bool {
+    if st.priced.is_empty() {
+        return true;
+    }
+    for g in 0..C.G {
+        if (C.m_in[(m, g)] > 0.0 || C.m_cap[(m, g)] > 0.0) && !has_price(st, t, g) {
+            return false;
+        }
+    }
+    C.m_heat[m] <= 0.0 || C.fuel_goods.iter().any(|&g| has_price(st, t, g))
+}
+
+/// The goods that have a price in town `t` this month and had none the month
+/// before open at what their cheapest known maker there would ask: a run's
+/// inputs, heat and hands at the town's prices and wage, over what the run
+/// makes of the good, less what it makes of others. A good that is only held
+/// (brought in, or left over) keeps the price it had.
+pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
+    let G = C.G;
+    if was.len() != st.priced.len() {
+        return;
+    }
+    let fuels = &C.fuel_goods;
+    for t in 0..st.price.rows {
+        for g in 0..G {
+            let k = t * G + g;
+            if was[k] || !st.priced[k] {
+                continue;
+            }
+            let mut best = f64::INFINITY;
+            for m in (0..C.M).filter(|&m| st.know[(t, m)] > KNOWN) {
+                let Some(&(_, y)) = C.method_outputs[m].iter().find(|o| o.0 == g) else { continue };
+                if !(y > 0.0) {
+                    continue;
+                }
+                let k_m = st.know[(t, m)];
+                let prod = st.method_A[m] * (0.5 + 0.5 * k_m);
+                let (a, h, l) = crate::econ::firm_coefficients(C, &[m], &[C.m_K0[m]], &[prod]);
+                let ok = |x: usize| st.priced[t * G + x];
+                let mut cost = 0.0;
+                for x in (0..G).filter(|&x| a[(0, x)] > 0.0) {
+                    if !ok(x) {
+                        cost = f64::INFINITY;
+                    }
+                    cost += a[(0, x)] * st.price[(t, x)];
+                }
+                if h[0] > 0.0 {
+                    let heat = fuels.iter().filter(|&&f| ok(f) && C.heat[f] > 0.0).map(|&f| st.price[(t, f)] / C.heat[f]).fold(f64::INFINITY, f64::min);
+                    cost += h[0] * heat;
+                }
+                cost += l[0] * st.wage[t];
+                let others: f64 = C.method_outputs[m].iter().filter(|o| o.0 != g && ok(o.0)).map(|&(x, yx)| yx * st.price[(t, x)]).sum();
+                let unit = (cost - others) / y;
+                if unit.is_finite() && unit > 0.0 && unit < best {
+                    best = unit;
+                }
+            }
+            if best.is_finite() {
+                // (within the long run's bounds, which every price keeps)
+                let best = best.clamp(crate::longrun::floor(st, P, C, g), crate::longrun::ceiling(st, P, C, g));
+                st.price[(t, g)] = best;
+                if st.price_anchor.data.len() == st.price.data.len() {
+                    st.price_anchor[(t, g)] = best;
+                }
+                st.pexp[(t, g)] = best;
+            }
+        }
+    }
+}
