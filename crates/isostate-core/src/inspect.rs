@@ -443,6 +443,10 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     // where its cell lies, from the middle of the cell (2 km across), from the island's north-west corner
     let km = crate::landform::CELL_M / 1000.0;
     g.row("Site", format!("{:.0} km E \u{b7} {:.0} km S", ((c % W) as f64 + 0.5) * km, ((c / W) as f64 + 0.5) * km));
+    // works (docs/rules/works.md, L): a counted works, its shops on this site
+    if crate::works::counted(C, &sim.params, m) && families::owner_of_firm(st, f).is_none() {
+        g.row("Shops", whole(st.shops(f)));
+    }
     g.row("Capacity", format!("{} {good}/mo", qty(st.f_K[f])));
     g.row("On order", format!("{} {good}/mo", qty(st.f_order_K[f])));
     g.row("Utilisation", pct(st.f_u[f]));

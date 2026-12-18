@@ -17,6 +17,12 @@ also = ["firms"]
 see = ["capacity", "worker", "owner"]
 wiki = ["Theory of the firm"]
 
+[term.shops]
+name = "Shops"
+says = "A trade whose smallest works needs fewer than twenty hands is counted rather than followed one by one. The shops of that trade on one site share one card, and this is how many there are. A new shop on the site joins them."
+also = ["shop"]
+see = ["firm", "capacity"]
+
 [term.capacity]
 name = "Capacity"
 says = "The most a firm can make in a month with its equipment."

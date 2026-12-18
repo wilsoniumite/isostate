@@ -1,6 +1,6 @@
 # Works
 
-A works is one site making one good. It is founded where the return is best, grows where it stands and closes when it loses money.
+A works is one site making one good. It is founded where the return is best, grows where it stands and closes when it loses money. A works holds a list of steps, the ways it makes things (`works::Steps`); every list has one entry today, and its method and output are read through `State::method` and `State::output` (W1 of [the design](../designs/works.md)).
 
 Code in `works.rs`, `firms.rs`, `entry.rs` and `by_month.rs`; tests in `tests/works.rs` and `tests/by_month.rs`.
 
@@ -23,6 +23,7 @@ Code in `works.rs`, `firms.rs`, `entry.rs` and `by_month.rs`; tests in `tests/wo
 - **I. Ground by method.** A method with `ground` in the content and no `ground_history` (`by_method`) holds its hands at work × that many m², less what machines do (`ground_need`). Once a year (`settle_ground`) a works gives ground back only below `keep` of what it holds. Other methods hold 2,000 m² a hand of plant. A `by_method` works has no `cell_limit`.
 - **J. In the blocks.** A method whose history's ground is at most `block_m2` and whose good is a need sold where it is made (`in_blocks`) lets floor in a town cell's house blocks where it is also `by_method` (`floor_in_books`).
 - **K. Each works in its own month** (`by_month.rs`), at the mean of a twelve-month ring of prices and wages; a town's month is its place × 7 modulo 12. Ground, the counts of works near, the families and the warm-up stay yearly.
+- **L. Shops are counted** (W2 of [the design](../designs/works.md)). A step whose hands at its least size (`least_hands`: `K0` times its hands a unit at that size and a skill of one) are under `counted_hands` is counted (`counted`). `K0` is what matter's export writes: the least works of the row's plant bill where a source names one (`plant_bills.rs`, `least`), else the usual size (`isostate-matter` `export::plant`). The town's shops of a counted step on one cell are one record, which keeps their number (`State::f_shops`), their capacity, cash and skill. A new shop that entry or a sister puts on a cell where the town's shops of its step stand joins them (`join`): its plant is ordered as the record's growth, its money paid in by the same holders. A record's running costs are a shop's, at its capacity over its shops (`shop_K`); it takes the year's room its shops would each take (`growth_allowed`); it is tiny when a shop is; and the counts of works near and the cap on a town's works of a method count its shops. A family's works are named.
 
 **Fixed ingredients.** A method with `fixed_inputs = true` takes its listed inputs at any size and skill. **Water.** A required power site is shared by capacity built and ordered (`water_fits`).
 
@@ -37,6 +38,7 @@ Code in `works.rs`, `firms.rs`, `entry.rs` and `by_month.rs`; tests in `tests/wo
 | `walk`, `keep` | 0.02, 0.8 | the walk; ground kept | picked by hand |
 | `block_m2`, `block_weight` | 65, 4 | works in the blocks | ground table in `data/content.toml` |
 | `BUILD_YEARS`, founding | 6, 1.15 | unbuilt closed; over the plant bill | picked by hand |
+| `counted_hands` | 20 | under it a step's shops on a cell are one record | the computer's number: counted and one by one must agree (`tests/works_counted.rs`) |
 
 ## What must stay true
 
@@ -47,6 +49,7 @@ Code in `works.rs`, `firms.rs`, `entry.rs` and `by_month.rs`; tests in `tests/wo
 - Ground is taken when ordered, so the next asker sees the cell fuller.
 - A concern that cannot pay for growth touches nobody's money (`extend_sister`).
 - New ground costs at least what the works pays: on a cell the works fill, nothing else prices it.
+- The same trade played counted and one by one (`counted_hands` 0) comes out the same within the spread a change that means nothing makes (`tests/works_counted.rs`). If it does not, counting is wrong: `counted_hands` is not to be tuned.
 - With `whole_plant` (off) the first plant asks a fixed part of its bill a month (`first_instalment`); a share of what is left never finishes. Traces under 1e-9 build nothing (`plant_ready`).
 
 ## What is wrong with it

@@ -214,7 +214,8 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     s.set("rail_km", t, st.rail.iter().map(|&r| r as i64).sum::<i64>() as f64 * 2.0);
     s.set("road_km", t, st.road.iter().filter(|&&r| r > 1).count() as f64 * 2.0);
     s.set("towns", t, st.town_active.iter().filter(|&&a| a).count() as f64);
-    s.set("firms", t, st.f_alive.iter().filter(|&&a| a).count() as f64);
+    // works (L): a counted works counts its shops
+    s.set("firms", t, (0..st.F_count).filter(|&f| st.f_alive[f]).map(|f| st.shops(f)).sum::<f64>());
     for (g, name) in C.good_name.iter().enumerate() {
         // prices (docs/rules/prices.md): a good with a price in no town has none to show
         let shown = (0..T).any(|i| st.town_active[i] && crate::prices::has_price(st, i, g));
