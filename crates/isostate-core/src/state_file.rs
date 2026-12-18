@@ -54,8 +54,9 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// `RouteBook` and the record's `route_log`, piece 7; 16 the movers between towns
 /// and the settlers by sea, `moves`, and the squares' great families, `owner_log`, piece 8;
 /// 17 the households by group and one rule for every need, the kitchens' `Reading`,
-/// `StapleMarket` and `ShortMeal` and the content's `weights`: incomes.md, pieces 1 and 2.)
-pub const LAYOUT: u32 = 17;
+/// `StapleMarket` and `ShortMeal` and the content's `weights`: incomes.md, pieces 1 and 2;
+/// 18 the reckoning, `State::reckoning`: docs/rules/reckoning.md.)
+pub const LAYOUT: u32 = 18;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -64,7 +65,7 @@ pub const LAYOUT: u32 = 17;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0xc8ec_7ab5_5479_f7c0;
+pub const SHAPE: u64 = 0x86e8_aecf_51f4_0855;
 
 // ---------------------------------------------------------------- writing and reading
 
