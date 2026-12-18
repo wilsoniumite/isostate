@@ -375,6 +375,12 @@ pub struct Record {
     /// one quality for the island.
     pub use_rungs: Vec<u8>,
     pub use_quality: Vec<f32>,
+    /// routes (routes.rs; docs/rules/traffic.md, "Routes"): the paths the year's goods took,
+    /// each year's steps of the towns' trees that are new or changed (`RouteBook::log`), year
+    /// k's `route_log[route_first[k] .. route_first[k + 1]]` (both empty unless the traffic is
+    /// kept). A record made before 18 December 2026 has neither.
+    pub route_log: Vec<u8>,
+    pub route_first: Vec<u32>,
 }
 
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
@@ -433,6 +439,8 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         town_y_raised: vec![f32::NAN; n_years * T],
         use_rungs: vec![0; n_years * T * kept_uses(C)],
         use_quality: vec![f32::NAN; n_years * T * kept_uses(C)],
+        route_log: Vec::new(),
+        route_first: if P.traffic.enabled { vec![0; n_years + 1] } else { Vec::new() },
     }
 }
 
@@ -640,6 +648,10 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
             rec.way_goods[base * 4..(base + N) * 4].copy_from_slice(&goods);
             rec.way_mode[base..base + N].copy_from_slice(&mode);
         }
+    }
+    // routes: the steps of the towns' trees the year's goods went by that are new or changed
+    if st.tf.routes.kept() {
+        bytes_snapshot(&mut rec.route_log, &mut rec.route_first, &st.tf.routes.log, k);
     }
     // squares: what the year's end changed of them
     squares_snapshot(rec, st, k);
@@ -934,6 +946,13 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             arrays.push(i32_array("way_first", vec![n_years + 1], &first));
             arrays.push(u8_array("way_log", vec![rec.way_log.len()], rec.way_log.clone()));
         }
+        // routes (routes.rs): the steps of the towns' trees the goods went by, laid out as the
+        // ways' log; only in a run that keeps its traffic
+        if rec.route_first.len() == n_years + 1 {
+            let first: Vec<i32> = rec.route_first.iter().map(|&f| f as i32).collect();
+            arrays.push(i32_array("route_first", vec![n_years + 1], &first));
+            arrays.push(u8_array("route_log", vec![rec.route_log.len()], rec.route_log.clone()));
+        }
         // the railway's course (docs/rules/railways.md): the rail log, laid out as the
         // ways' log, and its tables of quantities, structures and lines promoted; only in a
         // run that keeps it
@@ -1217,6 +1236,10 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         header["ways"] = json!({
             "layout": crate::courses::LOG_LAYOUT, "unit": crate::courses::UNIT, "slots": crate::traffic::SLOTS, "kinds": crate::courses::KINDS,
         });
+    }
+    // routes: how the routes' log is laid out, written only where there is one
+    if !lite && rec.route_first.len() == n_years + 1 {
+        header["routes"] = json!({ "layout": crate::routes::LOG_LAYOUT });
     }
     // the railway's course: how the rail log and its tables are laid out, written only where there is one
     if !lite && rec.rail_first.len() == n_years + 1 {

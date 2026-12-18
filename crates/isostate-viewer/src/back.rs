@@ -209,6 +209,7 @@ fn cut_years(r: &mut Replay, kept: usize) {
     // (courses: the ways' log of the years forgotten; and the rail log's)
     t.ways.forget(kept);
     t.rails.forget(kept);
+    t.routes.forget(kept);
 }
 
 /// The panels and the scenery that a take back makes forget.

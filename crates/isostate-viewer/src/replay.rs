@@ -1472,6 +1472,28 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         Some(l) => eprintln!("{path} keeps its railways' course in a layout the viewer does not know ({l}; it reads {}), so its railways are drawn straight", isostate_core::courses::LOG_LAYOUT),
         None => {}
     }
+    // routes (the core's routes.rs): the steps of the towns' trees the goods went by, both
+    // arrays or neither; a run that keeps none has no Routes of a good to draw
+    #[derive(Deserialize)]
+    struct RoutesOnly {
+        routes: Option<SquaresHeader>,
+    }
+    let routes_layout = serde_json::from_slice::<RoutesOnly>(&buf[4..base]).ok().and_then(|s| s.routes).map(|s| s.layout);
+    match routes_layout {
+        Some(isostate_core::routes::LOG_LAYOUT) if has("route_first") && has("route_log") => {
+            let (first, log) = (i32s("route_first")?, typed(path, buf, base, find("route_log")?, "uint8")?);
+            if first.len() != ny + 1 {
+                return Err(format!("{path}: its routes' log says where {} years begin, and the run has {ny}", first.len().saturating_sub(1)));
+            }
+            let first: Vec<usize> = first.iter().map(|&f| f.max(0) as usize).collect();
+            if let Some(k) = (0..ny).find(|&k| first[k] > first[k + 1] || first[k + 1] > log.len()) {
+                return Err(format!("{path}: its routes' log of year {k} runs from byte {} to {}, and the log has {}", first[k], first[k + 1], log.len()));
+            }
+            traffic.routes = crate::traffic::Ways::of_record(log.into(), &first);
+        }
+        Some(l) => eprintln!("{path} keeps the paths its goods took in a layout the viewer does not know ({l}; it reads {}), so the routes of a good are not drawn", isostate_core::routes::LOG_LAYOUT),
+        None => {}
+    }
     if has("acct_trade_off") && has("acct_trade_key") && has("acct_trade_val") {
         #[derive(Deserialize)]
         struct BooksOnly {

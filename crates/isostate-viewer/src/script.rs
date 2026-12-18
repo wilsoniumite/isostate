@@ -131,7 +131,7 @@
 //!     chip:NAME       click a ready stack on the map's column: rent, areas,
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
-//!                     made_head, trade, works, or plain (and pill, the
+//!                     made_head, trade, works, routes, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -158,6 +158,7 @@
 //!     unit:own        the change in the measure's own unit, or (unit:rate)
 //!     unit:rate       in per cent a year: the legend's In chips
 //!     tradecheck:GOOD@YEAR  print how a good's arcs add up against the books
+//!     routecheck:YEAR  print how the trade laid on the kept paths meets the traffic record
 //!     mark:TERM       press the map mark of a panel's row by its term
 //!     mark:shift:TERM (mark:Town on a town's page, mark:Rent on a square's,
 //!                     mark:Prices on a good's card); with shift: into Contours
@@ -268,6 +269,7 @@ enum Step {
     Mark(String, bool),
     /// print how a good's arcs in a year add up against each town's books
     TradeCheck(String, i32),
+    RouteCheck(i32),
     /// a town among the movers on the legend card, by its place among them
     /// (0 to 2 rising, 3 to 5 falling)
     Mover(usize),
@@ -573,6 +575,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 Some((g, y)) => Step::TradeCheck(g, y),
                 None => return Err(format!("{part}: tradecheck:GOOD@YEAR, as tradecheck:coal@1850")),
             },
+            "routecheck" => Step::RouteCheck(num("a year")? as i32),
             "mark" => match arg.strip_prefix("shift:") {
                 Some(t) => Step::Mark(t.to_string(), true),
                 None => Step::Mark(arg.to_string(), false),
@@ -1870,6 +1873,24 @@ fn step(world: &mut World, sc: &mut Script) {
                         let arcs = crate::arcs::arcs(r, k, g).len();
                         println!("script: tradecheck {good} {year}: {arcs} arcs, {towns} towns trading, sent by the arcs {out:.1} and by the books {books:.1}, the largest gap at a town {gap:.2e} of its figure");
                     }
+                }
+            }
+            Step::RouteCheck(year) => {
+                let r = &world.resource::<Data>().r;
+                let k = (year - r.y0).max(0) as usize;
+                let t0 = std::time::Instant::now();
+                match crate::routes::check(r, k) {
+                    None => println!("script: routecheck {year}: the record keeps no routes or no traffic for the year"),
+                    Some(c) => println!(
+                        "script: routecheck {year}: {} links carried trade, {} of them trade alone, {} of those at the record's byte to its step (the farthest {} steps off); {:.0} of the trade's weight laid, {:.0} with no kept path; {:.0} ms",
+                        c.links,
+                        c.alone,
+                        c.agree,
+                        c.worst,
+                        c.laid,
+                        c.lost,
+                        t0.elapsed().as_secs_f64() * 1e3
+                    ),
                 }
             }
             Step::Mark(term, shift) => {

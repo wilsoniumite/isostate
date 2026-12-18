@@ -38,6 +38,7 @@ impl M {
     pub const MADE_HEAD: M = M(16);
     pub const TRADE: M = M(17);
     pub const WORKS: M = M(18);
+    pub const ROUTES: M = M(19);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -188,7 +189,7 @@ pub struct Measure {
 /// (the people of the town itself, the methods known), and the totals as a
 /// rate of ground or of people, which the Colour row can wash (people and
 /// output per km², output per head).
-pub static MEASURES: [Measure; 19] = [
+pub static MEASURES: [Measure; 20] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -632,6 +633,28 @@ pub static MEASURES: [Measure; 19] = [
         paint: |x| wash_of(land_paper(x), Vec::new(), no_scale(format!("Works and pits in {}", x.year()), String::new()), 0.5, false),
         said: |_, _, _, _, _| None,
         tick: coin,
+        trend: None,
+    },
+    Measure {
+        word: "routes",
+        at: None,
+        rows: &[Row::Flows],
+        grid: None,
+        town: None,
+        term: "Routes",
+        of: Of::Way,
+        unit: "/yr",
+        total: true,
+        takes: Takes::Good,
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |_, _, _| None,
+        paint: paint_routes,
+        said: said_trade,
+        tick: amount,
         trend: None,
     },
 ];
@@ -1572,6 +1595,32 @@ fn paint_trade(x: &Ctx) -> Wash {
     );
     let mut l = no_scale(title, note);
     l.ends = format!("{} arcs, widest {}", arcs.len(), amount(top));
+    wash_of(cells, Vec::new(), l, 0.5, false)
+}
+
+/// The Routes measure's legend: its ribbons and moving marks are laid by `routes.rs`, from the
+/// paths the record keeps and the books' flows.
+fn paint_routes(x: &Ctx) -> Wash {
+    let (r, k, g) = (x.r, x.k, x.which);
+    let label = good_label(r, g);
+    let title = format!("Routes of {label}, {}", x.year());
+    let cells = land_paper(x);
+    if !r.traffic.routes.kept() {
+        return wash_of(cells, Vec::new(), no_scale(title, "This record does not keep the paths the goods took: the game has kept them since 18 December 2026.".into()), 0.5, false);
+    }
+    let Some(links) = crate::routes::carried(r, k, g) else {
+        return wash_of(cells, Vec::new(), no_scale(title, format!("The paths of {} are not kept.", x.year())), 0.5, false);
+    };
+    let Some(top) = links.0.values().map(|v| v.0).reduce(f64::max).filter(|&t| t > 0.0) else {
+        return wash_of(cells, Vec::new(), no_scale(title, format!("No {label} went to market or from town to town in {}.", x.year())), 0.5, false);
+    };
+    let note = format!(
+        "Each ribbon is a way {label} went by in the year, from the fields and pits to their market and on from town to town, as wide as the square root of what went over it. The marks move the way most of it went. {} ways carried it, and the busiest carried {}.",
+        links.0.len(),
+        amount(top as f32)
+    );
+    let mut l = no_scale(title, note);
+    l.ends = format!("{} ways, busiest {}", links.0.len(), amount(top as f32));
     wash_of(cells, Vec::new(), l, 0.5, false)
 }
 

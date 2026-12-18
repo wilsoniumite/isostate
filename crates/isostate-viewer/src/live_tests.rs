@@ -1330,6 +1330,40 @@ fn a_goods_arcs_add_up_to_each_towns_sent_and_received_in_the_books() {
 }
 
 #[test]
+fn a_games_routes_are_its_recordings_and_lay_its_trade_on_its_traffic() {
+    // The routes of a good (routes.rs): the steps of the towns' trees a game's thread hands
+    // over each year (`LiveYear::routes`) are what its recording keeps; on every link that
+    // carried trade alone, the books' trade laid on them is the traffic record to the byte's
+    // step; and a good's year laid on them reaches its towns. Island 7 under the game's rules,
+    // played to 1770.
+    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut board = Board::new(&game.sim);
+    while game.last_year() < 1770 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let r = &board.r;
+    let k = (game.last_year() - s.content.start_year) as usize;
+    assert!(r.traffic.routes.kept() && rec.traffic.routes.kept());
+    for j in 0..=k {
+        let (a, b) = (r.traffic.routes.bytes(j).unwrap(), rec.traffic.routes.bytes(j).unwrap());
+        assert!(a.1 == b.1, "year {j}: the routes the game handed over and those recorded");
+    }
+    for j in [k / 2, k] {
+        let c = crate::routes::check(&rec, j).expect("the year's routes and traffic are kept");
+        assert!(c.lost == 0.0 && c.laid > 0.0, "year {j}: {c:?}");
+        assert!(c.alone > 50 && c.agree == c.alone, "year {j}: {c:?}");
+    }
+    // a crop's year: from its fields to the markets, and on between towns
+    let most = (0..r.header.goods.len()).map(|g| crate::routes::carried(r, k, g).expect("routes").0.len()).max().unwrap_or(0);
+    assert!(most > 100, "no good went over more than {most} links");
+}
+
+#[test]
 fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // The roads the carts wore (`network::drawn_links`), measured on a recorded run:
     // island 7 under the game's rules, which keep the traffic, played forty years and
