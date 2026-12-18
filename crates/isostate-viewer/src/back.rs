@@ -182,6 +182,13 @@ fn cut_years(r: &mut Replay, kept: usize) {
     if h.now.iter().all(|w| w.is_empty()) {
         h.now.clear();
     }
+    // the books' flows between towns, which the Trade measure draws (arcs.rs)
+    for row in h.flows.iter_mut().skip(kept) {
+        row.clear();
+    }
+    if h.flows.iter().all(|f| f.is_empty()) {
+        h.flows.clear();
+    }
     // the year's pits, quarries and mines
     for row in r.workings.iter_mut().skip(kept) {
         row.clear();

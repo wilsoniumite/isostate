@@ -668,6 +668,10 @@ pub struct Holds {
     /// where the run does not keep them (a record made before 4 December
     /// 2026), and there they are not known, which is not none (`hands`).
     pub hands: Vec<u8>,
+    /// The books' flows between towns, year by year: seller, buyer, good and
+    /// quantity (`arcs::Flow`), for the Trade measure's arcs. Empty where the
+    /// books were not kept.
+    pub flows: Vec<Vec<crate::arcs::Flow>>,
 }
 
 /// The fields that are deposits, in the order `Holds::left` numbers them.
@@ -740,6 +744,12 @@ impl Holds {
             self.left.resize(ny, Vec::new());
         }
         self.left[k] = y.left.clone();
+        if !y.flows.is_empty() || !self.flows.is_empty() {
+            if self.flows.len() < ny {
+                self.flows.resize(ny, Vec::new());
+            }
+            self.flows[k] = y.flows.clone();
+        }
         // (kept only once the hand has touched the ground, as the workings are)
         if !y.now.is_empty() || !self.now.is_empty() {
             if self.now.len() < ny {
@@ -759,6 +769,8 @@ pub struct HoldsYear {
     pub price: Vec<f32>,
     pub sent: Vec<f32>,
     pub received: Vec<f32>,
+    /// the books' flows between towns
+    pub flows: Vec<crate::arcs::Flow>,
     /// `[cell]`
     pub cover: Vec<u8>,
     pub left: Vec<(u32, u8, u8)>,
@@ -1472,7 +1484,9 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         let start = serde_json::from_slice::<BooksOnly>(&buf[4..base]).ok().and_then(|b| b.accounts).map_or(header.meta.start_year, |b| b.start_year);
         let weight: Vec<f64> = header.goods.iter().map(|g| g.weight.unwrap_or(0.0) as f64).collect();
         let first = (start - header.meta.start_year).max(0) as usize;
-        traffic.pairs = crate::traffic::pairs_of_books(&i32s("acct_trade_off")?, &i32s("acct_trade_key")?, &f32s("acct_trade_val")?, &weight, first, ny);
+        let (off, key, val) = (i32s("acct_trade_off")?, i32s("acct_trade_key")?, f32s("acct_trade_val")?);
+        traffic.pairs = crate::traffic::pairs_of_books(&off, &key, &val, &weight, first, ny);
+        holds.flows = crate::arcs::flows_of_books(&off, &key, &val, first, ny);
     }
     let mut r = Replay {
         traffic,

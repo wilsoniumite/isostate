@@ -387,13 +387,19 @@ impl Kept {
         };
         let mut stack = Stack::PLAIN.on(base);
         let words: Vec<&str> = rows.split(',').collect();
-        if words.len() != NROWS || name.trim().is_empty() {
+        // (a stack kept before the Works row names six rows)
+        let order: &[Row] = match words.len() {
+            NROWS => &Row::ALL,
+            6 => &Row::BEFORE_WORKS,
+            _ => return None,
+        };
+        if name.trim().is_empty() {
             return None;
         }
-        for (i, w) in words.iter().enumerate() {
+        for (w, &row) in words.iter().zip(order) {
             if *w != "-" {
-                let m = M::all().find(|m| m.word() == *w).filter(|m| m.row().rows.contains(&Row::ALL[i]))?;
-                stack.set(Row::ALL[i], Some(m));
+                let m = M::all().find(|m| m.word() == *w).filter(|m| m.row().rows.contains(&row))?;
+                stack.set(row, Some(m));
             }
         }
         Some(Kept { name: name.to_string(), stack, good: (good != "-").then(|| good.to_string()) })
@@ -422,10 +428,14 @@ pub struct Marks {
     pub figures: Vec<(usize, String)>,
     /// the contours' labels: where each stands, in the map's cells, and its words
     pub contours: Vec<((f32, f32), String)>,
+    /// the Works row's symbols: the square, the half of its side in pixels, and its colour
+    pub works: Vec<(usize, f32, [u8; 3])>,
 }
 
 /// The widest a town's disc is drawn, in pixels: the radius of the greatest figure on its scale.
 pub const DISC_MAX: f32 = 24.0;
+/// Half the side of the greatest works' symbol, in pixels.
+pub const WORKS_MAX: f32 = 9.0;
 
 /// What the rows were painted with: the stack; each row's good or kind, range
 /// and whether by ratio; the year index, the years filled, the month whose
@@ -2326,6 +2336,17 @@ pub(crate) fn paint(
                     legends[row as usize] = Some(measure::no_scale(term, note));
                 }
             }
+            Row::Works => {
+                // a symbol's area is what the works and pits of its square can make in a year
+                let all = crate::arcs::works_and_pits(r, k);
+                let top = all.iter().map(|w| w.1).fold(0.0f32, f32::max);
+                let hi = round_up(top);
+                marks.works = all.iter().map(|&(c, v, rgb)| (c, (WORKS_MAX * (v / hi.max(1e-9)).sqrt()).max(2.5), rgb)).collect();
+                let title = format!("Works and pits in {}", r.y0 + k as i32);
+                let note = format!("Each square with works or pits, as a small square whose area is what they can make in a year at the goods' first prices, in the colour of the goods group most of it is. The widest stands for {}.", coin(hi));
+                let sizes = vec![(WORKS_MAX * 0.5, coin(hi / 4.0)), (WORKS_MAX, coin(hi))];
+                legends[row as usize] = Some(Legend { ticks: sizes.iter().map(|s| (s.0, s.1.clone())).collect(), ends: format!("{} to {}", coin(hi / 4.0), coin(hi)), ..measure::no_scale(title, note) });
+            }
             Row::Flows | Row::Borders => {
                 let painted = match scaling {
                     Some(scaling) => {
@@ -2673,6 +2694,16 @@ fn legend_card(
                     Row::Contours if !l.low.is_empty() => {
                         p.spawn((text(&f, &l.low, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(0.0), Val::Px(4.0)), ..default() }));
                     }
+                    Row::Works => {
+                        // two symbols, as large as the figures they stand for
+                        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(1.0), Val::Px(5.0)), ..default() }).with_children(|row| {
+                            for (half, words) in &l.ticks {
+                                let d = 2.0 * half * 0.8;
+                                row.spawn((Node { width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(1.0)), ..default() }, BackgroundColor(Color::srgb(0.55, 0.42, 0.30)), BorderColor::all(INK)));
+                                row.spawn((text(&f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(6.0)), ..default() }));
+                            }
+                        });
+                    }
                     Row::Towns => {
                         // two discs, as large as the figures they stand for
                         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(1.0), Val::Px(5.0)), ..default() }).with_children(|row| {
@@ -2761,6 +2792,7 @@ pub fn row_word(row: Row) -> &'static str {
         Row::Contours => "Contours",
         Row::Borders => "Borders",
         Row::Flows => "Flows",
+        Row::Works => "Works",
         Row::Towns => "Towns",
         Row::Labels => "Labels",
     }

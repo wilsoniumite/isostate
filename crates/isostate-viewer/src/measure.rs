@@ -36,6 +36,8 @@ impl M {
     pub const DENSITY: M = M(14);
     pub const MADE_KM2: M = M(15);
     pub const MADE_HEAD: M = M(16);
+    pub const TRADE: M = M(17);
+    pub const WORKS: M = M(18);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -186,7 +188,7 @@ pub struct Measure {
 /// (the people of the town itself, the methods known), and the totals as a
 /// rate of ground or of people, which the Colour row can wash (people and
 /// output per km², output per head).
-pub static MEASURES: [Measure; 17] = [
+pub static MEASURES: [Measure; 19] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -587,6 +589,50 @@ pub static MEASURES: [Measure; 17] = [
         said: |r, k, c, g, _| said_by_town(r, k, c, &format!("Output of {} per head", good_label(r, g)), |t| made_head(r, k, g, t), amount),
         tick: amount,
         trend: Some(Trend { figures: |r, k, g| Some(towns_figures(r, k, |t| made_head(r, k, g, t))), what: |label| format!("The making of {label} per head"), lead: |label, year, y0, _| format!("What each town made of {label} for each person of its market area in {year} against {y0}"), soft: 0.06, lie: TrendLie::Land }),
+    },
+    Measure {
+        word: "trade",
+        at: None,
+        rows: &[Row::Flows],
+        grid: None,
+        town: None,
+        term: "Trade",
+        of: Of::Way,
+        unit: "/yr",
+        total: true,
+        takes: Takes::Good,
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |_, _, _| None,
+        paint: paint_trade,
+        said: said_trade,
+        tick: amount,
+        trend: None,
+    },
+    Measure {
+        word: "works",
+        at: None,
+        rows: &[Row::Works],
+        grid: None,
+        town: None,
+        term: "Works and pits",
+        of: Of::Square,
+        unit: "",
+        total: true,
+        takes: Takes::Nothing,
+        spec: None,
+        range: Range::Year,
+        money: true,
+        towns: false,
+        monthly: false,
+        sample: |_, _, _| None,
+        paint: |x| wash_of(land_paper(x), Vec::new(), no_scale(format!("Works and pits in {}", x.year()), String::new()), 0.5, false),
+        said: |_, _, _, _, _| None,
+        tick: coin,
+        trend: None,
     },
 ];
 
@@ -1487,4 +1533,52 @@ pub fn sends_term(term: &str) -> bool {
     ["Price of ", "Output of ", "Busiest way", "Next way"].iter().any(|p| head.starts_with(p))
         || KINDS.iter().any(|k| k.label.eq_ignore_ascii_case(head))
         || matches!(head, "Market area" | "People" | "people in its market area" | "Town" | "Town people" | "people in the town" | "Methods" | "Methods known" | "Market" | "Rent" | "Way to market" | "Wage" | "Wages" | "Workers on the land" | "Residents" | "Town ground" | "People per km\u{00b2}")
+}
+
+// ------------------------------------------------------------------ trade between towns
+
+/// The land as plain paper, as the traffic's is, for a measure drawn over it.
+fn land_paper(x: &Ctx) -> Vec<u8> {
+    let mut cells = x.cells();
+    for c in x.lands() {
+        x.put(&mut cells, c, rgb(TRAFFIC_PAPER));
+    }
+    cells
+}
+
+/// The Trade measure's legend: its arcs are laid by `arcs.rs`, from the books' flows.
+fn paint_trade(x: &Ctx) -> Wash {
+    let (r, k, g) = (x.r, x.k, x.which);
+    let label = good_label(r, g);
+    let title = format!("Trade in {label}, {}", x.year());
+    let cells = land_paper(x);
+    if r.holds.flows.is_empty() {
+        return wash_of(cells, Vec::new(), no_scale(title, "This record does not keep the books' trade between towns.".into()), 0.5, false);
+    }
+    let arcs = crate::arcs::arcs(r, k, g);
+    let Some(top) = arcs.iter().map(|a| a.2).reduce(f32::max) else {
+        return wash_of(cells, Vec::new(), no_scale(title, format!("No town sold {label} to another in {}.", x.year())), 0.5, false);
+    };
+    let total: f32 = arcs.iter().map(|a| a.2).sum();
+    let shown = crate::arcs::drawn(arcs.clone());
+    let share = shown.iter().map(|a| a.2).sum::<f32>() / total.max(1e-9);
+    let note = format!(
+        "Each arc is {label} one town sold another in the year, wide where it leaves the seller and narrow where it reaches the buyer, as wide as the square root of the quantity. {} pairs of towns traded {} in all; the {} largest arcs are drawn, {:.0} in a hundred of it, and the widest carried {}.",
+        arcs.len(),
+        amount(total),
+        shown.len(),
+        share * 100.0,
+        amount(top)
+    );
+    let mut l = no_scale(title, note);
+    l.ends = format!("{} arcs, widest {}", arcs.len(), amount(top));
+    wash_of(cells, Vec::new(), l, 0.5, false)
+}
+
+/// What the square's town sent of the good to other towns and received from them, by the books.
+fn said_trade(r: &Replay, k: usize, c: usize, g: usize, _: Option<&Month>) -> Option<String> {
+    let t = market(r, k, c)?;
+    let ng = r.header.goods.len();
+    let (sent, got) = r.holds.sent(k, t, g, ng)?;
+    Some(format!("Trade in {}\tsent {}, received {}", good_label(r, g), amount(sent), amount(got)))
 }

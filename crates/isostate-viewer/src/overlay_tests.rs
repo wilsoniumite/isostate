@@ -263,8 +263,9 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head"]);
-    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN) {
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works"]);
+    // (a good's trade lies over its prices: its stack's first row is the Colour's)
+    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
         assert_eq!(READY[i].stack.main(), Some(m));
         assert!(is_word(m.word()), "{m:?}");
@@ -297,7 +298,7 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
     assert_eq!(words("rent"), ["Rent"]);
     assert_eq!(words("work land"), ["Workers on the land"]);
     assert_eq!(words("price coal"), ["Prices \u{00b7} Coal"]);
-    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal"]);
+    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal"]);
     assert!(words("").is_empty() && words("gin").is_empty());
     // an answer puts its measure on the map: the ready stack whose first measure it is
     let mut ov = MapOverlay::new(None, 0);
@@ -645,7 +646,7 @@ fn the_views_by_ratio_can_be_laid_evenly() {
 fn a_stack_kept_by_name_reads_back_as_it_was_and_a_broken_line_is_left_out() {
     let market = READY[stack::ready("market").unwrap()].stack;
     let kept = Kept { name: "Coal round Melbeck".into(), stack: market, good: Some("coal".into()) };
-    assert_eq!(kept.line(), "Coal round Melbeck\tfaded\tprice,reach,areas,traffic,people,price\tcoal");
+    assert_eq!(kept.line(), "Coal round Melbeck\tfaded\tprice,reach,areas,traffic,-,people,price\tcoal");
     assert_eq!(Kept::parse(&kept.line()), Some(kept));
     let plain = Kept { name: "Only the borders".into(), stack: Stack::PLAIN.with(Row::Borders, M::AREAS), good: None };
     assert_eq!(Kept::parse(&plain.line()), Some(plain));
@@ -799,4 +800,30 @@ fn every_number_of_a_page_goes_to_the_map() {
     // the books' prices are the map's: the record keeps no copy of them
     assert_eq!(measure::price(&r, 1, 1, 1), Some(0.8));
     assert_eq!(measure::price(&r, 1, 0, 1), None, "Ashby has no price for coal");
+}
+
+#[test]
+fn trade_is_arcs_from_seller_to_buyer_and_works_a_row_of_their_own() {
+    let mut r = strip_years(2);
+    // Ashby sells Brill 6 of coal twice and Brill sells Ashby 2; grain goes nowhere
+    r.holds.flows = vec![Vec::new(), vec![crate::arcs::Flow { from: 0, to: 1, good: 1, qty: 6.0 }, crate::arcs::Flow { from: 0, to: 1, good: 1, qty: 6.0 }, crate::arcs::Flow { from: 1, to: 0, good: 1, qty: 2.0 }]];
+    assert_eq!(crate::arcs::arcs(&r, 1, 1), [(0, 1, 12.0), (1, 0, 2.0)]);
+    assert_eq!(crate::arcs::sums(&r, 1, 1), [(12.0, 2.0), (2.0, 12.0)]);
+    assert!(crate::arcs::arcs(&r, 1, 0).is_empty() && crate::arcs::arcs(&r, 0, 1).is_empty());
+    // the record's tables read as the books keep them: a year's rows by `off`, self-trade left out
+    let off = [0, 0, 3];
+    let key = [0, 1, 1, 1, 0, 1, 1, 1, 1];
+    let val = [6.0, 9.0, 0.1, 2.0, 3.0, 0.1, 5.0, 5.0, 0.0];
+    let f = crate::arcs::flows_of_books(&off, &key, &val, 0, 3);
+    assert_eq!(f[1], [crate::arcs::Flow { from: 0, to: 1, good: 1, qty: 6.0 }, crate::arcs::Flow { from: 1, to: 0, good: 1, qty: 2.0 }]);
+    assert!(f[0].is_empty() && f[2].is_empty());
+    // its legend counts the arcs; the arcs' mesh tapers from seller to buyer
+    let w = wash_year(&r, 1, M::TRADE, 1, None);
+    assert!(w.legend.title.starts_with("Trade in coal, 1751") && w.legend.ends.starts_with("2 arcs"), "{:?}", w.legend);
+    // a stack kept before the Works row (six rows) still reads, and one of seven is written
+    let old = Kept::parse("mine\tfaded\tprice,-,areas,traffic,people,-\tcoal").expect("a six-row stack");
+    assert_eq!((old.stack.get(Row::Flows), old.stack.get(Row::Towns), old.stack.get(Row::Works)), (Some(M::TRAFFIC), Some(M::PEOPLE), None));
+    assert_eq!(old.line(), "mine\tfaded\tprice,-,areas,traffic,-,people,-\tcoal");
+    assert_eq!(Kept::parse(&old.line()), Some(old));
+    assert_eq!(stack::ready("trade").map(|i| READY[i].stack.get(Row::Flows)), Some(Some(M::TRADE)));
 }

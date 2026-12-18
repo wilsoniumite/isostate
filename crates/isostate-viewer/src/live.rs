@@ -756,6 +756,16 @@ impl Board {
             if !pairs.is_empty() {
                 r.traffic.take_pairs(r.ny, k, pairs);
             }
+            // (and the flows the Trade measure draws, from the same books' year: `arcs`)
+            let b = &sim.st.acct;
+            if b.on && start + k as i64 >= b.start_year {
+                if let Some(y) = b.year((start + k as i64 - b.start_year) as usize) {
+                    if r.holds.flows.len() < r.ny {
+                        r.holds.flows.resize(r.ny, Vec::new());
+                    }
+                    r.holds.flows[k] = crate::arcs::flows_of(y.trade);
+                }
+            }
         }
         // each works standing has its capacities up to the years played, so that the next year's
         // are put after them (`replay::add_capacities`): one founded in the months of the year in
@@ -1742,7 +1752,9 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
             now.push((c as u32, d as u8, iso::record::field_bytes(&[v])[0]));
         }
     }
-    replay::HoldsYear { made, price, sent, received, cover, left, now }
+    // the year's flows between towns, for the Trade measure's arcs
+    let flows = if st.acct.on && h.n > 0 { st.acct.year(h.n - 1).map(|y| crate::arcs::flows_of(y.trade)).unwrap_or_default() } else { Vec::new() };
+    replay::HoldsYear { made, price, sent, received, flows, cover, left, now }
 }
 
 /// Add news to the run's list, each item with its place in the simulation's list.

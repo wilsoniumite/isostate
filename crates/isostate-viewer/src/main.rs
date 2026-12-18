@@ -14,6 +14,7 @@
 #![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
 
 mod ages_chart;
+mod arcs;
 mod console;
 mod back;
 mod probe;
@@ -1882,6 +1883,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(marks::plugin)
         .add_plugins(graph::plugin)
         .add_plugins(traffic::plugin)
+        .add_plugins(arcs::plugin)
         .add_plugins(cursor::plugin)
         .add_plugins(pick::plugin)
         .add_plugins(boats::plugin)
