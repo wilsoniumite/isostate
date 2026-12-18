@@ -179,6 +179,8 @@ pub struct TrafficState {
     pub through: Vec<f64>,
     /// Every year's sums, from the first recorded.
     pub years: Vec<TrafficYear>,
+    /// The paths the year's walk went, kept for the record (`routes.rs`).
+    pub routes: crate::routes::RouteBook,
 }
 
 /// The direction (`world::NEIGH8`'s place, the cost graph's edge) from square
@@ -219,6 +221,8 @@ pub fn year(st: &mut State, P: &Params, year: i64, warm: bool) {
     let mut by = vec![[0.0f64; 4]; N * 4];
     let mut through = vec![0.0f64; N];
     let mut y = TrafficYear { year, ..TrafficYear::default() };
+    // routes (routes.rs): each step walked, by town and square, with the squares it went over
+    let mut walked: std::collections::BTreeMap<(u32, u32), Vec<u8>> = std::collections::BTreeMap::new();
     if st.cell_flow_year.len() == N {
         let mut water = crate::canals::Water::new(st);
         // haulage (docs/rules/haulage.md): a stretch by train when the railway is a layer of its own
@@ -235,8 +239,12 @@ pub fn year(st: &mut State, P: &Params, year: i64, warm: bool) {
             }
             let s = crate::haulage::step(st, &mut water, &mut rails, i, p, n);
             let mut squares = 0.0;
+            let mut walk = |way: &[usize]| {
+                walked.entry((i as u32, n as u32)).or_insert_with(|| crate::routes::code(W, n, p, way));
+            };
             if s.jump {
                 let way = if s.mode == RAIL { rails.route(p, n) } else { water.route(p, n) };
+                walk(&way);
                 for c in way.windows(2) {
                     if let Some((c, k)) = link(W, c[0], c[1]) {
                         by[c * 4 + k][s.mode as usize] += f;
@@ -254,7 +262,10 @@ pub fn year(st: &mut State, P: &Params, year: i64, warm: bool) {
                 if let Some((c, k)) = link(W, p, n) {
                     by[c * 4 + k][s.mode as usize] += f;
                 }
+                walk(&[n, p]);
                 squares = s.squares;
+            } else {
+                walk(&[]);
             }
             y.weight_squares[s.mode as usize] += f * squares;
             if trade {
@@ -394,6 +405,7 @@ pub fn year(st: &mut State, P: &Params, year: i64, warm: bool) {
         y.canal_squares += (st.canal.get(c).copied().unwrap_or(0) > 0) as usize;
     }
     let tf = &mut st.tf;
+    tf.routes.close(walked);
     tf.goods = by.iter().map(|m| m.iter().sum::<f64>() as f32).collect();
     tf.mode = by.iter().map(|m| (0..4).fold(0usize, |b, j| if m[j] > m[b] { j } else { b }) as u8).collect();
     tf.through = through;

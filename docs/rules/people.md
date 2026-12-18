@@ -32,7 +32,7 @@ Births are on [births.md](births.md); new towns and the people who go with a dis
 
 **Emigration** (`peopling::growth`). In a dearth `emigration × depth` of a town take ship from the nearest coastal town it can reach. Their cash goes to that port's merchants as the passage.
 
-**Migration** (`people::migration`). Each town sends `migration_rate × people × min(1, Σ weights)` a year, with weight `max(0, y_j / y_i − 1) × exp(−cost / migration_dist)` towards each town, the cost along freight's paths. After 1900 the pull is the wage and new jobs (`city::pull`, [ground.md](ground.md)). `peopling::limit_arrivals` scales the flows into a town down to `arrivals_max` of its people. `ages::migrate` draws the movers like emigrants and they carry their columns. Their cash a head goes with them.
+**Migration** (`people::migration`). Each town sends `migration_rate × people × min(1, Σ weights)` a year, with weight `max(0, y_j / y_i − 1) × exp(−cost / migration_dist)` towards each town, the cost along freight's paths. After 1900 the pull is the wage and new jobs (`city::pull`, [ground.md](ground.md)). `peopling::limit_arrivals` scales the flows into a town down to `arrivals_max` of its people. `ages::migrate` draws the movers like emigrants and they carry their columns. Their cash a head goes with them. The record keeps each year's pairs of towns with the most movers (`record::MOVE_MOST` of them, of at least `record::MOVE_FLOOR`), all who moved, and the settlers by sea to each port (`record::year_moves`), for the map's Migration measure.
 
 Students of 18 go to the university's seat (`ages::students`, [state.md](state.md)).
 

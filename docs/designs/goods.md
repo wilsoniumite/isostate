@@ -16,6 +16,8 @@ The 300 goods came from three places: 30 from matter's own compile, 6 from a tri
 
 Two things make them rich. The opening is the farm's (`[[sector]] farm` in `data/matter/content.toml`: alpha 0.4644, A 280.2), whose hours came from matter. The climb comes after the first railway of 1842: in forty years a machine falls to a twenty-fourth of its price and grain to a quarter, while the boosts that machines and tools give a farm are numbers picked by hand (`machines.rs`). The second part was seen and not traced. `isostate-core report` prints all of these figures.
 
+A third reading, of 18 December: the land is empty, at five people to a square kilometre, and a farm's hands feed so many because they are so few ([opening.md](opening.md)). It is to be tried before the farm's numbers are changed.
+
 ## What a good is
 
 **A good is something that changes hands and can leave the yard.** Steps in between belong to the works that does them ([works.md](works.md)). That gives about 250 today, and the number follows from matter.
@@ -38,6 +40,12 @@ Pieces 1 to 3 are one line of work. Piece 4 can be built beside them, and then 5
 Piece 5 was built on the branch `crops-climate` on 18 December 2026 in three rounds, and parked there. Built and sound: eleven crops from FAO EcoCrop read against the planet's own months; the cereal sown is the one whose fit times its price (Clark's prices of 1750-69) is highest, so England's own year comes out mostly wheat; cotton, flax and hemp grow on land; fish are caught from boats with a stock that grows back (North Sea catch, FishBase's rate for cod, a herring buss of 1614). Then land was rationed by its rent, von Thünen's rule: a bench shows the rings, and yields per acre in 1750 came to 16-20 bushels against Clark's 20.8, where the old rule gave 2.
 
 In the game the people starve: hungry months in 1900 rose from about 20 to 500 a start. The cause has the same shape as the one that parked prices that ration ([market.md](market.md), "What it needs first"): the land plans on what was asked last month, a dear month asks less, so less is sown and grain stays dear. The land wants a year's ask, from households who choose at the price within one budget. So the branch waits for "one budget, cleared together" and for the land's season, then comes back. Also on it: a hand-picked `POOREST` share that leaves near-barren squares out, which must go when it returns, and the fish view, which should paint the water a landing fishes rather than the shore square.
+
+## Who knows how, parked
+
+Piece 6 was built on the branch `who-knows-how` on 18 December 2026 in two rounds, and parked there. Built and sound: matter dates every idea and the 113 thresholds are gone; an idea is known at the start if matter dates it by then; an idea's chance in a year is `1 - exp(-k * work)`, where work is the hand-years summed, since its parents were known, on the steps that take, make or hold its goods and heat; matter's keys (electricity, the converter, the engine) are parents, owned by the earliest idea that needs each; ideas whose ore opens only with them count all mines' work; k is fitted once by likelihood to a fixed point between the pinned game and the game played free (0.13 a million hand-years).
+
+In the game, ideas come late: the settled start's median idea is found 19-26 years after its date, where the thresholds gave -2 to +11. The cause is the economy, not the rule: before 1790 the region puts almost no hands on iron and machinery, so the spinning jenny waits about 98 years, the screw lathe 101, and Bessemer, the dynamo and every electrical idea are not found by 1900. People in 1900 fall from about 380k to 210-255k. Traced on planet 2, this is deaths: the germ theory comes at its date or later instead of decades early, and the births rule (schooling of ten years, 1.8 children a family by 1900 against England's 3.5) cannot make it up. So the branch waits for one budget and for the welfare ratio's trace, then comes back: merge, re-export, replay the report and `fit-ideas --rounds 2`.
 
 ## Done when
 

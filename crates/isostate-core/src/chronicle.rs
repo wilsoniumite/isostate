@@ -733,7 +733,7 @@ fn redrawn_towns(st: &State, year: i64) -> Vec<bool> {
 pub const REDRAWN_SHARE: f64 = 0.1;
 
 /// The towns `st.migration_flow` is indexed by, if it is this year's.
-fn movers(st: &State, year: i64) -> Option<Vec<usize>> {
+pub fn movers(st: &State, year: i64) -> Option<Vec<usize>> {
     let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.town_founded[t] < year).collect();
     (st.migration_flow.rows == act.len() && st.migration_flow.cols == act.len() && act.len() >= 2).then_some(act)
 }

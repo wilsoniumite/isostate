@@ -78,7 +78,7 @@ fn strip() -> Replay {
 /// holds and what each town made: grain grown on farmland (the second square
 /// twice as fertile as the third, which is half farmland), coal raised at a
 /// working on the last square, and the coal under the two land squares of Ashby.
-fn strip_years(ny: usize) -> Replay {
+pub(crate) fn strip_years(ny: usize) -> Replay {
     let mut r = strip();
     let per_year = |v: &Vec<u8>| -> Vec<u8> { (0..ny).flat_map(|_| v.iter().copied()).collect() };
     r.ny = ny;
@@ -263,9 +263,9 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works"]);
-    // (a good's trade lies over its prices: its stack's first row is the Colour's)
-    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE) {
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "owners"]);
+    // (a good's trade and its routes lie over its prices: their stacks' first row is the Colour's)
+    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE && m != M::ROUTES) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
         assert_eq!(READY[i].stack.main(), Some(m));
         assert!(is_word(m.word()), "{m:?}");
@@ -298,7 +298,7 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
     assert_eq!(words("rent"), ["Rent"]);
     assert_eq!(words("work land"), ["Workers on the land"]);
     assert_eq!(words("price coal"), ["Prices \u{00b7} Coal"]);
-    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal"]);
+    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal", "Routes \u{00b7} Coal"]);
     assert!(words("").is_empty() && words("gin").is_empty());
     // an answer puts its measure on the map: the ready stack whose first measure it is
     let mut ov = MapOverlay::new(None, 0);
@@ -826,4 +826,24 @@ fn trade_is_arcs_from_seller_to_buyer_and_works_a_row_of_their_own() {
     assert_eq!(old.line(), "mine\tfaded\tprice,-,areas,traffic,-,people,-\tcoal");
     assert_eq!(Kept::parse(&old.line()), Some(old));
     assert_eq!(stack::ready("trade").map(|i| READY[i].stack.get(Row::Flows)), Some(Some(M::TRADE)));
+}
+
+#[test]
+fn migration_draws_each_pairs_net_and_rings_the_rest_round_its_towns() {
+    let mut r = strip_years(2);
+    let sea = isostate_core::record::FROM_SEA;
+    // Ashby sends Brill 30 and Brill sends Ashby 10; 4 land at Brill from the sea; and the year's sum
+    r.holds.moves = vec![Vec::new(), vec![(0, 1, 30.0), (1, 0, 10.0), (sea, 1, 4.0), (sea, sea, 44.0)]];
+    let all = crate::arcs::moves(&r, 1);
+    // the two ways set against each other: one arc, from Ashby to Brill, of 20
+    assert_eq!(crate::arcs::net_moves(&all), [(0, 1, 20.0)]);
+    assert_eq!(crate::arcs::people_drawn(&all), [(0, 1, 20.0)]);
+    // a pair that cancels draws nothing
+    assert!(crate::arcs::net_moves(&[(Some(0), 1, 5.0), (Some(1), 0, 5.0)]).is_empty());
+    // the rings: Brill gained 24 (the settlers among them), Ashby lost 20
+    let rings = crate::arcs::rings(&r, 1);
+    assert_eq!(rings.len(), 2);
+    assert_eq!((rings[0].0, rings[0].2), (0, false));
+    assert_eq!((rings[1].0, rings[1].1, rings[1].2), (1, crate::arcs::RING_MAX, true));
+    assert!(rings[0].1 < rings[1].1 && rings[0].1 > 0.0);
 }

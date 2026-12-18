@@ -161,9 +161,9 @@ fn one(seed: u64, start: &str, end: i64) -> String {
                     let grain = C.gi("grain");
                     let m = &st.engel.meals.month;
                     for s in m.short.iter().take(6) {
-                        eprintln!("  short: town {} ({}), fifth {}, {:.0} people, opening {:.3}, ordered {:.3}, delivered {:.3}, eaten {:.3}", s.town, st.town_name[s.town], s.budget, s.people, s.opening, s.ordered, s.delivered, s.eaten);
+                        eprintln!("  short: town {} ({}), group {}, {:.0} people, opening {:.3}, ordered {:.3}, delivered {:.3}, eaten {:.3}", s.town, st.town_name[s.town], s.group, s.people, s.opening, s.ordered, s.delivered, s.eaten);
                     }
-                    for g in &m.grain {
+                    for g in m.staple.iter().filter(|g| g.good == grain) {
                         let t = g.town;
                         let h = Holder::Merchants(t);
                         eprintln!(

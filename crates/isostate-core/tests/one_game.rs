@@ -119,7 +119,10 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         // quantity. The family's purchases pass through this budget too.
         let grain = c.gi("grain");
         let beer = c.gi("beer");
-        let grain_limit = c.ends[0] / c.props[(grain, 0)] + 1.;
+        let table = c.service_name.iter().position(|n| n == "table").unwrap();
+        // grain eaten up to food's end, and brewed at home up to drink's
+        let grain_limit = c.ends[0] / c.props[(grain, 0)] + c.ends[table] / c.props[(grain, table)];
+        let beer_limit = c.ends[table] / c.props[(beer, table)];
         assert!(grain_limit.is_finite());
         let n_goods = c.G;
         let mut mouths = vec![0.; game.sim.st.T_max];
@@ -157,8 +160,8 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
                 assert!(r.eaten < 0.82 && r.delivered <= r.ordered + 1e-10);
                 assert!(r.eaten <= r.opening + r.delivered + 1e-10);
             }
-            for i in 0..5 {
-                assert!(m.meat[i] + m.milk[i] <= m.eaten[i] + 1e-8);
+            for i in 0..isostate_core::wants::GROUPS {
+                assert!(m.dearer[i] <= m.eaten[i] + 1e-8);
             }
             assert!((m.opening + m.delivered - used).abs() < 1e-9 * used.max(1.));
             last = m.closing;
@@ -176,7 +179,7 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
                 paid("landlords") + paid("families")
             };
             let used = bought(grain) + bought(beer);
-            assert!(bought(beer) <= people * 1.000001 + 1e-6);
+            assert!(bought(beer) <= beer_limit * people * 1.000001 + 1e-6);
             assert!(used <= grain_limit * people * 1.000001 + 1e-6, "town {t}: {used} grain and beer for {people} person months");
         }
         for (i, paid) in [year.spend_households, year.spend_landlords + year.spend_families].into_iter().enumerate() {
