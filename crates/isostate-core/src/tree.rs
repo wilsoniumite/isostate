@@ -189,10 +189,7 @@ struct OverServices {
     names: Option<Vec<String>>,
     labels: Option<Vec<String>>,
     subsistence: Option<Vec<f64>>,
-    shares: Option<Vec<f64>>,
-    shares_rich: Option<Vec<f64>>,
-    shares_lean: Option<Vec<f64>>,
-    lord_shares: Option<Vec<f64>>,
+    weights: Option<Vec<f64>>,
     theta: Option<Vec<f64>>,
     /// each need's end, by its name
     ends: Option<BTreeMap<String, f64>>,
@@ -370,12 +367,7 @@ fn raw_of(C: &Content) -> RawContent {
             names: C.service_name.clone(),
             labels: C.service_label.clone(),
             subsistence: C.subsistence.clone(),
-            shares: C.shares.clone(),
-            lord_shares: Some(C.lord_shares.clone()),
-            shares_rich: Some(C.shares_rich.clone()),
-            // a lean that goes nowhere is left unwritten, so that an overlay that
-            // adds needs and a richer set for them need not write it too
-            shares_lean: (C.shares_lean != C.shares_rich).then(|| C.shares_lean.clone()),
+            weights: C.weights.clone(),
             theta: (!C.theta.is_empty()).then(|| C.theta.clone()),
             props: (0..C.G)
                 .filter_map(|g| {
@@ -530,10 +522,7 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
             names: Vec::new(),
             labels: Vec::new(),
             subsistence: Vec::new(),
-            shares: Vec::new(),
-            lord_shares: None,
-            shares_rich: None,
-            shares_lean: None,
+            weights: Vec::new(),
             theta: None,
             props: BTreeMap::new(),
             ends: None,
@@ -630,10 +619,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
     for (what, n) in if lo == 0 { Vec::new() } else { vec![
         ("labels", s.labels.len()),
         ("subsistence", s.subsistence.len()),
-        ("shares", s.shares.len()),
-        ("shares_rich", s.shares_rich.as_ref().map_or(S, |v| v.len())),
-        ("shares_lean", s.shares_lean.as_ref().map_or(S, |v| v.len())),
-        ("lord_shares", s.lord_shares.as_ref().map_or(S, |v| v.len())),
+        ("weights", s.weights.len()),
         ("theta", s.theta.as_ref().map_or(S, |v| v.len())),
     ] } {
         if n != S {
@@ -808,17 +794,8 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
         if let Some(v) = &o.subsistence {
             s.subsistence = v.clone();
         }
-        if let Some(v) = &o.shares {
-            s.shares = v.clone();
-        }
-        if let Some(v) = &o.shares_rich {
-            s.shares_rich = Some(v.clone());
-        }
-        if let Some(v) = &o.shares_lean {
-            s.shares_lean = Some(v.clone());
-        }
-        if let Some(v) = &o.lord_shares {
-            s.lord_shares = Some(v.clone());
+        if let Some(v) = &o.weights {
+            s.weights = v.clone();
         }
         if let Some(v) = &o.theta {
             s.theta = Some(v.clone());

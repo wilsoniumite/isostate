@@ -53,6 +53,8 @@ Every cause the six rounds found had one shape: a curve read at one point and us
 3. **The land plans on its season** (piece 5 below): its hands follow the plan, and a plan that moves tenfold in a month asks eight thousand times the hands.
 4. **The rate** ([rate.md](rate.md), R1), so that carrying a loss costs something.
 
+Items 1 and 2 were built on 18 December 2026 under the old price step, on the branch `one-budget` ([rules/wants.md](../rules/wants.md)): a town's groups choose at the month's prices within one budget each, the stock is shared, and what a short good leaves in hand is spent again on what is still there, up to four rounds.
+
 Then the branch comes back. Not to be done: tune the logit widths, damp the plan, or put a step back on the price. Each would hide what the 12% hid.
 
 ## Rulers

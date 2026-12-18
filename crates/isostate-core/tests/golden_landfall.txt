@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the record without town_price, each town's prices kept by the books
-# alone (map-views.md, piece 5)
-1750-1775 economy  0x137e5e798e8d9b3a
-1750-1775 books    0x98ae6f0da8c759b3
-1750-1775 news     0x1d8289447708151d
-1750-1775 run.bin  0x774e01145a1fd17b
+# Taken: one budget, cleared together: the households and owners choose by one
+# rule for every need, with the town's market, a few rounds a month
+1750-1775 economy  0x73586328415ec325
+1750-1775 books    0x2db094e3cebe6d63
+1750-1775 news     0xe4f17b7f74ec8de5
+1750-1775 run.bin  0xc067bdfbe955b366

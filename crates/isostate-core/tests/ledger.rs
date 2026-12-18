@@ -150,7 +150,10 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
                 let (g, a, x) = (l.good(j), l.ask[(r, j)], l.got[(r, j)]);
                 asked[(t, g)] += a;
                 sold[(t, g)] += x;
-                if kind == WORKS {
+                if kind == (Buyer::Households, Trade::Day) || kind == (Buyer::Landlords, Trade::Day) {
+                    // the town's groups are filled by its clearing (wants.rs), round by round
+                    assert!(x <= a * (1.0 + 1e-12) + 1e-12, "{}: a group got {x} of {a} asked", at(&format!("{kind:?}"), t, g));
+                } else if kind == WORKS {
                     assert!(x <= a * (1.0 + 1e-12) + 1e-12, "{}: a works used {x} of {a} asked", at("works", t, g));
                 } else {
                     assert_eq!(x, a * fill[(t, g)], "{}: got is the ask at the fill", at(&format!("{kind:?}"), t, g));

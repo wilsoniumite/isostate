@@ -10,6 +10,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 |---|---|---|---|
 | Map views, 7 to 9 | Window | `map-views-3` | being built, [design](designs/map-views.md) |
 | Crops from the climate; land by its rent | World | `crops-climate` | being built, [design](designs/goods.md) |
+| One budget, cleared together | Economy | `one-budget` | built, not landed: the colony on planet 7 makes no iron by 1800 (whole_game), see below |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
@@ -33,6 +34,9 @@ Routes of a good, migration and owners, compare: being built. Pieces 1 to 6 are 
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
+- One budget (branch `one-budget`): on planet 7's colony no iron ore is dug, so no iron or tools are made by 1800, where main digs ore from about 1775 (`tests/whole_game.rs`, 57 of 87 goods made against 75%). Traced to the wage: the first town's money wage is about twice main's in 1766 to 1785 (1.1 to 1.7 against 0.5 to 0.8), and at it no working of ore clears `mines.open_at` (`mines::review`). Why the wage doubles is not traced; likely the money that left food now buys made goods and their work.
+- One budget: only food and drink have ends, so a richer household spends on warmth and shelter without end; the old richer set sent that money to comfort. Real wage by 1900 falls on planets 2 and 3 settled (3.98 to 2.23, 4.72 to 2.39). Ends for warmth and clothing from physical measures (a warm house, clothes worn out in a year) would be the cause.
+- One budget: a group's money that the shelves cannot take is spent again on whatever is left, up to four rounds, where a real household would keep it. It waits for saving (incomes.md piece 4).
 - While a planet is made, its own title card and the Loading card say nearly the same thing, one at the top left and one at the foot (`loading.rs`). One of them goes.
 - Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
 - The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.

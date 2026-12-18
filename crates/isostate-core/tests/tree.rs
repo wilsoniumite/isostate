@@ -82,17 +82,16 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     // household goods are less alike than fuels
     let widths = tree::widths(&C, &P);
     assert_eq!(widths[C.service_name.iter().position(|n| n == "wares").unwrap()], 2.0);
-    assert_eq!(widths[0], P.logit_theta);
+    // food's number for variety is fitted to Allen and others (data/content.toml)
+    assert_eq!(widths[0], 2.0);
     assert_eq!(tree::widths(&port, &P), vec![P.logit_theta; port.S]);
     // an entry that names a method of the port changes only what it writes
     let (old, new) = (method_index(&port, "smithy"), method_index(&C, "smithy"));
     assert_eq!((port.m_K0[old], C.m_K0[new]), (5.0, 10.0));
     assert_eq!(C.m_in.row(new)[..port.G], port.m_in.row(old)[..]);
     assert_eq!((C.m_labor[new], C.m_heat[new], C.method_label[new].as_str()), (port.m_labor[old], port.m_heat[old], port.method_label[old].as_str()));
-    // the shares of every need still add to one, at every income
-    for shares in [&C.shares, &C.shares_rich, &C.lord_shares] {
-        assert!((shares.iter().sum::<f64>() - 1.0).abs() < 1e-9 && shares.len() == C.S);
-    }
+    // a weight for every need, none under nothing
+    assert!(C.weights.len() == C.S && C.weights.iter().all(|&w| w >= 0.0));
     // each new works says whose trade it is, so a family can own one
     assert_eq!(Group::of_method(&C, method_index(&C, "masons")), Some(Group::Building));
     assert_eq!(Group::of_method(&C, method_index(&C, "gasworks")), Some(Group::CoalMining));

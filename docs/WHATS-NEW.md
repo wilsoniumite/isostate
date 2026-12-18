@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When bread runs out, its money goes to other food before cloth. A bad harvest takes the meat off the table before the bread, as any cook knows.
+
 **Trade drawn from seller to buyer.** A good's trade between towns shows as arcs, wide at the seller and narrow at the buyer. Coal leaves the cheap west for the east, where it costs more. Works and pits show as small squares in their goods' colours.
 
 **Every number goes to the map.** A town's page, a square's and a good's card show a small Map mark by each figure. A click paints that figure over the whole region. People per km² and output per head are new. The map finally answers the question every town asks: am I the only one?

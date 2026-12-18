@@ -142,8 +142,6 @@ pub struct MonthStats {
     pub method_out: Vec<f64>,
     pub hh_got: Mat,
     pub lord_got: Mat,
-    /// (T, G * S): share of each service bought from each good, `share[t][g * S + s]`.
-    pub share: Mat,
     pub hh_spend: f64,
     pub lord_spend: f64,
     pub urban_rent: f64,

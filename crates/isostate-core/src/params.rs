@@ -260,9 +260,6 @@ pub struct Params {
     /// Merchants who mark prices with the stock they hold (see docs/rules/prices.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub prices: crate::prices::PriceParams,
-    /// An Engel curve in what households buy (see docs/rules/engel.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub engel: crate::engel::EngelParams,
     /// Machines bought where they pay, that improve, and steel that matters
     /// (see docs/rules/machines.md).
     #[serde(default, skip_serializing_if = "is_default")]
@@ -546,7 +543,6 @@ fn written_default<T: Default + Serialize>() -> serde_json::Value {
 /// written only in its own struct.
 pub const RULES: &[RuleSaid] = &[
     said::<crate::prices::PriceParams>("prices"),
-    said::<crate::engel::EngelParams>("engel"),
     said::<crate::machines::MachineParams>("machines"),
     said::<crate::harvest::HarvestParams>("harvest"),
     said::<crate::chronicle::ChronicleParams>("chronicle"),
@@ -842,9 +838,6 @@ pub fn default_params() -> Params {
         university_gain: UNIVERSITY_GAIN,
         end_year: None,
         prices: crate::prices::PriceParams::game(),
-        // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
-        // further shilling leans from shelter and clothing to comfort, complete in 1970
-        engel: crate::engel::EngelParams::game(),
         machines: crate::machines::MachineParams::game(),
         harvest: crate::harvest::HarvestParams::game(),
         chronicle: crate::chronicle::ChronicleParams::game(),
@@ -1059,12 +1052,15 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// Also that day the switches of the ways, the land, the woods, the ports and
 /// the state that were on in every game (the port's rail planner with
 /// `railways.enabled`, and its two numbers `rail_max_projects` and
-/// `spur_min_flow`). A name with a dot is a setting inside a rule's table.
+/// `spur_min_flow`). On 18 December 2026 the whole table `engel` went (its
+/// curve's `y_ref` and `strength` and its lean's `lean_from` and `lean_years`):
+/// what a household buys is the one rule for every need (docs/rules/wants.md).
+/// A name with a dot is a setting inside a rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
     "money.true_total", "money_growth", "harvest.rent_as_paid",
-    "engel.enabled", "engel.lean", "engel.preview_meals", "agents",
+    "engel.enabled", "engel.lean", "engel.preview_meals", "engel", "agents",
     "fuel", "hands.ration", "hands.feasible_bids", "commons",
     "people.enabled", "people.shelves_go", "people.far_cost", "people.school_cut", "people.medicine", "growth_slope", "growth_base", "growth_cap", "found_activity", "found_distance", "towns.enabled", "towns.donor_wage", "towns.rent_floor", "urban_density0", "urban_density_growth", "carting.enabled", "carting.sourced", "ground.room", "ground.reach", "ground.fill", "ground.belt", "city.follow_jobs", "city.gather", "city.dear_room", "hands.short_rise", "hands",
     "machines.enabled", "machines.donor_stock",

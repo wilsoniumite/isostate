@@ -94,8 +94,8 @@ pub const MOTOR: f64 = 0.127;
 /// `econ::month_ledger`, once their quantities of each need are known: `q` is
 /// (T, S), a head's quantity of each need, and `unit` (T, S) the month's price
 /// of a unit of it by the logit.
-pub fn note_month(st: &mut State, _P: &Params, q: &Mat, unit: &Mat) {
-    let (T, S) = (q.rows, q.cols);
+pub fn note_month(st: &mut State, _P: &Params, spend: &Mat) {
+    let (T, S) = (spend.rows, spend.cols);
     let fs = &mut st.far;
     if fs.need_acc.rows != T || fs.need_acc.cols != S {
         fs.need_acc = Mat::zeros(T, S);
@@ -105,7 +105,7 @@ pub fn note_month(st: &mut State, _P: &Params, q: &Mat, unit: &Mat) {
             continue;
         }
         for s in 0..S {
-            let v = q[(t, s)] * unit[(t, s)] * st.pop[t];
+            let v = spend[(t, s)];
             if v.is_finite() && v > 0.0 {
                 fs.need_acc[(t, s)] += v;
             }
@@ -359,7 +359,7 @@ fn shares_of(acc: &Mat, C: &Content, T: usize, S: usize) -> Mat {
     }
     let tot: f64 = island.iter().sum();
     if !(tot > 0.0) {
-        island = (0..S).map(|s| C.shares.get(s).copied().unwrap_or(0.0).max(0.0)).collect();
+        island = (0..S).map(|s| C.weights.get(s).copied().unwrap_or(0.0).max(0.0)).collect();
     }
     let tot: f64 = island.iter().sum::<f64>().max(1e-300);
     island.iter_mut().for_each(|v| *v /= tot);
