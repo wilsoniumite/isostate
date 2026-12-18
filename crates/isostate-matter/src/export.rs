@@ -67,6 +67,9 @@ pub struct Base {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Load {
+    /// months of its inputs a works with no plant bill of matter's holds in stock, as its plant beside
+    /// matter's generic charge
+    pub stock_months: f64,
     pub kg: f64,
     pub fold_depth: usize,
     pub massless_hours: f64,
@@ -75,7 +78,6 @@ pub struct Load {
     pub least_k0: f64,
     pub most_k0: f64,
     pub usual_value: f64,
-    pub no_bill_months: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -565,23 +567,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
         sectors.push((l.clone(), c.name.clone(), alpha, a, h, c.acc.rent));
         world.sectors.push(GSector { name: l.sector.clone(), good: c.name.clone(), alpha, a });
     }
-    // a works with no bill of matter's holds plant worth `no_bill_months` of its output at its own price: priced
-    // together, to the fixed point (the plant's charge is a twelfth of a year's hurdle and wear on it)
-    let (mut prices, mut by) = compile::recursion(&world, &fixed, rule);
-    for _ in 0..60 {
-        let pb = prices[BUILDING];
-        let mut moved = 0.0f64;
-        for c in cards.values_mut().filter(|c| c.no_bill && c.land.is_none()) {
-            let k = ch.load.no_bill_months * prices[&c.name] / pb;
-            moved = moved.max((k - c.capital.get(BUILDING).copied().unwrap_or(0.0)).abs() / k.max(1e-300));
-            c.capital = [(BUILDING.to_string(), k)].into();
-            world.methods.iter_mut().find(|m| m.output == c.name).unwrap().capital = c.capital.clone();
-        }
-        if moved < 1e-10 {
-            break;
-        }
-        (prices, by) = compile::recursion(&world, &fixed, rule);
-    }
+    let (prices, by) = compile::recursion(&world, &fixed, rule);
     for c in cards.values_mut() {
         c.price = prices[&c.name];
     }
@@ -803,10 +789,11 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, (building_h, building
         // the bills' erection, and matter's generic charge for the folded rows with none
         (hours + ca.labour_h() + 12.0 * generic / rate) * share / building_h
     } else {
-        // no bill of matter's for the works itself: its plant is worth `no_bill_months` of what it makes, at its
-        // first decade's price, put up as building work (choices.toml, [load])
-        capital.clear();
-        ch.load.no_bill_months * value_h / building_value_h
+        // no bill of matter's for the works itself: matter's generic plant charge as building work, and the
+        // stock of its own inputs a works holds to run, `stock_months` of them (choices.toml, [load])
+        capital = acc.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * share * ch.load.stock_months)).collect();
+        let _ = building_value_h;
+        12.0 * generic / rate * share / building_h
     };
     if build > 0.0 {
         *capital.entry(BUILDING.into()).or_insert(0.0) += build;
@@ -818,7 +805,7 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, (building_h, building
         }
         b
     } else {
-        format!("no bill of matter's: {} months of its output as building work", ch.load.no_bill_months)
+        format!("no bill of matter's: matter's generic charge as building work, and {} months of its inputs in stock", ch.load.stock_months)
     };
     Ok((capital, bill, sig(k0.unwrap_or(usual), 3)))
 }

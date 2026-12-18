@@ -31,7 +31,7 @@ Plant trials (`data/plant_trials/`, named by `choices.toml`'s `[base]`): each fi
 | `[load]` `fold_depth` 28 | how deep the export folds |
 | `[load]` `massless_hours` 1.0 | a load of a good with no mass is what an hour of work bought in its first decade |
 | `[load]` `decay` 0.004, `food_decay` 0.04 | the share of a stock lost a month |
-| `[load]` `no_bill_months` 6 | a works matter has no plant bill for holds plant worth half a year of its output (Feinstein, from memory) |
+| `[load]` `stock_months` 2 | a works matter has no plant bill for holds two months of its inputs as plant, beside matter's generic charge as building work (the core's merchants' `price_target_months`) |
 | `[load]` `least_k0` 2, `most_k0` 3,200, `usual_value` 450 | a works' usual size where matter's bill gives no least works |
 | `[[pick]]` | the finished goods: about 140 keys by the need each serves (wares, clothing, shelter, implements, comfort, table) and the two machines works and carters buy |
 | `[skip]` | goods never made markets: land, the soil's nutrients, explosives, nuclear fuel, medicines |

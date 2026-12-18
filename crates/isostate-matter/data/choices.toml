@@ -87,12 +87,14 @@ decay = 0.004
 food_decay = 0.04
 # A works' usual size (K0, loads a month) where matter's bill gives no least works: as many loads as are worth
 # 450 hours, between 2 and 3,200 (make_world.py's rule, kept).
-# A works whose row matter has no plant bill for is given plant worth so many months of what it makes, at its
-# first decade's price, put up as building work. Matter's own generic charge for such a row, a fifth of its
-# hours a year, leaves a works that turns expensive materials over a few days' worth of plant, and returns of
-# several hundred per cent a year in 1750. Half a year is about the fixed capital of British industry and trade
-# against its output in the 1760s in Feinstein's estimates (from memory, not checked against the tables).
-no_bill_months = 6.0
+# A works whose row matter has no plant bill for has matter's generic plant charge (a fifth of its hours a
+# year) put up as building work, and holds a stock of its own inputs as plant: the capital of a trade of the
+# hand was mostly its materials in hand. As many months of them as the core's merchants aim to keep on the
+# shelf (`price_target_months`, crates/isostate-core/src/params.rs). Tried first, and given up: plant worth
+# half a year of output (Feinstein, from memory) and plant worth the middle billed works' 5.35 months, each
+# as building work; the game's 1740s could not put up so much building, and no works of iron, brick or lime
+# ran in 1750.
+stock_months = 2.0
 least_k0 = 2.0
 most_k0 = 3200.0
 usual_value = 450.0
