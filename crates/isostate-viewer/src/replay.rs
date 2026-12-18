@@ -1236,7 +1236,9 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     };
     // what the ground holds and what each town made (`Holds`)
     let mut holds = Holds { sectors, ..Default::default() };
-    for name in isostate_core::record::STATIC_FIELDS {
+    // (and every other ground the region holds, which a record keeps by its name: goods.md, piece 4)
+    let grounds = isostate_core::world::grounds_kept();
+    for name in isostate_core::record::STATIC_FIELDS.iter().copied().chain(grounds.iter().map(|g| g.as_str())) {
         if has(name) {
             let v = u8s(name)?;
             if v.len() == w * h {
