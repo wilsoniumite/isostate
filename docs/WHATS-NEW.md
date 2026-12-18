@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Who earns.** Wives, daughters and children of ten work now, each at their own pay: a woman's year at half a man's, a child's at a quarter. Workers live on their pay, and the profits of works and shops go to the owners. Who works counts workers per person, in full years of a man's work. Workers no longer find dividends in their pockets, and were never sure where those came from.
+**Who earns.** Wives, daughters and children of ten work now, each at their own pay. A woman earns half a man's year, a child a quarter. Workers live on their pay, and the profits of works and shops go to the owners. Who works counts workers per person, in full years of a man's work. Workers no longer find dividends in their pockets, and were never sure where those came from.
 
 **One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
 
