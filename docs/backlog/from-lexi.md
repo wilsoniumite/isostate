@@ -1010,6 +1010,7 @@ The new tests:
 
 - **Lexi 2, which way round.** Lexi suggested zooming to the pointer while Shift is held. It is built the other way: the wheel zooms to the pointer, and Shift zooms to the middle, because most map games behave like that. *Settled on 2 December:* Lexi said it is what she meant (her note was worded the other way round) and that she likes how it works.
 - **Lexi 43, deleting and copying saved games: not done.** The saves are built so that a game cannot be lost (`saves.rs`, its head: one autosave an island, earlier years and earlier games kept beside it, a lock). A delete and a copy both need a decision first. Should a delete remove the file, or move it aside where it can be got back? And since the autosave's name is the island and its families, where does a copy go, and under what name, so that it is not mistaken for the island's own game? Found along the way, piece 1, is about the same files.
+- **`main`'s viewer does not build on Linux or macOS (18 December 2026).** The commit that made the program one window (`16f72185`, "the menu, the Loading and the game are states of one program") took out, with `for_child` and the log handed on to a second program, the Unix half of `diagnostics.rs`'s `os::memory` (the resident set, read from `/proc/self/status`), which the file still calls in three places: on Windows it builds, and elsewhere the build stops there. It is put back as it was on `contrib/lexi`, in the merge of `main` of 18 December, for Stella to take or to mend her own way.
 
 ## A first sort
 
