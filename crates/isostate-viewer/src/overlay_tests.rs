@@ -263,7 +263,7 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes"]);
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "owners"]);
     // (a good's trade and its routes lie over its prices: their stacks' first row is the Colour's)
     for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE && m != M::ROUTES) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));

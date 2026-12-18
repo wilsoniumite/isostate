@@ -381,7 +381,32 @@ pub struct Record {
     /// kept). A record made before 18 December 2026 has neither.
     pub route_log: Vec<u8>,
     pub route_first: Vec<u32>,
+    /// migration (docs/rules/people.md, "Migration"): each year's people who moved from one
+    /// town to another, the `MOVE_MOST` largest pairs of at least `MOVE_FLOOR`, the settlers
+    /// who came by ship to each port, from `FROM_SEA` (docs/rules/immigration.md), and all who
+    /// moved from town to town, from `FROM_SEA` to `FROM_SEA`, as (from, to, people); year k's
+    /// `moves[moves_first[k] .. moves_first[k + 1]]`. A record made before 18 December 2026
+    /// has neither.
+    pub moves: Vec<(u16, u16, f32)>,
+    pub moves_first: Vec<u32>,
+    /// owners (docs/rules/owners.md): each year's squares whose great family changed, as
+    /// (square, family or -1 for none), laid out as `moves` (both empty in a game with no great
+    /// families); and every square's family as the log last told it, to find the next year's
+    /// changes.
+    pub owner_log: Vec<(u32, i16)>,
+    pub owner_first: Vec<u32>,
+    pub owner_told: Vec<i16>,
 }
+
+/// migration: the town a settler's arc comes from where they came by ship.
+pub const FROM_SEA: u16 = u16::MAX;
+/// migration: the fewest people a year from one town to another the record keeps, and the
+/// most pairs of towns a year, the largest: the map draws no more arcs than these, and every
+/// pair of towns moves a few, so that all of them would weigh many times the rest of the
+/// migration in a save (on planet 7 to 1900, a fortieth of the largest pair still let 150
+/// pairs a year through, 0.18 MB). All who moved are kept as one row.
+pub const MOVE_FLOOR: f64 = 1.0;
+pub const MOVE_MOST: usize = 60;
 
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
 /// towns keep their ground and count their room by what is built.
@@ -441,6 +466,11 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         use_quality: vec![f32::NAN; n_years * T * kept_uses(C)],
         route_log: Vec::new(),
         route_first: if P.traffic.enabled { vec![0; n_years + 1] } else { Vec::new() },
+        moves: Vec::new(),
+        moves_first: vec![0; n_years + 1],
+        owner_log: Vec::new(),
+        owner_first: if P.n_families > 0 { vec![0; n_years + 1] } else { Vec::new() },
+        owner_told: Vec::new(),
     }
 }
 
@@ -500,6 +530,57 @@ fn bytes_snapshot(log: &mut Vec<u8>, first: &mut [u32], year: &[u8], k: usize) {
     log.extend_from_slice(year);
     let to = log.len() as u32;
     first[k + 1..].iter_mut().for_each(|f| *f = to);
+}
+
+/// A year's rows of a log kept as one list and where each year begins (`moves`, `owner_log`):
+/// year k's replace what it had, and the years after it are left with none until they come.
+fn rows_snapshot<T: Clone>(log: &mut Vec<T>, first: &mut [u32], year: &[T], k: usize) {
+    if first.len() < k + 2 {
+        return;
+    }
+    log.truncate(first[k] as usize);
+    log.extend_from_slice(year);
+    let to = log.len() as u32;
+    first[k + 1..].iter_mut().for_each(|f| *f = to);
+}
+
+/// migration: the year's largest moves from town to town (`MOVE_FLOOR`, `MOVE_MOST`), the
+/// settlers who came by ship to each port, from `FROM_SEA`, and all who
+/// moved from town to town, from `FROM_SEA` to `FROM_SEA`.
+pub fn year_moves(st: &State, P: &Params, year: i64) -> Vec<(u16, u16, f32)> {
+    let mut out = Vec::new();
+    if let Some(act) = crate::chronicle::movers(st, year) {
+        let flow = &st.migration_flow;
+        let mut all = 0.0f64;
+        let mut pairs = Vec::new();
+        for (i, &a) in act.iter().enumerate() {
+            for (j, &b) in act.iter().enumerate() {
+                let f = flow[(i, j)];
+                if i != j {
+                    all += f;
+                }
+                if i != j && f >= MOVE_FLOOR {
+                    pairs.push((a as u16, b as u16, f));
+                }
+            }
+        }
+        // the largest, and of two alike the first town's (a stable sort keeps the towns' order)
+        pairs.sort_by(|x, y| y.2.total_cmp(&x.2));
+        pairs.truncate(MOVE_MOST);
+        pairs.sort_by_key(|p| (p.0, p.1));
+        out.extend(pairs.into_iter().map(|(a, b, f)| (a, b, f as f32)));
+        if all > 0.0 {
+            out.push((FROM_SEA, FROM_SEA, all as f32));
+        }
+    }
+    if P.immigration.enabled && st.immigration.years.last().is_some_and(|y| y.0 == year) {
+        for (t, &n) in st.immigration.came.iter().enumerate() {
+            if n > 0.0 {
+                out.push((FROM_SEA, t as u16, n as f32));
+            }
+        }
+    }
+    out
 }
 
 /// courses: year k's changes into the ways' log (`CourseBook::log`).
@@ -652,6 +733,18 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
     // routes: the steps of the towns' trees the year's goods went by that are new or changed
     if st.tf.routes.kept() {
         bytes_snapshot(&mut rec.route_log, &mut rec.route_first, &st.tf.routes.log, k);
+    }
+    // migration: who moved from town to town, and who came by sea
+    let moves = year_moves(st, P, C.start_year + k as i64);
+    rows_snapshot(&mut rec.moves, &mut rec.moves_first, &moves, k);
+    // owners: the squares whose great family changed
+    if !rec.owner_first.is_empty() && st.cell_owner.len() == N {
+        rec.owner_told.resize(N, -1);
+        let changed: Vec<(u32, i16)> = (0..N).filter(|&c| st.cell_owner[c] as i16 != rec.owner_told[c]).map(|c| (c as u32, st.cell_owner[c] as i16)).collect();
+        for &(c, o) in &changed {
+            rec.owner_told[c as usize] = o;
+        }
+        rows_snapshot(&mut rec.owner_log, &mut rec.owner_first, &changed, k);
     }
     // squares: what the year's end changed of them
     squares_snapshot(rec, st, k);
@@ -945,6 +1038,24 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             let first: Vec<i32> = rec.way_first.iter().map(|&f| f as i32).collect();
             arrays.push(i32_array("way_first", vec![n_years + 1], &first));
             arrays.push(u8_array("way_log", vec![rec.way_log.len()], rec.way_log.clone()));
+        }
+        // migration: who moved from town to town and who came by sea, year k's rows
+        // move_first[k] .. move_first[k + 1] of move_key (from, to) and move_val (people)
+        if rec.moves_first.len() == n_years + 1 {
+            let first: Vec<i32> = rec.moves_first.iter().map(|&f| f as i32).collect();
+            let key: Vec<i32> = rec.moves.iter().flat_map(|m| [m.0 as i32, m.1 as i32]).collect();
+            let val: Vec<f32> = rec.moves.iter().map(|m| m.2).collect();
+            arrays.push(i32_array("move_first", vec![n_years + 1], &first));
+            arrays.push(i32_array("move_key", vec![rec.moves.len(), 2], &key));
+            arrays.push(f32_array("move_val", vec![rec.moves.len()], &val));
+        }
+        // owners: the squares whose great family changed, year k's rows owner_first[k] ..
+        // owner_first[k + 1] of owner_key (square, family or -1)
+        if rec.owner_first.len() == n_years + 1 {
+            let first: Vec<i32> = rec.owner_first.iter().map(|&f| f as i32).collect();
+            let key: Vec<i32> = rec.owner_log.iter().flat_map(|m| [m.0 as i32, m.1 as i32]).collect();
+            arrays.push(i32_array("owner_first", vec![n_years + 1], &first));
+            arrays.push(i32_array("owner_key", vec![rec.owner_log.len(), 2], &key));
         }
         // routes (routes.rs): the steps of the towns' trees the goods went by, laid out as the
         // ways' log; only in a run that keeps its traffic

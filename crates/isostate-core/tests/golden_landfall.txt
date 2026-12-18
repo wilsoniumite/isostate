@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the paths the goods took kept in the record, route_log (map-views.md,
-# piece 7)
+# Taken: who moved and the settlers by sea, and the great families' land, kept
+# in the record (map-views.md, piece 8)
 1750-1775 economy  0x137e5e798e8d9b3a
 1750-1775 books    0x98ae6f0da8c759b3
 1750-1775 news     0x1d8289447708151d
-1750-1775 run.bin  0x679e6867a6706a66
+1750-1775 run.bin  0x5a7b91864a363f0d

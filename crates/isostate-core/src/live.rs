@@ -375,6 +375,9 @@ pub struct LiveYear {
     /// handing over (None while the traffic is not kept).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub routes: Option<LiveWays>,
+    /// migration: the year's movers from town to town above the record's floor, and the
+    /// settlers by sea (`record::year_moves`), the rows the record keeps for the year.
+    pub moves: Vec<(u16, u16, f32)>,
 }
 
 /// courses: one year's log of the ways, as `LiveYear::ways` hands it over.
@@ -675,6 +678,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         ways: live_ways(cursor, st),
         rails: live_rails(cursor, st),
         routes: live_routes(cursor, st),
+        moves: record::year_moves(st, P, year),
     }
 }
 

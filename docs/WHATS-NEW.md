@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Migration on the map.** Arcs show who moved from town to town each year, wide where they left. Settlers' arcs come in from the sea to the harbour they landed at. A new colony looks like a very popular ferry.
+
 **A good's routes.** The map draws the ways a good went by in a year. It leaves its fields and pits for market, then goes on from town to town. Marks move along them the way it went. Grain runs into Melbeck down every lane, and the carters finally get some credit.
 
 **Trade drawn from seller to buyer.** A good's trade between towns shows as arcs, wide at the seller and narrow at the buyer. Coal leaves the cheap west for the east, where it costs more. Works and pits show as small squares in their goods' colours.

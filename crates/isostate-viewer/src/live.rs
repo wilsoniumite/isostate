@@ -1953,6 +1953,11 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     if let Some(w) = &y.rails {
         r.traffic.rails.take_year(ny, k, w.whole, &w.log);
     }
+    // migration (the core's record.rs `moves`): who moved from town to town, and who came by sea
+    if r.holds.moves.len() < ny {
+        r.holds.moves.resize(ny, Vec::new());
+    }
+    r.holds.moves[k] = y.moves.clone();
     // routes (the core's routes.rs): the year's steps of the towns' trees the goods went by,
     // as a recording's routes' log keeps them
     if let Some(w) = &y.routes {

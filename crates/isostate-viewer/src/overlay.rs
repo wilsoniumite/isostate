@@ -2356,7 +2356,7 @@ pub(crate) fn paint(
                     None => wash(r, k, m, which, None, Scaling { range: Range::Year, ends: None, log: false }),
                 };
                 let mut l = painted.legend;
-                if row == Row::Borders {
+                if row == Row::Borders && m == M::AREAS {
                     l = measure::no_scale(format!("{} in {}", m.row().term, r.y0 + k as i32), "Lines where one town's market area meets the next.".into());
                 }
                 legends[row as usize] = Some(l);
@@ -2370,11 +2370,17 @@ pub(crate) fn paint(
     // the Borders row: each square's market is its region, and the regions are ruled round; with
     // nothing under them the lines alone are drawn over the ground as it is
     let tint = if w.is_some() { 1.0 } else { 0.0 };
-    let borders = stack.get(Row::Borders) == Some(M::AREAS);
+    // (or each square's great family, nought where none holds it: owners.rs's land ruled round)
+    let ruled = stack.get(Row::Borders);
+    let borders = ruled == Some(M::AREAS) || ruled == Some(M::OWNERS);
     if borders {
         let w = w.get_or_insert_with(|| Wash { cells: vec![0u8; r.n * 4], under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.06, lines: true });
         for c in (0..r.n).filter(|&c| land(r, c)) {
-            w.cells[c * 4 + 3] = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
+            w.cells[c * 4 + 3] = if ruled == Some(M::OWNERS) {
+                r.owner.get(k * r.n + c).map_or(0, |&o| if o >= 0 { (o as u8).saturating_add(1).min(254) } else { 0 })
+            } else {
+                market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8)
+            };
         }
         w.lines = true;
     }
