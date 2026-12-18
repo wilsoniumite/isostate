@@ -31,6 +31,11 @@ impl M {
     pub const TRAFFIC: M = M(9);
     pub const WORKERS: M = M(10);
     pub const PEOPLE: M = M(11);
+    pub const URBAN: M = M(12);
+    pub const METHODS: M = M(13);
+    pub const DENSITY: M = M(14);
+    pub const MADE_KM2: M = M(15);
+    pub const MADE_HEAD: M = M(16);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -176,9 +181,12 @@ pub struct Measure {
     pub trend: Option<Trend>,
 }
 
-/// The table. Today's ten views, in the order of their old chips, and
-/// Workers on the land.
-pub static MEASURES: [Measure; 12] = [
+/// The table. Today's ten views, in the order of their old chips, Workers on
+/// the land and People; then the numbers of a town's page that had no measure
+/// (the people of the town itself, the methods known), and the totals as a
+/// rate of ground or of people, which the Colour row can wash (people and
+/// output per km², output per head).
+pub static MEASURES: [Measure; 17] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -461,6 +469,125 @@ pub static MEASURES: [Measure; 12] = [
         tick: ui::thousands,
         trend: None,
     },
+    Measure {
+        word: "urban",
+        at: None,
+        rows: &[Row::Towns, Row::Labels],
+        grid: None,
+        town: Some(urban),
+        term: "Town people",
+        of: Of::Town,
+        unit: "people",
+        total: true,
+        takes: Takes::Nothing,
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |r, k, _| towns_sample(r, k, |t| urban(r, k, 0, t)),
+        paint: |x| towns_only(x, "Town people", "The people living on each town's own built ground, as discs sized by their number."),
+        said: |r, k, c, _, _| {
+            let t = market(r, k, c)?;
+            Some(format!("Town people\t{} at {}", ui::thousands(urban(r, k, 0, t)?), town_name(r, t)))
+        },
+        tick: ui::thousands,
+        trend: None,
+    },
+    Measure {
+        word: "methods",
+        at: None,
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(methods),
+        term: "Methods known",
+        of: Of::Area,
+        unit: "methods",
+        total: false,
+        takes: Takes::Nothing,
+        spec: Some(Spec { log: false, pinned: Some(0.0) }),
+        range: Range::Thirty,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |r, k, _| towns_sample(r, k, |t| methods(r, k, 0, t)),
+        paint: |x| by_town(x, &SLATE, format!("Methods known in {}", x.year()), "How many of the methods known anywhere in the region each town knows, across its market area."),
+        said: |r, k, c, _, _| said_by_town(r, k, c, "Methods known", |t| methods(r, k, 0, t), |v| format!("{v:.0}")),
+        tick: |v| format!("{v:.0}"),
+        trend: None,
+    },
+    Measure {
+        word: "density",
+        at: None,
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(density),
+        term: "People per km\u{00b2}",
+        of: Of::Area,
+        unit: "/km\u{00b2}",
+        total: false,
+        takes: Takes::Nothing,
+        spec: Some(Spec { log: true, pinned: None }),
+        range: Range::Thirty,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |r, k, _| towns_sample(r, k, |t| density(r, k, 0, t)),
+        paint: |x| by_town(x, &INDIGO, format!("People per km\u{00b2} in {}", x.year()), "The people of each town's market area, town and country, for each square kilometre of its ground."),
+        said: |r, k, c, _, _| said_by_town(r, k, c, "People per km\u{00b2}", |t| density(r, k, 0, t), per_km2_words),
+        tick: per_km2_words,
+        trend: Some(Trend { figures: |r, k, _| Some(towns_figures(r, k, |t| density(r, k, 0, t))), what: |_| "People per km\u{00b2}".into(), lead: |_, year, y0, _| format!("The people for each km\u{00b2} of each town's market area in {year} against {y0}"), soft: 0.06, lie: TrendLie::Land }),
+    },
+    Measure {
+        word: "made_km2",
+        at: None,
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(made_km2),
+        term: "Output per km\u{00b2}",
+        of: Of::Area,
+        unit: "/km\u{00b2}",
+        total: false,
+        takes: Takes::Good,
+        spec: Some(Spec { log: true, pinned: None }),
+        range: Range::Thirty,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |r, k, g| towns_sample(r, k, |t| made_km2(r, k, g, t)),
+        paint: |x| {
+            let label = good_label(x.r, x.which);
+            by_town(x, &OCHRE, format!("{} made per km\u{00b2} in {}", first_up(&label), x.year()), "What each town's works, farms and pits made in the year, for each square kilometre of its market area.")
+        },
+        said: |r, k, c, g, _| said_by_town(r, k, c, &format!("Output of {} per km\u{00b2}", good_label(r, g)), |t| made_km2(r, k, g, t), amount),
+        tick: amount,
+        trend: Some(Trend { figures: |r, k, g| Some(towns_figures(r, k, |t| made_km2(r, k, g, t))), what: |label| format!("The making of {label} per km\u{00b2}"), lead: |label, year, y0, _| format!("What each town made of {label} for each km\u{00b2} of its market area in {year} against {y0}"), soft: 0.06, lie: TrendLie::Land }),
+    },
+    Measure {
+        word: "made_head",
+        at: None,
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(made_head),
+        term: "Output per head",
+        of: Of::Area,
+        unit: "/person",
+        total: false,
+        takes: Takes::Good,
+        spec: Some(Spec { log: true, pinned: None }),
+        range: Range::Thirty,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |r, k, g| towns_sample(r, k, |t| made_head(r, k, g, t)),
+        paint: |x| {
+            let label = good_label(x.r, x.which);
+            by_town(x, &OCHRE, format!("{} made per person in {}", first_up(&label), x.year()), "What each town's works, farms and pits made in the year, for each person of its market area, town and country.")
+        },
+        said: |r, k, c, g, _| said_by_town(r, k, c, &format!("Output of {} per head", good_label(r, g)), |t| made_head(r, k, g, t), amount),
+        tick: amount,
+        trend: Some(Trend { figures: |r, k, g| Some(towns_figures(r, k, |t| made_head(r, k, g, t))), what: |label| format!("The making of {label} per head"), lead: |label, year, y0, _| format!("What each town made of {label} for each person of its market area in {year} against {y0}"), soft: 0.06, lie: TrendLie::Land }),
+    },
 ];
 
 /// A sum of money's round figure on a legend: whole pounds without pence.
@@ -666,10 +793,9 @@ fn said_reach(r: &Replay, k: usize, c: usize, _: usize, _: Option<&Month>) -> Op
 
 // ------------------------------------------------------------------ prices and wages
 
-/// The year's mean price of a good in a town, if any was sold there.
+/// The year's mean price of a good in a town, if it had one: the books' (`Holds::price`).
 pub fn price(r: &Replay, k: usize, t: usize, good: usize) -> Option<f32> {
-    let ng = r.header.goods.len();
-    r.town_price.get((k * r.n_towns + t) * ng + good).copied().filter(|p| p.is_finite() && *p > 0.0)
+    r.holds.price(k, t, good, r.header.goods.len())
 }
 
 pub fn wage(r: &Replay, k: usize, t: usize) -> Option<f32> {
@@ -720,7 +846,7 @@ fn prices_or_wages(x: &Ctx, is_price: bool) -> Wash {
             "This record does not hold the towns' wages.".to_string()
         } else if unmade {
             format!("No {label} has been made in the region by {when}, so no market has a price for it.")
-        } else if r.town_price.is_empty() {
+        } else if r.holds.price.is_empty() {
             "This record does not hold the towns' prices.".to_string()
         } else {
             format!("No market has a price for {label} in {when}.")
@@ -786,7 +912,7 @@ fn towns_figures(r: &Replay, k: usize, of: impl Fn(usize) -> Option<f32>) -> tre
 }
 
 fn figures_price(r: &Replay, k: usize, which: usize) -> Option<trend::Figures> {
-    (!r.town_price.is_empty() && made(r, k, which, None)).then(|| towns_figures(r, k, |t| price(r, k, t, which)))
+    (!r.holds.price.is_empty() && made(r, k, which, None)).then(|| towns_figures(r, k, |t| price(r, k, t, which)))
 }
 
 fn figures_wages(r: &Replay, k: usize, _: usize) -> Option<trend::Figures> {
@@ -1211,4 +1337,154 @@ fn paint_people(x: &Ctx) -> Wash {
 fn said_people(r: &Replay, k: usize, c: usize, _: usize, _: Option<&Month>) -> Option<String> {
     let t = market(r, k, c)?;
     Some(format!("People\t{} at {}", ui::thousands(people(r, k, 0, t)?), town_name(r, t)))
+}
+
+// ------------------------------------------------------------------ the numbers of a town's page, and rates of totals
+
+/// The people of a town's own built ground at the end of year `k`, where the town stands.
+pub fn urban(r: &Replay, k: usize, _: usize, t: usize) -> Option<f32> {
+    let active = r.town_active.get(k * r.n_towns + t).is_some_and(|&a| a > 0);
+    r.town_urban.get(k * r.n_towns + t).copied().filter(|v| active && v.is_finite() && *v > 0.0)
+}
+
+/// How many of the methods known anywhere in the region town `t` knows in year `k`.
+pub fn methods(r: &Replay, k: usize, _: usize, t: usize) -> Option<f32> {
+    crate::goods_card::methods_count(r, k, t).map(|(here, _)| here as f32).filter(|_| r.town_active.get(k * r.n_towns + t).is_some_and(|&a| a > 0))
+}
+
+/// The ground of town `t`'s market area in year `k`, in km²: its land squares.
+pub fn area_km2(r: &Replay, k: usize, t: usize) -> f32 {
+    (0..r.n).filter(|&c| land(r, c) && market(r, k, c) == Some(t)).count() as f32 * SQUARE_KM2
+}
+
+/// The people of town `t`'s market area for each km² of its ground.
+pub fn density(r: &Replay, k: usize, w: usize, t: usize) -> Option<f32> {
+    let a = area_km2(r, k, t);
+    (a > 0.0).then(|| people(r, k, w, t).map(|p| p / a)).flatten()
+}
+
+/// What town `t` made of good `g` for each km² of its market area.
+pub fn made_km2(r: &Replay, k: usize, g: usize, t: usize) -> Option<f32> {
+    let a = area_km2(r, k, t);
+    let v = r.holds.made(k, t, g, r.header.goods.len()).filter(|&v| v > 0.0)?;
+    (a > 0.0).then(|| v / a)
+}
+
+/// What town `t` made of good `g` for each person of its market area.
+pub fn made_head(r: &Replay, k: usize, g: usize, t: usize) -> Option<f32> {
+    let p = people(r, k, 0, t)?;
+    let v = r.holds.made(k, t, g, r.header.goods.len()).filter(|&v| v > 0.0)?;
+    Some(v / p)
+}
+
+fn per_km2_words(v: f32) -> String {
+    if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }
+}
+
+fn good_label(r: &Replay, g: usize) -> String {
+    r.header.goods.get(g).map_or("goods".to_string(), |g| g.label.to_lowercase())
+}
+
+fn first_up(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+
+/// The figures of the towns standing in year `k`, for a scale.
+fn towns_sample(r: &Replay, k: usize, of: impl Fn(usize) -> Option<f32>) -> Option<Vec<f32>> {
+    let v: Vec<f32> = markets(r, k).into_iter().filter_map(of).filter(|v| v.is_finite() && *v > 0.0).collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// A measure of towns drawn as discs and figures, not washed: as a Colour it leaves the land alone and says so.
+fn towns_only(x: &Ctx, term: &str, note: &str) -> Wash {
+    let mut cells = x.cells();
+    x.blank(&mut cells);
+    wash_of(cells, Vec::new(), no_scale(format!("{term} in {}", x.year()), note.to_string()), 0.06, false)
+}
+
+/// A measure of towns washed across each town's market area, on its scale, with the least and
+/// the greatest named.
+fn by_town(x: &Ctx, stops: &[u32; 5], title: String, lead: &str) -> Wash {
+    let (r, k) = (x.r, x.k);
+    let mut cells = x.cells();
+    let Some(town) = x.m.row().town else { return towns_only(x, &title, lead) };
+    let values: Vec<Option<f32>> = (0..r.header.towns.len()).map(|t| town(r, k, x.which, t).filter(|v| v.is_finite() && *v > 0.0)).collect();
+    let named: Vec<(usize, f32)> = markets(r, k).into_iter().filter_map(|t| values.get(t).copied().flatten().map(|v| (t, v))).collect();
+    let lo = named.iter().copied().min_by(|a, b| a.1.total_cmp(&b.1));
+    let hi = named.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
+    let (Some(lo), Some(hi), Some(sc)) = (lo, hi, x.scale()) else {
+        x.blank(&mut cells);
+        return wash_of(cells, Vec::new(), no_scale(title, format!("{lead} No town has a figure this year.")), 0.06, false);
+    };
+    for c in x.lands() {
+        x.put(&mut cells, c, market(r, k, c).and_then(|t| values.get(t).copied().flatten()).map_or(rgb(BLANK), |v| ramp(stops, sc.at(v))));
+    }
+    let words = x.m.row().tick;
+    let note = if lo.0 == hi.0 { format!("{lead} {} at {}.", words(lo.1), town_name(r, lo.0)) } else { format!("{lead} The least is at {}, {}, the most at {}, {}.", town_name(r, lo.0), words(lo.1), town_name(r, hi.0), words(hi.1)) };
+    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, None), 0.06, false)
+}
+
+/// What a measure of towns says of a square: its market town's figure.
+fn said_by_town(r: &Replay, k: usize, c: usize, term: &str, of: impl Fn(usize) -> Option<f32>, words: impl Fn(f32) -> String) -> Option<String> {
+    let t = market(r, k, c)?;
+    Some(match of(t) {
+        Some(v) => format!("{term}\t{} at {}", words(v), town_name(r, t)),
+        None => format!("{term}\tnone at {}", town_name(r, t)),
+    })
+}
+
+// ------------------------------------------------------------------ a panel's terms
+
+/// The measure a panel's term stands for, with the good or the kind of ground it names, where the
+/// map can show it: a town's page ("Market area", "Town", "Methods"), a square's ("Rent",
+/// "Workers on the land", "Price of coal") and the map's own lines for a square. None for a term
+/// of no measure.
+pub fn of_term(r: &Replay, term: &str) -> Option<(M, Option<usize>)> {
+    let t = term.trim();
+    // (a term for a month or a year after a comma, "Price of coal, March 1850", names the same measure)
+    let head = t.split(',').next().unwrap_or(t).trim();
+    let good = |label: &str| r.header.goods.iter().position(|g| g.label.eq_ignore_ascii_case(label.trim()) || g.name.eq_ignore_ascii_case(label.trim()));
+    if let Some(rest) = head.strip_prefix("Price of ") {
+        return Some((M::PRICE, good(rest)));
+    }
+    if let Some(rest) = head.strip_prefix("Output of ") {
+        if let Some(g) = rest.strip_suffix(" per km\u{00b2}") {
+            return Some((M::MADE_KM2, good(g)));
+        }
+        if let Some(g) = rest.strip_suffix(" per head") {
+            return Some((M::MADE_HEAD, good(g)));
+        }
+        return Some((M::MADE, good(rest)));
+    }
+    if head.starts_with("Busiest way") || head.starts_with("Next way") {
+        return Some((M::TRAFFIC, None));
+    }
+    if let Some(i) = KINDS.iter().position(|k| k.label.eq_ignore_ascii_case(head)) {
+        return Some((M::DEPOSITS, Some(i)));
+    }
+    let m = match head {
+        "Market area" | "People" | "people in its market area" => M::PEOPLE,
+        "Town" | "Town people" | "people in the town" => M::URBAN,
+        "Methods" | "Methods known" => M::METHODS,
+        "Market" => M::AREAS,
+        "Rent" => M::RENT,
+        "Way to market" => M::REACH,
+        "Wage" | "Wages" => M::WAGES,
+        "Workers on the land" => M::WORKERS,
+        "Residents" => M::RESIDENTS,
+        "Town ground" => M::GROWTH,
+        "People per km\u{00b2}" => M::DENSITY,
+        _ => return None,
+    };
+    Some((m, None))
+}
+
+/// Whether a panel's term has a map mark: `of_term` without the run, for the panels that lay out
+/// their rows.
+pub fn sends_term(term: &str) -> bool {
+    let head = term.split(',').next().unwrap_or(term).trim();
+    ["Price of ", "Output of ", "Busiest way", "Next way"].iter().any(|p| head.starts_with(p))
+        || KINDS.iter().any(|k| k.label.eq_ignore_ascii_case(head))
+        || matches!(head, "Market area" | "People" | "people in its market area" | "Town" | "Town people" | "people in the town" | "Methods" | "Methods known" | "Market" | "Rent" | "Way to market" | "Wage" | "Wages" | "Workers on the land" | "Residents" | "Town ground" | "People per km\u{00b2}")
 }

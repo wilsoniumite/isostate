@@ -51,8 +51,6 @@ fn strip() -> Replay {
         town_pop: vec![100.0, 50.0],
         town_urban: vec![10.0, 5.0],
         town_wage: vec![2.0, 3.0],
-        // grain in both towns; coal only at Brill
-        town_price: vec![1.0, 0.0, 1.5, 0.8],
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),
@@ -69,7 +67,8 @@ fn strip() -> Replay {
         rent_scale: Vec::new(),
         builds: Default::default(),
         land: None,
-        holds: Default::default(),
+        // grain in both towns; coal only at Brill (the books' prices)
+        holds: replay::Holds { made_towns: 2, price: vec![1.0, 0.0, 1.5, 0.8], ..Default::default() },
         traffic: Default::default(),
         goods: Default::default(),
     }
@@ -93,8 +92,11 @@ fn strip_years(ny: usize) -> Replay {
     r.mix_b = per_year(&vec![0, 1, 2, 1]);
     r.mix_s = per_year(&vec![255, 255, 128, 255]);
     r.town_active = (0..ny).flat_map(|_| [1, 1]).collect();
+    r.town_pop = (0..ny).flat_map(|_| [100.0, 50.0]).collect();
+    r.town_urban = (0..ny).flat_map(|_| [10.0, 5.0]).collect();
     r.town_wage = (0..ny).flat_map(|_| [2.0, 3.0]).collect();
-    r.town_price = (0..ny).flat_map(|_| [1.0, 0.0, 1.5, 0.8]).collect();
+    // grain in both towns; coal only at Brill (the books' prices)
+    r.holds.price = (0..ny).flat_map(|_| [1.0, 0.0, 1.5, 0.8]).collect();
     let sector = |name: &str, good: usize, class: u8, digs: bool| crate::replay::Sector { name: name.into(), good, label: name.into(), class, digs, field: if digs { "coal" } else { "fertility" }.into() };
     r.holds.sectors = vec![sector("farm", 0, 1, false), sector("coalmine", 1, 8, true)];
     r.holds.fields = vec![("fertility".into(), vec![0, 200, 100, 50]), ("coal".into(), vec![0, 255, 51, 0])];
@@ -252,7 +254,7 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
     assert_eq!(seen, all);
     // backwards from the plain map is the last of them, and the pill remembers it
     ov.step(true);
-    assert_eq!(ov.ready(), stack::ready("market"));
+    assert_eq!(ov.ready(), Some(READY.len() - 1));
     ov.set(None);
     assert_eq!(ov.last, READY.len() - 1);
 }
@@ -261,8 +263,8 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people"]);
-    for m in M::all().filter(|&m| m != M::PEOPLE) {
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head"]);
+    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
         assert_eq!(READY[i].stack.main(), Some(m));
         assert!(is_word(m.word()), "{m:?}");
@@ -295,7 +297,7 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
     assert_eq!(words("rent"), ["Rent"]);
     assert_eq!(words("work land"), ["Workers on the land"]);
     assert_eq!(words("price coal"), ["Prices \u{00b7} Coal"]);
-    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal"]);
+    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal"]);
     assert!(words("").is_empty() && words("gin").is_empty());
     // an answer puts its measure on the map: the ready stack whose first measure it is
     let mut ov = MapOverlay::new(None, 0);
@@ -343,7 +345,7 @@ fn every_view_that_colours_by_a_number_takes_the_three_ranges() {
             let w = wash(&r, 39, kind, 0, None, sc);
             // a view the strip has figures for shows its range on its card; growth and residents
             // need kept town ground, which the strip has not, and say so with no scale
-            if matches!(kind, M::GROWTH | M::RESIDENTS | M::WORKERS) {
+            if matches!(kind, M::GROWTH | M::RESIDENTS | M::WORKERS | M::METHODS) {
                 assert_eq!(w.legend.range, None, "{kind:?}");
             } else {
                 assert_eq!(w.legend.range, Some(range), "{kind:?} {range:?}: {}", w.legend.note);
@@ -358,7 +360,7 @@ fn one_wild_town_does_not_flatten_the_thirty_years() {
     // forty years of grain at 1.0 and 1.5; in year 30 Brill's price leaps to 20
     let mut r = strip_years(40);
     let ng = 2;
-    r.town_price[(30 * 2 + 1) * ng] = 20.0;
+    r.holds.price[(30 * 2 + 1) * ng] = 20.0;
     let ends = |k: usize, range: Range| Scaling::reckon(&r, k, M::PRICE, 0, range).ends.unwrap();
     // this year alone, the wild year's high end is near the leap
     assert!(ends(30, Range::Year).hi > 15.0);
@@ -545,7 +547,7 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     // the change shows on every Colour with a figure at a square or a town: the five with a Trend
     // of their own, and the way to market and the workers on the land
     for kind in M::all() {
-        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS), "{kind:?}");
+        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS | M::METHODS | M::DENSITY | M::MADE_KM2 | M::MADE_HEAD), "{kind:?}");
     }
     // a year held, and the change in the measure's own unit, on the command line
     let c = parse("wages+since1755+unit", &r).unwrap();
@@ -590,10 +592,11 @@ fn a_change_is_counted_since_a_year_held_in_either_unit() {
 #[test]
 fn the_views_by_ratio_can_be_laid_evenly() {
     let r = strip_years(40);
-    // the four views by ratio turn (Stella's note of 6 December), the others do not
+    // the four views by ratio turn (Stella's note of 6 December), and the three rates of totals
+    // of 18 December, the others do not
     let turn: Vec<M> = M::all().filter(|k| k.switches_scale()).collect();
-    assert_eq!(turn.len(), 4);
-    for kind in [M::RENT, M::RESIDENTS, M::MADE, M::TRAFFIC] {
+    assert_eq!(turn.len(), 7);
+    for kind in [M::RENT, M::RESIDENTS, M::MADE, M::TRAFFIC, M::DENSITY, M::MADE_KM2, M::MADE_HEAD] {
         assert!(turn.contains(&kind), "{kind:?}");
     }
     // laid evenly, the same figures take other tints, and the legend says which scale is in use
@@ -755,4 +758,45 @@ fn two_pins_give_two_lines_and_two_marks_and_the_region_lies_under_them() {
         g.pin(Place::Square(c));
     }
     assert_eq!(g.pins.len(), PINS);
+}
+
+#[test]
+fn every_number_of_a_page_goes_to_the_map() {
+    let r = strip_years(2);
+    // the terms of a town's page and of a square's name their measures, with the good named
+    assert_eq!(measure::of_term(&r, "Market area"), Some((M::PEOPLE, None)));
+    assert_eq!(measure::of_term(&r, "Town"), Some((M::URBAN, None)));
+    assert_eq!(measure::of_term(&r, "Methods"), Some((M::METHODS, None)));
+    assert_eq!(measure::of_term(&r, "Price of grain, March 1751"), Some((M::PRICE, Some(0))));
+    assert_eq!(measure::of_term(&r, "Output of coal per km\u{00b2}"), Some((M::MADE_KM2, Some(1))));
+    assert_eq!(measure::of_term(&r, "Founded"), None);
+    assert!(!measure::sends_term("Founded") && !measure::sends_term("Land, 1900"));
+    for term in ["Market area", "Town", "Market", "Rent", "Way to market", "Wage", "Workers on the land", "Residents", "Town ground", "Price of grain", "Output of coal", "Busiest way, east", "Coal"] {
+        assert!(measure::sends_term(term) && measure::of_term(&r, term).is_some(), "{term}");
+    }
+    // a click puts it in the Colour row, or with Shift in Contours where it may lie there, and a
+    // total of towns in its own row; the rest of the stack stays
+    let mut ov = MapOverlay::new(stack::ready("market"), 0);
+    ov.send(M::RENT, None, true);
+    assert_eq!((ov.stack.get(Row::Contours), ov.stack.get(Row::Colour)), (Some(M::RENT), Some(M::PRICE)));
+    ov.send(M::PRICE, Some(1), false);
+    assert_eq!((ov.stack.get(Row::Colour), ov.good), (Some(M::PRICE), 1));
+    let mut plain = MapOverlay::new(None, 0);
+    plain.send(M::PEOPLE, None, false);
+    assert_eq!(plain.stack, Stack::PLAIN.with(Row::Towns, M::PEOPLE));
+    // per km² and per head: Ashby's 100 people on two squares of 4 km², Brill's 50 on one; Ashby
+    // grows 30 grain
+    assert_eq!(measure::area_km2(&r, 1, 0), 2.0 * measure::SQUARE_KM2);
+    assert_eq!(measure::density(&r, 1, 0, 0), Some(100.0 / (2.0 * measure::SQUARE_KM2)));
+    assert_eq!(measure::made_km2(&r, 1, 0, 0), Some(30.0 / (2.0 * measure::SQUARE_KM2)));
+    assert_eq!(measure::made_head(&r, 1, 0, 0), Some(0.3));
+    assert_eq!(measure::made_km2(&r, 1, 1, 0), None, "Ashby raises no coal");
+    // each washes the towns' market areas on its scale
+    let w = wash_year(&r, 1, M::DENSITY, 0, None);
+    assert!(w.legend.title.starts_with("People per km\u{00b2} in 1751"), "{}", w.legend.title);
+    let at = |c: usize| [w.cells[c * 4], w.cells[c * 4 + 1], w.cells[c * 4 + 2]];
+    assert_eq!(at(1), at(2), "one town's area is one tint");
+    // the books' prices are the map's: the record keeps no copy of them
+    assert_eq!(measure::price(&r, 1, 1, 1), Some(0.8));
+    assert_eq!(measure::price(&r, 1, 0, 1), None, "Ashby has no price for coal");
 }

@@ -156,6 +156,9 @@
 //!                     change since then
 //!     unit:own        the change in the measure's own unit, or (unit:rate)
 //!     unit:rate       in per cent a year: the legend's In chips
+//!     mark:TERM       press the map mark of a panel's row by its term
+//!     mark:shift:TERM (mark:Town on a town's page, mark:Rent on a square's,
+//!                     mark:Prices on a good's card); with shift: into Contours
 //!     span:Y0,Y1      a span of years on the graph's strip, as a drag along
 //!     span:none       it chooses one
 //!     playspan:RATE   play the span at RATE years a second, round and round,
@@ -259,6 +262,8 @@ enum Step {
     SpanOf(Option<(i32, i32)>),
     /// the span played at so many years a second, or stopped
     SpanPlay(Option<f32>),
+    /// press the map mark of a panel's row by its term (with Shift, into the Contours row)
+    Mark(String, bool),
     /// a town among the movers on the legend card, by its place among them
     /// (0 to 2 rising, 3 to 5 falling)
     Mover(usize),
@@ -521,7 +526,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, plain and pill")),
             "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
             "search" => Step::Search(Some(arg.to_string())),
             "base" => Step::Base(match arg {
@@ -559,6 +564,10 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "span" => match nums()?.as_slice() {
                 [a, b] if a < b => Step::SpanOf(Some((*a as i32, *b as i32))),
                 _ => return Err(format!("{part}: span takes the first and last years, span:1750,1900, or none")),
+            },
+            "mark" => match arg.strip_prefix("shift:") {
+                Some(t) => Step::Mark(t.to_string(), true),
+                None => Step::Mark(arg.to_string(), false),
             },
             "playspan" if arg.eq_ignore_ascii_case("stop") => Step::SpanPlay(None),
             "playspan" => Step::SpanPlay(Some(num("years a second")?)),
@@ -1832,6 +1841,34 @@ fn step(world: &mut World, sc: &mut Script) {
                 p.span = span.map(|(a, b)| (at(a), at(b)));
                 frame = true;
             }
+            Step::Mark(term, shift) => {
+                // the mark of the row with that term, or of the good's card's Price and Output
+                let want = term.to_ascii_lowercase();
+                let found = {
+                    let mut q = world.query::<(Entity, &crate::overlay::MapMark)>();
+                    q.iter(world).find_map(|(e, m)| match &m.0 {
+                        crate::overlay::Sends::Term(t) if t.to_ascii_lowercase() == want => Some(e),
+                        crate::overlay::Sends::Measure(m, _) if m.row().term.to_ascii_lowercase() == want || m.word() == want => Some(e),
+                        _ => None,
+                    })
+                };
+                match found {
+                    Some(e) => {
+                        if shift {
+                            world.resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::ShiftLeft);
+                            sc.keys.push(KeyCode::ShiftLeft);
+                        }
+                        // (the mark shows, as the pointer resting on its row shows it)
+                        if let Some(mut v) = world.get_mut::<Visibility>(e) {
+                            *v = Visibility::Inherited;
+                        }
+                        press(world, sc, e);
+                        println!("script: mark:{term} pressed");
+                    }
+                    None => println!("script: no mark for {term} on screen"),
+                }
+                frame = true;
+            }
             Step::SpanPlay(rate) => {
                 let now = world.resource::<Time>().elapsed_secs();
                 let mut p = world.resource_mut::<crate::graph::Play>();
@@ -2058,8 +2095,8 @@ mod tests {
         assert_eq!(parse("key:Nope").err().unwrap(), "key:Nope: no key called Nope");
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");

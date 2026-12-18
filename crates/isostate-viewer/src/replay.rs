@@ -285,8 +285,6 @@ pub struct Replay {
     pub town_urban: Vec<f32>,
     /// the year's mean wage in every town, `[year, town]`; empty if the run has none
     pub town_wage: Vec<f32>,
-    /// the year's mean price of every good in every town, `[year, town, good]`
-    pub town_price: Vec<f32>,
     /// One contiguous row of capacities per works, starting at its first
     /// recorded year. In a live game only years alive at year-end take space.
     pub firm_first: Vec<i32>,
@@ -646,6 +644,14 @@ pub struct Holds {
     /// `made_towns` towns to a year; empty for a run that kept no books.
     pub made: Vec<f32>,
     pub made_towns: usize,
+    /// The books' price of each good in each town in a year, the mean of the month-ends that
+    /// had one, laid out as `made`; nought where it had none. Until 18 December 2026 the record
+    /// kept each town's prices again (`town_price`), which the map read.
+    pub price: Vec<f32>,
+    /// What each town sent to other towns of each good in a year, and what it received from
+    /// them, laid out as `made` (the books' `sent` and `received`).
+    pub sent: Vec<f32>,
+    pub received: Vec<f32>,
     /// The timber standing on each cell as each year ends, 0 to 255 on the
     /// fields' scale, `[year, cell]`; empty where it is not known (a recorded run).
     pub cover: Vec<u8>,
@@ -681,10 +687,24 @@ impl Holds {
 
     /// What town `t` made of good `g` in year `k`, if the run kept it.
     pub fn made(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
+        self.books(&self.made, k, t, g, ng)
+    }
+
+    /// The year's price of good `g` in town `t` in year `k`, if it had one.
+    pub fn price(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
+        self.books(&self.price, k, t, g, ng).filter(|p| *p > 0.0)
+    }
+
+    /// What town `t` sent to other towns of good `g` in year `k`, and what it received.
+    pub fn sent(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<(f32, f32)> {
+        Some((self.books(&self.sent, k, t, g, ng)?, self.books(&self.received, k, t, g, ng)?))
+    }
+
+    fn books(&self, v: &[f32], k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
         if t >= self.made_towns {
             return None;
         }
-        self.made.get((k * self.made_towns + t) * ng + g).copied().filter(|v| v.is_finite())
+        v.get((k * self.made_towns + t) * ng + g).copied().filter(|v| v.is_finite())
     }
 
     /// Write the year a game has just played: what its towns made, its standing
@@ -701,6 +721,14 @@ impl Holds {
                 self.made_towns = nt;
             }
             self.made[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.made);
+            for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received)] {
+                if year.len() == nt * ng {
+                    if all.len() != ny * nt * ng {
+                        *all = vec![0.0; ny * nt * ng];
+                    }
+                    all[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(year);
+                }
+            }
         }
         if y.cover.len() == n {
             if self.cover.len() != ny * n {
@@ -727,6 +755,10 @@ impl Holds {
 pub struct HoldsYear {
     /// `[town, good]`
     pub made: Vec<f32>,
+    /// the books' prices, and what was sent and received, `[town, good]` as `made`
+    pub price: Vec<f32>,
+    pub sent: Vec<f32>,
+    pub received: Vec<f32>,
     /// `[cell]`
     pub cover: Vec<u8>,
     pub left: Vec<(u32, u8, u8)>,
@@ -1088,7 +1120,6 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     let rent_scale = if has("rent_scale") { f32s("rent_scale")? } else { Vec::new() };
     let dist = if has("dist") { u8s("dist")? } else { Vec::new() };
     let town_wage = if has("town_wage") { f32s("town_wage")? } else { Vec::new() };
-    let town_price = if has("town_price") { f32s("town_price")? } else { Vec::new() };
     // the three layers of town ground that is kept: all of them or none
     let (built, res, works) = if has("built") && has("res") && has("works") { (u8s("built")?, u8s("res")?, u8s("works")?) } else { (Vec::new(), Vec::new(), Vec::new()) };
     let use_ = u8s("use")?;
@@ -1281,20 +1312,24 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             crate::goods_list::read_years(&mut goods_book, ny, first, &method_out, &sector_good, (shape[0], shape[1]), &books.0, &books.1, &books.2, &uses.0, &uses.1, &uses.2);
         }
     }
-    // the books' table of goods, `[year, town, good, column]`: only its first column, what was made
+    // the books' table of goods, `[year, town, good, column]`: of its columns, what was made, the
+    // price, and what was sent and received
     if has("acct_goods") {
         let shape = find("acct_goods")?.shape.clone();
         let ng = header.goods.len();
         let kg = isostate_core::accounts::KG;
-        let made_col = isostate_core::accounts::GOODS_FIELDS.iter().position(|&c| c == "made").unwrap_or(0);
+        let col = |name: &str| isostate_core::accounts::GOODS_FIELDS.iter().position(|&c| c == name).unwrap_or(0);
+        let (made_col, price_col, sent_col, recv_col) = (col("made"), col("price"), col("sent"), col("received"));
         if shape.len() == 4 && shape[2] == ng && shape[3] == kg && shape[0] <= ny {
             let table = f32s("acct_goods")?;
             let nt = shape[1];
             if table.len() == shape[0] * nt * ng * kg {
-                holds.made = vec![0.0; ny * nt * ng];
+                for v in [&mut holds.made, &mut holds.price, &mut holds.sent, &mut holds.received] {
+                    *v = vec![0.0; ny * nt * ng];
+                }
                 holds.made_towns = nt;
                 for (i, row) in table.chunks_exact(kg).enumerate() {
-                    holds.made[i] = row[made_col];
+                    (holds.made[i], holds.price[i], holds.sent[i], holds.received[i]) = (row[made_col], row[price_col], row[sent_col], row[recv_col]);
                 }
             }
         }
@@ -1467,7 +1502,6 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         town_pop: f32s("town_pop")?,
         town_urban: f32s("town_urban")?,
         town_wage,
-        town_price,
         firm_first: i32s("firm_first")?,
         firm_len: i32s("firm_len")?,
         firm_off: i32s("firm_off")?,
@@ -2384,7 +2418,6 @@ pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, r
         town_pop: vec![2000.0; nt],
         town_urban: vec![800.0; nt],
         town_wage: Vec::new(),
-        town_price: Vec::new(),
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),

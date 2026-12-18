@@ -1638,7 +1638,6 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         town_pop: Vec::new(),
         town_urban: Vec::new(),
         town_wage: Vec::new(),
-        town_price: Vec::new(),
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),
@@ -1704,16 +1703,18 @@ pub fn goods_year(sim: &iso::Sim) -> Option<iso::goods_groups::Year> {
 pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     let (st, content, params) = (&sim.st, &sim.content, &sim.params);
     let n = st.N;
-    // what each town made: the books' last closed year, for the towns there are
-    let mut made = Vec::new();
+    // what each town made, its prices, and what it sent and received: the books' last closed
+    // year, for the towns there are
+    let (mut made, mut price, mut sent, mut received) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let h = &st.acct.hist;
     let (ng, kg) = (content.G, iso::accounts::KG);
-    let col = iso::accounts::GOODS_FIELDS.iter().position(|&c| c == "made").unwrap_or(0);
+    let col = |name: &str| iso::accounts::GOODS_FIELDS.iter().position(|&c| c == name).unwrap_or(0);
     if st.acct.on && h.n > 0 && ng > 0 && h.goods.len() % (h.n * ng * kg) == 0 {
         let slots = h.goods.len() / (h.n * ng * kg);
         let year = &h.goods[(h.n - 1) * slots * ng * kg..h.n * slots * ng * kg];
         // every town slot, as a game's replay keeps its towns (`apply_year`)
-        made = (0..slots * ng).map(|i| year[i * kg + col]).collect();
+        let of = |c: usize| (0..slots * ng).map(|i| year[i * kg + c]).collect::<Vec<f32>>();
+        (made, price, sent, received) = (of(col("made")), of(col("price")), of(col("sent")), of(col("received")));
     }
     // the timber standing, on the fields' scale
     let cover = if st.cover.len() == n { iso::record::field_bytes(&st.cover) } else { Vec::new() };
@@ -1741,7 +1742,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
             now.push((c as u32, d as u8, iso::record::field_bytes(&[v])[0]));
         }
     }
-    replay::HoldsYear { made, cover, left, now }
+    replay::HoldsYear { made, price, sent, received, cover, left, now }
 }
 
 /// Add news to the run's list, each item with its place in the simulation's list.
@@ -1953,16 +1954,13 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.town_pop = vec![0.0; ny * nt];
         r.town_urban = vec![0.0; ny * nt];
         r.town_wage = vec![0.0; ny * nt];
-        r.town_price = vec![0.0; ny * nt * r.header.goods.len()];
     }
-    let ng = r.header.goods.len();
     for t in 0..nt.min(r.n_towns) {
         let i = k * r.n_towns + t;
         r.town_active[i] = y.towns.active[t] as u8;
         r.town_pop[i] = y.towns.pop[t];
         r.town_urban[i] = y.towns.urban[t];
         r.town_wage[i] = y.towns.wage[t];
-        r.town_price[i * ng..(i + 1) * ng].copy_from_slice(&y.towns.price[t * ng..(t + 1) * ng]);
     }
     for t in &y.new_towns {
         debug_assert_eq!(t.id, r.header.towns.len());

@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Every number goes to the map.** A town's page, a square's and a good's card show a small Map mark by each figure. A click paints that figure over the whole region. People per km² and output per head are new. The map finally answers the question every town asks: am I the only one?
+
 **The map plays its years.** Shift and a click on the timeline holds a year. The colours then show what changed since, as a rate a year or in pounds. Drag along the graph to choose years, and Play shows them, up to ten a second. A century and a half takes fifteen seconds, less than a kettle.
 
 **Maps in layers, graphs on the timeline.** The map's column stacks views: price in colour, reach as contours, towns as discs. Each layer has its own weight, so the price of grain shows through the traffic. A strip over the timeline graphs a place, four pins or a drawn area against the region. The borders no longer pretend to be roads.

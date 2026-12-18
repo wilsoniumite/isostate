@@ -128,7 +128,7 @@ const MARKET: Stack = Stack::PLAIN
     .with(Row::Labels, M::PRICE);
 
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 12] = [
+pub static READY: [Ready; 16] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
@@ -142,6 +142,11 @@ pub static READY: [Ready; 12] = [
     Ready { word: "workers", name: "Workers on the land", stack: colour(M::WORKERS), range: None },
     // (this year's spread: where the good is dear now, whatever the years before it did)
     Ready { word: "market", name: "A good's market", stack: MARKET, range: Some(Range::Year) },
+    // the numbers of a town's page, and totals as a rate of ground and of people (18 December)
+    Ready { word: "methods", name: "Methods known", stack: by_market(M::METHODS), range: None },
+    Ready { word: "density", name: "People per km\u{00b2}", stack: by_market(M::DENSITY), range: None },
+    Ready { word: "made_km2", name: "Output per km\u{00b2}", stack: by_market(M::MADE_KM2), range: None },
+    Ready { word: "made_head", name: "Output per head", stack: by_market(M::MADE_HEAD), range: None },
 ];
 
 /// The ready stack a word names.

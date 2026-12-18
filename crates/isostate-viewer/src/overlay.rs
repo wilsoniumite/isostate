@@ -250,7 +250,7 @@ pub fn complaint_among(word: &str, goods: &[replay::Good]) -> Option<String> {
 }
 
 /// The words a map view takes, for the messages that refuse one.
-pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic, workers, market, market:GOOD or plain, each with +year, +30 or +all after it for its range if wanted, +trend5, +trend10, +trend30, +since1820 or +trendoff for its change and +unit for it in the measure's own unit, and +even or +ratio for the scale of rent, residents, made and traffic";
+pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic, workers, market, market:GOOD, methods, density, made_km2:GOOD, made_head:GOOD or plain, each with +year, +30 or +all after it for its range if wanted, +trend5, +trend10, +trend30, +since1820 or +trendoff for its change and +unit for it in the measure's own unit, and +even or +ratio for the scale of rent, residents, made and traffic";
 
 /// Whether a word of a `--view` names an overlay (before the run is loaded).
 pub fn is_word(word: &str) -> bool {
@@ -664,6 +664,33 @@ impl MapOverlay {
                 self.list = false;
             }
         }
+    }
+
+    /// A measure sent to the map from a panel's number (its map mark): into the Colour row, or the
+    /// Contours row with Shift, where it may lie there, else into the first row it may lie in, with
+    /// the good or kind of ground the number was of; the rest of the stack stays.
+    pub fn send(&mut self, m: M, which: Option<usize>, contours: bool) {
+        let rows = m.row().rows;
+        let row = if contours && rows.contains(&Row::Contours) {
+            Row::Contours
+        } else if rows.contains(&Row::Colour) {
+            Row::Colour
+        } else {
+            rows[0]
+        };
+        if !self.on() {
+            self.stack = Stack::PLAIN;
+        }
+        self.stack.set(row, Some(m));
+        if let Some(w) = which {
+            match m.row().takes {
+                Takes::Good => self.good = w,
+                Takes::Ground => self.deposit = w.min(KINDS.len() - 1),
+                Takes::Nothing => {}
+            }
+        }
+        self.list = false;
+        self.version += 1;
     }
 
     /// The range a measure's colours are spread over now.
@@ -1662,11 +1689,79 @@ pub struct SinceOff;
 #[derive(Component, Clone, Copy)]
 pub struct SinceChip;
 
+/// A row of a panel whose number a measure gives: resting on it shows its map mark.
+#[derive(Component, Clone, Copy)]
+#[require(Interaction)]
+pub struct MarkRow;
+
+/// What a map mark sends to the map: a panel's term, read as a measure when it is pressed
+/// (`measure::of_term`), or a measure named outright with its good.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Sends {
+    Term(String),
+    Measure(M, Option<usize>),
+}
+
+/// The small map mark beside a panel's number: a click puts its measure in the Colour row, or with
+/// Shift in the Contours row (map-views.md, "Measures").
+#[derive(Component, Clone, Debug)]
+pub struct MapMark(pub Sends);
+
+/// A map mark in a row: hidden until the pointer rests on the row.
+pub fn map_mark(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, sends: Sends) {
+    let tip = crate::tips::Tip::new("Map mark", crate::tips::TipBody { term: "On the map".into(), says: crate::words::glossary().pieces("A click shows this figure on the map, in colour; with Shift, as contours.", None), small: true, ..default() });
+    p.spawn((
+        Node { padding: UiRect::axes(Val::Px(5.0), Val::Px(0.0)), margin: UiRect::left(Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(6.0)), border: UiRect::all(Val::Px(1.0)), align_items: AlignItems::Center, ..default() },
+        BackgroundColor(ui::PAPER),
+        BorderColor::all(MUTED.with_alpha(0.6)),
+        Interaction::default(),
+        Visibility::Hidden,
+        tip,
+        MapMark(sends),
+    ))
+    .with_children(|m| {
+        m.spawn((text(f, "Map", 11.0, MUTED), TextLayout::default().with_no_wrap()));
+    });
+}
+
+/// Resting on a row with a map mark shows the mark; a click on it sends its measure to the map.
+#[allow(clippy::type_complexity)]
+fn map_marks(
+    rows: Query<(&Interaction, &Children), (With<MarkRow>, Changed<Interaction>)>,
+    mut marks: Query<(&mut Visibility, &mut BorderColor), With<MapMark>>,
+    pressed: Query<(&Interaction, &MapMark), Changed<Interaction>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    data: Res<Data>,
+    mut ov: ResMut<MapOverlay>,
+) {
+    for (i, children) in &rows {
+        for c in children.iter() {
+            if let Ok((mut v, _)) = marks.get_mut(c) {
+                v.set_if_neq(if *i == Interaction::None { Visibility::Hidden } else { Visibility::Inherited });
+            }
+        }
+    }
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    for (i, mark) in &pressed {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        let sent = match &mark.0 {
+            Sends::Term(term) => measure::of_term(&data.r, term),
+            Sends::Measure(m, which) => Some((*m, *which)),
+        };
+        if let Some((m, which)) = sent {
+            ov.send(m, which, shift);
+        }
+    }
+}
+
 /// A town among the movers: a click takes the camera there.
 #[derive(Component, Clone, Copy)]
 pub struct MoverRow(pub usize);
 
 pub fn plugin(app: &mut App) {
+    app.add_systems(Update, map_marks.before(paint));
     app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, column_input, input, paint, base_scenery, legend_card, reveal).chain());
 }
 
