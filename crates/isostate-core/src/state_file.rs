@@ -52,8 +52,10 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// the record without its own copy of each town's prices, `town_price`, which
 /// the books hold: map-views.md, piece 5; 15 the paths the goods took,
 /// `RouteBook` and the record's `route_log`, piece 7; 16 the movers between towns
-/// and the settlers by sea, `moves`, and the squares' great families, `owner_log`, piece 8.)
-pub const LAYOUT: u32 = 16;
+/// and the settlers by sea, `moves`, and the squares' great families, `owner_log`, piece 8;
+/// 17 the households by group and one rule for every need, the kitchens' `Reading`,
+/// `StapleMarket` and `ShortMeal` and the content's `weights`: incomes.md, pieces 1 and 2.)
+pub const LAYOUT: u32 = 17;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -62,7 +64,7 @@ pub const LAYOUT: u32 = 16;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0xca4a_4e69_56fa_ac4f;
+pub const SHAPE: u64 = 0xc8ec_7ab5_5479_f7c0;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1303,7 +1305,7 @@ keep!(Reason { kind, year, town, cell, K, roi, margin, pout, inputs, heat, labor
 keep!(Project { a, b, spur, target, town, cells, new, need, order, cash, start, roi, cost, length_km, way, months, serves, paid_in, subs, wages, navvy_pay });
 keep!(RailOpened { year, a, b, km });
 keep!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
-keep!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_town, firm_labor_by_town, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
+keep!(MonthStats { prod, method_out, hh_got, lord_got, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_town, firm_labor_by_town, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
 keep!(Sim { st, content, params, rngs, events, rec, year, end_year, t, check_money });
 
 // The rules' numbers, as the JSON they are written in (every one finite).
@@ -1321,7 +1323,7 @@ keep!(ChronicleState { kinds, reached, branch_opened, branch_extended, city_pass
 use crate::city::CityState;
 keep!(CityState { hands_was, scale });
 use crate::content::Content;
-keep!(Content { start_year, end_year, G, good_begins, shop_when_known, good_name, good_label, good_color, good_index, weight, base_price, unit_t, no_mass, S, service_name, service_label, subsistence, shares, lord_shares, shares_rich, shares_lean, props, servers, heat, fuel_goods, NS, sector_name, sector_label, sector_good, sector_outputs, sector_alpha, sector_A, sector_field, sector_mine, sector_digs, sector_class, sector_square, sector_district, sector_trade, M, method_name, method_label, method_out, method_outputs, m_in, m_heat, m_labor, m_cap, m_K0, m_min_capacity, m_A0, m_Q0, m_b, NT, tech_name, tech_label, tech_kind, tech_known, tech_plural, tech_disc, tech_headline, tech_story, stage, decay, stock0, traded, stock_months, opens_dear, theta, ends, method_group, method_seed, tech_target, tech_after, tech_per_head, causes, tech_needs, rungs, tech_medicine, m_ground, m_ground_history, m_water_kw, m_fixed_inputs, tasks, improvements, improvement_lines, land_goods, land_learns_on, land_rungs, land_machines, news_groups, news_crossings, goods_sections, goods_groups });
+keep!(Content { start_year, end_year, G, good_begins, shop_when_known, good_name, good_label, good_color, good_index, weight, base_price, unit_t, no_mass, S, service_name, service_label, subsistence, weights, props, servers, heat, fuel_goods, NS, sector_name, sector_label, sector_good, sector_outputs, sector_alpha, sector_A, sector_field, sector_mine, sector_digs, sector_class, sector_square, sector_district, sector_trade, M, method_name, method_label, method_out, method_outputs, m_in, m_heat, m_labor, m_cap, m_K0, m_min_capacity, m_A0, m_Q0, m_b, NT, tech_name, tech_label, tech_kind, tech_known, tech_plural, tech_disc, tech_headline, tech_story, stage, decay, stock0, traded, stock_months, opens_dear, theta, ends, method_group, method_seed, tech_target, tech_after, tech_per_head, causes, tech_needs, rungs, tech_medicine, m_ground, m_ground_history, m_water_kw, m_fixed_inputs, tasks, improvements, improvement_lines, land_goods, land_learns_on, land_rungs, land_machines, news_groups, news_crossings, goods_sections, goods_groups });
 use crate::crossings::CrossingState;
 keep!(CrossingState { table, built, traffic, works, bridges, begun });
 use crate::engel::EngelState;
@@ -1512,7 +1514,7 @@ keep!(Quantities { length, climbed, fallen, cut, banked, steepest, held, structu
 use crate::ladder::RawRung;
 keep!(RawRung { idea, ceiling, source });
 use crate::preview_meals::Reading;
-keep!(Reading { people, opening, ordered, delivered, from_brewing, eaten, hungry, short, grain, meat, milk, lost, closing });
+keep!(Reading { people, heads, opening, ordered, delivered, eaten, hungry, short, staple, dearer, lost, closing });
 use crate::gauges::TownGauge;
 keep!(TownGauge { town, work_gross, spend_work });
 use crate::university::Uni;
@@ -1527,10 +1529,10 @@ use crate::landwater::River;
 keep!(River { x, y, width, level, flow, braided, end });
 use crate::prospect::Deposit;
 keep!(Deposit { ground, floor, nodes, grade, top_m, shown });
-use crate::preview_meals::GrainMarket;
-keep!(GrainMarket { town, stock, asked, arrived, sent });
+use crate::preview_meals::StapleMarket;
+keep!(StapleMarket { town, good, stock, asked, arrived, sent });
 use crate::preview_meals::ShortMeal;
-keep!(ShortMeal { town, budget, people, opening, ordered, delivered, from_brewing, eaten });
+keep!(ShortMeal { town, group, people, opening, ordered, delivered, eaten });
 use crate::rail_course::Structure;
 keep!(Structure { kind, from, length, height });
 use crate::canals::Link;

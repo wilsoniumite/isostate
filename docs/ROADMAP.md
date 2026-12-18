@@ -37,8 +37,9 @@ Four lines of work that can go side by side. Within a line, in this order.
 **Economy** · [works](designs/works.md), [prices](designs/market.md), [the rate](designs/rate.md), [incomes](designs/incomes.md), [hours](designs/hours.md)
 - [x] No price without a maker; nobody pays with money they lack
 - [x] W1 and W2: works hold steps, shops are counted
-- [ ] One budget, cleared together: purses by group, one rule for every need, a town's markets cleared with the households' choice (incomes 1 and 2)
+- [x] One budget: purses by group, one rule for every need (incomes 1 and 2); a town's market cleared with the households' choice in one round
 - [ ] The land plans on its season; the rate, R1: one price for waiting, on the loans there are
+- [ ] Markets cleared together, a few rounds a month: what a short good leaves spent on what is still there (waits for the rate: [market.md](designs/market.md), "What it needs first")
 - [ ] Prices that ration (built on its branch; [what it needs first](designs/market.md))
 - [ ] Saving with a reason (R2); hours chosen (hours, 1 and 2); the yearly table and the People screen (incomes 3)
 - [ ] The bank, and what ground is worth (R3 to R5)

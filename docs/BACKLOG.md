@@ -8,10 +8,10 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| One budget, cleared together | Economy | `one-budget` | being built, [design](designs/incomes.md) |
 | The window's small pieces | Window | `window-small` | being built: grounds at the pick, a 1900 save opening fast, cards that overlap, migration that reads |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
 | Who knows how | World | `who-knows-how` | parked: waits for one budget ([goods.md](designs/goods.md), "Who knows how, parked") |
+| One budget | Economy | `one-budget` | built, not landed: waits for the gate |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
@@ -20,7 +20,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 1. One budget, cleared together
 
-[incomes.md](designs/incomes.md), pieces 1 and 2, and [market.md](designs/market.md), "What it needs first", 1 and 2. Purses by group; one rule for every need on a bench of single households; then a town's markets cleared together with the households' choice, within one budget, a few rounds a month. Built on main under the old price step, which keeps the island alive while the households learn to choose at the price.
+[incomes.md](designs/incomes.md), pieces 1 and 2, and [market.md](designs/market.md), "What it needs first", 1 and 2. Purses by group; one rule for every need on a bench of single households; then a town's market cleared with the households' choice, within one budget, in one round. Built under the old price step, which keeps the island alive while the households learn to choose at the price. Built on its branch and waiting for the gate; the later rounds of the clearing wait for the rate (2 below).
 
 ### 2. The land plans on its season, and the rate (R1)
 
@@ -35,7 +35,8 @@ When one budget lands: merge it into `who-knows-how`, re-export, replay the repo
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
-- In the game, workers earn about six bare livings a head in 1750 on main, where Allen's baskets give history 1 to 1.5 (Humphries & Weisdorf 2016, Table 1). Food's floor matches Allen's 1,941 kcal; the money wage against the price of food does not. So food is 9-15% of a labourer's budget against history's 50-70%, and before 1790 almost no hands work iron or machinery. Being traced on `one-budget`; the next piece after it.
+- The welfare ratio: a labourer's family in the game lives on about six bare livings a head (the report's living, 1750 to 1800), where history has about one to one and a half (Allen's bare-bones basket; Humphries and Weisdorf 2016). Traced on planet 1 settled, 1750 (`.claude/night/briefs/road/one-budget-state.md`): a month's wage buys 12 rations of the cheapest food (the report's wage/grain, 11.4 in 1750 on main, is above its remembered 8 to 10); workers are 0.49 a head, where a family of one earner and three to four mouths has about 0.3; and the hands' budget is 1.4 times their wages. Those multiply to the six. The first is the farms: a farm hand makes about 20 rations a month and the farms are 13% of the work, where one hand on the land fed four or five (the report's own ag_share ruler). So food is cheap against the wage because the land yields too much a hand. The wage rule is not the cause: a farm hand is paid about 0.6 of what he makes. The next piece; hours.md answers the second part.
+- One budget: only food and drink have ends, so a richer household spends on warmth, clothes and room without end; the old richer set sent that money to comfort. Ends for warmth, clothes and room need matter's measures of them mapped first (the game's unit of warmth and of shelter against heat a year and floor a head), and then a source that calls a level an end. Allen's baskets give floors and a respectable level, not ends.
 - Families have 1.8 children by 1900 against England's about 3.5, because schooling reaches ten years (the births rule; main's own report shows it). Who knows how found it: when the germ theory comes on time rather than decades early, people in 1900 fall by a third.
 - `tasks::tests::a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too` fails on `who-knows-how` from its first round, likely through what is known at the start. Not traced; it comes back with the branch.
 - Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
