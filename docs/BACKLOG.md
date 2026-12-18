@@ -30,7 +30,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 4. Map views
 
-[Design](designs/screens.md), 3, the map as layers, to be made richer: views laid on one another, a graph beside the map. Stella's words of 18 December are under Notes. After one window, since both reach the viewer's map.
+[Design](designs/map-views.md): views as stacks of layers, a graph on the timeline, change since a year, the swipe; nine pieces, the first the table of measures. Stella's words of 18 December are under Notes. After one window, since both reach the viewer's map.
 
 ### 5. Prices that ration
 

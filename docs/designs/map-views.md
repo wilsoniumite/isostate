@@ -1,0 +1,168 @@
+# Map views: layers, the graph, time
+
+![A stack: the price of grain, reach as contours, market areas, grain's routes, towns sized by output; the price as the town's page offers it to the map; the graph on the timeline](img/map-views-stack.jpg)
+
+Stella, 18 December 2026, in a talk: "I think I've realized the map view for me, the maps and the graphs and information like that is key to the sandbox really, and I think you could do things like layer map views on top of each other or really want to do more complex stuff." Her whole note is in the backlog. This page is my reading of it, and it replaces section 3 of [screens.md](screens.md). The pictures are sketches drawn over the game's own: the figures on them are made up.
+
+## Today
+
+![The map today, January 1795: the price of grain, one view of ten, and the region one colour](img/map-views-today.jpg)
+
+- **One view at a time.** The column is ten round buttons (`overlay.rs`, `Overlay::ALL`). Prices with traffic, or rent with reach, cannot be seen together. Traffic is a view of its own, so no wash lies under its ribbons.
+- **A good is stepped to.** Back and Next walk 300 goods one by one. The goods list sets the good too, but the map does not say so until the legend is read.
+- **Totals painted over areas.** Output paints a town's whole output over its ground, so a large thin area looks important.
+- **No graph.** A square's figure is one row in the panel. To see how it moved you scrub the years and remember.
+- **Little time.** Five views have a Trend of 5, 10 or 30 years. Nothing counts change since a year you choose, plays the years on the map, or sets two years side by side.
+- **The wash flattens the diorama.** It takes 88% of the ground's own colour (`STRENGTH`), so the region turns one beige.
+- **Much that is kept has no view:** workers on the land, what each town knows, the books' 22 columns for each town and good, incomes by town, the harvest, the firms' capacities, land value.
+- **A view is code.** Each is a branch in about ten `match`es (chip, word, spec, sample, ticks, wash, said). A new one touches all of them.
+
+## The design
+
+### A view is a stack
+
+Seven kinds of layer, drawn in this order from the bottom. Each row of the column holds one, or none.
+
+| Row | Draws | Examples |
+|---|---|---|
+| Base | the diorama; faded; or paper, the ground's relief with water and ways and no houses or trees | |
+| Colour | one quantity of squares or market areas, washed over the ground | rent, price of grain, workers on the land |
+| Contours | a second quantity as lines at the legend's round figures, labelled | reach, price of coal |
+| Borders | lines round areas | market areas, owners, town ground |
+| Flows | widths along the ways, or arcs between towns; marks can move along either | traffic, routes of a good, trade, migration |
+| Symbols | discs at towns, squares at firms and mines, sized by a quantity | people, output, shortage |
+| Labels | names, with a figure under each town's | price of grain at each town |
+
+Flows take two rows, Flows along the ways and Arcs between towns. Symbols take two, towns and firms. The rest take one.
+
+The base holds no data. Soil and deposits are quantities and go in Colour; owners are areas and go in Borders.
+
+**Rules for drawing.**
+
+- **A total is a symbol.** Colour shows a rate, a share, a price, or an amount per km² or per head. A total sent to Colour asks which.
+- **One colour.** Two washes over each other cannot be read, so the second quantity is drawn as lines.
+- **The wash keeps the light.** It tints the ground, never the houses and trees, and the ground's light and shade stay under it, so hills still read. Faded pales the scenery. Paper hides it.
+- **Inks.** Sequential: five stops, as today's sepia, slate, madder, mulberry, ochre, indigo and the deposits' own. Diverging: Prussian blue and brick red about a pale middle, for change and for surplus and shortage. Categories: the market areas' six soft tints. None is the fields' green. Flows are dark ink, or the good's own colour from the kit. Contours are a thin dark ink with their figures. Symbols are white with an ink edge. The ramps move to the viewer's `assets/look.toml` by name.
+- **Every legend says** the measure, the year or the span, the unit, the ends with round figures, the scale (even or by ratio) and the range (this year, 30 years, the whole game). A diverging legend names its middle.
+
+### Measures
+
+Every quantity the map, the graph or a panel shows is a row of one table, `measure.rs` in the viewer. A row gives the term from the glossary, what it is of (square, market area, town, way, pair of towns, firm or mine), its unit, whether it is a total, its scale, whether it takes a good, a kind of ground or a technology, and a reader that gives a year's figures from what the game holds. Today's ten views become ten rows, and a new view is one more row.
+
+Any number on a panel that a measure gives, for a town or a square, shows a small map mark when the pointer rests on it. A click on the mark puts it in Colour, or in Contours with Shift. A number of the whole region sends itself to the graph instead.
+
+A stack can be kept under a name. The column opens on a short list ready made, today's ten views and the new ones below, then the player's own.
+
+### One state
+
+The panel's trail (Region › Bramham › coal) is what everything follows: a place (the region, a town, a market area, or an area drawn on the map), a good, the year on the clock, and the year a change is counted since. A row that takes a good shows the trail's unless a pin on the row holds another. Choosing a good anywhere sets it: the goods screen, a link, the row's search.
+
+### On the map
+
+- **Resting** the pointer on a square shows a tag beside it with the Colour and Contours figures there: "Coal £0.41 · Reach 12 km".
+- **A click** on a town or a square sets the trail's place, as today.
+- **Shift and a drag** draws an area. It becomes the place until cleared, and the graph counts it.
+
+### The graph lives on the timeline
+
+The timeline grows upward into a strip of graph, about 120 pixels tall, whenever a row is on. It shares the timeline's years, so the knob is one line through both, and the since mark and a span to play sit on the same strip.
+
+It draws the Colour measure, and the Contours measure on a scale of its own at the right:
+
+- at the square or town under the pointer, after it rests a quarter of a second;
+- at the trail's place, held;
+- at up to four pinned places, each a line and a numbered mark on the map;
+- for the whole region, faintly, so every place is read against it.
+
+An area's figure is the sum for a total, and for a rate the mean weighted by ground or by people. The tooltip says which. The timeline spans the years played and a quarter more, so a game in 1840 fills it; 2050 stays written at its end, and a press past the present still runs on.
+
+Why there and not a card beside the map: the column is the stack and its legends, a graph of 300 years wants width, and one axis of time wants one knob.
+
+### Time
+
+- **Scrubbing** moves every layer at once. Layers are a texture and a few meshes, made off the main thread. The year's scenery comes when the knob stops, as today.
+- **Playing.** A drag on the strip chooses a span, and ▶ plays its years at 2, 5 or 10 a second, round and round. While it plays the base turns to paper, so no houses of one year stand under figures of another. Stop, and the year's scenery comes.
+- **Change since.** Shift and a click on the timeline sets since. Any Colour can show its change since then, in its own unit or in per cent a year, on the diverging inks. Ground new or gone in the span is saffron and charcoal, as the Trend's is now. Three chips, 5, 10 and 30 years back, keep today's Trend and move with the clock.
+- **Months.** Prices and wages show the last month over in a game being played, as today.
+
+### Comparing
+
+![Rent in 1765 and 1795 on either side of the swipe, and the years between chosen to play](img/map-views-compare.jpg)
+
+- **The swipe.** A line across the map. On one side the stack is drawn in a second year, or a second stack; on the other, as at the knob. The ground's shader reads two textures and where the line is; flows and symbols are cut at it. One scenery, the knob's, or paper.
+- **Years side by side.** A sheet in the wide slot: the Colour seen flat from above at six or twelve years, on one scale, each named by its year. A click goes to that year. They are the wash's own pictures, with no scenery.
+- **What if** (the road, part 3) shows here: two histories on either side of the swipe, and two lines on the graph.
+
+## Views for 1.0
+
+"Kept" means the game holds it every year already. Each reads its year from the save as the map does now.
+
+| View | Rows | Reads | Kept |
+|---|---|---|---|
+| Soil, grazing | Colour | the ground's fields `fertility`, `pasture` | yes |
+| Deposits, and what is left | Colour, outlined where unknown | the ground's fields; the workings' `left` each year; the 63 kinds when Ores from the planet lands | yes |
+| Standing timber | Colour | `cover` each year | yes |
+| Land use | Colour, by category | the record's `use`, `mix_a`, `mix_b`, `mix_s` | yes |
+| Workers on the land | Colour | the record's `hands` | yes |
+| Rent | Colour | the record's `rent`, `rent_scale` | yes |
+| Reach | Colour or Contours | the record's `dist` | yes |
+| Market areas | Borders | the record's `catch` | yes |
+| Owners | Borders | `owner` in a game being played; nothing in the record | to keep |
+| Residents, town growth | Colour | the record's `res`, `built` | yes |
+| Land value, how densely built | Colour | the record's `value`, `dens`, after 1900 | yes |
+| People | Symbols | the record's `town_pop` | yes |
+| Wage, real wage | Colour by area | the record's `town_wage`; the books' household purchases and prices for the index | yes |
+| Incomes per head | Colour by area | the books' town table (`TOWN_FIELDS`): wages, profits, rents | yes |
+| Technology | Colour by area, for one technology | the record's `town_know` | yes |
+| Harvest | Colour by area, against its mean | the record's `town_harvest` | yes |
+| Price | Colour by area; Labels | the books' `price`, `price_low`, `price_high` | yes |
+| Output | Symbols; Colour per km² | the books' `made`; the workings' `out`; the land's share by class and soil, as today | yes |
+| Use, by kind | Symbols; Colour per head | the books' eight uses | yes |
+| Surplus and shortage | Colour, diverging; Symbols | the books: sent less received; asked less bought | yes |
+| Stock | Symbols | the books' `stock` | yes |
+| Trade | Flows, arcs from seller to buyer | the books' trade by partner (`traffic::pairs`) | yes |
+| Routes of a good | Flows along the ways, moving marks | the books' flows laid on the paths the goods took | the paths, to keep |
+| Traffic | Flows along the ways | the record's `way_goods`, `way_mode` | yes |
+| Firms and mines | Symbols, by goods group, sized by capacity or output | `firm_k`; the workings' `out`; the books by method | yes |
+| Migration | Flows, arcs; settlers from the sea | `State::migration_flow` and the year's settlers | to keep |
+
+Hunger is shortage of grain, with grain's trade. The post and who taught whom are after 1.0.
+
+## What must be kept, and its cost
+
+A sum on paper for a save in 1900: 150 years, about 10,000 squares of 2 km. The piece that adds each measures it.
+
+| What | How | 1900 |
+|---|---|---|
+| The paths goods took | each year, the path between each pair of towns that traded, and each town's tree to its market area, as the core's walk laid them (`transport::pair_traffic`, `tree_traffic`, the haulage's jumps followed link by link); a year keeps only the paths that changed | about 1 MB |
+| Migration | each year's flows between towns above a floor, and the settlers by harbour | under 0.1 MB |
+| Owners | each year, the squares whose owner changed | under 0.1 MB |
+
+About 1 MB in all. The save must lose 29 MB to come under 100, and that is the books' and the record's work ([saves.md](saves.md)). One thing here helps it: once the map and the panels read prices from the books, the record's `town_price`, a float for every town's place, good and year, can go. Both are the year's mean of the monthly prices. The books' leaves out the months a town had none, and carries the year's low and high beside it.
+
+A good's traffic on every link is not kept. A byte a link, good and year is 12 MB a year, and kept sparse it is still about half a megabyte. The paths and the books give the same for about a seventieth of the cost, and a test holds them to it: on every link that carries trade alone, the trade of all goods laid on the paths is the record's `way_goods`, within the byte's step. The districts' part is laid by the Output view's spread, exact for pits and mines and shared by class and soil for farms. If that proves too rough, a byte a square for each land good adds about 1.5 MB.
+
+## Pieces, in order
+
+Each lands alone, and the game is whole after each.
+
+1. **Measures.** The table, today's ten views as its rows, the `Overlay` enum and its matches gone. The column lists the stacks ready made and a row's search (the kit's search field). The good follows the trail. *Done when* every view of today paints the same picture as before in a script's shots at 1811 and 1900, and Workers on the land arrives as one new row.
+2. **Stacks.** The column's rows; the base's three looks; Contours, from the grid by marching squares and labelled; Borders; Symbols for towns; Labels; Traffic as Flows. Stacks kept by name. *Done when* the price of grain, reach as contours, market areas, traffic and towns sized by people show at once at 1900, and frames stay as quick as the plain map's (`frames.rs`).
+3. **The graph on the timeline.** The strip, resting, pins, the region's line, drawn areas, the tag at the pointer, the timeline's span. *Done when* resting on a town draws its 150 years within a frame, an area's output equals the books' sum over its towns, and two pins give two lines and two marks.
+4. **Time.** Since, change on the diverging inks with the Trend folded in, and a span played on paper. *Done when* 1750 to 1900 plays at 10 years a second with no frame over budget, and stopping brings the year's scenery.
+5. **Every number to the map.** The views of the list that are kept already, per km² and per head, and the map mark on the panels' numbers. *Done when* every per-town and per-square number on a town's, a good's and a square's page has the mark and sends, and `town_price` has left the record with its saving measured.
+6. **Trade and firms.** Arcs tapered from seller to buyer; firms and mines as symbols. *Done when* coal's arcs in 1850 add up to each town's sent and received in the books.
+7. **Routes of a good.** The core keeps the paths in the record and the save; the viewer lays the good's flows on them, with moving marks. *Done when* the test above passes at 1800 and 1900, and the 1900 save grows by under 1.5 MB.
+8. **Migration and owners.** Kept, then drawn as arcs and borders. *Done when* the settlers' arcs from the harbour in a landfall game's first ten years add up to the settlers the game counted.
+9. **Compare.** The swipe and the years side by side. *Done when* rent in 1800 swiped against 1900 keeps the frame budget, and a sheet of twelve years opens in under a second.
+
+## After 1.0
+
+- Two maps side by side, each with its own camera and scenery.
+- The post, and how old each town's news is, once [market.md](market.md) gives news a carrier.
+- Who taught whom, once "Who knows how" lands ([goods.md](goods.md)).
+- A measure the player writes: one over another, rent over wage, kept with the stacks.
+- Every view by month.
+- One colour for two quantities, on a square key.
+
+The slice stays in [screens.md](screens.md), section 4.
