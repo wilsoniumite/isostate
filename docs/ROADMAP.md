@@ -36,7 +36,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 
 **Economy** · [works](designs/works.md), [prices](designs/market.md), [incomes](designs/incomes.md)
 - [x] No price without a maker; nobody pays with money they lack
-- [ ] W1 and W2: works hold steps, shops are counted
+- [x] W1 and W2: works hold steps, shops are counted
 - [ ] Prices that ration
 - [ ] W3 and W4: plant at its real size, savings and one rate of interest
 - [ ] Incomes from work and property, one rule for every need
