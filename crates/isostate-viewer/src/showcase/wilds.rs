@@ -1465,7 +1465,7 @@ mod tests {
         // tree nearer stands in the way)
         let mut trees: Vec<&Stood> = stood.iter().collect();
         trees.sort_by(|a, b| b.high.total_cmp(&a.high));
-        let named = |o: Vec3, d: Vec3, s: &Stood| stands.under(o, d, ground(o, d).unwrap_or(f32::INFINITY), px).and_then(|(k, i)| stands.get(k, i)).is_some_and(|(_, n)| n.at == s.at);
+        let named = |o: Vec3, d: Vec3, s: &Stood| stands.under(o, d, ground(o, d).unwrap_or(f32::INFINITY), px).and_then(|(k, i, _)| stands.get(k, i)).is_some_and(|(_, n)| n.at == s.at);
         let (mut from_above, mut from_side) = (0, 0);
         for s in &trees[..20] {
             from_above += usize::from(named(s.at + Vec3::Y * (s.high + 1.0), Vec3::NEG_Y, s));

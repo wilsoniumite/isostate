@@ -1545,6 +1545,28 @@ mod tests {
         }
     }
 
+    /// A click on the ground finds a flower in its bed where the ground draws one
+    /// (showcase/what.rs `drift`, `bed_at`; Considering 8): the Rust's bed is the
+    /// shader's, as thick as it is where it is seen whole, its numbers the shader's,
+    /// and its line the shader's `over_on`.
+    #[test]
+    fn a_click_finds_a_flower_where_the_ground_draws_its_drift() {
+        use crate::showcase::what::{drift, FLOWER_BEDS, FLOWER_BED_THICK, FLOWER_DRIFTS, FLOWER_HEAD_FILL};
+        let p = shader();
+        assert_eq!(p.consts["FLOWER_DRIFTS"].f(), FLOWER_DRIFTS);
+        assert_eq!(["FLOWER_BEDS", "FLOWER_HEAD_FILL", "FLOWER_BED_THICK"].map(|c| p.consts[c].f()), [FLOWER_BEDS, FLOWER_HEAD_FILL, FLOWER_BED_THICK]);
+        for (k, at) in spots(900).into_iter().enumerate() {
+            let (f, out) = (k % 3, (k % 23) as f32 / 22.0);
+            let area = FLOWER_DRIFTS * out;
+            close("over_on", at, p.call("over_on", vec![V::F(area)]).f(), world::over_on(area), 1e-6);
+            let (fine, speck) = (world::vnoise(at.x * 9.0, at.y * 9.0, 183), world::vnoise(at.x * 23.0, at.y * 23.0, 187));
+            // (from 0.03 a cell to a pixel its beds are seen whole and its heads lie flat,
+            // so a bed's leaves are as thick as it is)
+            let bed = p.call("flower_drifts", vec![v2(at), V::I(f as i32), V::F(area), V::F(fine), V::F(speck), V::F(0.03), v2(Vec2::ZERO)]);
+            close("a flower's bed", at, field(&bed, "leaves").f(), drift(at, f, out), 1e-4);
+        }
+    }
+
     #[test]
     fn the_quads_are_inverted_alike() {
         let p = shader();
