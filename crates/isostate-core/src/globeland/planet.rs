@@ -392,11 +392,11 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     // and no planet by two programs at once, whatever the folder: the core's tests are eighty
     // programs side by side, and each would make the same planet on all threads. Different
     // planets are made side by side by different programs
-    let _turn = Turn::take(&path);
+    let turn = Turn::take(&path);
     if let Some(a) = read(&path) {
         return Ok(a);
     }
-    let a = make_in_turn(seed, &g.settings()?, g.at(), planet_name(seed, g).ok())?;
+    let a = make_in_turn(seed, &g.settings()?, g.at(), &turn, planet_name(seed, g).ok())?;
     // a folder that cannot be written to costs only the time: the area is made again next time
     let _ = write(&path, &a);
     if pruned && let Some(dir) = path.parent() {
@@ -407,18 +407,13 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
 
 /// A program's turn at making one planet in a folder of kept planets: a file
 /// beside the planet's own, named as it is with `.making` for `.bin`
-/// (`planet-7-873c31272021cc03.making`), held under the system's lock by the
-/// one program that may make that planet, and removed when it has done.
-/// Another program that wants the same planet waits for the lock (looking
-/// every fifth of a second, and no longer once the planet is kept). The
-/// system lets a lock go with the program that held it, however it ended, so
-/// a file left by a program that quit or died while its planet was made is
-/// taken at once. Where the folder cannot be written the turn is nobody's and
-/// the planet is made anyway.
-///
-/// Until 18 December 2026 the lock was the file being there, taken by
-/// whoever made it first, and a program that quit while a planet was made
-/// left it behind: the next start waited ten minutes for it to go stale.
+/// (`planet-7-873c31272021cc03.making`), made by the one program that may make
+/// that planet and removed when it has done. Another program that wants the
+/// same planet waits for the file to go (looking every fifth of a second, and
+/// no longer once the planet is kept), and takes a lock left by a program that
+/// died: one not touched for `TURN_STALE_S`, which the maker touches at every
+/// step of the planet's making. Where the folder cannot be written the turn is
+/// nobody's and the planet is made anyway.
 ///
 /// The lock is one a planet (since 5 December 2026; it was one a folder,
 /// `making.lock`, for a day), so programs that want different planets make
@@ -428,53 +423,60 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
 /// side by side they share the machine and the gain is small: about eighty
 /// seconds a planet either way. Two programs still never make the same
 /// planet, and one program still makes one planet at a time (`MAKING`).
-struct Turn(Option<PathBuf>, Option<std::fs::File>);
+struct Turn(Option<PathBuf>);
 
 /// The lock's file for a kept planet's file.
 fn turn_file(planet: &Path) -> PathBuf {
     planet.with_extension("making")
 }
 
-/// How many times running a lock's file may not be opened before the folder
-/// is taken for one that cannot be written to (a fifth of a second apart).
-const TURN_REFUSED: usize = 25;
+/// How long a planet's lock nobody has touched stands before another program
+/// takes it, seconds: the longest a planet's slowest step takes on a busy
+/// machine, several times over.
+const TURN_STALE_S: u64 = 600;
 
 impl Turn {
     fn take(planet: &Path) -> Turn {
-        let Some(dir) = planet.parent() else { return Turn(None, None) };
+        let Some(dir) = planet.parent() else { return Turn(None) };
         if std::fs::create_dir_all(dir).is_err() {
-            return Turn(None, None);
+            return Turn(None);
         }
         let lock = turn_file(planet);
-        let mut refused = 0;
         loop {
-            if planet.is_file() {
-                return Turn(None, None);
-            }
-            match std::fs::File::options().read(true).write(true).create(true).truncate(false).open(&lock) {
-                Ok(mut f) => match f.try_lock() {
-                    Ok(()) => {
-                        use std::io::Write;
-                        let _ = f.set_len(0);
-                        let _ = writeln!(f, "{}", std::process::id());
-                        return Turn(Some(lock), Some(f));
+            match std::fs::File::options().write(true).create_new(true).open(&lock) {
+                Ok(mut f) => {
+                    use std::io::Write;
+                    let _ = writeln!(f, "{}", std::process::id());
+                    return Turn(Some(lock));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if planet.is_file() {
+                        return Turn(None);
                     }
-                    Err(std::fs::TryLockError::WouldBlock) => {}
-                    Err(std::fs::TryLockError::Error(_)) => return Turn(None, None),
-                },
-                // (a lock's file just given up may refuse to be opened for a moment while it goes)
-                Err(_) if refused < TURN_REFUSED => refused += 1,
-                Err(_) => return Turn(None, None),
+                    let stale = std::fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() > TURN_STALE_S);
+                    if stale {
+                        let _ = std::fs::remove_file(&lock);
+                        continue;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+                Err(_) => return Turn(None),
             }
-            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+
+    /// Say the maker is still at work (`make_in_turn` calls it between its steps).
+    fn touch(&self) {
+        if let Some(p) = &self.0
+            && let Ok(f) = std::fs::File::options().append(true).open(p)
+        {
+            let _ = f.set_modified(std::time::SystemTime::now());
         }
     }
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        // (the lock let go, then its file taken away)
-        drop(self.1.take());
         if let Some(p) = &self.0 {
             let _ = std::fs::remove_file(p);
         }
@@ -525,10 +527,10 @@ pub fn make(seed: u64, s: &Settings) -> Result<Area, String> {
 /// `make`, the region laid where the player put it (`at`, degrees north and
 /// east; `chosen`), or where the game puts it when `at` is None.
 pub fn make_at(seed: u64, s: &Settings, at: Option<(f64, f64)>) -> Result<Area, String> {
-    make_in_turn(seed, s, at, None)
+    make_in_turn(seed, s, at, &Turn(None), None)
 }
 
-fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, planet: Option<String>) -> Result<Area, String> {
+fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, turn: &Turn, planet: Option<String>) -> Result<Area, String> {
     let pw = match planet.as_deref().and_then(in_hand) {
         Some(pw) => pw,
         None => {
@@ -539,8 +541,10 @@ fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, planet: Option<
             isostate_globe::progress::say("the plates");
             MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let p = isostate_globe::make(seed, s);
+            turn.touch();
             isostate_globe::progress::say("the rivers' wear");
             let w = isostate_globe::wear(&p);
+            turn.touch();
             // the whole planet's views, kept beside its regions (a folder that cannot be written to
             // costs only the views)
             if let Some(name) = &planet {
@@ -1216,24 +1220,6 @@ mod tests {
         std::fs::write(&two, b"kept").unwrap();
         assert!(Turn::take(&two).0.is_none());
         drop(other);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A lock's file left by a program that quit or died while it made its planet is no lock:
-    /// the system let its lock go with the program, and the next to want the planet takes it at
-    /// once (it waited ten minutes until 18 December 2026).
-    #[test]
-    fn a_lock_left_behind_is_taken_at_once() {
-        let dir = std::env::temp_dir().join(format!("isostate-turn-left-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let planet = dir.join("planet-3-00000000000000cc.bin");
-        std::fs::write(turn_file(&planet), b"4242\n").unwrap();
-        let t0 = std::time::Instant::now();
-        let t = Turn::take(&planet);
-        assert!(t.0.is_some() && t0.elapsed().as_secs_f32() < 1.0, "{:?} after {:?}", t.0, t0.elapsed());
-        drop(t);
-        assert!(!turn_file(&planet).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
