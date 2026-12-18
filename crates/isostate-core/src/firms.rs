@@ -739,6 +739,17 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         // (a counted works' shops, each: `shop_K`)
         let tiny = st.shop_K(fid) < 0.03 * C.m_K0[m] && !building;
         let stale = building && K <= 0.0 && works::unbuilt_too_long(year - st.f_born[fid]);
+        // works (L): the shops of a counted works close as a flow while it loses,
+        // as each would after three years of loss with their years spread: a
+        // third of them after its first such year, half the rest after its
+        // second, the last after its third
+        let loss = st.f_loss_years[fid];
+        if loss > 0 && st.shops(fid) > 1.0 && !(insolvent || tiny || stale) && works::is_counted(st, C, P, fid) {
+            let share = 1.0 / (4 - loss.min(3)) as f64;
+            if works::close_shops(st, C, P, fid, share) {
+                continue;
+            }
+        }
         if insolvent || tiny || stale || st.f_loss_years[fid] >= 3 {
             closed.push(fid);
             continue;

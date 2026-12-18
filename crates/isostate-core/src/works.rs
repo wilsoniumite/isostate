@@ -235,6 +235,41 @@ impl State {
     }
 }
 
+/// Whether works `f` is a counted one: of a counted step, and its town's (a
+/// family's works are named).
+pub fn is_counted(st: &State, C: &Content, P: &Params, f: usize) -> bool {
+    counted(C, P, st.method(f)) && st.f_owner.get(f).is_none_or(|&o| o < 0)
+}
+
+/// L. `share` of counted works `f`'s shops close, a whole number of them and
+/// at least one: their capacity, what they had on order and their part of the
+/// cash go (the cash to the works' holders, `owners::pay_out`), and the
+/// ground they held is given back at the year's settling (`settle_ground`).
+/// False, and nothing done, where that would be every shop: the works closes.
+pub fn close_shops(st: &mut State, C: &Content, P: &Params, f: usize, share: f64) -> bool {
+    let n = st.shops(f);
+    let k = (n * share).round().max(1.0);
+    if k >= n {
+        return false;
+    }
+    let keep = 1.0 - k / n;
+    let _ = C;
+    st.f_K[f] *= keep;
+    st.f_order_K[f] *= keep;
+    st.f_order.row_mut(f).iter_mut().for_each(|v| *v *= keep);
+    if let Some(j) = st.f_joined.get_mut(f) {
+        *j *= keep;
+    }
+    st.f_labor[f] *= keep;
+    if st.f_cash[f] > 0.0 {
+        let out = st.f_cash[f] * (1.0 - keep);
+        st.f_cash[f] -= out;
+        crate::owners::pay_out(st, P, f, out);
+    }
+    st.f_shops[f] = n - k;
+    true
+}
+
 /// The counted records open now, by town, method and cell: where a new shop of
 /// a counted trade joins the shops already there. Only the town's own
 /// (no family holds them) take shops in.
@@ -283,6 +318,8 @@ pub fn join(st: &mut State, C: &Content, P: &Params, f: usize, K: f64, cash: f64
     ordered(st, C, P, f, K);
     st.f_shops[f] = st.shops(f) + 1.0;
     st.f_joined[f] += K;
+    // the new shop has lost no years
+    st.f_loss_years[f] = 0;
 }
 
 /// The capacity works `f` has on order for its own shops: its order less what
