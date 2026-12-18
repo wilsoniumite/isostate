@@ -54,7 +54,7 @@ pub enum Tab {
     Hand,
     /// a sandbox's: the island's rules (rulebook.rs)
     Rules,
-    /// every town standing, biggest first: a click picks one, a second takes the view there (Lexi 14)
+    /// every town standing, biggest first: a click opens its page, whose Go there takes the view there (Lexi 14)
     Towns,
     /// a sandbox's: the region's ideas as a timeline, in the wide place (ideas_plate.rs)
     Ideas,
@@ -1966,6 +1966,14 @@ pub fn how_to_read(p: &mut ChildSpawnerCommands, f: &Handle<Font>, says: &str) {
     p.spawn((text(f, "How to read it", 12.0, MUTED), tip));
 }
 
+/// A small badge on a panel, a term whose sentence is in its tooltip ("Past year").
+pub fn badge(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, says: &str) {
+    let tip = crate::tips::Tip::new(label, crate::tips::TipBody { term: label.to_string(), says: crate::words::glossary().pieces(says, None), ..default() });
+    p.spawn((Node { padding: UiRect::axes(Val::Px(7.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(8.0)), align_self: AlignSelf::Start, ..default() }, BackgroundColor(PAPER_2), tip)).with_children(|b| {
+        b.spawn(text(f, label, 11.5, MUTED));
+    });
+}
+
 /// Every town standing in the year on the clock, biggest first (Lexi 14: "an easily accessible
 /// list of towns, clicking on a town should bring up the info and highlight it, double clicking it
 /// should take you to it on the map").
@@ -1974,7 +1982,7 @@ fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: us
     let year = r.y0 + k as i32;
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
         row.spawn(text(f, &format!("{} towns \u{00b7} {year}", towns.len()), 13.0, MUTED));
-        how_to_read(row, f, "The biggest first. Click one to see it and light it on the map; click it again to go there.");
+        how_to_read(row, f, "The biggest first. Click one to open its page and light it on the map; Go there on its page takes the view to it.");
     });
     for (rank, (t, people)) in towns.into_iter().enumerate() {
         let town = &r.header.towns[t];
@@ -2002,25 +2010,14 @@ fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: us
     }
 }
 
-/// The Towns tab's rows: the town picked is lit, a click picks a town (its note opens and it is
-/// lit on the map), and a second click on the town already picked takes the view there.
+/// The Towns tab's rows: the town picked is lit, and a click picks a town (its page opens and it
+/// is lit on the map).
 #[allow(deprecated)]
-fn town_rows(
-    mut rows: Query<(&Interaction, &TownRow, &mut BackgroundColor)>,
-    changed: Query<(&Interaction, &TownRow), Changed<Interaction>>,
-    data: Res<Data>,
-    mut o: ResMut<crate::Orbit>,
-    mut picked: ResMut<crate::Picked>,
-) {
+fn town_rows(mut rows: Query<(&Interaction, &TownRow, &mut BackgroundColor)>, changed: Query<(&Interaction, &TownRow), Changed<Interaction>>, mut picked: ResMut<crate::Picked>) {
+    // (the town's page opens over the list, so the list is not clicked twice: Go there on the page
+    // takes the view to it, main.rs)
     for (i, row) in &changed {
-        if *i != Interaction::Pressed {
-            continue;
-        }
-        if picked.what == Some(crate::Pick::Town(row.0)) {
-            if let Some(town) = data.r.header.towns.get(row.0) {
-                crate::hand_tab::go_to(&data, &mut o, &mut picked, town.node);
-            }
-        } else {
+        if *i == Interaction::Pressed {
             (picked.what, picked.at) = (Some(crate::Pick::Town(row.0)), None);
         }
     }

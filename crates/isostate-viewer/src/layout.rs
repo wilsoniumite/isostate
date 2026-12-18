@@ -35,6 +35,10 @@ const TOAST_MIN_W: f32 = 220.0;
 const MAP_HEAD_W: f32 = 150.0;
 /// The news that comes up as it happens is at most this wide.
 pub const TOAST_W: f32 = 340.0;
+/// The head of a wide card (its title and its buttons), which the news stands under while the card is open.
+pub const WIDE_HEAD: f32 = 64.0;
+/// The padding of a wide card, which the news keeps inside.
+const WIDE_PAD: f32 = 16.0;
 
 /// A place on the screen.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -51,7 +55,8 @@ pub enum Slot {
     Clock,
     /// the map's column, under the clock
     Column,
-    /// the news as it happens: the top right corner of the map
+    /// the news as it happens: the top right corner of the map, or while a wide card is open,
+    /// the top right of that card under its head (the answers to edits made on it come there)
     Toasts,
     /// the timeline along the foot
     Timeline,
@@ -154,6 +159,16 @@ impl Rects {
         Rects { rail, panel, wide, page, clock, column, toasts, timeline, map_foot, map_head, map }
     }
 
+    /// The places while a wide card (a town's making, the ideas) is open: it stands over the map,
+    /// so the news stands on it, at its top right under its head, and over it (`TOAST_Z`).
+    pub fn with_wide_open(mut self) -> Rects {
+        let w = self.wide;
+        let tw = TOAST_W.min(w.w - 2.0 * WIDE_PAD).max(0.0);
+        let y = w.y + WIDE_HEAD;
+        self.toasts = R { x: w.right() - WIDE_PAD - tw, y, w: tw, h: (w.bottom() - WIDE_PAD - y).max(0.0) };
+        self
+    }
+
     pub fn get(&self, s: Slot) -> R {
         match s {
             Slot::Rail => self.rail,
@@ -176,6 +191,11 @@ pub fn wide(win: Vec2) -> Vec2 {
     let r = Rects::of(win.x, win.y, 0.0, 0.0, None).wide;
     Vec2::new(r.w, r.h)
 }
+
+/// The news's layer: over the wide cards (12) and the pages (11, and a good's 14), which the
+/// answers to the edits made on them must not be hidden under; under the tooltips and the cards
+/// that open and close a game.
+pub const TOAST_Z: i32 = 15;
 
 /// The places as they stand.
 #[derive(Resource, Default, Clone, Copy, Debug)]
@@ -204,6 +224,7 @@ fn place(
     panel: Res<PanelWidth>,
     mut layout: ResMut<Layout>,
     clocks: Query<(&Place, &ComputedNode)>,
+    wides: Query<(&Place, &Visibility)>,
     mut cards: Query<(Ref<Place>, &mut Node)>,
 ) {
     // the window's size; with none (pictures taken without one), the picture's, which the cameras draw
@@ -216,7 +237,10 @@ fn place(
     };
     // the clock's card is as tall as what it holds (a sandbox's has Run on)
     let clock_h = clocks.iter().find(|(p, _)| p.slot == Slot::Clock).map_or(0.0, |(_, c)| c.size().y * c.inverse_scale_factor);
-    let rects = Rects::of(size.x, size.y, top, clock_h, panel.0);
+    let mut rects = Rects::of(size.x, size.y, top, clock_h, panel.0);
+    if wides.iter().any(|(p, v)| p.slot == Slot::Wide && *v != Visibility::Hidden) {
+        rects = rects.with_wide_open();
+    }
     let moved = rects != layout.rects;
     if moved {
         *layout = Layout { rects };
@@ -281,6 +305,16 @@ mod tests {
                     assert!(!r.toasts.overlaps(&R { h: 40.0, ..r.map_head }), "the news and the chip overlap in a {w}x{h} window with the panel {panel:?}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_news_stands_on_a_wide_card_under_its_head_and_clear_of_the_column() {
+        for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0)] {
+            let r = Rects::of(w, h, 0.0, 132.0, Some(PANEL_W)).with_wide_open();
+            assert!(r.toasts.x >= r.wide.x && r.toasts.right() <= r.wide.right() && r.toasts.bottom() <= r.wide.bottom(), "{w}x{h}: {:?} {:?}", r.toasts, r.wide);
+            assert!(r.toasts.y >= r.wide.y + WIDE_HEAD && r.toasts.w > 200.0);
+            assert!(!r.toasts.overlaps(&r.column) && !r.toasts.overlaps(&r.clock));
         }
     }
 

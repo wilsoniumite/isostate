@@ -1999,7 +1999,7 @@ struct ShotPlanArgs {
 /// only by way of `game::next_clicks`, which comes after the pump in its chain
 /// and runs before `time_input`. A test holds it.
 fn year_systems(app: &mut App) {
-    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, follow::click, pick, label_clicks, inspect_panel).chain());
+    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, go_there, follow::click, pick, label_clicks, inspect_panel).chain());
     // the view kept on a train or an animal clicked (follow.rs; Lexi 153)
     follow::plugin(app);
 }
@@ -3052,11 +3052,11 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
             });
             });
     }
-    // news as it happens, top right under the tabs
+    // news as it happens, at the map's top right, or on a wide card while one is open (layout.rs)
     commands.spawn((
         Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(8.0), ..default() },
         layout::Place::fit(layout::Slot::Toasts),
-        GlobalZIndex(5),
+        GlobalZIndex(layout::TOAST_Z),
         ToastBox,
     ));
     // the note of what was clicked, in the panel's place beside the rail (layout.rs), over the
@@ -3095,7 +3095,12 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                     // the title; a town's is its name, which a click opens for typing a new one in its
                     // place (naming.rs; Lexi 22 and 68)
                     row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }, Interaction::default(), naming::RenameTitle));
-                    row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|b| ui::small_button(b, f, "Close", CloseNote));
+                    // Go there, on a town's page or a works': a page opened from a list stands over the list,
+                    // so the second click there that took the view to a town (Lexi 14) is this button now
+                    row.spawn(Node { flex_shrink: 0.0, column_gap: Val::Px(6.0), ..default() }).with_children(|b| {
+                        ui::small_button(b, f, "Go there", GoThere);
+                        ui::small_button(b, f, "Close", CloseNote);
+                    });
                 });
                 // MAKING: a town's chip that opens its making (town_flow.rs), at the top of the note and not
                 // under its long rows, where it was hard to find (Lexi 16)
@@ -3351,6 +3356,27 @@ fn toast_secs(kind: &str) -> f32 {
 /// The note on what was clicked: its Close.
 #[derive(Component)]
 struct CloseNote;
+
+/// The page's Go there: the view to the town or the works on the page, which stays open.
+#[derive(Component)]
+struct GoThere;
+
+#[allow(deprecated)]
+fn go_there(mut q: Query<(&Interaction, &mut Node), With<GoThere>>, picked: Res<Picked>, data: Res<Data>, mut o: ResMut<Orbit>) {
+    let cell = match picked.what {
+        Some(w @ (Pick::Town(_) | Pick::Firm(_))) => Some(pick_cell(&data.r, w)),
+        _ => None,
+    };
+    for (i, mut n) in &mut q {
+        let shown = if cell.is_some() { Display::Flex } else { Display::None };
+        if n.display != shown {
+            n.display = shown;
+        }
+        if let (Interaction::Pressed, Some(c)) = (i, cell) {
+            hand_tab::look_at(&data, &mut o, c);
+        }
+    }
+}
 
 #[allow(deprecated)]
 fn close_note(q: Query<&Interaction, (Changed<Interaction>, With<CloseNote>)>, mut picked: ResMut<Picked>) {
