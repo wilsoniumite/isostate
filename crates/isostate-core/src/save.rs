@@ -996,6 +996,8 @@ pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file:
         people: game.sim.st.pop.iter().sum::<f64>().max(0.0).round() as u64,
         started: game.started,
         edits: game.orders.len() + game.waiting.len(),
+        orders: game.orders.len(),
+        mark: mark_words(*order_marks(&game.orders).last().expect("the mark of no orders")),
         check: check(&game.sim),
         rules: rules_id(game.rules).fingerprint,
         auto,
@@ -1003,6 +1005,29 @@ pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file:
         ideas_by_sea: game.begun.ideas_by_sea,
         experimental: game.begun.experimental,
     }
+}
+
+/// The marks of a list of orders, each of the list as far as it: the first
+/// of no orders, the last of them all. Two lists of which one begins with
+/// the other have the same mark that far (FNV-1a, chained over each order as
+/// JSON).
+pub fn order_marks(orders: &[Given]) -> Vec<u64> {
+    let mut marks = Vec::with_capacity(orders.len() + 1);
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    marks.push(h);
+    for given in orders {
+        for b in serde_json::to_string(given).unwrap_or_default().bytes().chain([b'\n']) {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        marks.push(h);
+    }
+    marks
+}
+
+/// A mark as a save's head writes it (`Head::mark`).
+pub fn mark_words(mark: u64) -> String {
+    format!("{mark:016x}")
 }
 
 /// A save of `game` as the bytes of its file, with its head, and the blocks

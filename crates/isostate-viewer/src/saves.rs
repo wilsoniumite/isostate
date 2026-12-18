@@ -165,11 +165,16 @@ pub fn holds_orders(save: &Head) -> bool {
     save.edits > 0
 }
 
-/// A save ready to be written: its head, and the bytes of its file.
+/// A save ready to be written: its head, the bytes of its file, and the
+/// marks of its list of edits carried out as far as each
+/// (`save::order_marks`), by which the save already in its place is known to
+/// hold an edit this one does not (None: not known, and asked by the count of
+/// edits and the date alone).
 #[derive(Clone, Debug)]
 pub struct Kept {
     pub head: Head,
     pub bytes: Vec<u8>,
+    pub marks: Option<Vec<u64>>,
 }
 
 impl Kept {
@@ -177,7 +182,20 @@ impl Kept {
     #[cfg(test)]
     pub fn bare(head: Head) -> Kept {
         let bytes = isostate_core::state_file::file_bytes(&head, None, &[]);
-        Kept { head, bytes }
+        Kept { head, bytes, marks: None }
+    }
+
+    /// Whether the save `old`, of the same game, holds an edit this one does
+    /// not: its list of edits carried out is not where this one's begins (a
+    /// game taken back to before an edit and given another), or more edits
+    /// are in it, or it is later.
+    pub fn short_of(&self, old: &Head) -> bool {
+        let save = &self.head;
+        let other_list = match (&self.marks, old.mark.is_empty()) {
+            (Some(marks), false) => marks.get(old.orders).is_none_or(|&m| isostate_core::save::mark_words(m) != old.mark),
+            _ => false,
+        };
+        old.edits > 0 && (other_list || save.edits < old.edits || (save.year, save.month) < (old.year, old.month))
     }
 }
 
@@ -436,10 +454,11 @@ impl Saver {
             if let Some((old, file)) = here {
                 others = old.started != save.started || old.planet != save.planet;
                 // The same game, but the save that is here holds edits this one
-                // does not, or is later than it: the game was taken back to
-                // before an edit, or some years, and played another way. That game is in no other file, so it is set aside
-                // like another game's. (A game played on only ever adds to its edits.)
-                let fuller = !others && old.edits > 0 && (save.edits < old.edits || (save.year, save.month) < (old.year, old.month));
+                // does not, or is later than it: the game was taken back to before
+                // an edit, or some years, and played another way. That game is in no
+                // other file, so it is set aside like another game's. (A game played
+                // on only ever adds to its edits, so its list begins with the last's.)
+                let fuller = !others && kept.short_of(&old);
                 // (a game with nothing of the player's in it takes no place among
                 // those kept, and one set aside already by a write that then
                 // failed is not set aside twice)
@@ -867,6 +886,8 @@ mod tests {
                 month: self.month,
                 to: 1900,
                 edits: self.orders.len() + self.waiting.len(),
+                orders: self.orders.len(),
+                mark: isostate_core::save::mark_words(*isostate_core::save::order_marks(&self.orders).last().unwrap()),
                 check: format!("{:?}{:?}", self.orders, self.waiting),
                 land_model: 3,
                 start: "settled".into(),
@@ -882,7 +903,7 @@ mod tests {
 
     impl AsKept for Save {
         fn kept(&self) -> std::borrow::Cow<'_, Kept> {
-            std::borrow::Cow::Owned(Kept { head: self.head(), bytes: self.bytes() })
+            std::borrow::Cow::Owned(Kept { head: self.head(), bytes: self.bytes(), marks: Some(isostate_core::save::order_marks(&self.orders)) })
         }
     }
 
@@ -1009,6 +1030,33 @@ mod tests {
     /// A game nobody gave an order in: what a test start leaves.
     fn idle(started: u64, year: i64) -> Save {
         Save { orders: Vec::new(), ..save(started, year) }
+    }
+
+    /// A game taken back to before an edit and given another, saved when the
+    /// save of the first is still in its place (the keeper writes only the
+    /// last of the saves asked for while it writes): the two hold as many
+    /// edits and stand at the same month, but the first is in no other file,
+    /// so it is set aside whole. A game played on with an edit more is not.
+    #[test]
+    fn a_game_taken_back_and_given_another_edit_sets_the_first_aside() {
+        let dir = scratch("taken-back");
+        let path = dir.join("game.json");
+        let first = Save { orders: vec![Given { year: 1750, month: 0, order: people(1) }, Given { year: 1752, month: 3, order: people(2) }], ..save(1, 1752) };
+        let other = Save { orders: vec![Given { year: 1750, month: 0, order: people(1) }, Given { year: 1752, month: 3, order: people(3) }], ..save(1, 1752) };
+        let on = Save { orders: vec![Given { year: 1750, month: 0, order: people(1) }, Given { year: 1752, month: 3, order: people(3) }, Given { year: 1753, month: 1, order: people(4) }], ..save(1, 1753) };
+        let mut s = Saver::new(path.clone());
+        s.write(&first, false).unwrap();
+        // the take-back: the saver looks again at what is in its place
+        s.look_again();
+        s.write(&other, false).unwrap();
+        assert_eq!(read(&previous(&path)).unwrap(), first, "the game with the first edit is set aside");
+        assert_eq!(read(&path).unwrap(), other);
+        // played on from there: an edit more, and nothing more set aside
+        s.look_again();
+        s.write(&on, false).unwrap();
+        assert_eq!(read(&previous(&path)).unwrap(), first);
+        assert!(!game_before(&path, 2).exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1414,7 +1462,7 @@ mod tests {
         let mut again = Saver::new(path.clone());
         again.write(&got, true).unwrap();
         assert_eq!(read(&path).unwrap().year, 1751);
-        assert_eq!(std::fs::read_to_string(unread(&path)).unwrap().len(), 40);
+        assert_eq!(std::fs::read(unread(&path)).unwrap().len(), 40);
         assert_eq!(read(&earlier(&path, 1)).unwrap().year, 1751);
         assert_eq!(read(&earlier(&path, 2)).unwrap().year, 1750);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1442,7 +1490,7 @@ mod tests {
             new.write(&save(2, year), true).unwrap();
         }
         assert_eq!(read(&previous(&path)).unwrap(), save(1, 1789), "the years of the new game pushed the old one out");
-        assert_eq!(std::fs::read_to_string(unread(&path)).unwrap().len(), 40);
+        assert_eq!(std::fs::read(unread(&path)).unwrap().len(), 40);
         assert_eq!(files(&dir), ["game.1.json", "game.2.json", "game.json", "game.previous.json", "game.unread.json"]);
         assert!((1..=KEPT).all(|n| read(&earlier(&path, n)).unwrap().started == 2));
 

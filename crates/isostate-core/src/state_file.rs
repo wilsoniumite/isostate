@@ -907,8 +907,15 @@ pub struct Head {
     pub people: u64,
     /// when the game was begun, seconds since 1970: one game from another
     pub started: u64,
-    /// edits made by hand
+    /// edits made by hand: carried out, and waiting to be
     pub edits: usize,
+    /// the edits carried out (`save::Game::orders`), and the mark of their
+    /// list (`save::order_marks`): whether another save's list begins with
+    /// this one's, so that a game taken back and played another way is known
+    #[serde(default)]
+    pub orders: usize,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mark: String,
     /// the fingerprint of the run (`save::check`)
     pub check: String,
     /// the rules' fingerprint (`save::rules_id`)

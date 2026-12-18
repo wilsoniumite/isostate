@@ -726,17 +726,16 @@ impl Board {
 
     /// The board of a game opened from a save, which plays no years: its past
     /// as the run's record keeps it, read as a recorded run is read
-    /// (`record::pack`, `replay::parse`), and a cursor that has sent
-    /// everything so far. The run's file is written where the Markets panel
-    /// reads the books' years from (`goods_card::Record`).
+    /// (`record::pack`, `replay::parse`, from the bytes in memory: nothing is
+    /// written to the disk), and a cursor that has sent everything so far.
     fn opened(sim: &iso::Sim) -> Result<Board, String> {
         let bytes = iso::record::pack(&sim.st, &sim.content, &sim.params, &sim.events, &sim.rec, "a saved game", false);
-        let path = std::env::temp_dir().join(format!("isostate-opened-{}.bin", std::process::id()));
-        std::fs::write(&path, &bytes).map_err(|e| format!("cannot write the opened game's record to {}: {e}", path.display()))?;
-        let mut r = replay::parse(&path.to_string_lossy(), &bytes)?;
-        if let Some(record) = r.goods.record.as_mut() {
-            crate::goods_card::Record::with_params(record);
-        }
+        let mut r = replay::parse("the saved game's record", &bytes)?;
+        drop(bytes);
+        // the books' years are the game's own, which the Markets panel asks the game's thread for
+        // as it asks in any game played (`goods_card`): the record's index of them, which reads a
+        // recorded run's file, is not wanted
+        r.goods.record = None;
         // the years played so far, and not the years the record is made ready for
         r.filled = ((sim.year - sim.content.start_year).max(0) as usize).min(r.ny);
         // the series as a game watched has them, month by month from the run's own (a recorded run
@@ -1197,25 +1196,32 @@ fn kept_of(game: &Game, packed: &mut iso::state_file::Packed, picture: Option<&[
     let name = saves::save_name(saves::name_given(&saves::folder(), game.started).as_deref(), game.sim.params.seed);
     let (head, bytes, now) = iso::save::file_of(game, &name, true, picture, saves::now(), packed);
     *packed = now;
-    saves::Kept { head, bytes }
+    saves::Kept { head, bytes, marks: Some(iso::save::order_marks(&game.orders)) }
 }
 
-/// A save asked of the keeper: the game as it stood, copied, and whether a
-/// year ended with it (`Saver::write`); or that the place is to be looked at
-/// again at the next write (`Saver::look_again`).
-enum Keep {
-    Game(Box<Game>, bool),
-    LookAgain,
+/// What waits for the keeper: the latest copy of the game asked to be
+/// saved, whether a year ended among the saves asked for since the last was
+/// written (`Saver::write`), whether the place is to be looked at again at
+/// the next write (`Saver::look_again`), and whether the game is being left.
+#[derive(Default)]
+struct Asked {
+    game: Option<Box<Game>>,
+    year_end: bool,
+    look_again: bool,
+    left: bool,
 }
 
 /// Keeps the game saved, on a thread of its own: a save is packed and written
 /// from a copy of the game (a few seconds in 1900), so the simulation plays on
 /// meanwhile. Only the latest save asked for is written: one asked for while
-/// another is being written takes the place of any that waited before it. It
+/// another is being written takes the place of the one that waited, which is
+/// let go at once: two copies are held at the most (the one being written,
+/// and the one that waits; about a gigabyte each in 1900), and a third only
+/// for the moment it takes the place of the one that waited. It
 /// tells the interface once when saving starts to fail and once when it works
 /// again.
 struct Keeper {
-    tx: Option<mpsc::Sender<Keep>>,
+    asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -1224,23 +1230,25 @@ impl Keeper {
     /// is told once and not every year. `picture`: the last picture taken of
     /// the window, which goes in each save.
     fn new(mut saver: Saver, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture) -> Keeper {
-        let (tx, rx) = mpsc::channel::<Keep>();
+        let asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)> = Default::default();
+        let theirs = asked.clone();
         let thread = std::thread::Builder::new()
             .name("isostate-saves".into())
-            .spawn(move || {
-                while let Ok(first) = rx.recv() {
-                    // the latest game asked for, and whether any year ended among those asked for
-                    let (mut game, mut year_end) = (None, false);
-                    for keep in std::iter::once(first).chain(rx.try_iter()) {
-                        match keep {
-                            Keep::Game(g, end) => {
-                                game = Some(g);
-                                year_end |= end;
-                            }
-                            Keep::LookAgain => saver.look_again(),
-                        }
+            .spawn(move || loop {
+                let (game, year_end, look_again, left) = {
+                    let (lock, wake) = &*theirs;
+                    let Ok(mut a) = lock.lock() else { return };
+                    while a.game.is_none() && !a.look_again && !a.left {
+                        let Ok(woken) = wake.wait(a) else { return };
+                        a = woken;
                     }
-                    let Some(game) = game else { continue };
+                    let a = &mut *a;
+                    (a.game.take(), std::mem::take(&mut a.year_end), std::mem::take(&mut a.look_again), a.left)
+                };
+                if look_again {
+                    saver.look_again();
+                }
+                if let Some(game) = game {
                     let png = picture.lock().ok().and_then(|p| p.clone());
                     let now = saver.write(&kept_of(&game, &mut packed, png.as_deref()), year_end);
                     drop(game);
@@ -1251,30 +1259,47 @@ impl Keeper {
                         saved = now.is_ok();
                         let _ = tell.send(Msg::Unsaved(now.err()));
                     }
+                    // (a save asked for while this one was written is written before the game is left)
+                    continue;
+                }
+                if left {
+                    return;
                 }
             })
             .ok();
-        Keeper { tx: Some(tx), thread }
+        Keeper { asked, thread }
     }
 
-    /// Save the game as it stands: a copy of it is taken now, and written on the keeper's thread.
-    fn keep(&self, game: &Game, year_end: bool) {
-        if let Some(tx) = &self.tx {
-            let _ = tx.send(Keep::Game(Box::new(game.clone()), year_end));
+    fn ask(&self, with: impl FnOnce(&mut Asked)) {
+        let (lock, wake) = &*self.asked;
+        if let Ok(mut a) = lock.lock() {
+            with(&mut a);
+            wake.notify_one();
         }
+    }
+
+    /// Save the game as it stands: a copy of it is taken now, and written on
+    /// the keeper's thread. A copy that waited for it is let go.
+    fn keep(&self, game: &Game, year_end: bool) {
+        let copy = Box::new(game.clone());
+        let mut before = None;
+        self.ask(|a| {
+            before = a.game.replace(copy);
+            a.year_end |= year_end;
+        });
+        // (the copy let go out of the lock)
+        drop(before);
     }
 
     fn look_again(&self) {
-        if let Some(tx) = &self.tx {
-            let _ = tx.send(Keep::LookAgain);
-        }
+        self.ask(|a| a.look_again = true);
     }
 }
 
 impl Drop for Keeper {
     /// The last save asked for is written before the game is left.
     fn drop(&mut self) {
-        self.tx = None;
+        self.ask(|a| a.left = true);
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
