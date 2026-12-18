@@ -127,7 +127,7 @@ macro_rules! bin_num {
         }
     )*};
 }
-bin_num!(f64, f32, i64, i32, i16, u64, u32, u8);
+bin_num!(f64, f32, i64, i32, i16, u64, u32, u16, u8);
 
 impl Bin for usize {
     fn put(&self, w: &mut Vec<u8>) {
