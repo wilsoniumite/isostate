@@ -150,9 +150,9 @@ impl WorksParams {
 pub struct Steps {
     /// The first step, held in place so that a works of one step asks for no
     /// list of its own.
-    first: usize,
+    pub(crate) first: usize,
     /// The steps after the first, in order: none today.
-    more: Vec<usize>,
+    pub(crate) more: Vec<usize>,
 }
 
 impl Steps {
