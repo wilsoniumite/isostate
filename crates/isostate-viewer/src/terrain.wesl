@@ -1625,10 +1625,6 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
     return mix(fen, sm, sp.salt);
 }
 
-// The row of the field's numbers of the cell a spot is in, or -1 where it has
-// none: kept in its first and third numbers, the remainder by 2048 and how many
-// times it goes in (conditions.rs `ROW_SPLIT`), each a whole number a half float
-// holds.
 // How far off a spot its place is read where the field's cells' sides are not
 // the land's (`field_cell`), `r` the most, by two noises of its own.
 fn ragged_off(p: vec2<f32>, r: f32) -> vec2<f32> {
@@ -1638,6 +1634,10 @@ fn ragged_off(p: vec2<f32>, r: f32) -> vec2<f32> {
     );
 }
 
+// The row of the field's numbers of the cell a spot is in, or -1 where it has
+// none: kept in its first and third numbers, the remainder by 2048 and how many
+// times it goes in (conditions.rs `ROW_SPLIT`), each a whole number a half float
+// holds.
 fn field_row(p: vec2<f32>) -> i32 {
     let t = textureLoad(field_tex, vec2<i32>(floor(p)), 0);
     return i32(round(t.x)) + 2048 * i32(round(t.z)) - 1;
@@ -1723,8 +1723,6 @@ fn cover_colour(c: vec2<i32>, i: i32, at_rest: bool) -> vec3<f32> {
     return textureLoad(field_tex, vec2<i32>(i + select(0, COVERS, at_rest), i32(ground_field.size.y)), 0).rgb;
 }
 
-// Shares of the kinds of ground with one more of them, `k`, laid over the rest
-// as far as `a`: each of the rest kept as far as it shows through.
 // Each kind of ground's share of a spot (rock, dry, fresh, moist, wet, shore),
 // each laid over those before it (`laid`): fresh into dry into rock, with the
 // rock coming through in slabs; the moist hollows; the shore, and the marsh's
@@ -1744,6 +1742,8 @@ fn site_shares(k: vec4<f32>, marsh: f32, n: f32, fine: f32) -> array<f32, 6> {
     return w;
 }
 
+// Shares of the kinds of ground with one more of them, `k`, laid over the rest
+// as far as `a`: each of the rest kept as far as it shows through.
 fn laid(w: array<f32, 6>, k: i32, a: f32) -> array<f32, 6> {
     var v = w;
     for (var i = 0; i < 6; i++) {

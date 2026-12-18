@@ -75,11 +75,11 @@ impl Year {
     /// is its place's own by half or more (`Field::drawn_at`'s second), of the place the ground
     /// shows there, on the year's woods' floor.
     pub fn bed_at(&self, g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32) -> Option<Bed> {
-        let (k, toned) = g.conditions.drawn_at(x, z)?;
+        let (_, toned) = g.conditions.drawn_at(x, z)?;
         if toned < 0.5 || (g.conditions.farmed && !matches!(world::class_at(g, &self.land, x, z), world::WOOD | world::HEATH | world::PASTURE)) {
             return None;
         }
-        what::bed_on(g, cat, x, z, phase, k, |x, z| crate::sites::floor_on(&self.floors, g.sites.w, g.sites.h, x, z))
+        what::bed_on(g, cat, x, z, phase, |x, z| crate::sites::floor_on(&self.floors, g.sites.w, g.sites.h, x, z))
     }
 }
 

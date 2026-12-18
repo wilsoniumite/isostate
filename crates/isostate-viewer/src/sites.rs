@@ -422,7 +422,7 @@ impl SiteGrid {
     /// where they are not worked out.
     #[allow(dead_code)]
     pub fn floor_at(&self, x: f32, z: f32) -> [f32; 2] {
-        between(&self.floors, self.w, self.h, x, z).unwrap_or([1.0; 2])
+        floor_on(&self.floors, self.w, self.h, x, z)
     }
 }
 

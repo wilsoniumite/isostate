@@ -246,7 +246,7 @@ fn water(place: &Place, f: &Flower, site: Site, phase: f32) -> f32 {
 }
 
 /// The flower whose drift a click on the ground at a spot (in cells) falls in at a phase of the
-/// year, if any: of the place there (`conditions::Field::place_at`), on the kind of ground there
+/// year, if any: of the place there (`conditions::Field::drawn_at`), on the kind of ground there
 /// (sites.rs `site_at`), each of its flowers (`Catalogue::flowers_of`) out as far as it carpets
 /// the kinds of ground there by their shares (`Catalogue::covering`, `sites::shares_at`) with the
 /// water to grow in, in its weeks on land as cold as the spot, on the woods' floor alone or the
@@ -255,14 +255,16 @@ fn water(place: &Place, f: &Flower, site: Site, phase: f32) -> f32 {
 /// lays them (terrain.wesl `conditions_ground`); and of two whose drifts meet there, the one drawn
 /// over the other, the later.
 pub fn bed_at(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32) -> Option<Bed> {
-    bed_on(g, cat, x, z, phase, g.conditions.place_at(x, z)?, |x, z| g.sites.floor_at(x, z))
+    bed_on(g, cat, x, z, phase, |x, z| g.sites.floor_at(x, z))
 }
 
-/// The flower whose drift a click at a spot falls in, as `bed_at` finds it, of the place by its
-/// place among the field's (`k`), with how far the spot is the woods' floor and how far the open
-/// ground at a spot (`floor`): a game's, whose places reach ragged into their neighbours' and
-/// whose woods' floor is its year's (what_here.rs).
-pub fn bed_on(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32, k: usize, floor: impl Fn(f32, f32) -> [f32; 2]) -> Option<Bed> {
+/// The flower whose drift a click at a spot falls in, as `bed_at` finds it, of the place the
+/// ground shows there (`conditions::Field::drawn_at`: on a game's land, ragged into its
+/// neighbours'; at the showcase, whose cells' sides are its land's, the cell's own), with how far
+/// the spot is the woods' floor and how far the open ground at a spot (`floor`): a game's year's
+/// (what_here.rs).
+pub fn bed_on(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32, floor: impl Fn(f32, f32) -> [f32; 2]) -> Option<Bed> {
+    let (k, _) = g.conditions.drawn_at(x, z)?;
     let place = g.conditions.places.get(k)?;
     let site = crate::sites::site_at(g, x, z, place.waters())?;
     let cold = crate::sites::cold_at(g, x, z, Some(site), place.station());

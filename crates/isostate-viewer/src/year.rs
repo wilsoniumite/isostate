@@ -945,8 +945,14 @@ pub fn rebuild_year(
             if let Some(animals) = sc.animals {
                 commands.insert_resource(crate::wildlife::Arriving(animals));
             }
-            // and its living things, for a click to say what each is (what_here.rs)
-            commands.insert_resource(crate::what_here::Living(sc.living));
+            // and its living things, for a click to say what each is (what_here.rs), the last
+            // year's let go of off the main thread: a hundred thousand plants and more
+            let living = sc.living;
+            commands.queue(move |world: &mut World| {
+                let mut on = world.get_resource_or_insert_with(crate::what_here::Living::default);
+                let gone = std::mem::replace(&mut on.0, living);
+                AsyncComputeTaskPool::get().spawn(async move { drop(gone) }).detach();
+            });
             // trains: one for every eight units of line, up to three, spread along it. While
             // the lines are as they were the trains run on from where they are: a new year
             // does not send every train back to where it started, nor does a year built

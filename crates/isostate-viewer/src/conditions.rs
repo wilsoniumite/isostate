@@ -478,18 +478,12 @@ impl Field {
     /// (`ragged`), the cell's a little way off by two noises of the spot's own (`ragged_off`),
     /// but its own where that one has none; none where its own has none.
     pub fn drawn_at(&self, x: f32, z: f32) -> Option<(usize, f32)> {
-        let cell = |x: f32, z: f32| {
-            if x < 0.0 || z < 0.0 || x >= self.w as f32 || z >= self.h as f32 {
-                return None;
-            }
-            self.cells.get(z as usize * self.w + x as usize).copied().flatten()
-        };
-        let own = cell(x, z)?;
+        let own = self.cell(x, z)?;
         if self.ragged <= 0.0 {
             return Some(own);
         }
         let q = (Vec2::new(x, z) + ragged_off(Vec2::new(x, z), self.ragged)).clamp(Vec2::ZERO, Vec2::new(self.w as f32, self.h as f32) - 0.001);
-        Some(cell(q.x, q.y).unwrap_or(own))
+        Some(self.cell(q.x, q.y).unwrap_or(own))
     }
 
     /// The stages through the year of the river whose floods reach a spot (in cells): its cell's

@@ -21,12 +21,13 @@ use crate::world::Ground;
 /// How many spots across a cell the land is read at, and so down it.
 const SPOTS: usize = 2;
 
-/// What one place grows and keeps, on how much of its land.
+/// What one place grows and keeps, on how much of its land: its plants and those under the trees
+/// on so much each, its flowers and its animals on all of it.
 struct OnPlace {
     land: f32,
     plants: Vec<f32>,
     under: Vec<f32>,
-    flowers: Vec<(String, f32)>,
+    flowers: Vec<String>,
     animals: Vec<usize>,
 }
 
@@ -71,7 +72,7 @@ pub fn of(g: &Ground, cat: &Catalogue) -> String {
                 }
             }
             let land = ground.iter().sum::<f32>();
-            let flowers = cat.flowers_of(p).into_iter().filter(|&(_, w)| w > 0.0).map(|(f, _)| (f.name.clone(), land)).collect();
+            let flowers = cat.flowers_of(p).into_iter().filter(|&(_, w)| w > 0.0).map(|(f, _)| f.name.clone()).collect();
             let animals = Keeps::of_land(cat, k, p, ground).animals().collect();
             OnPlace { land, plants, under, flowers, animals }
         })
@@ -92,8 +93,8 @@ pub fn of(g: &Ground, cat: &Catalogue) -> String {
             plants[i] += o.plants[i];
             under[i] += o.under[i];
         }
-        for (name, a) in &o.flowers {
-            *flowers.entry(name.clone()).or_default() += a;
+        for name in &o.flowers {
+            *flowers.entry(name.clone()).or_default() += o.land;
         }
         for &i in &o.animals {
             animals[i] += o.land;
@@ -115,7 +116,7 @@ pub fn of(g: &Ground, cat: &Catalogue) -> String {
     let biomes: Vec<(String, f32)> = biomes.into_iter().collect();
     let even = spread(&biomes);
     let mut s = String::new();
-    s.push_str(&format!("the land: {} km² over {} places\n", thousands(land), on.len()));
+    s.push_str(&format!("the land: {} km² over {} places\n", crate::ui::thousands(land), on.len()));
     s.push_str(&format!("biomes: {} ({:.1} as evenly spread)\n  {}\n", biomes.len(), even, shares(&biomes, land)));
     let grounds: Vec<(String, f32)> = Site::ALL.iter().map(|s| (s.name().to_string(), sites[s.index()])).collect();
     s.push_str(&format!("kinds of ground:\n  {}\n", shares(&grounds, land)));
@@ -144,20 +145,6 @@ fn shares(parts: &[(String, f32)], land: f32) -> String {
     by.iter().map(|(name, a)| format!("{name} {:.0}%", 100.0 * a / land.max(1e-6))).collect::<Vec<_>>().join(", ")
 }
 
-/// A number of square kilometres with its thousands set apart.
-fn thousands(v: f32) -> String {
-    let n = v.round() as i64;
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, ch) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,7 +157,7 @@ mod tests {
         let one = vec![("a".to_string(), 98.0), ("b".to_string(), 1.0), ("c".to_string(), 1.0)];
         assert!(spread(&one) < 1.15 && spread(&one) > 1.0);
         assert_eq!(spread(&[]), 0.0);
-        assert_eq!(thousands(13400.4), "13,400");
+        assert_eq!(crate::ui::thousands(13400.4), "13,400");
         assert_eq!(shares(&[("a".to_string(), 1.0), ("b".to_string(), 3.0)], 4.0), "b 75%, a 25%");
     }
 }

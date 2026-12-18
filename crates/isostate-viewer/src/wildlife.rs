@@ -164,10 +164,11 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
     let lean: std::collections::HashMap<usize, u128> = keeps
         .par_iter()
         .filter(|kp| kp.any() && field.places[kp.place].has_lean())
-        .map(|kp| (kp.place, field.places[kp.place].lean_steps(STEPS).iter().enumerate().fold(0u128, |bits, (k, &l)| bits | (l as u128) << k)))
+        .map(|kp| (kp.place, steps_bits(&field.places[kp.place].lean_steps(STEPS))))
         .collect();
-    // and its coldest months, for the animals that only winter there (`Animal::visits`)
-    let coldest = |place: usize| field.places[place].coldest_steps(STEPS).iter().enumerate().fold(0u128, |bits, (k, &c)| bits | (c as u128) << k);
+    // and its coldest months, for the animals that only winter there (`Animal::visits`), each
+    // place's the first time one of them is set down there
+    let mut coldest: std::collections::HashMap<usize, u128> = std::collections::HashMap::new();
     let mut sets: Vec<(Shown, Vec<Beast>)> = Vec::new();
     for (part, herd) in herds.into_iter().enumerate() {
         // each beast's new place in its set, for the rest of its group to keep with it by
@@ -175,7 +176,7 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
         for (n, mut b) in herd.beasts.into_iter().enumerate() {
             let bits = lean.get(&b.place).copied().unwrap_or(0);
             let shown = match part {
-                _ if cat.animals[b.kind].visits => Shown::Steps(coldest(b.place)),
+                _ if cat.animals[b.kind].visits => Shown::Steps(*coldest.entry(b.place).or_insert_with(|| steps_bits(&field.places[b.place].coldest_steps(STEPS)))),
                 0 if bits == 0 => Shown::Always,
                 0 => Shown::Steps(!bits),
                 1 => Shown::Steps(bits),
@@ -194,6 +195,12 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
         }
     }
     YearAnimals { sets, land, thicket }
+}
+
+/// The steps of the year a thing is in (`Place::lean_steps`, `Place::coldest_steps`), each a bit,
+/// the first the lowest.
+fn steps_bits(steps: &[bool]) -> u128 {
+    steps.iter().enumerate().fold(0u128, |bits, (k, &on)| bits | (on as u128) << k)
 }
 
 /// A year's animals on their way to the screen (`arrive`), from the build of a whole year

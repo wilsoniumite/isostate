@@ -344,8 +344,7 @@ mod tests {
     /// Mac's app in its Resources; a program with no such folder has none.
     #[test]
     fn the_carried_planets_are_beside_the_program() {
-        let dir = std::env::temp_dir().join(format!("isostate-carried-folder-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::saves::test_dir("carried-folder");
         let game = dir.join("isolated-state-0.3.0");
         std::fs::create_dir_all(&game).unwrap();
         assert_eq!(folder_from(&game), None);
@@ -362,8 +361,7 @@ mod tests {
     /// of other code and of planets no longer carried, and nothing else.
     #[test]
     fn a_kept_folder_holds_this_programs_planets_alone() {
-        let dir = std::env::temp_dir().join(format!("isostate-carried-clear-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::saves::test_dir("carried-clear");
         std::fs::create_dir_all(&dir).unwrap();
         let files = ["planet-7-aaaa.bin", "planet-7-aaaa.views", "planet-7-bbbb.bin", "planet-7-bbbb.views", "planet-3-cccc-dddd.bin", "notes.txt", "planet-7-aaaa.making"];
         for f in files {
