@@ -504,7 +504,12 @@ fn draw_plan(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
             chart::spawn_lines(col, f, images, &c, &|v| unit.words(v));
         }
         for note in &plan.notes {
-            col.spawn(text(f, note, 12.5, MUTED));
+            // (a note of more than a few words goes into a tooltip)
+            if note.split_whitespace().count() > 12 {
+                crate::ui::how_to_read(col, f, note);
+            } else {
+                col.spawn(text(f, note, 12.5, MUTED));
+            }
         }
     });
 }
@@ -514,7 +519,10 @@ fn draw_plan(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
 /// reckoning of pay by class at `dials`.
 pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, dials: Dials) {
     let year = r.y0 + k as i32;
-    p.spawn(text(f, &format!("The region's work and its owners, year by year. The marker and the figures are {year}."), 13.0, MUTED));
+    p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
+        row.spawn(text(f, &format!("Work and owners \u{00b7} {year}"), 13.0, MUTED));
+        crate::ui::how_to_read(row, f, &format!("The region's work and its owners, year by year. The marker and the figures are {year}."));
+    });
     // pay by class first, when there is any: it is the question the half is opened for once machines come
     if r.series_names.iter().any(|s| s == HAND_ROWS[0]) {
         p.spawn((
@@ -524,7 +532,7 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
         .with_children(|h| {
             h.spawn(text(f, "Pay by class of task, reckoned and not played", 15.0, INK));
         });
-        p.spawn(text(f, &pay_about(dials), 12.5, MUTED));
+        crate::ui::how_to_read(p, f, &pay_about(dials));
         match pay_charts(r, k, dials) {
             Some((first, plans)) => {
                 for plan in plans.iter().filter(|p| p.shown()) {

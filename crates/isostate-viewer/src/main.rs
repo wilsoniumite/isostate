@@ -34,6 +34,7 @@ mod conditions;
 mod course;
 mod cursor;
 mod diagnostics;
+mod edit_here;
 mod fields;
 mod frames;
 mod game;
@@ -50,6 +51,7 @@ mod inspector;
 // ISLAND-MAP: the start page's small map of a new island, made off the main thread (island_map.rs)
 mod island_map;
 mod lab;
+mod layout;
 mod live;
 mod living;
 mod sites;
@@ -91,6 +93,8 @@ mod tips;
 mod town_ideas;
 // MAKING: a town's making as a panel (town_flow.rs)
 mod town_flow;
+mod town_page;
+mod trail;
 mod traffic;
 mod stock;
 mod trains;
@@ -1645,6 +1649,10 @@ fn main() {
         .insert_resource(picked)
         .init_resource::<Rails>()
         .add_plugins(ui::plugin)
+        .add_plugins(layout::plugin)
+        .add_plugins(trail::plugin)
+        .add_plugins(town_page::plugin)
+        .add_plugins(edit_here::plugin)
         .add_plugins(game::plugin)
         .add_plugins(sandbox::plugin)
         .add_plugins(hand_tab::plugin)
@@ -1989,7 +1997,7 @@ struct ShotPlanArgs {
 /// only by way of `game::next_clicks`, which comes after the pump in its chain
 /// and runs before `time_input`. A test holds it.
 fn year_systems(app: &mut App) {
-    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, follow::click, pick, label_clicks, inspect_panel).chain());
+    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, go_there, follow::click, pick, label_clicks, inspect_panel).chain());
     // the view kept on a train or an animal clicked (follow.rs; Lexi 153)
     follow::plugin(app);
 }
@@ -3019,22 +3027,19 @@ fn relief_said(relief: f32) -> Option<(String, String)> {
 /// The smallest window the game opens, in logical pixels (pictures with no window may be any size).
 const MIN_WINDOW: (f32, f32) = (1280.0, 720.0);
 
-/// How far the news as it happens and the note on what was clicked stand from the window's right edge.
-const TOAST_RIGHT: f32 = 14.0;
-/// The width of the note on what was clicked.
-const INSPECT_W: f32 = 380.0;
-
 // Interaction is deprecated in Bevy 0.20; see the note at the top of ui.rs
 #[allow(deprecated)]
 fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     let f = &font.0;
-    // the relief drawn, when it is not the game's own: a small line at the bottom right, over the
-    // timeline (under the note on what was clicked, when one is open), and in its tooltip that
+    // the relief drawn, when it is not the game's own: a small line at the foot of the map, at its
+    // right (layout.rs), and in its tooltip that
     // every number shown is true (`newland::relief`)
     if let Some(said) = relief_said(crate::newland::relief()) {
         commands
-            .spawn((
-                Node { position_type: PositionType::Absolute, right: Val::Px(TOAST_RIGHT), bottom: Val::Px(74.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+            .spawn((Node { justify_content: JustifyContent::End, align_items: AlignItems::End, ..default() }, layout::Place::fill(layout::Slot::MapFoot)))
+            .with_children(|foot| {
+            foot.spawn((
+                Node { padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
                 BackgroundColor(PAPER),
                 GlobalZIndex(4),
                 Interaction::default(),
@@ -3043,45 +3048,30 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
             .with_children(|p| {
                 p.spawn(ui::text(f, &said.0, 12.5, ui::MUTED));
             });
+            });
     }
-    // news as it happens, top right under the tabs
-    commands.spawn((crate::window_memory::HudTop::default(),
-        Node {
-            position_type: PositionType::Absolute,
-            right: Val::Px(TOAST_RIGHT),
-            top: Val::Px(86.0),
-            width: Val::Px(340.0),
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(8.0),
-            ..default()
-        },
-        GlobalZIndex(5),
+    // news as it happens, at the map's top right, or on a wide card while one is open (layout.rs)
+    commands.spawn((
+        Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(8.0), ..default() },
+        layout::Place::fit(layout::Slot::Toasts),
+        GlobalZIndex(layout::TOAST_Z),
         ToastBox,
     ));
-    // the inspector, bottom right above the timeline. It stands on the timeline's card and grows
-    // upward with what it has to say, as far as the bar across the top and no further: its
-    // room is the column between the two, and past that its lines scroll under its title
-    // (a square at the seat can list every works the family could build there)
+    // the note of what was clicked, in the panel's place beside the rail (layout.rs), over the
+    // panel's list: past its room its lines scroll under its title
     commands
-        .spawn((crate::window_memory::HudTop::default(),
-            Node {
-                position_type: PositionType::Absolute,
-                right: Val::Px(TOAST_RIGHT),
-                top: Val::Px(86.0),
-                bottom: Val::Px(70.0),
-                width: Val::Px(INSPECT_W),
-                flex_direction: FlexDirection::Column,
-                justify_content: JustifyContent::End,
-                ..default()
-            },
-            GlobalZIndex(10),
+        .spawn((
+            Node { flex_direction: FlexDirection::Column, ..default() },
+            layout::Place::fill(layout::Slot::Panel),
+            GlobalZIndex(11),
             Visibility::Hidden,
             InspectPanel,
         ))
         .with_children(|room| {
             room.spawn((
                 Node {
-                    max_height: Val::Percent(100.0),
+                    // (as tall as the panel's place, as the rail's pages are)
+                    height: Val::Percent(100.0),
                     padding: UiRect::new(Val::Px(16.0), Val::Px(16.0 - ui::THUMB_ROOM), Val::Px(12.0), Val::Px(14.0)),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(4.0),
@@ -3096,20 +3086,34 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
             ))
             .with_children(|p| {
                 let card = p.target_entity();
+                // the panel's trail: the rail's page this was opened from (trail.rs)
+                p.spawn((trail::row(), trail::ThingTrail));
                 // the title, and Close, which puts the note away as Escape does (Lexi 6)
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(10.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }).with_children(|row| {
                     // the title; a town's is its name, which a click opens for typing a new one in its
                     // place (naming.rs; Lexi 22 and 68)
                     row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }, Interaction::default(), naming::RenameTitle));
-                    row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|b| ui::small_button(b, f, "Close", CloseNote));
+                    // Go there, on a town's page or a works': a page opened from a list stands over the list,
+                    // so the second click there that took the view to a town (Lexi 14) is this button now
+                    row.spawn(Node { flex_shrink: 0.0, column_gap: Val::Px(6.0), ..default() }).with_children(|b| {
+                        ui::small_button(b, f, "Go there", GoThere);
+                        ui::small_button(b, f, "Close", CloseNote);
+                    });
                 });
                 // MAKING: a town's chip that opens its making (town_flow.rs), at the top of the note and not
                 // under its long rows, where it was hard to find (Lexi 16)
                 p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() }, town_flow::MakingBlock));
                 ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(4.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, InspectBody, |p| {
-                    p.spawn((text(f, "", 14.0, MUTED), InspectText));
+                    // what the note says of the thing, as terms and figures (`inspect_panel`)
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, InspectText));
+                    // a town's page, as terms, figures and bars (town_page.rs)
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), ..default() }, town_page::TownPage));
                     // a firm's card, as terms and numbers (firm_card.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), ..default() }, firm_card::FirmCard));
+                    // in a game at the present, the hand's edits of a works or a square, and the works
+                    // that may stand on the square (edit_here.rs, sandbox.rs)
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), ..default() }, edit_here::ThingEdits));
+                    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), ..default() }, sandbox::ToolSlot));
                     // in a sandbox, what the simulation knows of the thing (inspector.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, inspector::InspectorBlock));
 
@@ -3265,19 +3269,15 @@ fn toasts(
     font: Res<UiFont>,
     ui: Res<UiState>,
     sheet: Option<Res<shots::Sheet>>,
-    picked: Res<Picked>,
+    layout: Res<layout::Layout>,
+    mut over_wide: Local<bool>,
     mut boxq: Query<(Entity, Option<&Children>, &mut Visibility, &mut Node), With<ToastBox>>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
-    // with the news open the panel says it all; the standard shots are of the island, not the news
-    for (_, _, mut v, mut node) in &mut boxq {
-        v.set_if_neq(if ui.tab == Some(ui::Tab::News) || sheet.is_some() { Visibility::Hidden } else { Visibility::Inherited });
-        // the note on what was clicked stands at the right and can grow to the top (a long Build list):
-        // while it is open the news stands to the left of it rather than under it
-        let right = Val::Px(if picked.what.is_some() { TOAST_RIGHT + INSPECT_W + 12.0 } else { TOAST_RIGHT });
-        if node.right != right {
-            node.right = right;
-        }
+    // with the news open the panel says it all, unless a wide card stands over it; the standard
+    // shots are of the island, not the news
+    for (_, _, mut v, _) in &mut boxq {
+        v.set_if_neq(if (ui.tab == Some(ui::Tab::News) && !layout.wide_open) || sheet.is_some() { Visibility::Hidden } else { Visibility::Inherited });
     }
     let r = &data.r;
     let now = time.elapsed_secs();
@@ -3308,6 +3308,10 @@ fn toasts(
     let before = st.shown.len();
     st.shown.retain(|t| now - t.since < toast_secs(&t.kind));
     changed |= st.shown.len() != before;
+    // over a wide card (a town's making, the ideas) only the answers to the hand stand, which may
+    // come of an edit made on it; the island's news waits in the News list
+    changed |= layout.wide_open != *over_wide;
+    *over_wide = layout.wide_open;
     if !changed {
         return;
     }
@@ -3319,8 +3323,9 @@ fn toasts(
     }
     let f = &font.0;
     let shown = st.shown.clone();
+    let only_hand = *over_wide;
     commands.entity(boxe).with_children(|p| {
-        for e in shown.iter().rev() {
+        for e in shown.iter().rev().filter(|e| !only_hand || matches!(e.kind.as_str(), "hand" | "orders_refused")) {
             let mut toast = p.spawn((
                 Node {
                     flex_direction: FlexDirection::Column,
@@ -3357,6 +3362,27 @@ fn toast_secs(kind: &str) -> f32 {
 /// The note on what was clicked: its Close.
 #[derive(Component)]
 struct CloseNote;
+
+/// The page's Go there: the view to the town or the works on the page, which stays open.
+#[derive(Component)]
+struct GoThere;
+
+#[allow(deprecated)]
+fn go_there(mut q: Query<(&Interaction, &mut Node), With<GoThere>>, picked: Res<Picked>, data: Res<Data>, mut o: ResMut<Orbit>) {
+    let cell = match picked.what {
+        Some(w @ (Pick::Town(_) | Pick::Firm(_))) => Some(pick_cell(&data.r, w)),
+        _ => None,
+    };
+    for (i, mut n) in &mut q {
+        let shown = if cell.is_some() { Display::Flex } else { Display::None };
+        if n.display != shown {
+            n.display = shown;
+        }
+        if let (Interaction::Pressed, Some(c)) = (i, cell) {
+            hand_tab::look_at(&data, &mut o, c);
+        }
+    }
+}
 
 #[allow(deprecated)]
 fn close_note(q: Query<&Interaction, (Changed<Interaction>, With<CloseNote>)>, mut picked: ResMut<Picked>) {
@@ -3876,38 +3902,26 @@ const DISP_NAMES: [&str; 12] = ["sea", "farmland", "pasture", "woodland", "heath
 /// title, the rest the body. A works has a card of its own (firm_card.rs),
 /// and here only its name.
 fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize) -> String {
-    let year = r.y0 + k as i32;
     match what {
         Pick::Firm(f) => r.header.firms[f].name.clone(),
-        Pick::Town(t) => {
-            let town = &r.header.towns[t];
-            let i = k * r.n_towns + t;
-            let since = if town.founded < r.y0 { format!("a market town before {}", r.y0) } else { format!("founded {}", town.founded) };
-            let mut s = format!("{}\n{}\n{} people in its market area, {} in the town, in {}.", town.name, since, fmt_pop(r.town_pop[i]), fmt_pop(r.town_urban[i]), year);
-            if let Some(lines) = goods_card::town_methods(r, k, t) {
-                s.push_str("\n\n");
-                s.push_str(&lines);
-            }
-            // traffic (the core's docs/rules/traffic.md): its five largest partners, from the books
-            if let Some(lines) = traffic::trade_lines(r, k, t) {
-                s.push_str("\n\n");
-                s.push_str(&lines);
-            }
-            s
-        }
+        // (a town's figures are its page's, town_page.rs: here only its name)
+        Pick::Town(t) => r.header.towns[t].name.clone(),
         Pick::Pit { cell, class } => pick::describe_pit(r, cen, cell, class, k),
         Pick::Place { x, z, cell } => pick::describe_place(r, cen, x, z, cell, k),
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn inspect_panel(
+    mut commands: Commands,
+    font: Res<UiFont>,
     picked: Res<Picked>,
     tl: Res<Timeline>,
     data: Res<Data>,
     ov: Res<overlay::MapOverlay>,
     months: Res<live::Months>,
     mut panel: Query<&mut Visibility, With<InspectPanel>>,
-    mut txt: Query<(&mut Text, &mut Node), (With<InspectText>, Without<InspectTitle>)>,
+    txt: Query<Entity, (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
     mut body: Query<&mut bevy::ui::ScrollPosition, With<InspectBody>>,
     mut last: Local<Option<(Option<Pick>, usize, Option<overlay::Overlay>, usize, Option<usize>, Option<overlay::trend::Span>)>>,
@@ -3927,32 +3941,32 @@ fn inspect_panel(
     for mut v in &mut panel {
         *v = if picked.what.is_some() { Visibility::Inherited } else { Visibility::Hidden };
     }
-    // a firm's card is its name here, and terms and numbers under it (firm_card.rs), the map view's line among them
-    if let Some(Pick::Firm(f)) = picked.what {
-        for mut t in &mut title {
-            t.0 = data.r.header.firms.get(f).map_or(String::new(), |x| x.name.clone());
-        }
-        for (mut t, mut n) in &mut txt {
-            t.0.clear();
-            n.display = Display::None;
-        }
-        return;
-    }
-    if let Some(w) = picked.what {
-        let mut s = describe(&data.r, &data.cen, w, k);
-        // with a map overlay on, what it says of the cell the thing stands on
+    let Some(w) = picked.what else { return };
+    // the title, and under it what the thing is, as terms and figures; a firm's figures are its
+    // card's (firm_card.rs) and a town's its page's (town_page.rs), with the map view's line among them
+    let mut s = describe(&data.r, &data.cen, w, k);
+    if !matches!(w, Pick::Firm(_)) {
         if let Some(line) = ov.said(&data.r, &months, k, pick_cell(&data.r, w)) {
-            s.push_str("\n\n");
+            s.push('\n');
             s.push_str(&line);
         }
-        let (head, body) = s.split_once('\n').unwrap_or((s.as_str(), ""));
-        for mut t in &mut title {
-            t.0 = head.to_string();
-        }
-        for (mut t, mut n) in &mut txt {
-            t.0 = body.to_string();
-            n.display = Display::Flex;
-        }
+    }
+    let (head, rest) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+    for mut t in &mut title {
+        t.0 = head.to_string();
+    }
+    let f = &font.0;
+    for e in &txt {
+        commands.entity(e).despawn_children().with_children(|p| {
+            for line in rest.lines().filter(|l| !l.trim().is_empty()) {
+                match line.split_once('\t') {
+                    Some((term, value)) => town_page::term(p, f, term, value),
+                    None => {
+                        p.spawn(text(f, line, 14.0, ui::MUTED));
+                    }
+                }
+            }
+        });
     }
 }
 
@@ -4934,11 +4948,12 @@ mod tests {
 
     #[test]
     fn a_town_older_than_the_run_is_dated_by_the_run_s_first_year() {
-        // Ashby was founded in 1700; a run that begins in 1800 says so, and not 1750
+        // Ashby was founded in 1700; a run that begins in 1800 says so, and not 1750 (the town's
+        // page says when it was founded: town_page.rs; the card's head is the town's name)
         let r = replay::tiny(1800);
-        let said = describe(&r, &[], Pick::Town(0), 0);
-        assert!(said.starts_with("Ashby\na market town before 1800\n"), "{said}");
-        assert!(describe(&replay::tiny(1750), &[], Pick::Town(0), 0).contains("a market town before 1750"));
+        assert_eq!(describe(&r, &[], Pick::Town(0), 0), "Ashby");
+        assert_eq!(town_page::founded(&r, 0), "before 1800");
+        assert_eq!(town_page::founded(&replay::tiny(1750), 0), "before 1750");
     }
 
     #[test]

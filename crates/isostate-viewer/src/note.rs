@@ -523,13 +523,7 @@ impl Where<'_, '_> {
             Some(format!("{} (at the showcase)", show.fair.blocks.get(b)?.slots.get(i)?.label))
         });
         let panel = self.ui.tab.map(|t| {
-            let name = match t {
-                Tab::Markets => "Markets",
-                Tab::News => "News",
-                Tab::Hand => "Hand",
-                Tab::Rules => "Rules",
-                Tab::Towns => "Towns",
-            };
+            let name = t.label(self.ui.markets);
             match t {
                 Tab::Markets => format!(
                     "{name}, {}{}",

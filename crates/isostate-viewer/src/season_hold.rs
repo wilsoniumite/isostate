@@ -2,9 +2,9 @@
 //! enabled/disabled in the escape menu?)").
 //!
 //! The help card (H or Esc) has a row for it: the seasons go by the clock, as they always did, or
-//! are held by hand. Held, a small card above the timeline shows a slider of the year, winter to
-//! winter, and the island stands in the season it is set to, its ground, its trees, its water and
-//! its sun, whatever the clock does (`SeasonMats::forced`, as a picture's plan holds it). It starts
+//! are held by hand. Held, the clock's card (top right, layout.rs) grows a slider of the year,
+//! winter to winter, and the map's column under it moves down to make room. The island stands in
+//! the season it is set to, its ground, its trees, its water and its sun, whatever the clock does (`SeasonMats::forced`, as a picture's plan holds it). It starts
 //! where the clock's season stood. Let go, the seasons follow the clock again from where it is.
 //!
 //! It is the player's alone: nothing is saved with the game, a picture or a script never holds it,
@@ -16,7 +16,7 @@
 use bevy::prelude::*;
 use bevy::ui::{FocusPolicy, RelativeCursorPosition};
 
-use crate::ui::{button_node, card, text, BTN, BTN_DOWN, BTN_HOVER, INK, MUTED};
+use crate::ui::{button_node, text, BTN, BTN_DOWN, BTN_HOVER, INK, MUTED, RULE};
 
 /// Whether the season is held by hand, and where.
 #[derive(Resource, Default)]
@@ -30,7 +30,7 @@ pub struct SeasonHold {
 #[derive(Component)]
 struct HoldChip(bool);
 
-/// The card with the slider, shown while the season is held.
+/// The slider's part of the clock's card, shown while the season is held.
 #[derive(Component)]
 struct HoldCard;
 
@@ -60,19 +60,22 @@ pub fn row(p: &mut ChildSpawnerCommands, f: &Handle<Font>) {
                     b.spawn(text(f, label, 13.0, INK));
                 });
             }
-            chips.spawn(text(f, "Hold a season with the slider above the timeline. This changes the view only.", 12.5, MUTED));
+            chips.spawn(text(f, "Hold a season with the slider under the date. This changes the view only.", 12.5, MUTED));
         });
     });
 }
 
-/// The slider's card, above the right of the timeline, hidden until the season is held.
-fn spawn_card(mut commands: Commands, font: Option<Res<crate::UiFont>>, show: Option<Res<crate::showcase::stage::Showcase>>) {
+/// The slider, at the foot of the clock's card (the layout places that card; this is in it and
+/// places nothing), taking no room until the season is held.
+fn spawn_card(mut commands: Commands, font: Option<Res<crate::UiFont>>, show: Option<Res<crate::showcase::stage::Showcase>>, places: Query<(Entity, &crate::layout::Place)>) {
     let Some(font) = font.filter(|_| show.is_none()) else { return };
+    let Some((clock, _)) = places.iter().find(|(_, p)| p.slot == crate::layout::Slot::Clock) else { return };
     let f = &font.0;
     commands
         .spawn((
-            card(Node { position_type: PositionType::Absolute, right: Val::Px(14.0), bottom: Val::Px(66.0), width: Val::Px(300.0), flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(14.0), Val::Px(8.0)), row_gap: Val::Px(6.0), border_radius: BorderRadius::all(Val::Px(12.0)), ..default() }),
-            Visibility::Hidden,
+            Node { display: Display::None, flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::top(Val::Px(6.0)), border: UiRect::top(Val::Px(1.0)), ..default() },
+            BorderColor::all(RULE),
+            ChildOf(clock),
             HoldCard,
             crate::showcase::NotInShowcase,
         ))
@@ -157,8 +160,8 @@ fn hold(
     hold: Res<SeasonHold>,
     sm: Option<ResMut<crate::SeasonMats>>,
     show: Option<Res<crate::showcase::stage::Showcase>>,
-    mut cards: Query<&mut Visibility, With<HoldCard>>,
-    mut knob: Query<&mut Node, With<HoldKnob>>,
+    mut cards: Query<&mut Node, (With<HoldCard>, Without<HoldKnob>)>,
+    mut knob: Query<&mut Node, (With<HoldKnob>, Without<HoldCard>)>,
     mut word: Query<&mut Text, With<HoldWord>>,
     mut held: Local<bool>,
 ) {
@@ -173,8 +176,11 @@ fn hold(
         sm.forced = None;
         *held = false;
     }
-    for mut v in &mut cards {
-        v.set_if_neq(if hold.on { Visibility::Inherited } else { Visibility::Hidden });
+    for mut n in &mut cards {
+        let want = if hold.on { Display::Flex } else { Display::None };
+        if n.display != want {
+            n.display = want;
+        }
     }
     for mut n in &mut knob {
         n.left = Val::Percent(hold.phase * 100.0);

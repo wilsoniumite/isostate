@@ -364,10 +364,17 @@ fn hand_clicks(mut q: Query<(&Interaction, &HandRow, &mut BackgroundColor), Chan
 /// what is there: the town whose market place it is, or the spot.
 pub fn go_to(data: &Data, o: &mut Orbit, picked: &mut Picked, cell: usize) {
     if let Some(&(x, z)) = data.cen.get(cell) {
-        o.target = Vec3::new(x, world::height_at(&data.g, x, z).max(0.0), z);
-        o.dist = o.dist.min(9.0);
+        look_at(data, o, cell);
         picked.what = Some(pick_at(&data.r, cell, (x, z)));
         picked.at = None;
+    }
+}
+
+/// Take the view to a cell, near enough to see it, and leave what is picked as it is.
+pub fn look_at(data: &Data, o: &mut Orbit, cell: usize) {
+    if let Some(&(x, z)) = data.cen.get(cell) {
+        o.target = Vec3::new(x, world::height_at(&data.g, x, z).max(0.0), z);
+        o.dist = o.dist.min(9.0);
     }
 }
 
