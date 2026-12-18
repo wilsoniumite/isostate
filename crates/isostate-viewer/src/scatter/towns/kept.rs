@@ -2392,33 +2392,40 @@ mod tests {
     /// road squares as before, `scatter::ways`.)
     #[test]
     fn the_houses_of_island_7_stand_where_they_stood_with_the_roads_the_carts_wore() {
-        let mut game = isostate_core::save::Game::small(7, 0, 0);
-        assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
-        for _ in 0..151 {
-            game.year().unwrap();
-            game.turn();
-        }
-        let s = &game.sim;
-        let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
-        let r = replay::parse("test.bin", &bytes).expect("the game's record reads");
-        let g = world::build_ground(&r);
-        let houses = |l: &Layout| -> Vec<(((i32, u8), i32), u32, [u32; 2], i32, What)> {
-            l.standing.iter().zip(&l.whats).map(|(s, w)| ((s.lot.pl.run, s.lot.pl.index), s.lot.cell, [s.lot.pl.p.x.to_bits(), s.lot.pl.p.y.to_bits()], s.year, *w)).collect()
-        };
         // (a road not worn is drawn as a street; the case must have some in one of the two
-        // years, or it would compare a town with itself: until 18 December 2026 it had some in
-        // 1870, and since the merchants pay no more than they hold every road of 1870 is worn)
+        // years, or it would compare a town with itself: until 18 December 2026 island 7 had
+        // some in 1870, then only in 1900 once the merchants paid no more than they held, and
+        // none once the shops were counted (docs/rules/works.md, L). So island 7 is played,
+        // and then the next of 3, 11 and 2 until one has a road its carts did not wear.)
         let mut streets_seen = 0;
-        for k in [120, 150] {
-            let worn = laid(&r, &g, k, &|_, _| false);
-            crate::network::ALL_IN_TEST.with(|a| a.set(true));
-            let before = laid(&r, &g, k, &|_, _| false);
-            crate::network::ALL_IN_TEST.with(|a| a.set(false));
-            let streets = worn.lane_of.iter().filter(|of| of.unworn).count();
-            eprintln!("{}: {} houses, {streets} lengths of road not worn drawn as streets", r.y0 + k as i32, before.standing.len());
-            assert!(before.standing.len() > 2000, "year {k}: {} houses", before.standing.len());
-            assert!(houses(&worn) == houses(&before), "year {k}: a house moved");
-            streets_seen += streets;
+        for island in [7, 3, 11, 2] {
+            let mut game = isostate_core::save::Game::small(island, 0, 0);
+            assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
+            for _ in 0..151 {
+                game.year().unwrap();
+                game.turn();
+            }
+            let s = &game.sim;
+            let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+            let r = replay::parse("test.bin", &bytes).expect("the game's record reads");
+            let g = world::build_ground(&r);
+            let houses = |l: &Layout| -> Vec<(((i32, u8), i32), u32, [u32; 2], i32, What)> {
+                l.standing.iter().zip(&l.whats).map(|(s, w)| ((s.lot.pl.run, s.lot.pl.index), s.lot.cell, [s.lot.pl.p.x.to_bits(), s.lot.pl.p.y.to_bits()], s.year, *w)).collect()
+            };
+            for k in [120, 150] {
+                let worn = laid(&r, &g, k, &|_, _| false);
+                crate::network::ALL_IN_TEST.with(|a| a.set(true));
+                let before = laid(&r, &g, k, &|_, _| false);
+                crate::network::ALL_IN_TEST.with(|a| a.set(false));
+                let streets = worn.lane_of.iter().filter(|of| of.unworn).count();
+                eprintln!("island {island}, {}: {} houses, {streets} lengths of road not worn drawn as streets", r.y0 + k as i32, before.standing.len());
+                assert!(before.standing.len() > 2000, "island {island}, year {k}: {} houses", before.standing.len());
+                assert!(houses(&worn) == houses(&before), "island {island}, year {k}: a house moved");
+                streets_seen += streets;
+            }
+            if streets_seen > 0 {
+                break;
+            }
         }
         assert!(streets_seen > 0, "no road of 1870 or 1900 goes unworn, so no street is drawn and the case compares a town with itself");
     }

@@ -419,7 +419,7 @@ pub struct AnimalSet(pub Shown);
 pub fn animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, ov: Option<Res<crate::overlay::MapOverlay>>, mut sets: Query<(&AnimalSet, &mut Visibility)>) {
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();
-    let aside = ov.is_some_and(|o| o.kind.is_some());
+    let aside = ov.is_some_and(|o| o.on());
     for (set, mut vis) in &mut sets {
         vis.set_if_neq(if set.0.at(ph, cat) && !aside { Visibility::Inherited } else { Visibility::Hidden });
     }

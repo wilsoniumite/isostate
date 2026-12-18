@@ -49,7 +49,7 @@ The code is `ground.rs` and `city.rs`; each rule acts only after its `from` (190
 - A larger `power`, or a migration that reaches the whole island, made a larger first city but a wage in 2050 below that of 1970. Raise either only with that in view.
 - The tramway is not an invention of the tree: one added would change the record of inventions and draw from their random stream every year.
 - A record past 1900 packs residents in sixteens, to 4,080; a cell at 1900's ceiling built up threefold (4,300) would saturate.
-- A save replays its orders, so `State::ground` and `State::city` are rebuilt, not stored.
+- A save keeps `State::ground` and `State::city` with the rest of the state (`state_file.rs`).
 
 ## What is wrong with it
 

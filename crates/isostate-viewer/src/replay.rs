@@ -639,6 +639,9 @@ pub struct Holds {
     /// The fields of the ground by name (`isostate_core::record::STATIC_FIELDS`:
     /// fertility, ore, coal, rock, clay, pasture, forest_pot), 0 to 255 a cell.
     pub fields: Vec<(String, Vec<u8>)>,
+    /// The grounds the region lacks that stop a good, each with the goods it
+    /// stops (`isostate_core::mines::missing`); empty for a recorded run.
+    pub missing: Vec<(String, Vec<String>)>,
     /// What each town made of each good in a year, `[year, town, good]`, with
     /// `made_towns` towns to a year; empty for a run that kept no books.
     pub made: Vec<f32>,
@@ -1237,7 +1240,9 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     };
     // what the ground holds and what each town made (`Holds`)
     let mut holds = Holds { sectors, ..Default::default() };
-    for name in isostate_core::record::STATIC_FIELDS {
+    // (and every other ground the region holds, which a record keeps by its name: goods.md, piece 4)
+    let grounds = isostate_core::world::grounds_kept();
+    for name in isostate_core::record::STATIC_FIELDS.iter().copied().chain(grounds.iter().map(|g| g.as_str())) {
         if has(name) {
             let v = u8s(name)?;
             if v.len() == w * h {

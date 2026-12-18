@@ -49,7 +49,7 @@ The viewer reads `sq_log` into `Squares` (`replay.rs`), each year when first ask
 - **`squares::check`, every year:** works and pits hold their ground within a square; town ground is the cell less them; blocks and park match their counts; one tenant a square; only annexed holdings in pieces; derelict ground only on derelict cells; a square that keeps its tenant keeps its year, and a works its first square.
 - **The replay and a live game hold the same squares** (`tests/squares.rs`), because both take one list.
 - **Houses and parks go on dry ground.** The books count a coastal cell whole; on all squares, towns built in the sea.
-- **Saves are played again** (`save.rs`), squares and all.
+- **Saves keep the squares** with the rest of the state (`state_file.rs`; `tests/squares.rs`).
 
 ## What is wrong with it
 

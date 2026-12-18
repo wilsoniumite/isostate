@@ -3,7 +3,7 @@ use crate::{
     default_content, default_params,
     landcells::Landform,
     prospect::Deposits,
-    save::{self, Game, Save},
+    save::{self, Game},
     world::World,
 };
 
@@ -76,15 +76,15 @@ fn survey_choices_see_reports_but_only_the_probe_sees_the_seam() {
     let coal = c.sector_field.iter().position(|f| f == "coal").unwrap();
     let mut st = pair();
     let mut ds = Deposits::none(1, 4, 1);
-    ds.coal.grade.fill(1.);
-    ds.coal.top_m = vec![151., 150., 3., 100.];
-    ds.coal.shown[2] = 1.;
+    for (k, top) in [151., 150., 3., 100.].into_iter().enumerate() {
+        ds.kind_mut("coal").set(k, 1., top, if k == 2 { 1. } else { 0. });
+    }
     st.N = 4;
     st.world = World {
         W: 4,
         H: 1,
         land: vec![true; 4],
-        coal: vec![1.; 4],
+        ores: vec![crate::world::OreField { ground: "coal".into(), field: vec![1.; 4] }],
         landform: Some(Box::new(Landform {
             rock: vec![1, 2, 1, 2],
             height: vec![1.; 4],
@@ -133,15 +133,15 @@ fn ground_laid_by_hand_is_public_without_a_survey() {
     let mut game = Game::new(7, 6, 0);
     let st = &game.sim.st;
     let news = st.market_news.as_ref().unwrap();
-    let row = |coal| {
-        news.surveys.minerals.iter().find(|m| m.coal == coal).unwrap().sector_row
+    let row = |ground: &str| {
+        news.surveys.minerals.iter().find(|m| m.ground == ground).unwrap().sector_row
     };
-    let (coal, ore) = (row(true), row(false));
+    let (coal, ore) = (row("coal"), row("iron"));
     let ds = &st.world.landform.as_ref().unwrap().deposits;
     let cell = (0..st.N).find(|&c| {
         st.world.land[c] && !st.urban[c] && st.catch[c] >= 0
             && !news.proved(coal, c) && !news.proved(ore, c)
-            && ds.nodes(c, st.world.W).all(|k| !ds.coal.holds(k) && !ds.ore.holds(k))
+            && ds.nodes(c, st.world.W).all(|k| ds.kinds.iter().all(|d| !d.holds(k)))
     }).unwrap();
     let before = news.surveys.local.clone();
     for kind in [Ground::Coal, Ground::IronOre] {
@@ -155,9 +155,13 @@ fn ground_laid_by_hand_is_public_without_a_survey() {
         assert_eq!(news.surveys.local, before);
     }
 
-    let loaded = save::load(&game.save(0), |_| {}).unwrap();
-    assert!(!loaded.drifted && loaded.refused.is_empty());
-    assert_eq!(loaded.game.sim.st.market_news, game.sim.st.market_news);
+    // the same orders given again on the same land: the same news
+    let mut again = Game::new(7, 6, 0);
+    for given in &game.orders {
+        again.give(given.order.clone()).unwrap();
+    }
+    assert_eq!(again.orders, game.orders);
+    assert_eq!(again.sim.st.market_news, game.sim.st.market_news);
 }
 
 #[test]
@@ -177,40 +181,35 @@ fn off_is_absent_and_round_trips() {
     assert!(st.market_news.is_none());
 }
 
+/// `game` saved in a file of its own and opened again (`save::write_file`,
+/// `save::open_file`).
+fn opened(game: &Game, name: &str) -> Game {
+    let dir = std::env::temp_dir().join(format!("isostate-market-news-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("game.isosave");
+    save::write_file(&path, game, name, false, None, 0, &Default::default()).unwrap();
+    let (head, again, _) = save::open_file(&path).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((head.year, head.month), (game.last_year(), game.month));
+    again
+}
+
 #[test]
-fn saved_opening_rule_survives_replay_and_a_second_save() {
+fn saved_opening_rule_survives_a_save_and_a_second_save() {
     let mut game = Game::new(7, 6, 0);
     for _ in 0..14 {
         game.month().unwrap();
     }
-    let file = game.save(0);
-    assert_eq!(file.format, crate::save::FORMAT);
-    assert!(file.rules.market_news);
-    let read = Save::from_text(&file.to_text()).unwrap();
-    let mut again = save::load(&read, |_| {}).unwrap();
-    assert!(!again.drifted);
-    assert_eq!(game.sim.st.market_news, again.game.sim.st.market_news);
+    assert!(game.sim.params.market_news.enabled);
+    let mut again = opened(&game, "first");
+    assert!(again.sim.params.market_news.enabled);
+    assert_eq!(game.sim.st.market_news, again.sim.st.market_news);
     game.month().unwrap();
-    again.game.month().unwrap();
-    assert_eq!(save::check(&game.sim), save::check(&again.game.sim));
+    again.month().unwrap();
+    assert_eq!(save::check(&game.sim), save::check(&again.sim));
+    assert_eq!(game.sim.st.market_news, again.sim.st.market_news);
 
-    let mut old = serde_json::to_value(&file).unwrap();
-    old["rules"].as_object_mut().unwrap().remove("market_news");
-    let why = Save::from_text(&old.to_string()).unwrap_err();
-    assert!(why.contains("rules.market_news"));
-    for layout in [6, 7] {
-        old["format"] = layout.into();
-        old["rules"]["market_news"] = (layout == 7).into();
-        let previous = Save::from_text(&old.to_string()).unwrap();
-        // layout 6 is 0.6.0's; layout 7 and on, before this one, a development build's
-        let (said, word) = if layout < 7 { (save::EARLIER_WORLD, "0.6.0") } else { (save::EARLIER_BUILD, "development build") };
-        assert_eq!(previous.refused(), Some(said));
-        assert!(previous.params().unwrap_err().contains(word));
-        let err = save::load(&previous, |_| panic!("earlier game was played")).unwrap_err();
-        assert!(err.contains(word));
-        assert!(save::load_on_test_land(&previous, |_| {}).is_err());
-    }
-    let next = again.game.save(0);
-    assert_eq!(next.format, file.format);
-    assert!(!save::load(&next, |_| {}).unwrap().drifted);
+    let next = opened(&again, "second");
+    assert_eq!(next.sim.st.market_news, again.sim.st.market_news);
+    assert_eq!(save::check(&next.sim), save::check(&game.sim));
 }

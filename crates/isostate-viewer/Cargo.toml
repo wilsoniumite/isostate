@@ -8,6 +8,9 @@ license.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "default_app", "std", "bevy_winit", "default_font", "multi_threaded", "x11", "wayland",
     "3d_bevy_render", "ui_api", "ui_bevy_render", "png", "tonemapping_luts", "smaa_luts",
+    # the names of types: what a state made is told as the house's own by them (program.rs), and a
+    # resource missing says which it is
+    "debug",
 ] }
 bytemuck = "1.25.2"
 isostate-core = { path = "../isostate-core" }

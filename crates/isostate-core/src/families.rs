@@ -333,7 +333,7 @@ fn unit_capital_cost(st: &State, C: &Content, m: usize, i: usize) -> f64 {
 /// A works at depreciated capital cost: its capacity, built and on order, at
 /// today's capital-goods prices. This is also its book value.
 pub fn works_value(st: &State, C: &Content, f: usize) -> f64 {
-    (st.f_K[f] + st.f_order_K[f]) * unit_capital_cost(st, C, st.f_method[f], st.f_town[f])
+    (st.f_K[f] + st.f_order_K[f]) * unit_capital_cost(st, C, st.method(f), st.f_town[f])
 }
 
 /// What a cell costs: `years_purchase` times the rent it paid over the last year,
@@ -424,7 +424,7 @@ pub fn branches(fam: &Family) -> Vec<(Group, usize)> {
 pub fn may_spawn(st: &State, C: &Content, f: usize) -> bool {
     let Some(o) = owner_of_firm(st, f) else { return true };
     let fam = &st.families[o];
-    match Group::of_method(C, st.f_method[f]) {
+    match Group::of_method(C, st.method(f)) {
         Some(g) => has_branch(fam, g, st.f_town[f]) && stance(fam, g, st.f_town[f]) == Stance::Grow,
         None => false,
     }
@@ -496,7 +496,7 @@ pub fn trade_values(st: &State, C: &Content) -> Vec<Vec<f64>> {
     let mut v = vec![vec![0.0; st.T_max]; N_GROUPS];
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            if let Some(g) = Group::of_method(C, st.f_method[f]) {
+            if let Some(g) = Group::of_method(C, st.method(f)) {
                 v[g.index()][st.f_town[f]] += works_value(st, C, f);
             }
         }
@@ -614,7 +614,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params, rng: &mut Rng) {
         } else {
             let g = st.families[k].first_trade;
             let mut works: Vec<usize> = (0..st.F_count)
-                .filter(|&f| st.f_alive[f] && st.f_town[f] == seat && st.f_owner[f] < 0 && Group::of_method(C, st.f_method[f]) == Some(g))
+                .filter(|&f| st.f_alive[f] && st.f_town[f] == seat && st.f_owner[f] < 0 && Group::of_method(C, st.method(f)) == Some(g))
                 .collect();
             works.sort_by(|&a, &b| works_value(st, C, b).total_cmp(&works_value(st, C, a)));
             let mut held = 0.0;
@@ -714,7 +714,7 @@ pub fn take_dividends(st: &mut State, C: &Content, fi: &[usize], div: &mut [f64]
     for (k, &f) in fi.iter().enumerate() {
         let Some(o) = owner_of_firm(st, f) else { continue };
         let d = div[k];
-        let group = Group::of_method(C, st.f_method[f]);
+        let group = Group::of_method(C, st.method(f));
         let town = st.f_town[f];
         st.f_paid[f] += d;
         let fam = &mut st.families[o];
@@ -743,7 +743,7 @@ pub fn hired_cut(st: &State, C: &Content, P: &Params, fi: &[usize]) -> Option<Ve
     Some(
         fi.iter()
             .map(|&f| match owner_of_firm(st, f) {
-                Some(o) => match Group::of_method(C, st.f_method[f]) {
+                Some(o) => match Group::of_method(C, st.method(f)) {
                     Some(g) if tables[o].0[g.index() * T + st.f_town[f]] => 0.0,
                     _ => P.absentee_cut,
                 },
@@ -804,13 +804,13 @@ pub fn scale_firm_inputs(st: &State, C: &Content, P: &Params, fi: &[usize], a: &
     let T = st.T_max;
     for (k, &f) in fi.iter().enumerate() {
         let Some(o) = owner_of_firm(st, f) else { continue };
-        let Some(g) = Group::of_method(C, st.f_method[f]) else { continue };
+        let Some(g) = Group::of_method(C, st.method(f)) else { continue };
         let b = tables[o].1[g.index() * T + st.f_town[f]];
         if b == 0.0 {
             continue;
         }
         let e = 1.0 - b;
-        if !C.m_fixed_inputs[st.f_method[f]] {
+        if !C.m_fixed_inputs[st.method(f)] {
             for v in a.row_mut(k) {
                 *v *= e;
             }
@@ -1179,7 +1179,7 @@ fn found_at(st: &mut State, C: &Content, P: &Params, family: usize, method: usiz
         return Err(format!("it costs {cost:.0} and the {} family has {:.0}", fam.surname, fam.cash.max(0.0)));
     }
     let name = family_works_name(st, C, family, method, i);
-    let first_of_kind = !(0..st.F_count).any(|f| st.f_owner[f] == family as i64 && st.f_method[f] == method);
+    let first_of_kind = !(0..st.F_count).any(|f| st.f_owner[f] == family as i64 && st.method(f) == method);
     // chronicle: the first ever, not the first since the family sold its last one
     let first_of_kind = first_of_kind && crate::chronicle::first_of_kind(st, P, family, method);
     let reason = firms::reason_record(st, i, method, cell, &ev, 0, K, year, "family");
@@ -1565,7 +1565,7 @@ pub fn family_report(st: &State, C: &Content, P: &Params, family: usize) -> Resu
     let absentee: Vec<usize> = firms
         .iter()
         .copied()
-        .filter(|&f| Group::of_method(C, st.f_method[f]).is_none_or(|g| !has_branch(fam, g, st.f_town[f])))
+        .filter(|&f| Group::of_method(C, st.method(f)).is_none_or(|g| !has_branch(fam, g, st.f_town[f])))
         .collect();
     let branch_reports = branches(fam)
         .into_iter()
@@ -1576,7 +1576,7 @@ pub fn family_report(st: &State, C: &Content, P: &Params, family: usize) -> Resu
             runner: runner(fam, g, t),
             stance: stance(fam, g, t),
             bonus: branch_bonus(fam, P, g, t),
-            works: firms.iter().copied().filter(|&f| st.f_town[f] == t && Group::of_method(C, st.f_method[f]) == Some(g)).collect(),
+            works: firms.iter().copied().filter(|&f| st.f_town[f] == t && Group::of_method(C, st.method(f)) == Some(g)).collect(),
             cells: if g == Group::Estates { cells.iter().filter(|&&c| st.catch[c] == t as i64).count() } else { 0 },
             last_year_profit: fam.branch_last.get(&(g, t)).copied().unwrap_or(0.0),
         })
@@ -2193,7 +2193,7 @@ fn wind_down(st: &mut State, C: &Content, P: &Params, k: usize, g: Group, t: usi
         return;
     }
     let works = (0..st.F_count)
-        .filter(|&f| st.f_alive[f] && st.f_owner[f] == k as i64 && st.f_town[f] == t && Group::of_method(C, st.f_method[f]) == Some(g))
+        .filter(|&f| st.f_alive[f] && st.f_owner[f] == k as i64 && st.f_town[f] == t && Group::of_method(C, st.method(f)) == Some(g))
         .min_by(|&a, &b| works_value(st, C, a).total_cmp(&works_value(st, C, b)).then(a.cmp(&b)));
     let Some(f) = works else { return };
     let price = works_value(st, C, f);

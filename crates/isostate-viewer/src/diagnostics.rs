@@ -91,15 +91,15 @@ impl Out {
     }
 }
 
-/// Begins the log for this window (`what` it is: "the start page", "a game"), where this run keeps
-/// one: in the file of the sitting the program that started this one kept (`ISOSTATE_LOG_FILE`,
-/// which `hand_on` gives it), or in a new one. From here on standard error is copied into it.
+/// Begins the log for this window (`what` it opens on: "the start page", "a game"), where this run
+/// keeps one, in a new file; the menu and the games played from it are one sitting, in one
+/// program and one log. From here on standard error is copied into it.
 pub fn begin(what: &str) {
     if LOG.get().is_some() || !wanted(|name| std::env::var(name).ok()) {
         return;
     }
     let now = crate::saves::now();
-    let Some(path) = std::env::var_os("ISOSTATE_LOG_FILE").filter(|v| !v.is_empty()).map(PathBuf::from).or_else(|| new_file(now)) else { return };
+    let Some(path) = new_file(now) else { return };
     let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) else { return };
     let written = file.metadata().map_or(0, |m| m.len());
     let Some((from, console)) = os::divert() else { return };
@@ -323,16 +323,6 @@ pub fn lately() -> Option<String> {
     Some(format!("the last {:.0} seconds: {} frames, {:.1} a second, median {:.1} ms, longest {:.1} ms", took, ms.len(), ms.len() as f32 / took, ms[(ms.len() - 1) / 2], ms[ms.len() - 1]))
 }
 
-/// Has a copy of this program that this one starts go on with the same sitting's log: it writes on
-/// in the same file, and to the standard error this one had before its log took it. (Given this
-/// one's, what it wrote would go nowhere once this one has closed, and the copy would stop on the
-/// first line.)
-pub fn hand_on(c: &mut std::process::Command) {
-    if let Some(log) = LOG.get().filter(|l| !l.ended.load(std::sync::atomic::Ordering::Relaxed)) {
-        c.env("ISOSTATE_LOG_FILE", &log.path).stderr(log.console.for_child());
-    }
-}
-
 /// What a game's frame was, for the log's line a minute (main.rs `diagnose` fills it each frame).
 pub struct Sample {
     /// how long the pause before the frame was, held back by the pace (pace.rs `paused_ms`), in
@@ -536,7 +526,6 @@ mod os {
                 return None;
             }
             let was = dup(2);
-            // (none of them is handed to the programs this one starts: `for_child` says what is)
             for fd in [fds[0], fds[1], was] {
                 if fd >= 0 {
                     fcntl(fd, F_SETFD, FD_CLOEXEC);
@@ -572,10 +561,6 @@ mod os {
                 };
             }
         }
-
-        pub fn for_child(&self) -> std::process::Stdio {
-            self.0.as_ref().and_then(|f| f.try_clone().ok()).map_or(std::process::Stdio::null(), std::process::Stdio::from)
-        }
     }
 
     /// How much memory the program holds (Linux: its resident set; macOS: not asked).
@@ -593,7 +578,7 @@ mod os {
     //! console is written to as a console, in UTF-16, so that what is not ASCII reads right.
     use std::fs::File;
     use std::io::Write;
-    use std::os::windows::io::{BorrowedHandle, FromRawHandle};
+    use std::os::windows::io::FromRawHandle;
 
     type Handle = *mut core::ffi::c_void;
     const STD_ERROR_HANDLE: u32 = -12i32 as u32;
@@ -678,14 +663,6 @@ mod os {
             unsafe { SetStdHandle(STD_ERROR_HANDLE, self.was as Handle) };
         }
 
-        pub fn for_child(&self) -> std::process::Stdio {
-            if self.was == 0 {
-                return std::process::Stdio::null();
-            }
-            // SAFETY: the handle is open for as long as the program runs; the child is given a copy
-            let copy = unsafe { BorrowedHandle::borrow_raw(self.was as Handle) }.try_clone_to_owned();
-            copy.map_or(std::process::Stdio::null(), std::process::Stdio::from)
-        }
     }
 
     // (the handle is a number the process keeps; it is the same from every thread)
@@ -699,6 +676,149 @@ mod os {
         // SAFETY: the counters' own size is given, and the process is this one
         (unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) } != 0).then_some(c.working_set as u64)
     }
+
+    /// How much memory the program has taken for itself (its private bytes), which the system
+    /// does not trim as it may a working set.
+    pub fn taken() -> Option<u64> {
+        let mut c: Counters = unsafe { std::mem::zeroed() };
+        c.cb = std::mem::size_of::<Counters>() as u32;
+        // SAFETY: as in `memory`
+        (unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) } != 0).then_some(c.pagefile as u64)
+    }
+}
+
+/// How much memory the program holds, and has taken for itself (on Windows its private bytes;
+/// elsewhere the same resident set), in bytes: for a scripted run's `memory` step (script.rs).
+/// The bytes the program's own code holds, counted as they are asked for and given back: what
+/// the system says the program has taken also holds the graphics driver's and what the heap keeps
+/// for later, and this is only the program's (the script's `rounds` reads both).
+pub fn in_use() -> u64 {
+    IN_USE.load(std::sync::atomic::Ordering::Relaxed) as u64
+}
+
+static IN_USE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The bytes in use by the size of the pieces they were asked for in, by the power of two.
+static BY_SIZE: [std::sync::atomic::AtomicUsize; 64] = [const { std::sync::atomic::AtomicUsize::new(0) }; 64];
+
+fn by_size(size: usize, add: bool) {
+    let b = &BY_SIZE[(usize::BITS - size.leading_zeros()) as usize % 64];
+    if add {
+        b.fetch_add(size, std::sync::atomic::Ordering::Relaxed);
+    } else {
+        b.fetch_sub(size, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Whether the pieces of 1 to 8 MB are watched, where each was asked for (`watch_big`).
+static WATCH_BIG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+type BigTable = std::collections::HashMap<usize, (usize, std::backtrace::Backtrace)>;
+static BIG: Mutex<Option<BigTable>> = Mutex::new(None);
+thread_local! {
+    static IN_WATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Watch where each piece of 1 to 8 MB in use was asked for (a search for what the program
+/// keeps that it should not; slow, and only when asked).
+pub fn watch_big() {
+    *BIG.lock().unwrap_or_else(|e| e.into_inner()) = Some(Default::default());
+    WATCH_BIG.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn big_asked(ptr: *mut u8, size: usize) {
+    if !(1 << 20..8 << 20).contains(&size) || !WATCH_BIG.load(std::sync::atomic::Ordering::Relaxed) || IN_WATCH.with(|w| w.replace(true)) {
+        return;
+    }
+    let trace = std::backtrace::Backtrace::force_capture();
+    if let Some(t) = BIG.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        t.insert(ptr as usize, (size, trace));
+    }
+    IN_WATCH.with(|w| w.set(false));
+}
+
+fn big_given_back(ptr: *mut u8, size: usize) {
+    if !(1 << 20..8 << 20).contains(&size) || !WATCH_BIG.load(std::sync::atomic::Ordering::Relaxed) || IN_WATCH.with(|w| w.replace(true)) {
+        return;
+    }
+    let gone = BIG.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|t| t.remove(&(ptr as usize)));
+    drop(gone);
+    IN_WATCH.with(|w| w.set(false));
+}
+
+/// The pieces of 1 to 8 MB in use, grouped by where they were asked for: the house's and the
+/// crates' lines of each place, the most bytes first.
+pub fn big_in_use() -> Vec<(usize, usize, String)> {
+    IN_WATCH.with(|w| w.set(true));
+    let mut by: std::collections::HashMap<String, (usize, usize)> = Default::default();
+    if let Some(t) = BIG.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        for (size, trace) in t.values() {
+            let text = trace.to_string();
+            let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.starts_with("at ") && !l.contains("std::") && !l.contains("core::") && !l.contains("alloc::") && !l.contains("diagnostics::")).take(8).collect();
+            let e = by.entry(lines.join(" < ")).or_default();
+            e.0 += 1;
+            e.1 += size;
+        }
+    }
+    let mut v: Vec<(usize, usize, String)> = by.into_iter().map(|(k, (n, b))| (n, b, k)).collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    IN_WATCH.with(|w| w.set(false));
+    v
+}
+
+/// The bytes in use in pieces of each size, by the power of two that bounds them.
+pub fn in_use_by_size() -> Vec<(u32, u64)> {
+    BY_SIZE.iter().enumerate().map(|(i, b)| (i as u32, b.load(std::sync::atomic::Ordering::Relaxed) as u64)).filter(|b| b.1 > 0).collect()
+}
+
+/// The system's allocator, counting (`in_use`): main.rs makes it the program's.
+pub struct Counted;
+
+// SAFETY: each call is the system allocator's own, with the same layout; the count beside it
+// changes nothing of what is given
+unsafe impl std::alloc::GlobalAlloc for Counted {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        let p = unsafe { std::alloc::System.alloc(layout) };
+        if !p.is_null() {
+            IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
+            by_size(layout.size(), true);
+            big_asked(p, layout.size());
+        }
+        p
+    }
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        let p = unsafe { std::alloc::System.alloc_zeroed(layout) };
+        if !p.is_null() {
+            IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
+            by_size(layout.size(), true);
+            big_asked(p, layout.size());
+        }
+        p
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        unsafe { std::alloc::System.dealloc(ptr, layout) };
+        IN_USE.fetch_sub(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        by_size(layout.size(), false);
+        big_given_back(ptr, layout.size());
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
+        let p = unsafe { std::alloc::System.realloc(ptr, layout, new_size) };
+        if !p.is_null() {
+            IN_USE.fetch_add(new_size, std::sync::atomic::Ordering::Relaxed);
+            IN_USE.fetch_sub(layout.size(), std::sync::atomic::Ordering::Relaxed);
+            by_size(new_size, true);
+            by_size(layout.size(), false);
+            big_given_back(ptr, layout.size());
+            big_asked(p, new_size);
+        }
+        p
+    }
+}
+
+pub fn memory() -> (Option<u64>, Option<u64>) {
+    #[cfg(windows)]
+    return (os::memory(), os::taken());
+    #[cfg(not(windows))]
+    return (os::memory(), os::memory());
 }
 
 #[cfg(test)]

@@ -31,11 +31,11 @@ fn the_world_is_whole() {
             } else {
                 assert_eq!(w.terrain[c], SEA);
                 assert!(!w.river[c] && !w.navigable[c] && !w.coast[c] && w.down[c] == -1);
-                for f in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore, &w.coal] {
+                for f in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore_or_zero("iron"), &w.ore_or_zero("coal")] {
                     assert_eq!(f[c], 0.0, "seed {seed}: a resource under water at {c}");
                 }
             }
-            for f in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore, &w.coal, &w.forest0, &w.jitter] {
+            for f in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore_or_zero("iron"), &w.ore_or_zero("coal"), &w.forest0, &w.jitter] {
                 assert!((0.0..=1.0).contains(&f[c]), "seed {seed}: a field out of range at {c}");
             }
         }
@@ -50,7 +50,7 @@ fn the_world_is_whole() {
         }
         // there is corn land, coal and ore to run an economy on
         let sum = |f: &[f64]| f.iter().sum::<f64>();
-        assert!(sum(&w.fertility) > 500.0 && sum(&w.coal) > 40.0 && sum(&w.ore) > 40.0, "seed {seed}: a poor land");
+        assert!(sum(&w.fertility) > 500.0 && sum(&w.ore_or_zero("coal")) > 40.0 && sum(&w.ore_or_zero("iron")) > 40.0, "seed {seed}: a poor land");
         assert!(w.navigable.iter().filter(|&&n| n).count() > 20, "seed {seed}: no navigable water");
     }
 }

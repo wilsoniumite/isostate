@@ -35,23 +35,7 @@ Measure the books' memory before leaning on them: about 2 MB for every year play
 
 ## 3. The map as layers
 
-Today a map view is one switch with ten branches (`overlay.rs`), one at a time, with Back and Next to choose among goods. It becomes a list of layers that can be shown together, each described by a few words of data: what is measured, for which thing (square, way, town, pair of towns, mine), for the chosen good or idea, over what time, on what scale.
-
-Five ways of drawing carry all of them: a **fill** of the ground, **lines** along the ways, **arcs** between towns, **points**, and the **slice**. Lines and arcs can carry moving marks.
-
-The first layers, best first:
-1. One good's journey: where it is raised, the ways it goes, where it is used.
-2. Who sells to whom, as arcs.
-3. A good's price in each town, with its trade on top.
-4. Surplus and shortage of a good.
-5. An idea spreading, played through the years.
-6. Deposits: what is known, and an outline for what is not.
-7. Hunger, with the grain that came and went.
-8. People moving, ships among them.
-9. The post: how old each town's news is.
-10. Who owns the land.
-
-What the core must start to keep, all small but the first: a good's traffic along the ways (worked out live for the chosen good, from the paths between towns), who taught whom an idea, the month's post, moves of people by year, and the carriage cost between towns.
+Its own page now: [map-views.md](map-views.md). A view becomes a stack of seven kinds of layer (base, colour, contours, borders, flows, symbols, labels) that read one table of measures. A graph of the place under the pointer grows on the timeline, and the map plays, counts change since a year, and compares two years by a swipe. The page lists the views for 1.0, what each reads, the little the core must start to keep, and nine pieces in order.
 
 ## 4. The slice
 
@@ -65,4 +49,4 @@ What each group earns and spends by need, what it eats, and what it has switched
 
 ## Order
 
-Layout; kit and goods screen; layers with today's ten views moved in unchanged, then arcs, points and one good's journey; people when incomes are real; the slice when the columns are handed over.
+Layout; kit and goods screen; the map's views in the order of [map-views.md](map-views.md); people when incomes are real; the slice when the columns are handed over.

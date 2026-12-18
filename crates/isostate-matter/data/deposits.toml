@@ -5,6 +5,14 @@
 #   depth_m     the range of depth below the surface that such deposits occupy
 #   tonnage_mt  a typical deposit's ore, millions of tonnes (the median of the grade-tonnage models)
 #   element     the element the type is chiefly worked for and whose abundance scales its endowment
+#   ground      what the game digs it as (goods.md, piece 4): the deposits one of the game's mines works alike. Most
+#               types are a ground of their own; a ground holds several where the ore one card of matter's digs
+#               (folded from the cheapest of them) stands in for the others of the same metal won the same way:
+#               copper, iron, coal, gold, tin, tungsten, nickel, lead and zinc, uranium, and salt and potash
+#               (rock salt, a brine pumped from below and the sea at the shore, as Cheshire's salt was won from
+#               the rock and the brine and most coasts boiled their own; matter's common salt is the lithium
+#               brine's, laid on every shore as the sea's water by `crust::region`). Peat, oil shale and the placers are grounds of their own, since
+#               their working is not a pit's (a choice)
 #   share       the share of that element's crustal mass, within the type's depth range, that sits in deposits
 #               of the type (the endowment rule below); a stated estimate for each type
 #   minerals    the valuable minerals, weight fractions of the ore at the typical grade: a richer or leaner
@@ -57,6 +65,7 @@
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "porphyry copper"
+ground = "copper"
 method = "open_pit"
 depth_m = [0, 1500]
 # A typical deposit: Bulletin 1693's grade and tonnage model of porphyry Cu (Singer, Mosier and Cox; "All porphyry
@@ -77,6 +86,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "volcanogenic massive sulfide"
+ground = "copper and zinc"
 method = "underground"
 depth_m = [0, 1200]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Kuroko, 456 deposits: median 1.72 Mt (a transcription; no rule reads it). The match:
@@ -95,6 +105,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "sediment-hosted copper"
+ground = "copper"
 method = "underground"
 depth_m = [100, 1200]
 tonnage_mt = 22  # was 100
@@ -111,6 +122,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "copper belt cobalt and copper"
+ground = "copper and cobalt"
 method = "open_pit"
 depth_m = [0, 800]
 tonnage_mt = 100
@@ -124,6 +136,7 @@ src = "~G"
 [[deposit]]
 read = "~"
 name = "oxidised copper"
+ground = "copper"
 method = "open_pit"
 depth_m = [0, 60]
 tonnage_mt = 5
@@ -137,6 +150,7 @@ src = "~G"
 [[deposit]]
 read = "unchecked notfound=tonnage_mt+minerals"
 name = "native copper in basalt"
+ground = "copper"
 method = "underground"
 depth_m = [0, 1500]
 tonnage_mt = 20
@@ -150,6 +164,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=minerals+tonnage_mt+depth_m by=USGS fixed=minerals+tonnage_mt notfound=depth_m on=2026-12-15"
 name = "banded iron formation"
+ground = "iron"
 method = "open_pit"
 # The range: not found. Bulletin 1082-C gives open pits on the Mesabi and shafts to 3,500 ft for the enriched ore of the
 # steep ranges, but no depth for the taconite as a type; it stays.
@@ -174,6 +189,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=minerals by=BOOK+USGS fixed=minerals notfound=tonnage_mt"
 name = "ironstone of the coal measures"
+ground = "iron"
 method = "underground"
 depth_m = [0, 600]
 tonnage_mt = 20
@@ -187,6 +203,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=depth_m+minerals+tonnage_mt by=USGS fixed=depth_m notfound=minerals+tonnage_mt on=2026-12-15"
 name = "oolitic ironstone"
+ground = "iron"
 method = "open_pit"
 # The range: Bulletin 1693's model 34f (oolitic ironstones; the HTML edition): "OVERBURDEN: Most commonly clastic
 # sedimentary rocks, from 0 to 500 m in recently active mines" (older workings "less than 30 m into outcrops"). So 0-500 m.
@@ -205,6 +222,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=minerals+tonnage_mt by=USGS fixed=minerals+tonnage_mt"
 name = "titaniferous magnetite"
+ground = "titaniferous magnetite"
 method = "open_pit"
 depth_m = [0, 500]
 tonnage_mt = 160  # was 100
@@ -218,6 +236,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "magmatic nickel sulfide"
+ground = "nickel"
 method = "underground"
 depth_m = [0, 2000]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), komatiitic, dunitic and synorogenic Ni pooled, 85 deposits: median 3.5 Mt (a
@@ -236,6 +255,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "nickel laterite"
+ground = "nickel"
 method = "open_pit"
 depth_m = [0, 60]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), lateritic Ni, 70 deposits: median 41 Mt (a transcription; no rule reads it). The
@@ -253,6 +273,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=minerals+tonnage_mt by=USGS fixed=minerals+tonnage_mt"
 name = "layered intrusion chromite and platinum reef"
+ground = "platinum"
 method = "underground"
 depth_m = [0, 2000]
 tonnage_mt = 35  # was 500
@@ -266,6 +287,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "podiform chromite"
+ground = "chromite"
 method = "underground"
 depth_m = [0, 500]
 # A typical deposit: Bulletin 1693's grade and tonnage model of major podiform chromite (model 8b, Singer, Page and
@@ -287,6 +309,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "bauxite"
+ground = "bauxite"
 method = "open_pit"
 depth_m = [0, 30]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), karst and laterite bauxite pooled, 163 deposits: median 32.4 Mt (a transcription; no
@@ -304,6 +327,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "gold placer"
+ground = "gold placer"
 method = "placer"
 depth_m = [0, 30]
 tonnage_mt = 5
@@ -317,6 +341,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "tin placer"
+ground = "tin placer"
 method = "placer"
 depth_m = [0, 40]
 tonnage_mt = 10
@@ -330,6 +355,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "heavy mineral sands"
+ground = "heavy mineral sands"
 method = "placer"
 depth_m = [0, 50]
 tonnage_mt = 300
@@ -343,6 +369,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "lode tin"
+ground = "tin"
 method = "underground"
 depth_m = [0, 1000]
 # A typical deposit, read again on 15 December 2026: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Sn veins, 43 deposits: median 0.1866 Mt (a
@@ -359,6 +386,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "tungsten skarn"
+ground = "tungsten"
 method = "underground"
 depth_m = [0, 1000]
 tonnage_mt = 3
@@ -372,6 +400,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "tungsten vein"
+ground = "tungsten"
 method = "underground"
 depth_m = [0, 800]
 tonnage_mt = 2
@@ -385,6 +414,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "lead and zinc in limestone"
+ground = "lead and zinc"
 method = "underground"
 depth_m = [0, 800]
 tonnage_mt = 10
@@ -398,6 +428,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "sedimentary exhalative lead, zinc and silver"
+ground = "lead and zinc"
 method = "underground"
 depth_m = [0, 1500]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), sedimentary exhalative, 44 deposits: median 17.5 Mt (a transcription; no rule reads
@@ -415,6 +446,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "zinc oxide ore"
+ground = "zinc oxide"
 method = "open_pit"
 depth_m = [0, 100]
 tonnage_mt = 2
@@ -428,6 +460,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "silver vein"
+ground = "silver"
 method = "underground"
 depth_m = [0, 1000]
 tonnage_mt = 1.4  # was 5
@@ -445,6 +478,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "epithermal gold and silver"
+ground = "gold"
 method = "underground"
 depth_m = [0, 600]
 tonnage_mt = 0.77  # was 2
@@ -458,6 +492,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "orogenic gold"
+ground = "gold"
 method = "underground"
 depth_m = [0, 3000]
 tonnage_mt = 3
@@ -471,6 +506,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "cobalt, nickel, arsenide and silver veins"
+ground = "cobalt arsenide"
 method = "underground"
 depth_m = [0, 800]
 tonnage_mt = 1
@@ -484,6 +520,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "mercury"
+ground = "mercury"
 method = "underground"
 depth_m = [0, 500]
 tonnage_mt = 1
@@ -497,6 +534,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "antimony vein"
+ground = "antimony"
 method = "underground"
 depth_m = [0, 500]
 tonnage_mt = 0.5
@@ -510,6 +548,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "molybdenum porphyry"
+ground = "molybdenum"
 method = "open_pit"
 depth_m = [0, 1500]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Climax Mo and porphyry Mo, low-F, pooled, 42 deposits: median 102.5 Mt (a
@@ -527,6 +566,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "rare-metal pegmatite"
+ground = "pegmatite"
 method = "open_pit"
 depth_m = [0, 300]
 tonnage_mt = 21  # was 20
@@ -540,6 +580,7 @@ src = "G"
 [[deposit]]
 read = "confirmed of=tonnage_mt by=USGS on=2026-12-15"
 name = "carbonatite"
+ground = "carbonatite"
 method = "open_pit"
 depth_m = [0, 500]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), carbonatite, 31 deposits: median 50.8 Mt; 50 is within 5 per cent and stays. The
@@ -555,6 +596,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "ion-adsorption clay"
+ground = "rare-earth clay"
 method = "open_pit"
 depth_m = [0, 20]
 tonnage_mt = 2
@@ -569,6 +611,7 @@ note = "the rare earths of these clays are held as ions on the clay, which have 
 [[deposit]]
 read = "~"
 name = "sandstone uranium"
+ground = "uranium"
 method = "underground"
 depth_m = [100, 800]
 tonnage_mt = 5
@@ -582,6 +625,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "unconformity uranium"
+ground = "uranium"
 method = "underground"
 depth_m = [200, 1000]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), unconformity U, 36 deposits: median 0.433 Mt (a transcription; no rule reads it).
@@ -599,6 +643,7 @@ src = "G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "phosphorite"
+ground = "phosphate"
 method = "open_pit"
 depth_m = [0, 100]
 # A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), upwelling and warm-current phosphate pooled, 78 deposits: median 263.5 Mt (a
@@ -616,6 +661,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "marine evaporite"
+ground = "salt and potash"
 method = "underground"
 depth_m = [100, 1500]
 tonnage_mt = 1000
@@ -629,6 +675,7 @@ src = "G"
 [[deposit]]
 read = "confirmed of=minerals+tonnage_mt by=USGS"
 name = "lithium brine"
+ground = "salt and potash"
 method = "brine"
 depth_m = [0, 300]
 tonnage_mt = 2000
@@ -642,6 +689,7 @@ src = "~G"
 [[deposit]]
 read = "~"
 name = "sea water"
+ground = "salt and potash"
 method = "sea"
 depth_m = [0, 0]
 tonnage_mt = 1.0e9
@@ -656,6 +704,7 @@ note = "the sea is not scaled from the crust: its endowment is taken as unbounde
 [[deposit]]
 read = "~"
 name = "nitrate caliche"
+ground = "nitrate"
 method = "open_pit"
 depth_m = [0, 5]
 tonnage_mt = 100
@@ -669,6 +718,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "borate lake beds"
+ground = "borates"
 method = "open_pit"
 depth_m = [0, 300]
 tonnage_mt = 100
@@ -682,6 +732,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "peat bog"
+ground = "peat"
 method = "bog"
 depth_m = [0, 5]
 tonnage_mt = 10
@@ -695,6 +746,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=depth_m+share+minerals+tonnage_mt by=USGS fixed=depth_m+share+depth_share notfound=tonnage_mt on=2026-12-15"
 name = "lignite field"
+ground = "coal"
 method = "open_pit"
 # The range: from the surface to the deepest coal the share's resource counts. Averitt's world figure (table 9) rests on
 # the World Power Conference's survey, which counts hard coal to 1,200 m and "lignite and brown coal" to 500 m (pp. 91-92):
@@ -739,6 +791,7 @@ note = "the coals are taken dry: the water a lignite holds as mined is left out 
 [[deposit]]
 read = "corrected of=depth_m+share+minerals+tonnage_mt by=USGS fixed=depth_m+share+depth_share+minerals notfound=tonnage_mt on=2026-12-15"
 name = "sub-bituminous coal field"
+ground = "coal"
 method = "open_pit"
 # The range: as lignite's, 0-500 m, the World Power Conference's depth for lignite and brown coal. Whether that survey
 # counted sub-bituminous coal as brown coal or as hard coal, no source opened says: it is taken with lignite because
@@ -767,6 +820,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=depth_m+share+minerals+tonnage_mt by=USGS fixed=share+depth_share+minerals notfound=tonnage_mt on=2026-12-15"
 name = "bituminous coal field"
+ground = "coal"
 method = "underground"
 # The range: from the surface to 1,200 m, the World Power Conference's depth for hard coal, on which Averitt's world
 # figure rests (pp. 91-92). Agrees with the range as it was.
@@ -793,6 +847,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=depth_m+share+minerals+tonnage_mt by=USGS fixed=depth_m+share+depth_share notfound=tonnage_mt on=2026-12-15"
 name = "anthracite field"
+ground = "coal"
 method = "underground"
 # The range: hard coal, 0-1,200 m, as bituminous coal's.
 depth_m = [0, 1200]  # was [0, 1500]
@@ -818,6 +873,7 @@ src = "~G"
 [[deposit]]
 read = "~"
 name = "oil shale"
+ground = "oil shale"
 method = "open_pit"
 depth_m = [0, 300]
 tonnage_mt = 1000
@@ -831,6 +887,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=depth_m+share+minerals+tonnage_mt by=BOOK+EIA+USGS fixed=depth_m+share notfound=minerals+tonnage_mt on=2026-12-15"
 name = "oil field"
+ground = "oil"
 method = "well"
 # The top: the shallowest oil drawn by a well or a pit sunk for it in the 1850s and 1860s (a spring or a seep at the
 # surface does not count: its oil has already left the deposit, and no method of matter's draws it). Carll, The
@@ -869,6 +926,7 @@ note = "the oil comes up with three or so times its weight of formation water"
 [[deposit]]
 read = "corrected of=depth_m+share+tonnage_mt by=WP+USGS fixed=depth_m+share notfound=tonnage_mt on=2026-12-15"
 name = "natural gas field"
+ground = "gas"
 method = "well"
 # The top: the shallowest gas drawn by a well sunk for it, from 1821 (a seep does not count, as for oil). Wikipedia,
 # "Fredonia Gas Light Company", read 15 December 2026: William Hart's well at Fredonia, New York, the first natural
@@ -898,6 +956,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=tonnage_mt by=USGS fixed=tonnage_mt notfound=minerals"
 name = "limestone"
+ground = "limestone"
 method = "quarry"
 depth_m = [0, 100]
 tonnage_mt = 16  # was 1000
@@ -911,6 +970,7 @@ src = "~G"
 [[deposit]]
 read = "unchecked notfound=tonnage_mt+minerals"
 name = "dolomite rock"
+ground = "dolomite"
 method = "quarry"
 depth_m = [0, 100]
 tonnage_mt = 500
@@ -924,6 +984,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "silica sand"
+ground = "sand"
 method = "quarry"
 depth_m = [0, 50]
 tonnage_mt = 15  # was 100
@@ -937,6 +998,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=tonnage_mt by=USGS fixed=tonnage_mt notfound=minerals"
 name = "fireclay and kaolin"
+ground = "fireclay"
 method = "quarry"
 depth_m = [0, 50]
 tonnage_mt = 19  # was 50
@@ -950,6 +1012,7 @@ src = "~G"
 [[deposit]]
 read = "~"
 name = "fluorspar vein"
+ground = "fluorspar"
 method = "underground"
 depth_m = [0, 600]
 tonnage_mt = 2
@@ -963,6 +1026,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "bedded barite"
+ground = "barite"
 method = "open_pit"
 depth_m = [0, 200]
 tonnage_mt = 5
@@ -976,6 +1040,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "magnesite"
+ground = "magnesite"
 method = "open_pit"
 depth_m = [0, 200]
 tonnage_mt = 20
@@ -989,6 +1054,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "gypsum bed"
+ground = "gypsum"
 method = "quarry"
 depth_m = [0, 100]
 tonnage_mt = 50
@@ -1002,6 +1068,7 @@ src = "~G"
 [[deposit]]
 read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "native sulfur in salt domes"
+ground = "sulfur"
 method = "well"
 depth_m = [100, 1000]
 tonnage_mt = 16  # was 20
@@ -1015,6 +1082,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "flake graphite"
+ground = "graphite"
 method = "open_pit"
 depth_m = [0, 200]
 tonnage_mt = 10
@@ -1028,6 +1096,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "cryolite pegmatite"
+ground = "cryolite"
 method = "open_pit"
 depth_m = [0, 100]
 tonnage_mt = 1
@@ -1042,6 +1111,7 @@ note = "one deposit of the kind was ever worked; kept for the history of alumini
 [[deposit]]
 read = "~"
 name = "celestine bed"
+ground = "celestine"
 method = "open_pit"
 depth_m = [0, 100]
 tonnage_mt = 2
@@ -1055,6 +1125,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "beryllium tuff"
+ground = "beryllium"
 method = "open_pit"
 depth_m = [0, 100]
 tonnage_mt = 5
@@ -1068,6 +1139,7 @@ src = "G"
 [[deposit]]
 read = "~"
 name = "thortveitite pegmatite"
+ground = "scandium"
 method = "open_pit"
 depth_m = [0, 100]
 tonnage_mt = 0.1

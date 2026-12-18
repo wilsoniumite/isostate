@@ -20,7 +20,7 @@
 //! stay near two minutes (`last`).
 
 use isostate_core::params::Rules;
-use isostate_core::save::{self, Game, Save, Switches};
+use isostate_core::save::{self, Game, Switches};
 
 /// The last year played: 1800 at landfall, which the gate asks for and which
 /// one town plays quickly; 1775 on the settled start, whose six towns cost
@@ -96,11 +96,16 @@ fn whole_game(landfall: bool) {
     let clock = std::time::Instant::now();
     let mut game = begin(landfall);
     assert!(game.sim.check_money, "{start}: a game is played with the money check on");
-    let mut saved: Option<String> = None;
+    // the save is written in a folder of the test's own, and opened once the game has gone on
+    let dir = std::env::temp_dir().join(format!("isostate-whole-game-{}-{}", if landfall { "landfall" } else { "settled" }, std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("game.isosave");
+    let mut saved = false;
     let mut same: Option<String> = None;
     while game.last_year() < LAST {
         if game.sim.year == SAVED && game.month == 6 {
-            saved = Some(game.save(0).to_text());
+            save::write_file(&path, &game, start, false, None, 0, &Default::default()).expect("the game is saved");
+            saved = true;
         }
         month(&mut game, start);
         all_numbers(&game, start);
@@ -119,12 +124,10 @@ fn whole_game(landfall: bool) {
     }
 
     // the game saved in SAVED, opened again, goes on to the same SAME
-    let text = saved.expect("the game passed the middle of the year it is saved in");
-    let save = Save::from_text(&text).expect("the save reads back");
-    let loaded = save::load(&save, |_| {}).expect("the save opens");
-    assert!(loaded.refused.is_empty(), "{start}: orders refused on opening: {:?}", loaded.refused);
-    assert!(!loaded.drifted, "{start}: the game opened again does not stand where it was saved");
-    let mut again = loaded.game;
+    assert!(saved, "the game passed the middle of the year it is saved in");
+    let (head, mut again, _) = save::open_file(&path).expect("the save opens");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((head.year, head.month), (SAVED - 1, 6), "{start}: the save's head says where it was made");
     assert_eq!((again.sim.year, again.month), (SAVED, 6), "{start}: the save opens where it was made");
     while !(again.at_turn() && again.last_year() == SAME) {
         month(&mut again, start);
@@ -135,9 +138,13 @@ fn whole_game(landfall: bool) {
         "{start}: the game saved in {SAVED} and opened again is not the same game at the end of {SAME} as the one never closed"
     );
 
-    // makers: of the goods begun by the last year, the share made in it
+    // makers: of the goods begun by the last year, the share made in it; a good the region cannot make
+    // for want of a ground (its ore's, or an input's ore's, which the planet laid none of here: goods.md,
+    // piece 4) is not counted, as the region goes without it, while one that cannot be made for any other
+    // reason still is
     let c = &game.sim.content;
-    let begun: Vec<usize> = (0..c.G).filter(|&g| c.good_begun(g, LAST, &game.sim.st.tech_year)).collect();
+    let (anywhere, here) = (isostate_core::mines::makeable(None, c), isostate_core::mines::makeable(Some(&game.sim.st.world), c));
+    let begun: Vec<usize> = (0..c.G).filter(|&g| c.good_begun(g, LAST, &game.sim.st.tech_year) && !(anywhere[g] && !here[g])).collect();
     let made: Vec<usize> =
         begun.iter().copied().filter(|&g| series.get(&format!("out_{}", c.good_name[g]))[months - 12..months].iter().any(|&q| q > 0.0)).collect();
     let share = made.len() as f64 / begun.len() as f64;

@@ -25,8 +25,8 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Machines for tasks with rungs: `tasks`, `tasks.rungs` on (params.rs:903) | a machine takes a task when cheaper than hands | half | five fixed classes (`K` 5, tasks.rs:77); `adopt_years` 8, `dial` 1; `ladder::USE` 0.02 |
 | Harvest, harvest.rs | weather | half | `island_sd` 0.05, `district_sd` 0.05, `reach` 30, pasture 0.4, `foreseen` 0.5, `dearth_rise` 0.15; `LEAN_Z` 0.5, `LEAN_YEARS` 3, `DEARTH_QUIET` 3; news at z 1.8 / 2.3 |
 | Woods, woods.rs, land.rs | woods regrow and are managed | half | `forest_capacity` 1,635,448 loads, `forest_regrow` 0.12, `clearing_timber` 3000, managed `regrow` 3 |
-| Mines, mines.rs | deposits, depth, haulage | half | `reach` 2, `haul` 0.05, `sink` 40, `open_at` 10, `idle_years` 10, `memory` 0.3, `year_room` 0.15, `reserve` 2e7, 8000 hands a cell, `CELL_LIMIT` 0.5 of a cell, `FIRST_ROUNDS` 3 |
-| Surveys, market_news.rs:213-260, prospect.rs | prospecting | half | one test a town a month; only the sectors whose field is `coal` or `ore`; score divisor 10; depth bands 50/150/300 m (prospect.rs); a test proves a seam whose top is within 150 m (market_news.rs:265); `COAL_FLOOR` 0.18, `ORE_FLOOR` 0.15 |
+| Mines, mines.rs | deposits, depth, haulage; every ore dug by a mine on its ground (goods.md, piece 4) | half | a new mine's A from the iron mine's measured 1750 and its alpha the iron mine's (export.rs, `mine_of`); every ground but coal on iron's scale and floor; `reach` 2, `haul` 0.05, `sink` 40, `open_at` 10, `idle_years` 10, `memory` 0.3, `year_room` 0.15, `reserve` 2e7, 8000 hands a cell, `CELL_LIMIT` 0.5 of a cell, `FIRST_ROUNDS` 3 |
+| Surveys, market_news.rs:213-260, prospect.rs | prospecting | half | one test a town a month; every sector whose field is a ground; score divisor 10; depth bands 50/150/300 m (prospect.rs); a test proves a seam whose top is within 150 m (market_news.rs:265); `COAL_FLOOR` 0.18, `ORE_FLOOR` 0.15 |
 | The land, landform.rs, globeland.rs | a region of a made planet | true | the land maker's own numbers (not counted here) |
 
 ## Prices and trade
@@ -66,6 +66,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Cell limit and sister works, works.rs | land holds so much plant | half | `cell_limit` 0.8 of a cell; `hands_per_cell` 2000 m² a hand; shops in blocks of `block_m2` 65, `block_weight` 4; `BUILD_YEARS` 6 |
 | Walk to work, works.rs | commuting costs | half | 2% more labour a unit of path (`walk`) |
 | Review: grow, shrink, close, firms.rs:705-719 | profits and losses | made up in form | grow if return > hurdle and use > 0.65; shrink to 0.85 below use 0.25; close on 3 loss years, cash < −max(6 months, 0.4 × capital), or size < 0.03 of K0 |
+| Counted shops: `works` L, works.rs | small trades are many like shops, followed as a number | the computer's number | `counted_hands` 20 hands at the least size; a counted works' shops close as a flow, a third, a half and the rest in its three years of loss (the review's 3 spread). Held to agree with the works played one by one (tests/works_counted.rs) |
 | Depreciation, by_month.rs | wear | half | `depreciation` 4% a year for every plant |
 | Owners' shares, owners.rs | who paid in is paid out | true | |
 | Fuel ration, fuel.rs | works burn the fuel that came | true | |

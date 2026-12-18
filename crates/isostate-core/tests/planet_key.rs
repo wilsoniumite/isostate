@@ -217,7 +217,11 @@ fn planet_rs_reaches_nothing_of_the_core_unhashed() {
     let supers: Vec<String> = code.match_indices("super::").map(|(i, _)| code[i + 7..].chars().take_while(|&ch| is_ident(ch) || ch == '*' || ch == '{').collect()).collect();
     assert_eq!(supers, vec!["GlobeParams".to_string()], "planet.rs takes something of globeland.rs other than GlobeParams");
     let primitives = ["u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "f32", "f64", "bool", "char", "str"];
-    let allowed_roots = ["std", "isostate_globe", "serde_json", "flat", "m", "super"].iter().chain(primitives.iter()).copied().collect::<Vec<&str>>();
+    // (matter's crust, and nothing else of matter's: its files are in the key, `maker::MATTER`)
+    for (i, _) in code.match_indices("isostate_matter::") {
+        assert!(code[i..].starts_with("isostate_matter::crust::"), "planet.rs reaches {} of matter's, which the planet's key does not read", &code[i..(i + 40).min(code.len())]);
+    }
+    let allowed_roots = ["std", "isostate_globe", "isostate_matter", "serde_json", "flat", "m", "super"].iter().chain(primitives.iter()).copied().collect::<Vec<&str>>();
     for r in path_roots(&code) {
         let lower = r.chars().next().is_some_and(|ch| ch.is_lowercase());
         assert!(!lower || allowed_roots.contains(&r.as_str()), "planet.rs reaches {r}::, which is neither the globe crate nor the standard library");

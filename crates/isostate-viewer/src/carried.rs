@@ -91,7 +91,7 @@ pub struct Measures {
     pub largest_lake: f64,
     /// the most water a river brings in across the frontier, m³/s
     pub river: f64,
-    /// the cells with coal and with ore
+    /// the cells with coal and with iron ore laid under them (`World::ores`)
     pub coal: usize,
     pub ore: usize,
     /// the landmasses of 25 cells (100 km²) or more, and the largest's share
@@ -142,6 +142,8 @@ impl Measures {
             }
             masses.push(k);
         }
+        // the cells with any of a ground of matter's crust laid under them (`World::ores`)
+        let cells_of = |ground: &str| w.ores.iter().find(|o| o.ground == ground).map_or(0, |o| o.field.iter().filter(|&&v| v > 0.0).count());
         Ok(Measures {
             land: 100.0 * land.len() as f64 / n.max(1) as f64,
             groups: groups.map(pct),
@@ -150,8 +152,8 @@ impl Measures {
             lakes: mended.lakes.iter().map(|l| l.area_km2).sum(),
             largest_lake: mended.lakes.iter().map(|l| l.area_km2).fold(0.0, f64::max),
             river: area.inflow.iter().map(|i| i.1).fold(0.0f32, f32::max) as f64,
-            coal: w.coal.iter().filter(|&&v| v > 0.0).count(),
-            ore: w.ore.iter().filter(|&&v| v > 0.0).count(),
+            coal: cells_of("coal"),
+            ore: cells_of("iron"),
             masses: masses.iter().filter(|&&k| k >= 25).count(),
             largest_mass: pct(masses.iter().copied().max().unwrap_or(0)),
         })

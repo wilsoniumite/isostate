@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: merging honest-goods into first-money: matter's goods, the farm and
-# the mines of 1750, paid with money held
-1750-1775 economy  0xb1cdb5f01fe45ff2
-1750-1775 books    0xbf1e05ae09b0d327
-1750-1775 news     0x811e1ee0cc27f04f
-1750-1775 run.bin  0x19fbf0a27241468d
+# Taken: ores from the planet (goods.md, piece 4): every ore dug by a mine on
+# its ground, salterns on the salt ground, the soil's ores folded into crops
+1750-1775 economy  0x137e5e798e8d9b3a
+1750-1775 books    0x98ae6f0da8c759b3
+1750-1775 news     0x1d8289447708151d
+1750-1775 run.bin  0x85ca16cb3a5730d4

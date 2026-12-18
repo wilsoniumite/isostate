@@ -370,7 +370,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     here.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     g.row("standing", whole(here.len() as f64));
     for &(v, f) in here.iter().take(3) {
-        g.row(st.f_name[f].clone(), format!("{}, plant worth {}", C.method_label[st.f_method[f]], whole(v)));
+        g.row(st.f_name[f].clone(), format!("{}, plant worth {}", C.method_label[st.method(f)], whole(v)));
     }
     groups.push(g);
 
@@ -423,7 +423,7 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     if !st.f_alive[f] {
         return Err(format!("{} closed in {}.", st.f_name[f], st.f_died[f]));
     }
-    let (m, t, c) = (st.f_method[f], st.f_town[f], st.f_cell[f]);
+    let (m, t, c) = (st.method(f), st.f_town[f], st.f_cell[f]);
     let good = lower(&C.good_label[C.method_out[m]]);
     let W = st.world.W;
     let mut groups = Vec::new();
@@ -443,6 +443,10 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     // where its cell lies, from the middle of the cell (2 km across), from the island's north-west corner
     let km = crate::landform::CELL_M / 1000.0;
     g.row("Site", format!("{:.0} km E \u{b7} {:.0} km S", ((c % W) as f64 + 0.5) * km, ((c / W) as f64 + 0.5) * km));
+    // works (docs/rules/works.md, L): a counted works, its shops on this site
+    if crate::works::counted(C, &sim.params, m) && families::owner_of_firm(st, f).is_none() {
+        g.row("Shops", whole(st.shops(f)));
+    }
     g.row("Capacity", format!("{} {good}/mo", qty(st.f_K[f])));
     g.row("On order", format!("{} {good}/mo", qty(st.f_order_K[f])));
     g.row("Utilisation", pct(st.f_u[f]));
@@ -487,8 +491,9 @@ const LAND: [(&str, &str); 7] = [("fertility", "fertility"), ("pasture", "pastur
 /// highest, fair between; none where it has nothing.
 fn land_word(sim: &Sim, field: &str, c: usize) -> String {
     let w = &sim.st.world;
-    let v = if field == crate::world::FOREST { &sim.st.cover[..] } else { w.field(field).expect("one of the world's fields") };
-    let x = v[c];
+    let v = if field == crate::world::FOREST { &sim.st.cover[..] } else { w.field(field).unwrap_or(&[]) };
+    // (a ground the region holds none of has no field)
+    let x = v.get(c).copied().unwrap_or(0.0);
     if x <= 0.0 {
         return "none".to_string();
     }
@@ -576,15 +581,14 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     // ground could carry, and whether its market's foresters manage them
     let pot = st.world.forest_pot[c];
     if pot > 0.0 {
-        let managed = match crate::woods::known_at(st, C, P, c) {
-            Some(k) if k >= 0.005 => format!(", managed by {} of its foresters", pct(k)),
-            _ => String::new(),
-        };
-        g.row("woods' cover", format!("{} of what the ground could carry{managed}", pct(st.cover[c] / pot)));
+        g.row("woods' cover", format!("{} of what the ground could carry", pct(st.cover[c] / pot)));
+        if let Some(k) = crate::woods::known_at(st, C, P, c).filter(|&k| k >= 0.005) {
+            g.row("foresters managing", pct(k));
+        }
     }
     if st.firm_at[c] >= 0 && st.f_alive.get(st.firm_at[c] as usize) == Some(&true) {
         let f = st.firm_at[c] as usize;
-        g.row("works on it", format!("{}, {}", st.f_name[f], lower(&C.method_label[st.f_method[f]])));
+        g.row("works on it", format!("{}, {}", st.f_name[f], lower(&C.method_label[st.method(f)])));
     }
     groups.push(g);
 
@@ -1089,7 +1093,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             if !here {
                 return format!("Known here, it would open {what}.");
             }
-            let (here_n, all_n) = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_method[f] == k).fold((0, 0), |(h, a), f| (h + (st.f_town[f] == t) as usize, a + 1));
+            let (here_n, all_n) = (0..st.F_count).filter(|&f| st.f_alive[f] && st.method(f) == k).fold((0, 0), |(h, a), f| (h + (st.f_town[f] == t) as usize, a + 1));
             let stand = if here_n == 1 { "1 stands".to_string() } else { format!("{here_n} stand") };
             format!("It opens {what}: {stand} here now, of {all_n} in the region.")
         };

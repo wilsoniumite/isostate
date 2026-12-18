@@ -52,7 +52,8 @@ struct Route {
 #[derive(Clone, Debug, PartialEq)]
 struct Mineral {
     sector_row: usize,
-    coal: bool,
+    /// The ground its mines dig (`World::ores`; "ore" in a card is iron).
+    ground: String,
     public: Vec<bool>,
 }
 
@@ -85,12 +86,12 @@ pub fn start(st: &mut State, c: &Content) {
     if let Some(lf) = st.world.landform.as_ref() {
         let ds = &lf.deposits;
         for (row, &sector) in st.mine_sectors.iter().enumerate() {
-            let coal = match c.sector_field[sector].as_str() {
-                "coal" => true,
-                "ore" => false,
-                _ => continue,
-            };
-            let deposit = if coal { &ds.coal } else { &ds.ore };
+            let field = c.sector_field[sector].as_str();
+            if !crate::world::is_ground(field) {
+                continue;
+            }
+            let ground = crate::world::ground_of(field).to_string();
+            let deposit = ds.kind(&ground);
             let mut public = vec![false; st.N];
             for (cell, known) in public.iter_mut().enumerate() {
                 let idx = row * st.N + cell;
@@ -98,12 +99,12 @@ pub fn start(st: &mut State, c: &Content) {
                 if st.mine_opened[idx] == 0 {
                     st.mine_promise[(row, cell)] = 0.;
                 }
-                *known =
-                    st.mine_head[idx] >= 0 || ds.nodes(cell, st.world.W).any(|k| deposit.shows(k));
+                *known = st.mine_head[idx] >= 0
+                    || deposit.is_some_and(|d| ds.nodes(cell, st.world.W).any(|k| d.shows(k)));
             }
             news.surveys.minerals.push(Mineral {
                 sector_row: row,
-                coal,
+                ground,
                 public,
             });
         }
@@ -254,15 +255,11 @@ impl MarketNews {
                 if m.public[cell] {
                     continue;
                 }
-                let (d, field) = if m.coal {
-                    (&ds.coal, &st.world.coal)
-                } else {
-                    (&ds.ore, &st.world.ore)
-                };
+                let (Some(d), Some(field)) = (ds.kind(&m.ground), st.world.ore_field(&m.ground)) else { continue };
                 if field[cell] > 0.
                     && ds
                         .nodes(cell, st.world.W)
-                        .any(|k| d.holds(k) && d.top_m[k] <= 150.)
+                        .any(|k| d.holds(k) && d.top_m(k) <= 150.)
                 {
                     m.public[cell] = true;
                     hit = true;
@@ -294,4 +291,4 @@ crate::state_file::keep!(Surveys { rocks, tested, minerals, local });
 crate::state_file::keep!(Route { sent, arrived, meetings });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Mineral { sector_row, coal, public });
+crate::state_file::keep!(Mineral { sector_row, ground, public });

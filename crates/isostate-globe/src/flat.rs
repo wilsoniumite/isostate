@@ -368,6 +368,11 @@ fn key(x: f64) -> u64 {
 /// them on any planet, so 5 stands.
 pub const SHOW_M: f32 = 5.0;
 
+/// Points to a node's side at which its riches are read (`hand_over`): sixteen points to a node, each
+/// reading the worn planet's cell under it. Matter's crust reads its deposits at the same points
+/// (`Flat::read_points`), so that the two agree node by node.
+pub const READ_SIDE: usize = 4;
+
 /// What one reading of a planet's cell's column gives of each of `Rich::ALL`
 /// within reach of its worn surface (`cell_riches`).
 #[derive(Clone, Copy)]
@@ -541,7 +546,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
 
     // the riches: sixteen points to a node, each reading its cell's column
     let tr = std::time::Instant::now();
-    const S: usize = 4;
+    const S: usize = READ_SIDE;
     let sub: Vec<[u32; S * S]> = (0..n)
         .into_par_iter()
         .map(|k| {
@@ -1700,6 +1705,17 @@ impl Flat {
     pub fn point(&self, fx: f64, fy: f64) -> V3 {
         let (ax, ay) = self.lay().to_area(fx, fy);
         self.area.point(ax, ay)
+    }
+
+    /// The points node `k`'s riches are read at, `READ_SIDE` to a side, as `hand_over` reads them.
+    pub fn read_points(&self, k: usize) -> [V3; READ_SIDE * READ_SIDE] {
+        let dx_km = self.frame.dx_m() / 1000.0;
+        let (i, j) = ((k % self.fw) as f64, (k / self.fw) as f64);
+        let s = READ_SIDE as f64;
+        std::array::from_fn(|n| {
+            let (si, sj) = ((n % READ_SIDE) as f64, (n / READ_SIDE) as f64);
+            self.point((i + (si + 0.5) / s) * dx_km, (j + (sj + 0.5) / s) * dx_km)
+        })
     }
 
     /// The rivers traced again from `q_min` m³/s, as the core would trace

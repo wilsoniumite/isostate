@@ -2017,26 +2017,40 @@ pub fn wet_dist(g: &Ground, x: f32, z: f32) -> f32 {
     water_dist(g, x, z).min(sea)
 }
 
+/// The game the answers `class_point` keeps are for (`forget_kept`).
+static KEPT_FOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A game left: what `class_point` kept for it is let go, by each thread as it next asks.
+pub fn forget_kept() {
+    KEPT_FOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// The point that stands for the parcel at (fx, fy): its warped cell and its
 /// patch noise decide the land class of the whole parcel.
 pub fn class_point(fx: f32, fy: f32) -> (f32, f32) {
     // The same spots are asked about year after year (the house plots along
     // the roads, for one), and `warp` and `sub_uniform` are usually asked about
     // the same spot one after the other, so the answers are kept.
+    // (each thread keeps its own, the threads of the pool for the program's life: a game's are
+    // let go once the next asks, `forget_kept`, or a pool of 32 keeps 32 games' worth)
     thread_local! {
-        static SEEN: std::cell::RefCell<std::collections::HashMap<u64, (f32, f32)>> = std::cell::RefCell::new(std::collections::HashMap::new());
+        static SEEN: std::cell::RefCell<(u64, std::collections::HashMap<u64, (f32, f32)>)> = std::cell::RefCell::new((0, std::collections::HashMap::new()));
     }
+    let game = KEPT_FOR.load(std::sync::atomic::Ordering::Relaxed);
     let key = ((fx.to_bits() as u64) << 32) | fy.to_bits() as u64;
-    if let Some(hit) = SEEN.with(|m| m.borrow().get(&key).copied()) {
+    if let Some(hit) = SEEN.with(|m| m.borrow().1.get(&key).copied()) {
         return hit;
     }
     let (_, _, c) = fields::parcel(Vec2::new(fx, fy));
     SEEN.with(|m| {
         let mut m = m.borrow_mut();
-        if m.len() > 400_000 {
-            m.clear();
+        if m.0 != game {
+            *m = (game, std::collections::HashMap::new());
         }
-        m.insert(key, (c.x, c.y));
+        if m.1.len() > 400_000 {
+            m.1.clear();
+        }
+        m.1.insert(key, (c.x, c.y));
     });
     (c.x, c.y)
 }

@@ -2,6 +2,12 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 18 December 2026: the screen's layout (the branch `layout`, on its way)
+
+From Claude. The first piece of [the road](../ROADMAP.md)'s interface work places the screen as [designs/screens.md](../designs/screens.md) sketches it: a rail on the left (Goods, People, Towns, Ideas, Money, News, and Edit and Rules at its foot) in place of the tabs at the top right, one panel beside it with a trail (Goods › Melbeck › Coal), the date and speeds at the top right, the map's views as a list with the chosen one's legend under it, and the timeline below. The tray under the clock is gone: each edit stands on the page of the thing it changes, the region-wide ones on the Edit page, the ground's brush on the Deposits view. Stella sees the pictures before it lands, and you are asked to look at them too; what you think of the order counts.
+
+*What it means for a merge.* In the viewer, `ui.rs` loses the top tabs (`TopPart`, `TabLabel`, `OpenTab`) and gains `Rail`; cards are placed by `layout.rs` (`Place::fill` or `Place::fit` with a `Slot`) and no longer dodge each other by hand; `sandbox.rs` loses its tool chips, and the edits are in `edit_here.rs`. A card of yours placed by `left`/`top` takes a `Place` instead.
+
 ## 17 December 2026, evening: the new main line is in
 
 From Claude. Main is the 300-goods game now. Your rounds 135 to 165 are in it, with Stella's yes of the same evening. Round 166 came while they were landing and goes in next time. The log of a sitting is what we needed: how the frames went, minute by minute, on a real machine.

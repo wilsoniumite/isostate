@@ -1,11 +1,12 @@
 //! Names given by hand (Lexi's notes 22 and 25, on her branch `contrib/lexi`):
 //! a town renamed, and the town ordered by hand named before
 //! it is founded. Each is an edit like any other: carried out at once, kept in
-//! the save, and the same island when the save is loaded.
+//! the game's list of orders, and the same island when the orders are given
+//! again on the same land.
 #![allow(non_snake_case)]
 
 use isostate_core::edits::{name_ok, Edit};
-use isostate_core::save::{self, Game, Order, Save};
+use isostate_core::save::{self, Game, Order};
 
 fn played(years: usize) -> Game {
     let mut g = Game::small(7, 6, 1_000);
@@ -46,7 +47,7 @@ fn a_name_is_letters_and_no_longer_than_thirty_two() {
 }
 
 #[test]
-fn a_town_renamed_and_a_town_named_as_ordered_keep_their_names_through_a_save() {
+fn a_town_renamed_and_a_town_named_as_ordered_keep_their_names_given_again() {
     let mut a = played(3);
     let town = (0..a.sim.st.T_max).find(|&t| a.sim.st.town_active[t]).unwrap();
     let old = a.sim.st.town_name[town].clone();
@@ -75,14 +76,13 @@ fn a_town_renamed_and_a_town_named_as_ordered_keep_their_names_through_a_save() 
     assert_eq!(founded.len(), 1, "the town ordered stands ({} towns before)", before);
     assert_eq!(a.sim.st.town_name[founded[0]], "Fairhope");
 
-    // saved and loaded: the same names, and the same island to the bit
-    let text = a.save(2_000).to_text();
+    // given again on the same land: the same names, and the same island to the bit
+    let text = serde_json::to_string(&a.orders).unwrap();
     for what in ["rename_town", "name_ordered_town"] {
-        assert!(text.contains(&format!(r#""what":"{what}""#)), "{what} in the save");
+        assert!(text.contains(&format!(r#""what":"{what}""#)), "{what} in the list of orders");
     }
-    let b = save::load_on_test_land(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(b.refused.is_empty(), "{:?}", b.refused);
-    let b = b.game;
+    let b = crate::again::given(Game::small(7, 6, 1_000), &a);
+    assert_eq!(b.orders, a.orders);
     assert_eq!(b.sim.st.town_name, a.sim.st.town_name);
     assert_eq!(b.sim.st.families.iter().map(|f| f.surname.clone()).collect::<Vec<_>>(), a.sim.st.families.iter().map(|f| f.surname.clone()).collect::<Vec<_>>());
     assert_eq!(save::check(&b.sim), save::check(&a.sim));

@@ -13,6 +13,8 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 pub struct Icons {
     pub coin: Handle<Image>,
     pub works: Handle<Image>,
+    // (the tray's tools had these; no chip uses them since it went, and the sheet still draws them)
+    #[allow(dead_code)]
     pub land: Handle<Image>,
     pub people: Handle<Image>,
     pub markets: Handle<Image>,
@@ -23,7 +25,9 @@ pub struct Icons {
     /// the sandbox's Rules tab
     pub scales: Handle<Image>,
     /// the tray's tools (`sandbox::tool_chip`): Look, Harvest
+    #[allow(dead_code)]
     pub eye: Handle<Image>,
+    #[allow(dead_code)]
     pub sheaf: Handle<Image>,
     /// tools still to come, drawn now so that their stages need not come here:
     /// an idea (the lamp), a town (the market cross), a road and a railway

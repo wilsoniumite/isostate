@@ -643,9 +643,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
     world.forest_pot = vec![0.0; N];
     world.rock = vec![0.0; N];
     world.clay = vec![0.0; N];
-    world.ore = vec![0.0; N];
-    world.coal = vec![0.0; N];
-    // (coal and ore are the planet's, laid by `globeland::build`)
+    // (the grounds the mines dig are the planet's, laid by `globeland::build`)
     let rich = P.riches;
     for c in 0..N {
         if !land[c] {

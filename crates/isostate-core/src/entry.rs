@@ -209,7 +209,7 @@ fn counted_methods(st: &State, C: &Content, year: i64) -> Vec<bool> {
     let mut counted = vec![false; C.M];
     for f in 0..st.F_count {
         if st.f_alive[f] || st.f_died[f] >= year - 1 {
-            counted[st.f_method[f]] = true;
+            counted[st.method(f)] = true;
         }
     }
     counted

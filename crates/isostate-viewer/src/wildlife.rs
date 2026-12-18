@@ -203,7 +203,7 @@ pub struct Arriving(pub YearAnimals);
 
 /// The land the game's animals are on now, by its number among the roaming's (`Roaming::land`).
 #[derive(Resource, Default)]
-struct OnLand(Option<usize>);
+pub(crate) struct OnLand(Option<usize>);
 
 /// A year's animals put on screen: last year's taken off, and each set of this year's spawned
 /// under one of its own, shown while it is out (`roam::animals_by_season`) and walking about
@@ -234,9 +234,12 @@ fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut on: Re
 }
 
 /// A game's animals: put on screen with each whole year, shown by their places' years and walking
-/// about. (The showcase's real places' have theirs: showcase/stage.rs.)
+/// about. (The showcase's real places' have theirs: showcase/stage.rs; in a game that is the
+/// showcase these do not run, the program playing games of both kinds, program.rs.)
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Roaming>().init_resource::<OnLand>().add_systems(Update, (arrive, roam::animals_by_season, roam::roam).chain().after(crate::year::rebuild_year).after(crate::season_clock));
+    app.init_resource::<Roaming>()
+        .init_resource::<OnLand>()
+        .add_systems(Update, (arrive, roam::animals_by_season, roam::roam).chain().after(crate::year::rebuild_year).after(crate::season_clock).run_if(not(resource_exists::<crate::showcase::stage::Showcase>)));
 }
 
 #[cfg(test)]
