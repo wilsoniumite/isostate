@@ -111,7 +111,9 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
             made[g] = true;
         }
     }
-    let debt: f64 = st.merch_cash.iter().map(|&c| (-c).max(0.0)).sum();
+    // what the merchants owe: their purses below nothing, and the debts booked
+    // against their lenders (money::pay, docs/rules/money.md)
+    let debt: f64 = st.merch_cash.iter().map(|&c| (-c).max(0.0)).sum::<f64>() + crate::money::merchants_owe(st).iter().sum::<f64>();
     let a_head = |name: &str| months(name).iter().sum::<f64>() / pop;
     Year {
         year: sim.year - 1,

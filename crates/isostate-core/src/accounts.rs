@@ -1364,9 +1364,11 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
         a.hh_in += hh_inc[t];
         a.towns[t * KT + T_MERCH_NET] += merch[t];
         // the month's closing price, of every slot: one with no town yet stands at
-        // the price it will open at, and that is what the month's message says too
+        // the price it will open at, and that is what the month's message says too;
+        // a good with no price in the town has none (prices.md, "No price without a maker")
         for g in 0..G {
-            a.months[((a.month.min(11) * T + t) * G + g) * KMO] = st.price[(t, g)];
+            let p = if crate::prices::has_price(st, t, g) { st.price[(t, g)] } else { f64::NAN };
+            a.months[((a.month.min(11) * T + t) * G + g) * KMO] = p;
         }
         if !st.town_active[t] {
             continue;

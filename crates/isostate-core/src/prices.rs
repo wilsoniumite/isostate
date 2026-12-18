@@ -136,7 +136,7 @@ impl TryFrom<PriceSettings> for PriceParams {
 /// The anchors start at the prices. Called wherever an anchor is about to be
 /// read, so a state made by any road (a fresh island, a test's dump) has them
 /// from its first month.
-fn ensure_anchor(st: &mut State) {
+pub(crate) fn ensure_anchor(st: &mut State) {
     if st.price_anchor.rows != st.price.rows || st.price_anchor.cols != st.price.cols {
         st.price_anchor = st.price.clone();
     }
@@ -550,6 +550,30 @@ pub fn can_source(st: &State, C: &Content, t: usize, m: usize) -> bool {
         }
     }
     C.m_heat[m] <= 0.0 || C.fuel_goods.iter().any(|&g| has_price(st, t, g))
+}
+
+/// A good with no price in a town is held, inside the core, at its ceiling
+/// (`longrun::ceiling`), with its anchor and the price people expect: the parts
+/// of the core that choose by `st.price` and do not read `State::priced` (the
+/// machines for tasks, the land's machines, the lorries, a works' plant) then
+/// pass it by as they passed by the goods that opened dear. Nobody pays it,
+/// since nobody holds the good, and no screen shows it.
+pub fn hold_unpriced(st: &mut State, C: &Content, P: &Params) {
+    let G = C.G;
+    if st.priced.len() != st.price.data.len() {
+        return;
+    }
+    crate::prices::ensure_anchor(st);
+    for g in 0..G {
+        let hi = crate::longrun::ceiling(st, P, C, g);
+        for t in 0..st.price.rows {
+            if !st.priced[t * G + g] {
+                st.price[(t, g)] = hi;
+                st.price_anchor[(t, g)] = hi;
+                st.pexp[(t, g)] = hi;
+            }
+        }
+    }
 }
 
 /// The goods that have a price in town `t` this month and had none the month

@@ -555,6 +555,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let was = std::mem::take(&mut st.priced);
     st.priced = prices::priced(st, C);
     prices::open_new(st, C, P, &was);
+    prices::hold_unpriced(st, C, P);
     // longrun (docs/rules/longrun.md): the freight, and below the bounds on the
     // wage and on prices, ride on the year's anchor (the constants while it is
     // off); the freight is read where it is used, as `carriage::freight_at`,

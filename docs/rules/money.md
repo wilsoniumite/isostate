@@ -15,6 +15,16 @@ The issue runs in the warm-up too, so the money of January 1750 is the purses th
 
 `econ::money_total` counts the households', landlords', merchants' and works' cash, the common fund, projects' cash, this month's incomes not yet credited, the state's treasury, the hauliers' tills and the families' cash. A purse added anywhere must be added there.
 
+### Nobody pays with money they lack
+
+Code: `money::pay`, `settle`, `write_off`, and `State::debts`.
+
+1. **One function pays.** `money::pay` takes what a purse holds. What it lacks it borrows, if the payer may: a town's merchants and its works borrow of the town's landlords and households (`lenders`), in proportion to what each holds, as far as they hold it and as far as the borrower's stock is worth (`limit`: the merchants' shelves, a works' plant, at the town's prices). Each loan is booked against its lender (`Debt`, in `st.debts`, in order of borrower and lender). It bears no interest. Nobody else borrows, and what a purse may not borrow it does not pay.
+2. **Imports.** Before the month's trade moves, a town's merchants bring in no more, goods and carriage, than they hold after the month's takings and may borrow; past it every load into the town is cut in the same proportion.
+3. **The month's end.** Once the merchants' takings and payments reach their purses, before prices move, each town's merchants `settle`: a purse below nothing borrows what it lacks, and a purse in debt pays it back, all of it or all it holds, each lender by what it is owed. Then, before the owners see any dividend, every works settles too. After the month's incomes reach the landlords and households, the merchants and the works that still lack borrow again of lenders who now hold that income.
+4. **Works.** The yearly review reads a works' cash less what it owes (`money::net`) where it read its cash: the backers' top-up, the test of insolvency, the cash a growth needs. A works that closes has its debts struck out (`write_off`): its lenders lose them, and no money moves. What it still lacks then, if anything, the town's merchants pay through `money::pay`.
+5. **Lines and berths.** Every line, berth, bridge and road orders no more materials than its cash will pay for (`ways::within_means`), so nothing below nothing is left when it opens. What is left goes back to the subscribers (`ways::repay`), and a last call, were there one, would be paid through `money::pay`.
+
 ## Its numbers
 
 | Name | Value | What it does | Where it comes from |
@@ -22,6 +32,8 @@ The issue runs in the warm-up too, so the money of January 1750 is the purses th
 | `money.growth` | 0.0175 a year | new money as a share of the money, a twelfth each month (1.764 per cent a year compounded) | picked by hand: the rate the islands really had under the older count, so the island the other rules were tuned on kept its money |
 | `MoneyParams::default()` | 0.02 | the older rate; the game's is `MoneyParams::game()` | picked by hand |
 | tolerance of the check | 1e-6 of the money | drift allowed in a month | picked by hand |
+| lenders | the town's landlords and households | whom merchants and works borrow of | picked by hand, until savings and a rate of interest (W4) choose |
+| `limit` | the stock's worth at the town's prices | the most a borrower may owe | the brief of 17 December 2026; a lender's own judgement later |
 
 ## What must stay true
 
@@ -34,6 +46,8 @@ The issue runs in the warm-up too, so the money of January 1750 is the purses th
 
 ## What is wrong with it
 
-New money appears from nowhere at a rate picked by hand, and is handed out by head. Nothing issues it, nobody borrows it, and no rate of interest prices it. Merchants' and works' purses may go below nothing, and that debt is an overdraft at a bank that does not exist: every coin of it sits in another purse, and prices move with it.
+New money appears from nowhere at a rate picked by hand, and is handed out by head. Nothing issues it, and no rate of interest prices what is lent.
 
-**No price without a maker; nobody pays with money they lack** ([designs/market.md](../designs/market.md)) stops purses going below nothing except by borrowing. **W3 and W4: savings and one rate of interest** ([designs/works.md](../designs/works.md)) and saving in **Incomes from work and property** ([designs/incomes.md](../designs/incomes.md)) give money a lender and a price.
+Purses still go below nothing in three ways, each counted by `examples/purses.rs`. The merchants buy the whole of the month's make of their town's land and works whatever they hold: a town that makes far more than it sells or sends, a new town above all, runs up debts past what its shelves are worth, and then below nothing. A works with next to no plant may borrow next to nothing, and a month's loss leaves it below nothing until the review closes it. The landlords pay the land's hands and carting out of its rent, and a rent below nothing takes their purse with it. Each wants the payer refused at the moment it pays: the merchants paying for produce no more than what it is worth to them, which is the rationing price of [designs/market.md](../designs/market.md).
+
+**W3 and W4: savings and one rate of interest** ([designs/works.md](../designs/works.md)) and saving in **Incomes from work and property** ([designs/incomes.md](../designs/incomes.md)) give money a lender and a price.

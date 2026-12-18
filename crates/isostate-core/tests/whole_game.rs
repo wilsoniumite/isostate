@@ -90,12 +90,15 @@ fn whole_game(landfall: bool) {
         }
     }
 
-    // the series: every price and the wage, in every month played
+    // the series: every price and the wage, in every month played; a good with a
+    // price in no town has none (not a number), and that is the only way a price
+    // may fail to be a number (docs/rules/prices.md, "No price without a maker")
     let series = &game.sim.st.series;
     let months = game.sim.t;
     for (name, data) in series.names.iter().zip(&series.data) {
         if name == "wage" || name.starts_with("price_") {
-            if let Some(k) = data[..months].iter().position(|v| !v.is_finite()) {
+            let bad = |v: &f64| if name == "wage" { !v.is_finite() } else { v.is_infinite() };
+            if let Some(k) = data[..months].iter().position(bad) {
                 panic!("{start}: {name} is {} in {}-{:02}", data[k], 1750 + k / 12, 1 + k % 12);
             }
         }

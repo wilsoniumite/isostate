@@ -72,6 +72,13 @@ fn main() {
                 list.push(format!("{} (asked {ask:.3e}, price x{p:.1})", C.good_label[g]));
             }
             println!("  goods nobody can make or holds: {}", list.len());
+            if std::env::var_os("MAKERS_TOWN0").is_some() {
+                let unpriced: Vec<String> = (0..C.G).filter(|&g| !isostate_core::prices::has_price(st, 0, g)).map(|g| {
+                    let ms: Vec<String> = (0..C.M).filter(|&m| C.method_outputs[m].iter().any(|o| o.0 == g)).map(|m| format!("{}:{:.3}", C.method_name[m], st.know[(0, m)])).collect();
+                    format!("{} [{}]", C.good_name[g], ms.join(","))
+                }).collect();
+                println!("  town 0 has no price for {}: {}", unpriced.len(), unpriced.join("; "));
+            }
             for l in list.iter().take(400) {
                 println!("    {l}");
             }
