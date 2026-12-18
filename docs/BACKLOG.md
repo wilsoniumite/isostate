@@ -9,9 +9,9 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | Piece | Line | Branch | State |
 |---|---|---|---|
 | One budget, cleared together | Economy | `one-budget` | being built, [design](designs/incomes.md) |
-| Map views, 7 to 9 | Window | `map-views-3` | built, to land, [design](designs/map-views.md) |
+| The window's small pieces | Window | `window-small` | being built: grounds at the pick, a 1900 save opening fast, cards that overlap, migration that reads |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
-| Who knows how | World | `who-knows-how` | being built, [design](designs/goods.md) |
+| Who knows how | World | `who-knows-how` | parked: waits for one budget ([goods.md](designs/goods.md), "Who knows how, parked") |
 | One budget | Economy | `one-budget` | built, not landed: waits for the gate |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
 
@@ -27,9 +27,9 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1. Then prices that ration comes back from its branch.
 
-### 3. Map views, 7 to 9
+### 3. Who knows how comes back
 
-All nine are built. Pieces 1 to 6 are on main; 7 to 9 are on `map-views-3`: a good's routes on the paths the core now keeps, migration and the great families' land, and the swipe and the sheet of twelve years. A works' symbol opens its page, and an arc to a far town ends at the screen's edge in an arrow with the town's name. Left from 7 to 9: the great families' land shows in no game begun today, which has no great families; the sheet lays its twelve years on a scale of their own, not the legend's; the swipe compares the Colour row alone, the other rows staying the clock's year's; the district goods' routes are laid by the Output view's spread, so a crop's paths from its fields are as rough as that spread. Left from 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic give it no line, having no figure at a town or a square (`graph::follows`); contours through figures that step at squares' edges run straight along them.
+When one budget lands: merge it into `who-knows-how`, re-export, replay the report and `fit-ideas --rounds 2`. Map views are all on main; what is left of them is in [map-views.md](designs/map-views.md).
 
 ## Small pieces
 
@@ -38,6 +38,8 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 **Mend first**
 - The welfare ratio: a labourer's family in the game lives on about six bare livings a head (the report's living, 1750 to 1800), where history has about one to one and a half (Allen's bare-bones basket; Humphries and Weisdorf 2016). Traced on planet 1 settled, 1750 (`.claude/night/briefs/road/one-budget-state.md`): a month's wage buys 12 rations of the cheapest food (the report's wage/grain, 11.4 in 1750 on main, is above its remembered 8 to 10); workers are 0.49 a head, where a family of one earner and three to four mouths has about 0.3; and the hands' budget is 1.4 times their wages. Those multiply to the six. The first is the farms: a farm hand makes about 20 rations a month and the farms are 13% of the work, where one hand on the land fed four or five (the report's own ag_share ruler). So food is cheap against the wage because the land yields too much a hand. The wage rule is not the cause: a farm hand is paid about 0.6 of what he makes. The next piece; hours.md answers the second part.
 - One budget: only food and drink have ends, so a richer household spends on warmth, clothes and room without end; the old richer set sent that money to comfort. Ends for warmth, clothes and room need matter's measures of them mapped first (the game's unit of warmth and of shelter against heat a year and floor a head), and then a source that calls a level an end. Allen's baskets give floors and a respectable level, not ends.
+- Families have 1.8 children by 1900 against England's about 3.5, because schooling reaches ten years (the births rule; main's own report shows it). Who knows how found it: when the germ theory comes on time rather than decades early, people in 1900 fall by a third.
+- `tasks::tests::a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too` fails on `who-knows-how` from its first round, likely through what is known at the start. Not traced; it comes back with the branch.
 - While a planet is made, its own title card and the Loading card say nearly the same thing, one at the top left and one at the foot (`loading.rs`). One of them goes.
 - Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
 - The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
@@ -57,6 +59,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Quicklime is roasted from gypsum, because matter found that its cheapest way (`make_cp_oxide_ca`); lime was burnt from limestone, which the region has.
 - One card stands in for every deposit type of a ground: the copper ore is native copper's in basalt wherever the ground is porphyry or sediment (`data/deposits.toml`, `ground`).
 - Every method with "mill" in its name is sent to the water, a millwright too (`squares.rs`, `works_want`). Matter knows which methods turn a water wheel, and can write it on their cards. Goes with honest goods.
+
 - Managed woods are found in 1770, because the idea waits for 40 million loads of timber ever cut, whatever the size of the woods (`managed_woodland` in `data/content.toml`). Goes with who knows how.
 
 **Next**

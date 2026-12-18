@@ -39,6 +39,12 @@ Piece 5 was built on the branch `crops-climate` on 18 December 2026 in three rou
 
 In the game the people starve: hungry months in 1900 rose from about 20 to 500 a start. The cause has the same shape as the one that parked prices that ration ([market.md](market.md), "What it needs first"): the land plans on what was asked last month, a dear month asks less, so less is sown and grain stays dear. The land wants a year's ask, from households who choose at the price within one budget. So the branch waits for "one budget, cleared together" and for the land's season, then comes back. Also on it: a hand-picked `POOREST` share that leaves near-barren squares out, which must go when it returns, and the fish view, which should paint the water a landing fishes rather than the shore square.
 
+## Who knows how, parked
+
+Piece 6 was built on the branch `who-knows-how` on 18 December 2026 in two rounds, and parked there. Built and sound: matter dates every idea and the 113 thresholds are gone; an idea is known at the start if matter dates it by then; an idea's chance in a year is `1 - exp(-k * work)`, where work is the hand-years summed, since its parents were known, on the steps that take, make or hold its goods and heat; matter's keys (electricity, the converter, the engine) are parents, owned by the earliest idea that needs each; ideas whose ore opens only with them count all mines' work; k is fitted once by likelihood to a fixed point between the pinned game and the game played free (0.13 a million hand-years).
+
+In the game, ideas come late: the settled start's median idea is found 19-26 years after its date, where the thresholds gave -2 to +11. The cause is the economy, not the rule: before 1790 the region puts almost no hands on iron and machinery, so the spinning jenny waits about 98 years, the screw lathe 101, and Bessemer, the dynamo and every electrical idea are not found by 1900. People in 1900 fall from about 380k to 210-255k. Traced on planet 2, this is deaths: the germ theory comes at its date or later instead of decades early, and the births rule (schooling of ten years, 1.8 children a family by 1900 against England's 3.5) cannot make it up. So the branch waits for one budget and for the welfare ratio's trace, then comes back: merge, re-export, replay the report and `fit-ideas --rounds 2`.
+
 ## Done when
 
 A run of both starts has no steel without iron ore from a mine, no town making copper without copper in reach, no typewriter in 1800, and a page lists every number in the content that a person chose.
