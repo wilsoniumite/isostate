@@ -827,7 +827,7 @@ fn a_fold_that_uses_up_its_whole_output_is_reported() {
     let map = compile::Map { of: Default::default(), fuel: Default::default() };
     let folder = compile::Folder {
         mx: &mx, map: &map, fold: [(work, engine), (heat, heater)].into(),
-        count: Default::default(), depth: 24, year: 1850, best: &Default::default(), fold_inv: false,
+        count: Default::default(), depth: 24, year: 1850, best: &Default::default(), fold_inv: false, soil: Default::default(),
     };
     let mut acc = compile::Acc::default();
     folder.take(&mut acc, work, 1.0, false, 1);

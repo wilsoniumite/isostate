@@ -1659,7 +1659,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
                 continue;
             }
             w[W_OWNER] = st.f_owner.get(f).copied().unwrap_or(-1) as f64;
-            w[W_METHOD] = st.f_method[f] as f64;
+            w[W_METHOD] = st.method(f) as f64;
             w[W_TOWN] = st.f_town[f] as f64;
             w[W_CAP] = st.f_K[f];
             w[W_HANDS] /= n;
@@ -2091,7 +2091,7 @@ pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {
             }
         }
     }
-    Some(WorksBooks { firm, name: st.f_name[firm].clone(), method: st.f_method[firm], years, inputs })
+    Some(WorksBooks { firm, name: st.f_name[firm].clone(), method: st.method(firm), years, inputs })
 }
 
 /// The island's account of the last complete year (None while the books are off or empty).

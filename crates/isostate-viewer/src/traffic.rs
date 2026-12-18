@@ -22,7 +22,7 @@ use bevy::prelude::*;
 use isostate_core::traffic::{self as tf, Pair};
 
 use crate::meshkit::{self, Builder};
-use crate::overlay::{MapOverlay, Overlay, Scale};
+use crate::overlay::{MapOverlay, Scale, M};
 use crate::replay::Replay;
 use crate::world::{self, Ground};
 use crate::Data;
@@ -221,40 +221,8 @@ pub fn partners(r: &Replay, k: usize, t: usize, most: usize) -> Vec<Partner> {
     by
 }
 
-/// How many partners a town's card names.
+/// How many partners a town's page lists (town_page.rs).
 pub const PARTNERS: usize = 5;
-
-fn goods_words(r: &Replay, p: &Pair) -> String {
-    let names: Vec<String> = p.lead.iter().filter(|&&g| g != tf::NO_GOOD).filter_map(|&g| r.header.goods.get(g as usize)).map(|g| g.label.to_lowercase()).collect();
-    names.join(", ")
-}
-
-fn worth(v: f32) -> String {
-    format!("\u{00a3}{}", crate::ui::thousands(crate::overlay::round_sig(v).max(v.min(1.0))))
-}
-
-/// The lines a town's card ends with: "Trades most with, in 1900", then each
-/// of its five largest partners with what goes each way. None where the run
-/// kept no books, or the town traded with nobody that year.
-pub fn trade_lines(r: &Replay, k: usize, t: usize) -> Option<String> {
-    let ps = partners(r, k, t, PARTNERS);
-    if ps.is_empty() {
-        return None;
-    }
-    let year = r.y0 + k as i32;
-    let mut s = format!("Trades most with, in {year} (the year's worth at the seller's prices; weight in the goods' units):");
-    for p in &ps {
-        let name = r.header.towns.get(p.town).map_or("another town", |t| t.name.as_str());
-        let side = |q: &Option<Pair>, verb: &str| -> Option<String> {
-            q.filter(|q| q.value >= 0.5).map(|q| format!("{verb} {} of {} ({} by weight)", worth(q.value), goods_words(r, &q), crate::ui::thousands(q.weight)))
-        };
-        let parts: Vec<String> = [side(&p.sold, "sells it"), side(&p.bought, "buys from it")].into_iter().flatten().collect();
-        if !parts.is_empty() {
-            s.push_str(&format!("\n{name}: {}.", parts.join("; ")));
-        }
-    }
-    Some(s)
-}
 
 // ------------------------------------------------------------------ the carts
 
@@ -335,6 +303,8 @@ const STEP: f32 = 0.2;
 /// The ink of each way a load goes: a cart's in brown, a boat's in river
 /// blue, a train's in coal black, a ship's in a paler sea blue.
 pub const INKS: [u32; 4] = [0x8a4f2a, 0x2f6d93, 0x2e2b2a, 0x6f93b0];
+/// The ink of what goes by land, under a Colour row.
+const LAND_UNDER: u32 = 0x3f2618;
 /// The paper the narrowest ribbons fade toward.
 const PAPER: u32 = 0xe6dccb;
 
@@ -461,9 +431,28 @@ impl Piece {
     }
 }
 
-/// The ribbons of year `k` on scale `sc`, `near` times as wide as over the whole island.
+/// The widest a ribbon is drawn under a Colour row, in squares over the whole island: the
+/// traffic is then one row of several, below the colour and the towns in weight.
+pub const WIDE_UNDER: f32 = 0.15;
+
+/// A ribbon's width and how far its ink goes from the paper, for weight `w` at `t` on the scale.
+/// Alone, it widens as the square of `t`, so the main lines stand out. Under a Colour row
+/// (`light`), it widens as the square root of the weight itself, to `WIDE_UNDER` at the scale's
+/// top, in a lighter ink, so that the price under it still reads.
+pub fn ribbon_look(w: f32, t: f32, sc: &Scale, light: bool) -> (f32, f32) {
+    if light {
+        let s = (w / sc.hi.max(1e-9)).clamp(0.0, 1.0).sqrt();
+        (NARROW + (WIDE_UNDER - NARROW) * s, 0.45 + 0.4 * t)
+    } else {
+        (NARROW + (WIDE - NARROW) * t * t, 0.35 + 0.65 * t)
+    }
+}
+
+/// The ribbons of year `k` on scale `sc`, `near` times as wide as over the whole island, and
+/// lighter under a Colour row (`light`, `ribbon_look`).
 /// The links at sea are drawn as lanes (`sea_lanes`) unless `sea_lanes_on` says not.
-pub fn ribbons(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sc: &Scale, near: f32) -> Builder {
+#[allow(clippy::too_many_arguments)]
+pub fn ribbons(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sc: &Scale, near: f32, light: bool) -> Builder {
     let mut b = Builder::default();
     let made = |c: usize| crate::network::by_wear() && r.trans[k * r.n + c] & 3 >= 2;
     let links = drawn_links(r, &g.worn, k, sc);
@@ -508,11 +497,12 @@ pub fn ribbons(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sc: &Scale,
     for (i, piece) in pieces.into_iter().enumerate() {
         let w = piece.weight();
         let t = sc.at(w);
-        let width = (NARROW + (WIDE - NARROW) * t * t) * near;
+        let (width, ink) = ribbon_look(w, t, sc, light);
+        let width = width * near;
         let (c, s, m) = match piece {
             Piece::Link(c, s, _, m) => (c, s, m),
             Piece::Sea(_, way) => {
-                let col = mix(PAPER, INKS[tf::SEA as usize], 0.35 + 0.65 * t);
+                let col = mix(PAPER, INKS[tf::SEA as usize], ink);
                 let mut pts: Vec<Vec3> = way.windows(2).enumerate().flat_map(|(j, p)| line(g, (p[0].x, p[0].y), (p[1].x, p[1].y)).into_iter().skip(if j == 0 { 0 } else { 1 })).collect();
                 let up = 1e-6 * i as f32;
                 pts.iter_mut().for_each(|p| p.y += up);
@@ -521,7 +511,10 @@ pub fn ribbons(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sc: &Scale,
             }
         };
         let Some(d) = tf::other_end(r.w, r.h, c, s) else { continue };
-        let col = mix(PAPER, INKS[m as usize & 3], 0.35 + 0.65 * t);
+        // (under a Colour row what goes by land is one rust ink, road and rail alike, so the flows
+        // read as one row and not as the roads' grey)
+        let ink_of = if light && (m == tf::CART || m == tf::RAIL) { LAND_UNDER } else { INKS[m as usize & 3] };
+        let col = mix(PAPER, ink_of, ink);
         // carting on a made road follows the road's own course (its curve, or round a meander or a
         // lake, as `network::course` draws it)
         let mut pts = if m == tf::CART && made(c) && made(d) {
@@ -543,7 +536,7 @@ pub fn ribbons(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sc: &Scale,
         // highways (the core's docs/rules/highways.md): a link between two squares of
         // trunk road (the record's 64) has a dark line down its middle, a bypass's (128) a red one
         let (tc, td) = (r.trans[k * r.n + c], r.trans[k * r.n + d]);
-        if tc & 64 != 0 && td & 64 != 0 {
+        if tc & 64 != 0 && td & 64 != 0 && !light {
             let bypass = tc & 128 != 0 || td & 128 != 0;
             pts.iter_mut().for_each(|p| p.y += 1e-4);
             b.ribbon(&pts, 0.3 * width, meshkit::hex(if bypass { 0xb3261e } else { 0x262626 }));
@@ -585,8 +578,8 @@ pub(crate) fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mu
 pub(crate) fn lay(ov: Res<MapOverlay>, roads: Res<crate::carts::Roads>, data: Res<Data>, orbit: Res<crate::Orbit>, mut meshes: ResMut<Assets<Mesh>>, mut q: Query<(&Mesh3d, &mut Visibility), With<Ribbons>>, hand: Option<Res<crate::handover::HandOver>>, mut laying: Local<Laying>) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
     let Ok((mesh, mut vis)) = q.single_mut() else { return };
-    let shown = ov.kind == Some(Overlay::Traffic) && data.r.traffic.kept();
-    let (Some(sc), Some(k)) = (ov.scale.filter(|_| shown), roads.year()) else {
+    let shown = ov.stack.get(crate::overlay::Row::Flows) == Some(M::TRAFFIC) && data.r.traffic.kept();
+    let (Some(sc), Some(k)) = (ov.flow_scale().filter(|_| shown), roads.year()) else {
         vis.set_if_neq(Visibility::Hidden);
         (laying.asked, laying.task) = (None, None);
         return;
@@ -594,11 +587,12 @@ pub(crate) fn lay(ov: Res<MapOverlay>, roads: Res<crate::carts::Roads>, data: Re
     let r = &data.r;
     let k = k.min(r.ny - 1);
     let (step, near) = nearer(orbit.dist);
-    let key = (k, r.filled, [sc.lo.to_bits(), sc.hi.to_bits()], step);
+    let light = ov.stack.get(crate::overlay::Row::Colour).is_some();
+    let key = (k, r.filled, [sc.lo.to_bits(), sc.hi.to_bits()], step, light);
     if laying.asked != Some(key) {
         laying.asked = Some(key);
         let (r, g, cen) = (data.r.clone(), data.g.clone(), data.cen.clone());
-        let laid = async move { meshkit::into_mesh(world::timed("year traffic", || ribbons(&r, &g, &cen, k, &sc, near))) };
+        let laid = async move { meshkit::into_mesh(world::timed("year traffic", || ribbons(&r, &g, &cen, k, &sc, near, light))) };
         if hand.is_some_and(|h| !h.in_pieces()) {
             // (pictures, which take a year whole and must not be taken before the ribbons are
             // laid, lay them here, as before)
@@ -622,14 +616,18 @@ pub(crate) fn lay(ov: Res<MapOverlay>, roads: Res<crate::carts::Roads>, data: Re
     vis.set_if_neq(if laying.drawn.is_some_and(|d| d.0 == k) { Visibility::Inherited } else { Visibility::Hidden });
 }
 
+/// What a laying of the ribbons is for: the year, the run's years, the scale, the camera's step
+/// and whether they lie under a Colour row.
+type LayKey = (usize, usize, [u32; 2], i32, bool);
+
 /// What `lay` keeps from frame to frame: the ribbons asked for (their year,
 /// the run's years, the scale and the camera's step), those being laid, and
 /// those on screen.
 #[derive(Default)]
 pub(crate) struct Laying {
-    asked: Option<(usize, usize, [u32; 2], i32)>,
-    task: Option<((usize, usize, [u32; 2], i32), bevy::tasks::Task<Mesh>)>,
-    drawn: Option<(usize, usize, [u32; 2], i32)>,
+    asked: Option<LayKey>,
+    task: Option<(LayKey, bevy::tasks::Task<Mesh>)>,
+    drawn: Option<LayKey>,
 }
 
 #[cfg(test)]

@@ -2,21 +2,17 @@
 //! screen. Continue takes the newest compatible save. Load game lists
 //! every save, including any this version cannot open.
 //!
-//! The menu starts the same program with the selected arguments and
-//! closes. Only a new game gets the chosen start and planet. Loading
+//! The menu is a state of the program (program.rs, `AtMenu`), in the window
+//! the game is played in: a game chosen goes to the Loading (loading.rs) and
+//! then to the game, and the game's way back comes here, the window open all
+//! the while. Only a new game gets the chosen start and planet. Loading
 //! uses the save's own rules, with the player's display settings.
 //!
-//! Why a small program of its own and not the game's first state: the game
-//! makes its island, its ground and its slots in `main` before its App is
-//! made, and winit cannot open a second window loop in one process, so a page
-//! in the same process would mean moving all of that into systems. Starting
-//! the program again costs the half second a window takes to open.
-//!
-//! When it shows (`wanted`): with no argument at all and no `ISOSTATE_`
+//! When it shows first (`wanted`): with no argument at all and no `ISOSTATE_`
 //! variable but `ISOSTATE_SAVES` (the measuring tools are run with no
-//! arguments and a variable); or when `--start-page` asks for it (the help
-//! card's Start page does), or `--page-shot PATH` asks for a picture of it.
-//! Any other argument skips it, and the game opens as it always did.
+//! arguments and a variable); or when `--start-page` asks for it, or
+//! `--page-shot PATH` asks for a picture of it. Any other argument opens the
+//! game as it always did, and the menu is a press away.
 //!
 //! Nothing is simulated before it shows: it reads the saved games' first
 //! lines (the whole files, a few hundred kilobytes each), the choices it
@@ -27,7 +23,6 @@
 
 use std::path::PathBuf;
 
-use bevy::app::ScheduleRunnerPlugin;
 use bevy::camera::RenderTarget;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
@@ -35,8 +30,6 @@ use bevy::asset::RenderAssetUsages;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 use bevy::render::view::screenshot::{save_to_disk, Screenshot};
 use bevy::ui::{FocusPolicy, RelativeCursorPosition};
-use bevy::window::{ExitCondition, WindowResolution};
-use bevy::winit::WinitPlugin;
 
 use isostate_core::globeland::Knob;
 use isostate_core::island::{default_of, range_of, Island, Part, SETTINGS};
@@ -54,10 +47,8 @@ mod menu;
 /// How the page was asked for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Mode {
-    /// with a window, for somebody to choose; `from_game` when a game started it
-    /// (`--start-page`), so that the game it starts waits for that one to let go
-    /// of its saved game
-    Window { from_game: bool },
+    /// with a window, for somebody to choose
+    Window,
     /// a picture of the page with nobody at it (`--page-shot`)
     Picture(PictureAsk),
 }
@@ -92,10 +83,6 @@ pub struct PictureAsk {
     /// minutes for the planet; and the whole planet drawn by a view (`view:climate`, `view:coal`)
     pub make: bool,
     pub view: Option<usize>,
-    /// Go on pressed for the newest saved game (`goon`): where its planet is not kept, the
-    /// picture is of the page waiting for it to be made, the line at its foot saying how far
-    /// it has gone; nothing is started
-    pub goon: bool,
     /// On the globe pressed once the page is up (`globe`), the picture of the globe in the page's
     /// window; with `globe-pick` a region picked on it and chosen, and the page come back with it
     /// (`PATH-back.png`)
@@ -120,12 +107,12 @@ pub struct Asked {
 pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> {
     if argv.is_empty() {
         let tool = set.iter().any(|v| v.starts_with("ISOSTATE_") && v != "ISOSTATE_SAVES");
-        return Ok((!tool).then_some(Asked { mode: Mode::Window { from_game: false }, size: None, crop: None }));
+        return Ok((!tool).then_some(Asked { mode: Mode::Window, size: None, crop: None }));
     }
     if !argv.iter().any(|a| a == "--start-page" || a == "--page-shot") {
         return Ok(None);
     }
-    let mut asked = Asked { mode: Mode::Window { from_game: true }, size: None, crop: None };
+    let mut asked = Asked { mode: Mode::Window, size: None, crop: None };
     let mut i = 0;
     while i < argv.len() {
         match argv[i].as_str() {
@@ -145,7 +132,6 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "time" => pic.time = true,
                         "still" => pic.still = true,
                         "slow" => pic.slow = true,
-                        "goon" => pic.goon = true,
                         "make" => {
                             pic.make = true;
                             pic.island = true;
@@ -170,7 +156,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -264,7 +250,7 @@ pub struct Choices {
     /// which of `RELIEFS`
     pub relief: usize,
     pub size: (u32, u32),
-    /// a map view's word (`overlay::Overlay::word`), or None for the plain map
+    /// a map view's word (`overlay::Ready::word`), or None for the plain map
     pub view: Option<String>,
     /// the island's settings (isostate_core::island), each None as the usual
     /// island has it; said on the command line only where the start and the
@@ -518,7 +504,7 @@ impl Field {
 
 /// The map views, as their chips name them, and their words (`overlay.rs`).
 fn views() -> Vec<(Option<String>, String)> {
-    std::iter::once((None, "Plain".to_string())).chain(crate::overlay::Overlay::ALL.iter().map(|o| (Some(o.word().to_string()), o.chip().to_string()))).collect()
+    std::iter::once((None, "Plain".to_string())).chain(crate::overlay::READY.iter().map(|s| (Some(s.word.to_string()), s.name.to_string()))).collect()
 }
 
 /// Where `x` is in `list`, or the nearest below it.
@@ -932,7 +918,6 @@ pub enum Focus {
     Make,
     /// On the globe, in the planet's settings
     Globe,
-    Copy,
     WhatsNew,
     Backlog,
     /// the showcase island (showcase.rs)
@@ -948,7 +933,6 @@ pub struct Page {
     screen: Screen,
     /// a line from the page itself: what it could not do
     pub said: Option<String>,
-    copying: Option<std::thread::JoinHandle<bool>>,
     pub mode: Mode,
     /// a number being typed into a field, in place of its value, until Enter, Tab or a press
     /// elsewhere puts it in and Escape lets it go (Lexi 42: "click on the number to manually type
@@ -1033,7 +1017,7 @@ impl Page {
             }
             Screen::Planet => {
                 v.extend(Field::NEW.into_iter().map(Focus::Field));
-                v.extend([Focus::Draw, Focus::Begin, Focus::Copy, Focus::Globe, Focus::Reset]);
+                v.extend([Focus::Draw, Focus::Begin, Focus::Globe, Focus::Reset]);
                 v.extend(Field::island().into_iter().filter(|f| f.shown(&self.choices)).map(Focus::Field));
                 if self.unmade() {
                     v.push(Focus::Make);
@@ -1149,7 +1133,6 @@ enum Press {
     View(usize),
     /// open the planet's own view in the page's window (globe.rs)
     Globe,
-    Copy,
     Showcase,
     Notes,
     /// a saved game's Delete: pressed once it asks, pressed again it deletes
@@ -1244,8 +1227,7 @@ fn fit(cams: Query<&Camera>, mut nodes: Query<(&Fits, &mut Node)>) {
     }
 }
 
-/// What the tooltips of Command and Go on say.
-pub const COMMAND_SAYS: &str = "Copy the command for this new game to the clipboard.";
+/// What the tooltip of Go on says.
 pub const GO_ON_SAYS: &str = "Choose a saved game to resume it. The game replays earlier years to restore your progress. Recreating a missing planet can take a minute or more.";
 
 /// A tooltip behind a name on the page, from its own words, with links to the
@@ -1256,13 +1238,21 @@ fn tip(name: &str, says: &str) -> crate::tips::Tip {
 }
 
 
-/// Run the page, and return the program's exit code.
-pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
-    let picture = match &asked.mode {
+/// The page's window, or its picture: as asked, or as the page last kept it.
+pub fn window_size(asked: &Asked) -> (u32, u32) {
+    asked.size.unwrap_or_else(|| match &asked.mode {
+        Mode::Picture(_) => Choices::default().size,
+        Mode::Window => std::fs::read_to_string(kept_at()).map(|t| Choices::from_text(&t)).unwrap_or_default().size,
+    })
+}
+
+/// The page as it is first shown: what it remembers (not in a picture, which
+/// shows the page as it first opens), on the screen asked for.
+fn page_for(mode: Mode, t0: std::time::Instant) -> Page {
+    let picture = match &mode {
         Mode::Picture(p) => Some(p.clone()),
-        Mode::Window { .. } => None,
+        Mode::Window => None,
     };
-    // what it remembers: not in a picture, which shows the page as it first opens
     let mut choices = match &picture {
         Some(_) => Choices::default(),
         None => std::fs::read_to_string(kept_at()).map(|t| Choices::from_text(&t)).unwrap_or_default(),
@@ -1277,11 +1267,8 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         }
     }
     let saves = saves::listed_in(&saves::folder());
-    let size = asked.size.unwrap_or(choices.size);
-    // a planet made on the page is held in hand, so that a region moved on it is laid flat at once
-    isostate_core::globeland::hold_planets(true);
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
-    let mut page = Page { choices, saves, focus: Focus::Start, screen: Screen::Home, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, deleting: None, relist: true, view: island_map::PlanetView::Height };
+    let mut page = Page { choices, saves, focus: Focus::Start, screen: Screen::Home, said: None, mode, typing: None, naming: None, go: None, confirm: None, t0, make: None, deleting: None, relist: true, view: island_map::PlanetView::Height };
     page.show(picture.as_ref().map_or(Screen::Home, |p| {
         if p.island {
             Screen::Planet
@@ -1295,74 +1282,85 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         if p.make {
             act(&mut page, Press::Make);
         }
-        if p.goon {
-            act(&mut page, Press::Menu(Focus::Continue));
-        }
         if let Some(v) = p.view {
             act(&mut page, Press::View(v));
         }
     }
+    page
+}
 
-    let mut app = App::new();
-    let mut watching = None;
-    if let Some(p) = &picture {
-        // (a timing runs its frames as fast as they come, so that a frame's time is its work)
-        let wait = if p.time { std::time::Duration::ZERO } else { std::time::Duration::from_secs_f64(1.0 / 30.0) };
-        app.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() }).disable::<WinitPlugin>())
-            .add_plugins(ScheduleRunnerPlugin::run_loop(wait));
-        watching = Some(crate::PipelinesWaiting::watch(&mut app));
-    } else {
-        app.add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window { title: crate::build_line(), resolution: WindowResolution::new(size.0, size.1), ..default() }),
-            ..default()
-        }));
-        // the game's icon on the page's window too, on Windows (window_icon.rs)
-        app.add_plugins(crate::window_icon::plugin);
-        // F11, and the page opened fullscreen, maximised or in a window as it was last left, apart
-        // from the game's window (window_memory.rs; Lexi 130)
-        app.add_plugins(crate::window_memory::page_plugin);
-        // the page drawn at the game's pace: its cap, fewer while untouched and while behind (pace.rs)
-        crate::pace::plugin(&mut app, None, true);
+/// The page, a state of the program (program.rs, `AtMenu`): laid out each time
+/// the menu is entered, its systems running only while it is shown. `asked` is
+/// the page the program opens on, if it does (`--page-shot` among them).
+pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
+    use crate::program::{AtMenu, Program};
+    let picture = asked.as_ref().and_then(|a| match &a.mode {
+        Mode::Picture(p) => Some(p.clone()),
+        Mode::Window => None,
+    });
+    if let Some(a) = &asked {
+        app.insert_resource(page_for(a.mode.clone(), t0));
     }
-    // its systems one after another, as the game's (pace.rs)
-    crate::pace::in_turn(&mut app);
-    app.insert_resource(ClearColor(GROUND))
-        .insert_resource(page)
-        .insert_resource(PageSize(size))
-        // What's new and the backlog are the game's own cards, opened from the page's foot
-        .insert_resource(crate::note::About { island: "the start page".into(), settings: "none: no game is open".into(), anew: None, kept_in: "nothing is kept from the page".into(), folder: Ok(saves::notes()) })
-        .add_systems(Startup, setup)
-        .add_plugins(crate::whats_new::plugin)
-        .add_plugins(crate::backlog_seen::plugin)
-        // the tooltips that lock and nest, behind each choice's name (tips.rs); Esc closes them first
-        .add_plugins(crate::tips::plugin)
+    app.insert_resource(PageSize(asked.as_ref().map_or(SIZE, window_size)))
+        .init_resource::<MapState>()
+        .add_systems(OnEnter(AtMenu), (enter, setup).chain())
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
-        .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake))
-        .init_resource::<MapState>()
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (copy_finished, pointer, presses, map_click, draw, relist_saves).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
-    globe::plugin(&mut app);
+        .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake).run_if(in_state(Program::Menu)))
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, map_click, draw, relist_saves).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
+    globe::plugin(app);
     if let Some(p) = picture {
         let globe = p.globe;
-        app.insert_resource(Shooting { ask: p, crop: asked.crop, frames: 0, image: None, asked_at: None, held: None, timing: None });
+        app.insert_resource(Shooting { ask: p, crop: asked.and_then(|a| a.crop), frames: 0, image: None, asked_at: None, held: None, timing: None, begun: false });
         if globe {
-            app.init_resource::<globe::GlobeShot>().add_systems(Update, globe::shoot.after(go));
+            app.init_resource::<globe::GlobeShot>().add_systems(Update, globe::shoot.after(go).run_if(in_state(AtMenu)));
         } else {
-            app.add_systems(Update, shoot.after(go));
+            app.add_systems(Update, shoot.after(go).run_if(in_state(AtMenu)));
         }
     }
-    // (a picture that was not written, a game that did not take its own, or a shader the renderer
-    // refused, ends the program with 1)
-    let exit = app.run();
-    watching.unwrap_or_default().verdict(exit)
+}
+
+/// The menu entered: the page made where the program opened elsewhere, back on
+/// its first screen after a game, saying why a game asked for was not begun,
+/// and its map asked for again (it is laid out anew).
+fn enter(world: &mut World) {
+    // a planet made on the page is held in hand, so that a region moved on it is laid flat at once
+    isostate_core::globeland::hold_planets(true);
+    if !world.contains_resource::<Page>() {
+        let page = page_for(Mode::Window, std::time::Instant::now());
+        world.insert_resource(page);
+    }
+    let failed = world.resource_mut::<crate::loading::Loading>().failed.take();
+    let mut page = world.resource_mut::<Page>();
+    if page.go.take().is_some() {
+        page.show(Screen::Home);
+        page.saves = saves::listed_in(&saves::folder());
+        page.relist = true;
+    }
+    if failed.is_some() {
+        page.said = failed;
+    }
+    world.insert_resource(MapState::default());
+    world.insert_resource(ClearColor(GROUND));
+    // What's new and the backlog are the game's own cards, opened from the page's foot
+    world.insert_resource(crate::note::About { island: "the start page".into(), settings: "none: no game is open".into(), anew: None, kept_in: "nothing is kept from the page".into(), folder: Ok(saves::notes()) });
+}
+
+/// The game left for the menu is saved on its own thread (loading.rs `Leaving`): once it is,
+/// the list of saved games is read again, with it at its top.
+fn saved(mut loading: ResMut<crate::loading::Loading>, mut page: ResMut<Page>) {
+    if loading.leaving.as_ref().is_some_and(|h| h.is_finished()) {
+        crate::loading::let_go(&mut loading);
+        page.saves = saves::listed_in(&saves::folder());
+        page.relist = true;
+    }
 }
 
 #[derive(Resource)]
 struct PageSize((u32, u32));
 
-fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>, mut images: ResMut<Assets<Image>>, page: Res<Page>, size: Res<PageSize>, shooting: Option<ResMut<Shooting>>, mut map: ResMut<MapState>) {
-    let font = fonts.add(Font::from_bytes(crate::FREDOKA.to_vec()));
-    commands.insert_resource(UiFont(font.clone()));
+fn setup(mut commands: Commands, ui_font: Res<UiFont>, mut images: ResMut<Assets<Image>>, page: Res<Page>, size: Res<PageSize>, shooting: Option<ResMut<Shooting>>, mut map: ResMut<MapState>) {
+    let font = ui_font.0.clone();
     // (the tooltips keep themselves inside the main camera's view)
     let mut cam = commands.spawn((Camera2d, IsDefaultUiCamera, crate::MainCam));
     if let Some(mut shooting) = shooting {
@@ -1613,9 +1611,6 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             b.spawn(ui::text(f, "Saves automatically", 13.5, MUTED));
             b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::PlanetSettings), Press::Menu(Focus::PlanetSettings), menu::ChangePlanet))
                 .with_children(|t| { t.spawn(ui::text(f, "Planet settings", 14.0, INK)); });
-            b.spawn(Node { flex_grow: 1.0, ..default() });
-            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Copy), Press::Copy, tip("Copy command", COMMAND_SAYS), Screen::Planet))
-                .with_children(|t| { t.spawn(ui::text(f, "Copy command", 14.0, INK)); });
         });
     });
 }
@@ -2051,7 +2046,7 @@ fn act(page: &mut Page, press: Press) {
                 Focus::Settings => page.show(Screen::Settings),
                 Focus::Credits => page.show(Screen::Credits),
                 Focus::Back => {
-                    let remember = page.screen == Screen::Settings && matches!(page.mode, Mode::Window { .. });
+                    let remember = page.screen == Screen::Settings && matches!(page.mode, Mode::Window);
                     page.show(Screen::Home);
                     if remember {
                         let path = kept_at();
@@ -2084,12 +2079,6 @@ fn act(page: &mut Page, press: Press) {
         Press::View(i) => page.view = island_map::PLANET_VIEWS.get(i).map_or(page.view, |v| v.0),
         // (the globe is opened by globe.rs, and the page is left as it is)
         Press::Globe => {}
-        Press::Copy => {
-            if page.copying.is_none() {
-                page.copying = Some(copy(command_line(&program(), &page.args())));
-                page.said = Some(COPYING.into());
-            }
-        }
         Press::Notes => {
             let dir = saves::notes();
             let _ = std::fs::create_dir_all(&dir);
@@ -2115,7 +2104,7 @@ fn draw_another(page: &mut Page) {
 /// page asks first (Lexi 85; only somebody at the page is asked: a picture of it begins as it always
 /// did).
 fn begin(page: &mut Page) {
-    match page.clash().filter(|_| matches!(page.mode, Mode::Window { .. })) {
+    match page.clash().filter(|_| matches!(page.mode, Mode::Window)) {
         Some(i) => page.confirm = Some(i),
         None => page.go = Some(page.choices.args()),
     }
@@ -2147,11 +2136,6 @@ fn keys(
     // (read every frame, so that keys pressed before a number was begun are not taken for it)
     let typed: Vec<_> = typed.read().filter(|k| k.state.is_pressed()).map(|k| k.logical_key.clone()).collect();
     if wn.open || backlog.open || page.go.is_some() {
-        // (a game held for its planet: Escape lets it go, and the planet goes on being made)
-        if !wn.open && !backlog.open && keys.just_pressed(KeyCode::Escape) && holding(&page) {
-            page.go = None;
-            page.said = Some("Launch cancelled. The planet will finish generating in the background.".into());
-        }
         return;
     }
     // while the page asks, Enter begins all the same and Escape does not
@@ -2256,7 +2240,6 @@ fn keys(
             Focus::Globe => {
                 globe_open.write(globe::Open);
             }
-            Focus::Copy => act(&mut page, Press::Copy),
             Focus::Showcase => act(&mut page, Press::Showcase),
             Focus::Notes => act(&mut page, Press::Notes),
             // the game's own cards open as their buttons are pressed
@@ -2390,34 +2373,6 @@ fn ask_map(map: &mut MapState, ask: MapAsk) {
     map.maker.get_or_insert_with(island_map::Maker::start).ask(turn, &ask);
     map.asked = Some(ask);
     map.asked_at = Some(std::time::Instant::now());
-}
-
-/// Whether Begin waits for the planet of a piece of a globe, or Go on for a
-/// saved game's (`go`).
-fn holding(page: &Page) -> bool {
-    begin_waits(page) || save_waits(page).is_some()
-}
-
-/// Whether Begin waits for the planet of a piece of a globe.
-fn begin_waits(page: &Page) -> bool {
-    page.go.as_ref() == Some(&page.choices.args()) && island_map::waits(&page.choices.map_ask())
-}
-
-/// The planet a saved game that Go on was pressed for waits for, its number
-/// and knobs: one not stored yet (`Listed::unmade`), which the page makes
-/// before the game is started, so that the minute or more is spent where the
-/// page can say how far it has gone and not before the game's window opens.
-fn save_waits(page: &Page) -> Option<(u64, isostate_core::globeland::GlobeParams)> {
-    let Focus::Save(i) = page.focus else { return None };
-    let s = page.saves.get(i)?;
-    (page.go.is_some() && page.go == Some(page.args()) && s.unmade()).then(|| s.planet.clone()).flatten()
-}
-
-/// A saved game's planet being made on a thread of its own (`go`): which, and
-/// how its making ended, once it has.
-struct SaveMaking {
-    planet: (u64, isostate_core::globeland::GlobeParams),
-    done: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
 }
 
 /// Ask for the map of the island chosen, once the settings are open, whenever
@@ -2587,168 +2542,41 @@ fn up_after(page: Res<Page>, root: Query<&ComputedNode, With<Root>>, mut said: L
     eprintln!("the start page is up {:.2} s after the program started", page.t0.elapsed().as_secs_f32());
 }
 
-/// Start the program again with what was chosen, and close; or only close.
-fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option<Res<Shooting>>, mut map: ResMut<MapState>, mut making: Local<Option<SaveMaking>>) {
-    // a saved game whose planet is not stored yet (a game of 0.4, whose planet this version makes
-    // anew) waits on the page while its planet is made on a thread of its own, the page saying
-    // how far it has gone; the game then reads the stored planet, the same to the byte as the
-    // one it would have made itself before its window opened (and in a picture, `goon`, the page
-    // waits so for its picture)
-    if let Some(planet) = save_waits(&page) {
-        if making.as_ref().is_none_or(|m| m.planet != planet) {
-            let done = std::sync::Arc::new(std::sync::Mutex::new(None));
-            let (slot, (seed, g)) = (done.clone(), planet.clone());
-            eprintln!("the start page makes planet {seed} before the saved game is gone on with: a minute or more");
-            std::thread::spawn(move || {
-                let t = std::time::Instant::now();
-                let r = isostate_core::globeland::area(seed, &g).map(|_| ());
-                eprintln!("the saved game's planet {seed} {} after {:.0} s", if r.is_ok() { "is made" } else { "could not be made" }, t.elapsed().as_secs_f32());
-                if let Ok(mut d) = slot.lock() {
-                    *d = Some(r);
-                }
-            });
-            *making = Some(SaveMaking { planet, done });
-        }
-        let ended = making.as_ref().and_then(|m| m.done.lock().ok().and_then(|d| d.clone()));
-        match ended {
-            // (made, and stored where it can be: a folder that could not be written to lets the game make it again itself)
-            Some(Ok(())) => {}
-            Some(Err(e)) => {
-                *making = None;
-                page.go = None;
-                page.said = Some(format!("The planet could not be made: {e}"));
-                return;
-            }
-            None => {
-                let said = format!("Recreating the planet for your saved game · {}. Escape cancels the launch.", island_map::making());
-                if page.said.as_deref() != Some(said.as_str()) {
-                    page.said = Some(said);
-                }
-                return;
-            }
-        }
-    }
+/// Begin what was chosen, in this window (loading.rs); or close.
+fn go(page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option<Res<Shooting>>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>, mut begun: Local<Option<Vec<String>>>) {
     // a picture's page is pressed by its own system, when the picture is taken
     if shooting.is_some() {
         return;
     }
-    let Some(args) = page.go.clone() else { return };
+    let Some(args) = page.go.clone() else {
+        *begun = None;
+        return;
+    };
     if args.is_empty() {
         eprintln!("the start page is closed");
         exit.write(AppExit::Success);
         return;
     }
-    let Mode::Window { from_game } = page.mode else { return };
-    // a new game on a piece of a globe whose planet is still being made waits on the
-    // page, which says how far it has gone (the map's thread makes it), and then begins
-    if begin_waits(&page) {
-        // (Begin makes the planet first, as Make planet would)
-        let planet = Some(island_map::planet_of(&page.choices.map_ask()));
-        if page.make != planet {
-            page.make = planet;
-        }
-        ask_map(&mut map, page.map_ask());
-        let said = format!("Creating the planet for your new game · {}. Escape cancels the launch.", island_map::making());
-        if page.said.as_deref() != Some(said.as_str()) {
-            page.said = Some(said);
-        }
+    // (once: the state changes at the next frame's start)
+    if begun.as_ref() == Some(&args) {
         return;
     }
-    eprintln!("the start page starts: {}", command_line(&program(), &args));
+    *begun = Some(args.clone());
+    eprintln!("the start page begins: {}", command_line(&program(), &args));
     // the choices are kept for next time, off the main thread (a fresh folder is made for them)
     let (path, text) = (kept_at(), page.choices.to_text());
-    let keeping = std::thread::spawn(move || {
+    std::thread::spawn(move || {
         let _ = path.parent().map(std::fs::create_dir_all);
         let _ = std::fs::write(&path, text);
     });
-    match launch(&args, from_game) {
-        Ok(_) => {
-            let _ = keeping.join();
-            exit.write(AppExit::Success);
-        }
-        Err(e) => {
-            page.go = None;
-            page.said = Some(format!("The game could not be started: {}", saves::plainly(&e)));
-        }
-    }
+    // (a saved game chosen from the list: its card need not ask again, game.rs `direct_resume`)
+    let from_menu = load_path(&args).is_some();
+    crate::loading::begin(&mut loading, &mut next, args, from_menu);
 }
 
-/// The menu has already asked which save to play. Mark just that file in
-/// the child process so a terminal's --load still opens the welcome card.
-const MENU_SAVE: &str = "ISOSTATE_MENU_SAVE";
-
+/// The saved game a command line goes on with (`--load FILE`).
 fn load_path(args: &[String]) -> Option<&str> {
     args.windows(2).find(|a| a[0] == "--load").map(|a| a[1].as_str())
-}
-
-pub fn loaded_from_menu() -> bool {
-    std::env::var(MENU_SAVE).is_ok_and(|file| load_path(&crate::command_line()) == Some(file.as_str()))
-}
-
-/// The program, started again with `args`. A copy started from a game's
-/// Start page (`from_game`) is told that it was restarted, so that a game
-/// gone on with waits for the one closing to let go of it.
-pub fn launch(args: &[String], from_game: bool) -> std::io::Result<std::process::Child> {
-    let mut c = std::process::Command::new(std::env::current_exe()?);
-    c.args(args);
-    if let Some(file) = load_path(args) {
-        c.env(MENU_SAVE, file);
-    } else {
-        c.env_remove(MENU_SAVE);
-    }
-    if from_game {
-        c.env("ISOSTATE_RESTARTED", "1");
-    } else {
-        c.env_remove("ISOSTATE_RESTARTED");
-    }
-    // (the sitting's log goes on in it: diagnostics.rs)
-    crate::diagnostics::hand_on(&mut c);
-    c.spawn()
-}
-
-const COPYING: &str = "Copying command…";
-
-/// Only report success once the clipboard program accepts the command.
-/// Keep any newer message, such as a save error, in view.
-fn copy_finished(mut page: ResMut<Page>) {
-    if page.copying.as_ref().is_some_and(|job| job.is_finished()) {
-        let ok = page.copying.take().unwrap().join().unwrap_or(false);
-        if page.said.as_deref() == Some(COPYING) {
-            page.said = Some(if ok { "Command copied." } else { "Could not copy the command. The clipboard is unavailable." }.into());
-        }
-    }
-}
-
-/// Put a line on the system's clipboard, on a thread of its own.
-fn copy(line: String) -> std::thread::JoinHandle<bool> {
-    std::thread::spawn(move || {
-        use std::io::Write;
-        let tries: &[(&str, &[&str])] = if cfg!(windows) {
-            &[("powershell", &["-NoProfile", "-NonInteractive", "-Command", "[Console]::In.ReadToEnd() | Set-Clipboard"])]
-        } else if cfg!(target_os = "macos") {
-            &[("pbcopy", &[])]
-        } else {
-            &[("wl-copy", &[]), ("xclip", &["-selection", "clipboard"])]
-        };
-        for (cmd, args) in tries {
-            let mut c = std::process::Command::new(cmd);
-            c.args(*args).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                // no console window flashing up over the page
-                c.creation_flags(0x0800_0000);
-            }
-            if let Ok(mut child) = c.spawn() {
-                let sent = child.stdin.take().is_some_and(|mut input| input.write_all(line.as_bytes()).is_ok());
-                if child.wait().is_ok_and(|s| s.success()) && sent {
-                    return true;
-                }
-            }
-        }
-        eprintln!("the start page could not put the command line on the clipboard");
-        false
-    })
 }
 
 /// Open a folder in the system's own window for files.
@@ -2768,6 +2596,8 @@ struct Shooting {
     asked_at: Option<u32>,
     held: Option<std::time::Instant>,
     timing: Option<Timing>,
+    /// Begin pressed for the picture of the game (`begin`): back on the page, it did not begin
+    begun: bool,
 }
 
 /// A timing of the page's frames (`--page-shot PATH,time`): every frame's
@@ -2799,7 +2629,7 @@ impl Timing {
 /// shaders made and What's new read, take its picture, and with `begin` press
 /// Begin, starting the game it would start with a picture of its own.
 #[allow(clippy::too_many_arguments)]
-fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, map: Res<MapState>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>) {
+fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, map: Res<MapState>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>) {
     s.frames += 1;
     // the pointer rests on a name, as a script's does (tips.rs), long enough for its tooltip to lock
     if tips.aim.is_none() {
@@ -2812,9 +2642,7 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
             let pending = waiting.pending();
             // (with the settings open, the picture waits for the whole island's map)
             let mapped = page.screen != Screen::Planet || (map.turn > 0 && map.shown == Some((map.turn, true)));
-            // (with goon, the line at the page's foot saying how far the saved game's planet has gone)
-            let making_said = !s.ask.goon || save_waits(&page).is_none() || (page.said.is_some() && ["the plates", "the rivers' wear"].iter().any(|w| island_map::making().starts_with(w)));
-            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5) && making_said;
+            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5);
             // (a planet made for the picture takes a minute or more on a busy machine)
             let limit = if s.ask.make { 600.0 } else { 45.0 };
             if s.frames < 20 || (!(ready && (mapped || s.timing.as_ref().is_some_and(|t| !t.done))) && held.elapsed().as_secs_f32() < limit) {
@@ -2874,26 +2702,22 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
             }
             eprintln!("the start page's picture is in {} ({:.1} s after the program started)", s.ask.path, page.t0.elapsed().as_secs_f32());
             if s.ask.begin {
-                // Begin, as a click would press it, with a picture of what opens beside the page's
+                // Begin, as a click would press it, with a picture of the game it begins beside the page's
+                if s.begun {
+                    eprintln!("the game the start page began did not take its picture: {}", page.said.clone().unwrap_or_default());
+                    exit.write(AppExit::from_code(1));
+                    return;
+                }
                 act(&mut page, Press::Begin);
-                let mut args = page.go.take().unwrap_or_default();
+                let mut args = page.go.clone().unwrap_or_default();
                 let path = std::path::Path::new(&s.ask.path);
                 let island = path.with_file_name(format!("{}-island.png", path.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default()));
-                eprintln!("the start page starts: {} (and --shot {} for the picture)", command_line(&program(), &args), island.display());
+                eprintln!("the start page begins: {} (and --shot {} for the picture)", command_line(&program(), &args), island.display());
                 args.extend(["--shot".to_string(), island.to_string_lossy().into_owned()]);
-                match launch(&args, false).and_then(|mut c| c.wait()) {
-                    Ok(status) if status.success() && island.exists() => eprintln!("the game it started took its picture: {}", island.display()),
-                    Ok(status) => {
-                        eprintln!("the game it started ended with {status} and {} picture", if island.exists() { "a" } else { "no" });
-                        exit.write(AppExit::from_code(1));
-                        return;
-                    }
-                    Err(e) => {
-                        eprintln!("the game could not be started: {e}");
-                        exit.write(AppExit::from_code(1));
-                        return;
-                    }
-                }
+                page.go = Some(args.clone());
+                s.begun = true;
+                crate::loading::begin(&mut loading, &mut next, args, false);
+                return;
             }
             exit.write(AppExit::Success);
         }
@@ -2902,41 +2726,21 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
 
 // ------------------------------------------------------------------ a game's way back
 
-/// The help card's button that closes the game and opens the start page.
+/// The help card's button that leaves the game for the start page.
 #[derive(Component)]
 pub struct OpenStartPage;
 
-/// In a game: the help card's Start page. The game is saved as it closes
-/// (`live::Live`'s drop waits for its thread and its save).
+/// In a game: the help card's Start page, and the quit card's. The game is
+/// saved as it is left (program.rs `end_playing`), and the menu comes up in
+/// the same window.
 pub fn game_plugin(app: &mut App) {
     app.add_systems(Update, back_to_page);
 }
 
-fn back_to_page(q: Query<&Interaction, (Changed<Interaction>, With<OpenStartPage>)>, mut exit: MessageWriter<AppExit>) {
-    if !q.iter().any(|i| *i == Interaction::Pressed) {
-        return;
-    }
-    if crate::command_line().iter().any(|a| a == "--script") {
-        // a scripted run is one program from start to end: say what would be started, and stop
-        println!("script: Start page would start the program again with: --start-page");
-        exit.write(AppExit::Success);
-        return;
-    }
-    let mut c = match std::env::current_exe() {
-        Ok(exe) => std::process::Command::new(exe),
-        Err(e) => {
-            eprintln!("the start page could not be opened: {e}");
-            return;
-        }
-    };
-    c.arg("--start-page").env_remove("ISOSTATE_RESTARTED").env_remove(MENU_SAVE);
-    crate::diagnostics::hand_on(&mut c);
-    match c.spawn() {
-        Ok(_) => {
-            eprintln!("closing the game for the start page");
-            exit.write(AppExit::Success);
-        }
-        Err(e) => eprintln!("the start page could not be opened: {e}"),
+fn back_to_page(q: Query<&Interaction, (Changed<Interaction>, With<OpenStartPage>)>, mut next: ResMut<NextState<crate::program::Program>>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) {
+        eprintln!("leaving the game for the start page");
+        next.set(crate::program::Program::Menu);
     }
 }
 
@@ -2947,7 +2751,7 @@ mod tests {
     /// A page of these choices and saves, at Begin, with nothing open, asked or typed, and the
     /// planet chosen.
     pub(super) fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
-        Page { choices, saves, focus: Focus::Begin, screen: Screen::Planet, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, deleting: None, relist: true, view: island_map::PlanetView::Height }
+        Page { choices, saves, focus: Focus::Begin, screen: Screen::Planet, said: None, mode: Mode::Window, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, deleting: None, relist: true, view: island_map::PlanetView::Height }
     }
 
     fn line(s: &str) -> Vec<String> {
@@ -2957,11 +2761,11 @@ mod tests {
     #[test]
     fn only_an_empty_line_or_the_pages_own_options_open_the_page() {
         let none: Vec<String> = Vec::new();
-        let window = Some(Asked { mode: Mode::Window { from_game: false }, size: None, crop: None });
+        let window = Some(Asked { mode: Mode::Window, size: None, crop: None });
         assert_eq!(wanted(&none, &none), Ok(window.clone()));
         // the saves' folder named is still a player's start; any other variable of the house is a tool's
         assert_eq!(wanted(&none, &["ISOSTATE_SAVES".into(), "PATH".into()]), Ok(window));
-        for tool in ["ISOSTATE_PLAN", "ISOSTATE_BENCH", "ISOSTATE_RESTARTED", "ISOSTATE_FRAMES", "ISOSTATE_LAND_REPORT"] {
+        for tool in ["ISOSTATE_PLAN", "ISOSTATE_BENCH", "ISOSTATE_FRAMES", "ISOSTATE_LAND_REPORT"] {
             assert_eq!(wanted(&none, &[tool.into()]), Ok(None), "{tool}");
         }
         // a run named, and every start the house's scripts and pictures make, never meets the page
@@ -2987,13 +2791,11 @@ mod tests {
             assert_eq!(wanted(&line(start), &[]), Ok(None), "{start}");
         }
         // asked for by name
-        assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
+        assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
             Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), screen: Screen::Settings, begin: true, ..default() }), size: Some((1280, 720)), crop: None }))
         );
-        // Go on pressed for the newest saved game, the page waiting for its planet
-        assert!(matches!(wanted(&line("--page-shot p.png,goon"), &[]), Ok(Some(Asked { mode: Mode::Picture(PictureAsk { goon: true, .. }), .. }))));
         // the island's settings in a picture: open, each chosen, and timed
         // a part of the picture kept, and none without a picture
         assert_eq!(wanted(&line("--page-shot p.png --crop 400x300"), &[]).map(|a| a.map(|a| a.crop)), Ok(Some(Some(crate::Crop::Middle(400, 300)))));
@@ -3125,25 +2927,6 @@ mod tests {
         assert_eq!(saves::named_for("island-7.previous.isosave"), None);
         assert_eq!(saves::named_for("island-7-families-6.isosave"), None);
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn copying_reports_the_result_unless_another_message_has_taken_its_place() {
-        let mut app = App::new();
-        app.insert_resource(page_of(Choices::default(), vec![])).add_systems(Update, copy_finished);
-        for (ok, message, want) in [(true, COPYING, "Command copied."), (false, COPYING, "Could not copy"), (true, "Save error", "Save error")] {
-            let job = std::thread::spawn(move || ok);
-            while !job.is_finished() {
-                std::thread::yield_now();
-            }
-            let mut page = app.world_mut().resource_mut::<Page>();
-            page.copying = Some(job);
-            page.said = Some(message.into());
-            app.update();
-            let page = app.world().resource::<Page>();
-            assert!(page.copying.is_none());
-            assert!(page.said.as_deref().unwrap().starts_with(want));
-        }
     }
 
     /// Lexi 115: a field is laid out again only when what it shows changes (its value, its chips
@@ -3301,7 +3084,7 @@ mod tests {
             .chain(&Field::DISPLAY)
             .chain(&isle)
             .map(|f| (f.label(), f.says()))
-            .chain([("Command", COMMAND_SAYS), ("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
+            .chain([("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
             .collect();
         // each of the island's settings is a term of the glossary, its label the term's name or another spelling of it
         let g = crate::words::glossary();
@@ -3321,7 +3104,7 @@ mod tests {
             assert_eq!(crate::words::label_fault(&setting_words(i, SETTINGS[i].most)), None);
         }
         assert_eq!(saves::island_words(&Island::parse("ore=2,woods=0.5,people=270000").unwrap()), ["ore \u{00d7}2", "woodland \u{00d7}0.5", "population 270,000"]);
-        assert_eq!(saves::sentence(isostate_core::save::EARLIER_LAND), "Made by an earlier version on a land this version no longer makes.");
+        assert_eq!(saves::sentence("made by an earlier version on a land this version no longer makes"), "Made by an earlier version on a land this version no longer makes.");
         for (name, text) in says {
             assert_eq!(crate::words::label_fault(name), None);
             let s = crate::words::sentences(text);
@@ -3534,6 +3317,8 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default())).init_asset::<Font>().init_asset::<Image>();
         let page = page_of(Choices::default(), vec![]);
+        // (the font is the run's, made as the program begins: main.rs)
+        app.insert_resource(UiFont(Handle::default()));
         app.insert_resource(page).insert_resource(PageSize((1600, 900))).init_resource::<MapState>().add_systems(Startup, setup);
         app.update();
         let world = app.world_mut();
@@ -3571,34 +3356,5 @@ mod tests {
         for old in ["settlers:off", "ideas-by-sea:off", "experimental"] {
             assert!(wanted(&line(&format!("--page-shot p.png,{old}")), &[]).is_err());
         }
-    }
-
-    /// Go on for a saved game whose planet is not stored yet holds on the page while the planet is
-    /// made (`go`, `save_waits`), and Escape lets it go; a game whose planet is stored, or one
-    /// not on a piece of a globe, starts at once. (Planet 4,000,000,007 is stored nowhere.)
-    #[test]
-    fn go_on_waits_for_a_saved_games_planet_not_stored_yet() {
-        let globe = isostate_core::params::default_params().land.globe;
-        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1750, month: 4, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: Some("0.4.2".into()), planet, people: 0, picture: None, copy: false };
-        let unmade = listed(Some((4_000_000_007, globe.clone())));
-        assert!(unmade.unmade() && !listed(None).unmade());
-        let mut page = page_of(Choices::default(), vec![unmade, listed(None)]);
-        page.show(Screen::Home);
-        assert_eq!(page.focus, Focus::Continue);
-        act(&mut page, Press::Menu(Focus::Continue));
-        assert_eq!(page.go, Some(page.args()));
-        assert_eq!(save_waits(&page).map(|(seed, _)| seed), Some(4_000_000_007));
-        assert!(holding(&page) && !begin_waits(&page));
-        let mut app = App::new();
-        app.insert_resource(page).add_systems(Update, (pointer, presses).chain());
-        app.world_mut().spawn((Interaction::Hovered, Focusable(Focus::Begin)));
-        app.world_mut().spawn((Interaction::Pressed, Press::GoOn(1)));
-        app.update();
-        let mut page = app.world_mut().remove_resource::<Page>().unwrap();
-        assert_eq!(page.focus, Focus::Save(0));
-        assert!(holding(&page));
-        page.go = None;
-        act(&mut page, Press::GoOn(1));
-        assert!(page.go.is_some() && save_waits(&page).is_none() && !holding(&page));
     }
 }

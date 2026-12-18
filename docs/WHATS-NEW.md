@@ -4,6 +4,18 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Maps in layers, graphs on the timeline.** The map's column stacks views: price in colour, reach as contours, towns as discs. Each layer has its own weight, so the price of grain shows through the traffic. A strip over the timeline graphs a place, four pins or a drawn area against the region. The borders no longer pretend to be roads.
+
+**A search for the map.** The map's column has a search box. Type coal, and it offers coal's price, output and deposits. Workers on the land is a new view. The map now follows the good you open.
+
+**Ores come from the planet.** Every ore is dug where the planet laid it. A region with no copper goes without copper. Every coast makes its own salt. The map's Missing row names what the region lacks.
+
+**One window.** The menu and the game share one window now. While a game is made, you watch its planet being made. Leaving a game brings back the menu at once. The window no longer blinks out and back like a shy lighthouse.
+
+**Small shops are counted together.** Twenty smithies in a town are one row now, with a count of shops. The slowest year of a colony takes under 3 seconds where it took 7. The smiths did not notice.
+
+**One panel on the left.** A rail of pages sits on the left: Goods, People, Towns, Ideas, Money and News. Beside it opens one panel, with a trail at its head. The date and the speeds are top right, the map's views on the right. The tray of tools is gone: each edit sits on the page of what it changes.
+
 **Saves that keep the world.** A saved game opens at its month without playing its years again. Load game shows each save's date, people and picture, and can copy or delete it. Saves from before this version no longer open. They had a good run.
 
 **Honest goods.** A farm hand of 1750 feeds what one fed then. People are no longer rich from the first month, and the settled start keeps its people. Mines are timber, a horse and a pump until concrete is found. A good nobody can make shows no price.

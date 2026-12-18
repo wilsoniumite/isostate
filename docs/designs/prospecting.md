@@ -76,7 +76,7 @@ Charting, the reach of a working, cuttings, the bore's worth and cost, methods b
 
 ## What is left, and where it is carried
 
-- **Ores from the planet** ([goods.md](goods.md), piece 4). `prospect::Deposits` holds coal and ore only. It becomes a list of kinds from matter's `crust.rs` (`crust::lay`, 64 deposit types), each with its grade, depth to the top and share shown for every node. The survey, the mines and this rule then read the list, and every ore is dug from a known deposit.
+- **Ores from the planet** ([goods.md](goods.md), piece 4), built 18 December 2026: `prospect::Deposits` holds a list of grounds from matter's crust, each with its grade, depth to the top and share shown node by node, and the survey and the mines read it for every mine.
 - **The slice** ([screens.md](screens.md), section 4). The hand-over carries a short column of layers for each node, and each mine keeps the depth it works at. The slice draws seams that are known and an outline for what nobody has found.
 - **The Deposits layer** ([screens.md](screens.md), section 3, layer 6): known deposit solid by richness, a dot where a hole found it, a cross for a dry hole, any year's knowledge recovered from the years of finds. In the sandbox only, "What lies there" lays the truth faintly under the known.
 - **The bore, charting, workings and cuttings,** each landing switched on with its reason; then oil and gas as bodies.

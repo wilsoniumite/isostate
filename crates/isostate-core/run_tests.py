@@ -59,7 +59,7 @@ QUICK_SKIPS = [
     'accounts::a_copy_of_the_island_shares_the_years_put_away',
     'accounts::a_game_gone_on_with_has_the_months_it_did_not_watch',
     'accounts::a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books',
-    'accounts::a_loaded_game_has_its_books_again',
+    'accounts::a_game_opened_has_its_books_again',
     'accounts::a_run_of_one_year_and_towns_not_yet_founded',
     'accounts::a_town_and_a_works_can_be_asked_for',
     'accounts::a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures',
@@ -130,7 +130,7 @@ QUICK_SKIPS = [
     'edits::a_new_edit_refused_leaves_no_trace',
     'edits::a_refused_edit_leaves_no_trace',
     'edits::a_run_with_an_empty_list_of_edits_is_the_run_without',
-    'edits::a_session_with_edits_saved_and_loaded_is_the_same_to_the_last_digit',
+    'edits::a_session_with_edits_given_again_is_the_same_to_the_last_digit',
     'edits::a_town_founded_by_hand_stands_at_the_years_end_with_people_in_it',
     'edits::a_works_built_by_hand_at_a_turn_stands_and_its_cost_is_booked',
     'edits::a_works_by_hand_refused_leaves_no_trace',
@@ -139,7 +139,7 @@ QUICK_SKIPS = [
     'edits::an_idea_found_by_hand_spreads_to_a_second_town',
     'edits::money_by_hand_is_booked_where_the_money_check_reads_it',
     'edits::money_growth_set_to_nothing_by_hand_stops_the_issue',
-    'edits::the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit',
+    'edits::the_new_edits_given_again_are_the_same_to_the_last_digit',
     'edits::which_switches_can_be_thrown_in_a_running_island',
 
     # engel
@@ -298,15 +298,13 @@ QUICK_SKIPS = [
 
     # save
     'save::a_decision_answered_late_in_the_year_takes_the_place_of_its_default',
-    'save::a_file_that_says_what_no_game_could_have_written_is_refused',
     'save::a_game_to_2050_saved_after_1900_loads_again_to_the_same_island',
     'save::a_game_with_as_many_families_as_there_are_names_starts_and_plays',
     'save::a_games_last_year_is_kept_in_its_save_and_checked',
     'save::a_month_at_a_time_is_the_same_game_as_a_year_at_a_time',
     'save::a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them',
     'a_save_made_before_the_switch_is_played_again_on_the_old_island',
-    'save::a_save_the_rules_no_longer_agree_with_says_so',
-    'every_save_says_its_land_and_is_played_again_on_it',
+    'save::every_saves_head_says_its_land_and_its_rules',
     'save::orders_given_in_the_middle_of_a_year_wait_for_its_end',
     'save::orders_that_name_anything_at_all_are_refused_or_carried_out_and_the_game_goes_on',
     'save::thirty_years_saved_and_loaded_are_the_same_to_the_last_digit',

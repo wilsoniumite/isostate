@@ -35,6 +35,10 @@
 //!     goto:YEAR       the clock to January of YEAR: at or behind the present
 //!                     as dragging the knob there does; ahead of it, in a
 //!                     game, a run on to that January (settle waits for it)
+//!     long            list every text on screen of more than twelve words,
+//!                     outside tooltips, the news, help and the cards that
+//!                     open and close a game (docs/designs/screens.md: a term
+//!                     and a number on a panel, sentences in tooltips)
 //!     print[:NOTE]    print the clock and its date, the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
@@ -106,12 +110,38 @@
 //!                     the last (ground.rs); it says what the frames' work
 //!                     was meanwhile, as `sample` does
 //!
+//! and for the one window (program.rs), with no clock:
+//!
+//!     menu            leave the game for the start page, as its Start page
+//!                     button does, and wait until the page is up and the
+//!                     game's save is written
+//!     again           begin the game again, with the command line it was
+//!                     begun with, and wait until it is on screen and settled
+//!     begin:WORDS     begin the game these words would begin on the command
+//!                     line (begin:--new --seed 12); settle waits for it
+//!     film            after begin:, wait in the Loading until the planet's
+//!                     film is on screen behind it (loading.rs)
+//!     memory[:NOTE]   say how much memory the program holds and has taken
+//!     rounds:N        menu, again and memory, N times over; the memory taken
+//!                     after the last round must be within a tenth of what it
+//!                     was after the second, or the run stops with 1
+//!
 //! and for the map views and the Markets panel:
 //!
-//!     chip:NAME       click a chip of the legend card: rent, areas, reach,
-//!                     price, made, wages, growth, residents, deposits, plain,
-//!                     or pill for the Map views button that stands there
-//!                     while the map is plain
+//!     chip:NAME       click a ready stack on the map's column: rent, areas,
+//!                     reach, price, made, wages, growth, residents, deposits,
+//!                     traffic, workers, market, or plain (and pill, the
+//!                     same) for the Plain map button
+//!     base:WORD       the base under the stack's rows: diorama, faded or paper
+//!     pin             pin the trail's place on the graph over the timeline
+//!                     (graph.rs), as its Pin button does; up to four
+//!     area:X0,Z0,X1,Z1  draw an area on the map between two corners, as
+//!                     Shift and a drag does; area:none clears it
+//!     layer:ROW       turn a row of the stack on or off: colour, contours,
+//!                     borders, flows, towns or labels
+//!     search:WORDS    type WORDS in the column's search (search.rs), which
+//!                     lists its answers in place of the stacks; search:enter
+//!                     takes the first, as Enter does
 //!     good:next       the legend's steps through the goods whose price or
 //!     good:back       making is mapped, or the kinds of ground
 //!     range:year      the legend's chip for how the colours' ends are taken:
@@ -146,8 +176,9 @@ use bevy::ui::{FocusPolicy, ScrollPosition, UiSystems};
 
 use crate::game::Game;
 use crate::live::Live;
-use crate::overlay::{GoodStep, MapOverlay, Overlay, OverlayChip};
+use crate::overlay::{GoodStep, MapOverlay, StackChip};
 use crate::ui::{self, GoodRow, MarketsChip, MarketsShow, UiState};
+use crate::program::Program;
 use crate::{world, Data, MainCam, Orbit, Picked, Timeline};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -165,6 +196,8 @@ enum Step {
     /// the clock to January of this year
     Goto(i32),
     Print(String),
+    /// every text on screen of more than twelve words, outside tooltips, news and help
+    Long,
     Scenery(String),
     Tab(Option<ui::Tab>),
     Pick(PickAt),
@@ -190,6 +223,16 @@ enum Step {
     Hold(KeyCode, bool),
     /// a chip of the legend card: an overlay, or none for Plain map and the pill
     Chip(String),
+    /// words typed in the map's search, or None for Enter, which takes its first answer
+    Search(Option<String>),
+    /// the base under the stack's rows
+    Base(crate::overlay::Base),
+    /// the trail's place pinned on the graph
+    Pin,
+    /// an area drawn on the map between two corners, or cleared
+    Area(Option<(f32, f32, f32, f32)>),
+    /// a row of the stack turned on or off
+    StackRow(crate::overlay::Row),
     /// the legend's step through the goods: 1 on, -1 back
     Good(i32),
     /// the legend's chip for how the colours' ends are taken
@@ -220,6 +263,13 @@ enum Step {
     Type(String),
     /// the pointer rests on a piece of the interface by its words, or none, or a middle click (tips.rs)
     Tip(String),
+    /// to the start page, and back into the game, and the memory said (program.rs)
+    Menu,
+    Again,
+    Begin(Vec<String>),
+    Film,
+    Memory(String),
+    Rounds(u32),
 }
 
 /// What a `pick` step clicks: a spot on the map, or a town or works by its name (pick.rs).
@@ -294,7 +344,40 @@ pub struct Script {
     written: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// where the camera stood and the way it looked in the frame before (`settle`)
     eye_was: Option<(Vec3, Vec3)>,
+    /// the rounds to the menu and back: how far through each (`rounds`), and the memory taken after each
+    round: Round,
 }
+
+/// Where a round to the menu and back has got (`menu`, `again`, `rounds`).
+#[derive(Default)]
+struct Round {
+    /// rounds done, and rounds asked for
+    done: u32,
+    of: u32,
+    stage: Stage,
+    /// frames in this stage: the only clock the rounds keep (a stage that never ends stops the run)
+    frames: u32,
+    /// the memory taken after each round, bytes
+    taken: Vec<u64>,
+    /// the game's command line, for `again`
+    args: Vec<String>,
+    /// frames since the program was where the stage asked for
+    at_there: u32,
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
+enum Stage {
+    #[default]
+    Idle,
+    /// asked for the menu, waiting for it
+    ToMenu,
+    /// asked for the game, waiting for it to be on screen and settled
+    ToGame,
+}
+
+/// The most frames a round's stage may take before the run stops: many times what any machine
+/// needs for a game to be made and settled, and so a hang, not a slow machine.
+const ROUND_FRAMES: u32 = 60_000;
 
 /// How far the camera may move from one frame to the next and still be at rest (`settle`), as a
 /// share of its distance from the middle of the view, and how far it may turn, in radians: a
@@ -328,6 +411,8 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "4" => KeyCode::Digit4,
         "5" => KeyCode::Digit5,
         "6" => KeyCode::Digit6,
+        "7" => KeyCode::Digit7,
+        "8" => KeyCode::Digit8,
         "a" => KeyCode::KeyA,
         "d" => KeyCode::KeyD,
         "e" => KeyCode::KeyE,
@@ -376,6 +461,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             },
             "goto" => Step::Goto(arg.trim().parse::<i32>().map_err(|_| format!("{part}: goto takes a year, as goto:1800"))?),
             "print" => Step::Print(arg.to_string()),
+            "long" => Step::Long,
             "scenery" => Step::Scenery(arg.to_string()),
             // a panel that is none of these is refused, and not taken for closing the panel
             "tab" if ui::Tab::parse(arg).is_some() || arg.eq_ignore_ascii_case("none") => Step::Tab(ui::Tab::parse(arg)),
@@ -417,7 +503,25 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill")),
+            "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
+            "search" => Step::Search(Some(arg.to_string())),
+            "base" => Step::Base(match arg {
+                "diorama" => crate::overlay::Base::Diorama,
+                "faded" => crate::overlay::Base::Faded,
+                "paper" => crate::overlay::Base::Paper,
+                _ => return Err(format!("{part}: the base is diorama, faded or paper")),
+            }),
+            "pin" => Step::Pin,
+            "area" if arg.eq_ignore_ascii_case("none") => Step::Area(None),
+            "area" => match nums()?.as_slice() {
+                [x0, z0, x1, z1] => Step::Area(Some((*x0, *z0, *x1, *z1))),
+                _ => return Err(format!("{part}: area takes x0,z0,x1,z1 or none")),
+            },
+            "layer" => Step::StackRow(match crate::overlay::Row::ALL.into_iter().find(|&r| crate::overlay::row_word(r).eq_ignore_ascii_case(arg)) {
+                Some(r) => r,
+                None => return Err(format!("{part}: the rows are colour, contours, borders, flows, towns and labels")),
+            }),
             "range" => Step::Range(crate::ranges::Range::parse(arg).ok_or_else(|| format!("{part}: range:year, range:30 or range:all"))?),
             "scale" => match arg.to_ascii_lowercase().as_str() {
                 "even" => Step::Scale(true),
@@ -459,6 +563,15 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 Some((name, word)) if !name.is_empty() && !word.is_empty() => Step::Rule(name.to_string(), word.to_string()),
                 _ => return Err(format!("{part}: rule takes a name and a chip's word, as rule:money.growth=None")),
             },
+            "menu" => Step::Menu,
+            "again" => Step::Again,
+            "begin" if !arg.trim().is_empty() => Step::Begin(arg.split_whitespace().map(String::from).collect()),
+            "film" => Step::Film,
+            "memory" => Step::Memory(arg.to_string()),
+            "rounds" => match arg.trim().parse::<u32>() {
+                Ok(n) if n >= 3 => Step::Rounds(n),
+                _ => return Err(format!("{part}: rounds takes how many, three or more, as rounds:10")),
+            },
             _ => return Err(format!("{part}: not a step (see the top of script.rs)")),
         });
     }
@@ -480,12 +593,18 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if steps.iter().any(|s| matches!(s, Step::Scenery(_))) {
         crate::PRINT_YEAR_MESHES.store(true, std::sync::atomic::Ordering::Relaxed);
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None })
-        .add_systems(PostStartup, move |mut commands: Commands, mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>, cams: Query<Entity, With<MainCam>>| {
+    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render.add_systems(bevy::render::Render, render_held.in_set(bevy::render::RenderSystems::Cleanup));
+    }
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default() })
+        .add_systems(PostStartup, move |mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
             img.texture_descriptor.usage |= TextureUsages::COPY_SRC;
             sc.image = images.add(img);
+        })
+        // (each camera the page, the Loading and the game make draws into it, as each is made)
+        .add_systems(Update, |mut commands: Commands, sc: Res<Script>, cams: Query<Entity, Added<MainCam>>| {
             for cam in &cams {
                 commands.entity(cam).insert(RenderTarget::Image(sc.image.clone().into()));
             }
@@ -522,6 +641,64 @@ fn root_z(world: &World, mut e: Entity) -> i32 {
         e = p.parent();
     }
     world.get::<GlobalZIndex>(e).map_or(0, |z| z.0)
+}
+
+/// More words than this in one text is a sentence, which belongs in a tooltip (`Step::Long`).
+const LONG_WORDS: usize = 12;
+
+/// Every text shown of more than `LONG_WORDS` words, outside tooltips, the news (its page, the
+/// Edit page's list of what the hand did, and the toasts), the help, What's new and the backlog, and the cards over the whole screen (the
+/// welcome, the start page): what a panel says in sentences.
+fn long_texts(world: &mut World) -> Vec<String> {
+    // the news, and the Edit page's list of what the hand did, which is the island's news of the hand
+    let news = matches!(world.resource::<UiState>().tab, Some(ui::Tab::News) | Some(ui::Tab::Hand));
+    // a text's words are its own and its spans' (a line drawn in pieces of ink, as `ui::money_line` draws one)
+    let mut q = world.query::<(Entity, &Text, Option<&Children>)>();
+    let spans: Vec<(Entity, String, Vec<Entity>)> = q.iter(world).map(|(e, t, c)| (e, t.0.clone(), c.map_or(Vec::new(), |c| c.iter().collect()))).collect();
+    let all: Vec<(Entity, String)> = spans
+        .into_iter()
+        .map(|(e, mut t, kids)| {
+            for k in kids {
+                if let Some(sp) = world.get::<TextSpan>(k) {
+                    t.push_str(&sp.0);
+                }
+            }
+            (e, t)
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (e, t) in all {
+        if t.split_whitespace().count() <= LONG_WORDS {
+            continue;
+        }
+        let mut at = Some(e);
+        let mut keep = true;
+        // the layer of the card it is on, said with it so that it can be found
+        let mut layer = None;
+        while let Some(a) = at {
+            if layer.is_none() {
+                layer = world.get::<GlobalZIndex>(a).map(|z| z.0);
+            }
+            let skip = !shown(world, a)
+                || world.get::<crate::tips::TipCard>(a).is_some()
+                || world.get::<ui::HelpCard>(a).is_some()
+                || world.get::<crate::ToastBox>(a).is_some()
+                || (news && world.get::<ui::PanelBody>(a).is_some())
+                || world.get::<GlobalZIndex>(a).is_some_and(|z| z.0 >= 20);
+            if skip {
+                keep = false;
+                break;
+            }
+            at = world.get::<ChildOf>(a).map(|c| c.parent());
+        }
+        if keep {
+            out.push(match layer {
+                Some(z) => format!("[layer {z}] {t}"),
+                None => t,
+            });
+        }
+    }
+    out
 }
 
 fn shown(world: &World, e: Entity) -> bool {
@@ -705,11 +882,8 @@ fn print_state(world: &mut World, note: &str) {
         let made = world.get_resource::<crate::pick::Pits>().map_or(0.0, |p| p.took_ms);
         println!("script:   the pointer rests at {:.2},{:.2}, over {:?}; {}; the year's pits and works were listed for it in {made:.1} ms off the main thread", p.0, p.1, over, world.resource::<crate::cursor::HoverCost>().said());
     }
-    // a sandbox's tray as it is laid out, and the hand's ticks on the timeline
+    // the hand's ticks on the timeline
     if world.contains_resource::<crate::sandbox::Sandbox>() {
-        if let Some(line) = crate::sandbox::tray_measure(world) {
-            println!("script:   {line}");
-        }
         let ticks = crate::ui::hand_ticks(world);
         println!("script:   the timeline has {ticks} tick{} of the hand", if ticks == 1 { "" } else { "s" });
         if world.resource::<UiState>().tab == Some(ui::Tab::Rules) {
@@ -789,7 +963,11 @@ fn rule_chip(world: &mut World, name: &str, word: &str) -> Result<Option<Entity>
 fn print_map(world: &World, note: &str) {
     let (ov, ui, data) = (world.resource::<MapOverlay>(), world.resource::<UiState>(), world.resource::<Data>());
     let good = |i: usize| data.r.header.goods.get(i).map_or("?", |g| g.name.as_str());
-    let map = ov.kind.map_or("plain".to_string(), |k| format!("{k:?}").to_lowercase());
+    let map = match (ov.on(), ov.ready()) {
+        (false, _) => "plain".to_string(),
+        (true, Some(i)) => crate::overlay::READY[i].word.to_string(),
+        (true, None) => format!("own:{}", ov.stack.layers().map(|(_, m)| m.word()).collect::<Vec<_>>().join("+")),
+    };
     let half = match ui.markets {
         MarketsShow::Island => "island",
         MarketsShow::Prices => "goods",
@@ -798,7 +976,7 @@ fn print_map(world: &World, note: &str) {
     let panel = ui.tab.map_or("none".to_string(), |t| format!("{t:?}").to_lowercase());
     // a view that colours by a number adds its range, its ends and its round figures
     let k = (world.resource::<Timeline>().t.floor() as usize).min(data.r.ny - 1);
-    let range = if ov.kind.is_some_and(|k| k.scaled()) { format!(" {}", ov.range_said(&data.r, k)) } else { String::new() };
+    let range = if ov.stack.main().is_some_and(|k| k.scaled()) { format!(" {}", ov.range_said(&data.r, k)) } else { String::new() };
     let o = world.resource::<Orbit>();
     println!(
         "script: {}map: {map:<6} price of: {:<9} panel: {panel:<8} markets half: {half:<6} open good: {}{range} camera: {:.1},{:.1} at {:.1}",
@@ -809,6 +987,12 @@ fn print_map(world: &World, note: &str) {
         o.target.z,
         o.dist
     );
+    // and the graph on the timeline, while a view is on
+    if ov.on() {
+        let g = world.resource::<crate::graph::Graph>();
+        let lines: Vec<String> = g.drawn.iter().map(|l| l.place.name(&data.r)).collect();
+        println!("script: graph: {} lines ({}), painted {} times, the last in {:.1} ms and the longest in {:.1} ms, {} pins", lines.len(), lines.join(", "), g.painted, g.paint_ms.0, g.paint_ms.1, g.pins.len());
+    }
 }
 
 /// The thing of one kind that the pointer could reach, chosen by `want`: on
@@ -1001,6 +1185,146 @@ fn fail(why: &str) -> ! {
     std::process::exit(1);
 }
 
+impl Script {
+    /// The picture the script's cameras draw into, with no window.
+    pub fn image(&self) -> Handle<Image> {
+        self.image.clone()
+    }
+}
+
+/// What the render world held at its last frame: its entities, meshes, pictures and meshes'
+/// places in its buffers (`held`).
+static RENDER_HELD: std::sync::Mutex<(u32, usize, usize, usize, Option<(u64, u64)>)> = std::sync::Mutex::new((0, 0, 0, 0, None));
+
+fn render_held(world: &mut World) {
+    use bevy::render::render_asset::RenderAssets;
+    let meshes = world.get_resource::<RenderAssets<bevy::render::mesh::RenderMesh>>().map_or(0, |a| a.iter().count());
+    let images = world.get_resource::<RenderAssets<bevy::render::texture::GpuImage>>().map_or(0, |a| a.iter().count());
+    let places = world.get_resource::<bevy::render::mesh::allocator::MeshAllocator>().map_or(0, |a| a.index_allocation_count());
+    // (the graphics memory the program has, and of it what is in use, where the driver says)
+    let report = world.get_resource::<bevy::render::renderer::RenderDevice>().and_then(|d| d.wgpu_device().generate_allocator_report());
+    let gpu = report.as_ref().map(|r| (r.total_reserved_bytes, r.total_allocated_bytes));
+    if let Some(r) = report.filter(|_| std::env::var_os("ISOSTATE_GPU_BLOCKS").is_some() && WANT_BLOCKS.swap(false, std::sync::atomic::Ordering::Relaxed)) {
+        let mut names: std::collections::BTreeMap<&str, usize> = Default::default();
+        for a in &r.allocations {
+            *names.entry(a.name.as_str()).or_default() += 1;
+        }
+        eprintln!("gpu allocations by name: {names:?}");
+        let views: Vec<String> = world.query::<&bevy::render::view::ExtractedView>().iter(world).map(|v| format!("{:?}", v.retained_view_entity)).collect();
+        eprintln!("views drawn: {}", views.join(", "));
+        use bevy::render::render_phase::ViewBinnedRenderPhases;
+        let o = world.get_resource::<ViewBinnedRenderPhases<bevy::core_pipeline::core_3d::Opaque3d>>().map(|p| p.keys().map(|k| format!("{k:?}")).collect::<Vec<_>>());
+        let s = world.get_resource::<ViewBinnedRenderPhases<bevy::pbr::Shadow>>().map(|p| p.keys().map(|k| format!("{k:?}")).collect::<Vec<_>>());
+        let pre = world.get_resource::<ViewBinnedRenderPhases<bevy::core_pipeline::prepass::Opaque3dPrepass>>().map(|p| p.len());
+        eprintln!("opaque phases: {o:?}; shadow phases: {s:?}; prepass phases {pre:?}");
+        for (i, b) in r.blocks.iter().enumerate() {
+            let a = &r.allocations[b.allocations.clone()];
+            let used: u64 = a.iter().map(|a| a.size).sum();
+            let names: Vec<String> = a.iter().take(6).map(|a| format!("{} {} KB", a.name, a.size / 1024)).collect();
+            eprintln!("gpu block {i}: {} MB, {} allocations, {} MB used: {}", b.size >> 20, a.len(), used >> 20, names.join("; "));
+        }
+    }
+    *RENDER_HELD.lock().unwrap_or_else(|e| e.into_inner()) = (world.entities().count_spawned(), meshes, images, places, gpu);
+}
+
+static WANT_BLOCKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Megabytes, or "?" where the system was not asked.
+fn mb(b: Option<u64>) -> String {
+    b.map_or("?".to_string(), |b| format!("{:.0} MB", b as f64 / 1_048_576.0))
+}
+
+/// What the world holds: its entities, and the meshes, pictures and materials in hand.
+fn held(world: &World) -> String {
+    let n = |len: Option<usize>| len.map_or("?".to_string(), |l| l.to_string());
+    if std::env::var_os("ISOSTATE_SWEEP").is_some() {
+        eprintln!(
+            "assets: ground {} built {} trees {} fonts {} atlases {} archetypes {} tables {} components {}",
+            n(world.get_resource::<Assets<crate::terrain::GroundMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<crate::built::BuiltMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<crate::tree_fade::TreeMaterial>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<Font>>().map(|a| a.len())),
+            n(world.get_resource::<Assets<TextureAtlasLayout>>().map(|a| a.len())),
+            world.archetypes().len(),
+            world.storages().tables.len(),
+            world.components().len()
+        );
+        for (n, b, at) in crate::diagnostics::big_in_use().into_iter().take(8) {
+            eprintln!("big: {n} pieces, {} KB: {at}", b >> 10);
+        }
+        eprintln!("in use by size: {:?}", crate::diagnostics::in_use_by_size().iter().map(|(p, b)| (*p, *b >> 10)).collect::<Vec<_>>());
+    }
+    let r = *RENDER_HELD.lock().unwrap_or_else(|e| e.into_inner());
+    let gpu = r.4.map_or(String::new(), |(reserved, used)| format!("; graphics memory {} kept, {} in use", mb(Some(reserved)), mb(Some(used))));
+    format!(
+        "{} in the program's own use; {} entities, {} meshes, {} pictures, {} materials; drawn, {} entities, {} meshes ({} of them indexed), {} pictures",
+        mb(Some(crate::diagnostics::in_use())),
+        world.entities().count_spawned(),
+        n(world.get_resource::<Assets<Mesh>>().map(|a| a.len())),
+        n(world.get_resource::<Assets<Image>>().map(|a| a.len())),
+        n(world.get_resource::<Assets<StandardMaterial>>().map(|a| a.len())),
+        r.0,
+        r.1,
+        r.3,
+        r.2
+    ) + &gpu
+}
+
+/// Whether the program stands at the start page, with nothing left of the game being saved.
+fn round_at_menu(world: &World) -> bool {
+    let menu = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Menu);
+    menu && world.get_resource::<crate::loading::Loading>().is_some_and(|l| l.leaving.is_none())
+}
+
+/// Whether the game is on screen and settled: its year's scenery shown, no shader waited for.
+fn round_in_game(world: &World) -> bool {
+    let playing = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Playing);
+    playing
+        && world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0)
+        && match (world.get_resource::<Timeline>(), world.get_resource::<Data>()) {
+            (Some(tl), Some(d)) => crate::scenery_ready(tl, d),
+            _ => false,
+        }
+}
+
+/// A round's stage: asked for at its first frame, and done once the program is there (a few
+/// frames on, so that what was left has gone). The game's command line is kept from the first.
+fn round_step(world: &mut World, sc: &mut Script, to: Stage) -> bool {
+    if sc.round.stage != to {
+        sc.round.stage = to;
+        sc.round.frames = 0;
+        if let Some(b) = world.get_resource::<crate::game::Begun>() {
+            sc.round.args = b.args.clone();
+        }
+        let args = sc.round.args.clone();
+        world.resource_scope(|world, mut loading: Mut<crate::loading::Loading>| {
+            let mut next = world.resource_mut::<NextState<Program>>();
+            match to {
+                Stage::ToMenu => next.set(Program::Menu),
+                _ => crate::loading::begin(&mut loading, &mut next, args, false),
+            }
+        });
+        return false;
+    }
+    sc.round.frames += 1;
+    if sc.round.frames > ROUND_FRAMES {
+        fail(&format!("{} did not come in {ROUND_FRAMES} frames", if to == Stage::ToMenu { "the start page" } else { "the game" }));
+    }
+    let there = if to == Stage::ToMenu { round_at_menu(world) } else { round_in_game(world) };
+    // (counted from when it is there: the frames after that let what was left go)
+    if !there {
+        sc.round.frames = sc.round.frames.min(ROUND_FRAMES - 1);
+        return false;
+    }
+    sc.round.at_there += 1;
+    if sc.round.at_there < 30 {
+        return false;
+    }
+    sc.round.at_there = 0;
+    sc.round.stage = Stage::Idle;
+    true
+}
+
 fn run(world: &mut World) {
     let Some(mut sc) = world.remove_resource::<Script>() else { return };
     step(world, &mut sc);
@@ -1040,6 +1364,11 @@ fn step(world: &mut World, sc: &mut Script) {
             sc.closing = Some(8);
             return;
         };
+        // a step of the game waits for the game: the program opens on its Loading (program.rs)
+        let in_game = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Playing);
+        if !in_game && !matches!(st, Step::Menu | Step::Again | Step::Begin(_) | Step::Film | Step::Memory(_) | Step::Rounds(_) | Step::Wait(_) | Step::Frames(_) | Step::Shot(_)) {
+            return;
+        }
         // a step that takes time comes back here every frame until it is done
         let mut done = true;
         let mut frame = false;
@@ -1166,6 +1495,13 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Print(note) => print_state(world, &note),
+            Step::Long => {
+                let long = long_texts(world);
+                println!("script: texts of more than {LONG_WORDS} words outside tooltips, news and help: {}", if long.is_empty() { "none".to_string() } else { long.len().to_string() });
+                for t in long {
+                    println!("script:   long: {t}");
+                }
+            }
             Step::Scenery(note) => {
                 let note = if note.is_empty() { String::new() } else { format!("[{note}] ") };
                 match crate::check_scenery(world) {
@@ -1209,6 +1545,65 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Hover(at) => {
                 world.resource_mut::<crate::cursor::ScriptPointer>().0 = at;
                 frame = true;
+            }
+            Step::Menu | Step::Again => {
+                let to = if st == Step::Menu { Stage::ToMenu } else { Stage::ToGame };
+                done = round_step(world, sc, to);
+            }
+            Step::Begin(args) => {
+                // (asked for, and not waited for: film, or settle, waits)
+                world.resource_scope(|world, mut loading: Mut<crate::loading::Loading>| {
+                    let mut next = world.resource_mut::<NextState<Program>>();
+                    crate::loading::begin(&mut loading, &mut next, args, false);
+                });
+                frame = true;
+            }
+            Step::Film => {
+                let film = world.get_resource::<isostate_planet::View>().is_some_and(|v| v.film.is_some());
+                let playing = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Playing);
+                sc.frames += 1;
+                if sc.frames > ROUND_FRAMES {
+                    fail("the planet's film did not come in the Loading");
+                }
+                done = (film && sc.frames > 60) || playing;
+                if done {
+                    sc.frames = 0;
+                    println!("script: film: {}", if film { "the planet's film is behind the Loading" } else { "the game began before any film" });
+                }
+            }
+            Step::Memory(note) => {
+                WANT_BLOCKS.store(true, std::sync::atomic::Ordering::Relaxed);
+                let (held, taken) = crate::diagnostics::memory();
+                println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
+            }
+            Step::Rounds(n) => {
+                if !sc.begun {
+                    sc.begun = true;
+                    sc.round.done = 0;
+                    sc.round.of = n;
+                    sc.round.taken.clear();
+                }
+                // menu, then the game again, then the memory: a round
+                let to = if sc.round.stage == Stage::ToGame || (sc.round.stage == Stage::Idle && round_at_menu(world)) { Stage::ToGame } else { Stage::ToMenu };
+                if round_step(world, sc, to) {
+                    if to == Stage::ToMenu {
+                        // (the memory once the game is left and its save written, the page up)
+                        let (held, taken) = crate::diagnostics::memory();
+                        sc.round.done += 1;
+                        sc.round.taken.push(taken.unwrap_or(0));
+                        println!("script: round {} of {}: memory at the menu {} held, {} taken; {}", sc.round.done, sc.round.of, mb(held), mb(taken), self::held(world));
+                    }
+                }
+                done = sc.round.done >= sc.round.of && sc.round.stage == Stage::Idle;
+                if done {
+                    let taken = &sc.round.taken;
+                    let (second, last) = (taken[1] as f64, taken[taken.len() - 1] as f64);
+                    let change = (last - second) / second.max(1.0);
+                    println!("script: rounds: the memory taken after round {} is {:+.1}% of what it was after the second ({} against {})", taken.len(), 100.0 * change, mb(Some(last as u64)), mb(Some(second as u64)));
+                    if change.abs() > 0.1 {
+                        fail(&format!("rounds: after {} rounds to the menu and back the memory taken moved {:+.1}% from the second round's, more than a tenth", taken.len(), 100.0 * change));
+                    }
+                }
             }
             // the pointer on a piece of the interface, by its words (tips.rs)
             Step::Tip(words) => {
@@ -1300,10 +1695,55 @@ fn step(world: &mut World, sc: &mut Script) {
             }
             Step::Chip(name) => {
                 // Plain map and the pill are the same chip: the one that asks for no overlay
-                let want: Option<Overlay> = crate::overlay::parse(&name, &world.resource::<Data>().r).and_then(|p| p.kind);
-                match find_marked::<OverlayChip>(world, &format!("chip:{name}"), |c| c.0 == want) {
+                let want: Option<usize> = crate::overlay::parse(&name, &world.resource::<Data>().r).and_then(|p| p.stack);
+                match find_marked::<StackChip>(world, &format!("chip:{name}"), |c| c.0 == want) {
+                    Ok(e) => press(world, sc, e),
+                    // while a stack's rows show, the stacks are behind the column's Stacks button:
+                    // it is pressed, and the chip a few frames after
+                    Err(_) if !sc.begun && want.is_some() && world.resource::<MapOverlay>().on() && !world.resource::<MapOverlay>().list => {
+                        world.resource_mut::<MapOverlay>().list_stacks();
+                        (sc.begun, sc.frames, done) = (true, 4, false);
+                    }
+                    Err(_) if sc.begun && sc.frames > 0 => {
+                        sc.frames -= 1;
+                        done = false;
+                    }
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::Pin => {
+                let place = crate::graph::held(world.resource::<crate::graph::Graph>(), world.resource::<crate::Picked>());
+                match place {
+                    Some(p) => world.resource_mut::<crate::graph::Graph>().pin(p),
+                    None => println!("script: nothing to pin: pick a town or a square first"),
+                }
+                frame = true;
+            }
+            Step::Area(corners) => {
+                let area = corners.map(|(x0, z0, x1, z1)| crate::graph::Area::of(&world.resource::<Data>().r, (x0, z0), (x1, z1)));
+                world.resource_mut::<crate::graph::Graph>().area = area;
+                frame = true;
+            }
+            Step::Base(b) => {
+                match find_marked::<crate::overlay::BaseChip>(world, "base", |c| c.0 == b) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::StackRow(row) => {
+                match find_marked::<crate::overlay::RowToggle>(world, "row", |c| c.0 == row) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::Search(words) => {
+                let mut s = world.resource_mut::<crate::search::Search>();
+                match words {
+                    Some(w) => s.set(crate::search::MAP, &w),
+                    None => s.enter = Some(crate::search::MAP),
                 }
                 frame = true;
             }
@@ -1315,7 +1755,7 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Range(range) => {
-                match find_marked::<crate::overlay::RangeChip>(world, &format!("range:{}", range.word()), |c| c.0 == range) {
+                match find_marked::<crate::overlay::RangeChip>(world, &format!("range:{}", range.word()), |c| c.1 == range) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
                 }
@@ -1323,7 +1763,7 @@ fn step(world: &mut World, sc: &mut Script) {
             }
             Step::Scale(even) => {
                 let what = if even { "scale:even" } else { "scale:ratio" };
-                match find_marked::<crate::overlay::ScaleChip>(world, what, |c| c.0 == even) {
+                match find_marked::<crate::overlay::ScaleChip>(world, what, |c| c.1 == even) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
                 }
@@ -1548,8 +1988,8 @@ mod tests {
         assert_eq!(parse("key:Nope").err().unwrap(), "key:Nope: no key called Nope");
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");

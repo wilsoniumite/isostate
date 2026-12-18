@@ -344,7 +344,7 @@ fn district_kind(st: &State, C: &Content, cells: &[bool]) -> String {
     // (a content with no good of that name has no services to leave out)
     let services = C.good_index.get("services").copied();
     for f in 0..st.F_count {
-        if st.f_alive[f] && Some(C.method_out[st.f_method[f]]) != services {
+        if st.f_alive[f] && Some(st.output(C, f)) != services {
             all[n] += st.f_labor[f];
             if cells[st.f_cell[f]] {
                 here[n] += st.f_labor[f];

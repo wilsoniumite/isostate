@@ -1274,7 +1274,7 @@ pub fn works_month(st: &mut State, C: &Content, P: &Params, fi: &[usize], cap: &
     let pg = C.tasks.plant_goods.clone();
     let mut running = vec![Running::default(); fi.len()];
     for (i, &f) in fi.iter().enumerate() {
-        let (t, m) = (st.f_town[f], st.f_method[f]);
+        let (t, m) = (st.f_town[f], st.method(f));
         let auto = st.tasks.f_auto[f];
         let base = l[i];
         // what stands: the machines in place, at this month's capacity and hands a unit
@@ -1828,7 +1828,7 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
         if !st.f_alive[f] {
             continue;
         }
-        let (t, m) = (st.f_town[f], st.f_method[f]);
+        let (t, m) = (st.f_town[f], st.method(f));
         let sh = tb.method.get(m).copied().unwrap_or([0.0; K]);
         // what the works did this month, by class: its hands over its hands a unit's
         // factor; what its machines in place did, and what it meant them to
@@ -2083,7 +2083,7 @@ fn toward(tb: &TaskTable, ps: &[(usize, f64, f64)], k: usize, x: f64, target: f6
 /// The life of a works' machines: the longest of the uses some class of its
 /// method could use in the works and that have plant to wear.
 fn life_of(C: &Content, f: usize, st: &State) -> f64 {
-    let sh = C.tasks.method.get(st.f_method[f]).copied().unwrap_or([0.0; K]);
+    let sh = C.tasks.method.get(st.method(f)).copied().unwrap_or([0.0; K]);
     C.tasks.uses.iter().filter(|u| u.on_works && sh[u.class] > 0.0 && !u.rented()).map(|u| u.life).fold(f64::NAN, f64::max).max(1.0)
 }
 

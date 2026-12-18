@@ -495,9 +495,6 @@ pub struct Opening {
     /// nobody is at the game (it takes pictures, or a script plays it): it is
     /// kept only where `save` says, whatever else was asked for
     pub unattended: bool,
-    /// this copy was started by one that is closing (New game), which may
-    /// still hold the place the game is kept in: wait a little for it
-    pub restarted: bool,
     /// keep the game in its planet's session whatever the start (`--keep`):
     /// for checks of the saving itself, which name their own folder
     pub keep: bool,
@@ -566,10 +563,6 @@ impl Opening {
     }
 }
 
-/// How long a game started by New game waits for the one that started it to
-/// close and let go of the place the game is kept in.
-const RESTART_PATIENCE: std::time::Duration = std::time::Duration::from_secs(15);
-
 /// Take the place the game is to be kept in, before a year of it is played.
 /// With the saver comes why the game cannot be saved, if its place could not
 /// be written to at all. A second copy of a game somebody is playing is
@@ -578,7 +571,7 @@ const RESTART_PATIENCE: std::time::Duration = std::time::Duration::from_secs(15)
 /// another copy keeping one is played without being kept, and says so.
 /// (Which land the game is on does not matter here: a save says its land.)
 fn take_place(o: &Opening, seed: u64) -> Result<(Option<Saver>, Option<String>), String> {
-    let claim = |path: std::path::PathBuf| if o.restarted { Saver::claim_within(path, RESTART_PATIENCE) } else { Saver::claim(path) };
+    let claim = Saver::claim;
     let second = |path: &std::path::Path| {
         format!(
             "another copy of the game is open and is keeping its game in {}: play on in that window, or close it and start this one again (--save FILE keeps a second game in a file of its own)",
@@ -979,6 +972,25 @@ fn carried_words(o: &Outcome, what: &str) -> (bool, String) {
 /// `default_content`), not the port's; a saved one under the rules it names.
 /// What the terminal says when a new game's planet has still to be made
 /// (`globeland::wait_line`): nothing when the planet is kept.
+/// The land a game opens on, as its rules lay it: the island the save it
+/// goes on with names (a save named, or the planet's session for a plain
+/// start), or the new game's. None where a save cannot be read (the game
+/// itself then says why).
+pub fn land_of(o: &Opening) -> Option<(u64, iso::params::Params)> {
+    let head = match &o.load {
+        Some(file) => Some(saves::read(std::path::Path::new(file)).ok()?),
+        None if o.plain() => saves::read_latest(&saves::session(o.seed)).map(|(h, _, _)| h),
+        None => None,
+    };
+    if let Some(h) = head {
+        return iso::save::head_params(&h).ok().map(|p| (h.planet, p));
+    }
+    let mut p = iso::params::default_params();
+    p.seed = o.seed;
+    o.island.set(&mut p).ok()?;
+    Some((o.seed, p))
+}
+
 fn planet_wait(o: &Opening) -> Option<String> {
     let mut p = iso::params::default_params();
     p.seed = o.seed;
@@ -1041,6 +1053,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
             }
             // (a game saved by another version opens where every part of it reads; where one does not,
             // the game says so in one sentence)
+            crate::loading::say("Opening the saved game", 0.1);
             let (_, game, kept) = iso::save::open_file(file).map_err(|e| format!("{} cannot be opened ({e}); --new starts a new game and sets it aside", file.display()))?;
             packed = kept;
             // the years before: the viewer takes them from the run's own record, as it reads a recorded run
@@ -1075,6 +1088,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
             // is one town in a corner of it; the start's two switches are as asked (`Game::begin`);
             // and the island's settings are as asked (`--island`)
             // (with no great families: land and works belong to landlords and households)
+            crate::loading::say("Beginning the game: the land and its first families", 0.08);
             let mut game = Game::begin_with(rules, o.seed, 0, saves::now(), to, o.landfall, o.switches, &o.island)?;
             // For measuring what the books of account cost a game (docs/rules/accounts.md):
             // the same game without them. They only watch, so it is the same island
@@ -1092,10 +1106,13 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     // a new game opens with its first year played
     let new = game.sim.year == game.sim.content.start_year;
     // (as many years as can be counted is the whole game, not one more than can be: `--advance 18446744073709551615`)
-    for _ in 0..o.advance.saturating_add(new as usize) {
+    let years = o.advance.saturating_add(new as usize);
+    for k in 0..years {
         if game.over() {
             break;
         }
+        // (the Loading's bar: the years played before the game opens, loading.rs)
+        crate::loading::say(format!("Playing year {} of {years} before the game opens", k + 1), 0.1 + 0.6 * k as f32 / years.max(1) as f32);
         // (from a save made in the middle of a year, the first of these is the rest of that year)
         game.year()?;
         board.year(&game.sim);
@@ -1658,6 +1675,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
                 })
                 .collect(),
             fields: stat.field_names.iter().cloned().zip(stat.fields.iter().cloned()).filter(|f| f.1.len() == n).collect(),
+            missing: stat.missing.clone(),
             ..Default::default()
         },
         // traffic: what each link carried, by the year (`apply_year`)

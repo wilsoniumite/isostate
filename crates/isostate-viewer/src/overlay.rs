@@ -1,35 +1,43 @@
-//! Map overlays: the numbers behind the picture, washed over the ground so the
-//! map can answer "why is that there". Land rent, each town's market area, how
-//! far every square is from its market, what a good costs across the island,
-//! where a good is made, what a month's work pays, the towns' ground, and what
-//! the ground holds.
+//! Map views: the numbers behind the picture, laid over the ground so the
+//! map can answer "why is that there". A view is a stack of layers
+//! (`stack.rs`), each row holding a measure of one table (`measure.rs`): land
+//! rent, each town's market area, how far every square is from its market,
+//! what a good costs across the region, where a good is made, what a month's
+//! work pays, the towns' ground, what the ground holds, what the ways carry,
+//! and the workers on the land.
 //!
-//! Each is one tint per square of the simulation's grid, in a few muted inks,
-//! written to a texture the ground shader reads (terrain.wesl, `overlay_wash`).
-//! A legend card says what is shown, with round figures along the scale, and
-//! the inspector says the value in the square that was clicked. Nothing is
-//! shown that the simulation does not record. Where the clock stands in a
-//! month of a live game, the price and wage maps show that month's figures
-//! (the last month that is over), which the viewer has kept since the game was
-//! opened (`live::Months`); everywhere else they show the year's average, and
-//! the rest of the views are the year's, as the map is.
+//! The Colour row is one tint per square of the simulation's grid, in a few
+//! muted inks, written to a texture the ground shader reads (terrain.wesl,
+//! `overlay_wash`). The Borders row rules the market areas round in ink, and
+//! the Flows row lays the traffic's ribbons (`traffic.rs`). The column says
+//! what is shown, with round figures along each scale, and the inspector says
+//! the value in the square that was clicked. Nothing is shown that the
+//! simulation does not record. Where the clock stands in a month of a live
+//! game, the price and wage maps show that month's figures (the last month
+//! that is over), which the viewer has kept since the game was opened
+//! (`live::Months`); everywhere else they show the year's average, and the
+//! rest of the measures are the year's, as the map is.
 //!
-//! Where a view colours by a number, its palest and darkest tints stand at
+//! Where a measure colours by a number, its palest and darkest tints stand at
 //! ends taken one of three ways, this year's, thirty years' gliding, or the
-//! whole run's (`ranges.rs`), chosen on the legend card for each view. A
-//! year's ends are reckoned once and kept (`EndsCache`), off the main thread
-//! when many years want them at once.
+//! whole run's (`ranges.rs`), chosen on the legend for each measure. A year's
+//! ends are reckoned once and kept (`EndsCache`), off the main thread when
+//! many years want them at once.
 //!
-//! Five of the views (residents, wages, rent, prices, made here) have a Trend
-//! switch on the card: coloured by how their figure changed over the last 5,
-//! 10 or 30 years, with the towns that rose and fell fastest named under the
-//! legend. The reckoning is `trend.rs`, apart from the painting here.
+//! Five of the measures (residents, wages, rent, prices, output) have a Trend
+//! switch on the legend: coloured by how their figure changed over the last
+//! 5, 10 or 30 years, with the towns that rose and fell fastest named under
+//! the legend. The reckoning is `trend.rs`, apart from the painting here.
 
 // see the note at the top of ui.rs
 #![allow(deprecated)]
 
 #[path = "trend.rs"]
 pub mod trend;
+#[path = "measure.rs"]
+pub mod measure;
+#[path = "stack.rs"]
+pub mod stack;
 
 use std::collections::HashMap;
 
@@ -42,114 +50,21 @@ use crate::ui::chip_button;
 use crate::live::Months;
 use crate::ranges::{self, Ends, Range};
 use crate::replay::{self, Replay};
-use crate::ui::{self, text, INK, MUTED, RULE};
+use crate::ui::{self, text, INK, MUTED};
 use crate::{terrain, Data, SeasonMats, Timeline, UiFont};
 use trend::Span;
+pub use measure::{Ctx, Spec, Takes, M};
+pub use stack::{Base, Row, Stack, NROWS, READY};
 
 /// How much of the ground's own colour the wash replaces.
 const STRENGTH: f32 = 0.88;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum Overlay {
-    Rent,
-    Areas,
-    Reach,
-    Price,
-    /// how much of a good was made on each square or in each town
-    Made,
-    Wages,
-    /// (task A) when each square of town ground joined its town
-    Growth,
-    /// (task A) the people living on each square of town ground
-    Residents,
-    /// what the ground holds: the deposits, the standing timber, the soil
-    Deposits,
-    /// what each way between two squares carried, drawn as ribbons (`traffic.rs`)
-    Traffic,
-}
-
-impl Overlay {
-    pub const ALL: [Overlay; 10] = [Overlay::Rent, Overlay::Areas, Overlay::Reach, Overlay::Price, Overlay::Made, Overlay::Wages, Overlay::Growth, Overlay::Residents, Overlay::Deposits, Overlay::Traffic];
-
-    /// The word on its chip.
-    pub fn chip(self) -> &'static str {
-        match self {
-            Overlay::Rent => "Rent",
-            // (the glossary's own term, so that "Markets" is the panel alone: docs/designs/goods-ui.md at v0.6.0)
-            Overlay::Areas => "Market areas",
-            Overlay::Reach => "Reach",
-            Overlay::Price => "Prices",
-            Overlay::Made => "Output",
-            Overlay::Wages => "Wages",
-            Overlay::Growth => "Town growth",
-            Overlay::Residents => "Residents",
-            Overlay::Deposits => "Deposits",
-            Overlay::Traffic => "Traffic",
-        }
-    }
-
-    /// Its word on the command line and in scripts.
-    pub fn word(self) -> &'static str {
-        match self {
-            Overlay::Rent => "rent",
-            Overlay::Areas => "areas",
-            Overlay::Reach => "reach",
-            Overlay::Price => "price",
-            Overlay::Made => "made",
-            Overlay::Wages => "wages",
-            Overlay::Growth => "growth",
-            Overlay::Residents => "residents",
-            Overlay::Deposits => "deposits",
-            Overlay::Traffic => "traffic",
-        }
-    }
-
-    /// Whether it colours by a number, and so has a range to choose.
-    pub fn scaled(self) -> bool {
-        self != Overlay::Areas
-    }
-
-    /// The range it opens with: thirty years, except where the view has a
-    /// scale of its own nature (when town ground joined, the run's years; how
-    /// rich the ground is, from nothing to the richest there was).
-    fn default_range(self) -> Range {
-        match self {
-            Overlay::Growth | Overlay::Deposits => Range::Whole,
-            _ => Range::Thirty,
-        }
-    }
-
-    /// How its figures lie on its tints: by ratio (rent, residents, what is
-    /// made, which run over powers of ten) or evenly, and the low end where
-    /// the view's nature sets it.
-    fn spec(self) -> Spec {
-        match self {
-            Overlay::Rent | Overlay::Residents | Overlay::Made | Overlay::Traffic => Spec { log: true, pinned: None },
-            Overlay::Reach | Overlay::Deposits => Spec { log: false, pinned: Some(0.0) },
-            _ => Spec { log: false, pinned: None },
-        }
-    }
-
-    /// Whether the legend offers to lay its figures evenly in place of by
-    /// ratio: the four views whose figures lie by ratio as they come (Stella's
-    /// note of 6 December).
-    pub fn switches_scale(self) -> bool {
-        self.spec().log
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Spec {
-    log: bool,
-    pinned: Option<f32>,
-}
-
 /// A figure in its scale's measure (`ranges.rs`): its logarithm on a scale by ratio.
-fn measure(v: f32, log: bool) -> f32 {
+fn measured(v: f32, log: bool) -> f32 {
     if log { v.max(1e-9).ln() } else { v }
 }
 
-fn unmeasure(m: f32, log: bool) -> f32 {
+fn unmeasured(m: f32, log: bool) -> f32 {
     if log { m.exp() } else { m }
 }
 
@@ -168,7 +83,7 @@ pub struct Kind {
 /// and hard to tell from the clay beside it), clay in terracotta, stone in slate
 /// grey, timber in pine (a blue-green, not the fields' green), the soil in umber
 /// and the grazing in straw.
-pub const KINDS: [Kind; 7] = [
+pub const KINDS: [Kind; 55] = [
     Kind { word: "coal", label: "Coal", field: "coal", stops: [0xf0eee9, 0xcfc9c0, 0x9d958c, 0x64605c, 0x2e2c2c] },
     Kind { word: "ore", label: "Iron ore", field: "ore", stops: [0xf3e6ea, 0xdcb2c0, 0xb5758d, 0x864462, 0x522540] },
     Kind { word: "clay", label: "Clay", field: "clay", stops: [0xf6ebe3, 0xecc7b0, 0xd99c7c, 0xb86f50, 0x834633] },
@@ -176,7 +91,64 @@ pub const KINDS: [Kind; 7] = [
     Kind { word: "timber", label: "Standing timber", field: "cover", stops: [0xebf0ea, 0xc3d7cf, 0x8fb5aa, 0x5a8a80, 0x2f5c56] },
     Kind { word: "soil", label: "Soil", field: "fertility", stops: [0xf4ecd8, 0xe2cfa2, 0xc7a56a, 0x9b773f, 0x664a24] },
     Kind { word: "grazing", label: "Grazing", field: "pasture", stops: [0xf3f0dc, 0xe2ddae, 0xc7bf79, 0xa19a4f, 0x6d6a33] },
+    // every other ground the mines dig (goods.md, piece 4), by data/deposits.toml's grounds in their
+    // order, each from paper to the colour of its family on matter's maps (`crust::FAMILIES`) and down
+    // to its shade; a region shows those it holds (`kind_held`)
+    Kind { word: "copper", label: "Copper", field: "copper", stops: [0xf2f0ea, 0xf0c8a3, 0xeda05b, 0xeb7d1e, 0x763e0f] },
+    Kind { word: "copper and zinc", label: "Copper and zinc", field: "copper and zinc", stops: [0xf2f0ea, 0xb9c2d4, 0x8195bd, 0x506eaa, 0x283755] },
+    Kind { word: "copper and cobalt", label: "Copper and cobalt", field: "copper and cobalt", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "titaniferous magnetite", label: "Titaniferous magnetite", field: "titaniferous magnetite", stops: [0xf2f0ea, 0xd8b2a3, 0xbe755d, 0xa84020, 0x542010] },
+    Kind { word: "nickel", label: "Nickel", field: "nickel", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "platinum", label: "Platinum", field: "platinum", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "chromite", label: "Chromite", field: "chromite", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "bauxite", label: "Bauxite", field: "bauxite", stops: [0xf2f0ea, 0xeeb8cd, 0xea80af, 0xe65096, 0x73284b] },
+    Kind { word: "gold placer", label: "Gold placer", field: "gold placer", stops: [0xf2f0ea, 0xf3e6a6, 0xf4db62, 0xf5d228, 0x7a6914] },
+    Kind { word: "tin placer", label: "Tin placer", field: "tin placer", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "heavy mineral sands", label: "Heavy mineral sands", field: "heavy mineral sands", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "tin", label: "Tin", field: "tin", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "tungsten", label: "Tungsten", field: "tungsten", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "lead and zinc", label: "Lead and zinc", field: "lead and zinc", stops: [0xf2f0ea, 0xb9c2d4, 0x8195bd, 0x506eaa, 0x283755] },
+    Kind { word: "zinc oxide", label: "Zinc oxide", field: "zinc oxide", stops: [0xf2f0ea, 0xb9c2d4, 0x8195bd, 0x506eaa, 0x283755] },
+    Kind { word: "silver", label: "Silver", field: "silver", stops: [0xf2f0ea, 0xf3e6a6, 0xf4db62, 0xf5d228, 0x7a6914] },
+    Kind { word: "gold", label: "Gold", field: "gold", stops: [0xf2f0ea, 0xf3e6a6, 0xf4db62, 0xf5d228, 0x7a6914] },
+    Kind { word: "cobalt arsenide", label: "Cobalt arsenide", field: "cobalt arsenide", stops: [0xf2f0ea, 0xb2e2c2, 0x73d49a, 0x3cc878, 0x1e643c] },
+    Kind { word: "mercury", label: "Mercury", field: "mercury", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "antimony", label: "Antimony", field: "antimony", stops: [0xf2f0ea, 0xd2bcde, 0xb287d2, 0x965ac8, 0x4b2d64] },
+    Kind { word: "molybdenum", label: "Molybdenum", field: "molybdenum", stops: [0xf2f0ea, 0xf0c8a3, 0xeda05b, 0xeb7d1e, 0x763e0f] },
+    Kind { word: "pegmatite", label: "Pegmatite", field: "pegmatite", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "carbonatite", label: "Carbonatite", field: "carbonatite", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "rare-earth clay", label: "Rare-earth clay", field: "rare-earth clay", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "uranium", label: "Uranium", field: "uranium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "phosphate", label: "Phosphate", field: "phosphate", stops: [0xf2f0ea, 0xd2e2b1, 0xb2d477, 0x96c846, 0x4b6423] },
+    Kind { word: "salt and potash", label: "Salt and potash", field: "salt and potash", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "lithium brine", label: "Lithium brine", field: "lithium brine", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "nitrate", label: "Nitrate", field: "nitrate", stops: [0xf2f0ea, 0xd2e2b1, 0xb2d477, 0x96c846, 0x4b6423] },
+    Kind { word: "borates", label: "Borates", field: "borates", stops: [0xf2f0ea, 0xc7cdd5, 0x9daac1, 0x788caf, 0x3c4658] },
+    Kind { word: "peat", label: "Peat", field: "peat", stops: [0xf2f0ea, 0xa6a5a1, 0x5a5a58, 0x191919, 0x0c0c0c] },
+    Kind { word: "oil shale", label: "Oil shale", field: "oil shale", stops: [0xf2f0ea, 0xa4c2b1, 0x579577, 0x146e46, 0x0a3723] },
+    Kind { word: "oil", label: "Oil", field: "oil", stops: [0xf2f0ea, 0xa4c2b1, 0x579577, 0x146e46, 0x0a3723] },
+    Kind { word: "gas", label: "Gas", field: "gas", stops: [0xf2f0ea, 0xa4c2b1, 0x579577, 0x146e46, 0x0a3723] },
+    Kind { word: "limestone", label: "Limestone", field: "limestone", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "dolomite", label: "Dolomite", field: "dolomite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "sand", label: "Sand", field: "sand", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "fireclay", label: "Fireclay", field: "fireclay", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "fluorspar", label: "Fluorspar", field: "fluorspar", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "barite", label: "Barite", field: "barite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "magnesite", label: "Magnesite", field: "magnesite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "gypsum", label: "Gypsum", field: "gypsum", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "sulfur", label: "Sulfur", field: "sulfur", stops: [0xf2f0ea, 0xd2e2b1, 0xb2d477, 0x96c846, 0x4b6423] },
+    Kind { word: "graphite", label: "Graphite", field: "graphite", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "cryolite", label: "Cryolite", field: "cryolite", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "celestine", label: "Celestine", field: "celestine", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
+    Kind { word: "beryllium", label: "Beryllium", field: "beryllium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    Kind { word: "scandium", label: "Scandium", field: "scandium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
 ];
+
+/// Whether the record holds kind `i` of the ground: the first seven always (the land's own fields, and
+/// coal and iron ore, none where the region has none), a ground of the mines where the region holds it.
+pub fn kind_held(r: &Replay, i: usize) -> bool {
+    i < 7 || KINDS.get(i).is_some_and(|k| r.holds.field(k.field).is_some())
+}
 
 fn find_kind(t: &str) -> Option<usize> {
     KINDS.iter().position(|k| k.word.eq_ignore_ascii_case(t) || k.label.eq_ignore_ascii_case(t) || k.field.eq_ignore_ascii_case(t))
@@ -184,13 +156,14 @@ fn find_kind(t: &str) -> Option<usize> {
 
 // ------------------------------------------------------------------ naming a view
 
-/// A map view as the command line, a `--view` or a script names it: the view
-/// (None for the plain map), the good or the kind of ground it shows if one
-/// is named, the range if one is named, and the trend if one is named
-/// (Some(None) for "+trendoff").
+/// A map view as the command line, a `--view` or a script names it: a stack
+/// ready made (`READY`; None for the plain map), the good or the kind of
+/// ground it shows if one is named, the range if one is named, and the trend
+/// if one is named (Some(None) for "+trendoff"). The range, the trend and the
+/// scale are its first measure's (`Stack::main`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Choice {
-    pub kind: Option<Overlay>,
+    pub stack: Option<usize>,
     pub which: Option<usize>,
     pub range: Option<Range>,
     pub trend: Option<Option<Span>>,
@@ -216,8 +189,8 @@ fn suffixes<'a>(parts: impl Iterator<Item = &'a str>) -> Option<(Option<Range>, 
 }
 
 /// For the command line: "rent", "areas", "reach", "price", "price:coal",
-/// "made:grain", "wages", "growth", "residents", "deposits:coal", or "plain"
-/// for no overlay, each with "+year", "+30" or "+all" after it for its range
+/// "made:grain", "wages", "growth", "residents", "deposits:coal", "traffic",
+/// "workers", or "plain" for no view, each with "+year", "+30" or "+all" after it for its range
 /// and "+trend10" (5, 10, 30 or off) for its trend, and "+even" or "+ratio"
 /// for its scale where it can turn (`switches_scale`). The good is by name or
 /// label, and stays as it was if none is given. None if the word is not an
@@ -228,12 +201,13 @@ pub fn parse(word: &str, r: &Replay) -> Option<Choice> {
     let w = parts.next().unwrap_or("");
     let (range, trend, even) = suffixes(parts)?;
     let (head, tail) = w.split_once(':').map_or((w, None), |(a, b)| (a, Some(b)));
-    let kind = if head == "plain" { None } else { Some(Overlay::ALL.into_iter().find(|o| o.word() == head)?) };
-    let which = match kind {
-        Some(Overlay::Deposits) => tail.and_then(find_kind),
+    let stack = if head == "plain" { None } else { Some(stack::ready(head)?) };
+    let takes = stack.and_then(|s| READY[s].stack.main()).map(|m| m.row().takes);
+    let which = match takes {
+        Some(Takes::Ground) => tail.and_then(find_kind),
         _ => tail.and_then(|t| find_good(&r.header.goods, t)),
     };
-    Some(Choice { kind, which, range, trend, even })
+    Some(Choice { stack, which, range, trend, even })
 }
 
 /// The good a word names, by its name or its label, whatever its case.
@@ -271,7 +245,7 @@ pub fn complaint_among(word: &str, goods: &[replay::Good]) -> Option<String> {
 }
 
 /// The words a map view takes, for the messages that refuse one.
-pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic or plain, each with +year, +30 or +all after it for its range if wanted, +trend5, +trend10, +trend30 or +trendoff for its trend, and +even or +ratio for the scale of rent, residents, made and traffic";
+pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic, workers, market, market:GOOD or plain, each with +year, +30 or +all after it for its range if wanted, +trend5, +trend10, +trend30 or +trendoff for its trend, and +even or +ratio for the scale of rent, residents, made and traffic";
 
 /// Whether a word of a `--view` names an overlay (before the run is loaded).
 pub fn is_word(word: &str) -> bool {
@@ -282,7 +256,7 @@ pub fn is_word(word: &str) -> bool {
         return false;
     }
     let head = w.split(':').next().unwrap_or("");
-    head == "plain" || Overlay::ALL.iter().any(|o| o.word() == head)
+    head == "plain" || stack::ready(head).is_some()
 }
 
 // ------------------------------------------------------------------ the resource
@@ -305,54 +279,158 @@ struct EndsCache {
 
 /// A view's ends are kept by the view, its good or kind of ground, its trend,
 /// and whether they are measured by ratio.
-type EndsKey = (Overlay, usize, Option<Span>, bool);
+type EndsKey = (M, usize, Option<Span>, bool);
 
 /// At most this many years' ends are reckoned in the frame; more go off the main thread.
 const INLINE_YEARS: usize = 3;
 
 /// Year `k`'s own ends of a view, or of its trend over `span`; `log` for a
 /// view's figures by ratio (a trend has its own scale, and reads no `log`).
-pub fn ends_of(r: &Replay, k: usize, kind: Overlay, which: usize, span: Option<Span>, log: bool) -> Option<Ends> {
+pub fn ends_of(r: &Replay, k: usize, kind: M, which: usize, span: Option<Span>, log: bool) -> Option<Ends> {
     match span {
         Some(s) => trend::trend_ends(r, k, kind, which, s),
         None => year_ends_as(r, k, kind, which, log),
     }
 }
 
-/// What is washed over the map, if anything.
+/// The view on the map: its stack of layers, the good and the kind of ground
+/// its measures take, and what each row was last painted with.
 #[derive(Resource)]
 pub struct MapOverlay {
-    pub kind: Option<Overlay>,
-    /// the good whose price, or where it is made, the overlay shows
+    /// the stack shown (`Stack::PLAIN` for the plain map)
+    pub stack: Stack,
+    /// the good the measures that take one show: the trail's (`follow_trail`)
     pub good: usize,
-    /// the kind of ground the deposits view shows (`KINDS`)
+    /// the kind of ground the deposits show (`KINDS`)
     pub deposit: usize,
-    /// the overlay the pill brings back
-    last: Overlay,
-    /// the range chosen on each view's card, while the viewer is open
-    ranges: HashMap<Overlay, Range>,
-    /// the views by ratio whose figures were laid evenly by the legend's chip
+    /// the ready stack the pill and M bring back
+    last: usize,
+    /// the range chosen on each measure's legend, while the viewer is open
+    ranges: HashMap<M, Range>,
+    /// the measures by ratio whose figures were laid evenly by the legend's chip
     /// (`switches_scale`), while the viewer is open
-    even: std::collections::HashSet<Overlay>,
-    /// the Trend switch: one setting for every view that has a trend
-    /// (`trend::trends`), kept while the others show the present
+    even: std::collections::HashSet<M>,
+    /// the Trend switch: one setting for every measure that has a trend
+    /// (`trend::trends`), shown by the Colour row
     pub trend: Option<Span>,
-    /// what the texture holds: overlay, good or kind, year index, years filled,
-    /// the month whose prices or wages it shows in place of the year's, the
-    /// range, the trend, the version of the ends it was painted with, and
-    /// whether by ratio
-    painted: Option<(Option<Overlay>, usize, usize, usize, Option<usize>, Option<Range>, Option<Span>, u64, bool)>,
-    legend: Option<Legend>,
-    /// bumped when the legend card must be rebuilt
+    /// what the rows were painted with
+    painted: Option<Painted>,
+    /// each row's legend, as painted
+    legends: [Option<Legend>; NROWS],
+    /// bumped when the column must be rebuilt
     version: u64,
     card: Option<u64>,
     ends: EndsCache,
-    /// the scale the view was last painted on, where it colours by a number:
-    /// the traffic's ribbons are laid on it (`traffic.rs`)
-    pub scale: Option<Scale>,
+    /// each row's scale as painted, where its measure goes by a number: the
+    /// traffic's ribbons are laid on the Flows row's (`traffic.rs`)
+    pub scales: [Option<Scale>; NROWS],
     /// GROUND-BRUSH: the brush's strokes of the year in progress, painted over
     /// the Deposits view at once (ground.rs) until the year's end brings them
     pub preview: Preview,
+    /// what stands on the map at points of it (marks.rs): the Towns row's discs, the Labels
+    /// row's figures and the Contours row's labels
+    pub marks: Marks,
+    /// the column lists the stacks (ready made and kept) in place of the rows of the one shown
+    pub list: bool,
+    /// the row the column's search puts its answer in
+    pub target: Row,
+    /// each row's measure while the row is turned off, to come back when it is turned on
+    off_rows: [Option<M>; NROWS],
+    /// the stacks the player kept, by name, with the good they showed
+    pub kept: Vec<Kept>,
+    /// whether the kept stacks have been read from the saves' folder
+    kept_read: bool,
+}
+
+/// A stack the player kept under a name (`KEPT_FILE`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    pub name: String,
+    pub stack: Stack,
+    /// the good, by its name, where a row takes one
+    pub good: Option<String>,
+}
+
+/// Where the kept stacks are written, in the saves' folder: a line each.
+pub const KEPT_FILE: &str = "map-stacks.txt";
+
+impl Kept {
+    /// Its line: name, base, the rows' measures from the bottom ("-" for none) and the good, split by tabs.
+    pub fn line(&self) -> String {
+        let base = match self.stack.base {
+            Base::Diorama => "diorama",
+            Base::Faded => "faded",
+            Base::Paper => "paper",
+        };
+        let rows: Vec<&str> = Row::ALL.iter().map(|&row| self.stack.get(row).map_or("-", |m| m.word())).collect();
+        format!("{}\t{base}\t{}\t{}", self.name.replace('\t', " "), rows.join(","), self.good.as_deref().unwrap_or("-"))
+    }
+
+    /// A line read back; None for one that is not a kept stack (a measure gone, a row it cannot lie in).
+    pub fn parse(line: &str) -> Option<Kept> {
+        let mut parts = line.split('\t');
+        let (name, base, rows, good) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+        let base = match base {
+            "diorama" => Base::Diorama,
+            "faded" => Base::Faded,
+            "paper" => Base::Paper,
+            _ => return None,
+        };
+        let mut stack = Stack::PLAIN.on(base);
+        let words: Vec<&str> = rows.split(',').collect();
+        if words.len() != NROWS || name.trim().is_empty() {
+            return None;
+        }
+        for (i, w) in words.iter().enumerate() {
+            if *w != "-" {
+                let m = M::all().find(|m| m.word() == *w).filter(|m| m.row().rows.contains(&Row::ALL[i]))?;
+                stack.set(Row::ALL[i], Some(m));
+            }
+        }
+        Some(Kept { name: name.to_string(), stack, good: (good != "-").then(|| good.to_string()) })
+    }
+}
+
+/// The stacks kept in the saves' folder.
+pub fn read_kept() -> Vec<Kept> {
+    std::fs::read_to_string(crate::saves::folder().join(KEPT_FILE)).map(|s| s.lines().filter_map(Kept::parse).collect()).unwrap_or_default()
+}
+
+fn write_kept(kept: &[Kept]) {
+    let text: String = kept.iter().map(|k| k.line() + "\n").collect();
+    let path = crate::saves::folder().join(KEPT_FILE);
+    if let Err(e) = std::fs::write(&path, text) {
+        eprintln!("the map's stacks could not be kept in {}: {e}", path.display());
+    }
+}
+
+/// What the rows put at points of the map, drawn by marks.rs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Marks {
+    /// each town with a disc, and its radius in pixels
+    pub discs: Vec<(usize, f32)>,
+    /// each town with a figure under its name
+    pub figures: Vec<(usize, String)>,
+    /// the contours' labels: where each stands, in the map's cells, and its words
+    pub contours: Vec<((f32, f32), String)>,
+}
+
+/// The widest a town's disc is drawn, in pixels: the radius of the greatest figure on its scale.
+pub const DISC_MAX: f32 = 24.0;
+
+/// What the rows were painted with: the stack; each row's good or kind, range
+/// and whether by ratio; the year index, the years filled, the month whose
+/// prices or wages it shows in place of the year's, the trend, and the
+/// version of the ends.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Painted {
+    stack: Stack,
+    rows: [(usize, Option<Range>, bool); NROWS],
+    k: usize,
+    filled: usize,
+    month: Option<usize>,
+    span: Option<Span>,
+    ends: u64,
 }
 
 /// What the brush has painted since the last year came, until the next one
@@ -367,13 +445,15 @@ pub struct Preview {
 
 impl MapOverlay {
     /// The view shown, as `--overlay` takes it ("rent", "price:coal",
-    /// "deposits:clay"), or None for the plain map (for a note: note.rs).
+    /// "deposits:clay"), or None for the plain map (for a note: note.rs). A
+    /// stack of the player's own is named by its first measure.
     pub fn word(&self, r: &Replay) -> Option<String> {
-        let kind = self.kind?;
-        Some(match kind {
-            Overlay::Price | Overlay::Made => format!("{}:{}", kind.word(), r.header.goods.get(self.good).map_or("", |g| g.name.as_str())),
-            Overlay::Deposits => format!("deposits:{}", KINDS.get(self.deposit).map_or("coal", |k| k.word)),
-            _ => kind.word().to_string(),
+        let main = self.stack.main()?;
+        let word = stack::ready_of(&self.stack).map_or(main.word(), |i| READY[i].word);
+        Some(match main.row().takes {
+            Takes::Good => format!("{word}:{}", r.header.goods.get(self.good).map_or("", |g| g.name.as_str())),
+            Takes::Ground => format!("{word}:{}", KINDS.get(self.deposit).map_or("coal", |k| k.word)),
+            Takes::Nothing => word.to_string(),
         })
     }
 
@@ -391,20 +471,75 @@ impl MapOverlay {
         self.preview = Preview::default();
     }
 
-    pub fn new(kind: Option<Overlay>, good: usize) -> MapOverlay {
-        MapOverlay { kind, good, deposit: 0, last: kind.unwrap_or(Overlay::Rent), ranges: HashMap::new(), even: Default::default(), trend: None, painted: None, legend: None, version: 0, card: None, ends: EndsCache::default(), scale: None, preview: Preview::default() }
+    /// A ready stack (`READY`), or the plain map.
+    pub fn new(ready: Option<usize>, good: usize) -> MapOverlay {
+        MapOverlay {
+            stack: ready.map_or(Stack::PLAIN, |i| READY[i].stack),
+            good,
+            deposit: 0,
+            last: ready.unwrap_or(0),
+            ranges: HashMap::new(),
+            even: Default::default(),
+            trend: None,
+            painted: None,
+            legends: Default::default(),
+            version: 0,
+            card: None,
+            ends: EndsCache::default(),
+            scales: [None; NROWS],
+            preview: Preview::default(),
+            marks: Marks::default(),
+            list: false,
+            target: Row::Colour,
+            off_rows: [None; NROWS],
+            kept: Vec::new(),
+            kept_read: false,
+        }
     }
 
-    /// The town in place `i` among the movers the card shows: 0 to 2 the
+    /// What the map shows, for a system to see whether it changed: the
+    /// stack, the good and the kind of ground.
+    pub fn seen(&self) -> (Stack, usize, usize) {
+        (self.stack, self.good, self.deposit)
+    }
+
+    /// Whether anything is laid over the plain map.
+    pub fn on(&self) -> bool {
+        !self.stack.is_plain()
+    }
+
+    /// The measure in the Colour row.
+    pub fn colour(&self) -> Option<M> {
+        self.stack.get(Row::Colour)
+    }
+
+    /// The ready stack shown, if the stack is one.
+    pub fn ready(&self) -> Option<usize> {
+        stack::ready_of(&self.stack)
+    }
+
+    /// The legend of the stack's first measure (`Stack::main`).
+    pub fn legend(&self) -> Option<&Legend> {
+        let main = self.stack.main()?;
+        let row = self.stack.layers().find(|l| l.1 == main)?.0;
+        self.legends[row as usize].as_ref()
+    }
+
+    /// The scale the Flows row was painted on: the traffic's ribbons are laid on it.
+    pub fn flow_scale(&self) -> Option<Scale> {
+        self.scales[Row::Flows as usize]
+    }
+
+    /// The town in place `i` among the movers the legend shows: 0 to 2 the
     /// rising, 3 to 5 the falling (for a script's `mover:`).
     pub fn mover(&self, i: usize) -> Option<usize> {
-        let (up, down) = self.legend.as_ref()?.movers.as_ref()?;
+        let (up, down) = self.legends[Row::Colour as usize].as_ref()?.movers.as_ref()?;
         if i < trend::MOVERS { up.get(i) } else { down.get(i - trend::MOVERS) }.map(|m| m.town)
     }
 
-    /// The trend the view on shows, if the switch is on and the view has one.
+    /// The trend the Colour row shows, if the switch is on and its measure has one.
     pub fn trend_shown(&self) -> Option<Span> {
-        self.trend.filter(|_| self.kind.is_some_and(trend::trends))
+        self.trend.filter(|_| self.colour().is_some_and(trend::trends))
     }
 
     /// GROUND-BRUSH: the brush's preview put in place, and the map painted again.
@@ -417,33 +552,34 @@ impl MapOverlay {
 
     /// The view a `Choice` names, with its good, kind of ground and range.
     pub fn choose(&mut self, c: &Choice) {
-        self.set(c.kind);
-        if let (Some(kind), Some(w)) = (c.kind, c.which) {
-            if kind == Overlay::Deposits {
-                self.deposit = w.min(KINDS.len() - 1);
-            } else {
-                self.good = w;
+        self.set(c.stack);
+        let main = self.stack.main();
+        if let (Some(m), Some(w)) = (main, c.which) {
+            match m.row().takes {
+                Takes::Ground => self.deposit = w.min(KINDS.len() - 1),
+                Takes::Good => self.good = w,
+                Takes::Nothing => {}
             }
         }
-        if let (Some(kind), Some(range)) = (c.kind, c.range) {
-            self.ranges.insert(kind, range);
+        if let (Some(m), Some(range)) = (main, c.range) {
+            self.ranges.insert(m, range);
         }
         if let Some(t) = c.trend {
             self.trend = t;
         }
-        if let (Some(kind), Some(even)) = (c.kind, c.even) {
-            self.set_even(kind, even);
+        if let (Some(m), Some(even)) = (main, c.even) {
+            self.set_even(m, even);
         }
     }
 
-    /// Whether a view's figures lie on its tints by ratio now: as the view
+    /// Whether a measure's figures lie on its tints by ratio now: as it
     /// comes, unless the legend's chip laid them evenly.
-    pub fn log(&self, kind: Overlay) -> bool {
+    pub fn log(&self, kind: M) -> bool {
         kind.spec().log && !self.even.contains(&kind)
     }
 
-    /// Lay a view's figures evenly, or by ratio again; nothing for a view that cannot turn.
-    pub fn set_even(&mut self, kind: Overlay, even: bool) {
+    /// Lay a measure's figures evenly, or by ratio again; nothing for one that cannot turn.
+    pub fn set_even(&mut self, kind: M, even: bool) {
         if !kind.switches_scale() {
             return;
         }
@@ -454,87 +590,140 @@ impl MapOverlay {
         }
     }
 
-    pub fn set(&mut self, kind: Option<Overlay>) {
-        self.kind = kind;
-        if let Some(k) = kind {
-            self.last = k;
+    /// A ready stack, or the plain map.
+    pub fn set(&mut self, ready: Option<usize>) {
+        self.stack = ready.map_or(Stack::PLAIN, |i| READY[i].stack);
+        self.list = false;
+        self.target = Row::Colour;
+        if let Some(i) = ready {
+            self.last = i;
         }
     }
 
-    /// The range a view's colours are spread over now.
-    pub fn range(&self, kind: Overlay) -> Range {
-        self.ranges.get(&kind).copied().unwrap_or(kind.default_range())
-    }
-
-    /// The good or the kind of ground a view shows (nought for the others).
-    pub fn which(&self, kind: Overlay) -> usize {
-        match kind {
-            Overlay::Price | Overlay::Made => self.good,
-            Overlay::Deposits => self.deposit,
-            _ => 0,
+    /// The column lists the stacks, as its Stacks button does.
+    pub fn list_stacks(&mut self) {
+        if !self.list {
+            self.list = true;
+            self.version += 1;
         }
     }
 
-    /// The overlay after this one, round through "none"; `back` goes the other way.
+    /// A row turned on, with the measure it last held or the first that lies in it; or off.
+    pub fn toggle(&mut self, row: Row) {
+        match self.stack.get(row) {
+            Some(m) => {
+                self.off_rows[row as usize] = Some(m);
+                self.stack.set(row, None);
+            }
+            None => {
+                let m = self.off_rows[row as usize].or_else(|| M::all().find(|m| m.row().rows.contains(&row)));
+                self.stack.set(row, m);
+            }
+        }
+    }
+
+    /// A measure put on the map by itself, as the search's answer does: the
+    /// ready stack whose first measure it is, or else a stack of the measure
+    /// in its Colour row.
+    pub fn show(&mut self, m: M) {
+        match READY.iter().position(|r| r.word == m.word()) {
+            Some(i) => self.set(Some(i)),
+            None => {
+                self.stack = Stack::PLAIN.with(m.row().rows[0], m);
+                self.list = false;
+            }
+        }
+    }
+
+    /// The range a measure's colours are spread over now.
+    pub fn range(&self, kind: M) -> Range {
+        let stack = self.ready().filter(|_| self.stack.get(Row::Colour) == Some(kind)).and_then(|i| READY[i].range);
+        self.ranges.get(&kind).copied().or(stack).unwrap_or(kind.row().range)
+    }
+
+    /// The good or the kind of ground a measure shows (nought for the others).
+    pub fn which(&self, kind: M) -> usize {
+        match kind.row().takes {
+            Takes::Good => self.good,
+            Takes::Ground => self.deposit,
+            Takes::Nothing => 0,
+        }
+    }
+
+    /// The ready stack after this one, round through the plain map; `back` goes the other way.
     fn step(&mut self, back: bool) {
-        let all: Vec<Option<Overlay>> = std::iter::once(None).chain(Overlay::ALL.into_iter().map(Some)).collect();
-        let i = all.iter().position(|&o| o == self.kind).unwrap_or(0);
+        let all: Vec<Option<usize>> = std::iter::once(None).chain((0..READY.len()).map(Some)).collect();
+        let i = all.iter().position(|&o| o == self.ready()).unwrap_or(0);
         let n = all.len();
         self.set(all[if back { (i + n - 1) % n } else { (i + 1) % n }]);
     }
 
-    /// The overlay goes by market towns, so the map should name them all.
+    /// A measure of the stack goes by market towns, so the map should name them all.
     pub fn names_towns(&self) -> bool {
-        matches!(self.kind, Some(Overlay::Areas | Overlay::Price | Overlay::Made | Overlay::Wages | Overlay::Growth | Overlay::Residents | Overlay::Traffic))
+        self.stack.layers().any(|(_, m)| m.row().towns)
     }
 
     /// The month whose prices or wages the map shows in place of the year's, if it shows one.
     pub fn month(&self) -> Option<usize> {
-        self.painted.and_then(|p| p.4)
+        self.painted.and_then(|p| p.month)
     }
 
-    /// What the overlay says of a square, for the inspector: of the month the map shows, if it shows one.
+    /// What the stack says of a square, for the inspector: a line for each
+    /// measure of its rows (the market areas only where no Colour is shown),
+    /// of the month the map shows, if it shows one.
     pub fn said(&self, r: &Replay, months: &Months, k: usize, c: usize) -> Option<String> {
-        let month = self.painted.and_then(|p| p.4).map(|t| Month::of(r, months, t));
-        let kind = self.kind?;
-        let now = said(r, k, c, kind, self.which(kind), month.as_ref());
-        // under a trend, what became of the square, or of its town, over the span
-        match (now, self.trend_shown().and_then(|s| trend::trend_map(r, k, kind, self.which(kind), s))) {
-            (Some(now), Some(m)) if c < r.n => {
-                let y0 = r.y0 + m.from as i32;
-                let whose = if m.by_town { market(r, k, c).map_or(String::new(), |t| format!(", {}'s", town_name(r, t))) } else { String::new() };
-                let change = match m.cells[c] {
-                    trend::Change::Rate(v) => format!(" Since {y0}{whose}: {} a year.", trend::rate_words(v)),
-                    trend::Change::New => format!(" Since {y0}{whose}: new, with nothing there in {y0}."),
-                    trend::Change::Gone => format!(" Since {y0}{whose}: gone, with something there in {y0} and nothing now."),
-                    trend::Change::Nothing => String::new(),
-                };
-                Some(now + &change)
-            }
-            (now, _) => now,
-        }
+        let month = self.month().map(|t| Month::of(r, months, t));
+        let colour = self.colour();
+        let lines: Vec<String> = self
+            .stack
+            .layers()
+            .filter(|&(row, _)| row != Row::Borders || colour.is_none())
+            .filter_map(|(row, kind)| {
+                let now = said(r, k, c, kind, self.which(kind), month.as_ref().filter(|_| kind.row().monthly))?;
+                if row != Row::Colour {
+                    return Some(now);
+                }
+                // under a trend, what became of the square, or of its town, over the span
+                match self.trend_shown().and_then(|s| trend::trend_map(r, k, kind, self.which(kind), s)) {
+                    Some(m) if c < r.n => {
+                        let y0 = r.y0 + m.from as i32;
+                        let whose = if m.by_town { market(r, k, c).map_or(String::new(), |t| format!(", {}", town_name(r, t))) } else { String::new() };
+                        let change = match m.cells[c] {
+                            trend::Change::Rate(v) => format!("\nSince {y0}{whose}\t{} a year", trend::rate_words(v)),
+                            trend::Change::New => format!("\nSince {y0}{whose}\tnew"),
+                            trend::Change::Gone => format!("\nSince {y0}{whose}\tgone"),
+                            trend::Change::Nothing => String::new(),
+                        };
+                        Some(now + &change)
+                    }
+                    _ => Some(now),
+                }
+            })
+            .collect();
+        (!lines.is_empty()).then(|| lines.join("\n"))
     }
 
-    /// For a script's `map` step: the view's range and its ends as painted, in
-    /// words, with the least and the greatest of what year `k` shows.
+    /// For a script's `map` step: the first measure's range and its ends as
+    /// painted, in words, with the least and the greatest of what year `k` shows.
     pub fn range_said(&self, r: &Replay, k: usize) -> String {
-        match (self.kind, &self.legend) {
-            (Some(_), Some(l)) if self.trend_shown().is_some() && l.range.is_some() => {
+        match (self.stack.main(), self.legend()) {
+            (Some(kind), Some(l)) if Some(kind) == self.colour() && self.trend_shown().is_some() && l.range.is_some() => {
                 // the trend: its span, its ends in per cent a year, and the movers with their rates
                 let names = |m: &[trend::Mover]| m.iter().map(|m| format!("{} {}", m.name, trend::rate_words(m.rate))).collect::<Vec<_>>().join(", ");
                 let (up, down) = l.movers.as_ref().map_or((String::new(), String::new()), |(a, b)| (names(a), names(b)));
                 format!(
                     "trend: {} years range: {} ({}) ticks: {} keys: {} rising: [{up}] falling: [{down}]",
                     self.trend_shown().map_or(0, |s| s.years()),
-                    self.range(self.kind.unwrap()).word(),
+                    self.range(kind).word(),
                     l.ends,
                     l.ticks.iter().map(|t| t.1.as_str()).collect::<Vec<_>>().join(" "),
                     l.keys.iter().map(|k| k.1.as_str()).collect::<Vec<_>>().join(", ")
                 )
             }
             (Some(kind), Some(l)) if kind.scaled() && l.range.is_some() => {
+                let tick = kind.row().tick;
                 let extremes = sample(r, k, kind, self.which(kind)).map(|v| v.iter().fold((f32::MAX, f32::MIN), |a, &x| (a.0.min(x), a.1.max(x))));
-                let ext = extremes.map_or(String::new(), |(a, b)| format!(" the year's least and greatest: {} to {}", tick_words(kind, a), tick_words(kind, b)));
+                let ext = extremes.map_or(String::new(), |(a, b)| format!(" the year's least and greatest: {} to {}", tick(a), tick(b)));
                 let scale = match l.ratio {
                     Some(true) => " scale: by ratio",
                     Some(false) => " scale: even",
@@ -588,6 +777,8 @@ const OCHRE: [u32; 5] = [0xf7efd2, 0xf0d98f, 0xe0b34f, 0xb98227, 0x7d5417];
 /// to the newest (straw), and its residents from few (pale) to many (indigo).
 const BRICK: [u32; 5] = [0x5e2f2b, 0x9c4a3a, 0xcf7b4c, 0xe6ae5e, 0xf2d98a];
 const INDIGO: [u32; 5] = [0xc9d4ee, 0xaebde0, 0x8497c9, 0x5a6dab, 0x333f7d];
+/// The workers on the land: a dusk violet, between the wages' mulberry and the residents' indigo.
+const DUSK: [u32; 5] = [0xf0eef2, 0xd4cfe0, 0xa9a1c4, 0x7b71a0, 0x4f4775];
 /// (task A) The low end of the scale of when town ground joined: the middles
 /// of the first towns are dated a century before the record opens.
 const OLDEST_GROUND: f32 = 1650.0;
@@ -631,7 +822,7 @@ impl Scale {
     }
 
     fn of(e: Ends, log: bool) -> Scale {
-        Scale { lo: unmeasure(e.lo, log), hi: unmeasure(e.hi, log), log }
+        Scale { lo: unmeasured(e.lo, log), hi: unmeasured(e.hi, log), log }
     }
 }
 
@@ -679,31 +870,12 @@ fn amount(v: f32) -> String {
     }
 }
 
-/// A round figure on a legend's scale, as the view writes its figures.
-fn tick_words(kind: Overlay, v: f32) -> String {
-    match kind {
-        Overlay::Rent => about(v),
-        Overlay::Reach => format!("{v:.0} km"),
-        Overlay::Price | Overlay::Wages => if v.fract().abs() < 1e-3 && v >= 1.0 { format!("\u{00a3}{v:.0}") } else { coin(v) },
-        Overlay::Made => amount(v),
-        Overlay::Growth => format!("{v:.0}"),
-        Overlay::Residents => ui::thousands(v),
-        Overlay::Deposits => {
-            let s = format!("{v:.2}");
-            let s = s.trim_end_matches('0');
-            s.strip_suffix('.').map_or(s.to_string(), |w| w.to_string())
-        }
-        Overlay::Areas => String::new(),
-        Overlay::Traffic => amount(v),
-    }
-}
-
-fn land(r: &Replay, c: usize) -> bool {
+pub fn land(r: &Replay, c: usize) -> bool {
     r.terrain[c] > 0
 }
 
 /// The town whose market a square trades in.
-fn market(r: &Replay, k: usize, c: usize) -> Option<usize> {
+pub fn market(r: &Replay, k: usize, c: usize) -> Option<usize> {
     (r.catch[k * r.n + c] as usize).checked_sub(1).filter(|&t| t < r.header.towns.len())
 }
 
@@ -711,32 +883,10 @@ fn town_name(r: &Replay, t: usize) -> &str {
     r.header.towns.get(t).map_or("a town", |t| t.name.as_str())
 }
 
-/// The rent a square's ground earns in a year (the record holds a month's).
-fn rent_year(r: &Replay, k: usize, c: usize) -> Option<f32> {
-    r.rent.get(k * r.n + c).map(|&b| 12.0 * replay::rent_of(b) * r.rent_scale(k))
-}
-
-/// How far a square is from its market, in kilometres of flat open country:
-/// the record's path cost counts one for a 2 km square of lowland with no road,
-/// in quarters. None where there is no way to a market at all.
-fn reach_km(r: &Replay, k: usize, c: usize) -> Option<f32> {
-    r.dist.get(k * r.n + c).filter(|&&b| b < 255).map(|&b| b as f32 * 0.5)
-}
-
 /// Whether any of a good has been made by the month a map shows, or by the
 /// end of the year it shows (`replay::made_by`).
 fn made(r: &Replay, k: usize, good: usize, month: Option<&Month>) -> bool {
     r.header.goods.get(good).is_none_or(|g| replay::made_by(r, &g.name, month.map_or(k * 12 + 11, |m| m.t)))
-}
-
-/// The year's mean price of a good in a town, if any was sold there.
-fn price(r: &Replay, k: usize, t: usize, good: usize) -> Option<f32> {
-    let ng = r.header.goods.len();
-    r.town_price.get((k * r.n_towns + t) * ng + good).copied().filter(|p| p.is_finite() && *p > 0.0)
-}
-
-fn wage(r: &Replay, k: usize, t: usize) -> Option<f32> {
-    r.town_wage.get(k * r.n_towns + t).copied().filter(|w| w.is_finite() && *w > 0.0)
 }
 
 /// The towns with a market area this year.
@@ -1009,38 +1159,11 @@ fn paint_preview(cells: &mut [u8], p: &Preview, k: usize, which: usize, sc: &Sca
 
 // ------------------------------------------------------------------ one year's figures
 
-/// The figures of year `k` a view's ends are taken over (in the figures' own
-/// units): the towns' for prices, wages and a works' good, the squares' for
-/// the rest. None where the year shows nothing.
-fn sample(r: &Replay, k: usize, kind: Overlay, which: usize) -> Option<Vec<f32>> {
-    let lands = (0..r.n).filter(|&c| land(r, c));
-    let v: Vec<f32> = match kind {
-        Overlay::Areas => return None,
-        Overlay::Rent => lands.filter_map(|c| rent_year(r, k, c)).filter(|&v| v > 0.0).collect(),
-        Overlay::Reach => lands.filter_map(|c| reach_km(r, k, c)).collect(),
-        Overlay::Price => {
-            if !made(r, k, which, None) {
-                return None;
-            }
-            markets(r, k).into_iter().filter_map(|t| price(r, k, t, which)).collect()
-        }
-        Overlay::Wages => markets(r, k).into_iter().filter_map(|t| wage(r, k, t)).collect(),
-        Overlay::Made => {
-            let m = made_map(r, k, which)?;
-            if m.by_land { m.cells.into_iter().filter(|&v| v > 0.0).collect() } else { m.towns.into_iter().filter(|&v| v > 0.0).collect() }
-        }
-        Overlay::Growth => lands.filter_map(|c| r.joined(k, c)).map(|y| y as f32).collect(),
-        Overlay::Residents => lands.filter(|&c| r.joined(k, c).is_some()).map(|c| r.residents(k, c)).filter(|&v| v > 0.0).collect(),
-        Overlay::Deposits => ground_map(r, k, which)?.cells.into_iter().filter(|&v| v > 0.0).collect(),
-        Overlay::Traffic => {
-            if !r.traffic.kept() || k >= r.filled.min(r.ny) {
-                return None;
-            }
-            let t = &r.traffic;
-            (0..r.n * 4).map(|l| t.weight(r.n, k, l / 4, l % 4)).filter(|&v| v > 0.0).collect()
-        }
-    };
-    (!v.is_empty()).then_some(v)
+/// The figures of year `k` a measure's ends are taken over (in the figures'
+/// own units): the towns' for those by area and a works' good, the squares'
+/// or the ways' for the rest. None where the year shows nothing.
+fn sample(r: &Replay, k: usize, kind: M, which: usize) -> Option<Vec<f32>> {
+    (kind.row().sample)(r, k, which)
 }
 
 /// On a scale by ratio, figures under the year's greatest over this set no end.
@@ -1048,14 +1171,14 @@ const TRACE: f32 = 1e4;
 
 /// Year `k`'s own ends for a view, in its scale's measure, as the view comes.
 #[cfg(test)]
-pub fn year_ends(r: &Replay, k: usize, kind: Overlay, which: usize) -> Option<Ends> {
+pub fn year_ends(r: &Replay, k: usize, kind: M, which: usize) -> Option<Ends> {
     year_ends_as(r, k, kind, which, kind.spec().log)
 }
 
 /// The same, by ratio (`log`) or evenly.
-pub fn year_ends_as(r: &Replay, k: usize, kind: Overlay, which: usize, log: bool) -> Option<Ends> {
+pub fn year_ends_as(r: &Replay, k: usize, kind: M, which: usize, log: bool) -> Option<Ends> {
     let spec = Spec { log, ..kind.spec() };
-    let mut vals: Vec<f32> = sample(r, k, kind, which)?.into_iter().map(|v| measure(v, spec.log)).collect();
+    let mut vals: Vec<f32> = sample(r, k, kind, which)?.into_iter().map(|v| measured(v, spec.log)).collect();
     if spec.log {
         // on a scale by ratio a trace (a town that made a ten-thousandth of what the most
         // did) would stretch the scale over powers of ten nobody can see: it is drawn in
@@ -1063,7 +1186,7 @@ pub fn year_ends_as(r: &Replay, k: usize, kind: Overlay, which: usize, log: bool
         let top = vals.iter().copied().fold(f32::MIN, f32::max);
         vals.retain(|&m| m >= top - TRACE.ln());
     }
-    ranges::year_ends(vals, spec.pinned.map(|p| measure(p, spec.log)))
+    ranges::year_ends(vals, spec.pinned.map(|p| measured(p, spec.log)))
 }
 
 /// The ends a view is painted with: the range chosen, and the ends it gives,
@@ -1080,13 +1203,13 @@ impl Scaling {
     /// The ends of a range reckoned from scratch, every year that wants them,
     /// for the tests: the viewer keeps the years (`scaling_for`).
     #[cfg(test)]
-    pub fn reckon(r: &Replay, k: usize, kind: Overlay, which: usize, range: Range) -> Scaling {
+    pub fn reckon(r: &Replay, k: usize, kind: M, which: usize, range: Range) -> Scaling {
         Scaling::reckon_trend(r, k, kind, which, range, None)
     }
 
     /// The same, of a view's trend over `span` where one is given.
     #[cfg(test)]
-    pub fn reckon_trend(r: &Replay, k: usize, kind: Overlay, which: usize, range: Range, span: Option<Span>) -> Scaling {
+    pub fn reckon_trend(r: &Replay, k: usize, kind: M, which: usize, range: Range, span: Option<Span>) -> Scaling {
         let upto = match range {
             Range::Year => k + 1,
             Range::Thirty => k + 1,
@@ -1099,7 +1222,7 @@ impl Scaling {
 
     /// The same, laid evenly where `even` (for the tests of the legend's chip).
     #[cfg(test)]
-    pub fn reckon_even(r: &Replay, k: usize, kind: Overlay, which: usize, range: Range, even: bool) -> Scaling {
+    pub fn reckon_even(r: &Replay, k: usize, kind: M, which: usize, range: Range, even: bool) -> Scaling {
         let log = kind.spec().log && !even;
         let years: Vec<Option<Ends>> = (0..k + 1).map(|j| if range == Range::Year && j != k { None } else { year_ends_as(r, j, kind, which, log) }).collect();
         Scaling { range, ends: ranges::ends(range, &years, k), log }
@@ -1107,7 +1230,7 @@ impl Scaling {
 
     /// Whether a view's ends are measured by ratio: never under a trend, whose
     /// figures are rates of change on a scale of their own.
-    fn log_of(kind: Overlay, span: Option<Span>, log: bool) -> bool {
+    fn log_of(kind: M, span: Option<Span>, log: bool) -> bool {
         span.is_none() && kind.spec().log && log
     }
 }
@@ -1139,6 +1262,15 @@ pub struct Legend {
     /// where the view's figures can lie by ratio or evenly (`switches_scale`):
     /// Some(true) by ratio, Some(false) evenly
     pub ratio: Option<bool>,
+    /// the Deposits view's "Missing": each ground the region lacks that stops
+    /// a good, and the goods it stops (`Holds::missing`)
+    pub missing: Vec<(String, Vec<String>)>,
+}
+
+/// A legend of the Deposits view, with the grounds the region lacks below it.
+pub fn with_missing(mut l: Legend, r: &Replay) -> Legend {
+    l.missing = r.holds.missing.clone();
+    l
 }
 
 pub struct Wash {
@@ -1231,310 +1363,33 @@ fn ramp_bar(stops: &[u32; 5]) -> Vec<[u8; 3]> {
 
 /// The legend's figures for a scale: its round figures, where each stands,
 /// and the two ends in words.
-fn scale_words(kind: Overlay, sc: &Scale) -> (Vec<(f32, String)>, String) {
+fn scale_words(kind: M, sc: &Scale) -> (Vec<(f32, String)>, String) {
     let values = ranges::ticks(sc.lo, sc.hi, sc.log);
     // money is written alike along one scale: £2 among £1.80 and £2.20 is £2.00
     let whole = values.iter().all(|v| v.fract().abs() < 1e-3);
-    let words = |v: f32| if matches!(kind, Overlay::Price | Overlay::Wages) && !whole { coin(v) } else { tick_words(kind, v) };
+    let tick = kind.row().tick;
+    let words = |v: f32| if kind.row().money && !whole { coin(v) } else { tick(v) };
     let ticks = values.iter().map(|&v| (sc.at(v), words(v))).collect();
-    (ticks, format!("{} to {}", tick_words(kind, sc.lo), tick_words(kind, sc.hi)))
+    (ticks, format!("{} to {}", tick(sc.lo), tick(sc.hi)))
 }
 
-/// The overlay for year index `k`: tints, and the legend that explains them.
-/// With `month`, prices and wages are that month's and not the year's.
-/// `which` is the good (prices, made) or the kind of ground (deposits), and
-/// `scaling` the range and its ends, for the views that colour by a number.
-pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Month>, scaling: Scaling) -> Wash {
-    let year = r.y0 + k as i32;
+/// A measure's colours for year index `k`: tints, and the legend that
+/// explains them. With `month`, prices and wages are that month's and not the
+/// year's. `which` is the good or the kind of ground, and `scaling` the range
+/// and its ends, for the measures that colour by a number.
+pub fn wash(r: &Replay, k: usize, kind: M, which: usize, month: Option<&Month>, scaling: Scaling) -> Wash {
+    (kind.row().paint)(&Ctx { r, k, m: kind, which, month, scaling })
+}
+
+/// The land as plain paper, under a stack whose base is paper and whose Colour row holds nothing.
+pub fn paper(r: &Replay, k: usize) -> Vec<u8> {
     let mut cells = vec![0u8; r.n * 4];
-    // every land cell carries its market as its region, so the shader can rule the boundaries
-    let region = |c: usize| market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
-    let mut put = |c: usize, col: [u8; 3]| cells[c * 4..c * 4 + 4].copy_from_slice(&[col[0], col[1], col[2], region(c)]);
-    let lands = (0..r.n).filter(|&c| land(r, c));
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
-    // the scale the range gives; a view with no figures at all says so before it is wanted
-    let scale = scaling.ends.map(|e| Scale::of(e, scaling.log));
-    let words = |sc: &Scale, stops: &[u32; 5], pinned_word: Option<&str>| -> (Vec<[u8; 3]>, Vec<(f32, String)>, String, String, String) {
-        let (ticks, ends) = scale_words(kind, sc);
-        (ramp_bar(stops), ticks, pinned_word.unwrap_or("and below").to_string(), "and above".to_string(), ends)
-    };
-    let legend = |title: String, note: String, stops: &[u32; 5], sc: &Scale, pinned_word: Option<&str>| {
-        let (ramp, ticks, low, high, ends) = words(sc, stops, pinned_word);
-        Legend { title, note, ramp, ticks, low, high, ends, range: Some(scaling.range), keys: Vec::new(), movers: None, ratio: kind.switches_scale().then_some(scaling.log) }
-    };
-    match kind {
-        Overlay::Rent => {
-            let title = format!("Land rent in {year}");
-            let Some(sc) = scale else {
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not hold the rent of the land.".into()), soft: 0.5, lines: false };
-            };
-            for c in lands {
-                let v = rent_year(r, k, c).unwrap_or(0.0);
-                put(c, ramp(&SEPIA, sc.at(v)));
-            }
-            // a town's rent lies on its built ground, the country's round it
-            let under = lie_built(r, &cells, |c| if r.joined(k, c).is_some() { Lie::Built } else { Lie::Land }, Under::Round);
-            let note = "What the ground of each square earns its owners in a year, from farms, mines, works and town houses.".into();
-            Wash { under, cells, legend: legend(title, note, &SEPIA, &sc, None), soft: 0.5, lines: false }
-        }
-        Overlay::Reach => {
-            let title = format!("The way to market in {year}");
-            let (Some(sc), false) = (scale, r.dist.is_empty()) else {
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not hold the way to market.".into()), soft: 0.5, lines: false };
-            };
-            for c in lands {
-                // land with no way to a market is as far as can be
-                put(c, ramp(&SLATE, reach_km(r, k, c).map_or(1.0, |v| sc.at(v))));
-            }
-            let note = "How far each square is from the market it trades in, counted as kilometres of flat open country. Roads, rivers, the sea and railways shorten the way; hills and woods lengthen it.".into();
-            Wash { under: Vec::new(), cells, legend: legend(title, note, &SLATE, &sc, Some("at the market")), soft: 0.5, lines: false }
-        }
-        Overlay::Areas => {
-            let tint = area_tints(r, k);
-            for c in lands {
-                put(c, rgb(market(r, k, c).map_or(BLANK, |t| AREAS[tint[t]])));
-            }
-            let n = markets(r, k).len();
-            let legend = none(
-                format!("Market areas in {year}"),
-                format!("Each tint is the country that buys and sells in one town's market, and the lines are where one town's pull gives way to the next. {n} market{}.", if n == 1 { "" } else { "s" }),
-            );
-            Wash { under: Vec::new(), cells, legend, soft: 0.06, lines: true }
-        }
-        Overlay::Price | Overlay::Wages => {
-            let good = which;
-            let is_price = kind == Overlay::Price;
-            let label = r.header.goods.get(good).map_or("goods".to_string(), |g| g.label.to_lowercase());
-            let value = |t: usize| match month {
-                Some(m) => if is_price { m.months.price(m.t, t, good) } else { m.months.wage(m.t, t) }.filter(|v| v.is_finite() && *v > 0.0),
-                None => if is_price { price(r, k, t, good) } else { wage(r, k, t) },
-            };
-            let when = month.map_or(format!("{year}"), |m| m.label.clone());
-            let title = if is_price { format!("The price of {label} in {when}") } else { format!("Wages in {when}") };
-            // a good no works has made yet has prices in the record that nothing was sold at: no map of those
-            let unmade = is_price && !made(r, k, good, month);
-            // the cheapest and the dearest market, named in the note
-            let towns: Vec<(usize, f32)> = if unmade { Vec::new() } else { markets(r, k).into_iter().filter_map(|t| value(t).map(|v| (t, v))).collect() };
-            let lo = towns.iter().copied().min_by(|a, b| a.1.total_cmp(&b.1));
-            let hi = towns.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
-            let (Some(lo), Some(hi), Some(sc)) = (lo, hi, scale) else {
-                for c in lands {
-                    put(c, rgb(BLANK));
-                }
-                let note = if !is_price {
-                    "This record does not hold the towns' wages.".to_string()
-                } else if unmade {
-                    format!("No {label} has been made in the region by {when}, so no market has a price for it.")
-                } else if r.town_price.is_empty() {
-                    "This record does not hold the towns' prices.".to_string()
-                } else {
-                    format!("No market has a price for {label} in {when}.")
-                };
-                return Wash { under: Vec::new(), cells, legend: none(title, note), soft: 0.06, lines: true };
-            };
-            let stops = if is_price { &MADDER } else { &MULBERRY };
-            for c in lands {
-                put(c, market(r, k, c).and_then(value).map_or(rgb(BLANK), |v| ramp(stops, sc.at(v))));
-            }
-            let lead = match (is_price, month.is_some()) {
-                (true, false) => "Each square takes the price in the market it trades in, the year's average. Carriage to and from the market is not counted.",
-                (true, true) => "Each square takes the price in the market it trades in, as it stood at the month's end. Carriage to and from the market is not counted.",
-                (false, false) => "What a month's work pays in each town, the year's average, shown across the town's market area.",
-                (false, true) => "What the month's work paid in each town, shown across the town's market area.",
-            };
-            let note = if lo.0 == hi.0 {
-                format!("{lead} {} at {}.", coin(lo.1), town_name(r, lo.0))
-            } else if is_price {
-                format!("{lead} The cheapest market is {} at {}, the dearest {} at {}.", town_name(r, lo.0), coin(lo.1), town_name(r, hi.0), coin(hi.1))
-            } else {
-                format!("{lead} The lowest pay is at {}, {}, the highest at {}, {}.", town_name(r, lo.0), coin(lo.1), town_name(r, hi.0), coin(hi.1))
-            };
-            Wash { under: Vec::new(), cells, legend: legend(title, note, stops, &sc, None), soft: 0.06, lines: true }
-        }
-        Overlay::Made => {
-            let good = which;
-            let label = r.header.goods.get(good).map_or("goods".to_string(), |g| g.label.to_lowercase());
-            // (services, chemicals and electricals are many things)
-            let title = format!("Where {label} {} made in {year}", if label.ends_with('s') { "were" } else { "was" });
-            let blank = |cells: &mut Vec<u8>| {
-                for c in (0..r.n).filter(|&c| land(r, c)) {
-                    let reg = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
-                    cells[c * 4..c * 4 + 4].copy_from_slice(&[0xd9, 0xd3, 0xc4, reg]);
-                }
-            };
-            let Some(m) = made_map(r, k, good) else {
-                blank(&mut cells);
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not keep what each town makes: the books of account, which hold it, are kept under the game's rules.".into()), soft: 0.06, lines: true };
-            };
-            let (Some(sc), true) = (scale, m.total > 0.0) else {
-                blank(&mut cells);
-                return Wash { under: Vec::new(), cells, legend: none(title, format!("Nobody made any {label} in the region in {year}.")), soft: 0.06, lines: true };
-            };
-            for c in lands {
-                let v = m.cells[c];
-                put(c, if v > 0.0 { ramp(&OCHRE, sc.at(v)) } else { rgb(BLANK) });
-            }
-            let top = (0..m.towns.len()).max_by(|&a, &b| m.towns[a].total_cmp(&m.towns[b]));
-            let most = top.map_or(String::new(), |t| format!(" Most was made at {}, {}.", town_name(r, t), amount(m.towns[t])));
-            let making = m.towns.iter().filter(|&&v| v > 0.0).count();
-            // a good of the works lies on its town's built ground
-            let under = if m.from_workings || m.by_land { Vec::new() } else { lie_built(r, &cells, |c| if m.cells[c] > 0.0 { Lie::Built } else { Lie::Land }, Under::Blank) };
-            let note = if m.from_workings {
-                format!("What each working raised in the year, at its pit head, in the good's own units. {} made in the region, by {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
-            } else if m.by_land && r.holds.sectors.iter().any(|a| a.good == good && r.holds.sectors.iter().any(|b| b.class == a.class && b.good != good)) {
-                format!("The map groups hay meadows and grazing land together. Each town's output is spread across its pasture by area and fertility. {} made in the region.{most}", amount(m.total))
-            } else if m.by_land {
-                format!("What each square grew or felled in the year, in the good's own units: each town's figure shared among the squares of its market by how much of each is given to it and how rich its ground is. {} made in the region.{most}", amount(m.total))
-            } else {
-                format!("What each town's works made in the year, in the good's own units, laid over the town's own ground. {} made in the region, in {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
-            };
-            Wash { under, cells, legend: legend(title, note, &OCHRE, &sc, None), soft: 0.06, lines: true }
-        }
-        // (task A) the two views of town ground that is kept (docs/rules/towns.md)
-        Overlay::Growth | Overlay::Residents => {
-            let growth = kind == Overlay::Growth;
-            let title = if growth { format!("Town ground in {year}, by when it joined") } else { format!("Residents of town ground in {year}") };
-            if !r.kept() {
-                // (the land is left blank, each square with its market, as on any other view)
-                for c in lands {
-                    put(c, rgb(BLANK));
-                }
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not hold the towns' ground: under its rules a town does not keep the ground it builds on.".into()), soft: 0.06, lines: false };
-            }
-            // the whole run of when ground joined is its own scale, the same in every year, so a
-            // square keeps its tint for as long as its figure stands: from the oldest ground the
-            // record dates to the run's last year. Residents go by ratio, as rent does: for most of
-            // the century the towns' ground holds 400 to 700, and on an even scale it was all one pale tint
-            let last = r.y0 + r.ny as i32 - 1;
-            let sc = if growth && scaling.range == Range::Whole {
-                Scale { lo: OLDEST_GROUND, hi: last as f32, log: false }
-            } else if let Some(sc) = scale {
-                sc
-            } else {
-                for c in lands {
-                    put(c, rgb(BLANK));
-                }
-                return Wash { under: Vec::new(), cells, legend: none(title, "No square is town ground this year.".into()), soft: 0.06, lines: false };
-            };
-            let stops = if growth { &BRICK } else { &INDIGO };
-            let (mut squares, mut people) = (0usize, 0.0f32);
-            for c in lands {
-                let tint = r.joined(k, c).map(|y| {
-                    squares += 1;
-                    people += r.residents(k, c);
-                    ramp(stops, sc.at(if growth { y as f32 } else { r.residents(k, c) }))
-                });
-                put(c, tint.unwrap_or(rgb(BLANK)));
-            }
-            let under = lie_built(r, &cells, |c| if r.joined(k, c).is_some() { Lie::Built } else { Lie::Land }, Under::Blank);
-            let s = if squares == 1 { "" } else { "s" };
-            let note = if growth {
-                format!("When each square of town ground joined its town. A town keeps the ground it builds on and grows outward from it, so its oldest ground is its middle. {squares} square{s} of town ground.")
-            } else {
-                format!("The people living on each square of town ground. Ground holds 300 people the year it joins its town and fills as it ages. {} people on {squares} square{s}.", ui::thousands(people))
-            };
-            let pinned = (growth && scaling.range == Range::Whole).then_some("and before");
-            let mut l = legend(title, note, stops, &sc, pinned);
-            if growth && scaling.range == Range::Whole {
-                l.high = format!("{last}");
-            }
-            Wash { under, cells, legend: l, soft: 0.06, lines: false }
-        }
-        Overlay::Deposits => {
-            let i = which.min(KINDS.len() - 1);
-            let kd = &KINDS[i];
-            let title = match kd.word {
-                "timber" => format!("Standing timber in {year}"),
-                "soil" => format!("The soil in {year}"),
-                "grazing" => format!("The grazing in {year}"),
-                _ => format!("{} in the ground in {year}", kd.label),
-            };
-            let Some(g) = ground_map(r, k, i) else {
-                for c in lands {
-                    put(c, rgb(BLANK));
-                }
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not hold what the ground holds.".into()), soft: 0.5, lines: false };
-            };
-            let Some(sc) = scale else {
-                for c in lands {
-                    put(c, rgb(BLANK));
-                }
-                return Wash { under: Vec::new(), cells, legend: none(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), soft: 0.5, lines: false };
-            };
-            let is_deposit = replay::DEPOSIT_FIELDS.contains(&kd.field);
-            for c in lands {
-                let v = g.cells[c];
-                let col = if v > 0.0 { ramp(&kd.stops, sc.at(v)) } else { rgb(BLANK) };
-                // the squares that have been worked are a region of their own, ruled round in ink
-                let reg = if is_deposit { if g.worked[c] { 2 } else { 1 } } else { market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8) };
-                cells[c * 4..c * 4 + 4].copy_from_slice(&[col[0], col[1], col[2], reg]);
-            }
-            let lname = kd.label.to_lowercase();
-            let note = match (kd.word, is_deposit) {
-                ("timber", _) if g.standing => "The timber standing on each square as the year ends, on the scale the ground's richness is kept in: 1 is as thick a wood as the richest ground could carry.".to_string(),
-                ("timber", _) => "How much timber each square could carry, as much of it as is wood: this record does not keep the timber standing.".to_string(),
-                ("soil", _) => "How fertile each square's soil is, on the scale the ground's richness is kept in, 1 the richest there could be.".to_string(),
-                ("grazing", _) => "How good each square's grazing is, on the scale the ground's richness is kept in, 1 the best there could be.".to_string(),
-                (_, true) => match g.share_left {
-                    // GROUND-BRUSH: with the hand's strokes it is no longer only what is left
-                    Some(s) if g.by_hand => format!("How rich the {lname} under each square is now: the richness the hands would meet there, which falls as it is worked, with what the hand has laid down or taken away. The squares ruled round in ink have been worked. With the hand's strokes, the ground holds {:.0}% of the {lname} the region began with.", s * 100.0),
-                    Some(s) => format!("How rich the {lname} under each square is now: the richness the hands would meet there, which falls as it is worked. The squares ruled round in ink have been worked. Of the {lname} the region began with, {:.0}% is left.", s * 100.0),
-                    None => format!("How rich the {lname} under each square was when the game began: this record does not keep what has been worked out of it."),
-                },
-                _ => String::new(),
-            };
-            Wash { under: Vec::new(), cells, legend: legend(title, note, &kd.stops, &sc, Some("none")), soft: 0.5, lines: is_deposit }
-        }
-        Overlay::Traffic => {
-            // the land as plain paper, so that the ribbons laid over it (`traffic.rs`) read
-            let title = format!("What the ways carried in {year}");
-            for c in lands {
-                put(c, rgb(TRAFFIC_PAPER));
-            }
-            if !r.traffic.kept() {
-                return Wash { under: Vec::new(), cells, legend: none(title, "This record does not keep what the ways carry: the traffic is kept under the game's rules from 25 November 2026.".into()), soft: 0.5, lines: false };
-            }
-            let Some(sc) = scale else {
-                return Wash { under: Vec::new(), cells, legend: none(title, format!("Nothing was carried over the ways in {year}.")), soft: 0.5, lines: false };
-            };
-            let t = &r.traffic;
-            // what each way carried, weight times length, and the busiest link
-            let (mut by, mut top) = ([0.0f64; 4], (0.0f32, 0usize, 0usize));
-            for c in 0..r.n {
-                for s in 0..4 {
-                    let w = t.weight(r.n, k, c, s);
-                    if w > 0.0 {
-                        by[t.mode(r.n, k, c, s) as usize & 3] += w as f64 * isostate_core::traffic::slot_len(s);
-                        if w > top.0 {
-                            top = (w, c, s);
-                        }
-                    }
-                }
-            }
-            let all: f64 = by.iter().sum();
-            // the lorry (the core's docs/rules/tasks.md, "The lorry"): the record's two bits of mode say
-            // only "by road", so the year's share of the carting's hauling done by lorry,
-            // which a run with the lorry keeps as a series, says how much of that was lorries
-            let lorries = crate::replay::annual(r, "lorry_share", k).filter(|v| v.is_finite() && *v >= 0.005);
-            let words = if lorries.is_some() { ["by road", "by boat", "by rail", "by sea"] } else { ["by cart", "by boat", "by rail", "by sea"] };
-            let mut shares: Vec<(f64, &str)> = by.iter().zip(words).map(|(&v, w)| (v / all.max(1e-9), w)).filter(|s| s.0 >= 0.005).collect();
-            shares.sort_by(|a, b| b.0.total_cmp(&a.0));
-            let shares: Vec<String> = shares.iter().map(|(v, w)| format!("{:.0}% {w}", v * 100.0)).collect();
-            let busiest = match market(r, k, top.1) {
-                Some(town) => format!(" The busiest way, near {}, carried {} {}.", town_name(r, town), amount(top.0), words[t.mode(r.n, k, top.1, top.2) as usize & 3]),
-                None => format!(" The busiest way carried {} {}.", amount(top.0), words[t.mode(r.n, k, top.1, top.2) as usize & 3]),
-            };
-            let (brown, by_lorry) = match lorries {
-                Some(v) => ("brown by road, cart or lorry", format!(" By road, lorries did {:.0}% of the carting's hauling this year, and carts and horses the rest.", v * 100.0)),
-                None => ("brown by cart", String::new()),
-            };
-            let note = format!(
-                "Each way between two squares is drawn as wide as the weight carried over it in the year, both ways together, in the goods' units: {brown}, blue by river or canal, black by rail, pale blue by sea. Of the weight carried, times how far: {}.{by_lorry}{busiest}",
-                shares.join(", ")
-            );
-            Wash { under: Vec::new(), cells, legend: legend(title, note, &TRAFFIC_INK, &sc, None), soft: 0.5, lines: false }
-        }
+    for c in (0..r.n).filter(|&c| land(r, c)) {
+        let reg = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
+        let col = rgb(TRAFFIC_PAPER);
+        cells[c * 4..c * 4 + 4].copy_from_slice(&[col[0], col[1], col[2], reg]);
     }
+    cells
 }
 
 /// The paper the Traffic view lays its ribbons on, and its scale's ink (the ribbons' own by cart).
@@ -1571,26 +1426,20 @@ pub fn change_tint(c: trend::Change, sc: &Scale) -> [u8; 3] {
 /// reckoning in `trend.rs`, with the movers for the card. `scaling` holds the
 /// ends in per cent a year, even about nought (`trend::trend_ends`), taken
 /// under the view's range as its plain colours are.
-pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span, scaling: Scaling) -> Wash {
+pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, span: Span, scaling: Scaling) -> Wash {
     let year = r.y0 + k as i32;
     let n = span.years();
     let mut cells = vec![0u8; r.n * 4];
     let region = |c: usize| market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
     let label = r.header.goods.get(which).map_or("goods".to_string(), |g| g.label.to_lowercase());
-    let what = match kind {
-        Overlay::Residents => "Residents".to_string(),
-        Overlay::Wages => "Wages".to_string(),
-        Overlay::Rent => "Land rent".to_string(),
-        Overlay::Price => format!("The price of {label}"),
-        Overlay::Made => format!("The making of {label}"),
-        _ => kind.chip().to_string(),
+    let none = measure::no_scale;
+    let Some(tw) = kind.row().trend.as_ref() else {
+        let blank = wash(r, k, kind, which, None, Scaling { range: scaling.range, ends: None, log: scaling.log });
+        return Wash { under: Vec::new(), legend: none(kind.row().term.to_string(), blank.legend.note), ..blank };
     };
-    let (soft, lines) = match kind {
-        Overlay::Rent => (0.5, false),
-        Overlay::Residents => (0.06, false),
-        _ => (0.06, true),
-    };
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
+    let what = (tw.what)(&label);
+    // (the market areas are ruled round by the Borders row, not here)
+    let (soft, lines) = (tw.soft, false);
     let blank = |cells: &mut Vec<u8>| {
         for c in (0..r.n).filter(|&c| land(r, c)) {
             let b = rgb(BLANK);
@@ -1617,8 +1466,8 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         cells[c * 4..c * 4 + 4].copy_from_slice(&[col[0], col[1], col[2], region(c)]);
     }
     // the views of town ground lie on the built ground; ground gone has none, and is a soft patch
-    let under = match kind {
-        Overlay::Residents | Overlay::Made if kind == Overlay::Residents || m.by_town => lie_built(
+    let under = match tw.lie {
+        measure::TrendLie::Built | measure::TrendLie::BuiltByTown if tw.lie == measure::TrendLie::Built || m.by_town => lie_built(
             r,
             &cells,
             |c| match m.cells[c] {
@@ -1628,21 +1477,14 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
             },
             Under::Blank,
         ),
-        Overlay::Rent => lie_built(r, &cells, |c| if r.joined(k, c).is_some() { Lie::Built } else { Lie::Land }, Under::Round),
+        measure::TrendLie::Joined => lie_built(r, &cells, |c| if r.joined(k, c).is_some() { Lie::Built } else { Lie::Land }, Under::Round),
         _ => Vec::new(),
     };
     let ticks = ranges::ticks(sc.lo, sc.hi, false).into_iter().map(|v| (sc.at(v), trend::rate_words(v))).collect();
     let (new, gone) = m.new_and_gone();
     let unit = if m.by_town { "town" } else { "square" };
     let s = |n: usize| if n == 1 { "" } else { "s" };
-    let lead = match kind {
-        Overlay::Residents => format!("The people living on each square of town ground in {year} against {y0}"),
-        Overlay::Wages => format!("What a month's work pays in each town in {year} against {y0}, across its market area"),
-        Overlay::Rent => format!("What the ground of each square earns in a year, {year} against {y0}"),
-        Overlay::Price => format!("The price of {label} in each town's market in {year} against {y0}, the years' averages"),
-        Overlay::Made if m.by_town => format!("What each town's works made of {label} in {year} against {y0}, over the town's own ground"),
-        _ => format!("How much {label} each square grew or raised in {year} against {y0}"),
-    };
+    let lead = (tw.lead)(&label, year, y0, m.by_town);
     let note = format!("{lead}, as a rate in per cent a year: blue where it rose, red where it fell, pale where it held. {new} {unit}{} new since {y0}, {gone} gone.", s(new));
     let keys = vec![(rgb(NEW), format!("new since {y0}")), (rgb(GONE), format!("gone since {y0}"))];
     let legend = Legend {
@@ -1657,135 +1499,19 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         keys,
         movers: Some(trend::movers(r, &m)),
         ratio: None,
+        missing: Vec::new(),
     };
     Wash { under, cells, legend, soft, lines }
 }
 
-/// What the overlay says of square `c` in year index `k`, as a sentence for the
-/// inspector. None where it has nothing to say (the sea, or no record).
-pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: Option<&Month>) -> Option<String> {
+/// What a measure says of square `c` in year index `k`, for the note of what was clicked: a
+/// term and its figure, split by a tab (`main::inspect_panel` draws it as a row), and a second
+/// row for the traffic's next way. None where it has nothing to say (the sea, or no record).
+pub fn said(r: &Replay, k: usize, c: usize, kind: M, which: usize, month: Option<&Month>) -> Option<String> {
     if c >= r.n || !land(r, c) {
         return None;
     }
-    let town = market(r, k, c);
-    let good = which;
-    Some(match kind {
-        Overlay::Rent => match rent_year(r, k, c)? {
-            // the record's scale stops at its top step, which the middle of a town reaches
-            v if r.rent[k * r.n + c] == u8::MAX => format!("Rent here: {} a year or more.", about(v)),
-            v if v > 0.0 => format!("Rent here: about {} a year.", about(v)),
-            _ => "Rent here: nothing.".to_string(),
-        },
-        Overlay::Areas => match town {
-            Some(t) => {
-                let n = (0..r.n).filter(|&d| land(r, d) && market(r, k, d) == Some(t)).count();
-                format!("Market: it buys and sells at {}, one of {} squares that do.", town_name(r, t), n)
-            }
-            None => "Market: it trades in no town's market.".to_string(),
-        },
-        Overlay::Reach => match (reach_km(r, k, c), town) {
-            (Some(v), Some(t)) if v < 0.25 => format!("Way to market: {}'s market is here.", town_name(r, t)),
-            (Some(v), Some(t)) => format!("Way to market: {} is as far as {} km of flat open country.", town_name(r, t), if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }),
-            _ if r.dist.is_empty() => return None,
-            _ => "Way to market: there is no way from here to any market.".to_string(),
-        },
-        Overlay::Price => {
-            let g = r.header.goods.get(good)?;
-            // the record holds a price, not whether any was sold at it, and a good may be
-            // one thing or many (coal, rails), so the sentence commits to neither
-            let of = |t: usize| match month {
-                Some(m) => m.months.price(m.t, t, good).filter(|p| p.is_finite() && *p > 0.0),
-                None => price(r, k, t, good),
-            };
-            let then = month.map_or(String::new(), |m| format!(" in {}", m.label));
-            if !made(r, k, good, month) {
-                return Some(format!("Price: no {} has been made in the region yet.", g.label.to_lowercase()));
-            }
-            match town.map(|t| (t, of(t))) {
-                Some((t, Some(p))) => format!("Price: {} for {} at {}{then}, the market this square trades in.", coin(p), g.label.to_lowercase(), town_name(r, t)),
-                Some((t, None)) => format!("Price: {}'s market has no price for {} {}.", town_name(r, t), g.label.to_lowercase(), if month.is_some() { "this month" } else { "this year" }),
-                None => "Price: it trades in no town's market.".to_string(),
-            }
-        }
-        Overlay::Made => {
-            let g = r.header.goods.get(good)?;
-            let label = g.label.to_lowercase();
-            let m = made_map(r, k, good)?;
-            match (m.by_land, town) {
-                (true, _) if m.cells[c] > 0.0 => format!("Output: about {} of {label} in the year{}.", amount(m.cells[c]), if m.from_workings { ", at the pit head" } else { "" }),
-                (true, Some(t)) => format!("Output: none of {label} here; {}'s was {} in all.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
-                (false, Some(t)) => format!("Output: {}'s was {} of {label} in the year.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
-                (_, None) => format!("Output: none of {label}, and it trades in no town's market."),
-            }
-        }
-        Overlay::Wages => {
-            let of = |t: usize| match month {
-                Some(m) => m.months.wage(m.t, t).filter(|w| w.is_finite() && *w > 0.0),
-                None => wage(r, k, t),
-            };
-            match town.and_then(|t| of(t).map(|w| (t, w))) {
-                Some((t, w)) => match month {
-                    Some(m) => format!("Wages: a month's work paid {} at {} in {}.", coin(w), town_name(r, t), m.label),
-                    None => format!("Wages: a month's work pays {} at {}.", coin(w), town_name(r, t)),
-                },
-                None => return None,
-            }
-        }
-        // (task A)
-        Overlay::Growth | Overlay::Residents if !r.kept() => return None,
-        Overlay::Growth => match (r.joined(k, c), town) {
-            (Some(y), Some(t)) if y < r.y0 => format!("Town ground: part of {} since about {y}.", town_name(r, t)),
-            (Some(y), Some(t)) => format!("Town ground: it joined {} in {y}.", town_name(r, t)),
-            (Some(y), None) => format!("Town ground: since {y}."),
-            (None, _) => "Town ground: none here.".to_string(),
-        },
-        Overlay::Residents => match r.joined(k, c) {
-            Some(_) => format!("Residents here: about {}.", ui::thousands(r.residents(k, c))),
-            None => "Residents here: none, as it is not town ground.".to_string(),
-        },
-        Overlay::Deposits => {
-            let i = which.min(KINDS.len() - 1);
-            let g = ground_map(r, k, i)?;
-            let first = r.holds.field(KINDS[i].field).map(|f| f[c] as f32 / 255.0);
-            let name = KINDS[i].label;
-            match KINDS[i].word {
-                "timber" if g.standing => format!("{name}: {:.2} on the scale of the richest ground.", g.cells[c]),
-                "timber" => format!("{name}: it could carry {:.2}; this record does not keep what stands.", g.cells[c]),
-                _ if g.cells[c] <= 0.0 && first.is_none_or(|f| f <= 0.0) => format!("{name}: none."),
-                _ if g.worked[c] => format!("{name}: {:.2} now, of {:.2} when the game began; it has been worked.", g.cells[c], first.unwrap_or(0.0)),
-                _ => format!("{name}: {:.2}, on the scale of the richest ground.", g.cells[c]),
-            }
-        }
-        Overlay::Traffic => {
-            let t = &r.traffic;
-            if !t.kept() {
-                return None;
-            }
-            // the square's eight ways: its own four links and its neighbours' four that end here
-            let dirs = ["east", "south", "south-east", "south-west"];
-            let back = ["west", "north", "north-west", "north-east"];
-            let words = ["by cart", "by boat", "by rail", "by sea"];
-            let mut ways: Vec<(f32, &str, u8)> = Vec::new();
-            for s in 0..4 {
-                ways.push((t.weight(r.n, k, c, s), dirs[s], t.mode(r.n, k, c, s)));
-                let (dx, dy) = isostate_core::traffic::SLOTS[s];
-                let (x, y) = ((c % r.w) as isize - dx, (c / r.w) as isize - dy);
-                if x >= 0 && y >= 0 && (x as usize) < r.w && (y as usize) < r.h {
-                    let o = y as usize * r.w + x as usize;
-                    ways.push((t.weight(r.n, k, o, s), back[s], t.mode(r.n, k, o, s)));
-                }
-            }
-            ways.retain(|w| w.0 > 0.0);
-            ways.sort_by(|a, b| b.0.total_cmp(&a.0));
-            match ways.first() {
-                None => "Traffic: nothing was carried to or from this square.".to_string(),
-                Some(&(w, d, m)) => {
-                    let more = ways.get(1).map_or(String::new(), |&(w2, d2, m2)| format!("; the next, {}, {} {}", d2, amount(w2), words[m2 as usize & 3]));
-                    format!("Traffic: the busiest way from this square, to the {d}, carried {} {} in the year{more}.", amount(w), words[m as usize & 3])
-                }
-            }
-        }
-    })
+    (kind.row().said)(r, k, c, which, month)
 }
 
 // ------------------------------------------------------------------ the legend card
@@ -1793,26 +1519,63 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
 #[derive(Component)]
 struct LegendCard;
 
+/// The column's list, which scrolls inside its card (`ui::scroll_list`) when the chosen view's
+/// legend is longer than the room under the clock (a window 720 tall, the Deposits view and its brush).
+#[derive(Component)]
+struct LegendBody;
+
+/// The chosen view's row and its legend under it, which the list scrolls to when a view is chosen.
+#[derive(Component)]
+struct Chosen;
+
 /// Room for a good's name between Back and Next on the price map's card: a label of 24 characters.
 const GOOD_BOX_W: f32 = 172.0;
-/// The card's width inside its padding.
-const CARD_W: f32 = 396.0;
+/// The card's padding either side: its figures are laid out to the column's width less this.
+const CARD_PAD: f32 = 14.0;
 
-/// Choose an overlay (or none).
+/// Choose a ready stack (`READY`), or the plain map.
 #[derive(Component, Clone, Copy)]
-pub struct OverlayChip(pub Option<Overlay>);
+pub struct StackChip(pub Option<usize>);
+
+/// An answer of the column's search: a measure, and the good or kind of ground it takes.
+#[derive(Component, Clone, Copy)]
+pub struct SearchHit(pub M, pub Option<usize>);
+
+/// A row of the stack turned on or off.
+#[derive(Component, Clone, Copy)]
+pub struct RowToggle(pub Row);
+
+/// A row's measure pressed: the search then puts its answer in that row.
+#[derive(Component, Clone, Copy)]
+pub struct RowPick(pub Row);
+
+/// The base under the rows.
+#[derive(Component, Clone, Copy)]
+pub struct BaseChip(pub Base);
+
+/// The column's Stacks: the list of stacks, or the rows of the one shown.
+#[derive(Component, Clone, Copy)]
+pub struct StacksButton;
+
+/// The column's Keep: name the stack shown and keep it.
+#[derive(Component, Clone, Copy)]
+pub struct KeepButton;
+
+/// A stack the player kept, by its place in `MapOverlay::kept`.
+#[derive(Component, Clone, Copy)]
+pub struct KeptChip(pub usize);
 
 /// The good before or after the one whose price is mapped (or the kind of ground).
 #[derive(Component, Clone, Copy)]
 pub struct GoodStep(pub i32);
 
-/// Choose how the view's colours are spread.
+/// Choose how a measure's colours are spread.
 #[derive(Component, Clone, Copy)]
-pub struct RangeChip(pub Range);
+pub struct RangeChip(pub M, pub Range);
 
-/// How the view's figures lie on its tints: evenly (true) or by ratio (false).
+/// How a measure's figures lie on its tints: evenly (true) or by ratio (false).
 #[derive(Component, Clone, Copy)]
-pub struct ScaleChip(pub bool);
+pub struct ScaleChip(pub M, pub bool);
 
 /// The Trend switch: off, or the years it looks back over.
 #[derive(Component, Clone, Copy)]
@@ -1823,36 +1586,196 @@ pub struct TrendChip(pub Option<Span>);
 pub struct MoverRow(pub usize);
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostStartup, setup).add_systems(Update, (input, paint, legend_card).chain());
+    app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, column_input, input, paint, base_scenery, legend_card, reveal).chain());
+}
+
+/// The good follows the trail (docs/designs/map-views.md, "One state"): a
+/// good opened on the panel is the good the measures that take one show. A
+/// good chosen on the map's own search stays until the trail opens another.
+fn follow_trail(ui: Res<crate::ui::UiState>, data: Res<Data>, mut ov: ResMut<MapOverlay>, mut seen: Local<Option<isostate_core::goods_groups::Set>>) {
+    let here = ui.card.here();
+    if here == *seen {
+        return;
+    }
+    *seen = here;
+    if let Some(isostate_core::goods_groups::Set::Good(b)) = here {
+        if let Some(real) = data.r.goods.real.get(b).copied().flatten() {
+            if ov.good != real {
+                ov.good = real;
+            }
+        }
+    }
 }
 
 fn setup(mut commands: Commands) {
-    // above the timeline, beside the side panel; its contents are made by legend_card
-    commands.spawn((
-        ui::card(Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(408.0),
-            bottom: Val::Px(70.0),
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(6.0),
-            padding: UiRect::axes(Val::Px(14.0), Val::Px(9.0)),
-            border_radius: BorderRadius::all(Val::Px(14.0)),
-            ..default()
-        }),
-        LegendCard,
-        crate::showcase::NotInShowcase,
-    ));
+    // the map's column, under the clock (layout.rs); its list scrolls under the wheel (ui.rs's
+    // `wheel_lists`), and its contents are made by legend_card
+    commands
+        .spawn((
+            ui::card(Node {
+                flex_direction: FlexDirection::Column,
+                padding: UiRect::new(Val::Px(CARD_PAD), Val::Px(CARD_PAD - ui::THUMB_ROOM), Val::Px(10.0), Val::Px(10.0)),
+                border_radius: BorderRadius::all(Val::Px(16.0)),
+                ..default()
+            }),
+            bevy::ui::RelativeCursorPosition::default(),
+            crate::layout::Place::fit(crate::layout::Slot::Column),
+            LegendCard,
+            crate::showcase::NotInShowcase,
+        ))
+        .with_children(|p| {
+            let card = p.target_entity();
+            ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(2.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, LegendBody, |_| {});
+        });
 }
 
-/// M steps through the overlays (with Shift, backwards) and G through the
-/// goods of the price and made maps, or the kinds of ground; the chips on the
-/// card do the same by hand, and choose the range.
+/// A view chosen, or its legend grown (the ground's brush taken up on the Deposits view), the list
+/// scrolls as little as it must to show the view's row and its legend whole, or its row at the top
+/// where the legend is longer than the room.
+#[allow(clippy::type_complexity)]
+fn reveal(
+    ov: Res<MapOverlay>,
+    mut last: Local<Option<Stack>>,
+    mut pending: Local<bool>,
+    mut last_h: Local<f32>,
+    chosen: Query<(&ComputedNode, &bevy::ui::UiGlobalTransform), (With<Chosen>, Without<LegendBody>)>,
+    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform), With<LegendBody>>,
+) {
+    if Some(ov.stack) != *last {
+        *last = Some(ov.stack);
+        *pending = ov.on();
+        *last_h = 0.0;
+    }
+    if !ov.on() {
+        return;
+    }
+    let Ok((mut s, list, at)) = body.single_mut() else { return };
+    let spans: Vec<(f32, f32)> = chosen.iter().filter(|(c, _)| c.size().y > 0.0).map(|(c, t)| (t.translation.y - c.size().y / 2.0, t.translation.y + c.size().y / 2.0)).collect();
+    // (laid out the frame after the card was made again)
+    if spans.len() < 2 || list.size().y <= 0.0 {
+        return;
+    }
+    let (top, bottom) = (spans.iter().map(|s| s.0).fold(f32::MAX, f32::min), spans.iter().map(|s| s.1).fold(f32::MIN, f32::max));
+    let grown = *last_h > 0.0 && bottom - top > *last_h + 1.0;
+    *last_h = bottom - top;
+    if !*pending && !grown {
+        return;
+    }
+    *pending = false;
+    let k = list.inverse_scale_factor;
+    let (view_top, room) = (at.translation.y - list.size().y / 2.0, list.size().y);
+    let now = list.scroll_position.y;
+    // in the list's own pixels, from the top of what it holds
+    let (top, bottom) = (top - view_top + now, bottom - view_top + now);
+    let most = (list.content_size().y - room).max(0.0);
+    let want = now.max(bottom - room).min(top).clamp(0.0, most);
+    if (want - now).abs() > 0.5 {
+        s.0.y = want * k;
+    }
+}
+
+/// M steps through the ready stacks (with Shift, backwards) and G through
+/// the goods of the measures that take one, or the kinds of ground; the chips
+/// on the column do the same by hand, choose each measure's range, and the
+/// search's answers put a measure on the map.
+/// The column's rows, its stacks and its search: a row on or off, the row the
+/// search fills, the base; the list of stacks, keeping one and one kept; and
+/// an answer of the search.
+#[allow(clippy::too_many_arguments)]
+fn column_input(
+    data: Res<Data>,
+    mut ov: ResMut<MapOverlay>,
+    mut search: ResMut<crate::search::Search>,
+    hits: Query<(&Interaction, &SearchHit), Changed<Interaction>>,
+    rows: (Query<(&Interaction, &RowToggle), Changed<Interaction>>, Query<(&Interaction, &RowPick), Changed<Interaction>>, Query<(&Interaction, &BaseChip), Changed<Interaction>>),
+    buttons: (Query<&Interaction, (Changed<Interaction>, With<StacksButton>)>, Query<&Interaction, (Changed<Interaction>, With<KeepButton>)>, Query<(&Interaction, &KeptChip), Changed<Interaction>>),
+) {
+    // (the column is drawn again when what it shows changes here)
+    let before = (ov.stack, ov.list, ov.target);
+    // the rows: on and off, the row the search fills, the base
+    let (toggles, picks, bases) = rows;
+    for (i, t) in &toggles {
+        if *i == Interaction::Pressed {
+            ov.toggle(t.0);
+        }
+    }
+    for (i, p) in &picks {
+        if *i == Interaction::Pressed {
+            ov.target = p.0;
+            search.focus = Some(crate::search::MAP);
+            search.version += 1;
+        }
+    }
+    for (i, b) in &bases {
+        if *i == Interaction::Pressed && ov.stack.base != b.0 {
+            ov.stack.base = b.0;
+        }
+    }
+    // the list of stacks, keeping one, and one kept
+    let (stacks, keeps, kepts) = buttons;
+    if stacks.iter().any(|i| *i == Interaction::Pressed) {
+        ov.list = !ov.list;
+    }
+    if keeps.iter().any(|i| *i == Interaction::Pressed) {
+        let name = ov.ready().map_or("", |i| READY[i].name).to_string();
+        search.set(crate::search::NAME, &name);
+        search.focus = Some(crate::search::NAME);
+    }
+    for (i, k) in &kepts {
+        if *i == Interaction::Pressed {
+            if let Some(kept) = ov.kept.get(k.0).cloned() {
+                ov.stack = kept.stack;
+                ov.list = false;
+                if let Some(g) = kept.good.and_then(|g| data.r.header.goods.iter().position(|x| x.name == g)) {
+                    ov.good = g;
+                }
+            }
+        }
+    }
+    // an answer of the search, pressed or taken by Enter: the measure in the row the search
+    // fills, or with the stacks listed or the map plain, on the map by itself; with its good
+    let fits = (!ov.list && ov.on()).then_some(ov.target);
+    let enter = search.enter.take();
+    let mut hit = hits.iter().find(|(i, _)| **i == Interaction::Pressed).map(|(_, h)| *h);
+    if enter == Some(crate::search::MAP) {
+        hit = hit.or_else(|| search_hits(&data.r, search.of(crate::search::MAP), fits).first().copied());
+    }
+    if let Some(SearchHit(m, which)) = hit {
+        match fits {
+            Some(row) => ov.stack.set(row, Some(m)),
+            None => ov.show(m),
+        }
+        match (m.row().takes, which) {
+            (Takes::Good, Some(g)) => ov.good = g,
+            (Takes::Ground, Some(i)) => ov.deposit = i,
+            _ => {}
+        }
+        search.clear(crate::search::MAP);
+    }
+    // a stack named and kept: in place of one of the same name
+    if enter == Some(crate::search::NAME) {
+        let name = search.of(crate::search::NAME).trim().to_string();
+        if !name.is_empty() && ov.on() {
+            let good = ov.stack.layers().any(|(_, m)| m.row().takes == Takes::Good).then(|| data.r.header.goods.get(ov.good).map(|g| g.name.clone())).flatten();
+            let kept = Kept { name: name.clone(), stack: ov.stack, good };
+            ov.kept.retain(|k| k.name != name);
+            ov.kept.push(kept);
+            write_kept(&ov.kept);
+            ov.version += 1;
+        }
+        search.clear(crate::search::NAME);
+    }
+    if (ov.stack, ov.list, ov.target) != before {
+        ov.version += 1;
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn input(
     keys: Res<ButtonInput<KeyCode>>,
     data: Res<Data>,
     mut ov: ResMut<MapOverlay>,
-    chips: Query<(&Interaction, &OverlayChip), Changed<Interaction>>,
+    chips: Query<(&Interaction, &StackChip), Changed<Interaction>>,
     steps: Query<(&Interaction, &GoodStep), Changed<Interaction>>,
     ranges: Query<(&Interaction, &RangeChip), Changed<Interaction>>,
     scales: Query<(&Interaction, &ScaleChip), Changed<Interaction>>,
@@ -1881,19 +1804,22 @@ fn input(
             }
         }
     }
+
     let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
     // while a card wants an answer the keys are the card's, as with the panels' keys
     if keys.just_pressed(KeyCode::KeyM) && !cards.0 {
         ov.step(shift);
     }
+    let main = ov.stack.main();
+    let takes = main.map_or(Takes::Nothing, |m| m.row().takes);
     let mut turn = 0;
-    if keys.just_pressed(KeyCode::KeyG) && matches!(ov.kind, Some(Overlay::Price | Overlay::Made | Overlay::Deposits)) && !cards.0 {
+    if keys.just_pressed(KeyCode::KeyG) && takes != Takes::Nothing && !cards.0 {
         turn = if shift { -1 } else { 1 };
     }
     for (i, chip) in &chips {
         if *i == Interaction::Pressed {
-            // the pill, which shows while the map is plain, brings back the last overlay
-            let want = if chip.0.is_none() && ov.kind.is_none() { Some(ov.last) } else { chip.0 };
+            // the stack shown, pressed again, leaves the map plain
+            let want = if chip.0 == ov.ready() && ov.on() { None } else { chip.0 };
             ov.set(want);
         }
     }
@@ -1903,26 +1829,25 @@ fn input(
         }
     }
     for (i, c) in &ranges {
-        if *i == Interaction::Pressed {
-            if let Some(kind) = ov.kind {
-                if ov.range(kind) != c.0 {
-                    ov.ranges.insert(kind, c.0);
-                }
-            }
+        if *i == Interaction::Pressed && ov.range(c.0) != c.1 {
+            ov.ranges.insert(c.0, c.1);
         }
     }
     for (i, c) in &scales {
-        if *i == Interaction::Pressed {
-            if let Some(kind) = ov.kind {
-                if ov.log(kind) == c.0 {
-                    ov.set_even(kind, c.0);
-                }
-            }
+        if *i == Interaction::Pressed && ov.log(c.0) == c.1 {
+            ov.set_even(c.0, c.1);
         }
     }
     if turn != 0 {
-        if ov.kind == Some(Overlay::Deposits) {
-            ov.deposit = (ov.deposit as i32 + turn).rem_euclid(KINDS.len() as i32) as usize;
+        if takes == Takes::Ground {
+            // a kind the record holds none of is stepped over (a region holds a few of the grounds)
+            let n = KINDS.len() as i32;
+            for _ in 0..n {
+                ov.deposit = (ov.deposit as i32 + turn).rem_euclid(n) as usize;
+                if kind_held(&data.r, ov.deposit) {
+                    break;
+                }
+            }
         } else {
             let n = data.r.header.goods.len() as i32;
             // a good that has not begun by the year on the clock is stepped over (docs/rules/tree.md)
@@ -1937,18 +1862,78 @@ fn input(
     }
 }
 
-/// The ends of a view in year `k` under its range, from the years' own ends
-/// kept in the cache: those the cache lacks are reckoned here when they are
-/// few (a year that has just arrived) or every year must be (a still), and
-/// otherwise off the main thread, the year's own ends standing in until they
-/// come. Returns the scaling, and whether it is the one asked for.
-#[allow(clippy::too_many_arguments)]
-fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: Overlay, which: usize, range: Range, span: Option<Span>, stills: bool) -> Scaling {
-    let r = &data.r;
-    let log = Scaling::log_of(kind, span, ov.log(kind));
-    let key = (kind, which, span, log);
-    let filled = r.filled.min(r.ny);
-    // a reckoning that has come back: kept, and the map painted again
+/// The answers to a search over the measures: each measure whose term the
+/// words begin, then for a measure that takes a good or a kind of ground,
+/// each good or kind the words begin, the measure's term with it ("Prices ·
+/// Coal"). At most `HITS`.
+pub fn search_hits(r: &Replay, words: &str, fits: Option<Row>) -> Vec<SearchHit> {
+    let words = words.trim();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let mut out = search_all(r, words);
+    if let Some(row) = fits {
+        out.retain(|h| h.0.row().rows.contains(&row));
+    }
+    out.truncate(HITS);
+    out
+}
+
+fn search_all(r: &Replay, words: &str) -> Vec<SearchHit> {
+    let mut out: Vec<SearchHit> = M::all().filter(|m| crate::search::matches(words, m.row().term) || crate::search::matches(words, m.word())).map(|m| SearchHit(m, None)).collect();
+    // the words may name the measure and the good together ("price coal"), or the good alone
+    let split = |m: M| -> Vec<String> {
+        let mut rest = Vec::new();
+        for w in words.split_whitespace() {
+            if !(crate::search::matches(w, m.row().term) || crate::search::matches(w, m.word())) {
+                rest.push(w.to_string());
+            }
+        }
+        rest
+    };
+    for m in M::all() {
+        let rest = split(m).join(" ");
+        if rest.is_empty() {
+            continue;
+        }
+        match m.row().takes {
+            Takes::Good => {
+                for (g, good) in r.header.goods.iter().enumerate() {
+                    if crate::search::matches(&rest, &good.label) || crate::search::matches(&rest, &good.name) {
+                        out.push(SearchHit(m, Some(g)));
+                    }
+                }
+            }
+            Takes::Ground => {
+                // (the grounds the region holds: a region holds a few of them)
+                for (i, k) in KINDS.iter().enumerate().filter(|&(i, _)| kind_held(r, i)) {
+                    if crate::search::matches(&rest, k.label) {
+                        out.push(SearchHit(m, Some(i)));
+                    }
+                }
+            }
+            Takes::Nothing => {}
+        }
+    }
+    out
+}
+
+/// The most answers the search lists.
+pub const HITS: usize = 8;
+
+/// An answer's words: the measure's term, and the good or kind it takes.
+pub fn hit_words(r: &Replay, h: &SearchHit) -> String {
+    let term = h.0.row().term;
+    match (h.0.row().takes, h.1) {
+        (Takes::Good, Some(g)) => format!("{term} \u{00b7} {}", r.header.goods.get(g).map_or("", |g| g.label.as_str())),
+        (Takes::Ground, Some(i)) => format!("{term} \u{00b7} {}", KINDS.get(i).map_or("", |k| k.label)),
+        _ => term.to_string(),
+    }
+}
+
+/// A reckoning of years' ends off the main thread that has come back: kept,
+/// and the version raised so that the map is painted again.
+fn collect_ends(ov: &mut MapOverlay) {
     if let Some((_, task)) = ov.ends.task.as_mut() {
         if let Some(done) = bevy::tasks::futures::check_ready(task) {
             let (tkey, _) = ov.ends.task.take().unwrap();
@@ -1962,8 +1947,22 @@ fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: Overlay, which:
             ov.ends.version += 1;
         }
     }
+}
+
+/// The ends of a view in year `k` under its range, from the years' own ends
+/// kept in the cache: those the cache lacks are reckoned here when they are
+/// few (a year that has just arrived) or every year must be (a still), and
+/// otherwise off the main thread, the year's own ends standing in until they
+/// come. Returns the scaling, and whether it is the one asked for.
+#[allow(clippy::too_many_arguments)]
+fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: M, which: usize, range: Range, span: Option<Span>, stills: bool) -> Scaling {
+    let r = &data.r;
+    let log = Scaling::log_of(kind, span, ov.log(kind));
+    let key = (kind, which, span, log);
+    let filled = r.filled.min(r.ny);
+    collect_ends(ov);
     // the town ground's whole run is its own scale, and needs no years
-    if kind == Overlay::Growth && range == Range::Whole && span.is_none() {
+    if kind == M::GROWTH && range == Range::Whole && span.is_none() {
         return Scaling { range, ends: None, log };
     }
     let want = match range {
@@ -2008,8 +2007,10 @@ fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: Overlay, which:
     Scaling { range, ends: ranges::ends(range, &years, k), log }
 }
 
-/// Write the chosen overlay for the year on the clock into the ground's
-/// texture, and turn the wash on or off. Runs only when one of them changes.
+/// Paint each row of the stack for the year on the clock: the Colour row (or
+/// the paper of the base) into the ground's texture with the Borders row's
+/// lines, and the legends and scales of the rest; and turn the wash on or
+/// off. Runs only when one of them changes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn paint(
     mut ov: ResMut<MapOverlay>,
@@ -2030,108 +2031,271 @@ pub(crate) fn paint(
     if good != ov.good {
         ov.good = good;
     }
+    let stack = ov.stack;
+    let colour = stack.get(Row::Colour);
     // prices and wages go by the month where the clock shows one and the month is held
-    let month = match ov.kind {
-        Some(Overlay::Price | Overlay::Wages) => month_shown(&months, tl.t, crate::shown_date(&tl, &data, live.as_deref(), stills.is_some()).is_some()),
+    let month = match colour {
+        Some(m) if m.row().monthly => month_shown(&months, tl.t, crate::shown_date(&tl, &data, live.as_deref(), stills.is_some()).is_some()),
         _ => None,
     };
-    let which = ov.kind.map_or(0, |kind| ov.which(kind));
-    let range = ov.kind.filter(|k| k.scaled()).map(|k| ov.range(k));
     let span = ov.trend_shown();
+    // (a trend is of whole years, and takes no month)
+    let month = if span.is_some() { None } else { month };
     // a reckoning off the main thread that has landed moves the version, and the map is painted again
-    if let Some((_, task)) = ov.ends.task.as_ref() {
-        if task.is_finished() {
-            if let (Some(kind), Some(range)) = (ov.kind, range) {
-                scaling_for(&mut ov, &data, k, kind, which, range, span, stills.is_some());
-            }
-        }
-    }
+    collect_ends(&mut ov);
     // GROUND-BRUSH: the brush's preview is let go once the year after its strokes has come with them
     if !ov.preview.cells.is_empty() && r.filled > ov.preview.from + 1 {
         ov.preview = Preview::default();
     }
-    // (a trend is of whole years, and takes no month)
-    let month = if span.is_some() { None } else { month };
-    let log = ov.kind.is_some_and(|kind| ov.log(kind));
-    let key = (ov.kind, which, k, r.filled, month, range, span, ov.ends.version, log);
-    if ov.painted == Some(key) {
+    let key = |ov: &MapOverlay| Painted {
+        stack,
+        rows: Row::ALL.map(|row| stack.get(row).map_or((0, None, false), |m| (ov.which(m), m.scaled().then(|| ov.range(m)), ov.log(m)))),
+        k,
+        filled: r.filled,
+        month,
+        span,
+        ends: ov.ends.version,
+    };
+    if ov.painted == Some(key(&ov)) {
         return;
     }
     let month = month.map(|t| Month::of(r, &months, t));
-    let w = match (ov.kind, range, span) {
-        (Some(kind), Some(range), Some(span)) => {
-            let scaling = scaling_for(&mut ov, &data, k, kind, which, range, Some(span), stills.is_some());
-            ov.scale = None;
-            Some(trend_wash(r, k, kind, which, span, scaling))
+    let mut legends: [Option<Legend>; NROWS] = Default::default();
+    let mut scales = [None; NROWS];
+    let mut w: Option<Wash> = None;
+    let mut marks = Marks::default();
+    let mut band: Option<Vec<u8>> = None;
+    for (row, m) in stack.layers() {
+        let which = ov.which(m);
+        let here = |want: bool| if want { month.as_ref() } else { None };
+        let scaling = m.scaled().then(|| ov.range(m)).map(|range| scaling_for(&mut ov, &data, k, m, which, range, span.filter(|_| row == Row::Colour), stills.is_some()));
+        match row {
+            Row::Colour => {
+                let painted = match (scaling, span) {
+                    (Some(scaling), Some(span)) => trend_wash(r, k, m, which, span, scaling),
+                    (Some(scaling), None) => {
+                        scales[row as usize] = scaling.ends.map(|e| Scale::of(e, scaling.log));
+                        wash(r, k, m, which, here(m.row().monthly), scaling)
+                    }
+                    (None, _) => wash(r, k, m, which, here(m.row().monthly), Scaling { range: Range::Year, ends: None, log: false }),
+                };
+                legends[row as usize] = Some(painted.legend.clone());
+                w = Some(painted);
+            }
+            Row::Contours => {
+                let sc = scaling.and_then(|s| s.ends.map(|e| Scale::of(e, s.log)));
+                let grid = m.row().grid.and_then(|g| g(r, k, which));
+                let title = format!("{} in {}", m.row().term, r.y0 + k as i32);
+                match (sc, grid) {
+                    (Some(sc), Some(grid)) => {
+                        let (levels, words) = contour_levels(m, &sc);
+                        let (cells, labels) = contour_band(r, &grid, &levels, &words);
+                        band = Some(cells);
+                        marks.contours = labels;
+                        scales[row as usize] = Some(sc);
+                        let every = if levels.len() >= 2 && !sc.log { format!("every {}", (m.row().tick)(levels[1] - levels[0])) } else { "at round figures".to_string() };
+                        let note = format!("{} as lines {every}, each labelled with its figure.", m.row().term);
+                        legends[row as usize] = Some(Legend { ends: format!("{} lines", levels.len()), ..measure::no_scale(title, note) });
+                    }
+                    _ => legends[row as usize] = Some(measure::no_scale(title, "No figures to draw lines through this year.".into())),
+                }
+            }
+            Row::Towns | Row::Labels => {
+                let Some(town) = m.row().town else { continue };
+                let values: Vec<(usize, f32)> = (0..r.n_towns.min(r.header.towns.len())).filter(|&t| r.town_active.get(k * r.n_towns + t).is_some_and(|&a| a > 0)).filter_map(|t| town(r, k, which, t).map(|v| (t, v))).filter(|v| v.1.is_finite() && v.1 > 0.0).collect();
+                let label = r.header.goods.get(which).map_or(String::new(), |g| g.label.to_lowercase());
+                let term = match m.row().takes {
+                    Takes::Good => format!("{} \u{00b7} {label}", m.row().term),
+                    _ => m.row().term.to_string(),
+                };
+                if row == Row::Towns {
+                    // a disc's area is its figure: the greatest this year is the widest
+                    let top = values.iter().map(|v| v.1).fold(0.0f32, f32::max);
+                    let hi = round_up(top);
+                    marks.discs = values.iter().map(|&(t, v)| (t, (DISC_MAX * (v / hi.max(1e-9)).sqrt()).max(3.0))).collect();
+                    let tick = m.row().tick;
+                    let note = format!("{term} at each town, as a disc whose area is the figure. The widest stands for {}.", tick(hi));
+                    let sizes = vec![(DISC_MAX * 0.5, tick(hi / 4.0)), (DISC_MAX, tick(hi))];
+                    legends[row as usize] = Some(Legend { ticks: sizes.iter().map(|s| (s.0, s.1.clone())).collect(), ends: format!("{} to {}", tick(hi / 4.0), tick(hi)), ..measure::no_scale(term, note) });
+                } else {
+                    let words = |v: f32| if m.row().money { coin(v) } else { (m.row().tick)(v) };
+                    marks.figures = values.iter().map(|&(t, v)| (t, words(v))).collect();
+                    let note = format!("{term}, written under each town's name.");
+                    legends[row as usize] = Some(measure::no_scale(term, note));
+                }
+            }
+            Row::Flows | Row::Borders => {
+                let painted = match scaling {
+                    Some(scaling) => {
+                        scales[row as usize] = scaling.ends.map(|e| Scale::of(e, scaling.log));
+                        wash(r, k, m, which, None, scaling)
+                    }
+                    None => wash(r, k, m, which, None, Scaling { range: Range::Year, ends: None, log: false }),
+                };
+                let mut l = painted.legend;
+                if row == Row::Borders {
+                    l = measure::no_scale(format!("{} in {}", m.row().term, r.y0 + k as i32), "Lines where one town's market area meets the next.".into());
+                }
+                legends[row as usize] = Some(l);
+            }
         }
-        (Some(kind), Some(range), None) => {
-            let scaling = scaling_for(&mut ov, &data, k, kind, which, range, None, stills.is_some());
-            ov.scale = scaling.ends.map(|e| Scale::of(e, scaling.log));
-            Some(wash(r, k, kind, which, month.as_ref(), scaling))
+    }
+    // the base: paper where no Colour lies over it
+    if w.is_none() && stack.base == Base::Paper {
+        w = Some(Wash { cells: paper(r, k), under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.5, lines: false });
+    }
+    // the Borders row: each square's market is its region, and the regions are ruled round; with
+    // nothing under them the lines alone are drawn over the ground as it is
+    let tint = if w.is_some() { 1.0 } else { 0.0 };
+    let borders = stack.get(Row::Borders) == Some(M::AREAS);
+    if borders {
+        let w = w.get_or_insert_with(|| Wash { cells: vec![0u8; r.n * 4], under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.06, lines: true });
+        for c in (0..r.n).filter(|&c| land(r, c)) {
+            w.cells[c * 4 + 3] = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
         }
-        (Some(kind), None, _) => {
-            ov.scale = None;
-            Some(wash(r, k, kind, which, month.as_ref(), Scaling { range: Range::Year, ends: None, log: false }))
+        w.lines = true;
+    }
+    if let (Some(w), Some(m), Some(sc)) = (w.as_mut(), colour, scales[Row::Colour as usize]) {
+        if m.row().takes == Takes::Ground && span.is_none() {
+            paint_preview(&mut w.cells, &ov.preview, k, ov.which(m), &sc);
         }
-        _ => {
-            ov.scale = None;
-            None
-        }
-    };
-    let mut w = w;
-    if let (Some(w), Some(Overlay::Deposits), Some(sc)) = (w.as_mut(), ov.kind, ov.scale) {
-        paint_preview(&mut w.cells, &ov.preview, k, which, &sc);
+    }
+    ov.scales = scales;
+    if ov.marks != marks {
+        ov.marks = marks;
     }
     let handle = mats.get(&sm.terrain).map(|m| m.extension.overlay.clone());
-    // the tints, and under them how each lies (`Lie`): nothing but the land for most views
+    // the tints, under them how each lies (`Lie`: nothing but the land for most measures), and
+    // under that the Contours row's field
     let built = w.as_ref().is_some_and(|w| w.under.chunks(4).any(|t| t[0] != 0));
-    if let (Some(w), Some(h)) = (&w, &handle) {
-        if let Some(mut img) = images.get_mut(h) {
-            let mut data = w.cells.clone();
-            if built {
-                data.extend_from_slice(&w.under);
-            } else {
-                data.resize(w.cells.len() * 2, 0);
+    if w.is_some() || band.is_some() {
+        if let Some(mut img) = handle.as_ref().and_then(|h| images.get_mut(h)) {
+            let mut data = w.as_ref().map_or_else(|| vec![0u8; r.n * 4], |w| w.cells.clone());
+            match w.as_ref().filter(|_| built) {
+                Some(w) => data.extend_from_slice(&w.under),
+                None => data.resize(r.n * 8, 0),
+            }
+            match &band {
+                Some(b) => data.extend_from_slice(b),
+                None => data.resize(r.n * 12, 0),
             }
             img.data = Some(data);
         }
     }
     // the material is touched only when the wash goes on or off or changes its
-    // kind; a new year of the same overlay is new texels and nothing more
+    // kind; a new year of the same measure is new texels and nothing more
     let Some(now) = mats.get(&sm.terrain).map(|m| m.extension.params) else { return };
-    let want = match &w {
-        Some(w) => (STRENGTH, w.soft, if w.lines { 1.0 } else { 0.0 }, if built { 1.0 } else { 0.0 }),
-        None => (0.0, now.overlay_soft, now.overlay_lines, 0.0),
+    let base = match stack.base {
+        Base::Diorama => 0.0,
+        Base::Faded => 1.0,
+        Base::Paper => 2.0,
     };
-    if (now.overlay, now.overlay_soft, now.overlay_lines, now.overlay_built) != want {
+    let contours = if band.is_some() { 1.0 } else { 0.0 };
+    let want = match &w {
+        // (2 for the Borders row's dashed boundaries, 1 for a view's own solid lines)
+        Some(w) => (STRENGTH, w.soft, if borders { 2.0 } else if w.lines { 1.0 } else { 0.0 }, if built { 1.0 } else { 0.0 }, tint, base, contours),
+        None => (0.0, now.overlay_soft, now.overlay_lines, 0.0, 1.0, base, contours),
+    };
+    if (now.overlay, now.overlay_soft, now.overlay_lines, now.overlay_built, now.overlay_tint, now.base, now.contours) != want {
         if let Some(mut m) = mats.get_mut(&sm.terrain) {
             let p = &mut m.extension.params;
-            (p.overlay, p.overlay_soft, p.overlay_lines, p.overlay_built) = want;
+            (p.overlay, p.overlay_soft, p.overlay_lines, p.overlay_built, p.overlay_tint, p.base, p.contours) = want;
         }
     }
     // the woods would hide the wash under their leaves, so on a map view the trees
     // stand aside; towns, works, roads and railways stay, being what the figures follow.
-    // Nothing is hidden here: `show_trees` in main.rs reads `kind` and settles what shows
+    // Nothing is hidden here: `show_trees` in main.rs reads the stack and settles what shows
     // of the trees together with the season, which used to put the leaves back
     // (the key is taken again: the ends' version may have moved while they were reckoned)
-    let which = ov.kind.map_or(0, |kind| ov.which(kind));
-    let log = ov.kind.is_some_and(|kind| ov.log(kind));
-    ov.painted = Some((ov.kind, which, k, r.filled, month.as_ref().map(|m| m.t), range, span, ov.ends.version, log));
-    let legend = w.map(|w| w.legend);
-    if ov.legend != legend {
-        ov.legend = legend;
+    ov.painted = Some(key(&ov));
+    if ov.legends != legends {
+        ov.legends = legends;
         ov.version += 1;
     }
 }
 
+/// A figure rounded up to one, two or five times a power of ten: the widest disc's.
+fn round_up(v: f32) -> f32 {
+    if !(v > 0.0) || !v.is_finite() {
+        return 1.0;
+    }
+    let p = 10f32.powf(v.log10().floor());
+    [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * p).find(|&x| x >= v * 0.9999).unwrap_or(10.0 * p)
+}
+
+/// The Contours row's lines: at the legend's round figures, and on an even
+/// scale halfway between them too; each with its words.
+fn contour_levels(m: M, sc: &Scale) -> (Vec<f32>, Vec<String>) {
+    let ticks = ranges::ticks(sc.lo, sc.hi, sc.log);
+    let mut levels = Vec::new();
+    for (i, &t) in ticks.iter().enumerate() {
+        if i > 0 && !sc.log {
+            levels.push(0.5 * (ticks[i - 1] + t));
+        }
+        levels.push(t);
+    }
+    let words = levels.iter().map(|&v| (m.row().tick)(v)).collect();
+    (levels, words)
+}
+
+/// The third band of the overlay's texture (terrain.wesl `contour_tap`): for
+/// each square, where its figure lies among the contours' `levels`, 0 at the
+/// first and 1 at each next, plus one, in sixteen bits of r and g, and in b
+/// whether it has a figure. And where the contours' labels stand: along each
+/// line, apart from the others and from the map's edge.
+pub fn contour_band(r: &Replay, grid: &[f32], levels: &[f32], words: &[String]) -> (Vec<u8>, Vec<((f32, f32), String)>) {
+    let mut cells = vec![0u8; r.n * 4];
+    if levels.len() < 2 {
+        return (cells, Vec::new());
+    }
+    let n = levels.len();
+    let at = |v: f32| -> f32 {
+        let i = levels.partition_point(|&l| l <= v).clamp(1, n - 1);
+        let (a, b) = (levels[i - 1], levels[i]);
+        (i - 1) as f32 + (v - a) / (b - a).max(1e-9)
+    };
+    // (a figure right on a level is put a little above it: a plateau at a round figure, as reach
+    // often is, would otherwise be one line all over)
+    let lift = |u: f32| if (u - u.round()).abs() < 0.02 { u.round() + 0.03 } else { u };
+    let u: Vec<Option<f32>> = grid.iter().map(|&v| v.is_finite().then(|| lift(at(v)).clamp(-0.99, n as f32 - 0.01))).collect();
+    for (c, u) in u.iter().enumerate() {
+        if let Some(u) = u {
+            let q = ((u + 1.0) * 256.0).round().clamp(0.0, 65535.0) as u16;
+            cells[c * 4..c * 4 + 4].copy_from_slice(&[(q >> 8) as u8, q as u8, 255, 255]);
+        }
+    }
+    // the labels: where a line crosses between two squares' middles, kept nine squares from any
+    // other and three from the edge, at most four to a line
+    let mut labels: Vec<((f32, f32), String)> = Vec::new();
+    let mut per = vec![0usize; n];
+    let (w, h) = (r.w, r.h);
+    for y in 3..h.saturating_sub(3) {
+        for x in 3..w.saturating_sub(4) {
+            let (c, d) = (y * w + x, y * w + x + 1);
+            let (Some(a), Some(b)) = (u[c], u[d]) else { continue };
+            let (lo, hi) = (a.min(b), a.max(b));
+            let Some(i) = (lo.floor() as i64 + 1..=hi.floor() as i64).find(|&i| i >= 0 && (i as usize) < n && (i as f32) > lo && (i as f32) <= hi) else { continue };
+            let i = i as usize;
+            let f = (i as f32 - a) / (b - a);
+            let p = (x as f32 + 0.5 + f, y as f32 + 0.5);
+            if per[i] >= 4 || labels.iter().any(|(q, _)| (q.0 - p.0).hypot(q.1 - p.1) < 9.0) {
+                continue;
+            }
+            per[i] += 1;
+            labels.push((p, words[i].clone()));
+        }
+    }
+    (cells, labels)
+}
+
 /// An empty overlay texture, for the ground material to start with: a texel
-/// a cell, the tints in its upper half and how each lies in its lower
-/// (`Lie`), so twice as tall as the map.
+/// a cell, the tints in its first band, how each lies in its second (`Lie`),
+/// and the Contours row's field in its third, so three times as tall as the map.
 pub fn blank(r: &Replay) -> Image {
     let mut img = terrain::cell_image(r, vec![0; r.n * 4], TextureFormat::Rgba8Unorm);
-    let size = bevy::render::render_resource::Extent3d { width: r.w as u32, height: 2 * r.h as u32, depth_or_array_layers: 1 };
+    let size = bevy::render::render_resource::Extent3d { width: r.w as u32, height: 3 * r.h as u32, depth_or_array_layers: 1 };
     img.texture_descriptor.size = size;
-    img.data = Some(vec![0; r.n * 8]);
+    img.data = Some(vec![0; r.n * 12]);
     img
 }
 
@@ -2143,23 +2307,39 @@ fn scale_tip() -> crate::tips::Tip {
     crate::tips::Tip::new("Scale", crate::tips::TipBody { term: "Scale".to_string(), says: g.pieces(SCALE_SAYS, None), ..default() })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn legend_card(
     mut commands: Commands,
     mut ov: ResMut<MapOverlay>,
     data: Res<Data>,
     font: Res<UiFont>,
     icons: Res<crate::icons::Icons>,
+    search: Res<crate::search::Search>,
     sheet: Option<Res<crate::shots::Sheet>>,
-    mut card: Query<(Entity, Option<&Children>, &mut Visibility), With<LegendCard>>,
+    layout: Res<crate::layout::Layout>,
+    mut drawn: Local<(f32, u64)>,
+    mut card: Query<&mut Visibility, With<LegendCard>>,
+    body: Query<(Entity, Option<&Children>), With<LegendBody>>,
 ) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
-    if ov.card == Some(ov.version) {
+    // the stacks kept, read once (and not in the standard shots, which are the same everywhere)
+    if !ov.kept_read {
+        ov.kept_read = true;
+        if sheet.is_none() {
+            ov.kept = read_kept();
+        }
+        ov.version += 1;
+    }
+    // the legend's figures are laid out to the column's width, which a narrower window narrows
+    let card_w = (layout.rects.column.w - 2.0 * CARD_PAD).max(160.0);
+    if ov.card == Some(ov.version) && *drawn == (card_w, search.version) {
         return;
     }
-    let Ok((e, children, mut vis)) = card.single_mut() else { return };
-    // the standard shots are of the island: the Map views button is left out of them, as the news is
-    vis.set_if_neq(if sheet.is_some() && ov.kind.is_none() { Visibility::Hidden } else { Visibility::Inherited });
+    let (Ok(mut vis), Ok((e, children))) = (card.single_mut(), body.single()) else { return };
+    // the standard shots are of the island: the map's column is left out of them while the map is plain, as the news is
+    vis.set_if_neq(if sheet.is_some() && !ov.on() { Visibility::Hidden } else { Visibility::Inherited });
     ov.card = Some(ov.version);
+    *drawn = (card_w, search.version);
     if let Some(ch) = children {
         for c in ch.iter() {
             commands.entity(c).despawn();
@@ -2167,154 +2347,373 @@ fn legend_card(
     }
     let f = font.0.clone();
     let accent = Color::srgb(0.55, 0.42, 0.30);
-    let (kind, legend, trend_on) = (ov.kind, ov.legend.clone(), ov.trend);
-    let chosen = match kind {
-        Some(Overlay::Deposits) => KINDS.get(ov.deposit).map(|k| k.label.to_string()).unwrap_or_default(),
-        _ => data.r.header.goods.get(ov.good).map(|g| g.label.clone()).unwrap_or_default(),
+    let r = &data.r;
+    let ready = ov.ready();
+    let typed = search.of(crate::search::MAP).trim().to_string();
+    let naming = search.focus == Some(crate::search::NAME);
+    let rows_shown = ov.on() && !ov.list;
+    let good_of = |m: M| match m.row().takes {
+        Takes::Ground => KINDS.get(ov.deposit).map(|k| k.label.to_string()),
+        Takes::Good => r.header.goods.get(ov.good).map(|g| g.label.clone()),
+        Takes::Nothing => None,
     };
     commands.entity(e).with_children(|p| {
-        let (Some(kind), Some(l)) = (kind, legend) else {
-            // the map is plain: a pill that brings the overlays back
-            p.spawn((
-                Node { align_items: AlignItems::Center, column_gap: Val::Px(7.0), padding: UiRect::axes(Val::Px(9.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
-                BackgroundColor(ui::BTN),
-                Interaction::default(),
-                FocusPolicy::Block,
-                ui::Hoverable,
-                OverlayChip(None),
-            ))
-            .with_children(|row| {
-                row.spawn(crate::icons::icon(&icons.map, 16.0, INK));
-                row.spawn(text(&f, "Map views", 13.5, INK));
-                ui::keycap(row, &f, "M");
+        // the head: Map, the list of stacks, and Plain map while a view is on
+        p.spawn(Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(7.0), margin: UiRect::bottom(Val::Px(2.0)), ..default() }).with_children(|row| {
+            row.spawn(crate::icons::icon(&icons.map, 17.0, INK));
+            row.spawn(text(&f, "Map", 19.0, INK));
+            row.spawn(Node { flex_grow: 1.0, ..default() });
+            ui::keycap(row, &f, "M");
+            if ov.on() {
+                ui::small_button(row, &f, if ov.list { "Rows" } else { "Stacks" }, StacksButton);
+                ui::small_button(row, &f, "Plain map", StackChip(None));
+            }
+        });
+        if rows_shown {
+            // the stack's name, and Keep, which names it and keeps it
+            p.spawn(Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
+                let name = ready.map_or_else(|| ov.kept.iter().find(|k| k.stack == ov.stack).map_or("Own".to_string(), |k| k.name.clone()), |i| READY[i].name.to_string());
+                row.spawn(text(&f, "Stack", 12.0, MUTED));
+                row.spawn((text(&f, &name, 13.0, INK), Node { flex_grow: 1.0, ..default() }));
+                if !naming {
+                    ui::small_button(row, &f, "Keep", KeepButton);
+                }
+            });
+            if naming {
+                p.spawn(Node { margin: UiRect::vertical(Val::Px(2.0)), ..default() }).with_children(|row| {
+                    crate::search::field(row, &f, crate::search::NAME, card_w, "Name of the stack", &search);
+                });
+            }
+        }
+        // the search over the measures, and while it holds words, its answers in place of the list
+        let fits = rows_shown.then_some(ov.target);
+        p.spawn(Node { margin: UiRect::vertical(Val::Px(3.0)), ..default() }).with_children(|row| {
+            let hint = match fits {
+                Some(row) => format!("Search {}", row_word(row).to_lowercase()),
+                None => "Search measures".to_string(),
+            };
+            crate::search::field(row, &f, crate::search::MAP, card_w, &hint, &search);
+        });
+        if !typed.is_empty() {
+            let hits = search_hits(r, &typed, fits);
+            if hits.is_empty() {
+                p.spawn(text(&f, "No measure", 13.0, MUTED));
+            }
+            for h in hits {
+                p.spawn((
+                    Node { width: Val::Px(card_w), align_items: AlignItems::Center, padding: UiRect::axes(Val::Px(6.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+                    BackgroundColor(Color::NONE),
+                    Interaction::default(),
+                    FocusPolicy::Block,
+                    ui::Hoverable,
+                    ui::ClearAtRest,
+                    h,
+                ))
+                .with_children(|row| {
+                    row.spawn((text(&f, &hit_words(r, &h), 14.0, INK), TextLayout::default().with_no_wrap()));
+                });
+            }
+            return;
+        }
+        if rows_shown {
+            // the rows, from the top as they lie on the map, and the base under them
+            for row in Row::ALL.into_iter().rev() {
+                let m = ov.stack.get(row);
+                if !M::all().any(|m| m.row().rows.contains(&row)) {
+                    continue;
+                }
+                let line = p.spawn((Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(7.0), padding: UiRect::axes(Val::Px(2.0), Val::Px(1.0)), ..default() },)).id();
+                let on = m.is_some();
+                let chosen = rows_shown && ov.target == row;
+                p.commands().entity(line).with_children(|line| {
+                    // the box that turns it on and off
+                    line.spawn((
+                        Node { width: Val::Px(13.0), height: Val::Px(13.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() },
+                        BackgroundColor(if on { accent } else { Color::NONE }),
+                        BorderColor::all(if on { accent } else { MUTED }),
+                        Interaction::default(),
+                        FocusPolicy::Block,
+                        RowToggle(row),
+                    ));
+                    line.spawn((text(&f, row_word(row), 12.5, MUTED), Node { width: Val::Px(66.0), ..default() }));
+                    // its measure, which a press makes the row the search fills
+                    let words = m.map_or("none".to_string(), |m| match good_of(m) {
+                        Some(g) => format!("{} \u{00b7} {}", m.row().term, g.to_lowercase()),
+                        None => m.row().term.to_string(),
+                    });
+                    line.spawn((
+                        Node { flex_grow: 1.0, padding: UiRect::axes(Val::Px(5.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+                        BackgroundColor(if chosen { ui::PAPER_2 } else { Color::NONE }),
+                        Interaction::default(),
+                        FocusPolicy::Block,
+                        ui::Hoverable,
+                        RowPick(row),
+                    ))
+                    .with_children(|b| {
+                        let mut t = b.spawn((text(&f, &words, 13.5, if on { INK } else { MUTED }), TextLayout::default().with_no_wrap()));
+                        if let Some(l) = ov.legends[row as usize].as_ref().filter(|l| !l.note.is_empty()) {
+                            t.insert(crate::tips::Tip::new(&l.title, crate::tips::TipBody { term: l.title.clone(), says: crate::words::glossary().pieces(&l.note, None), ..default() }));
+                        }
+                    });
+                });
+                let (Some(m), Some(l)) = (m, ov.legends[row as usize].as_ref()) else { continue };
+                // under the row, what its marks stand for
+                match row {
+                    Row::Colour | Row::Flows => {
+                        let chosen_good = good_of(m).unwrap_or_default();
+                        let mut b = p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(5.0), padding: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(1.0), Val::Px(6.0)), ..default() });
+                        if row == Row::Colour {
+                            b.insert(Chosen);
+                        }
+                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, &chosen_good, row == Row::Colour));
+                    }
+                    Row::Contours if !l.low.is_empty() => {
+                        p.spawn((text(&f, &l.low, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(0.0), Val::Px(4.0)), ..default() }));
+                    }
+                    Row::Towns => {
+                        // two discs, as large as the figures they stand for
+                        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(1.0), Val::Px(5.0)), ..default() }).with_children(|row| {
+                            for (radius, words) in &l.ticks {
+                                let d = 2.0 * radius * 0.6;
+                                row.spawn((Node { width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(1.5)), border_radius: BorderRadius::all(Val::Px(d / 2.0)), ..default() }, BackgroundColor(Color::WHITE), BorderColor::all(INK)));
+                                row.spawn((text(&f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(6.0)), ..default() }));
+                            }
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            // the base: the diorama, faded, or paper
+            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
+                row.spawn((text(&f, "Base", 12.5, MUTED), Node { width: Val::Px(66.0 + 20.0), ..default() }));
+                for (b, word) in [(Base::Diorama, "Diorama"), (Base::Faded, "Faded"), (Base::Paper, "Paper")] {
+                    chip_button(row, &f, word, ov.stack.base == b, accent, BaseChip(b));
+                }
             });
             return;
-        };
-        p.spawn(Node { width: Val::Px(CARD_W), align_items: AlignItems::Center, column_gap: Val::Px(7.0), ..default() }).with_children(|row| {
-            row.spawn(crate::icons::icon(&icons.map, 17.0, INK));
-            row.spawn((text(&f, &l.title, 17.0, INK), Node { flex_shrink: 1.0, ..default() }));
-            // Close puts the plain map back, as Plain map at the foot does (Lexi 60)
-            row.spawn(Node { flex_grow: 1.0, ..default() });
-            ui::small_button(row, &f, "Close", OverlayChip(None));
+        }
+        // the stacks: those ready made, then those the player kept
+        for i in 0..READY.len() {
+            let on = ov.on() && Some(i) == ready;
+            list_row(p, &f, card_w, accent, on, READY[i].name, StackChip(Some(i)));
+        }
+        if !ov.kept.is_empty() {
+            p.spawn((text(&f, "Kept", 12.0, MUTED), Node { margin: UiRect::new(Val::Px(6.0), Val::Px(0.0), Val::Px(4.0), Val::Px(1.0)), ..default() }));
+            for (i, k) in ov.kept.iter().enumerate() {
+                let on = ov.on() && ready.is_none() && k.stack == ov.stack;
+                list_row(p, &f, card_w, accent, on, &k.name, KeptChip(i));
+            }
+        }
+    });
+}
+
+/// The base under the rows, on the scenery: faded pales what is built and the ways toward the
+/// paper; paper hides the houses, works, smoke, yards and lanes, leaving the ground's relief with
+/// its water, roads, railways and canals (the trees stand aside on any map view: canopy.rs
+/// `trees_aside`). Done on two materials and the entities that draw four of the year's meshes,
+/// and only when the base changes or those entities do (a game hands its meshes over in pieces).
+fn base_scenery(
+    ov: Res<MapOverlay>,
+    mats: Option<Res<crate::year::Materials>>,
+    handles: Option<Res<crate::Handles>>,
+    mut built: ResMut<Assets<crate::built::BuiltMaterial>>,
+    mut last: Local<Option<(Base, usize)>>,
+    mut q: Query<&mut Visibility>,
+) {
+    let (Some(mats), Some(handles)) = (mats, handles) else { return };
+    let base = if ov.on() { ov.stack.base } else { Base::Diorama };
+    let list = crate::year::list(crate::year::MESHES);
+    let hidden: Vec<usize> = (0..list.len()).filter(|&i| ["houses", "works", "smoke", "yards and lanes"].contains(&crate::year::MESHES[list[i].row].name)).collect();
+    let drawers = &handles.drawers.0;
+    let count = hidden.iter().map(|&i| drawers.get(i).map_or(0, Vec::len)).sum();
+    if *last == Some((base, count)) {
+        return;
+    }
+    let was = last.map(|l| l.0);
+    *last = Some((base, count));
+    if was != Some(base) {
+        // the paper, linear, as the ground's shader has it (terrain.wesl `BASE_PAPER`)
+        let paper = Vec3::new(0.914, 0.882, 0.816);
+        for (h, w) in [(&mats.built, 0.55), (&mats.flat, 0.4)] {
+            let fade = if base == Base::Faded { w } else { 0.0 };
+            if let Some(mut m) = built.get_mut(h) {
+                m.extension.params.fade = paper.extend(fade);
+            }
+        }
+    }
+    let vis = if base == Base::Paper { Visibility::Hidden } else { Visibility::Inherited };
+    for &i in &hidden {
+        for &e in drawers.get(i).into_iter().flatten() {
+            if let Ok(mut v) = q.get_mut(e) {
+                v.set_if_neq(vis);
+            }
+        }
+    }
+}
+
+/// A row's word on the column.
+pub fn row_word(row: Row) -> &'static str {
+    match row {
+        Row::Colour => "Colour",
+        Row::Contours => "Contours",
+        Row::Borders => "Borders",
+        Row::Flows => "Flows",
+        Row::Towns => "Towns",
+        Row::Labels => "Labels",
+    }
+}
+
+/// A stack on the column's list: a dot, lit where it is the one shown, and its name.
+fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, card_w: f32, accent: Color, on: bool, name: &str, marker: C) {
+    let mut row = p.spawn((
+        Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+        BackgroundColor(if on { ui::PAPER_2 } else { Color::NONE }),
+        Interaction::default(),
+        FocusPolicy::Block,
+        marker,
+    ));
+    if on {
+        row.insert(Chosen);
+    } else {
+        row.insert((ui::Hoverable, ui::ClearAtRest));
+    }
+    row.with_children(|row| {
+        row.spawn((
+            Node { width: Val::Px(12.0), height: Val::Px(12.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+            BackgroundColor(if on { accent } else { Color::NONE }),
+            BorderColor::all(if on { accent } else { MUTED }),
+        ));
+        row.spawn((text(f, name, 14.0, INK), Node { flex_shrink: 1.0, ..default() }));
+    });
+}
+
+/// Under the view shown: its scale, the words of its tints, the movers, and
+/// the chips for how its colours are taken and which good it maps.
+#[allow(clippy::too_many_arguments)]
+fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Span>, chosen: &str, colour: bool) {
+    if kind.row().takes != Takes::Nothing {
+        // which good: one step back or on (the goods' page chooses it too)
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
+            ui::small_button(row, f, "Back", GoodStep(-1));
+            row.spawn(Node { width: Val::Px((card_w - 150.0).clamp(90.0, GOOD_BOX_W)), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
+                name.spawn((text(f, chosen, 14.0, INK), TextLayout::default().with_no_wrap()));
+            });
+            ui::small_button(row, f, "Next", GoodStep(1));
+            ui::keycap(row, f, "G");
         });
-        p.spawn((text(&f, &l.note, 12.5, MUTED), Node { width: Val::Px(CARD_W), ..default() }));
-        if !l.ramp.is_empty() {
-            // the scale: the tints as they lie on the map, a fine mark at each round figure,
-            // the figures under their marks, and what the two ends stand for
-            p.spawn(Node { width: Val::Px(CARD_W), height: Val::Px(12.0), margin: UiRect::top(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(6.0)), overflow: Overflow::clip(), ..default() }).with_children(|bar| {
-                for c in &l.ramp {
-                    bar.spawn((Node { flex_grow: 1.0, ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
+    }
+    if !l.ramp.is_empty() {
+        // the scale: the tints as they lie on the map, a fine mark at each round figure,
+        // the figures under their marks, and what the two ends stand for
+        p.spawn(Node { width: Val::Px(card_w), height: Val::Px(12.0), margin: UiRect::top(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(6.0)), overflow: Overflow::clip(), ..default() }).with_children(|bar| {
+            for c in &l.ramp {
+                bar.spawn((Node { flex_grow: 1.0, ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
+            }
+            for (at, _) in &l.ticks {
+                bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Px((at * card_w - 0.5).clamp(0.0, card_w - 1.0)), top: Val::Px(0.0), width: Val::Px(1.0), height: Val::Px(12.0), ..default() }, BackgroundColor(INK.with_alpha(0.45))));
+            }
+        });
+        p.spawn(Node { width: Val::Px(card_w), height: Val::Px(15.0), ..default() }).with_children(|row| {
+            // (a figure that would touch the one before it is left out: its mark stays on the bar)
+            let mut right = f32::MIN;
+            for (at, words) in &l.ticks {
+                // the words centred on their mark, kept inside the card (about 6.5 px a letter)
+                let w = 6.5 * words.chars().count() as f32 + 4.0;
+                let left = (at * card_w - w / 2.0).clamp(0.0, (card_w - w).max(0.0));
+                if left < right + 4.0 {
+                    continue;
                 }
-                for (at, _) in &l.ticks {
-                    bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Px((at * CARD_W - 0.5).clamp(0.0, CARD_W - 1.0)), top: Val::Px(0.0), width: Val::Px(1.0), height: Val::Px(12.0), ..default() }, BackgroundColor(INK.with_alpha(0.45))));
-                }
-            });
-            p.spawn(Node { width: Val::Px(CARD_W), height: Val::Px(15.0), ..default() }).with_children(|row| {
-                for (at, words) in &l.ticks {
-                    // the words centred on their mark, kept inside the card (about 6.5 px a letter)
-                    let w = 6.5 * words.chars().count() as f32 + 4.0;
-                    let left = (at * CARD_W - w / 2.0).clamp(0.0, CARD_W - w);
-                    row.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(left), width: Val::Px(w), justify_content: JustifyContent::Center, ..default() },)).with_children(|t| {
-                        t.spawn((text(&f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
-                    });
-                }
-            });
-            p.spawn(Node { width: Val::Px(CARD_W), justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|ends| {
-                ends.spawn(text(&f, &l.low, 11.5, MUTED));
-                ends.spawn(text(&f, &l.high, 11.5, MUTED));
-            });
-        }
-        if !l.keys.is_empty() {
-            // the tints that stand for a word: a swatch and its word each
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
-                for (c, words) in &l.keys {
-                    row.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
-                    row.spawn((text(&f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(8.0)), ..default() }));
-                }
-            });
-        }
-        if let Some((rising, falling)) = &l.movers {
-            // the movers: two columns of three towns, each row taking the camera there
-            p.spawn(Node { width: Val::Px(CARD_W), column_gap: Val::Px(12.0), margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|cols| {
-                for (head, list, ink) in [("Rising fastest", rising, rgb(RISE[4])), ("Falling fastest", falling, rgb(FALL[4]))] {
-                    cols.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: Val::Px(0.0), row_gap: Val::Px(1.0), ..default() }).with_children(|col| {
-                        col.spawn(text(&f, head, 12.0, MUTED));
-                        if list.is_empty() {
-                            col.spawn(text(&f, "none", 12.5, MUTED));
-                        }
-                        for m in list {
-                            col.spawn((
-                                Node { justify_content: JustifyContent::SpaceBetween, padding: UiRect::axes(Val::Px(4.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(5.0)), ..default() },
-                                BackgroundColor(Color::NONE),
-                                Interaction::default(),
-                                FocusPolicy::Block,
-                                MoverRow(m.town),
-                            ))
-                            .with_children(|row| {
-                                row.spawn((text(&f, &m.name, 13.0, INK), TextLayout::default().with_no_wrap()));
-                                row.spawn(text(&f, &format!("{} a year", trend::rate_words(m.rate)), 13.0, Color::srgb_u8(ink[0], ink[1], ink[2])));
-                            });
-                        }
-                    });
-                }
-            });
-            let floor = ui::thousands(trend::FLOOR_PEOPLE);
-            p.spawn((text(&f, &format!("Towns of {floor} people or more at the start; a click takes you there."), 11.5, MUTED), Node { width: Val::Px(CARD_W), ..default() }));
-        }
-        if let Some(range) = l.range {
-            // how the ends are taken: three small chips, the one in use lit
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
-                row.spawn(text(&f, "Colours from", 12.0, MUTED));
-                for r in Range::ALL {
-                    chip_button(row, &f, r.chip(), r == range, accent, RangeChip(r));
-                }
-            });
-        }
-        if let Some(ratio) = l.ratio {
-            // how the figures lie on the tints, on the four views that lie by ratio as they come
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
-                row.spawn((text(&f, "Scale", 12.0, MUTED), scale_tip()));
-                chip_button(row, &f, "By ratio", ratio, accent, ScaleChip(false));
-                chip_button(row, &f, "Even", !ratio, accent, ScaleChip(true));
-            });
-        }
-        // the Trend switch, greyed on the views that have no trend
+                right = left + w;
+                row.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(left), width: Val::Px(w), justify_content: JustifyContent::Center, ..default() },)).with_children(|t| {
+                    t.spawn((text(f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
+                });
+            }
+        });
+        p.spawn(Node { width: Val::Px(card_w), justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|ends| {
+            ends.spawn(text(f, &l.low, 11.5, MUTED));
+            ends.spawn(text(f, &l.high, 11.5, MUTED));
+        });
+    }
+    if !l.keys.is_empty() {
+        // the tints that stand for a word: a swatch and its word each
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(3.0), flex_wrap: FlexWrap::Wrap, width: Val::Px(card_w), ..default() }).with_children(|row| {
+            for (c, words) in &l.keys {
+                row.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(c[0], c[1], c[2]))));
+                row.spawn((text(f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(8.0)), ..default() }));
+            }
+        });
+    }
+    if !l.missing.is_empty() {
+        // the grounds the region lacks: each a term, its tooltip the goods it stops
+        p.spawn(Node { width: Val::Px(card_w), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(2.0), margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
+            row.spawn(text(f, "Missing", 12.0, MUTED));
+            for (ground, stops) in &l.missing {
+                let term = ground.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(ground.chars().skip(1)).collect());
+                let says = format!("The region holds no {ground} within a working's reach, so it goes without {}.", stops.join(", ").to_lowercase());
+                let body = crate::tips::TipBody { term: term.clone(), says: crate::words::plain(says), small: true, ..default() };
+                row.spawn((text(f, &term, 12.5, INK), Interaction::default(), crate::tips::Tip::new(format!("missing {ground}"), body)));
+            }
+        });
+    }
+    if let Some((rising, falling)) = &l.movers {
+        // the movers: two columns of three towns, each row taking the camera there
+        let floor = ui::thousands(trend::FLOOR_PEOPLE);
+        let tip = crate::tips::Tip::new("Movers", crate::tips::TipBody { term: "Movers".into(), says: crate::words::glossary().pieces(&format!("Towns of {floor} people or more at the start; a click takes you there."), None), ..default() });
+        p.spawn((Node { width: Val::Px(card_w), column_gap: Val::Px(10.0), margin: UiRect::top(Val::Px(2.0)), ..default() }, tip)).with_children(|cols| {
+            for (head, list, ink) in [("Rising", rising, rgb(RISE[4])), ("Falling", falling, rgb(FALL[4]))] {
+                cols.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: Val::Px(0.0), row_gap: Val::Px(1.0), ..default() }).with_children(|col| {
+                    col.spawn(text(f, head, 12.0, MUTED));
+                    if list.is_empty() {
+                        col.spawn(text(f, "none", 12.5, MUTED));
+                    }
+                    for m in list {
+                        col.spawn((
+                            Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(4.0), padding: UiRect::axes(Val::Px(4.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(5.0)), ..default() },
+                            BackgroundColor(Color::NONE),
+                            Interaction::default(),
+                            FocusPolicy::Block,
+                            MoverRow(m.town),
+                        ))
+                        .with_children(|row| {
+                            row.spawn((text(f, &m.name, 12.5, INK), TextLayout::default().with_no_wrap(), Node { flex_shrink: 1.0, overflow: Overflow::clip_x(), ..default() }));
+                            row.spawn((text(f, &trend::rate_words(m.rate), 12.5, Color::srgb_u8(ink[0], ink[1], ink[2])), TextLayout::default().with_no_wrap()));
+                        });
+                    }
+                });
+            }
+        });
+    }
+    if kind.row().takes == Takes::Ground && colour {
+        // in a game, the ground's brush (sandbox.rs draws it here)
+        p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, crate::sandbox::BrushSlot));
+    }
+    if let Some(range) = l.range {
+        // how the ends are taken: three small chips, the one in use lit
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
+            row.spawn(text(f, "Colours", 12.0, MUTED));
+            for r in Range::ALL {
+                chip_button(row, f, r.chip(), r == range, accent, RangeChip(kind, r));
+            }
+        });
+    }
+    if let Some(ratio) = l.ratio {
+        // how the figures lie on the tints, on the four views that lie by ratio as they come
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
-            let can = trend::trends(kind);
-            row.spawn(text(&f, "Trend", 12.0, if can { MUTED } else { MUTED.with_alpha(0.45) }));
+            row.spawn((text(f, "Scale", 12.0, MUTED), scale_tip()));
+            chip_button(row, f, "By ratio", ratio, accent, ScaleChip(kind, false));
+            chip_button(row, f, "Even", !ratio, accent, ScaleChip(kind, true));
+        });
+    }
+    if trend::trends(kind) && colour {
+        // the Trend switch, on the views that have a trend
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
+            row.spawn(text(f, "Trend", 12.0, MUTED));
             let chips = std::iter::once((None, "Off")).chain(Span::ALL.into_iter().map(|s| (Some(s), s.chip())));
             for (s, word) in chips {
-                if can {
-                    chip_button(row, &f, word, s == trend_on, accent, TrendChip(s));
-                } else {
-                    // greyed: nothing to press
-                    row.spawn((Node { padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() }, BackgroundColor(ui::BTN.with_alpha(0.45)))).with_children(|c| {
-                        c.spawn(text(&f, word, 12.5, INK.with_alpha(0.3)));
-                    });
-                }
+                chip_button(row, f, word, s == trend_on, accent, TrendChip(s));
             }
         });
-        if matches!(kind, Overlay::Price | Overlay::Made | Overlay::Deposits) {
-            // which good: one step back or on, never a list to scroll
-            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
-                ui::small_button(row, &f, "Back", GoodStep(-1));
-                // as wide as the longest name there could be, so that Next stays under the pointer from good to good
-                row.spawn(Node { width: Val::Px(GOOD_BOX_W), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
-                    name.spawn((text(&f, &chosen, 14.0, INK), TextLayout::default().with_no_wrap()));
-                });
-                ui::small_button(row, &f, "Next", GoodStep(1));
-                ui::keycap(row, &f, "G");
-            });
-        }
-        // (task A) nine views are more than one line of chips holds: they go on to a second
-        p.spawn((Node { width: Val::Px(CARD_W), column_gap: Val::Px(5.0), row_gap: Val::Px(5.0), flex_wrap: FlexWrap::Wrap, padding: UiRect::top(Val::Px(7.0)), margin: UiRect::top(Val::Px(1.0)), border: UiRect::top(Val::Px(1.0)), align_items: AlignItems::Center, ..default() }, BorderColor::all(RULE))).with_children(|row| {
-            for o in Overlay::ALL {
-                chip_button(row, &f, o.chip(), o == kind, accent, OverlayChip(Some(o)));
-            }
-            row.spawn(Node { flex_grow: 1.0, ..default() });
-            chip_button(row, &f, "Plain map", false, accent, OverlayChip(None));
-        });
-    });
+    }
 }
 
 #[cfg(test)]

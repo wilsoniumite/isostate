@@ -10,7 +10,8 @@
 //! leaves it writes a `PlanetDone`: a region chosen is put in the page's
 //! choices (`Choices::put_region`), as a click on the small map puts one, and
 //! the page comes back as it was, its settings open. No second program is
-//! started.
+//! started. The program is in its Planet state while the globe is open
+//! (program.rs), and the page's things live on through it.
 //!
 //! The planet is the page's: a planet the page has made is in hand
 //! (`globeland::hold_planets`), and the view lays its globe out from it in
@@ -33,9 +34,19 @@ pub const GLOBE_SAYS: &str = "The planet shows its terrain, climate and mineral 
 
 pub(super) fn plugin(app: &mut App) {
     // A click also commits a number being typed. Read the choices after the page handles it.
+    // (the planet's own plugin serves the Loading too, as a watched guest: loading.rs)
     app.add_plugins(isostate_planet::PlanetPlugin)
         .add_message::<Open>()
-        .add_systems(Update, (pressed, open.after(super::presses), back, shown, pace).chain());
+        .add_systems(Update, (pressed, open.after(super::presses), back, shown, pace, follow).chain().run_if(in_state(crate::program::AtMenu)));
+}
+
+/// The program's state follows the globe: Planet while it is open over the page, Menu after.
+fn follow(ask: Option<Res<Ask>>, state: Res<State<crate::program::Program>>, mut next: ResMut<NextState<crate::program::Program>>) {
+    use crate::program::Program;
+    let want = if ask.is_some() { Program::Planet } else { Program::Menu };
+    if *state.get() != want {
+        next.set(want);
+    }
 }
 
 /// Whether the globe is open over the page: the page's own systems sleep while it is.
@@ -55,7 +66,7 @@ fn pressed(q: Query<(&Interaction, &Press), Changed<Interaction>>, ask: Option<R
 /// as a guest in the page's window.
 pub(super) fn ask_of(page: &Page) -> Result<Ask, String> {
     let p = island_map::params_for(&page.choices.map_ask())?;
-    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), fresh: false, guest: true })
+    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), fresh: false, guest: true, watch: false })
 }
 
 /// The globe opened: its ask put in the world, drawing into the page's
@@ -406,7 +417,7 @@ mod tests {
     }
 
     #[test]
-    fn the_globe_stays_closed_while_begin_waits_for_a_planet() {
+    fn the_globe_stays_closed_once_a_game_is_begun() {
         let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
         page.go = Some(page.choices.args());
         let mut app = page_app(page);

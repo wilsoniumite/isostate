@@ -298,7 +298,7 @@ struct Seen {
     leaf: [bool; isostate_gen::trees::LEAF_GROUPS],
     tab: Option<crate::ui::Tab>,
     dirty: u64,
-    map: (Option<crate::overlay::Overlay>, usize),
+    map: (crate::overlay::Stack, usize, usize),
     cam: (Vec3, f32, f32, f32),
     entities: u32,
     /// whole years and camera's builds begun to go on screen (`Shown::swaps`)
@@ -308,7 +308,7 @@ struct Seen {
 }
 
 #[derive(Resource)]
-struct Recorder {
+pub(crate) struct Recorder {
     /// where the files go; none for a meter, which remembers one frame and writes nothing
     out: Option<String>,
     t0: Instant,
@@ -499,13 +499,11 @@ fn chunk_report(data: &Data, look: &crate::look::Look, spec: &str) {
 /// `ISOSTATE_FRAMES_PLAN` the plan that drives the run. `meter` asks for the
 /// main thread's half of the recorder where no file is asked for: a scripted
 /// run's `sample` and `print`, and `ISOSTATE_TIMING`, read their frames from it.
-/// `measure` (`--measure`) asks for the recorder with a plan of its own, the
-/// files in the notes folder, and no waiting for the screen.
-pub fn add(app: &mut App, meter: bool, measure: bool) {
-    if let Ok(spec) = std::env::var("ISOSTATE_FRAMES_CHUNKS") {
-        chunk_report(app.world().resource::<Data>(), &app.world().resource::<crate::look::TheLook>().0, &spec);
-        std::process::exit(0);
-    }
+/// `measure` (`--measure`, with the plan `measure_plan_of` made for the game it
+/// opens on) asks for the recorder with a plan of its own, the files in the
+/// notes folder, and no waiting for the screen.
+pub fn add(app: &mut App, meter: bool, measure: Option<String>) {
+    let (measure, measure_plan) = (measure.is_some(), measure);
     // (`ISOSTATE_FRAMES_STRIP=off` leaves the strip out altogether: what the recorder costs
     // when it is off is measured against that)
     if std::env::var("ISOSTATE_FRAMES_STRIP").as_deref() != Ok("off") {
@@ -515,7 +513,7 @@ pub fn add(app: &mut App, meter: bool, measure: bool) {
     let measuring = measure.then(|| {
         let (day, time) = crate::note::day_and_time(crate::saves::now());
         let out = crate::saves::notes().join(format!("frames-{day}-{}", time.replace(':', ""))).to_string_lossy().into_owned();
-        let plan = measure_plan(app.world());
+        let plan = measure_plan.clone().unwrap_or_default();
         eprintln!("measure: {} views of {MEASURE_SECS} seconds each, after each has settled; leave the window in front and untouched until it closes", plan.matches("seg:").count());
         (out, plan)
     });
@@ -846,7 +844,7 @@ fn end(world: &mut World) {
             leaf: std::array::from_fn(|g| isostate_gen::trees::in_leaf(phase, g)),
             tab: ui.tab,
             dirty: ui.dirty,
-            map: (ov.kind, ov.kind.map_or(ov.good, |k| ov.which(k))),
+            map: ov.seen(),
             cam: (orbit.target, orbit.yaw, orbit.tilt(), orbit.dist),
             entities: world.entities().count_spawned(),
             swaps: world.resource::<Shown>().swaps,
@@ -1365,7 +1363,7 @@ enum Step {
 }
 
 #[derive(Resource)]
-struct Plan {
+pub(crate) struct Plan {
     steps: Vec<Step>,
     at: usize,
     begun: bool,
@@ -1432,11 +1430,19 @@ const SHOWCASE_VIEWS: [(&str, f32, bool); 10] = [
 /// and the real places from afar; in a game the island from afar, its first town as a game opens
 /// over it and close by, and the clock run on at the fast speed over the town (years arriving and
 /// their scenery going up).
-fn measure_plan(world: &World) -> String {
-    if world.contains_resource::<crate::showcase::stage::Showcase>() {
+/// `ISOSTATE_FRAMES_CHUNKS`: what the year's meshes would hold in chunks of the
+/// sizes it names, for the game the command line opens on, and the program stops.
+pub fn chunk_tool(data: &Data, look: &crate::look::Look) {
+    if let Ok(spec) = std::env::var("ISOSTATE_FRAMES_CHUNKS") {
+        chunk_report(data, look, &spec);
+        std::process::exit(0);
+    }
+}
+
+pub fn measure_plan_of(data: &Data, showcase: bool) -> String {
+    if showcase {
         return plan_of(None);
     }
-    let data = world.resource::<Data>();
     let r = &data.r;
     let middle = (r.w as f32 * 0.5, r.h as f32 * 0.5);
     plan_of(Some((middle, r.header.towns.first().map_or(middle, |t| data.cen[t.node]))))
@@ -1762,7 +1768,7 @@ const STRIP_MS: f32 = 50.0;
 /// dark tick under the frames a year arrived in and a pale one under those a
 /// mesh of the year's scenery was handed to the renderer in. F3 shows and hides it.
 #[derive(Resource, Default)]
-struct Strip {
+pub(crate) struct Strip {
     on: bool,
     /// the card, once it has been asked for: nothing of it is made before then
     card: bool,

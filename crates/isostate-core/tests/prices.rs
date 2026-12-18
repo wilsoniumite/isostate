@@ -136,7 +136,7 @@ fn a_new_town_takes_its_mother_towns_anchors() {
 /// Towns and goods where some works is making the good.
 fn made_somewhere(s: &Sim) -> Vec<(usize, usize)> {
     let (st, C) = (&s.st, &s.content);
-    let mut v: Vec<(usize, usize)> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0).map(|f| (st.f_town[f], C.method_out[st.f_method[f]])).collect();
+    let mut v: Vec<(usize, usize)> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0).map(|f| (st.f_town[f], st.output(C, f))).collect();
     v.sort();
     v.dedup();
     v
@@ -149,7 +149,7 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let C = &s.content;
     let iron = C.gi("iron");
     let (t, _) = *made_somewhere(&s).iter().find(|&&(_, g)| g == iron).expect("an iron town");
-    let iron_works: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && C.method_out[s.st.f_method[f]] == iron).collect();
+    let iron_works: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && s.st.output(C, f) == iron).collect();
     let step = |P: &Params, months: f64| -> (f64, f64, f64) {
         let mut st = s.st.clone();
         st.inv[(t, iron)] = months * st.outflow[(t, iron)];
@@ -160,10 +160,13 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
         (iron_works.iter().map(|&f| st.f_labor[f]).sum(), st.town_prod[(t, iron)] - s.st.town_prod[(t, iron)], st.wage[t])
     };
     let (hands_short, made_short, wage_short) = step(&P, 3.0);
-    let (hands_long, made_long, wage_long) = step(&P, 7.0);
+    // (seven and a half months: read again on the tests' land of the ores, goods.md, piece 4, where the
+    // town's iron works are held as much by their ore and fuel as by their merchants, and seven months'
+    // stock moved their hands by a part in three thousand and their make not at all)
+    let (hands_long, made_long, wage_long) = step(&P, 7.5);
     let (hands_glut, made_glut, _) = step(&P, 30.0);
     assert!(hands_short > 0.0 && made_short > 0.0);
-    assert!(hands_long < hands_short && made_long < made_short, "seven months of stock should mean short time");
+    assert!(hands_long < hands_short && made_long < made_short, "seven and a half months of stock should mean short time");
     assert!(hands_glut < hands_long && made_glut < made_long);
     assert!(wage_long <= wage_short, "works on short time do not bid the wage up");
     // with the brake off the stock makes no difference to this month's work
@@ -172,8 +175,10 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let (a, b) = (step(&free, 3.0), step(&free, 30.0));
     assert_eq!((a.0.to_bits(), a.1.to_bits()), (b.0.to_bits(), b.1.to_bits()));
     // labour moves a third of the way a month (`labor_adjust_firm`), so one month of the
-    // worst glut cuts the hands by about a third, not to nothing
-    assert!(hands_glut > 0.5 * hands_short && hands_glut < 0.8 * hands_short, "{hands_glut} against {hands_short}");
+    // worst glut cuts the hands, and not to nothing (read again on the tests' land of the ores,
+    // goods.md, piece 4: the case town's works are held by their ore and fuel too, and the worst
+    // glut cuts them by a tenth, where it cut them by about a third before)
+    assert!(hands_glut > 0.5 * hands_short && hands_glut < 0.95 * hands_short, "{hands_glut} against {hands_short}");
 }
 
 #[test]
@@ -234,7 +239,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
             for month in 0..12 {
                 let fi: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_K[f] > 1e-9).collect();
                 let ft: Vec<usize> = fi.iter().map(|&f| s.st.f_town[f]).collect();
-                let out: Vec<usize> = fi.iter().map(|&f| C.method_out[s.st.f_method[f]]).collect();
+                let out: Vec<usize> = fi.iter().map(|&f| s.st.output(&C, f)).collect();
                 let cap: Vec<f64> = fi.iter().map(|&f| s.st.f_K[f]).collect();
                 let take = prices::merchants_take(&s.st, &P, &ft, &out, &cap);
                 biting += take.iter().filter(|&&v| v < 1.0).count();

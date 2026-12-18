@@ -940,13 +940,9 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
     // (the thread hands the year over and then writes it)
     let written = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| s.year == 1753));
     assert!(written, "{}", saves::gave_up(120.0, "the first copy's year was to be saved"));
-    // a copy started by one that is closing (New game) waits for it to let go
-    let closing = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(400));
-        drop(first);
-    });
-    let next = Table::open(&Opening { seed: 7, restarted: true, ..default() });
-    closing.join().unwrap();
+    // the game left (for the menu, or a new game) lets go of the place, and the next goes on with it
+    drop(first);
+    let next = Table::open(&Opening { seed: 7, ..default() });
     assert_eq!(next.live.resumed.as_ref().map(|r| r.year), Some(1753));
     drop(next);
     // back to the game of 1752, for what follows
@@ -1204,7 +1200,7 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     // what the game's thread hands over each year (`holds_year`). Island 7 is
     // played eighty years under the game's rules, which keep the books and the
     // mines; it leans on no history, only on the books and the workings being kept.
-    use crate::overlay::{self, Overlay};
+    use crate::overlay::{self, M};
     let mut game = isostate_core::save::Game::small(7, 0, 0);
     let p = &game.sim.params;
     assert!(p.accounts.enabled, "the case is played with the books on");
@@ -1233,7 +1229,7 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     let mut drawn = 0;
     for g in 0..ng {
         let made: f32 = (0..slots).filter_map(|t| r.holds.made(k, t, g, ng)).sum();
-        let w = overlay::wash(r, k, Overlay::Made, g, None, overlay::Scaling { range: crate::ranges::Range::Year, ends: overlay::year_ends(r, k, Overlay::Made, g), log: true });
+        let w = overlay::wash(r, k, M::MADE, g, None, overlay::Scaling { range: crate::ranges::Range::Year, ends: overlay::year_ends(r, k, M::MADE, g), log: true });
         let lit = (0..r.n).filter(|&c| w.cells[c * 4..c * 4 + 3] != [0xd9, 0xd3, 0xc4] && w.cells[c * 4 + 3] != 0).count();
         if made > 0.0 {
             assert!(w.legend.range.is_some() && lit > 0, "{} was made ({made}) and drew no map: {}", r.header.goods[g].name, w.legend.note);
@@ -1295,9 +1291,8 @@ fn a_games_traffic_and_trade_between_towns_are_its_recordings() {
     let ps = crate::traffic::partners(&board.r, k, t, crate::traffic::PARTNERS);
     assert_eq!(ps.len(), crate::traffic::PARTNERS);
     assert!(ps.windows(2).all(|w| w[0].worth() >= w[1].worth()));
-    let lines = crate::traffic::trade_lines(&board.r, k, t).unwrap();
-    eprintln!("{lines}");
-    assert!(lines.starts_with("Trades most with") && lines.lines().count() == 1 + crate::traffic::PARTNERS, "{lines}");
+    // (the town's page draws each as a row of bars, with the goods worth most each way: town_page.rs)
+    assert!(ps.iter().all(|p| [p.sold, p.bought].iter().flatten().any(|q| q.value > 0.0 && q.lead[0] != isostate_core::traffic::NO_GOOD)), "a partner with nothing named: {:?}", ps.iter().map(|p| p.town).collect::<Vec<_>>());
 }
 
 #[test]

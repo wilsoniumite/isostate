@@ -72,8 +72,7 @@ pub const WILD: usize = 1;
 
 /// The first marked version whose planets are of this `FORMAT`. A save
 /// written by an earlier version stood on a planet that this version makes
-/// anew, with other ground, other towns and other names (`made_anew`, and
-/// `Save::planet_anew`, which the card of a game gone on with reads). Raised
+/// anew, with other ground, other towns and other names (`made_anew`). Raised
 /// with `FORMAT`, to the version that will first carry the new format, when
 /// the new format's ground is other than the old's (3 left it at 0.5.0: its
 /// planets are 2's with more handed over).
@@ -120,7 +119,7 @@ pub struct GlobeParams {
     /// they were. Off, the planet is the one every game had until then, to
     /// the bit, under its old file's name; on, the settings differ, so the
     /// planet is another and is kept under a name of its own (`cache_path`).
-    /// A save made before keeps its own land (`save::Save::lowland`).
+    /// A save made before kept its own land.
     /// Written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
@@ -180,7 +179,7 @@ impl GlobeParams {
         *self == GlobeParams::default()
     }
 
-    /// The land's model, which a save keeps (`save::Save::model`): 1 the
+    /// The land's model, which a save's head keeps (`Head::land_model`): 1 the
     /// planet before the lowland, 2 the lowland (`arcshore`), 3 the lowland
     /// with the margins' shortening (`shorten`). The next change of the land
     /// is a number here, not another field of a save.
@@ -606,6 +605,23 @@ pub const ISLAND_CORN_LAND: f64 = 3138.0;
 pub const COAL_SCALE: f64 = 2.0;
 pub const IRON_SCALE: f64 = 4.0;
 
+/// The greatest intensity of a ground's types under node k of an area, 0 to 1 (as the planet's
+/// columns grade coal and iron over 255).
+pub fn node_x(a: &Area, ground: &str, k: usize) -> f32 {
+    a.deposits_at(k).iter().filter(|d| a.kinds.get(d.ty as usize).is_some_and(|t| t.1 == ground)).map(|d| d.x).fold(0.0, f32::max)
+}
+
+/// The grounds of an area's deposit types, each once, in the order of the types' first.
+pub fn grounds_of(a: &Area) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (_, g) in &a.kinds {
+        if !out.contains(g) {
+            out.push(g.clone());
+        }
+    }
+    out
+}
+
 /// The world from a kept area.
 pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
     // (the water and the cells are in libm's maths, as the planet is, so that its land is the same everywhere)
@@ -676,21 +692,56 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
     // the land read by each cell's year and its slope, not its height (docs/rules/land.md)
     let mut world = crate::landcells::make_world_in(&d, P, &relief, &wt, &mut rng, n_towns, &a.months);
 
-    // coal and ore: the planet's coal and iron within a mine's reach
-    let (mut coal, mut iron, mut dry) = (vec![0.0f64; N], vec![0.0f64; N], vec![0usize; N]);
+    // the grounds the mines dig (goods.md, piece 4): each node's deposits as matter's crust laid them
+    // from the planet, each ground's grade on a node the greatest of its types' intensities on the
+    // scale of its square's field, its depth the least, and what shows the share of the greatest
+    let grounds = grounds_of(a);
+    let of_kind: Vec<usize> = a.kinds.iter().map(|(_, g)| grounds.iter().position(|x| x == g).unwrap()).collect();
+    let rich = P.riches;
+    let scale = |gi: usize| if grounds[gi] == "coal" { COAL_SCALE * rich.coal } else { IRON_SCALE * rich.ore };
+    // node by node: (ground, grade, top, shown share), dry nodes only
+    let mut per: Vec<Vec<(u16, f32, f32, f32)>> = vec![Vec::new(); n];
+    for k in 0..n {
+        if m.sea[k] || m.lake[k] != none {
+            continue;
+        }
+        for d in a.deposits_at(k) {
+            let Some(gi) = of_kind.get(d.ty as usize).copied() else { continue };
+            let grade = (d.x as f64 * scale(gi)) as f32;
+            let shown = if d.x > 0.0 { d.shown / d.x } else { 0.0 };
+            match per[k].iter_mut().find(|p| p.0 as usize == gi) {
+                Some(p) => {
+                    if grade > p.1 {
+                        (p.1, p.3) = (grade, shown);
+                    }
+                    p.2 = p.2.min(d.top_m);
+                }
+                None => per[k].push((gi as u16, grade, d.top_m, shown)),
+            }
+        }
+    }
+    let mut sums = vec![vec![0.0f64; N]; grounds.len()];
+    let mut dry = vec![0usize; N];
     for k in 0..n {
         if !m.sea[k] && m.lake[k] == none {
             let c = g.cell(k);
-            coal[c] += a.coal[k] as f64;
-            iron[c] += a.iron[k] as f64;
             dry[c] += 1;
+            for p in &per[k] {
+                sums[p.0 as usize][c] += p.1 as f64;
+            }
         }
     }
-    let rich = P.riches;
-    for c in 0..N {
-        let (co, ir) = if world.land[c] && dry[c] > 0 { (coal[c] / dry[c] as f64 / 255.0 * COAL_SCALE * rich.coal, iron[c] / dry[c] as f64 / 255.0 * IRON_SCALE * rich.ore) } else { (0.0, 0.0) };
-        world.coal[c] = if co > 0.18 { co.min(1.0) } else { 0.0 };
-        world.ore[c] = if ir > 0.15 { ir.min(1.0) } else { 0.0 };
+    for (gi, sum) in sums.iter().enumerate() {
+        let floor = crate::prospect::floor_of(&grounds[gi]);
+        let field: Vec<f64> = (0..N)
+            .map(|c| {
+                let v = if world.land[c] && dry[c] > 0 { sum[c] / dry[c] as f64 } else { 0.0 };
+                if v > floor { v.min(1.0) } else { 0.0 }
+            })
+            .collect();
+        if field.iter().any(|&v| v > 0.0) {
+            world.ores.push(crate::world::OreField { ground: grounds[gi].clone(), field });
+        }
     }
 
     // the frontier: wilderness, its woods left standing and nothing else to be had
@@ -702,28 +753,30 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
             world.pasture[c] = 0.0;
             world.rock[c] = 0.0;
             world.clay[c] = 0.0;
-            world.ore[c] = 0.0;
-            world.coal[c] = 0.0;
+            for o in world.ores.iter_mut() {
+                o.field[c] = 0.0;
+            }
             lf.site[c] = 0.0;
             lf.site_kind[c] = crate::landcells::SITE_NONE;
         }
     }
-    // the coal and ore node by node (prospecting's stage 1, `prospect::Deposits`): each
-    // dry node's own grade on its square's scale, whose mean over the square's dry nodes is
-    // the square's field above, with its depth to the top and the share of it that shows.
-    // None at sea, under a lake, on a square the economy takes for water, or in the wild ring
+    // each ground node by node (prospecting's stage 1, `prospect::Deposits`): each dry node's own
+    // grade on its square's scale, whose mean over the square's dry nodes is the square's field
+    // above, with its depth to the top and the share of it that shows. None at sea, under a lake,
+    // on a square the economy takes for water, or in the wild ring
     let mut ds = crate::prospect::Deposits::none(g.k, g.w, g.h);
-    for k in 0..n {
-        let c = g.cell(k);
-        if m.sea[k] || m.lake[k] != none || !world.land[c] || lf.wild[c] {
+    for (gi, ground) in grounds.iter().enumerate() {
+        if !world.ores.iter().any(|o| &o.ground == ground) {
             continue;
         }
-        let kinds = [(&mut ds.coal, a.coal[k], a.coal_top_m[k], a.coal_shown[k], COAL_SCALE * rich.coal), (&mut ds.ore, a.iron[k], a.iron_top_m[k], a.iron_shown[k], IRON_SCALE * rich.ore)];
-        for (d, grade, top_m, shown, scale) in kinds {
-            if grade > 0.0 {
-                d.grade[k] = (grade as f64 / 255.0 * scale) as f32;
-                d.top_m[k] = top_m;
-                d.shown[k] = shown / grade;
+        let d = ds.kind_mut(ground);
+        for (k, list) in per.iter().enumerate() {
+            let c = g.cell(k);
+            if !world.land[c] || lf.wild[c] {
+                continue;
+            }
+            if let Some(p) = list.iter().find(|p| p.0 as usize == gi).filter(|p| p.1 > 0.0) {
+                d.set(k, p.1, p.2, p.3);
             }
         }
     }

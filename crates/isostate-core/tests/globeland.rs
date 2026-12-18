@@ -17,6 +17,10 @@ use isostate_core::landwater::RiverEnd;
 use isostate_core::*;
 use isostate_globe::Settings;
 
+#[path = "again.rs"]
+#[allow(dead_code)]
+mod again;
+
 /// Where this program's tests keep their small planets, in the full ones' place.
 fn small_globes() -> std::path::PathBuf {
     std::env::temp_dir().join(format!("isostate-globeland-test-{}", std::process::id()))
@@ -88,19 +92,19 @@ fn the_land_is_one_and_its_settings_are_the_planets() {
 }
 
 #[test]
-fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
+fn a_game_on_a_piece_of_a_globe_is_saved_and_opened_on_it() {
     let P = on_small_globe(3, false);
     let island = Island::read(&P);
     assert!(island.on_globe() && island.plain());
     let mut g = save::Game::begin_with(Rules::Game, 3, 6, 0, 2050, false, save::Switches::default(), &island).unwrap();
     assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.frozen.is_none());
     g.year().unwrap();
-    let text = g.save(0).to_text();
-    assert!(!text.contains("\"island\"") && text.contains(&format!("\"format\": {}", save::FORMAT)) && text.contains(&format!("\"land_model\": {}", GlobeParams::game().model())), "a piece of a globe is the land as it comes: the save says nothing of it but the land's model (since layout 6)");
-    let back = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!back.drifted && back.refused.is_empty());
-    assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);
-    assert_eq!(save::check(&back.game.sim), save::check(&g.sim));
+    let head = save::head(&g, "", false, 0);
+    assert!(head.settings.plain() && head.land_model == GlobeParams::game().model(), "a piece of a globe is the land as it comes: the save's head says nothing of it but the land's model");
+    assert_eq!(save::head_params(&head).unwrap().land.globe, g.sim.params.land.globe, "the head says the planet the game stands on");
+    let back = again::opened(&g);
+    assert_eq!(back.sim.st.world.terrain, g.sim.st.world.terrain);
+    assert_eq!(save::check(&back.sim), save::check(&g.sim));
 }
 
 /// A planet's area just made is the area read back from its file, to the bit
@@ -131,7 +135,7 @@ fn a_planet_just_made_is_the_planet_read_back() {
     let (wm, wb) = (globeland::build(&made, 1, P.W, P.H, P.n_towns, &P.land), globeland::build(&back, 1, P.W, P.H, P.n_towns, &P.land));
     assert_eq!((&wm.land, &wm.terrain, &wm.town_sites), (&wb.land, &wb.terrain, &wb.town_sites));
     let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<u64>>();
-    for (name, m, b) in [("fertility", &wm.fertility, &wb.fertility), ("coal", &wm.coal, &wb.coal), ("ore", &wm.ore, &wb.ore)] {
+    for (name, m, b) in [("fertility", &wm.fertility, &wb.fertility), ("coal", &wm.ore_or_zero("coal"), &wb.ore_or_zero("coal")), ("ore", &wm.ore_or_zero("iron"), &wb.ore_or_zero("iron"))] {
         assert!(bits(m) == bits(b), "the {name} built on the area made is not the {name} built on it read back");
     }
 }
@@ -272,7 +276,7 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
             let edge = c % W == 0 || c / W == 0 || c % W == W - 1 || c / W == H - 1;
             assert_eq!(lf.is_wild(c), edge);
             if edge && world.land[c] {
-                assert!(world.fertility[c] == 0.0 && world.coal[c] == 0.0 && world.ore[c] == 0.0);
+                assert!(world.fertility[c] == 0.0 && world.ore_at("coal", c) == 0.0 && world.ore_at("iron", c) == 0.0);
             }
         }
         assert!(world.town_sites.iter().all(|&c| !lf.is_wild(c)));
@@ -540,7 +544,7 @@ fn the_region_is_put_where_asked_kept_on_land_and_saved() {
     // the pole: kept off it
     let polar = globeland::chosen(&p, &w, Some((90.0, 0.0))).unwrap();
     assert!(polar.lat.to_degrees() <= lim + 1e-9);
-    // a game there: the place said, kept beside the planet's own file, saved and played again on it
+    // a game there: the place said, kept beside the planet's own file, saved and opened on it
     let (la, lo) = (20.0, -30.0);
     let island = Island::parse(&format!("lat={la},lon={lo}")).unwrap();
     let mut Q = P.clone();
@@ -561,13 +565,13 @@ fn the_region_is_put_where_asked_kept_on_land_and_saved() {
     let mut g = save::Game::begin_with(Rules::Game, seed, 6, 0, 2050, false, save::Switches::default(), &island).unwrap();
     assert_eq!(g.island(), read);
     g.year().unwrap();
-    let text = g.save(0).to_text();
-    let said = text.find("\"island\"").map(|i| &text[i..(i + 80).min(text.len())]).unwrap_or("");
-    assert!(said.contains("\"lat\"") && said.contains("\"lon\""), "the save does not say where the region lies: {said}");
-    let back = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
-    assert!(!back.drifted && back.refused.is_empty());
-    assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);
-    assert_ne!(back.game.sim.st.world.terrain, landcells::generate_land(seed, P.W, P.H, P.n_towns, &P.land).terrain, "the moved region is the default's land");
+    let head = save::head(&g, "", false, 0);
+    assert_eq!(head.settings, read, "the save's head says where the region lies");
+    let at = save::head_params(&head).unwrap().land.globe;
+    assert_eq!((at.lat, at.lon), (Some(la), Some(lo)));
+    let back = again::opened(&g);
+    assert_eq!(back.sim.st.world.terrain, g.sim.st.world.terrain);
+    assert_ne!(back.sim.st.world.terrain, landcells::generate_land(seed, P.W, P.H, P.n_towns, &P.land).terrain, "the moved region is the default's land");
     // half a place, or one off the planet, is refused in words
     assert!(Island::parse("lat=20").unwrap().set(&mut P.clone()).unwrap_err().contains("lat and lon together"));
     assert!(Island::parse("lat=95,lon=0").unwrap().set(&mut P.clone()).unwrap_err().contains("-90 to 90"));

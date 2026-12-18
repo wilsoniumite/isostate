@@ -368,7 +368,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
     let tech = |m: usize| crate::edits::tech_of_method(C, m);
     let found = |m: usize| tech(m).is_some_and(|k| C.tech_known[k] || st.tech_year[k] >= 0);
     // kinds whose every method is unknown here and one is found nowhere: the hand may find it here
-    let made_here: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).flat_map(|f| C.method_outputs[st.f_method[f]].iter().map(|o| o.0)).collect();
+    let made_here: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).flat_map(|f| C.method_outputs[st.method(f)].iter().map(|o| o.0)).collect();
     let (_, depth) = depths_in_tree(C);
     let last = making.cols.max(3) - 1;
     for g in 0..C.G {
@@ -393,7 +393,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
     for g in goods {
         let standing: Vec<Standing> = crate::edits::kind_works(st, C, t, g)
             .into_iter()
-            .map(|f| Standing { works: f, name: st.f_name[f].clone(), label: C.method_label[st.f_method[f]].clone(), plant: st.f_K[f] })
+            .map(|f| Standing { works: f, name: st.f_name[f].clone(), label: C.method_label[st.method(f)].clone(), plant: st.f_K[f] })
             .collect();
         let methods: Vec<MethodHand> = (0..C.M)
             .filter(|&m| C.method_makes(m, g))
@@ -401,7 +401,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
                 method: m,
                 name: C.method_name[m].clone(),
                 label: C.method_label[m].clone(),
-                standing: standing.iter().filter(|s| st.f_method[s.works] == m).count(),
+                standing: standing.iter().filter(|s| st.method(s.works) == m).count(),
                 known: knows(m),
                 found: found(m),
                 towns: (0..st.T_max).filter(|&i| st.town_active[i] && st.know[(i, m)] > KNOWS).count(),
@@ -411,7 +411,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
             })
             .collect();
         let of_kind = |e: &&&crate::state::Event| {
-            e.firm.is_some_and(|f| f < st.F_count && C.method_makes(st.f_method[f], g))
+            e.firm.is_some_and(|f| f < st.F_count && C.method_makes(st.method(f), g))
                 || e.tech.is_some_and(|k| C.tech_kind[k] == "method" && C.method_name.iter().position(|n| *n == C.tech_name[k]).is_some_and(|m| C.method_makes(m, g)))
         };
         let by_hand = news.iter().filter(of_kind).map(|e| e.title.clone()).collect();

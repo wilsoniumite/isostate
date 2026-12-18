@@ -373,7 +373,7 @@ pub fn compose(mut kept: ResMut<Kept>, handles: Option<Res<crate::Handles>>, mut
 /// place). main.rs `show_trees` hides them by it, and the ground paints no canopy far off where
 /// they are hidden by it (`tell_ground`).
 pub fn trees_aside(ov: &crate::overlay::MapOverlay, debug: &crate::GroundDebug) -> bool {
-    ov.kind.is_some() || debug.0 || trees_as_canopy()
+    ov.on() || debug.0 || trees_as_canopy()
 }
 
 /// Whether every tree is drawn as the canopy it is far off, near as well (`ISOSTATE_TREES_AS_CANOPY`,

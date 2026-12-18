@@ -8,7 +8,7 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 **The ground and water** (`globeland::build`). The planet's sea is sea only where it reaches the map's edge; a closed pocket becomes a lake that spills or stands lower by its water balance (`Mended::of`). The coast's floor is laid as a wave-built shelf (`shelf`, `lake_shelf`). Then `landwater::draw_water` traces every stream as a line, wobbles and meanders it (`meander`, Howard and Knutson 1984), marks flood plain and marsh (`wet_ground`) and cuts the ground to the water. `to_the_edge` carries rivers to the map's edge; `to_the_sea` brings each river mouth down to sea level.
 
-**Cells** (`landcells::make_world_in`). Half a cell dry is land; enclosed water is a lake cell (water to the economy) or an inlet (land). Tideways carry a river's flow to the sea, making `estuary`, `navigable` and `coast` cells. Terrain, corn land, grass and woods are read from each cell's year (`globeland::season`, `corn_climate`, `trees_grow`, `terrain`); stone and clay from the rock; coal and ore are the planet's grades within 300 m, also kept node by node for prospecting (`prospect::Deposits`). The outer ring is wild frontier: woods only. First towns: `pick_sites` (fertile country, water, coast, estuary heads, confluences, lake outlets, gaps).
+**Cells** (`landcells::make_world_in`). Half a cell dry is land; enclosed water is a lake cell (water to the economy) or an inlet (land). Tideways carry a river's flow to the sea, making `estuary`, `navigable` and `coast` cells. Terrain, corn land, grass and woods are read from each cell's year (`globeland::season`, `corn_climate`, `trees_grow`, `terrain`); stone and clay from the rock; the grounds the mines dig (coal, iron, copper, the salts and the rest of `data/deposits.toml`'s grounds) are laid by matter's crust from the planet as the region is handed over (`isostate_matter::crust::region`, kept in the region's file), each node read at sixteen points of the worn planet as the globe reads its own riches, within a working's reach (300 m, a well's 2,000 m); each ground is a field a square (`World::ores`) and is kept node by node for prospecting (`prospect::Deposits`). The outer ring is wild frontier: woods only. First towns: `pick_sites` (fertile country, water, coast, estuary heads, confluences, lake outlets, gaps).
 
 ### What a way reads of the height
 
@@ -40,7 +40,7 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 | `ripens` | 600 to 1,100 degree-days | corn ripens | barley and oats |
 | `trees_grow` | 9 to 11 °C; wetness 0.2 to 0.65 | tree line, aridity | Thornthwaite |
 | `CORN_BEST` | 1 | no year better than England's | by hand |
-| `COAL_SCALE`, `IRON_SCALE` | 2, 4; cut 0.18, 0.15 | grade to field | by hand |
+| `COAL_SCALE`, `IRON_SCALE` | 2, 4; cut 0.18, 0.15 | grade to field: coal's for coal, iron's for every other ground (the only ore measured against the island) | by hand |
 | shelf | A 0.10 sand, 0.063 silt; 10 m closure | coast floor | Dean's profile |
 | `SITES_APART` | 17 cells | first towns apart | by hand |
 | `land_theta`, `land_adjust`, `land_fixed_cost` | 3, 0.2, 0.15 | land market | by hand |

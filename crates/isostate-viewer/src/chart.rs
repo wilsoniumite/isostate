@@ -98,6 +98,8 @@ struct Canvas {
     h: usize,
     /// colour 0 to 255 and cover 0 to 1
     px: Vec<[f32; 4]>,
+    /// a clear ground: what is laid on it covers it as much as it is laid (the strip's, graph.rs)
+    clear: bool,
 }
 
 impl Canvas {
@@ -106,6 +108,9 @@ impl Canvas {
         let d = &mut self.px[y * self.w + x];
         for i in 0..3 {
             d[i] += (col[i] - d[i]) * a;
+        }
+        if self.clear {
+            d[3] += (1.0 - d[3]) * a;
         }
     }
 
@@ -159,6 +164,45 @@ impl Canvas {
                     self.over(x, y, col, a);
                 }
             }
+        }
+    }
+
+    /// The same line as `stroke`, touching only the pixels near it: for a plot as wide as the
+    /// strip over the timeline, where a pass over every pixel for each line is most of the cost.
+    /// `cover` is a buffer of the canvas's size, all nought, and is left so.
+    fn stroke_near(&mut self, pts: &[(f32, f32)], half: f32, col: [f32; 3], cover: &mut [f32], touched: &mut Vec<usize>) {
+        touched.clear();
+        let single = [pts[0], pts[0]];
+        let pairs: Vec<&[(f32, f32)]> = if pts.len() == 1 { vec![&single[..]] } else { pts.windows(2).collect() };
+        for s in pairs {
+            let (a, b) = (s[0], s[1]);
+            let reach = half + 1.0;
+            let x0 = (a.0.min(b.0) - reach).floor().max(0.0) as usize;
+            let x1 = ((a.0.max(b.0) + reach).ceil() as usize).min(self.w.saturating_sub(1));
+            let y0 = (a.1.min(b.1) - reach).floor().max(0.0) as usize;
+            let y1 = ((a.1.max(b.1) + reach).ceil() as usize).min(self.h.saturating_sub(1));
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let len2 = (dx * dx + dy * dy).max(1e-9);
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let (px, py) = (x as f32 + 0.5 - a.0, y as f32 + 0.5 - a.1);
+                    let t = ((px * dx + py * dy) / len2).clamp(0.0, 1.0);
+                    let d = ((px - dx * t).powi(2) + (py - dy * t).powi(2)).sqrt();
+                    let v = (half + 0.5 - d).clamp(0.0, 1.0);
+                    if v > 0.0 {
+                        let i = y * self.w + x;
+                        if cover[i] == 0.0 {
+                            touched.push(i);
+                        }
+                        cover[i] = cover[i].max(v);
+                    }
+                }
+            }
+        }
+        for &i in touched.iter() {
+            let (x, y) = (i % self.w, i / self.w);
+            self.over(x, y, col, cover[i]);
+            cover[i] = 0.0;
         }
     }
 
@@ -253,7 +297,7 @@ fn y_at(h: usize, v: f32, (lo, hi): (f32, f32)) -> f32 {
 /// grid (the low and high levels, the quarters between and the round years)
 /// and the marker at figure `mark`.
 fn paper(w: usize, h: usize, years: usize, first_year: i32, months: bool, mark: usize) -> Canvas {
-    let mut cv = Canvas { w, h, px: vec![[GROUND[0], GROUND[1], GROUND[2], 1.0]; w * h] };
+    let mut cv = Canvas { w, h, px: vec![[GROUND[0], GROUND[1], GROUND[2], 1.0]; w * h], clear: false };
     // the paper has rounded corners
     let rad = 7.0 * SS;
     for y in 0..h {
@@ -630,4 +674,58 @@ mod tests {
         let i = ((7.0 * SS + 1.0) as usize * p.w + (6.0 * SS + 3.0) as usize) * 4;
         assert!(p.px[i] as i32 - p.px[i + 2] as i32 > 60, "expected the accent colour, got {:?}", &p.px[i..i + 3]);
     }
+}
+
+/// A line of the strip of graph over the timeline (graph.rs): its figures, one a year from the
+/// first; its colour; how thick, in pixels of the interface; and how strong.
+pub struct StripLine<'a> {
+    pub vals: &'a [f32],
+    pub col: [u8; 3],
+    pub width: f32,
+    pub alpha: f32,
+}
+
+/// Image pixels per pixel of the interface on the strip: one, for it is as wide as the window
+/// and painted again whenever the pointer rests on a new place.
+const STRIP_SS: f32 = 1.0;
+
+/// Paint the strip of graph over the timeline, `w` by `h` pixels of the interface: its lines on
+/// one scale `rg`, with year `i` across at `i / last` of the width, exactly as the timeline's knob
+/// stands (ui.rs `timeline_knob`), so that one line through both is one year. A clear ground, with
+/// faint rules at its foot, its top and on the years ending in nought.
+pub fn plot_strip(w: f32, h: f32, lines: &[StripLine], last: usize, first_year: i32, rg: (f32, f32)) -> Plot {
+    let (w, h) = ((w * STRIP_SS).round().max(8.0) as usize, (h * STRIP_SS).round().max(8.0) as usize);
+    let mut cv = Canvas { w, h, px: vec![[GROUND[0], GROUND[1], GROUND[2], 0.0]; w * h], clear: true };
+    let x_of = |i: usize| i as f32 / last.max(1) as f32 * (w as f32 - 1.0);
+    let y_of = |v: f32| {
+        let t = ((v - rg.0) / (rg.1 - rg.0).max(1e-12)).clamp(0.0, 1.0);
+        (h as f32 - 2.0 * STRIP_SS) - t * (h as f32 - 4.0 * STRIP_SS)
+    };
+    // (the strip's own paper lies under the lines: the plot is clear but for them and its rules)
+    cv.rule(false, h as f32 - 2.0 * STRIP_SS, STRIP_SS * 0.5, GRID, 1.0);
+    cv.rule(false, 2.0 * STRIP_SS, STRIP_SS * 0.5, GRID, 0.6);
+    for i in 1..last {
+        if (first_year + i as i32) % 50 == 0 {
+            cv.rule(true, x_of(i), STRIP_SS * 0.5, GRID, 0.8);
+        }
+    }
+    let (mut cover, mut touched) = (vec![0.0f32; w * h], Vec::new());
+    for l in lines {
+        let col = faint(l.col.map(|v| v as f32), l.alpha);
+        let mut i = 0;
+        let n = l.vals.len().min(last + 1);
+        while i < n {
+            if !l.vals[i].is_finite() {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            while i < n && l.vals[i].is_finite() {
+                i += 1;
+            }
+            let pts: Vec<(f32, f32)> = (start..i).map(|j| (x_of(j), y_of(l.vals[j]))).collect();
+            cv.stroke_near(&pts, 0.5 * l.width * STRIP_SS, col, &mut cover, &mut touched);
+        }
+    }
+    Plot { w, h, px: bytes(&cv), range: Some(rg), range2: None }
 }

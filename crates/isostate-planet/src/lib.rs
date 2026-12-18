@@ -35,6 +35,11 @@ mod ui;
 /// pictures', or a host's that takes its pictures with none (the start page's).
 pub use shots::Target;
 
+/// The host's font, where the view is a guest: its cards are written in it, and no font is made
+/// for each opening (each font made is kept by the text system for as long as the program runs).
+#[derive(Resource)]
+pub struct HostFont(pub Handle<Font>);
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Instant;
@@ -73,11 +78,18 @@ pub struct Ask {
     /// a Back button, Escape to leave, and on leaving a `PlanetDone` written
     /// and everything of its own taken away (`leave`).
     pub guest: bool,
+    /// Watched and not worked: the globe shown while a host makes its game
+    /// (the viewer's loading between the menu and the game). Only the
+    /// planet's name and what is being done are on its cards; the film plays
+    /// as soon as it is there, the globe turns slowly by itself and may be
+    /// turned by the pointer, and nothing is picked. The host takes it away
+    /// (`take_away`); no `PlanetDone` is written.
+    pub watch: bool,
 }
 
 impl Ask {
     pub fn new(seed: u64) -> Ask {
-        Ask { seed, globe: GlobeParams::game(), fresh: false, guest: false }
+        Ask { seed, globe: GlobeParams::game(), fresh: false, guest: false, watch: false }
     }
 
     /// The planet's name, as the game keeps its regions under it.
@@ -427,7 +439,7 @@ impl Plugin for PlanetPlugin {
             .init_resource::<OverUi>()
             .init_resource::<Busy>()
             .add_message::<PlanetDone>()
-            .add_systems(Update, (enter, receive, ui::over_ui, input, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>));
+            .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>));
     }
 }
 
@@ -440,11 +452,11 @@ pub const SPACE: Color = Color::srgb(0.035, 0.04, 0.06);
 /// `ClearColor` and `GlobalAmbientLight` are never touched. A `Making` put in
 /// the world before the `Ask` is read in place of the planet's (the tests').
 #[allow(clippy::too_many_arguments)]
-fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>) {
+fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, host_font: Option<Res<HostFont>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>) {
     if view.is_some() {
         return;
     }
-    let font = fonts.add(Font::from_bytes(FREDOKA.to_vec()));
+    let font = host_font.map_or_else(|| fonts.add(Font::from_bytes(FREDOKA.to_vec())), |h| h.0.clone());
     commands.insert_resource(ui::UiFont(font.clone()));
     let orbit = Orbit::at(20.0, 0.0, 3.2);
     let mut cam = commands.spawn((
@@ -473,7 +485,7 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     commands.insert_resource(orbit);
     handles.ground = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.92, reflectance: 0.15, ..default() });
     handles.lines = mats.add(StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() });
-    ui::spawn(&mut commands, &font, cam, ask.guest);
+    ui::spawn(&mut commands, &font, cam, ask.guest, ask.watch);
     let mut v = View::new();
     v.said = "the planet: looking for it".into();
     commands.insert_resource(v);
@@ -495,21 +507,54 @@ fn busy(view: Option<Res<View>>, making: Option<Res<Making>>, mut busy: ResMut<B
 /// planet still being made on its thread is made to its end all the same, and
 /// given to the hand and kept (`start_making`).
 #[allow(clippy::too_many_arguments)]
-fn leave(mut commands: Commands, view: Option<Res<View>>, parts: Query<Entity, With<Part>>, mut done: MessageWriter<PlanetDone>, mut handles: ResMut<Handles>, mut press: ResMut<Press>, mut over: ResMut<OverUi>, mut busy: ResMut<Busy>) {
-    let Some(d) = view.and_then(|v| v.leaving) else { return };
-    done.write(d);
-    for e in &parts {
-        commands.entity(e).try_despawn();
+fn leave(world: &mut World) {
+    let Some(d) = world.get_resource::<View>().and_then(|v| v.leaving) else { return };
+    world.write_message(d);
+    take_away(world);
+}
+
+/// Everything the view made taken away, so that its host's world is as it was
+/// before the `Ask` (a guest leaving does this itself; a host takes a watched
+/// view away with it). A planet still being made on its thread is made to
+/// its end all the same, given to the hand and kept (`start_making`).
+pub fn take_away(world: &mut World) {
+    let parts: Vec<Entity> = world.query_filtered::<Entity, With<Part>>().iter(world).collect();
+    for e in parts {
+        if let Ok(e) = world.get_entity_mut(e) {
+            e.despawn();
+        }
     }
-    commands.remove_resource::<Ask>();
-    commands.remove_resource::<View>();
-    commands.remove_resource::<Making>();
-    commands.remove_resource::<Orbit>();
-    commands.remove_resource::<ui::UiFont>();
-    *handles = Handles::default();
-    *press = Press::default();
-    over.0 = false;
-    busy.set_if_neq(Busy(false));
+    world.remove_resource::<Ask>();
+    world.remove_resource::<View>();
+    world.remove_resource::<Making>();
+    world.remove_resource::<Orbit>();
+    world.remove_resource::<ui::UiFont>();
+    world.remove_resource::<shots::Target>();
+    world.insert_resource(Handles::default());
+    world.insert_resource(Press::default());
+    world.resource_mut::<OverUi>().0 = false;
+    world.resource_mut::<Busy>().set_if_neq(Busy(false));
+}
+
+/// Whether the globe of this planet can be shown at once: kept beside the
+/// game's planets, or the planet in hand. One that is neither takes a minute
+/// to make.
+pub fn at_hand(ask: &Ask) -> bool {
+    let kept = ask.name().is_ok_and(|n| globe::path(&globeland::cache_dir(), &n).is_file());
+    kept || globeland::whole_in_hand(ask.seed, &ask.globe).is_some()
+}
+
+/// Whether the view has its planet: the globe shown, or the making failed.
+pub fn has_planet(view: &View) -> bool {
+    view.globe.is_some() || view.said.starts_with("Could not create planet")
+}
+
+/// A watched view turns slowly by itself, a turn in a minute.
+fn turn_slowly(ask: Res<Ask>, time: Res<Time>, press: Res<Press>, mut orbit: ResMut<Orbit>) {
+    if ask.watch && press.down.is_none() {
+        orbit.to.1 += 6.0 * time.delta_secs();
+        orbit.lon = orbit.to.1;
+    }
 }
 
 /// The region picked, its middle rounded to a thousandth of a degree, as the
@@ -669,6 +714,12 @@ fn input(
             orbit.lat = lat;
             orbit.lon = lon;
         }
+    }
+    if ask.watch {
+        if !held {
+            press.down = None;
+        }
+        return;
     }
     if buttons.just_released(MouseButton::Left) && press.down.is_some() && !press.turned && view.at_today() {
         if let (Some(c), Ok((cam, cam_t))) = (cursor, cams.single())

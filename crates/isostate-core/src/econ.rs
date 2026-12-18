@@ -486,7 +486,7 @@ fn capacity_orders(st: &State, C: &Content, P: &Params) -> Line {
     let share = crate::pace::share(st, P);
     for (r, &i) in who.iter().enumerate() {
         let order = st.f_order.row(i);
-        let m = st.f_method[i];
+        let m = st.method(i);
         if crate::works::minimum(C, P, m) > 0.0 && st.f_K[i] == 0.0 {
             let bill = C.m_cap.row(m);
             for (x, &g) in ask.row_mut(r).iter_mut().zip(&goods) {
@@ -761,11 +761,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let fi: Vec<usize> = (0..st.F_count).filter(|&i| st.f_alive[i] && st.f_K[i] > 1e-9).collect();
     let NFI = fi.len();
     let ft: Vec<usize> = fi.iter().map(|&i| st.f_town[i]).collect();
-    let fm: Vec<usize> = fi.iter().map(|&i| st.f_method[i]).collect();
+    let fm: Vec<usize> = fi.iter().map(|&i| st.method(i)).collect();
     let fc: Vec<usize> = fi.iter().map(|&i| st.f_cell[i]).collect();
     let K: Vec<f64> = fi.iter().map(|&i| st.f_K[i]).collect();
     let fprod: Vec<f64> = fi.iter().map(|&i| st.f_prod[i]).collect();
-    let (mut a, mut h, mut l) = firm_coefficients(C, &fm, &K, &fprod);
+    // works (L): a counted works' running costs are its shops', each of its size
+    let shop_K: Vec<f64> = fi.iter().map(|&i| st.shop_K(i)).collect();
+    let (mut a, mut h, mut l) = firm_coefficients(C, &fm, &shop_K, &fprod);
     works::walk_to_work(st, P, &fc, &mut l); // works: hands walk out from the town
     if families::active(st) {
         families::scale_firm_inputs(st, C, P, &fi, &mut a, &mut h, &mut l);
@@ -1631,12 +1633,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             plant.who.iter().zip(&plant.town).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect()
         };
         for (r, &i) in plant.who.iter().enumerate() {
+            let m = st.method(i);
             let left = st.f_order.row_mut(i);
             for (j, &got) in plant.got.row(r).iter().enumerate() {
                 let g = plant.good(j);
                 left[g] = (left[g] - got).max(0.0);
             }
-            let m = st.f_method[i];
             let min = crate::works::minimum(C, P, m);
             let addK = if min > 0.0 && st.f_K[i] == 0.0 {
                 crate::works::first_ready(min, st.f_order_K[i], C.m_cap.row(m), left)
@@ -1646,6 +1648,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 let frac = if remaining_value[r] > 1e-12 { inv_pay[r] / remaining_value[r].max(1e-12) } else { 1.0 };
                 st.f_order_K[i] * frac.clamp(0.0, 1.0)
             };
+            let before = st.f_order_K[i];
             st.f_K[i] += addK;
             st.f_order_K[i] -= addK;
             // A very small quantity can still hold up a whole works.
@@ -1654,6 +1657,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 st.f_order_K[i] = 0.0;
                 left.fill(0.0);
             }
+            crate::works::built(st, i, before); // works (L): the joined shops' part of it
             st.f_cash[i] -= inv_pay[r];
         }
         let by_town = bincount(&plant.town, &inv_pay, T);

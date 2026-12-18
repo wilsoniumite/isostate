@@ -471,7 +471,8 @@ mod tests {
 // ---------------------------------------------------------------- no price without a maker
 //
 // docs/rules/prices.md, "No price without a maker": a good that no method a town
-// knows can make, that the land does not give and that nobody holds has no
+// knows can make, that the land does not give (a mine's ore where the region
+// holds none of its ground) and that nobody holds has no
 // price there. It is not in the households' choice nor among a works' fuels, no
 // works is proposed that would need it, its price does not move, and no screen
 // shows one. A good carried between towns has a price in every town if it has
@@ -481,9 +482,15 @@ mod tests {
 pub fn priced(st: &State, C: &Content) -> Vec<bool> {
     let (T, G) = (st.price.rows, C.G);
     let mut out = vec![false; T * G];
-    // what the land gives, it gives in every town
+    // what the land gives, it gives in every town; a mine gives only where the
+    // region holds its ground (goods.md, piece 4): an ore of a ground the planet
+    // laid none of here has no maker
     let mut land = vec![false; G];
-    for outs in &C.sector_outputs {
+    for (s, outs) in C.sector_outputs.iter().enumerate() {
+        let field = &C.sector_field[s];
+        if crate::world::is_ground(field) && !st.world.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0)) {
+            continue;
+        }
         for &(g, _) in outs {
             land[g] = true;
         }

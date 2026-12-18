@@ -116,14 +116,14 @@ fn tint(w: &Wash, c: usize) -> [u8; 4] {
 }
 
 /// A view as it is painted, its colours spread over the year's own figures.
-fn wash_year(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Month>) -> Wash {
+fn wash_year(r: &Replay, k: usize, kind: M, which: usize, month: Option<&Month>) -> Wash {
     wash(r, k, kind, which, month, Scaling::reckon(r, k, kind, which, Range::Year))
 }
 
 #[test]
 fn the_sea_is_left_alone_and_land_carries_its_market() {
     let r = strip();
-    for kind in Overlay::ALL.into_iter().filter(|&k| k != Overlay::Deposits) {
+    for kind in M::all().filter(|&k| k != M::DEPOSITS) {
         let w = wash_year(&r, 0, kind, 0, None);
         assert_eq!(tint(&w, 0), [0, 0, 0, 0], "{kind:?} tints the sea");
         assert_eq!((tint(&w, 1)[3], tint(&w, 2)[3], tint(&w, 3)[3]), (1, 1, 2), "{kind:?} regions");
@@ -133,29 +133,30 @@ fn the_sea_is_left_alone_and_land_carries_its_market() {
 #[test]
 fn prices_and_wages_run_from_the_cheapest_town_to_the_dearest() {
     let r = strip();
-    let w = wash_year(&r, 0, Overlay::Price, 0, None);
+    let w = wash_year(&r, 0, M::PRICE, 0, None);
     // the cheapest and the dearest are named in the note; the ends lie a little inside them
     assert!(w.legend.note.ends_with("The cheapest market is Ashby at \u{00a3}1.00, the dearest Brill at \u{00a3}1.50."), "{}", w.legend.note);
     assert_eq!((w.legend.low.as_str(), w.legend.high.as_str()), ("and below", "and above"));
     assert_eq!(w.legend.range, Some(Range::Year));
     assert_eq!(&tint(&w, 1)[..3], &rgb(MADDER[0]));
     assert_eq!(&tint(&w, 3)[..3], &rgb(MADDER[4]));
-    assert!(w.lines);
+    // the market areas are ruled round by the Borders row, not by the price
+    assert!(!w.lines);
     // the round figures along the scale sit between the ends, in order
     let at: Vec<f32> = w.legend.ticks.iter().map(|t| t.0).collect();
     assert!(!at.is_empty() && at.windows(2).all(|p| p[0] < p[1]) && at.iter().all(|&a| (0.0..=1.0).contains(&a)), "{:?}", w.legend.ticks);
     // coal has a price only at Brill: Ashby's squares are blank, and the inspector says so
-    let w = wash_year(&r, 0, Overlay::Price, 1, None);
+    let w = wash_year(&r, 0, M::PRICE, 1, None);
     assert_eq!(&tint(&w, 1)[..3], &rgb(BLANK));
-    assert_eq!(said(&r, 0, 2, Overlay::Price, 1, None).unwrap(), "Price: Ashby's market has no price for coal this year.");
-    assert_eq!(said(&r, 0, 3, Overlay::Price, 1, None).unwrap(), "Price: \u{00a3}0.80 for coal at Brill, the market this square trades in.");
+    assert_eq!(said(&r, 0, 2, M::PRICE, 1, None).unwrap(), "Price of coal\tnone at Ashby");
+    assert_eq!(said(&r, 0, 3, M::PRICE, 1, None).unwrap(), "Price of coal\t\u{00a3}0.80 at Brill");
     // a square outside every market area has no price to take
     let mut lone = strip();
     lone.catch[3] = 0;
-    assert_eq!(said(&lone, 0, 3, Overlay::Price, 0, None).unwrap(), "Price: it trades in no town's market.");
-    let w = wash_year(&r, 0, Overlay::Wages, 0, None);
+    assert_eq!(said(&lone, 0, 3, M::PRICE, 0, None).unwrap(), "Price of grain\tno market");
+    let w = wash_year(&r, 0, M::WAGES, 0, None);
     assert!(w.legend.note.ends_with("The lowest pay is at Ashby, \u{00a3}2.00, the highest at Brill, \u{00a3}3.00."), "{}", w.legend.note);
-    assert_eq!(said(&r, 0, 2, Overlay::Wages, 0, None).unwrap(), "Wages: a month's work pays \u{00a3}2.00 at Ashby.");
+    assert_eq!(said(&r, 0, 2, M::WAGES, 0, None).unwrap(), "Wage\t\u{00a3}2.00 a month at Ashby");
 }
 
 #[test]
@@ -180,33 +181,33 @@ fn where_the_clock_shows_a_month_prices_and_wages_are_the_months() {
 
     let month = Month::of(&r, &months, 14);
     assert_eq!(month.label, "March 1751");
-    let w = wash_year(&r, 0, Overlay::Price, 0, Some(&month));
+    let w = wash_year(&r, 0, M::PRICE, 0, Some(&month));
     assert_eq!(w.legend.title, "The price of grain in March 1751");
     assert!(w.legend.note.contains("at the month's end"), "{}", w.legend.note);
     // the month's prices, not the year's (which have Ashby the cheaper)
     assert!(w.legend.note.ends_with("The cheapest market is Brill at \u{00a3}1.10, the dearest Ashby at \u{00a3}1.20."), "{}", w.legend.note);
-    assert_eq!(said(&r, 0, 2, Overlay::Price, 0, Some(&month)).unwrap(), "Price: \u{00a3}1.20 for grain at Ashby in March 1751, the market this square trades in.");
-    assert_eq!(said(&r, 0, 2, Overlay::Price, 1, Some(&month)).unwrap(), "Price: Ashby's market has no price for coal this month.");
-    let w = wash_year(&r, 0, Overlay::Wages, 0, Some(&month));
+    assert_eq!(said(&r, 0, 2, M::PRICE, 0, Some(&month)).unwrap(), "Price of grain, March 1751\t\u{00a3}1.20 at Ashby");
+    assert_eq!(said(&r, 0, 2, M::PRICE, 1, Some(&month)).unwrap(), "Price of coal, March 1751\tnone at Ashby");
+    let w = wash_year(&r, 0, M::WAGES, 0, Some(&month));
     assert_eq!(w.legend.title, "Wages in March 1751");
     assert!(w.legend.note.contains("Ashby, \u{00a3}2.50"), "{}", w.legend.note);
-    assert_eq!(said(&r, 0, 2, Overlay::Wages, 0, Some(&month)).unwrap(), "Wages: a month's work paid \u{00a3}2.50 at Ashby in March 1751.");
+    assert_eq!(said(&r, 0, 2, M::WAGES, 0, Some(&month)).unwrap(), "Wage, March 1751\t\u{00a3}2.50 a month at Ashby");
     // the views that go by the year take no notice of a month
-    assert_eq!(wash_year(&r, 0, Overlay::Rent, 0, Some(&month)).legend.title, wash_year(&r, 0, Overlay::Rent, 0, None).legend.title);
+    assert_eq!(wash_year(&r, 0, M::RENT, 0, Some(&month)).legend.title, wash_year(&r, 0, M::RENT, 0, None).legend.title);
 }
 
 #[test]
 fn the_inspector_says_what_the_overlay_shows() {
     let r = strip();
-    assert_eq!(said(&r, 0, 0, Overlay::Rent, 0, None), None);
+    assert_eq!(said(&r, 0, 0, M::RENT, 0, None), None);
     // 12 months of the record's middle value: 10^(128/255*6 - 3) is about 1.03 a month
-    assert_eq!(said(&r, 0, 2, Overlay::Rent, 0, None).unwrap(), "Rent here: about \u{00a3}12 a year.");
+    assert_eq!(said(&r, 0, 2, M::RENT, 0, None).unwrap(), "Rent\t\u{00a3}12 a year");
     // the record's top step is a floor, not a figure
-    assert_eq!(said(&r, 0, 3, Overlay::Rent, 0, None).unwrap(), "Rent here: \u{00a3}12k a year or more.");
-    assert_eq!(said(&r, 0, 2, Overlay::Areas, 0, None).unwrap(), "Market: it buys and sells at Ashby, one of 2 squares that do.");
-    assert_eq!(said(&r, 0, 1, Overlay::Reach, 0, None).unwrap(), "Way to market: Ashby's market is here.");
-    assert_eq!(said(&r, 0, 2, Overlay::Reach, 0, None).unwrap(), "Way to market: Ashby is as far as 6.0 km of flat open country.");
-    assert_eq!(said(&r, 0, 3, Overlay::Reach, 0, None).unwrap(), "Way to market: there is no way from here to any market.");
+    assert_eq!(said(&r, 0, 3, M::RENT, 0, None).unwrap(), "Rent\t\u{00a3}12k+ a year");
+    assert_eq!(said(&r, 0, 2, M::AREAS, 0, None).unwrap(), "Market\tAshby \u{00b7} 2 squares");
+    assert_eq!(said(&r, 0, 1, M::REACH, 0, None).unwrap(), "Way to market\tAshby, here");
+    assert_eq!(said(&r, 0, 2, M::REACH, 0, None).unwrap(), "Way to market\t6.0 km to Ashby");
+    assert_eq!(said(&r, 0, 3, M::REACH, 0, None).unwrap(), "Way to market\tnone");
 }
 
 #[test]
@@ -214,7 +215,7 @@ fn neighbouring_markets_never_share_a_tint() {
     let r = strip();
     let t = area_tints(&r, 0);
     assert_ne!(t[0], t[1]);
-    let w = wash_year(&r, 0, Overlay::Areas, 0, None);
+    let w = wash_year(&r, 0, M::AREAS, 0, None);
     assert_ne!(&tint(&w, 2)[..3], &tint(&w, 3)[..3]);
     // the year is in the title, and is not said again; the markets have no range to choose
     assert_eq!(w.legend.title, "Market areas in 1750");
@@ -225,48 +226,95 @@ fn neighbouring_markets_never_share_a_tint() {
 #[test]
 fn the_traffic_view_says_what_went_how_and_a_square_its_busiest_way() {
     let r = strip_years(3);
-    let sc = Scaling::reckon(&r, 2, Overlay::Traffic, 0, Range::Year);
-    let w = wash(&r, 2, Overlay::Traffic, 0, None, sc);
+    let sc = Scaling::reckon(&r, 2, M::TRAFFIC, 0, Range::Year);
+    let w = wash(&r, 2, M::TRAFFIC, 0, None, sc);
     assert_eq!(w.legend.title, "What the ways carried in 1752");
     assert!(w.legend.note.contains("97% by rail, 3% by cart") && w.legend.note.contains("near Ashby"), "{}", w.legend.note);
-    let s = said(&r, 2, 2, Overlay::Traffic, 0, None).unwrap();
-    assert!(s.starts_with("Traffic: the busiest way from this square, to the east, carried ") && s.contains("by rail in the year; the next, west, ") && s.ends_with("by cart."), "{s}");
+    let s = said(&r, 2, 2, M::TRAFFIC, 0, None).unwrap();
+    assert!(s.starts_with("Busiest way, east\t") && s.contains("by rail\nNext way, west\t") && s.ends_with("by cart"), "{s}");
     // a record that keeps no traffic says so
     let mut bare = strip_years(3);
     bare.traffic = Default::default();
-    let w = wash(&bare, 2, Overlay::Traffic, 0, None, Scaling::reckon(&bare, 2, Overlay::Traffic, 0, Range::Year));
+    let w = wash(&bare, 2, M::TRAFFIC, 0, None, Scaling::reckon(&bare, 2, M::TRAFFIC, 0, Range::Year));
     assert!(w.legend.note.starts_with("This record does not keep what the ways carry") && w.legend.range.is_none());
 }
 
 #[test]
-fn the_key_steps_through_every_overlay_and_back_to_the_plain_map() {
+fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
     let mut ov = MapOverlay::new(None, 0);
     let mut seen = Vec::new();
-    for _ in 0..11 {
+    for _ in 0..READY.len() + 1 {
         ov.step(false);
-        seen.push(ov.kind);
+        seen.push(ov.ready().filter(|_| ov.on()));
     }
-    let mut all: Vec<Option<Overlay>> = Overlay::ALL.into_iter().map(Some).collect();
+    let mut all: Vec<Option<usize>> = (0..READY.len()).map(Some).collect();
     all.push(None);
     assert_eq!(seen, all);
     // backwards from the plain map is the last of them, and the pill remembers it
     ov.step(true);
-    assert_eq!(ov.kind, Some(Overlay::Traffic));
+    assert_eq!(ov.ready(), stack::ready("market"));
     ov.set(None);
-    assert_eq!(ov.last, Overlay::Traffic);
+    assert_eq!(ov.last, READY.len() - 1);
+}
+
+#[test]
+fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
+    // the table's words are the ready stacks' and the command line's, each once
+    let words: Vec<&str> = M::all().map(|m| m.word()).collect();
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people"]);
+    for m in M::all().filter(|&m| m != M::PEOPLE) {
+        let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
+        assert_eq!(READY[i].stack.main(), Some(m));
+        assert!(is_word(m.word()), "{m:?}");
+        // and each measure lies in the rows it says it may
+        for (row, m) in READY[i].stack.layers() {
+            assert!(m.row().rows.contains(&row), "{m:?} in {row:?}");
+        }
+    }
+    // a market's own figure is ruled round its market area; the traffic lies on paper
+    assert_eq!(READY[stack::ready("price").unwrap()].stack.get(Row::Borders), Some(M::AREAS));
+    assert_eq!(READY[stack::ready("traffic").unwrap()].stack, Stack::PLAIN.on(Base::Paper).with(Row::Flows, M::TRAFFIC));
+    // the workers on the land, square by square, for each km²
+    let mut r = strip();
+    r.holds.hands = vec![0, isostate_core::record::hands_byte(40.0), isostate_core::record::hands_byte(8.0), 0];
+    let w = wash_year(&r, 0, M::WORKERS, 0, None);
+    assert_eq!((w.legend.range, w.legend.title.as_str()), (Some(Range::Year), "Workers on the land in 1750"));
+    assert_eq!(&tint(&w, 3)[..3], &rgb(BLANK));
+    assert_ne!(tint(&w, 1), tint(&w, 2));
+    let line = said(&r, 0, 1, M::WORKERS, 0, None).unwrap();
+    assert!(line.starts_with("Workers on the land\t") && line.ends_with(" /km\u{00b2}"), "{line}");
+    // a record without them says so
+    let w = wash_year(&strip(), 0, M::WORKERS, 0, None);
+    assert!(w.legend.note.starts_with("This record does not keep the workers on the land"), "{}", w.legend.note);
+}
+
+#[test]
+fn the_search_finds_measures_and_a_measure_with_its_good() {
+    let r = strip();
+    let words = |q: &str| search_hits(&r, q, None).iter().map(|h| hit_words(&r, h)).collect::<Vec<_>>();
+    assert_eq!(words("rent"), ["Rent"]);
+    assert_eq!(words("work land"), ["Workers on the land"]);
+    assert_eq!(words("price coal"), ["Prices \u{00b7} Coal"]);
+    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal"]);
+    assert!(words("").is_empty() && words("gin").is_empty());
+    // an answer puts its measure on the map: the ready stack whose first measure it is
+    let mut ov = MapOverlay::new(None, 0);
+    ov.show(M::PRICE);
+    assert_eq!(ov.ready(), stack::ready("price"));
 }
 
 #[test]
 fn overlays_are_named_on_the_command_line() {
     let r = strip();
-    let c = |kind, which, range| Some(Choice { kind, which, range, trend: None, even: None });
-    assert_eq!(parse("rent", &r), c(Some(Overlay::Rent), None, None));
-    assert_eq!(parse("price:Coal", &r), c(Some(Overlay::Price), Some(1), None));
-    assert_eq!(parse("made:grain+year", &r), c(Some(Overlay::Made), Some(0), Some(Range::Year)));
-    assert_eq!(parse("rent+30", &r), c(Some(Overlay::Rent), None, Some(Range::Thirty)));
-    assert_eq!(parse("deposits:coal+all", &r), c(Some(Overlay::Deposits), Some(0), Some(Range::Whole)));
-    assert_eq!(parse("deposits:timber", &r), c(Some(Overlay::Deposits), Some(4), None));
-    assert_eq!(parse("plain", &r), c(None, None, None));
+    let c = |word: &str, which, range| Some(Choice { stack: stack::ready(word), which, range, trend: None, even: None });
+    assert_eq!(parse("rent", &r), c("rent", None, None));
+    assert_eq!(parse("price:Coal", &r), c("price", Some(1), None));
+    assert_eq!(parse("made:grain+year", &r), c("made", Some(0), Some(Range::Year)));
+    assert_eq!(parse("rent+30", &r), c("rent", None, Some(Range::Thirty)));
+    assert_eq!(parse("deposits:coal+all", &r), c("deposits", Some(0), Some(Range::Whole)));
+    assert_eq!(parse("deposits:timber", &r), c("deposits", Some(4), None));
+    assert_eq!(parse("workers", &r), c("workers", None, None));
+    assert_eq!(parse("plain", &r), Some(Choice { stack: None, which: None, range: None, trend: None, even: None }));
     assert_eq!(parse("markets", &r), None);
     assert_eq!(parse("rent+ever", &r), None);
     assert!(is_word("price:coal") && is_word("areas") && is_word("made+all") && !is_word("markets") && !is_word("island") && !is_word("rent+ever"));
@@ -277,25 +325,25 @@ fn overlays_are_named_on_the_command_line() {
     assert_eq!(complaint("wages", &r), None);
     assert!(complaint("rents", &r).unwrap().contains("not a map view"));
     assert_eq!(complaint("price:gin", &r).unwrap(), "\"gin\" is not a good of this run: use one of grain, coal");
-    assert!(complaint("deposits:gold", &r).unwrap().starts_with("\"gold\" is not a kind of ground"));
+    assert!(complaint("deposits:cheese", &r).unwrap().starts_with("\"cheese\" is not a kind of ground"));
     // a choice sets the view, its good or kind, and its range, and the range is kept for the view
     let mut ov = MapOverlay::new(None, 0);
     ov.choose(&parse("deposits:clay+year", &r).unwrap());
-    assert_eq!((ov.kind, ov.deposit, ov.good, ov.range(Overlay::Deposits)), (Some(Overlay::Deposits), 2, 0, Range::Year));
+    assert_eq!((ov.colour(), ov.deposit, ov.good, ov.range(M::DEPOSITS)), (Some(M::DEPOSITS), 2, 0, Range::Year));
     ov.choose(&parse("rent", &r).unwrap());
-    assert_eq!((ov.range(Overlay::Rent), ov.range(Overlay::Deposits)), (Range::Thirty, Range::Year));
+    assert_eq!((ov.range(M::RENT), ov.range(M::DEPOSITS)), (Range::Thirty, Range::Year));
 }
 
 #[test]
 fn every_view_that_colours_by_a_number_takes_the_three_ranges() {
     let r = strip_years(40);
-    for kind in Overlay::ALL.into_iter().filter(|k| k.scaled()) {
+    for kind in M::all().filter(|k| k.scaled()) {
         for range in Range::ALL {
             let sc = Scaling::reckon(&r, 39, kind, 0, range);
             let w = wash(&r, 39, kind, 0, None, sc);
             // a view the strip has figures for shows its range on its card; growth and residents
             // need kept town ground, which the strip has not, and say so with no scale
-            if matches!(kind, Overlay::Growth | Overlay::Residents) {
+            if matches!(kind, M::GROWTH | M::RESIDENTS | M::WORKERS) {
                 assert_eq!(w.legend.range, None, "{kind:?}");
             } else {
                 assert_eq!(w.legend.range, Some(range), "{kind:?} {range:?}: {}", w.legend.note);
@@ -311,25 +359,25 @@ fn one_wild_town_does_not_flatten_the_thirty_years() {
     let mut r = strip_years(40);
     let ng = 2;
     r.town_price[(30 * 2 + 1) * ng] = 20.0;
-    let ends = |k: usize, range: Range| Scaling::reckon(&r, k, Overlay::Price, 0, range).ends.unwrap();
+    let ends = |k: usize, range: Range| Scaling::reckon(&r, k, M::PRICE, 0, range).ends.unwrap();
     // this year alone, the wild year's high end is near the leap
     assert!(ends(30, Range::Year).hi > 15.0);
     // thirty years: the high end goes a fifth of the way toward it in the wild year, and on
     // from there no more than a fifth of what is left in each year after
     let calm = ends(29, Range::Thirty);
     let wild = ends(30, Range::Thirty);
-    let to = ranges::window(&(0..=30).map(|j| year_ends(&r, j, Overlay::Price, 0)).collect::<Vec<_>>(), 30).unwrap();
+    let to = ranges::window(&(0..=30).map(|j| year_ends(&r, j, M::PRICE, 0)).collect::<Vec<_>>(), 30).unwrap();
     assert!((wild.hi - (calm.hi + ranges::PACE * (to.hi - calm.hi))).abs() < 1e-4, "{calm:?} {wild:?} {to:?}");
     let mut before = wild;
     for k in 31..40 {
         let now = ends(k, Range::Thirty);
-        let years: Vec<Option<Ends>> = (0..=k).map(|j| year_ends(&r, j, Overlay::Price, 0)).collect();
+        let years: Vec<Option<Ends>> = (0..=k).map(|j| year_ends(&r, j, M::PRICE, 0)).collect();
         let to = ranges::window(&years, k).unwrap();
         assert!((now.hi - before.hi).abs() <= ranges::PACE * (to.hi - before.hi).abs() + 1e-4, "year {k}");
         before = now;
     }
     // the year after the leap, Brill's squares are no longer the darkest tint under thirty years
-    let w = wash(&r, 31, Overlay::Price, 0, None, Scaling::reckon(&r, 31, Overlay::Price, 0, Range::Thirty));
+    let w = wash(&r, 31, M::PRICE, 0, None, Scaling::reckon(&r, 31, M::PRICE, 0, Range::Thirty));
     assert_ne!(&tint(&w, 3)[..3], &rgb(MADDER[4]));
 }
 
@@ -347,10 +395,10 @@ fn made_here_shares_a_crop_by_its_ground_and_takes_a_pit_as_it_is() {
     let m = made_map(&r, 1, 1).unwrap();
     assert!(m.from_workings);
     assert_eq!(m.cells, vec![0.0, 0.0, 0.0, 5.0]);
-    let w = wash_year(&r, 1, Overlay::Made, 1, None);
+    let w = wash_year(&r, 1, M::MADE, 1, None);
     assert_eq!(&tint(&w, 1)[..3], &rgb(BLANK));
     assert_eq!(w.legend.title, "Where coal was made in 1751");
-    assert_eq!(said(&r, 1, 3, Overlay::Made, 1, None).unwrap(), "Output: about 5 of coal in the year, at the pit head.");
+    assert_eq!(said(&r, 1, 3, M::MADE, 1, None).unwrap(), "Output of coal\t5 at the pit head");
     // a good of the works goes over each town's own ground, here its middle
     let mut works = strip_years(2);
     works.holds.sectors.clear();
@@ -360,8 +408,8 @@ fn made_here_shares_a_crop_by_its_ground_and_takes_a_pit_as_it_is() {
     // a good nobody made says so, and a run without books says that
     let mut none = strip_years(2);
     none.holds.made.iter_mut().for_each(|v| *v = 0.0);
-    assert_eq!(wash_year(&none, 1, Overlay::Made, 0, None).legend.note, "Nobody made any grain in the region in 1751.");
-    assert!(wash_year(&strip(), 0, Overlay::Made, 0, None).legend.note.starts_with("This record does not keep what each town makes"));
+    assert_eq!(wash_year(&none, 1, M::MADE, 0, None).legend.note, "Nobody made any grain in the region in 1751.");
+    assert!(wash_year(&strip(), 0, M::MADE, 0, None).legend.note.starts_with("This record does not keep what each town makes"));
 }
 
 #[test]
@@ -373,16 +421,16 @@ fn the_deposits_show_what_is_left_and_rule_round_what_was_worked() {
     assert!((g.cells[1] - 128.0 / 255.0).abs() < 1e-3 && g.worked[1] && !g.worked[2]);
     let s = g.share_left.unwrap();
     assert!((s - (128.0 / 255.0 + 0.2) / 1.2).abs() < 1e-3, "{s}");
-    let w = wash(&r, 1, Overlay::Deposits, 0, None, Scaling::reckon(&r, 1, Overlay::Deposits, 0, Range::Whole));
+    let w = wash(&r, 1, M::DEPOSITS, 0, None, Scaling::reckon(&r, 1, M::DEPOSITS, 0, Range::Whole));
     assert!(w.lines);
     assert_eq!((tint(&w, 1)[3], tint(&w, 2)[3]), (2, 1));
     assert_eq!(w.legend.low, "none");
     assert!(w.legend.note.ends_with("Of the coal the region began with, 58% is left."), "{}", w.legend.note);
-    assert_eq!(said(&r, 1, 1, Overlay::Deposits, 0, None).unwrap(), "Coal: 0.50 now, of 1.00 when the game began; it has been worked.");
+    assert_eq!(said(&r, 1, 1, M::DEPOSITS, 0, None).unwrap(), "Coal\t50% of the richest, 100% at the start, worked");
     // the whole run's high end is the first year's, before any was worked
-    assert!((Scaling::reckon(&r, 1, Overlay::Deposits, 0, Range::Whole).ends.unwrap().hi - year_ends(&r, 0, Overlay::Deposits, 0).unwrap().hi).abs() < 1e-6);
+    assert!((Scaling::reckon(&r, 1, M::DEPOSITS, 0, Range::Whole).ends.unwrap().hi - year_ends(&r, 0, M::DEPOSITS, 0).unwrap().hi).abs() < 1e-6);
     // a kind of ground the run does not hold says so
-    assert_eq!(wash_year(&r, 1, Overlay::Deposits, 1, None).legend.note, "This record does not hold what the ground holds.");
+    assert_eq!(wash_year(&r, 1, M::DEPOSITS, 1, None).legend.note, "This record does not hold what the ground holds.");
 }
 
 #[test]
@@ -397,7 +445,7 @@ fn scales_run_from_low_to_high() {
     // one town, or every town alike: the middle of the ramp, not a division by nothing
     assert_eq!(Scale { lo: 3.0, hi: 3.0, log: false }.at(3.0), 0.5);
     // a scale by ratio glides in logarithms, and comes back to its figures
-    let e = Ends { lo: measure(10.0, true), hi: measure(1000.0, true) };
+    let e = Ends { lo: measured(10.0, true), hi: measured(1000.0, true) };
     let sc = Scale::of(e, true);
     assert!((sc.lo - 10.0).abs() < 1e-3 && (sc.hi - 1000.0).abs() < 1e-1);
 }
@@ -416,8 +464,8 @@ fn figures_are_rounded_and_written_plainly() {
     assert_eq!(about(4.38), "\u{00a3}4.40");
     assert_eq!(about(1234.0), "\u{00a3}1,200");
     assert_eq!((amount(0.42), amount(2.0), amount(2.5), amount(12.3), amount(3400.0), amount(1.3e6)), ("0.42".into(), "2".into(), "2.5".into(), "12".into(), "3,400".into(), "1.3m".into()));
-    assert_eq!(tick_words(Overlay::Price, 2.0), "\u{00a3}2");
-    assert_eq!(tick_words(Overlay::Price, 1.2), "\u{00a3}1.20");
+    assert_eq!((M::PRICE.row().tick)(2.0), "\u{00a3}2");
+    assert_eq!((M::PRICE.row().tick)(1.2), "\u{00a3}1.20");
 }
 
 #[test]
@@ -433,7 +481,7 @@ fn a_town_that_doubles_in_ten_years_reads_seven_point_two_a_year_and_new_ground_
     r.town_urban = vec![3000.0; 11 * 2];
     // Ashby's wage doubles from £2 to £4 in the ten years; Brill's stays at £3
     r.town_wage[10 * 2] = 4.0;
-    let m = trend::trend_map(&r, 10, Overlay::Wages, 0, Span::Ten).unwrap();
+    let m = trend::trend_map(&r, 10, M::WAGES, 0, Span::Ten).unwrap();
     let trend::Change::Rate(v) = m.towns[0] else { panic!("{:?}", m.towns) };
     assert_eq!(trend::rate_words(v), "+7.2%");
     assert_eq!(m.towns[1], trend::Change::Rate(0.0));
@@ -446,11 +494,11 @@ fn a_town_that_doubles_in_ten_years_reads_seven_point_two_a_year_and_new_ground_
     r.town_urban[0] = 500.0;
     assert!(trend::movers(&r, &m).0.is_empty());
     // the scale is even about nought, and never nearer than the least end
-    let e = trend::trend_ends(&r, 10, Overlay::Wages, 0, Span::Ten).unwrap();
+    let e = trend::trend_ends(&r, 10, M::WAGES, 0, Span::Ten).unwrap();
     assert!(e.lo == -e.hi && e.hi >= trend::LEAST_END, "{e:?}");
     // before the span's first year is held there is no trend, and the card says from when
-    assert!(trend::trend_map(&r, 9, Overlay::Wages, 0, Span::Ten).is_none());
-    let w = trend_wash(&r, 9, Overlay::Wages, 0, Span::Ten, Scaling::reckon_trend(&r, 9, Overlay::Wages, 0, Range::Year, Some(Span::Ten)));
+    assert!(trend::trend_map(&r, 9, M::WAGES, 0, Span::Ten).is_none());
+    let w = trend_wash(&r, 9, M::WAGES, 0, Span::Ten, Scaling::reckon_trend(&r, 9, M::WAGES, 0, Range::Year, Some(Span::Ten)));
     assert!(w.legend.note.starts_with("A change over 10 years can be shown from 1760"), "{}", w.legend.note);
 
     // residents, square by square: the second square is town ground throughout and doubles; the
@@ -466,11 +514,11 @@ fn a_town_that_doubles_in_ten_years_reads_seven_point_two_a_year_and_new_ground_
     r.res[10 * n + 2] = 20;
     r.built[3] = 10;
     r.res[3] = 30;
-    let m = trend::trend_map(&r, 10, Overlay::Residents, 0, Span::Ten).unwrap();
+    let m = trend::trend_map(&r, 10, M::RESIDENTS, 0, Span::Ten).unwrap();
     assert!(!m.by_town);
     assert!(matches!(m.cells[1], trend::Change::Rate(v) if trend::rate_words(v) == "+7.2%"), "{:?}", m.cells);
     assert_eq!((m.cells[2], m.cells[3]), (trend::Change::New, trend::Change::Gone));
-    let w = trend_wash(&r, 10, Overlay::Residents, 0, Span::Ten, Scaling::reckon_trend(&r, 10, Overlay::Residents, 0, Range::Thirty, Some(Span::Ten)));
+    let w = trend_wash(&r, 10, M::RESIDENTS, 0, Span::Ten, Scaling::reckon_trend(&r, 10, M::RESIDENTS, 0, Range::Thirty, Some(Span::Ten)));
     assert_eq!((&tint(&w, 2)[..3], &tint(&w, 3)[..3]), (&rgb(NEW)[..], &rgb(GONE)[..]));
     assert_eq!(w.legend.title, "Residents: change a year, 1750 to 1760");
     assert_eq!(w.legend.keys.iter().map(|k| k.1.as_str()).collect::<Vec<_>>(), ["new since 1750", "gone since 1750"]);
@@ -494,8 +542,8 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     assert_eq!(ov.trend_shown(), Some(Span::Thirty));
     ov.choose(&parse("areas", &r).unwrap());
     assert_eq!((ov.trend, ov.trend_shown()), (Some(Span::Thirty), None));
-    for kind in Overlay::ALL {
-        assert_eq!(trend::trends(kind), matches!(kind, Overlay::Residents | Overlay::Wages | Overlay::Rent | Overlay::Price | Overlay::Made), "{kind:?}");
+    for kind in M::all() {
+        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE), "{kind:?}");
     }
 }
 
@@ -503,13 +551,13 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
 fn the_views_by_ratio_can_be_laid_evenly() {
     let r = strip_years(40);
     // the four views by ratio turn (Stella's note of 6 December), the others do not
-    let turn: Vec<Overlay> = Overlay::ALL.into_iter().filter(|k| k.switches_scale()).collect();
+    let turn: Vec<M> = M::all().filter(|k| k.switches_scale()).collect();
     assert_eq!(turn.len(), 4);
-    for kind in [Overlay::Rent, Overlay::Residents, Overlay::Made, Overlay::Traffic] {
+    for kind in [M::RENT, M::RESIDENTS, M::MADE, M::TRAFFIC] {
         assert!(turn.contains(&kind), "{kind:?}");
     }
     // laid evenly, the same figures take other tints, and the legend says which scale is in use
-    for kind in [Overlay::Rent, Overlay::Made, Overlay::Traffic] {
+    for kind in [M::RENT, M::MADE, M::TRAFFIC] {
         let ratio = wash(&r, 39, kind, 0, None, Scaling::reckon(&r, 39, kind, 0, Range::Year));
         let even = wash(&r, 39, kind, 0, None, Scaling::reckon_even(&r, 39, kind, 0, Range::Year, true));
         assert_eq!((ratio.legend.ratio, even.legend.ratio), (Some(true), Some(false)), "{kind:?}");
@@ -524,7 +572,7 @@ fn the_views_by_ratio_can_be_laid_evenly() {
     assert!(v.len() >= 3 && v.windows(3).all(|w| ((w[1] - w[0]) - (w[2] - w[1])).abs() < 1e-3), "{v:?}");
     {
     }
-    for kind in [Overlay::Price, Overlay::Wages, Overlay::Deposits, Overlay::Reach] {
+    for kind in [M::PRICE, M::WAGES, M::DEPOSITS, M::REACH] {
         let w = wash(&r, 39, kind, 0, None, Scaling::reckon(&r, 39, kind, 0, Range::Year));
         assert_eq!(w.legend.ratio, None, "{kind:?}");
     }
@@ -534,13 +582,13 @@ fn the_views_by_ratio_can_be_laid_evenly() {
     assert_eq!(parse("rent+ratio", &r).unwrap().even, Some(false));
     assert!(is_word("rent+even"));
     ov.choose(&parse("rent+even", &r).unwrap());
-    assert!(!ov.log(Overlay::Rent) && ov.log(Overlay::Traffic));
-    ov.set_even(Overlay::Price, true);
-    assert!(!ov.even.contains(&Overlay::Price));
+    assert!(!ov.log(M::RENT) && ov.log(M::TRAFFIC));
+    ov.set_even(M::PRICE, true);
+    assert!(!ov.even.contains(&M::PRICE));
     ov.choose(&parse("rent+ratio", &r).unwrap());
-    assert!(ov.log(Overlay::Rent));
+    assert!(ov.log(M::RENT));
     // under a trend the scale is the trend's own, never by ratio
-    assert!(!Scaling::log_of(Overlay::Rent, Some(Span::Ten), true));
+    assert!(!Scaling::log_of(M::RENT, Some(Span::Ten), true));
     // the Scale's tooltip keeps the glossary's rules (docs/designs/words.md)
     let s = crate::words::sentences(SCALE_SAYS);
     assert!((1..=3).contains(&s.len()));
@@ -548,4 +596,123 @@ fn the_views_by_ratio_can_be_laid_evenly() {
         assert!(sen.split_whitespace().count() <= 18 && sen.ends_with('.') && !sen.contains([':', ';', '(', ')']), "{sen}");
     }
     assert!(crate::words::kept_out_in(SCALE_SAYS).is_empty(), "{:?}", crate::words::kept_out_in(SCALE_SAYS));
+}
+
+#[test]
+fn a_stack_kept_by_name_reads_back_as_it_was_and_a_broken_line_is_left_out() {
+    let market = READY[stack::ready("market").unwrap()].stack;
+    let kept = Kept { name: "Coal round Melbeck".into(), stack: market, good: Some("coal".into()) };
+    assert_eq!(kept.line(), "Coal round Melbeck\tfaded\tprice,reach,areas,traffic,people,price\tcoal");
+    assert_eq!(Kept::parse(&kept.line()), Some(kept));
+    let plain = Kept { name: "Only the borders".into(), stack: Stack::PLAIN.with(Row::Borders, M::AREAS), good: None };
+    assert_eq!(Kept::parse(&plain.line()), Some(plain));
+    // a measure not known, a measure in a row it cannot lie in, a base not known, no name
+    for bad in ["A\tfaded\trent,-,-,-,-,gold\t-", "A\tfaded\tpeople,-,-,-,-,-\t-", "A\tsepia\t-,-,-,-,-,-\t-", "\tpaper\t-,-,-,-,-,-\t-", "A\tpaper"] {
+        assert_eq!(Kept::parse(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn a_rows_box_turns_it_off_and_on_again_with_the_measure_it_held() {
+    let mut ov = MapOverlay::new(stack::ready("market"), 0);
+    ov.toggle(Row::Towns);
+    assert_eq!(ov.stack.get(Row::Towns), None);
+    ov.toggle(Row::Towns);
+    assert_eq!(ov.stack.get(Row::Towns), Some(M::PEOPLE));
+    // a row never held takes the first measure that may lie in it
+    let mut ov = MapOverlay::new(stack::ready("rent"), 0);
+    ov.toggle(Row::Contours);
+    assert_eq!(ov.stack.get(Row::Contours), Some(M::RENT));
+    ov.toggle(Row::Labels);
+    assert!(ov.stack.get(Row::Labels).is_some_and(|m| m.row().rows.contains(&Row::Labels)));
+}
+
+#[test]
+fn the_contours_lie_between_the_round_figures_and_are_labelled_where_they_cross() {
+    // a ramp of figures, 0 to 99 along a row of a hundred squares, ten rows deep
+    let mut r = strip();
+    (r.w, r.h, r.n) = (100, 10, 1000);
+    let grid: Vec<f32> = (0..1000).map(|c| (c % 100) as f32).collect();
+    let levels = [0.0, 25.0, 50.0, 75.0];
+    let words: Vec<String> = levels.iter().map(|v| format!("{v}")).collect();
+    let (cells, labels) = contour_band(&r, &grid, &levels, &words);
+    // the field rises by one at each level, in sixteen bits, plus one
+    let u = |c: usize| ((cells[c * 4] as u32) << 8 | cells[c * 4 + 1] as u32) as f32 / 256.0 - 1.0;
+    assert!((u(1) - 0.04).abs() < 0.01 && (u(30) - 1.2).abs() < 0.01 && (u(60) - 2.4).abs() < 0.01, "{} {} {}", u(1), u(30), u(60));
+    // a figure right on a level lies a little above it, so that a plateau there is not all line
+    assert!(u(25) > 1.02 && u(25) < 1.05, "{}", u(25));
+    assert_eq!(cells[3], 255);
+    // the lines at 25, 50 and 75 are labelled, each where it crosses, nine squares apart at least
+    let mut got: Vec<&str> = labels.iter().map(|l| l.1.as_str()).collect();
+    got.dedup();
+    assert_eq!(got, ["25", "50", "75"]);
+    for (p, w) in &labels {
+        let v: f32 = w.parse().unwrap();
+        assert!((p.0 - 0.5 - v).abs() < 1.01, "{w} at {p:?}");
+    }
+    // a square with no figure has none in the band
+    let mut holes = grid.clone();
+    holes[5] = f32::NAN;
+    let (cells, _) = contour_band(&r, &holes, &levels, &words);
+    assert_eq!(cells[5 * 4 + 2], 0);
+}
+
+#[test]
+fn a_towns_people_are_its_figure_and_the_widest_disc_stands_for_a_round_one() {
+    let r = strip();
+    // the people of Ashby and Brill
+    assert_eq!(measure::people(&r, 0, 0, 0), Some(100.0));
+    assert_eq!(measure::people(&r, 0, 0, 1), Some(50.0));
+    assert_eq!(round_up(100.0), 100.0);
+    assert_eq!(round_up(101.0), 200.0);
+    assert_eq!(round_up(0.3), 0.5);
+}
+
+#[test]
+fn an_areas_output_is_the_books_sum_over_its_towns_and_a_rate_their_mean_by_people() {
+    use crate::graph::{self, Area, Place};
+    let mut r = strip_years(150);
+    r.town_pop = (0..150).flat_map(|_| [100.0, 50.0]).collect();
+    // an area round Ashby's square alone, then round both towns
+    let ashby = Area::of(&r, (0.2, 0.0), (2.2, 1.0));
+    assert_eq!(ashby.cells, [0, 1]);
+    let both = Area::of(&r, (0.0, 0.0), (4.0, 1.0));
+    for k in [0, 75, 149] {
+        let books = |cells: &[usize]| (0..2).filter(|&t| cells.contains(&r.header.towns[t].node)).map(|t| r.holds.made(k, t, 0, 2).unwrap_or(0.0)).sum::<f32>();
+        assert_eq!(graph::area_value(&r, k, M::MADE, 0, &|c| ashby.cells.contains(&c)), Some(books(&ashby.cells)));
+        assert_eq!(graph::area_value(&r, k, M::MADE, 0, &|c| both.cells.contains(&c)), Some(books(&both.cells)));
+        assert_eq!(books(&both.cells), 42.0);
+    }
+    // grain's price, Ashby's 1.0 with 100 people and Brill's 1.5 with 50, is 1.17 over the region
+    let mean = graph::area_value(&r, 0, M::PRICE, 0, &|_| true).unwrap();
+    assert!((mean - 175.0 / 150.0).abs() < 1e-5, "{mean}");
+    assert!(graph::how(M::PRICE).contains("weighted by their people") && graph::how(M::MADE).contains("sum of its towns"));
+    // a town's 150 years are 150 figures, and the region's line the same length
+    let line = graph::series(&r, M::PRICE, 0, &Place::Town(1), 150);
+    assert_eq!((line.len(), line.iter().filter(|v| v.is_finite()).count()), (150, 150));
+    assert_eq!(graph::series(&r, M::MADE, 0, &Place::Region, 150)[3], 42.0);
+    // a square follows its own figure, or its market town's
+    assert_eq!(graph::square_value(&r, 0, M::PRICE, 0, 2), measure::price(&r, 0, 0, 0));
+}
+
+#[test]
+fn two_pins_give_two_lines_and_two_marks_and_the_region_lies_under_them() {
+    use crate::graph::{lines, Graph, Place, PINS};
+    let mut g = Graph::default();
+    g.pin(Place::Town(0));
+    g.pin(Place::Town(1));
+    g.pin(Place::Town(1));
+    let l = lines(&g, None);
+    assert_eq!(l.iter().map(|l| (l.place.clone(), l.pin)).collect::<Vec<_>>(), [(Place::Region, None), (Place::Town(0), Some(1)), (Place::Town(1), Some(2))]);
+    assert!(l[0].alpha < 0.5, "the region's line is faint");
+    // the held place and the one rested on come after, each once
+    g.hover = Some(Place::Square(2));
+    let l = lines(&g, Some(Place::Town(1)));
+    assert_eq!(l.len(), 4);
+    assert_eq!(l[3].place, Place::Square(2));
+    // four at most
+    for c in 0..6 {
+        g.pin(Place::Square(c));
+    }
+    assert_eq!(g.pins.len(), PINS);
 }

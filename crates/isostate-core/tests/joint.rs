@@ -152,7 +152,7 @@ fn the_flow_term_reads_what_was_offered() {
     let (C, P) = (&r.content, &r.params);
     let iron = C.gi("iron");
     let furnace = C.method_name.iter().position(|n| n == "coke_furnace").unwrap();
-    let t = (0..r.state.F_count).find(|&f| r.state.f_alive[f] && r.state.f_method[f] == furnace && r.state.f_K[f] > 1e-9).map(|f| r.state.f_town[f]).expect("a coke furnace by 1830");
+    let t = (0..r.state.F_count).find(|&f| r.state.f_alive[f] && r.state.method(f) == furnace && r.state.f_K[f] > 1e-9).map(|f| r.state.f_town[f]).expect("a coke furnace by 1830");
     let mut st = r.state.clone();
     // six months of sales on the shelves, of which the brake takes half (all up to four,
     // none from eight)

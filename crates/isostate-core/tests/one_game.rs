@@ -1,5 +1,5 @@
 //! One ordinary game, including the first mid-year save on either start.
-use isostate_core::{params::Rules, save::{self, Game, Save, Switches}};
+use isostate_core::{params::Rules, save::{self, Game, Switches}};
 
 #[test]
 fn firms_and_carters_buy_the_machines_the_workshops_make() {
@@ -63,19 +63,19 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
         assert_eq!(st.tasks.cart_plant.iter().any(|r| r[truck] > 0.0), supplied);
         assert_eq!(st.tasks.cart_held.iter().any(|r| r[HAUL] > 0.0), supplied);
         assert_eq!(st.tasks.f_held.iter().enumerate().any(|(f, part)| {
-            st.f_alive[f] && c.method_name[st.f_method[f]].starts_with("make_") && part[HAUL] > 0.0
+            st.f_alive[f] && c.method_name[st.method(f)].starts_with("make_") && part[HAUL] > 0.0
         }), supplied);
     }
     Ok(())
 }
 
 #[test]
-fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> {
+fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> Result<(), String> {
     for landfall in [false, true] {
         let mut game = Game::begin(Rules::Game, 7, 6, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        assert_eq!((c.G, c.M), (221, 242));
+        assert_eq!((c.G, c.M), (244, 238));
         let hay = c.gi("grass");
         let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
         assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
@@ -100,7 +100,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         // The schedule applies only to hours that Matter leaves to be
         // divided. Keyed recipes already account for their machines.
         let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("make_")).collect();
-        assert_eq!(craft.len(), 184);
+        assert_eq!(craft.len(), 180);
         let kept = include_str!("../../../data/matter/market_tasks.toml");
         let mut scheduled = 0;
         for (m, name) in craft {
@@ -112,7 +112,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
                 assert!(kept.contains(&format!("# {name} kept as written")), "missing tasks for {name}");
             }
         }
-        assert_eq!(scheduled, 172);
+        assert_eq!(scheduled, 168);
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
         // Even a very rich landlord cannot eat or brew an unlimited
@@ -183,17 +183,11 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
             let needs = rec.needs.chunks_exact(2).map(|row| row[i] as f64).sum::<f64>();
             assert!((needs - paid).abs() <= 1e-5 * paid.abs() + 1e-3, "column {i} needs {needs}, paid {paid}");
         }
-        let written = game.save(124);
-        assert_eq!(written.format, save::FORMAT);
-        let mut earlier = written.clone();
-        earlier.format = 6;
-        assert!(earlier.params().is_err() && save::load(&earlier, |_| {}).is_err());
-        let saved = Save::from_text(&written.to_text())?;
-        let mut resumed = save::load(&saved, |_| {})?;
-        assert!(!resumed.drifted && resumed.refused.is_empty());
+        let mut resumed = crate::again::opened(&game);
+        assert_eq!(save::head(&resumed, "", false, 124), save::head(&game, "", false, 124));
         game.month()?;
-        resumed.game.month()?;
-        assert_eq!(game.save(125).to_text(), resumed.game.save(125).to_text());
+        resumed.month()?;
+        assert_eq!(save::head(&resumed, "", false, 125), save::head(&game, "", false, 125));
     }
     Ok(())
 }
