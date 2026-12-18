@@ -1567,6 +1567,39 @@ mod tests {
         }
     }
 
+    /// A click on a flower weighs it by each kind of ground's share of the spot as the ground's
+    /// shader lays them (showcase/what.rs `bed_on`; terrain.wesl `site_shares`, sites.rs `shares`):
+    /// the same shares, from the same numbers, summing to one.
+    #[test]
+    fn a_click_on_a_flower_takes_the_kinds_of_ground_as_the_ground_does() {
+        let p = shader();
+        for (k, at) in spots(600).into_iter().enumerate() {
+            let n = |s: i32| 0.5 + 0.5 * world::vnoise(at.x * 3.1, at.y * 3.1, s);
+            let (k4, marsh) = ([n(1) * 1.1, n(2), n(3), n(4) * 4.0], [0.0, n(5), 1.0][k % 3]);
+            let (rough, fine) = (world::vnoise(at.x * 2.3, at.y * 2.3, 181), world::vnoise(at.x * 9.0, at.y * 9.0, 183));
+            let V::Vec(gpu) = p.call("site_shares", vec![V::Vec(k4.iter().map(|&x| V::F(x)).collect()), V::F(marsh), V::F(rough), V::F(fine)]) else { panic!("site_shares gave no array") };
+            let cpu = crate::sites::shares(k4, marsh, rough, fine);
+            for s in 0..6 {
+                close("a kind of ground's share", at, gpu[s].f(), cpu[s], 1e-6);
+            }
+            close("the shares' sum", at, cpu.iter().sum::<f32>(), 1.0, 1e-5);
+        }
+    }
+
+    /// A click on a game's ground reads the place there where its ground's shader does (what_here.rs;
+    /// Considering 8): as far off the spot, by the same two noises of its own (terrain.wesl
+    /// `ragged_off`, conditions.rs `ragged_off`, which `Field::drawn_at` reads by).
+    #[test]
+    fn a_click_reads_a_game_s_place_as_far_off_as_its_ground_does() {
+        let p = shader();
+        for (k, at) in spots(600).into_iter().enumerate() {
+            let r = [crate::conditions::RAGGED, 1.0, 0.1][k % 3];
+            let (gpu, cpu) = (p.call("ragged_off", vec![v2(at), V::F(r)]).v2(), crate::conditions::ragged_off(at, r));
+            close("ragged_off, across", at, gpu[0], cpu.x, 1e-5);
+            close("ragged_off, down", at, gpu[1], cpu.y, 1e-5);
+        }
+    }
+
     #[test]
     fn the_quads_are_inverted_alike() {
         let p = shader();

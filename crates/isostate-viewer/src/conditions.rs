@@ -376,6 +376,17 @@ impl LeafYears {
 /// (`Field::ragged`).
 pub const RAGGED: f32 = 0.45;
 
+/// How far off a spot (in cells) its place is read where the field's cells' sides are not the
+/// land's (`Field::drawn_at`), `r` the most, by two noises of its own (terrain.wesl `ragged_off`,
+/// held to it by shader_twin.rs).
+pub fn ragged_off(p: Vec2, r: f32) -> Vec2 {
+    let n = crate::world::vnoise;
+    r * Vec2::new(
+        0.67 * n(p.x * 1.9, p.y * 1.9, 211) + 0.33 * n(p.x * 6.1, p.y * 6.1, 213),
+        0.67 * n(p.x * 1.9 + 9.2, p.y * 1.9 + 4.1, 217) + 0.33 * n(p.x * 6.1 + 3.3, p.y * 6.1 + 7.7, 219),
+    )
+}
+
 /// The steps a game's land's cells' conditions are told apart by (`of_land`): its months'
 /// temperatures brought down to the sea, °C; their rain, as a share of itself; the height they are
 /// kept at, m; and its latitude, degrees. Cells nearer alike than that share a place: their
@@ -456,6 +467,26 @@ impl Field {
     /// 1: a game's trees' (woods.rs) and its animals' (wildlife.rs).
     pub fn ragged_place_at(&self, x: f32, z: f32, (a, b): (f32, f32)) -> Option<usize> {
         self.place_at(x + (a - 0.5) * self.ragged, z + (b - 0.5) * self.ragged).or_else(|| self.place_at(x, z))
+    }
+
+    /// The place a spot (in cells) shows on the ground, by its place in `places`, and how far its
+    /// ground is the place's own there (`lay`'s `toned`), as the ground's shader reads them
+    /// (terrain.wesl `field_cell`): its cell's, or where the cells' sides are not the land's
+    /// (`ragged`), the cell's a little way off by two noises of the spot's own (`ragged_off`),
+    /// but its own where that one has none; none where its own has none.
+    pub fn drawn_at(&self, x: f32, z: f32) -> Option<(usize, f32)> {
+        let cell = |x: f32, z: f32| {
+            if x < 0.0 || z < 0.0 || x >= self.w as f32 || z >= self.h as f32 {
+                return None;
+            }
+            self.cells.get(z as usize * self.w + x as usize).copied().flatten()
+        };
+        let own = cell(x, z)?;
+        if self.ragged <= 0.0 {
+            return Some(own);
+        }
+        let q = (Vec2::new(x, z) + ragged_off(Vec2::new(x, z), self.ragged)).clamp(Vec2::ZERO, Vec2::new(self.w as f32, self.h as f32) - 0.001);
+        Some(cell(q.x, q.y).unwrap_or(own))
     }
 
     /// The stages through the year of the river whose floods reach a spot (in cells): its cell's
@@ -774,6 +805,46 @@ mod tests {
 
     fn hex(c: [f32; 3]) -> String {
         format!("#{:02x}{:02x}{:02x}", (c[0] * 255.0).round() as u8, (c[1] * 255.0).round() as u8, (c[2] * 255.0).round() as u8)
+    }
+
+    /// The place a spot shows on the ground (`Field::drawn_at`, for a click on a game's flowers):
+    /// its cell's, and its share of its own, where the cells' sides are the land's; where they are
+    /// not, its cell's or a neighbour's no further off than `ragged`, a neighbour's at some spots
+    /// near their side and never further from it; its own where the one read off is the sea; and
+    /// none in the sea.
+    #[test]
+    fn a_spot_shows_its_cell_s_place_or_a_neighbour_s_as_ragged_as_the_field_is() {
+        let cat = Catalogue::standard();
+        let (coal, orn) = (cat.place("Coalbrookdale").unwrap(), cat.place("Örnsköldsvik").unwrap());
+        let lay = |ragged: f32| {
+            let mut field = Field { ragged, farmed: true, ..Field::new(6, 6) };
+            for c in 0..30 {
+                let (x, z) = (c % 6, c / 6);
+                if x < 3 { field.lay(x, z, coal, 0.75) } else { field.lay(x, z, orn, 1.0) }
+            }
+            field
+        };
+        let spots: Vec<Vec2> = (0..60 * 60).map(|i| Vec2::new((i % 60) as f32 / 10.0 + 0.05, (i / 60) as f32 / 10.0 + 0.05)).collect();
+        let flat = lay(0.0);
+        for p in &spots {
+            assert_eq!(flat.drawn_at(p.x, p.y), flat.cells[p.y as usize * 6 + p.x as usize], "at {p}");
+        }
+        let ragged = lay(RAGGED);
+        let mut crossed = 0;
+        for p in &spots {
+            let Some((k, toned)) = ragged.drawn_at(p.x, p.y) else {
+                assert!(p.y >= 5.0, "none shown at {p}");
+                continue;
+            };
+            assert!(p.y < 5.0, "a place shown in the sea at {p}");
+            let own = ragged.place_at(p.x, p.y).unwrap();
+            if k != own {
+                crossed += 1;
+                assert!((p.x - 3.0).abs() <= RAGGED, "{} shown {:.2} from the side at {p}", ragged.places[k].name, (p.x - 3.0).abs());
+            }
+            assert_eq!(toned, [0.75, 1.0][k], "at {p}");
+        }
+        assert!(crossed > 20, "{crossed} spots show their neighbour's place");
     }
 
     /// The look has a colour for every rock and flower of the catalogue, and a place laid on many

@@ -317,12 +317,15 @@ pub struct Stood {
 /// The year a plant's leaves go by (`Stood`): green the year round, as an evergreen's are, or a
 /// shedding one's kept (`Plant::evergreen`, `Leaves::Evergreen`); the place's own
 /// (`Place::leafing`, the island's where it has none); or the one of `Grown::years` by its place
-/// there.
+/// there (on a game's land, of the land's years: `conditions::LeafYears::years`); or bare the year
+/// round, as a game's broadleaves are where their place is too cold to leaf in
+/// (`conditions::LeafYear::Never`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Goes {
     Kept,
     Place,
     Own(u16),
+    Bare,
 }
 
 impl Stood {

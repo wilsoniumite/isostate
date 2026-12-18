@@ -426,6 +426,42 @@ impl SiteGrid {
     }
 }
 
+/// Each kind of ground's share of a spot, in `Site`'s order (rock, dry, fresh, moist, wet, shore),
+/// as the ground's shader lays them (terrain.wesl `site_shares`, held to it by shader_twin.rs),
+/// each over those before it: fresh into dry into rock by how dry the ground is, the rock coming
+/// through in slabs; the moist hollows; the shore; and the marsh's wet ground. From the kinds of
+/// ground's four numbers there (`SiteGrid::at`), the marsh's, and two noises of the spot's own.
+pub fn shares(k: [f32; 4], marsh: f32, n: f32, fine: f32) -> [f32; 6] {
+    use crate::fields::smoothstep;
+    let laid = |w: [f32; 6], k: usize, a: f32| {
+        let mut v = w.map(|s| s * (1.0 - a));
+        v[k] += a;
+        v
+    };
+    let slabs = k[0] + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
+    let w = laid([0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 1, smoothstep(0.1, 0.45, k[0] + 0.2 * (n - 0.5)));
+    let w = laid(w, 0, smoothstep(0.62, 0.8, slabs));
+    let w = laid(w, 3, smoothstep(0.2, 0.7, k[1]));
+    let w = laid(w, 5, smoothstep(0.3, 0.8, k[2]));
+    laid(w, 4, smoothstep(0.25, 0.6, marsh))
+}
+
+/// Each kind of ground's share of a spot of the map (in cells), as the ground's shader lays them
+/// (`shares`): by the kinds of ground's numbers there, the new land's marsh (`Laid::marsh`, which
+/// the ground's mesh carries) and the shader's noises.
+pub fn shares_at(g: &Ground, x: f32, z: f32) -> [f32; 6] {
+    let marsh = g.laid.as_ref().map_or(0.0, |l| grid_at(&l.marsh, g.gw, g.gh, x, z));
+    shares(g.sites.at(x, z), marsh, world::vnoise(x * 2.3, z * 2.3, 181), world::vnoise(x * 9.0, z * 9.0, 183))
+}
+
+/// How far a spot of the map (in cells) is the woods' floor and how far the open ground's grass on
+/// a game's year's woods' floor (scatter.rs `YearMeshes::floors`, laid on a grid as wide and high
+/// as the kinds of ground's: `lay_floors`), read between texels as the shader reads them
+/// (`SiteGrid::floor_at`); the mean where they are not worked out.
+pub fn floor_on(floors: &[[f32; 2]], w: usize, h: usize, x: f32, z: f32) -> [f32; 2] {
+    between(floors, w, h, x, z).unwrap_or([1.0; 2])
+}
+
 /// The numbers of a grid of `w` by `h` texels, `PER_CELL` to a cell, at a spot of the map (in
 /// cells), read between texels as the shader reads them; none where the grid is empty.
 fn between<const N: usize>(texels: &[[f32; N]], w: usize, h: usize, x: f32, z: f32) -> Option<[f32; N]> {

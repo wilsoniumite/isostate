@@ -1629,6 +1629,15 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
 // none: kept in its first and third numbers, the remainder by 2048 and how many
 // times it goes in (conditions.rs `ROW_SPLIT`), each a whole number a half float
 // holds.
+// How far off a spot its place is read where the field's cells' sides are not
+// the land's (`field_cell`), `r` the most, by two noises of its own.
+fn ragged_off(p: vec2<f32>, r: f32) -> vec2<f32> {
+    return r * vec2<f32>(
+        0.67 * vnoise(p.x * 1.9, p.y * 1.9, 211) + 0.33 * vnoise(p.x * 6.1, p.y * 6.1, 213),
+        0.67 * vnoise(p.x * 1.9 + 9.2, p.y * 1.9 + 4.1, 217) + 0.33 * vnoise(p.x * 6.1 + 3.3, p.y * 6.1 + 7.7, 219),
+    );
+}
+
 fn field_row(p: vec2<f32>) -> i32 {
     let t = textureLoad(field_tex, vec2<i32>(floor(p)), 0);
     return i32(round(t.x)) + 2048 * i32(round(t.z)) - 1;
@@ -1640,7 +1649,9 @@ fn field_row(p: vec2<f32>) -> i32 {
 // place to each cell: its third number, conditions.rs `Field::ragged`), the
 // spot is read a little way off, so that each cell's place reaches ragged into
 // its neighbours' and no straight side is drawn; but its own cell's where the
-// one read off has none (the sea).
+// one read off has none (the sea). How far off, by two noises of the spot's
+// own (`ragged_off`), is what a click on a game's flowers reads too
+// (conditions.rs `Field::drawn_at`, held to this by shader_twin.rs).
 fn field_cell(p: vec2<f32>) -> vec2<i32> {
     if (ground_field.size.x <= 0.0 || p.x < 0.0 || p.y < 0.0 || p.x >= ground_field.size.x || p.y >= ground_field.size.y) {
         return vec2<i32>(-1, -1);
@@ -1648,11 +1659,7 @@ fn field_cell(p: vec2<f32>) -> vec2<i32> {
     var row = field_row(p);
     let r = ground_field.size.z;
     if (r > 0.0 && row >= 0) {
-        let off = r * vec2<f32>(
-            0.67 * vnoise(p.x * 1.9, p.y * 1.9, 211) + 0.33 * vnoise(p.x * 6.1, p.y * 6.1, 213),
-            0.67 * vnoise(p.x * 1.9 + 9.2, p.y * 1.9 + 4.1, 217) + 0.33 * vnoise(p.x * 6.1 + 3.3, p.y * 6.1 + 7.7, 219),
-        );
-        let q = clamp(p + off, vec2<f32>(0.0), ground_field.size.xy - vec2<f32>(0.001));
+        let q = clamp(p + ragged_off(p, r), vec2<f32>(0.0), ground_field.size.xy - vec2<f32>(0.001));
         let there = field_row(q);
         if (there >= 0) {
             row = there;
@@ -1718,6 +1725,25 @@ fn cover_colour(c: vec2<i32>, i: i32, at_rest: bool) -> vec3<f32> {
 
 // Shares of the kinds of ground with one more of them, `k`, laid over the rest
 // as far as `a`: each of the rest kept as far as it shows through.
+// Each kind of ground's share of a spot (rock, dry, fresh, moist, wet, shore),
+// each laid over those before it (`laid`): fresh into dry into rock, with the
+// rock coming through in slabs; the moist hollows; the shore, and the marsh's
+// wet ground; from the kinds of ground's numbers there (`k`, sites.rs
+// `SiteGrid`), the marsh's, and two noises of the spot's own (`n`, `fine`).
+// A click on a flower reads them too (sites.rs `shares`, held to this by
+// shader_twin.rs).
+fn site_shares(k: vec4<f32>, marsh: f32, n: f32, fine: f32) -> array<f32, 6> {
+    let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
+    var w: array<f32, 6>;
+    w[2] = 1.0;
+    w = laid(w, 1, smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
+    w = laid(w, 0, smoothstep(0.62, 0.8, slabs));
+    w = laid(w, 3, smoothstep(0.2, 0.7, k.g));
+    w = laid(w, 5, smoothstep(0.3, 0.8, k.b));
+    w = laid(w, 4, smoothstep(0.25, 0.6, marsh));
+    return w;
+}
+
 fn laid(w: array<f32, 6>, k: i32, a: f32) -> array<f32, 6> {
     var v = w;
     for (var i = 0; i < 6; i++) {
@@ -2281,18 +2307,8 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let watered = max(-head.w, 0.0);
     let g_watered = mix(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), watered);
     let g_watered_woods = g_watered * leafing;
-    // each kind of ground's share of the spot (rock, dry, fresh, moist, wet,
-    // shore), each laid over those before it: fresh into dry into rock, with
-    // the rock coming through in slabs; the moist hollows; the shore, and the
-    // marsh's wet ground
-    let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
-    var w: array<f32, 6>;
-    w[2] = 1.0;
-    w = laid(w, 1, smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
-    w = laid(w, 0, smoothstep(0.62, 0.8, slabs));
-    w = laid(w, 3, smoothstep(0.2, 0.7, k.g));
-    w = laid(w, 5, smoothstep(0.3, 0.8, k.b));
-    w = laid(w, 4, smoothstep(0.25, 0.6, sp.marsh));
+    // each kind of ground's share of the spot (`site_shares`)
+    var w = site_shares(k, sp.marsh, n, fine);
     // their colours, the moist ground, the wet and the shore greening as
     // watered: in blobs, each one cover of one kind at one tone
     // (`blob_colour`), and far off, where the blobs are too small to see,

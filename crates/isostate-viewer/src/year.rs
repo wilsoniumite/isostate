@@ -667,6 +667,9 @@ pub struct Scenery {
     /// on a planet's land, a whole year's woods' floor (`scatter::YearMeshes::floors`), as the
     /// ground's texture of it takes it (`terrain::floors_image`); empty for any other
     floors: Vec<u8>,
+    /// and there its living things as they are drawn, for a click to say what each is
+    /// (what_here.rs); none for any other
+    living: Option<crate::what_here::Year>,
 }
 
 impl Scenery {
@@ -761,7 +764,9 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     let cells = terrain::year_parcels(r, g, k, &land);
     let mut ym = if whole { scatter::build_year_wild(r, g, slots, cen, k, lk, &lod, &land) } else { scatter::build_year_on(r, g, slots, cen, k, lk, &lod, &land) };
     let animals = ym.wild.take().map(|(thicket, wild)| world::timed("year animals", || crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, wild, thicket)));
-    let floors = ym.floors.take().map_or(Vec::new(), |f| crate::sites::half_bytes(f.into_iter().flatten()));
+    let grid = ym.floors.take();
+    let floors = grid.as_ref().map_or(Vec::new(), |f| crate::sites::half_bytes(f.iter().flatten().copied()));
+    let stood = ym.stood.take();
     let t1 = t0.elapsed().as_secs_f32();
     let mut nets = network::year_nets(r, g, cen, k, lk);
     let rails = trains::rail_paths(r, g, cen, k);
@@ -787,7 +792,12 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     // (a scripted run that checks what is on screen: each mesh's fingerprint, taken here,
     // off the main thread, and kept as the record of what the renderer was handed)
     let prints = PRINT_YEAR_MESHES.load(std::sync::atomic::Ordering::Relaxed).then(|| meshes.iter().map(print_of).collect());
-    Scenery { k, lod, cells, field: land.field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None, floors }
+    // (a planet's year's living things, for a click: what_here.rs)
+    let (field, living) = match stood {
+        Some(stood) => (land.field.clone(), Some(world::timed("year living", || crate::what_here::Year::of(g, stood, grid.unwrap_or_default(), land)))),
+        None => (land.field, None),
+    };
+    Scenery { k, lod, cells, field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None, floors, living }
 }
 
 /// A year's trees summed into the canopy they are far off (canopy.rs): each group's evergreens,
@@ -899,7 +909,7 @@ pub fn rebuild_year(
         if for_camera {
             // the rest of what was built is not wanted. It is 300 MB of trees and more, and
             // letting go of it here cost the frame 10 ms: it is let go of off the main thread
-            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds, sc.canopy, sc.canopy_bytes, sc.floors);
+            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds, sc.canopy, sc.canopy_bytes, sc.floors, sc.living);
             AsyncComputeTaskPool::get().spawn(async move { drop(rest) }).detach();
         } else {
             // (what is not sent, being the same as on screen, is let go of off the main thread too)
@@ -935,6 +945,8 @@ pub fn rebuild_year(
             if let Some(animals) = sc.animals {
                 commands.insert_resource(crate::wildlife::Arriving(animals));
             }
+            // and its living things, for a click to say what each is (what_here.rs)
+            commands.insert_resource(crate::what_here::Living(sc.living));
             // trains: one for every eight units of line, up to three, spread along it. While
             // the lines are as they were the trains run on from where they are: a new year
             // does not send every train back to where it started, nor does a year built

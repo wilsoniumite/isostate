@@ -229,26 +229,40 @@ fn water(place: &Place, f: &Flower, site: Site, phase: f32) -> f32 {
 /// The flower whose drift a click on the ground at a spot (in cells) falls in at a phase of the
 /// year, if any: of the place there (`conditions::Field::place_at`), on the kind of ground there
 /// (sites.rs `site_at`), each of its flowers (`Catalogue::flowers_of`) out as far as it carpets
-/// that ground (`Catalogue::covering`) with the water to grow in, in its weeks on land as cold as
-/// the spot, on the woods' floor alone or the open ground alone as far as the spot is that
-/// (`sites::SiteGrid::floor_at`), as the ground's shader lays them (terrain.wesl
-/// `conditions_ground`, there by the shares of the kinds of ground round the spot, here by the one
-/// it is); and of two whose drifts meet there, the one drawn over the other, the later.
+/// the kinds of ground there by their shares (`Catalogue::covering`, `sites::shares_at`) with the
+/// water to grow in, in its weeks on land as cold as the spot, on the woods' floor alone or the
+/// open ground alone as far as the spot is that (`sites::SiteGrid::floor_at`, read a little way
+/// off by two noises of the spot's own, about a tree's spacing across), as the ground's shader
+/// lays them (terrain.wesl `conditions_ground`); and of two whose drifts meet there, the one drawn
+/// over the other, the later.
 pub fn bed_at(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32) -> Option<Bed> {
-    let k = g.conditions.place_at(x, z)?;
-    let place = &g.conditions.places[k];
+    bed_on(g, cat, x, z, phase, g.conditions.place_at(x, z)?, |x, z| g.sites.floor_at(x, z))
+}
+
+/// The flower whose drift a click at a spot falls in, as `bed_at` finds it, of the place by its
+/// place among the field's (`k`), with how far the spot is the woods' floor and how far the open
+/// ground at a spot (`floor`): a game's, whose places reach ragged into their neighbours' and
+/// whose woods' floor is its year's (what_here.rs).
+pub fn bed_on(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32, k: usize, floor: impl Fn(f32, f32) -> [f32; 2]) -> Option<Bed> {
+    let place = g.conditions.places.get(k)?;
     let site = crate::sites::site_at(g, x, z, place.waters())?;
     let cold = crate::sites::cold_at(g, x, z, Some(site), place.station());
     let covering = cat.covering(place);
-    let floor = g.sites.floor_at(x, z);
     let flowers = cat.flowers_of(place);
+    let shares = crate::sites::shares_at(g, x, z);
+    let fray = 0.07 * Vec2::new(vnoise(x * 5.0 + 2.3, z * 5.0 + 8.9, 241), vnoise(x * 5.0 + 6.7, z * 5.0 + 1.3, 243));
+    let floor = floor(x + fray.x, z + fray.y);
     let (_, &(f, _)) = flowers.iter().enumerate().rev().find(|(i, (f, _))| {
         let lies = match f.grows_in {
             Grows::InWoods | Grows::InShade => floor[0],
             Grows::InOpen => floor[1],
             Grows::Anywhere => 1.0,
         };
-        let share = (lies * covering[site.index()].flowers[*i] * water(place, f, site, phase)).min(1.0);
+        // (on the rock, the dry and the fresh ground with the water the months give, and on the
+        // moist, the wet and the shore with what a floodplain's has: `water`)
+        let (months, plain) = (water(place, f, Site::Fresh, phase), water(place, f, Site::Moist, phase));
+        let on = (0..6).map(|s| shares[s] * covering[s].flowers[*i] * if s < 3 { months } else { plain }).sum::<f32>();
+        let share = (lies * on).min(1.0);
         let out = share * place.shows(f.blooms, phase, cold);
         out > 0.0 && drift(Vec2::new(x, z), *i, out) > 0.0
     })?;
@@ -317,11 +331,12 @@ pub fn plant_words(cat: &Catalogue, place: &Place, years: &[Leafing], s: &Stood,
     // its leaves, by the year they go by: the island's own where the place has none
     let year = match s.year {
         Goes::Place if place.ever_in_leaf() => None,
-        Goes::Kept => None,
+        Goes::Kept | Goes::Bare => None,
         Goes::Place => Some(place.leafing()),
         Goes::Own(k) => Some(years.get(k as usize).copied()),
     };
     about.push(match year {
+        _ if s.year == Goes::Bare => "Bare the year round".to_string(),
         None => "Green the year round".to_string(),
         Some(y) => {
             let now = match super::report::leaves_in(y.map_or(phase, |y| y.island_phase(phase))) {

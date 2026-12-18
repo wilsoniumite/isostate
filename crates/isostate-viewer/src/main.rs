@@ -109,6 +109,8 @@ mod trains;
 mod ui;
 // what's new, read from docs/DEVLOG.md (H, then What's new)
 mod whats_new;
+// what a click on a game's plant, flower or animal says it is
+mod what_here;
 mod wildlife;
 mod woods;
 mod work_charts;
@@ -1972,6 +1974,8 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
     app.add_plugins(showcase::stage::plugin);
     // a game's animals, on a planet's land (the showcase's real places have their own)
     app.add_plugins(wildlife::plugin);
+    // and what a click on one of a game's living things says it is, on its card
+    app.add_plugins(what_here::plugin);
     app.add_systems(Update, hide_all_but_ground.after(rebuild_year).run_if(|d: Option<Res<GroundDebug>>| d.is_some_and(|d| d.0)));
     // a picture of each view, where the game is there to take pictures
     app.add_systems(Update, take_shot.after(toasts).run_if(resource_exists::<ShotPlan>));
@@ -2018,6 +2022,8 @@ fn game_resources(app: &mut App) {
     fresh::<showcase::roam::Roaming>(app);
     fresh::<showcase::what::Stands>(app);
     fresh::<wildlife::OnLand>(app);
+    fresh::<what_here::Living>(app);
+    fresh::<what_here::Named>(app);
     fresh::<old_ground::Old>(app);
     fresh::<bare::Hidden>(app);
     fresh::<layout::Layout>(app);
@@ -4320,7 +4326,7 @@ fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize) -> String {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn inspect_panel(
     mut commands: Commands,
     font: Res<UiFont>,
@@ -4333,10 +4339,11 @@ fn inspect_panel(
     txt: Query<Entity, (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
     mut body: Query<&mut bevy::ui::ScrollPosition, With<InspectBody>>,
-    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Span>)>>,
+    named: Res<what_here::Named>,
+    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Span>, Option<showcase::what::Clicked>, u32)>>,
 ) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
-    let key = (picked.what, k, ov.seen(), ov.month(), ov.trend_shown());
+    let key = (picked.what, k, ov.seen(), ov.month(), ov.trend_shown(), named.what.as_ref().map(|n| n.0), named.said);
     if *last == Some(key) {
         return;
     }
@@ -4347,22 +4354,34 @@ fn inspect_panel(
         }
     }
     *last = Some(key);
+    let words = named.words();
     for mut v in &mut panel {
-        *v = if picked.what.is_some() { Visibility::Inherited } else { Visibility::Hidden };
+        *v = if picked.what.is_some() || words.is_some() { Visibility::Inherited } else { Visibility::Hidden };
     }
-    let Some(w) = picked.what else { return };
     // the title, and under it what the thing is, as terms and figures; a firm's figures are its
     // card's (firm_card.rs) and a town's its page's (town_page.rs), with the map view's line among them
-    let mut s = describe(&data.r, &data.cen, w, k);
-    if !matches!(w, Pick::Firm(_)) {
-        if let Some(line) = ov.said(&data.r, &months, k, pick_cell(&data.r, w)) {
-            s.push('\n');
-            s.push_str(&line);
+    let spot = picked.what.map(|w| {
+        let mut s = describe(&data.r, &data.cen, w, k);
+        if !matches!(w, Pick::Firm(_)) {
+            if let Some(line) = ov.said(&data.r, &months, k, pick_cell(&data.r, w)) {
+                s.push('\n');
+                s.push_str(&line);
+            }
         }
-    }
-    let (head, rest) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+        s
+    });
+    // (or, where a click named one of a game's living things, its name, its words under it and the
+    // spot's under them: what_here.rs)
+    let (head, rest) = match (words, &spot) {
+        (Some(n), s) => (n.name.clone(), format!("{}\n{}", n.about, s.as_deref().unwrap_or(""))),
+        (None, Some(s)) => {
+            let (head, rest) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+            (head.to_string(), rest.to_string())
+        }
+        (None, None) => return,
+    };
     for mut t in &mut title {
-        t.0 = head.to_string();
+        t.0 = head.clone();
     }
     let f = &font.0;
     for e in &txt {
