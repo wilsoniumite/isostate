@@ -60,7 +60,7 @@ The answers drive every choice:
 - **A works at its yearly review** takes the best move open to it: more of a step it has, the step before, the step after, a use for its waste, or closing a step and buying instead.
 - **A discovery** changes the sums the year it arrives in town, so what is best changes with what is known.
 
-**One reckoning.** The same sum is made in two other places. The prices rule being built holds a stock's worth to what the cheapest maker would ask, and the gauges follow every good through its whole chain once a year ([rules/gauges.md](../rules/gauges.md)). Make it in one place, with the rate in it, and show it on the goods screen: what a good costs to make here, in hours, ground, waiting and carriage, beside what it sells for.
+**One reckoning.** The same sum is made in two other places. The prices rule being built holds a stock's worth to what the cheapest maker would ask, and the gauges follow every good through its whole chain once a year ([rules/gauges.md](../rules/gauges.md)). Make it in one place, with the rate in it, and show it on the goods screen: what a good costs to make here, in hours, ground, waiting and carriage, beside what it sells for. Since 18 December 2026 that one place has a page of its own, and is built first: [reckoning.md](reckoning.md).
 
 ## What ought to come out
 

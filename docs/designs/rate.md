@@ -77,6 +77,8 @@ Each ends in something to look at, and deletes what it makes pointless in the sa
 
 R1 can start now, beside prices that ration, which reads it. R2 goes with incomes. R3 to R5 are one line of work for one builder after another. W3, plant at its real size, is paid for as it rises and pays interest while it rises, so it comes after R1.
 
+Added later on 18 December, with [reckoning.md](reckoning.md): wealth is held as plant, ground or coin, so the rate, saving and the price of ground are one sum. Claude's view is that R5 is built with R1 and R2, on one bench, and not after the bank.
+
 A warning about R1 by itself. Until R2 gives lenders a reason, they offer whatever money lies idle, and where much does the rate will stand near nothing. R2 gives the rate its level. If R1 alone plays worse than the 12% did, build the two as one piece and say so.
 
 ## Open, for Stella

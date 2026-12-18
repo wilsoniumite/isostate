@@ -14,6 +14,8 @@
 | [incomes.md](incomes.md) | Incomes from work and property, one rule for every need |
 | [rate.md](rate.md) | One price for waiting, saving with a reason, the bank, what ground is worth. Written 18 December |
 | [hours.md](hours.md) | A household's day: hours sold, worked for itself, or kept. Written 18 December |
+| [reckoning.md](reckoning.md) | What a thing costs to make here, town by town, in hours, ground, waiting and carriage; the resting state. Written 18 December |
+| [opening.md](opening.md) | 1750 peopled as the land feeds; an old country beside new land. Written 18 December |
 | [regions.md](regions.md) | Bigger regions, more towns |
 
 **What they lean on.** Older, shorter now, still right in what they decide. Where one of them and a page above disagree, the page above is right.
