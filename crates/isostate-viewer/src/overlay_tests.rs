@@ -101,7 +101,7 @@ fn strip_years(ny: usize) -> Replay {
     // Ashby grows 30 grain, Brill 12; Brill raises 5 coal
     r.holds.made_towns = 2;
     r.holds.made = (0..ny).flat_map(|_| [30.0, 0.0, 12.0, 5.0]).collect();
-    r.workings = (0..ny).map(|_| vec![replay::Working { cell: 3, class: 8, opened: 1750, hands: 4.0, out: 5.0, heap: 20.0, surface: 0.01 }]).collect();
+    r.workings = (0..ny).map(|_| vec![replay::Working { cell: 3, class: 8, opened: 1750, hands: 4.0, water: false, out: 5.0, heap: 20.0, surface: 0.01 }]).collect();
     // traffic: carts from the third square to Ashby's, by cart, and from Brill's to the third, by rail
     let mut goods = vec![0u8; 4 * 4];
     goods[4] = isostate_core::traffic::goods_byte(3_000.0);

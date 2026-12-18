@@ -20,8 +20,9 @@
 //! - The richness a landing's hands meet on a square is its field times the
 //!   share of its stock left (`rich`), in place of the mines' wearing.
 //!
-//! Every number here is an estimate, said so in RULES.md and in
-//! goods-choices.md ("Fish").
+//! The sea's stock and its growth are read from sources (below); the reach,
+//! the rivers' and lakes' stock and the least stock are estimates, said so in
+//! RULES.md and in goods-choices.md ("Fish").
 
 use crate::state::State;
 
@@ -29,9 +30,12 @@ use crate::state::State;
 /// 10 km, five squares of 2 km (an estimate).
 pub const BOAT_REACH: usize = 5;
 
-/// Fish a square kilometre of the sea's shallows holds, unfished, tonnes (an
-/// estimate: the North Sea's fish before the trawlers, about 20 t a km²).
-pub const SEA_T_KM2: f64 = 20.0;
+/// Fish a square kilometre of the sea's shallows holds, unfished, tonnes: the
+/// North Sea's catch of 1995, 3.5 million tonnes of fish and shellfish over
+/// its 570,000 km² (Wikipedia, "North Sea", read 18 December 2026), 6.1 t a
+/// km² a year, taken as the most it yields, `REGROW / 4` of what it holds
+/// unfished: 4 × 6.14 / 0.51, 48 t a km².
+pub const SEA_T_KM2: f64 = 48.0;
 
 /// Fish a square kilometre of a lake or a river holds, unfished, tonnes (an
 /// estimate).
@@ -41,9 +45,11 @@ pub const RIVER_T_KM2: f64 = 30.0;
 /// Leopold and Maddock's form (1953), its factor an estimate.
 pub const RIVER_WIDTH_M: f64 = 4.0;
 
-/// How fast a thin stock grows back, a year (Schaefer's r, an estimate for
-/// cod, herring and the fish of rivers together).
-pub const REGROW: f64 = 0.5;
+/// How fast a thin stock grows back, a year: Schaefer's r, FishBase's prior
+/// for the Atlantic cod, 0.51 (95% from 0.34 to 0.76, from 66 stock
+/// assessments; fishbase.se, Gadus morhua, read 18 December 2026), taken for
+/// every water's fish.
+pub const REGROW: f64 = 0.51;
 
 /// The least share of its unfished stock a water keeps, however hard it is
 /// fished: the fish too small or too scattered for the nets (an estimate).

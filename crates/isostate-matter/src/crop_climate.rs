@@ -2,18 +2,23 @@
 //!
 //! The table is FAO's EcoCrop, row by row (`data/crop_climate.toml`, each number with its column and the
 //! crop's EcoPort code). The reading is EcoCrop's own way, as Hijmans and others wrote it for DIVA-GIS
-//! (2001): a crop stands in the field for a run of months, each month is judged by its mean warmth against
-//! the crop's range and the run by its worst month, the year by its rain, and the crop by the less of the
-//! two; a place fits as well as its best run of months. A run with a month whose nights fall below the
-//! crop's killing temperature fits nothing. Two differences, each with its reason:
+//! (2001): a crop stands in the field for a run of months as long as the mean of its quickest and its
+//! slowest variety's seasons (GMIN and GMAX), the run is judged by its mean warmth against the crop's range
+//! (EcoCrop's temperatures are the growing season's mean), the year by its rain, and the crop by the less
+//! of the two; a place fits as well as its best run of months. A run with a month whose nights fall below
+//! the crop's killing temperature fits nothing. One difference, with its reason:
 //!
-//! - The run is as long as the crop's quickest variety (GMIN), where DIVA-GIS takes the mean of the quickest
-//!   and the slowest. The farmer sows the variety his season allows: spring wheat ripens in the three summer
-//!   months of the prairies, and read on the mean of 170 days wheat would ripen nowhere north of 50°, nor
-//!   would England's wheat (its April's mean of 7.9 °C is near wheat's least), which gave 20 bushels an acre
-//!   about 1770 (Clark 2002, table 9).
-//! - A month's nights are taken as 5 °C below its mean, half of a usual day's swing of 10 °C (the planet
-//!   gives only the mean): a choice, goods-choices.md, "Crops".
+//! - DIVA-GIS judges each month of the run against the range and takes the worst. A crop's warmth is its
+//!   season's heat, and a cool April is made up by a warm July: read month by month, England's wheat
+//!   (April's mean 7.9 °C, near wheat's least) would fit poorly, where it gave 20.8 bushels an acre about
+//!   1770 (Clark 2002, table 9). Read on the season's mean, England's six months from April fit wheat 0.81.
+//!   Until 18 December 2026 the run was the quickest variety's alone, and maize and millet then ripened in
+//!   two warm months anywhere, so that England grew maize.
+//!
+//! A month's nights are taken as 5 °C below its mean, half of a usual day's swing of 10 °C (the planet gives
+//! only the mean): a choice, goods-choices.md, "Crops". The farmer sows the cereal that brings him most, its
+//! fit times its price a bushel against wheat's (`price`, Clark's English prices of 1750 to 1769), each
+//! yielding as many bushels as wheat where its year fits it as well (`value`).
 //!
 //! A flood plain's crop has the water the river brings: where the year is drier than the crop's best, the
 //! share of the square the river floods is watered to it (the Nile's valley). A year too wet stays too wet.
@@ -41,6 +46,9 @@ pub struct Crop {
     pub kill: Option<f64>,
     /// GMIN, GMAX: the growing season's length, days.
     pub days: [f64; 2],
+    /// A cereal's price a bushel against wheat's (`data/crop_climate.toml`, the head), where it yields grain.
+    #[serde(default)]
+    pub price: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -85,9 +93,10 @@ pub fn trapezoid(r: &[f64; 4], x: f64) -> f64 {
 }
 
 impl Crop {
-    /// The months it stands in the field: its quickest variety's season, GMIN, in whole months (1 to 12).
+    /// The months it stands in the field: the mean of its quickest and slowest varieties' seasons, GMIN and
+    /// GMAX, in whole months (1 to 12), as DIVA-GIS reads them.
     pub fn months(&self) -> usize {
-        let m = (self.days[0] / MONTH_DAYS).round();
+        let m = (0.5 * (self.days[0] + self.days[1]) / MONTH_DAYS).round();
         (m as usize).clamp(1, 12)
     }
 
@@ -103,7 +112,7 @@ impl Crop {
         let n = self.months();
         let mut best = (0.0, 0);
         for start in 0..12 {
-            let mut warm = f64::INFINITY;
+            let mut sum = 0.0;
             let mut killed = false;
             for k in 0..n {
                 let t = temp_c[(start + k) % 12] as f64;
@@ -111,8 +120,9 @@ impl Crop {
                     killed = true;
                     break;
                 }
-                warm = warm.min(trapezoid(&self.t, t));
+                sum += t;
             }
+            let warm = trapezoid(&self.t, sum / n as f64);
             let fit = if killed { 0.0 } else { warm.min(water) };
             if fit > best.0 {
                 best = (fit, start);
@@ -124,6 +134,12 @@ impl Crop {
     /// How well a year fits the crop, 0 to 1 (`fit_from`).
     pub fn fit(&self, temp_c: &[f32; 12], rain_mm: &[f32; 12], river: f64) -> f64 {
         self.fit_from(temp_c, rain_mm, river).0
+    }
+
+    /// What an acre of the crop brings against an acre of wheat where its year fits wheat fully: its fit
+    /// times its price a bushel against wheat's (1 where the table gives none).
+    pub fn value(&self, fit: f64) -> f64 {
+        fit * self.price.unwrap_or(1.0)
     }
 }
 
@@ -154,8 +170,13 @@ mod tests {
         assert!(f("wheat") > 0.7, "wheat {}", f("wheat"));
         assert!(f("flax") > 0.7, "flax {}", f("flax"));
         assert_eq!(f("cotton"), 0.0);
-        assert!(f("maize") < f("wheat"));
+        assert!(f("maize") < 0.5 * f("wheat") && f("millet") < 0.5 * f("wheat"), "maize {} millet {}", f("maize"), f("millet"));
         assert_eq!(f("rice"), 0.0);
+        // and wheat brings the most of the cereals, barley and rye next, as England sowed them
+        let v = |k: &str| crop(k).unwrap().value(f(k));
+        for k in ["barley", "oats", "rye", "maize", "rice", "sorghum", "millet"] {
+            assert!(v("wheat") > v(k), "wheat {} against {k} {}", v("wheat"), v(k));
+        }
     }
 
     #[test]
@@ -178,10 +199,13 @@ mod tests {
         let cotton = crop("cotton").unwrap();
         assert_eq!(cotton.fit(&t, &r, 0.0), 0.0);
         assert!(cotton.fit(&t, &r, 1.0) > 0.9);
-        let cold = [-12.0f32, -10.0, -4.0, 4.0, 11.0, 16.0, 18.0, 16.0, 10.0, 3.0, -4.0, -10.0];
+        // the prairie (Saskatoon, about): wheat in the six months whose nights stay above freezing, and a
+        // winter colder by two degrees in spring and autumn grows none
+        let prairie = [-15.0f32, -12.0, -5.0, 5.0, 11.5, 16.0, 19.0, 18.0, 11.5, 5.0, -4.0, -12.0];
         let wheat = crop("wheat").unwrap();
-        let (fit, start) = wheat.fit_from(&cold, &ENGLAND_R, 0.0);
-        // the season runs where the nights stay above freezing
-        assert!(fit > 0.0 && (4..=5).contains(&start), "{fit} from {start}");
+        let (fit, start) = wheat.fit_from(&prairie, &ENGLAND_R, 0.0);
+        assert!(fit > 0.5 && start == 3, "{fit} from {start}");
+        let colder = prairie.map(|t| if (4.0..=6.0).contains(&t) { t - 2.0 } else { t });
+        assert_eq!(wheat.fit(&colder, &ENGLAND_R, 0.0), 0.0);
     }
 }

@@ -390,12 +390,13 @@ pub fn england_wheat_fit() -> f64 {
 }
 
 /// The grain a place's year gives against England's, and the cereal that gives it (its place in the
-/// table), from its crops' fits (`crop_fits`): the best of the cereals, each yielding as much grain as
-/// wheat where its year fits it as well (data/crop_climate.toml). None where no cereal grows. Cut off at
-/// `CORN_BEST` where the land reads it.
+/// table), from its crops' fits (`crop_fits`): the cereal that brings most, its fit times its price a
+/// bushel against wheat's (`Crop::value`), each yielding as much grain as wheat where its year fits it as
+/// well (data/crop_climate.toml). None where no cereal grows. Cut off at `CORN_BEST` where the land reads it.
 pub fn grain_climate(fits: &[f64]) -> (f64, Option<usize>) {
     let crops = isostate_matter::crop_climate::crops();
-    let best = (0..crops.len()).filter(|&i| crops[i].good == GRAIN && fits[i] > 0.0).max_by(|&a, &b| fits[a].total_cmp(&fits[b]).then(b.cmp(&a)));
+    let value = |i: usize| crops[i].value(fits[i]);
+    let best = (0..crops.len()).filter(|&i| crops[i].good == GRAIN && fits[i] > 0.0).max_by(|&a, &b| value(a).total_cmp(&value(b)).then(b.cmp(&a)));
     match best {
         Some(i) => (fits[i] / england_wheat_fit(), Some(i)),
         None => (0.0, None),

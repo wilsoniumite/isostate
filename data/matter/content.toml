@@ -150,7 +150,7 @@ goods = [
   { name = "mat_ferrite_magnet", label = "Ferrite magnet", weight = 1, price = 0.154526826, color = "#537cb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_ferrite_magnet" },  # mat:ferrite_magnet; price by the cards' recursion (make_mat_ferrite_magnet)
   { name = "mat_ndfeb", label = "Neodymium magnet", weight = 1, price = 0.163012566, color = "#5f82bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_ndfeb" },  # mat:ndfeb; price by the cards' recursion (make_mat_ndfeb)
   { name = "grass", label = "Fodder", weight = 1, price = 0.0370975375, color = "#8ec879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:grass; price by the cards' recursion (land)
-  { name = "fish", label = "Fish", weight = 1, price = 0.0932348901, color = "#88b853", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # nat:fish; price by the cards' recursion (land)
+  { name = "fish", label = "Fish", weight = 1, price = 0.0621565934, color = "#88b853", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # nat:fish; price by the cards' recursion (land)
   { name = "beeswax", label = "Beeswax", weight = 1, price = 4.16655816, color = "#93c36c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:beeswax; price by the cards' recursion (make_beeswax)
   { name = "ice", label = "Pond ice", weight = 1, price = 0.00145198239, color = "#99c879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # nat:ice; price by the cards' recursion (make_ice)
   { name = "meat", label = "Meat", weight = 1, price = 0.271879082, color = "#a0cd85", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },  # nat:meat; price by the cards' recursion (make_meat)
@@ -1382,13 +1382,13 @@ class = "pasture"
 square = "a hay meadow"
 district = "hay meadows"
 
-# fishery: matter's "catch fish from boats off a shore or a bank"; 5.4300 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). Fish are caught from boats within a day's row or sail of a shore or a bank, and the water holds only so many: the sea's shallows, the lakes and the rivers (fish.rs).
+# fishery: matter's "catch fish from boats off a shore or a bank"; 3.6200 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). Fish are caught from boats within a day's row or sail of a shore or a bank, and the water holds only so many: the sea's shallows, the lakes and the rivers (fish.rs).
 [[sector]]
 name = "fishery"
 label = "Fishery"
 good = "fish"
 alpha = 0.3
-A = 13.666
+A = 20.499
 field = "fish"
 class = "ironmine"
 square = "a fishing landing"

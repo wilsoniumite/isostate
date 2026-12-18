@@ -16,17 +16,17 @@ The rule lives in `fish.rs`; the boats are worked as the mines are, in `mines.rs
 
 ## Its numbers
 
-All are estimates; none was read from a source.
+The sea's stock, its growth and the hours of the catch are read from sources; the rest are estimates.
 
 | name | value | what it does |
 |---|---|---|
 | `BOAT_REACH` | 5 squares, 10 km | the sea a shore's boats fish |
-| `SEA_T_KM2` | 20 t a km² | fish the sea's shallows hold unfished (the North Sea's before the trawlers, from memory) |
-| `RIVER_T_KM2` | 30 t a km² | fish a lake or a river holds unfished |
+| `SEA_T_KM2` | 48 t a km² | fish the sea's shallows hold unfished: the North Sea's catch of 1995, 3.5 Mt over 570,000 km² (Wikipedia, "North Sea"), 6.1 t a km² a year, taken as its most, `REGROW / 4` of the stock |
+| `RIVER_T_KM2` | 30 t a km² | fish a lake or a river holds unfished (an estimate) |
 | `RIVER_WIDTH_M` | 4 √Q m | a river's width (Leopold and Maddock's form, 1953; the factor by hand) |
-| `REGROW` | 0.5 a year | how fast a thin stock grows back (Schaefer's r) |
-| `LEAST_STOCK` | 0.02 | the share no fishing takes |
-| hours a kilogram | 0.3 | matter's row, "catch fish from boats off a shore or a bank" (`living.rs`) |
+| `REGROW` | 0.51 a year | how fast a thin stock grows back (Schaefer's r): FishBase's prior for the Atlantic cod, 0.34 to 0.76 |
+| `LEAST_STOCK` | 0.02 | the share no fishing takes (an estimate) |
+| hours a kilogram | 0.2 | matter's row, "catch fish from boats off a shore or a bank" (`living.rs`): a Dutch herring buss of about 24 men reckoned at 100 t a summer of four months (Gentleman, 1614, in Wikipedia's "Herring buss") |
 | Mcal a load | 12.67 | fresh whole fish, 0.7 Mcal a kg (`choices.toml`, `[food]`) |
 
 ## What must stay true
@@ -36,7 +36,7 @@ All are estimates; none was read from a source.
 
 ## What is wrong with it
 
-- Every number is an estimate.
-- A landing is drawn as a mine's pit head, as the saltern is: the map has no class for a harbour of boats (`record::DISP`), and boats at sea are not drawn.
+- The reach, the rivers' and lakes' stock and the least stock are estimates; the sea's stock rests on a catch of 1995, fished harder than the sea could bear, and the hours on a herring buss's reckoning, not its books.
+- A landing is drawn as its boats, a boat for each four hands up to four, sailing a loop off its square (the viewer's `boats.rs`); a landing on a river or a lake with no open water near draws nothing.
 - The sea beyond a day's row is never fished: the steam trawler and the drifter that went to the Dogger Bank are not in the game.
 - Fish caught in the sea and on a lake count alike, and the river's fish do not swim.

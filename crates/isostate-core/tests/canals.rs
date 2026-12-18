@@ -10,18 +10,22 @@ use std::sync::OnceLock;
 use isostate_core::transport as tr;
 use isostate_core::*;
 
-/// The year the runs here stop: on seed 3 the port's railways open in the
-/// 1830s, so by now they have taken the canals' traffic.
+/// The year the runs here stop: on island 3, the island these tests read
+/// until 18 December 2026, the port's railways opened in the 1830s, so that by
+/// now they had taken the canals' traffic.
 const END: i64 = 1860;
 
-/// Island 3 on the tests' land (`params::test_land`), whose ground is frozen:
+/// Island 6 on the tests' land (`params::test_land`), whose ground is frozen
+/// (island 3 until each crop had its field and the cereal sown was the one
+/// that pays, 18 December 2026, after which island 3 dug none, and of islands
+/// 1 to 12 only 4 and 6 dug any by 1860):
 /// the tests here read one island's canals (how many are dug, how far the
 /// boats carry). Money conserved with canals on the game's land is held by the
 /// game's golden test and the gate's sweeps.
 fn params(on: bool) -> Params {
     let mut P = test_params();
     isostate_core::params::test_land_on(&mut P);
-    P.seed = 3;
+    P.seed = 6;
     P.end_year = Some(END);
     P.canals.enabled = on;
     P
@@ -191,7 +195,7 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
 /// The game as it is played: every mechanism on and six families.
 #[test]
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
-    // (island 3 on the tests' land: how many canals are dug is one history's number. Until 17
+    // (island 6 on the tests' land: how many canals are dug is one history's number. Until 17
     // December 2026 this was the island maker's island 7 to 1800, where fifty years dug 2
     // canals of 12 links)
     let mut P = params(true);

@@ -646,7 +646,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         // the crops (goods.md, piece 5): how well the square's year fits each crop of the table
         // (FAO's EcoCrop, the flood plain watered by its river), times the ground every crop asks for,
         // level, neither sodden nor marsh, on a kindly soil or the plain's silt. The farm's grain is the
-        // best of the cereals against England's wheat (no year better for corn than England's:
+        // cereal that brings most, read against England's wheat (no year better for corn than England's:
         // `globeland::CORN_BEST`), so that a square with England's year keeps England's corn land
         let fits = crate::globeland::crop_fits(&months.temp_c[c], &months.rain_mm[c], fp);
         let grow = crate::globeland::grain_climate(&fits).0.min(crate::globeland::CORN_BEST);

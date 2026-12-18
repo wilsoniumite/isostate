@@ -87,11 +87,12 @@ After, landfall's real wage in 1800 is 0.50, 0.84 and 0.38. What is left lies ou
 
 ## Crops (18 December 2026, piece 5)
 
-What each crop asks of a year is FAO's EcoCrop, row by row, with its EcoPort code (`crates/isostate-matter/data/crop_climate.toml`, read from the OpenCLIM project's copy of the database): its season's warmth, its year's rain, its killing frost and its quickest variety's season. Not chosen. What is chosen:
+What each crop asks of a year is FAO's EcoCrop, row by row, with its EcoPort code (`crates/isostate-matter/data/crop_climate.toml`, read from the OpenCLIM project's copy of the database): its season's warmth, its year's rain, its killing frost and its varieties' seasons. Not chosen. The crop stands for the mean of its quickest and slowest seasons, as DIVA-GIS reads it. What is chosen:
 
 | Number | Value | Why |
 |---|---|---|
-| the run of months | the quickest variety's season (GMIN), where DIVA-GIS takes the mean of the quickest and the slowest | the farmer sows the variety his season allows; read on the mean, wheat would ripen nowhere north of 50°, nor in England, which grew 20.8 bushels an acre of it in 1768-71 (Clark 2002, table 9, after Turner and others 2001) |
+| the season's warmth | the run's mean temperature against EcoCrop's range, where DIVA-GIS judges each month and takes the worst | EcoCrop's temperatures are the growing season's mean, and a cool April is made up by a warm July: month by month, England's wheat would fit poorly, where it gave 20.8 bushels an acre in 1768-71 (Clark 2002, table 9, after Turner and others 2001). Until the second round of 18 December the run was the quickest variety's alone, so maize and millet ripened in any two warm months and England grew maize |
+| which cereal a square sows | the one that brings most, its fit times its price a bushel against wheat's | a farmer sows what pays: Clark's English prices of 1750 to 1769, shillings a bushel (Clark 2004, the Global Price and Income History Group's file of it): wheat 4.46, rye 3.07, barley 2.33, oats 1.68, so rye 0.688, barley 0.523 and oats 0.377 of wheat. England sold no maize, rice, sorghum or millet: theirs is taken as wheat's. Each yields as many bushels as wheat where its year fits as well, which undervalues barley and oats, whose bushels were lighter and more an acre |
 | `NIGHT_BELOW_MEAN_C` | 5 °C | the planet gives a month's mean only: a month's nights for the killing frost, half a usual day's swing of 10 °C |
 | each cereal's grain | wheat's, where its year fits it as well | matter's grain is wheat's; no source opened gave maize's, rice's or the millets' yields before 1900 beside wheat's |
 | hemp's row | EcoCrop's *Cannabis sativa* ssp. *indica* (4127) | the database has no other hemp; fibre hemp is the same species |
@@ -103,7 +104,16 @@ Until this piece, corn was one crop read against England's year (Lieth and Box's
 
 ## Fish (18 December 2026, piece 5)
 
-Matter's row "catch fish from boats off a shore or a bank" (`living.rs`): fresh whole fish, three quarters water, a fifth protein, a twentieth fat, 0.3 hours a kilogram landed (a crew of four landing about 30 t in a year of 2,500 hours each). A load is worth 12.67 Mcal at the table (0.7 Mcal a kilogram of whole fish). The water's numbers are in [rules/fish.md](../rules/fish.md). Every one is an estimate; none was read from a source. The fishery's A is the iron mine's measured 1750, as every mine's is.
+Matter's row "catch fish from boats off a shore or a bank" (`living.rs`): fresh whole fish, three quarters water, a fifth protein, a twentieth fat. A load is worth 12.67 Mcal at the table (0.7 Mcal a kilogram of whole fish). The fishery's A is the iron mine's measured 1750, as every mine's is.
+
+| Number | Value | Why |
+|---|---|---|
+| hours a kilogram landed | 0.2 | a Dutch herring buss of 18 to 30 men was reckoned at 100 lasts of herring, a last about 1,000 kg, for a summer of three voyages over four months (Tobias Gentleman, 1614, in Wikipedia's "Herring buss", read 18 December 2026): 24 men, 4 months of 208 hours, 100 t. A reckoning made to raise money, not a buss's books |
+| the sea's stock, `SEA_T_KM2` | 48 t a km² | the North Sea's catch in 1995, 3.5 million tonnes of fish and shellfish over 570,000 km² (Wikipedia, "North Sea"), 6.1 t a km² a year, taken as the most the sea yields, a quarter of r times the stock unfished: 4 × 6.14 / 0.51 |
+| the stock's growth, `REGROW` | 0.51 a year | FishBase's prior r for the Atlantic cod, 0.51 (95% from 0.34 to 0.76, from 66 stock assessments; fishbase.se, read 18 December 2026), for every water's fish |
+| the reach, the lakes' and rivers' stock, the least stock | 10 km, 30 t a km², 0.02 | estimates, none read from a source ([rules/fish.md](../rules/fish.md)) |
+
+Until the second round of 18 December the hours were 0.3, the sea's stock 20 t a km² and r 0.5, all from memory.
 
 ## Where it stands (18 December 2026, after the metals, the usual size and the wage)
 

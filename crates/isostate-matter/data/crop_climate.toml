@@ -10,13 +10,19 @@
 #   rain = [RMIN, ROPMN, ROPMX, RMAX] the year's rain, mm, the same way
 #   kill = KTMP                       the killing temperature, °C, where the database gives one
 #   days = [GMIN, GMAX]               the length of the growing season, days, from the quickest variety to
-#                                     the slowest
+#                                     the slowest; the crop stands for their mean
 # How the land reads them is `crop_climate::fit` (docs/rules/land.md, "Crops from the climate").
 #
 # `good` is the game's good the crop yields. Every cereal yields grain, the staple ("grain is cereal
-# alone", choices.toml): a square grows whichever cereal fits it best. Matter's grain is wheat's, and no
-# source opened gave the yields of maize, rice or the millets before 1900 beside wheat's, so each cereal
+# alone", choices.toml): a square grows whichever cereal brings most, its fit times `price`. Matter's grain
+# is wheat's, and no source opened gave the yields of the other cereals before 1900 beside wheat's, so each
 # yields as much grain as wheat where its year fits it as well (a choice, goods-choices.md, "Crops").
+#
+# `price` is the cereal's price a bushel against wheat's: Gregory Clark's English prices, the means of
+# 1750 to 1769 in shillings a bushel (Clark 2004, "The price history of English agriculture, 1209-1914",
+# Research in Economic History 22, as the Global Price and Income History Group publishes it, file
+# England_1209-1914_(Clark).xls, series 75 wheat 4.459, 1 barley 2.333, 45 oats 1.680, 56 rye 3.069).
+# England sold no maize, rice, sorghum or millet: theirs is taken as wheat's (none written).
 
 [[crop]]
 key = "wheat"
@@ -28,6 +34,7 @@ t = [5.0, 15.0, 23.0, 27.0]
 rain = [300.0, 750.0, 900.0, 1600.0]
 kill = 0.0
 days = [90.0, 250.0]
+price = 1.0
 
 [[crop]]
 key = "barley"
@@ -39,6 +46,7 @@ t = [2.0, 15.0, 20.0, 40.0]
 rain = [200.0, 500.0, 1000.0, 2000.0]
 kill = 0.0
 days = [90.0, 240.0]
+price = 0.523
 
 [[crop]]
 key = "oats"
@@ -50,6 +58,7 @@ t = [5.0, 16.0, 20.0, 30.0]
 rain = [250.0, 600.0, 1000.0, 1500.0]
 kill = -1.0
 days = [110.0, 270.0]
+price = 0.377
 
 [[crop]]
 key = "rye"
@@ -61,6 +70,7 @@ t = [3.0, 15.0, 20.0, 31.0]
 rain = [400.0, 600.0, 1000.0, 2000.0]
 kill = -1.0
 days = [110.0, 270.0]
+price = 0.688
 
 [[crop]]
 key = "maize"

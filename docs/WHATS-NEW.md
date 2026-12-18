@@ -4,9 +4,9 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Crops grow where the weather suits them.** Each square grows the cereal its year fits best, from wheat to rice and millet. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
+**Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
 
-**Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
+**Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
 
 **Maps in layers, graphs on the timeline.** The map's column stacks views: price in colour, reach as contours, towns as discs. Each layer has its own weight, so the price of grain shows through the traffic. A strip over the timeline graphs a place, four pins or a drawn area against the region. The borders no longer pretend to be roads.
 

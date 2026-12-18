@@ -1,5 +1,7 @@
 //! Sailing boats off every harbour town: a few small craft tacking round a
-//! loop of open water, more for a bigger town. Purely for life on the map.
+//! loop of open water, more for a bigger town; and the boats of every
+//! fishing landing at work, on the water it fishes, one for each crew of four
+//! of its hands (the core's docs/rules/fish.md), up to four.
 
 use bevy::prelude::*;
 
@@ -77,6 +79,9 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
     }
     let g = &data.g;
     let sea_at = |x: f32, z: f32| world::height_at(g, x, z) < -0.03;
+    // the harbours: each town on the shore, with boats by its size, and each fishing landing at work,
+    // with a boat for each crew of four of its hands
+    let mut harbours: Vec<(usize, usize, i32)> = Vec::new();
     for t in 0..r.n_towns.min(r.header.towns.len()) {
         if r.town_active[k * r.n_towns + t] == 0 {
             continue;
@@ -91,6 +96,15 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
         if !shore {
             continue;
         }
+        let urban = r.town_urban[k * r.n_towns + t];
+        harbours.push((node, (1.0 + (urban / 6000.0).sqrt()).floor().clamp(1.0, 4.0) as usize, t as i32));
+    }
+    for (i, w) in r.workings.get(k).into_iter().flatten().enumerate() {
+        if w.water && w.hands >= 1.0 && (w.cell as usize) < data.cen.len() {
+            harbours.push((w.cell as usize, (w.hands / 4.0).ceil().clamp(1.0, 4.0) as usize, 100_000 + i as i32));
+        }
+    }
+    for (node, count, t) in harbours {
         let (x, z) = data.cen[node];
         // sail toward the most open water
         let dir = (0..16)
@@ -103,8 +117,6 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
             .max_by_key(|(open, _)| *open)
             .map(|(_, d)| d)
             .unwrap_or(Vec2::X);
-        let urban = r.town_urban[k * r.n_towns + t];
-        let count = (1.0 + (urban / 6000.0).sqrt()).floor().clamp(1.0, 4.0) as usize;
         for i in 0..count {
             let seed = world::hash2(t as i32, i as i32, 31);
             // a loop of open water out beyond the harbour mouth
