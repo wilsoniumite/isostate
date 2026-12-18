@@ -1130,12 +1130,21 @@ fn read_start(r: &mut impl Read) -> Result<(Head, Option<Vec<u8>>), String> {
     Ok((head, (n > 0).then_some(png)))
 }
 
+/// Why a file could not be opened or read, in a clause (the caller names the
+/// file): no sentence of the system's own, with its full stop, inside ours.
+fn cannot(what: &str, e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => "there is no such file".to_string(),
+        _ => format!("it cannot be {what}: {}", e.to_string().replace(". (os error", " (os error").trim_end_matches('.')),
+    }
+}
+
 /// The head and picture of a save, without reading the game.
 /// A file cut short (a write that died, a copy that stopped) is refused here,
 /// by its length against its index.
 pub fn read_head(path: &Path) -> Result<(Head, Option<Vec<u8>>), String> {
-    let f = std::fs::File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    let len = f.metadata().map_err(|e| format!("cannot open {}: {e}", path.display()))?.len();
+    let f = std::fs::File::open(path).map_err(|e| cannot("opened", &e))?;
+    let len = f.metadata().map_err(|e| cannot("opened", &e))?.len();
     let mut r = std::io::BufReader::new(f);
     let (head, png) = read_start(&mut r)?;
     let n = u32_of(&mut r)? as u64;
@@ -1241,7 +1250,7 @@ pub fn write<T: Keep>(path: &Path, head: &Head, png: Option<&[u8]>, value: &T, l
 /// Read a save written by `write`: its head, its picture, the value, and its
 /// blocks to copy from when it is next saved.
 pub fn read<T: Keep>(path: &Path) -> Result<(Head, Option<Vec<u8>>, T, Packed), String> {
-    let bytes: Arc<[u8]> = std::fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?.into();
+    let bytes: Arc<[u8]> = std::fs::read(path).map_err(|e| cannot("read", &e))?.into();
     let (head, png, blocks) = split_file(bytes)?;
     // (a head with no fingerprint was written before heads carried one)
     if !head.shape.is_empty() && head.shape != format!("{:016x}", fingerprint::<T>()) {
