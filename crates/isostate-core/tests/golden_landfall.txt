@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: one budget, merged with map views 7 to 9: purses by group, one rule
-# for every need, a town's market cleared in one round
+# Taken: the reckoning: the gauges read it (books) and the record keeps it
+# (run.bin); the economy and the news did not move
 1750-1775 economy  0xf7b8fe4c62a28107
-1750-1775 books    0x3a0b1a712e27789f
+1750-1775 books    0x893f0312e54b0e8f
 1750-1775 news     0x40b7e1e7201a5470
-1750-1775 run.bin  0xd50e26d531a60c0a
+1750-1775 run.bin  0xe6212d37f4353abe

@@ -56,7 +56,7 @@ pub const PARTS: [&str; 4] = ["hours", "ground", "waiting", "carriage"];
 pub const PASSES: usize = 200;
 
 /// The passes stop when no price moved by more than this share in the last.
-pub const SETTLED: f64 = 1e-10;
+pub const SETTLED: f64 = 1e-7;
 
 /// Where a reckoned price comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -369,18 +369,22 @@ pub fn reckon(st: &State, C: &Content, P: &Params, year: i64) -> Year {
     // ---- the passes. Each price is the cheapest of the ways to make it here and the
     // towns to bring it from, at the prices of the pass before. A chain may close on
     // itself (ore is dug with machinery made of iron made of ore), so the passes start
-    // from the year's market prices, where there are any, and go until no price moves;
-    // a price that was only ever a starting one and has no way under it goes. The
-    // parts: hours, ground, waiting, carriage, and the presence among the hours.
+    // from last year's reckoning, or the year's market prices where there is none, and
+    // go until no price moves; a price that was only ever a starting one and has no way
+    // under it goes. The parts: hours, ground, waiting, carriage, and the presence
+    // among the hours.
     let mut price = vec![f64::INFINITY; T * G];
     let mut parts = vec![[0.0f64; 5]; T * G];
     let mut from = vec![Source::None; T * G];
+    let before = st.reckoning.last.as_ref().filter(|y| y.price.len() == T * G);
     for &t in &towns {
         for g in 0..G {
-            let p = market(t, g);
+            let k = t * G + g;
+            let p = before.map_or(f64::NAN, |y| y.price[k]);
+            let p = if p.is_finite() && p > 0.0 { p } else { market(t, g) };
             if p.is_finite() {
-                price[t * G + g] = p;
-                parts[t * G + g] = [p, 0.0, 0.0, 0.0, 0.0];
+                price[k] = p;
+                parts[k] = [p, 0.0, 0.0, 0.0, 0.0];
             }
         }
     }
@@ -445,13 +449,14 @@ pub fn reckon(st: &State, C: &Content, P: &Params, year: i64) -> Year {
                     }
                 }
             }
-            // brought from the town where it is cheapest, if that town's price rests on a
-            // way of making somewhere and not on another town's alone
+            // brought from the town where it is cheapest, of the towns that make it
+            // (by way of a third town is not tried: the path's cost between two towns
+            // is already the shortest there is)
             for &g in &traded {
                 for &(s, cost) in &links[t] {
                     let ks = s * G + g;
                     let p = price[ks];
-                    if !p.is_finite() || !made_under(&from, G, s, g, t) {
+                    if !p.is_finite() || matches!(from[ks], Source::Town(_) | Source::None) {
                         continue;
                     }
                     let carriage = P.handling * p + freight[s] * C.weight[g] * cost;
@@ -543,22 +548,6 @@ pub fn widest_gaps(st: &State, C: &Content, n: usize) -> Vec<Gap> {
     all.sort_by(|a, b| size(b).total_cmp(&size(a)).then(a.town.cmp(&b.town)).then(a.good.cmp(&b.good)));
     all.truncate(n);
     all
-}
-
-/// Whether the price of good `g` in town `s` rests on a way of making: its own,
-/// or that of the town it is brought from, and so on, never passing through
-/// town `t`, which would bring it from `s` (a price brought round a ring of
-/// towns rests on nothing).
-fn made_under(from: &[Source], G: usize, s: usize, g: usize, t: usize) -> bool {
-    let mut at = s;
-    for _ in 0..from.len() / G.max(1) + 1 {
-        match from[at * G + g] {
-            Source::Method(_) | Source::Sector(_) => return true,
-            Source::Town(u) if u != t => at = u,
-            _ => return false,
-        }
-    }
-    false
 }
 
 /// The way or the town a reckoned price comes from, in words.

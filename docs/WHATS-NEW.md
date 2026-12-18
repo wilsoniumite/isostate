@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**What a thing costs to make.** Each year the game works out what every good costs each town to make, or to bring in from the town where it costs least. It splits that into hours of work, ground, waiting and carriage. A good's card shows it as Cost, beside its price, and two maps show it and how far the price sits above or below it. In 1800 machinery sells for over thirty times what it costs to make, and no millwright has noticed.
+
 **One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
 
 **Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.
