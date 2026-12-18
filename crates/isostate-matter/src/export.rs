@@ -157,6 +157,9 @@ pub struct TaskUse {
     pub name: String,
     pub key: String,
     pub text: String,
+    /// ideas the machine's works waits on beyond its inputs' (it is then unknown in 1750 whatever matter says)
+    #[serde(default)]
+    pub needs: Vec<String>,
 }
 
 /// A buyer of a good outside the cards: a machine in the tasks' table, which the core's works and carters buy.
@@ -378,6 +381,7 @@ pub struct Good {
     pub known: bool,
     /// matter has no plant bill for the works: its plant is so many months of its output (`no_bill_months`)
     pub no_bill: bool,
+    pub extra_needs: Vec<String>,
 }
 
 /// Each of matter's goods' first decade and row: the first decade whose cost recursion makes it, by its best
@@ -511,6 +515,17 @@ pub fn export(root: &Path) -> Result<Export, String> {
         }
     }
 
+    // ---- the ideas a machine's works waits on (choices.toml, [[task_use]])
+    for u in &ch.task_use {
+        if let Some(c) = mx.good(&u.key).and_then(|g| cards.get_mut(&g)) {
+            if !u.needs.is_empty() {
+                c.known = false;
+                c.year = c.year.max(1751);
+                c.extra_needs = u.needs.clone();
+            }
+        }
+    }
+
     // ---- prices: the compile's recursion over the whole world, at the game's wage
     let hand = &base.hand;
     let mut world = base.game.clone();
@@ -523,7 +538,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
         }
         world.methods.push(GMethod {
             name: method_name(&c.name), output: c.name.clone(), inputs: c.inputs.clone(), fixed_inputs: true, heat: c.heat, labor: c.labor,
-            capital: c.capital.clone(), min_capacity: 0.0, k0: c.k0, known: c.year <= 1750, a0: 1.0, target: Some(c.year as i64),
+            capital: c.capital.clone(), min_capacity: 0.0, k0: c.k0, known: c.known, a0: 1.0, target: Some(c.year as i64),
         });
     }
     let rule = Rule { wage: hand.chosen.wage, margin: hand.chosen.margin, plant: hand.chosen.hurdle + hand.chosen.wear, scale: Scale::Established };
@@ -723,7 +738,7 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, b
     let label = ch.label.get(&name).cloned().unwrap_or_else(|| display(mx, g));
     Ok(Good {
         g, key: mx.key(g), name, label, year, row: r, per, kg, need: need.cloned(), land: land.cloned(), acc, labor, inputs, heat, capital, bill, k0, share, others,
-        ground, kg_in, kg_out, kg_ground, price: f64::NAN, known: year <= 1750, no_bill,
+        ground, kg_in, kg_out, kg_ground, price: f64::NAN, known: year <= 1750, no_bill, extra_needs: Vec::new(),
     })
 }
 
@@ -1034,13 +1049,18 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             let _ = writeln!(ct, "fixed_inputs = true");
         }
         if !c.known {
-            let parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k)).filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g)).map(|o| method_name(&o.name)).collect();
+            let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k)).filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g)).map(|o| method_name(&o.name)).collect();
+            let n = parents.len();
+            parents.extend(c.extra_needs.iter().cloned());
             if !parents.is_empty() {
                 let _ = writeln!(ct, "needs = {:?}", parents.iter().collect::<Vec<_>>());
             }
-            let practice = practice(c);
-            let t = if practice == "machinery" { ch.discover.machinery } else { ch.discover.other } * (1.0 + parents.len() as f64);
-            let _ = writeln!(ct, "discover = {{ {practice} = {} }}", fmt(t));
+            // a works that waits on named ideas alone is found with the last of them
+            if n > 0 || c.extra_needs.is_empty() {
+                let practice = practice(c);
+                let t = if practice == "machinery" { ch.discover.machinery } else { ch.discover.other } * (1.0 + n as f64);
+                let _ = writeln!(ct, "discover = {{ {practice} = {} }}", fmt(t));
+            }
         }
     }
     let content = ct;

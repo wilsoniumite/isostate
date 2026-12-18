@@ -502,6 +502,8 @@ label = "Household goods"
 [[task_use]]
 name = "hoist"
 key = "prod:machine:hoist"
+# the steam winder precedes building the hoist (2bfe20f6)
+needs = ["hoist"]
 text = """
 # Works can buy the steam hoist from the crane makers ({good}), even after electric drives have been devised.
 # The cutter still replaces it at the pit. A crane is {plant} loads. Allow a crane operator and thirty years
@@ -536,6 +538,8 @@ rungs = [
 [[task_use]]
 name = "lorry"
 key = "prod:machine:lorry"
+# the motor vehicle precedes building a lorry (2bfe20f6); the rubber it needs follows from its inputs
+needs = ["motor_vehicle"]
 text = """
 # ----------------------------------------------------------------------------------------------------
 # The carters buy the lorry from its works ({good}), paying from their till. The works has already bought

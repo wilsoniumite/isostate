@@ -164,7 +164,7 @@ goods = [
   { name = "machining_medium", label = "Medium metal cutting", weight = 1, price = 695.6689, color = "#79a7c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },  # prod:machining:medium; price by the cards' recursion (make_machining_medium)
   { name = "machining_hard", label = "Hard metal cutting", weight = 1, price = 444.89253, color = "#85adcd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_machining_hard", shop_when_known = true },  # prod:machining:hard; price by the cards' recursion (make_machining_hard)
   { name = "light_engine_petrol", label = "Light petrol engine", weight = 1, price = 0.350427743, color = "#537fb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_light_engine_petrol" },  # prod:light_engine:petrol; price by the cards' recursion (make_light_engine_petrol)
-  { name = "machine_hoist", label = "Steam hoist", weight = 1618.78453, price = 435.085734, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 29.3 },  # prod:machine:hoist; price by the cards' recursion (make_machine_hoist)
+  { name = "machine_hoist", label = "Steam hoist", weight = 1618.78453, price = 435.085734, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 29.3, begins = "make_machine_hoist" },  # prod:machine:hoist; price by the cards' recursion (make_machine_hoist)
   { name = "machine_electric_drive", label = "Electric crane", weight = 564.861584, price = 202.438741, color = "#6ca5c3", decay = 0.004, stock0 = 0.0, unit_t = 10.2239947, begins = "make_machine_electric_drive", shop_when_known = true },  # prod:machine:electric_drive; price by the cards' recursion (make_machine_electric_drive)
   { name = "machine_cutter", label = "Electric coal cutter", weight = 58.9270762, price = 18.2136059, color = "#79aac8", decay = 0.004, stock0 = 0.0, unit_t = 1.06658008, begins = "make_machine_cutter", shop_when_known = true },  # prod:machine:cutter; price by the cards' recursion (make_machine_cutter)
   { name = "machine_coal_cutter", label = "Coal cutter", weight = 42.0994475, price = 14.9322255, color = "#85afcd", decay = 0.004, stock0 = 0.0, unit_t = 0.762 },  # prod:machine:coal_cutter; price by the cards' recursion (make_machine_coal_cutter)
@@ -2698,7 +2698,7 @@ group = "engineering"
 fixed_inputs = true
 discover = { machinery = 8000 }
 
-# prod:machine:hoist: matter's "a steam crane of 10 tons in the works" (from 1750), 1 of its units a load; 1246.3424 hours a load
+# prod:machine:hoist: matter's "a steam crane of 10 tons in the works" (from 1751), 1 of its units a load; 1246.3424 hours a load
 # plant: no bill of matter's: 6 months of its output as building work
 [[method]]
 name = "make_machine_hoist"
@@ -2710,9 +2710,10 @@ labor = 3.32890608
 capital = { building = 387945.143 }
 K0 = 2
 A0 = 1.0
-known = true
+known = false
 group = "engineering"
 fixed_inputs = true
+needs = ["hoist"]
 
 # prod:machine:electric_drive: matter's "an electric travelling crane of 10 tons in the works" (from 1870), 1 of its units a load; 762.2482 hours a load
 # plant: no bill of matter's: 6 months of its output as building work
@@ -2814,7 +2815,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_mat_natural_rubber"]
+needs = ["make_mat_natural_rubber", "motor_vehicle"]
 discover = { machinery = 16000 }
 
 # prod:machine:combine: matter's "a horse-drawn combine of 7 ft" (from 1840), 1 of its units a load; 171.7341 hours a load
