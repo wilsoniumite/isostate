@@ -348,9 +348,13 @@ other = 15000.0
 # (docs/designs/units.md).
 mass_slack = 0.02
 # The opening year's return on plant outside which the export refuses a works known in 1750: a wide band, a
-# year's loss of half the plant to twice the plant (goods.md, piece 3).
+# year's loss of half the plant to twice the plant (goods.md, piece 3), raised on 18 December 2026 to three times the
+# plant. Brick earth counted as dug (hand.toml, [method.brickworks]) made bricks 44 per cent cheaper, and two works of
+# the tree whose plant is mostly bricks went over twice: the glasshouse to 279 per cent and the smithy to 226. Of
+# the glasshouse's, 263 points are the core's three per cent margin on glass worth seven times its plant a month,
+# not a wrong unit; a wrong unit or a missing input shows as thousands (docs/handover/lessons.md).
 least_return = -0.5
-most_return = 2.0
+most_return = 3.0
 
 # ------------------------------------------------------------------------------------------------ groups
 # The Markets screen's groups, first match wins (groups.py's rule of 16 December 2026).

@@ -24,15 +24,17 @@ fn every_bill_s_kind_exists_and_its_refinement_finds_rows() {
         assert!(kinds::by_name(&b.kind).is_some(), "bill {}: no kind {}", b.key, b.kind);
         assert!(b.key == b.kind || b.key.starts_with(&format!("{}:", b.kind)), "bill {}: its key is not its kind or <kind>:<refinement>", b.key);
     }
-    // each bill is some row's bill: its kind, template, class and name are there in the menu
+    // each bill fits some row: its kind, template, class, name and depth are there in the menu. A bill of the same
+    // refinement as another is some row's bill where it is the one a works can be built with then, or the cheaper
+    // (`plant_bills::bill_at`): the timber stamps before concrete, beside the Homestake stamp
     let mut found = BTreeSet::new();
     for r in 0..e.m.rows.len() {
-        if let Some(k) = plant_bills::key_for(&e.m, &e.d, &e.pr, r) {
-            found.insert(k.to_string());
+        for b in plant_bills::candidates(&e.m, &e.d, &e.pr, r) {
+            found.insert(b.key.clone());
         }
     }
     for b in &f.bill {
-        assert!(found.contains(&b.key), "bill {} is no row's bill", b.key);
+        assert!(found.contains(&b.key), "bill {} fits no row", b.key);
     }
     // a row's bill is of the row's own kind
     for r in 0..e.m.rows.len() {

@@ -769,8 +769,8 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
     inputs.values_mut().for_each(|v| *v *= share);
     inputs.retain(|_, v| *v > 0.0);
     // the plant: matter's bills for the rows it runs, their goods folded to the world's
-    let no_bill = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r).is_none();
-    let (capital, bill, k0) = plant(mx, ch, &f, &acc, tools_h, labor, r, g, per, share, p_year)?;
+    let no_bill = bill_at(mx, cache, year, r).is_none();
+    let (capital, bill, k0) = plant(mx, ch, &f, &acc, tools_h, labor, (r, year), g, per, share, p_year)?;
     let label = ch.label.get(&name).cloned().unwrap_or_else(|| display(mx, g));
     Ok(Good {
         g, key: mx.key(g), name, label, year, row: r, per, kg, need: need.cloned(), land: land.cloned(), acc, labor, inputs, heat, capital, bill, k0, share, others,
@@ -782,6 +782,28 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
 fn field_of(ch: &Choices, site: &str) -> Option<String> {
     let deposit = site.split(" ore,").next().unwrap_or(site);
     ch.field.get(deposit).or_else(|| ch.field.get(site)).cloned()
+}
+
+/// Row `r`'s plant bill for a works put up in `year` (`plant_bills::bill_at`): of matter's bills that fit the row,
+/// those whose every good has a maker in that decade, at matter's own prices then, the most narrowly refined and
+/// of those the cheapest, its goods' worth and its hours to build. A mine of 1750 is a timbered shaft under a
+/// horse whim and a stamp is timber with an iron head, because the Portland cement of a stamp's block and the
+/// steel of a colliery's ropes are not made yet, or cost more.
+fn bill_at(mx: &Matter, cache: &std::cell::RefCell<BTreeMap<i32, crate::solve::Prices>>, year: i32, r: usize) -> Option<crate::plant_bills::Bill> {
+    let p = mx.prices_at(cache, year);
+    let cost = |b: &crate::plant_bills::Bill| -> Option<f64> {
+        let mut c = b.build_hours;
+        for (k, amt) in &b.goods {
+            let (gi, _) = crate::plant_bills::good_of(&mx.hm, &mx.e.pr, k)?;
+            let pg = p.p[gi];
+            if !pg.is_finite() {
+                return None;
+            }
+            c += amt * pg;
+        }
+        Some(c)
+    };
+    crate::plant_bills::bill_at(&mx.e.m, &mx.e.d, &mx.e.pr, r, &cost)
 }
 
 /// The core's good of hand tools, which a works of the hand holds (`plant`).
@@ -803,7 +825,7 @@ const TOOLS: &str = "tools";
 /// once the prices are known, in `export`), since matter's least works are today's (a platinum roaster's least
 /// works was 58 tonnes of platinum a month).
 #[allow(clippy::too_many_arguments)]
-fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: f64, r: usize, g: usize, per: f64, share: f64, p_year: f64)
+fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: f64, (r, year): (usize, i32), g: usize, per: f64, share: f64, p_year: f64)
     -> Result<(BTreeMap<String, f64>, String, f64), String> {
     let row = &mx.hm.rows[r];
     let s = per / (row.out_of(g) - row.in_of(g));
@@ -824,7 +846,7 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: 
     for &(ri, x) in &rows {
         let ri_row = &mx.hm.rows[ri];
         let a_year = x * ri_row.out_of(ri_row.main) * 12.0;
-        match crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, ri) {
+        match bill_at(mx, f.best, year, ri) {
             Some(b) => {
                 for (k, amt) in &b.goods {
                     if let Some((gi, _)) = crate::plant_bills::good_of(&mx.hm, &mx.e.pr, k) {
@@ -845,7 +867,7 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: 
         }
     }
     let mut capital: BTreeMap<String, f64> = ca.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * share)).collect();
-    let main_billed = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r).is_some();
+    let main_billed = bill_at(mx, f.best, year, r).is_some();
     // the hands' tools
     let tools = labor * HOURS_A_MONTH * ch.load.tool_months / tools_h;
     if tools > 0.0 && tools.is_finite() {
