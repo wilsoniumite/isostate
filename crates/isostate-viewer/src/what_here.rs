@@ -14,13 +14,14 @@
 //! is its place's by half or more, of the place the ground shows there (`conditions::Field::drawn_at`,
 //! ragged into its neighbours'), on the year's woods' floor (scatter.rs `YearMeshes::floors`), and
 //! not while the old ground is shown (old_ground.rs). A game's trees are drawn without their
-//! flowers, so its card does not say when they flower (`plant_words`).
+//! flowers, so its card does not say when they flower (scatter.rs `Clickable` keeps no spot's cold
+//! for them, and `what::plant_words` says their flowers' weeks only where it has one).
 
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 
-use crate::living::{Catalogue, Place};
+use crate::living::Catalogue;
 use crate::showcase::roam::Roaming;
 use crate::showcase::what::{self, Bed, Clicked, Stands, Words};
 use crate::showcase::wilds::Stood;
@@ -34,7 +35,8 @@ const SQUARE: f32 = 8.0;
 /// (year.rs `build_scenery`): its plants of the catalogue's, by their place and the square they
 /// stand in (`SQUARE`); how far each spot is the woods' floor and how far the open ground, on the
 /// kinds of ground's grid (scatter.rs `YearMeshes::floors`); and the year's land, for the kind of
-/// land a spot is (`world::class_at`).
+/// land a spot is (`world::class_at`: its parcels' classes and its woods and heaths, not its town's
+/// ground or its fields' cuts, which are let go of).
 pub struct Year {
     stands: Stands,
     floors: Vec<[f32; 2]>,
@@ -53,24 +55,18 @@ impl Year {
         for ((place, ..), stood) in kept {
             stands.add(place as usize, g.conditions.leaf.years.clone(), stood);
         }
-        Year { stands, floors, land }
+        Year { stands, floors, land: YearLand { town: Default::default(), depth: Vec::new(), ..land } }
     }
 
-    /// What a click at a spot of the ground (in cells) names, as at the showcase (`what::names`):
-    /// the plant the ray from the eye at `o` to it passes through, or else the flower whose drift it
-    /// falls in (`bed_at`), or else the plant it passes near; `px` how wide a pixel is a cell from
-    /// the eye; nothing while the old ground is shown (`old`) but a plant.
+    /// What a click at a spot of the ground (in cells) names, as at the showcase (`what::first`):
+    /// the plant the ray from the eye at `o` to it passes through (`what::ray_to`), or else the
+    /// flower whose drift it falls in (`bed_at`), or else the plant it passes near; `px` how wide a
+    /// pixel is a cell from the eye; nothing while the old ground is shown (`old`) but a plant.
     #[allow(clippy::too_many_arguments)]
     pub fn clicked(&self, g: &Ground, cat: &Catalogue, o: Vec3, x: f32, z: f32, px: f32, phase: f32, old: bool) -> Option<Clicked> {
-        let to = Vec3::new(x, world::height_at(g, x, z).max(0.0), z) - o;
-        let plant = self.stands.under(o, to.normalize_or_zero(), to.length(), px);
-        let flower = if plant.is_none_or(|p| !p.2) && !old { self.bed_at(g, cat, x, z, phase) } else { None };
-        match (plant, flower) {
-            (Some((k, i, true)), _) => Some(Clicked::Plant(k, i)),
-            (_, Some(bed)) => Some(Clicked::Flower(bed)),
-            (Some((k, i, false)), None) => Some(Clicked::Plant(k, i)),
-            (None, None) => None,
-        }
+        let (d, ground) = what::ray_to(o, g, x, z);
+        let plant = self.stands.under(o, d, ground, px).map(|(k, i, through)| (Clicked::Plant(k, i), through));
+        what::first(plant, || if old { None } else { self.bed_at(g, cat, x, z, phase).map(Clicked::Flower) })
     }
 
     /// The flower whose drift a click at a spot (in cells) falls in at a phase of the year
@@ -100,18 +96,10 @@ pub struct Named {
 }
 
 impl Named {
-    /// Its words, once they are said.
+    /// Its words.
     pub fn words(&self) -> Option<&Words> {
-        self.what.as_ref().map(|(_, w)| w).filter(|w| !w.name.is_empty())
+        self.what.as_ref().map(|(_, w)| w)
     }
-}
-
-/// What a game's card says of one of its plants (`what::plant_words`, its place unnamed), but not
-/// when it flowers or fruits: a game's trees are drawn without their flowers (year.rs `MESHES`).
-pub fn plant_words(cat: &Catalogue, place: &Place, years: &[crate::living::Leafing], s: &Stood, phase: f32) -> Words {
-    let w = what::plant_words(cat, place, years, s, phase, None);
-    let about: Vec<&str> = w.about.lines().filter(|l| !l.starts_with("In flower") && !l.starts_with("In fruit")).collect();
-    Words { name: w.name, about: about.join("\n") }
 }
 
 pub fn plugin(app: &mut App) {
@@ -125,7 +113,8 @@ pub fn plugin(app: &mut App) {
 /// animal followed (follow.rs, whose click picks nothing on the ground; the spot picked before is
 /// put away), for as long as it is followed; nothing on anything else. A plant is put away when
 /// another year goes on screen, its plants drawn anew. Its words are said again as the season
-/// shown moves and the animal goes about.
+/// shown moves and the animal goes about: a plant's and a flower's only when the season shown has
+/// moved (`what::Noted`).
 #[allow(clippy::too_many_arguments)]
 fn name(
     mut picked: ResMut<crate::Picked>,
@@ -137,53 +126,59 @@ fn name(
     old: Res<crate::old_ground::Old>,
     (clock, sm): (Res<crate::SeasonClock>, Option<Res<crate::SeasonMats>>),
     cams: Query<(&Camera, &GlobalTransform, &Projection), With<crate::MainCam>>,
-    mut last: Local<(u32, Option<Entity>)>,
+    mut last: Local<what::Noted>,
 ) {
     let cat = Catalogue::standard();
     let g = &data.g;
     let phase = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
-    let blank = |c: Clicked| (c, Words { name: String::new(), about: String::new() });
-    let animal = following.on.filter(|&e| roaming.seen(e).is_some()).map(Clicked::Animal);
-    if following.on != last.1 {
-        last.1 = following.on;
+    let seen = following.on.and_then(|e| Some((e, roaming.seen(e)?)));
+    let animal = seen.as_ref().map(|&(e, _)| Clicked::Animal(e));
+    let now = named.what.as_ref().map(|n| n.0);
+    let mut clicked = now;
+    if following.on != last.on {
+        last.on = following.on;
         if animal.is_some() {
-            named.what = animal.map(blank);
+            clicked = animal;
             picked.what = None;
-        } else if matches!(named.what, Some((Clicked::Animal(_), _))) {
-            named.what = None;
+        } else if matches!(clicked, Some(Clicked::Animal(_))) {
+            clicked = None;
         }
     }
-    if picked.stamp != last.0 {
-        last.0 = picked.stamp;
-        let clicked = match (picked.what, picked.at, &living.0) {
-            (Some(crate::Pick::Place { .. }), Some((x, z)), Some(year)) => (|| {
-                let (cam, cam_t, proj) = cams.single().ok()?;
-                let fov = match proj {
-                    Projection::Perspective(p) => p.fov,
-                    _ => 30f32.to_radians(),
-                };
-                let px = crate::tree_fade::pixel_per_cell(fov, cam.logical_viewport_size().map_or(1000.0, |s| s.y));
-                year.clicked(g, cat, cam_t.translation(), x, z, px, phase, old.0)
-            })(),
+    if picked.stamp != last.stamp {
+        last.stamp = picked.stamp;
+        clicked = match (picked.what, picked.at, &living.0) {
+            (Some(crate::Pick::Place { .. }), Some((x, z)), Some(year)) => cams.single().ok().and_then(|(cam, cam_t, proj)| year.clicked(g, cat, cam_t.translation(), x, z, crate::tree_fade::pixel_of(cam, proj), phase, old.0)),
             _ => None,
         };
-        named.what = clicked.map(blank);
     }
     // a plant or a flower named goes with the spot picked, and a plant with its year's plants
-    if matches!(named.what, Some((Clicked::Plant(..) | Clicked::Flower(_), _))) && (!matches!(picked.what, Some(crate::Pick::Place { .. })) || (living.is_changed() && matches!(named.what, Some((Clicked::Plant(..), _))))) {
-        named.what = None;
-    }
+    clicked = match clicked {
+        Some(Clicked::Plant(..)) if living.is_changed() => None,
+        Some(Clicked::Plant(..) | Clicked::Flower(_)) if !matches!(picked.what, Some(crate::Pick::Place { .. })) => None,
+        c => c,
+    };
     // its words, at the season shown now
-    let Some((clicked, said)) = &named.what else { return };
+    let Some(c) = clicked else {
+        if now.is_some() {
+            named.what = None;
+            named.said += 1;
+        }
+        return;
+    };
+    let key = (c, phase.to_bits());
+    if clicked == now && !matches!(c, Clicked::Animal(_)) && last.words == Some(key) {
+        return;
+    }
+    last.words = Some(key);
     let places = &g.conditions.places;
-    let words = match *clicked {
-        Clicked::Plant(k, i) => living.0.as_ref().and_then(|y| y.stands.get(k, i)).and_then(|(kept, s)| Some(plant_words(cat, places.get(kept.place)?, &kept.years, s, phase))),
-        Clicked::Animal(e) => roaming.seen(e).and_then(|seen| Some(what::animal_words(cat, places.get(seen.place)?, &seen, None))),
+    let words = match c {
+        Clicked::Plant(k, i) => living.0.as_ref().and_then(|y| y.stands.get(k, i)).and_then(|(kept, s)| Some(what::plant_words(cat, places.get(kept.place)?, &kept.years, s, phase, None))),
+        Clicked::Animal(e) => seen.filter(|&(f, _)| f == e).and_then(|(_, seen)| Some(what::animal_words(cat, places.get(seen.place)?, &seen, None))),
         Clicked::Flower(bed) => places.get(bed.place as usize).map(|place| what::flower_words(cat, place, bed, phase, None)),
     };
     match words {
-        Some(w) if w != *said => {
-            named.what.as_mut().unwrap().1 = w;
+        Some(w) if named.what.as_ref().is_none_or(|(n, said)| *n != c || *said != w) => {
+            named.what = Some((c, w));
             named.said += 1;
         }
         Some(_) => {}
@@ -220,9 +215,10 @@ mod tests {
         YearLand { class: land.class.clone(), town: Default::default(), field: land.field.clone(), tw: land.tw, depth: Vec::new(), under: land.under.clone() }
     }
 
-    /// A tree standing at a spot, as tall as `high` and as wide as `wide` all the way up.
+    /// A tree standing at a spot, as tall as `high` and as wide as `wide` all the way up, drawn as a
+    /// game's are, without its flowers (scatter.rs `Clickable`).
     fn tree(at: Vec3, high: f32, wide: f32, which: usize) -> Stood {
-        Stood { at, high, round: [wide; BANDS], which: which as u16, under: None, cold: 0.0, year: Goes::Own(0) }
+        Stood { at, high, round: [wide; BANDS], which: which as u16, under: None, cold: None, year: Goes::Own(0) }
     }
 
     /// Where a game's land is as the showcase's (a land not farmed, whose cells' sides are the
@@ -272,7 +268,7 @@ mod tests {
         let oak = (0..cat.plants.len())
             .find(|&i| {
                 let p = &cat.plants[i];
-                p.form.sheds() && p.form.blossoms() && p.blooms.is_some() && what::plant_words(cat, place, &[place.leafing().unwrap()], &tree(Vec3::ZERO, 0.1, 0.02, i), may, None).about.contains("\nIn f")
+                p.form.sheds() && p.form.blossoms() && p.blooms.is_some() && what::plant_words(cat, place, &[place.leafing().unwrap()], &Stood { cold: Some(0.0), ..tree(Vec3::ZERO, 0.1, 0.02, i) }, may, None).about.contains("\nIn f")
             })
             .expect("a tree in flower or fruit at Coalbrookdale");
         let foot = Vec3::new(x, world::height_at(g, x, z).max(0.0), z);
@@ -286,13 +282,13 @@ mod tests {
         assert_eq!(aside.clicked(g, cat, foot + Vec3::new(0.0, 2.0, 0.3), x, z, px, may, true), None);
         // its words: the showcase's, without its flowers' or its fruit's weeks or its place
         let (kept, s) = year.stands.get(0, 0).unwrap();
-        let game = plant_words(cat, place, &kept.years, s, may);
-        let showcase = what::plant_words(cat, place, &kept.years, s, may, Some(&place.name));
+        let game = what::plant_words(cat, place, &kept.years, s, may, None);
+        let showcase = what::plant_words(cat, place, &kept.years, &Stood { cold: Some(0.0), ..*s }, may, Some(&place.name));
         assert_eq!(game.name, showcase.name);
         let without: Vec<&str> = showcase.about.lines().filter(|l| !l.starts_with("In f") && !l.starts_with("At ")).collect();
         assert_eq!(game.about, without.join("\n"));
         assert!(game.about.starts_with("Sheds its leaves") && !game.about.contains("In f") && !game.about.contains("Coalbrookdale"), "{}", game.about);
         let bare = Stood { year: Goes::Bare, ..*s };
-        assert_eq!(plant_words(cat, place, &kept.years, &bare, may).about, "Bare the year round");
+        assert_eq!(what::plant_words(cat, place, &kept.years, &bare, may, None).about, "Bare the year round");
     }
 }

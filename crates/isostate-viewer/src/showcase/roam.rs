@@ -250,16 +250,6 @@ const FLIGHT_RANGE: f32 = 40.0;
 const FLIGHT_LEAST: f32 = 15.0;
 const TAKING_OFF: f32 = 0.2;
 
-/// How many times a second a bird beats its wings in flight: a goose quickly, a crane more slowly,
-/// a stork the most slowly of them.
-fn wingbeats(form: Form) -> f32 {
-    match form {
-        Form::BarnacleGoose | Form::Greylag | Form::CanadaGoose | Form::SwanGoose => 3.5,
-        Form::WhiteStork | Form::Marabou | Form::Jabiru => 1.7,
-        _ => 2.2,
-    }
-}
-
 /// What an animal is doing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Doing {
@@ -848,7 +838,7 @@ fn step(r: &mut Roamer, leader: Option<Aim>, dt: f32, stand: &dyn Fn(Vec2, f32) 
             let height = HEIGHT * length * (r.at.distance(to) / (DESCENT * length)).min(1.0);
             let gliding = height < r.alt - 0.05 * length;
             r.alt = climb(r.alt, height);
-            r.gait = if gliding { 0.0 } else { (r.gait + wingbeats(r.b.form) * dt).fract() };
+            r.gait = if gliding { 0.0 } else { (r.gait + r.b.form.wingbeats() * dt).fract() };
             if r.at.distance(to) < 0.1 * length && r.alt <= 0.0 {
                 r.gait = 0.0;
                 r.rest();
@@ -871,7 +861,7 @@ fn step(r: &mut Roamer, leader: Option<Aim>, dt: f32, stand: &dyn Fn(Vec2, f32) 
             }
             r.at += way.clamp_length_max(1.5 * FLIGHT * r.b.form.length() * dt);
             r.alt = climb(r.alt, alt);
-            r.gait = (r.gait + wingbeats(r.b.form) * dt).fract();
+            r.gait = (r.gait + r.b.form.wingbeats() * dt).fract();
         }
     }
 }

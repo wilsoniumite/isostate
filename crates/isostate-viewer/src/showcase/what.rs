@@ -117,7 +117,7 @@ impl Stands {
     /// pixels; none of those further along it than `ground`, where it meets the ground. `px` is
     /// how wide a pixel is a cell from the eye (tree_fade.rs `pixel_per_cell`). By its place here
     /// (`Clicked::Plant`), and whether the ray passes through it (a flower the ray meets on the
-    /// ground is named before one it only passes by: `names`).
+    /// ground is named before one it only passes by: `first`).
     pub fn under(&self, o: Vec3, d: Vec3, ground: f32, px: f32) -> Option<(usize, usize, bool)> {
         let mut through: Option<(f32, (usize, usize))> = None;
         let mut near: Option<(f32, (usize, usize))> = None;
@@ -146,6 +146,25 @@ impl Stands {
             }
         }
         through.map(|(_, (k, i))| (k, i, true)).or(near.map(|(_, (k, i))| (k, i, false)))
+    }
+}
+
+/// The ray from an eye at `o` to a spot picked on the ground, the pointer's (or a script's
+/// `pick:`, which has no pointer), for `Stands::under`: the way to the spot (of length 1), and how
+/// far off it is.
+pub fn ray_to(o: Vec3, g: &Ground, x: f32, z: f32) -> (Vec3, f32) {
+    let to = Vec3::new(x, crate::world::height_at(g, x, z).max(0.0), z) - o;
+    (to.normalize_or_zero(), to.length())
+}
+
+/// What a click names, of the plant along its ray (`Stands::under`, with whether the ray passes
+/// through it) and of a flower whose drift it falls in on the ground (`bed`, looked for only
+/// where the ray passes through no plant): the plant it passes through, else the flower, else
+/// the plant it passes by.
+pub fn first(plant: Option<(Clicked, bool)>, bed: impl FnOnce() -> Option<Clicked>) -> Option<Clicked> {
+    match plant {
+        Some((p, true)) => Some(p),
+        _ => bed().or(plant.map(|(p, _)| p)),
     }
 }
 
@@ -274,13 +293,7 @@ pub fn bed_on(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32, k: usize,
 /// Lexi writes them ("Scots Pine"): the catalogue's "silver maple and box-elder", Silver Maple and
 /// Box-elder.
 pub fn title(name: &str) -> String {
-    let word = |(i, w): (usize, &str)| {
-        if i > 0 && matches!(w, "and" | "or" | "of" | "the" | "de" | "in") {
-            return w.to_string();
-        }
-        let mut c = w.chars();
-        c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
-    };
+    let word = |(i, w): (usize, &str)| if i > 0 && matches!(w, "and" | "or" | "of" | "the" | "de" | "in") { w.to_string() } else { capital(w) };
     name.split(' ').enumerate().map(word).collect::<Vec<_>>().join(" ")
 }
 
@@ -323,34 +336,31 @@ fn weeks(out: impl Fn(f32) -> bool, phase: f32) -> Option<Option<(f32, f32)>> {
 /// What the card says of one of a place's plants (`Stood`) at a phase of the year: its name;
 /// where its leaves are in their year (the place's, or one of its own, `years`: `Goes`), or that it
 /// is green the year round; its flowers or its fruit, out now or when they will be (by its spot's
-/// cold, as `stage::wild_blossom` shows them); the tree it stands under, where it is of the
-/// woods' floor; and its place, `at`, where it has a name.
+/// cold, as `stage::wild_blossom` shows them, where it is drawn with them); the tree it stands
+/// under, where it is of the woods' floor; and its place, `at`, where it has a name.
 pub fn plant_words(cat: &Catalogue, place: &Place, years: &[Leafing], s: &Stood, phase: f32, at: Option<&str>) -> Words {
     let p = &cat.plants[s.which as usize];
     let mut about = Vec::new();
     // its leaves, by the year they go by: the island's own where the place has none
-    let year = match s.year {
-        Goes::Place if place.ever_in_leaf() => None,
-        Goes::Kept | Goes::Bare => None,
-        Goes::Place => Some(place.leafing()),
-        Goes::Own(k) => Some(years.get(k as usize).copied()),
+    let sheds = |y: Option<Leafing>| {
+        let now = match super::report::leaves_in(y.map_or(phase, |y| y.island_phase(phase))) {
+            "leaf" => "in leaf",
+            "turn" => "turning",
+            "gold" => "gold",
+            _ => "bare",
+        };
+        format!("Sheds its leaves, and is {now}")
     };
-    about.push(match year {
-        _ if s.year == Goes::Bare => "Bare the year round".to_string(),
-        None => "Green the year round".to_string(),
-        Some(y) => {
-            let now = match super::report::leaves_in(y.map_or(phase, |y| y.island_phase(phase))) {
-                "leaf" => "in leaf",
-                "turn" => "turning",
-                "gold" => "gold",
-                _ => "bare",
-            };
-            format!("Sheds its leaves, and is {now}")
-        }
+    about.push(match s.year {
+        Goes::Bare => "Bare the year round".to_string(),
+        Goes::Kept => "Green the year round".to_string(),
+        Goes::Place if place.ever_in_leaf() => "Green the year round".to_string(),
+        Goes::Place => sheds(place.leafing()),
+        Goes::Own(k) => sheds(years.get(k as usize).copied()),
     });
-    if let (Some(blooms), true) = (p.blooms, p.form.blossoms()) {
+    if let (Some(blooms), true, Some(cold)) = (p.blooms, p.form.blossoms(), s.cold) {
         let word = if p.form.fruits() { "fruit" } else { "flower" };
-        let cold = (s.cold / super::wilds::BLOSSOM_COLD).round() * super::wilds::BLOSSOM_COLD;
+        let cold = (cold / super::wilds::BLOSSOM_COLD).round() * super::wilds::BLOSSOM_COLD;
         let out = |ph: f32| place.shows(blooms, ph, cold) >= 0.5;
         match weeks(out, phase) {
             Some(None) => about.push(format!("In {word} the year round")),
@@ -428,7 +438,7 @@ pub fn animal_words(cat: &Catalogue, place: &Place, seen: &Seen, at: Option<&str
 /// follows (follow.rs, whose click comes first and leaves nothing on the ground picked), for as
 /// long as it is followed; nothing where it falls on none of them, or at the fair (`stage::picks`,
 /// just before this, says what is there). Its words are said again as the season shown moves and
-/// the animal goes about.
+/// the animal goes about: a plant's and a flower's only when the season shown has moved (`Noted`).
 #[allow(clippy::too_many_arguments)]
 pub fn names(
     mut picked: ResMut<crate::Picked>,
@@ -439,75 +449,80 @@ pub fn names(
     data: Res<crate::Data>,
     (clock, sm): (Res<crate::SeasonClock>, Option<Res<crate::SeasonMats>>),
     cams: Query<(&Camera, &GlobalTransform, &Projection), With<crate::MainCam>>,
-    mut last: Local<(u32, Option<Entity>)>,
+    mut last: Local<Noted>,
 ) {
     let cat = Catalogue::standard();
     let phase = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     // the animal followed, if it is one of a real place's
-    let animal = following.on.filter(|&e| roaming.seen(e).is_some()).map(Clicked::Animal);
-    if following.on != last.1 {
-        last.1 = following.on;
+    let seen = following.on.and_then(|e| Some((e, roaming.seen(e)?)));
+    let animal = seen.as_ref().map(|&(e, _)| Clicked::Animal(e));
+    let now = show.named.as_ref().map(|n| n.0);
+    let mut clicked = now;
+    if following.on != last.on {
+        last.on = following.on;
         if animal.is_some() {
             show.selected = None;
-            show.named = animal.map(|c| (c, Words { name: String::new(), about: String::new() }));
-        } else if matches!(show.named, Some((Clicked::Animal(_), _))) {
-            show.named = None;
+            clicked = animal;
+        } else if matches!(clicked, Some(Clicked::Animal(_))) {
+            clicked = None;
         }
     }
-    if picked.stamp != last.0 {
-        last.0 = picked.stamp;
+    if picked.stamp != last.stamp {
+        last.stamp = picked.stamp;
         if let Some((x, z)) = picked.at {
-            let plant = (|| {
-                if show.selected.is_some() {
-                    return None;
-                }
-                // the ray from the eye to the spot picked on the ground, the pointer's (or a
-                // script's `pick:`, which has no pointer)
-                let (cam, cam_t, proj) = cams.single().ok()?;
-                let fov = match proj {
-                    Projection::Perspective(p) => p.fov,
-                    _ => 30f32.to_radians(),
-                };
-                let px = crate::tree_fade::pixel_per_cell(fov, cam.logical_viewport_size().map_or(1000.0, |s| s.y));
-                let o = cam_t.translation();
-                let to = Vec3::new(x, crate::world::height_at(&data.g, x, z).max(0.0), z) - o;
-                stands.under(o, to.normalize_or_zero(), to.length(), px)
-            })();
-            // a flower's drift on the ground there, where the ray passes through no plant: before
-            // one it only passes by
-            let flower = if plant.is_none_or(|p| !p.2) && show.selected.is_none() { bed_at(&data.g, cat, x, z, phase).map(Clicked::Flower) } else { None };
-            let plant = plant.map(|(k, i, through)| (Clicked::Plant(k, i), through));
-            let clicked = match (plant, flower) {
-                _ if show.selected.is_some() => None,
-                (Some((p, true)), _) => Some(p),
-                (_, Some(f)) => Some(f),
-                (Some((p, false)), None) => Some(p),
-                (None, None) => animal,
+            clicked = if show.selected.is_some() {
+                None
+            } else {
+                let plant = cams.single().ok().and_then(|(cam, cam_t, proj)| {
+                    let o = cam_t.translation();
+                    let (d, ground) = ray_to(o, &data.g, x, z);
+                    stands.under(o, d, ground, crate::tree_fade::pixel_of(cam, proj))
+                });
+                let plant = plant.map(|(k, i, through)| (Clicked::Plant(k, i), through));
+                first(plant, || bed_at(&data.g, cat, x, z, phase).map(Clicked::Flower)).or(animal)
             };
             if matches!(clicked, Some(Clicked::Plant(..) | Clicked::Flower(_))) {
                 picked.what = None;
             }
-            show.named = clicked.map(|c| (c, Words { name: String::new(), about: String::new() }));
         }
     }
     // its words, at the season shown now
-    let Some((clicked, said)) = &show.named else { return };
-    let words = match *clicked {
+    let Some(c) = clicked else {
+        if now.is_some() {
+            show.named = None;
+        }
+        return;
+    };
+    let key = (c, phase.to_bits());
+    if clicked == now && !matches!(c, Clicked::Animal(_)) && last.words == Some(key) && !stands.is_changed() {
+        return;
+    }
+    last.words = Some(key);
+    let words = match c {
         Clicked::Plant(k, i) => stands.get(k, i).map(|(kept, s)| {
             let place = &cat.places[kept.place];
             plant_words(cat, place, &kept.years, s, phase, Some(&place.name))
         }),
-        Clicked::Animal(e) => roaming.seen(e).map(|seen| {
+        Clicked::Animal(e) => seen.filter(|&(f, _)| f == e).map(|(_, seen)| {
             let place = &cat.places[seen.place];
             animal_words(cat, place, &seen, Some(&place.name))
         }),
         Clicked::Flower(bed) => data.g.conditions.places.get(bed.place as usize).map(|place| flower_words(cat, place, bed, phase, Some(&place.name))),
     };
     match words {
-        Some(w) if w != *said => show.named.as_mut().unwrap().1 = w,
+        Some(w) if show.named.as_ref().is_none_or(|(n, said)| *n != c || *said != w) => show.named = Some((c, w)),
         Some(_) => {}
         None => show.named = None,
     }
+}
+
+/// What `names` last went by (and a game's card's, what_here.rs): the click (`Picked::stamp`), the
+/// thing followed, and what it last said words of, at which season shown (a phase's bits).
+#[derive(Default)]
+pub struct Noted {
+    pub stamp: u32,
+    pub on: Option<Entity>,
+    pub words: Option<(Clicked, u32)>,
 }
 
 #[cfg(test)]
@@ -548,7 +563,7 @@ mod tests {
         let cat = Catalogue::standard();
         let k = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap() as u16;
         let place = cat.places.iter().position(|p| p.name == place).unwrap();
-        let s = Stood { at: Vec3::ZERO, high: 0.1, round: [0.03; BANDS], which: k(plant), under: under.map(k), cold: 0.0, year };
+        let s = Stood { at: Vec3::ZERO, high: 0.1, round: [0.03; BANDS], which: k(plant), under: under.map(k), cold: Some(0.0), year };
         let place = &cat.places[place];
         plant_words(cat, place, &[], &s, phase, Some(&place.name))
     }
@@ -652,7 +667,7 @@ mod tests {
     /// from above.
     #[test]
     fn a_click_names_the_nearest_plant_it_falls_on_or_the_one_it_falls_by() {
-        let one = |x: f32, z: f32, high: f32, wide: f32, which: u16| Stood { at: Vec3::new(x, 0.0, z), high, round: [wide; BANDS], which, under: None, cold: 0.0, year: Goes::Kept };
+        let one = |x: f32, z: f32, high: f32, wide: f32, which: u16| Stood { at: Vec3::new(x, 0.0, z), high, round: [wide; BANDS], which, under: None, cold: Some(0.0), year: Goes::Kept };
         let mut stands = Stands::default();
         stands.add(0, Vec::new(), vec![one(0.0, 0.0, 0.1, 0.03, 0), one(-0.2, 0.1, 0.006, 0.004, 1), one(0.2, 0.0, 0.006, 0.004, 2)]);
         // a pixel a thousandth of a cell from the eye: 0.05 a cell off at fifty cells

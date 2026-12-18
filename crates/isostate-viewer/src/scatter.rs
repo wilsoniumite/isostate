@@ -29,7 +29,7 @@ use crate::look::Look;
 use crate::meshkit::Builder;
 use crate::showcase::biomes::{under_at, UNDER};
 use crate::conditions::LeafYear;
-use crate::showcase::wilds::{Goes, Stood, Thicket, BANDS};
+use crate::showcase::wilds::{Goes, Stood, Thicket};
 use crate::wildlife::WildLand;
 use crate::replay::{self, Replay};
 use crate::woods::{in_year, year_at, Grows, TYPICAL};
@@ -1792,11 +1792,11 @@ pub struct YearMeshes {
 /// in each band of its height, at its size (`showcase::wilds::shape`, each plant's worked out the
 /// first time it is drawn, `shapes`), which it is and the tree it stands under, and the year its
 /// leaves go by (`Goes`: of the land's years, `conditions::LeafYears::years`), each by its place
-/// among the field's. A game's trees are drawn without their flowers (year.rs `MESHES`), so it
-/// keeps no spot's cold for them.
+/// among the field's (`Shape::stood`). A game's trees are drawn without their flowers (year.rs
+/// `MESHES`), so it keeps no spot's cold for them.
 #[derive(Default)]
 struct Clickable {
-    shapes: Vec<Option<(f32, [f32; BANDS])>>,
+    shapes: Vec<Option<crate::showcase::wilds::Shape>>,
     stood: Vec<(u32, Stood)>,
 }
 
@@ -1806,10 +1806,7 @@ impl Clickable {
         if self.shapes.len() <= which {
             self.shapes.resize(which + 1, None);
         }
-        let (high, round) = *self.shapes[which].get_or_insert_with(|| {
-            let s = crate::showcase::wilds::shape(one.form, lk);
-            (s.high, s.round)
-        });
+        let shape = *self.shapes[which].get_or_insert_with(|| crate::showcase::wilds::shape(one.form, lk));
         // (green the year round where it keeps its leaves, or is not of those that shed them)
         let year = match leaf {
             _ if !one.form.sheds() => Goes::Kept,
@@ -1817,8 +1814,7 @@ impl Clickable {
             LeafYear::Group(k) => Goes::Own(k as u16),
             LeafYear::Never => Goes::Bare,
         };
-        let stood = Stood { at, high: high * one.size, round: round.map(|r| r * one.size), which: which as u16, under: over.map(|o| o as u16), cold: 0.0, year };
-        self.stood.push((place as u32, stood));
+        self.stood.push((place as u32, shape.stood(at, one.size, which, over, None, year)));
     }
 }
 

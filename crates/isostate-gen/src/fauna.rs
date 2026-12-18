@@ -884,6 +884,16 @@ impl Form {
         )
     }
 
+    /// For one that flies (`flies`), how many times a second it beats its wings in flight: a goose
+    /// quickly, a crane more slowly, a stork the most slowly of them (the showcase's roam.rs).
+    pub fn wingbeats(self) -> f32 {
+        match self {
+            Form::BarnacleGoose | Form::Greylag | Form::CanadaGoose | Form::SwanGoose => 3.5,
+            Form::WhiteStork | Form::Marabou | Form::Jabiru => 1.7,
+            _ => 2.2,
+        }
+    }
+
     /// For one that sits in the trees (`perches`), how far its back is behind its feet, at size
     /// 1: the showcase sets it this much further out from the stem's side, its back against it.
     pub fn seat(self) -> f32 {

@@ -841,6 +841,9 @@ fn picks(mut show: ResMut<Showcase>, mut picked: ResMut<crate::Picked>, mut last
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut words: Query<(&mut Text, &ChildOf), (With<ButtonWords>, Without<Said>)>, mut name: Query<(&mut Text, &mut Node), (With<NameLine>, Without<Said>, Without<ButtonWords>, Without<CardBody>)>, labels: Query<(), With<LabelsButton>>, tours: Query<(), With<TourButton>>, folds: Query<(), With<FoldButton>>, mut body: Query<&mut Node, With<CardBody>>, mut last: Local<Option<(Option<(usize, usize)>, Option<super::what::Words>, bool, bool, bool)>>) {
+    if last.is_some() && !show.is_changed() {
+        return;
+    }
     let now = (show.selected, show.named.as_ref().map(|n| n.1.clone()), show.labels, show.tour.is_some(), show.folded);
     if last.as_ref() == Some(&now) {
         return;
