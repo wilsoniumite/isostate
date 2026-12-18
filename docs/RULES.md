@@ -81,7 +81,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Owners, econ.rs (households) | those who live on rent, royalties and their dividends, among the town's people | made up | `lord_share` 1% of each town's people; 0.75 / 0.04 |
 | One rule for every need, wants.rs | the next shilling where it does most good; floors first, the cheapest way; some needs end | half | floors and weights by hand in the content; ends: food 1.7 (sourced in the content), drink 1.0 load |
 | Goods chosen for a need, wants.rs `Shop` | above its floor a need is bought by a logit over the goods that serve it | half | food's width 2.0 (fitted to Allen et al. 2009, data/content.toml); the others 0.25 and 2.0 by hand |
-| A town's market cleared with its households, wants.rs `clear_town` | one budget: money a short good leaves is spent on what is still there | true | `ROUNDS` 4, a count for the search |
+| A town's market cleared with its households, wants.rs `clear_town` | one budget: every group chooses at the month's prices, and money a short good leaves stays in the purse | half: one round; the later rounds wait for the rate | |
 | Fuels chosen for heat, econ.rs:103 | buyers burn the fuels that give heat most cheaply, by a logit | made up in form | `heat_theta` 0.2 |
 | Kitchens, preview_meals.rs | each group eats from its cupboard and keeps the rest | half | appetite 1.12, 4.28, 0.87, 24, 0.65, 1.35 |
 | People by age, ages.rs | a people is its cohorts | true | |

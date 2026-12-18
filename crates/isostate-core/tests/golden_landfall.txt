@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: a need's unspent money buys only that need's goods in the later
-# rounds; the rest is held
-1750-1775 economy  0x3e675f1b07c091ab
-1750-1775 books    0x0ff708a4541713ef
-1750-1775 news     0x719c7944786afddb
-1750-1775 run.bin  0x9c5c959b255bc1e8
+# Taken: one budget: a town's market cleared in one round, so money a short
+# good leaves stays in the purse
+1750-1775 economy  0xf7b8fe4c62a28107
+1750-1775 books    0x3a0b1a712e27789f
+1750-1775 news     0x40b7e1e7201a5470
+1750-1775 run.bin  0xd92bf59b04bde1d4

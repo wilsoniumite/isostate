@@ -53,7 +53,7 @@ Every cause the six rounds found had one shape: a curve read at one point and us
 3. **The land plans on its season** (piece 5 below): its hands follow the plan, and a plan that moves tenfold in a month asks eight thousand times the hands.
 4. **The rate** ([rate.md](rate.md), R1), so that carrying a loss costs something.
 
-Items 1 and 2 were built on 18 December 2026 under the old price step, on the branch `one-budget` ([rules/wants.md](../rules/wants.md)): a town's groups choose at the month's prices within one budget each, the stock is shared, and what a short good leaves in hand is spent again on what is still there, up to four rounds.
+Items 1 and 2 were built on 18 December 2026 under the old price step, on the branch `one-budget` ([rules/wants.md](../rules/wants.md)): a town's groups choose at the month's prices within one budget each, and the stock is shared. The clearing is one round: what a short good leaves stays in the purse. The later rounds of item 1, which spend it on what is still there, wait for the rate (item 4). Until holding money is worth something, a household that cannot have its loaf has no reason to keep the shilling, so the rounds spend it all. In a new colony, where most shelves are bare, that doubled the households' spending and the money wage, and no working of ore paid. Leaving goods no town has off the households' lists was tried too. Nobody then asked for them, and nothing called a maker to them: the settled start made 31 goods of 89 by 1775.
 
 Then the branch comes back. Not to be done: tune the logit widths, damp the plan, or put a step back on the price. Each would hide what the 12% hid.
 

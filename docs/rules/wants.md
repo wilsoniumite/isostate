@@ -29,11 +29,16 @@ With no further rule this gives bread first and meat when the money allows, a sm
 Each month, after every other buyer has asked (`clear_town`, called from the month's clearing):
 
 1. Every group chooses at the month's prices with its whole budget. Each good's stock is shared at one share over all who asked of it: the groups, the works, the land's machines. That share is the other buyers' fill.
-2. A group then holds what it got and the money it did not spend. It chooses again, with that money, among the goods still on the shelves. A short loaf sends its shilling to the next food, and past food to the next need.
-3. This repeats until a round moves almost no money, or `ROUNDS` (4) rounds.
-4. Orders for plant wait for the day's trade (tree: "plant waits") and share what is left.
+2. What a group could not get leaves its money in the purse. It is not spent again this month.
+3. Orders for plant wait for the day's trade (tree: "plant waits") and share what is left.
 
-Prices do not move here. The price step reads everything the groups asked, over all the rounds.
+Prices do not move here. The price step reads everything the groups asked, the goods no shop had among them: that asking is what calls a maker to a good the town lacks.
+
+**One round, not several.** Two ways to spend what a short good leaves were tried on 18 December 2026, and both are gone:
+- Later rounds that spent it on whatever was still on the shelves, or on the same need's goods still there. In a new colony most shelves are bare, so the households' spending and the money wage doubled, and no working of ore paid: planet 7's colony made no iron by 1800 (57 and then 52 goods of 87 in `tests/whole_game.rs`).
+- Leaving a good with no stock and no maker in the town off a household's list. Nobody then asked for it, so nothing called a maker: the colony made 44 goods of 87 by 1800, and the settled start 31 of 89 by 1775.
+
+The later rounds wait for the rate ([designs/market.md](../designs/market.md)), when money held has a worth of its own and a household chooses between a dearer good and keeping its shilling.
 
 ## The kitchens
 
@@ -48,14 +53,13 @@ Each group's food goes into its own cupboard (`Meals::receive`). It eats by the 
 | `ends` | food 1.7, drink 1.0 | where a further unit does no good | food: about 3,350 kcal a day (data/content.toml); drink: picked by hand |
 | `theta` | food 2.0; others 0.25; household goods 2.0 | variety | food fitted to Allen et al. 2009, Tables 4 and 5 (data/content.toml); the others picked by hand |
 | `lord_share` | 0.01 | the owners among a town's people | picked by hand |
-| `ROUNDS` | 4 | rounds of the clearing | a count for the search |
 | kitchen curves | 24, 0.87; 4.28, 1.12; 1.35, 0.65 | eating and keeping | the farm trial |
 
 ## What must stay true
 
 - No good is named in the code of the wants; a need is named only through the content.
 - The money is spent exactly where there is something to buy, and never more than a group holds (`tests/wants.rs`).
-- Every group of a town shares a short good at one share in the first round, with the other buyers of the day's trade.
+- Every group of a town shares a short good at one share with the other buyers of the day's trade, and money a short good leaves stays in the purse.
 - Opening plus delivered equals eaten, lost and closing in every cupboard (`preview_meals` tests).
 - The halvings run a fixed count, so the result is the same to the bit on every machine.
 
@@ -66,3 +70,4 @@ Each group's food goes into its own cupboard (`Meals::receive`). It eats by the 
 - The floor is bought wholly of the cheapest good. When a dearer food passes the staple a ration, the floor moves to it at once.
 - The weights are the same for every group and year. The rich spend more on comfort only where the other needs end, and only food and drink have ends.
 - The groups' budgets are still fixed shares of income and cash (`cons_income`, `cons_wealth`), until saving comes with the rate.
+- A short loaf does not send its shilling to the next food this month: the money waits in the purse for next month's choice, at prices the shortage has moved.
