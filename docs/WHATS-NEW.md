@@ -8,7 +8,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Migration you can read.** Each pair of towns shows one arc, who left minus who came back. Only the largest are drawn. Each town wears a ring, green where it gained and rust where it lost. The map no longer looks like a plate of spaghetti.
 
-**Quicker to come back.** Quit while a planet is made, and the next start no longer waits ten minutes. The Loading shows one card, not two.
+**One card while a planet is made.** The Loading alone says how far the planet has come. The planet's own title card no longer says it twice.
 
 **Two years, one map.** Compare puts a line across the map with an older year's colours on its left. Drag it to see what changed. The Sheet lays twelve years side by side; click one to go there.
 

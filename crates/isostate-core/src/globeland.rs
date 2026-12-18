@@ -642,6 +642,19 @@ pub fn key_grounds_lacking(world: &World) -> Vec<&'static str> {
     KEY_GROUNDS.iter().filter(|(_, g)| !held.iter().any(|h| h == g)).map(|(w, _)| *w).collect()
 }
 
+/// The grounds the region `a` of a worn planet holds and the key ones it lacks
+/// (`grounds_held`, `key_grounds_lacking`), as a game begun there under the
+/// game's rules would find them: the region laid flat and its land built, a
+/// second or two, for the planet's own view to say at the pick. (Here and not
+/// in planet.rs, whose code is the key of every kept planet: `maker.rs`.)
+pub fn grounds_of_region(seed: u64, p: &isostate_globe::Planet, w: &isostate_globe::Worn, a: &isostate_globe::area::Area) -> (Vec<String>, Vec<&'static str>) {
+    let f = isostate_globe::flat::hand_over(p, w, a, &isostate_globe::flat::Frame::CORE_GLOBE);
+    let area = Area::from_flat(p, w, &f);
+    let P = crate::params::default_params();
+    let world = build(&area, seed, P.W, P.H, P.n_towns, &P.land);
+    (grounds_held(&world), key_grounds_lacking(&world))
+}
+
 /// The world from a kept area.
 pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
     // (the water and the cells are in libm's maths, as the planet is, so that its land is the same everywhere)
