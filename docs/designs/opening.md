@@ -17,8 +17,8 @@ There are two starts, and each is a game of its own.
 
 What the empty land does. The figures are planet 7, both starts played to 2050 on 18 December's main:
 
-- **People are rich from the first month.** A farm's output rises with its hands to the power 0.26, so on empty land one hand feeds ten, where in England one fed four or five ([goods.md](goods.md)). Workers open at about six bare livings (the backlog, 18 December). They are schooled early and have few children: 5.5 a woman in 1750 and 1.9 in 1900. The settled start has 405,000 people in 1900 and 110,000 in 2049.
-- **Claude's reading, from the farm's own exponent and not played:** the yield is high because the land is empty. Nine times the hands on the same fields would each feed about a fifth as many. More land would be taken in first, so the fall would be less than that. Until the land is peopled, no ruler of 1750 can be read, and the farm's yield should not be changed to meet one.
+- **People are rich from the first month.** A hand's make on the farm falls with the hands only as their power -0.26 (land's share), so on empty land one hand feeds ten, where in England one fed four or five ([goods.md](goods.md)). Workers open at about six bare livings (the backlog, 18 December). They are schooled early and have few children: 5.5 a woman in 1750 and 1.9 in 1900. The settled start has 405,000 people in 1900 and 110,000 in 2049.
+- **Claude's reading, from the farm's own exponent and not played:** the yield is high because the land is empty. Until the land is peopled, no ruler of 1750 can be read, and the farm's yield should not be changed to meet one. Played since: see "Piece 1, measured" below. The exponent 0.26 is the land's share (`econ.rs`: output is `A f lam (L/lam)^(1-alpha)`), so a hand's make falls only as hands to the power -0.26, and eight times the hands feed about half as many each, not a fifth.
 - **The twentieth century never comes.** Of 238 methods, 115 on the settled start and 114 on the colony make nothing in 300 years. No dynamo, motor, motor car, lorry, telephone, radio, transistor, computer, office machine, moving line or robot is ever made. On the settled start no method starts after 1950. So the machines that would take tending, clerking and judging are never built. Who knows how found the cause: ideas come of work done near them, and a thin region does little near iron and none near machinery (goods.md, "Who knows how, parked").
 
 | | 1750-99 | 1800-49 | 1850-99 | 1900-49 | 1950-99 | 2000-49 |
@@ -80,6 +80,39 @@ Rulers for reading a run. None is a target.
 | 5 | **Who knows how comes back** on the peopled land and is fitted again. | The table above, read again |
 
 Piece 1 is an afternoon and can be done now. Pieces 2 to 4 wait for the reckoning's piece 3. They are not a quick change to today's six towns. Moving those to one side would change every history, and would test nothing, since that half is as empty as the rest.
+
+## Piece 1, measured
+
+Played on 18 December 2026 by the living-1750 builder: today's settled start on planets 1 to 3, as it is and with 915,000 people in 1750, 44 a square kilometre on the region's 20,784 km² of land, England's density (5.92 million in 1751, Wrigley and others 1997, p. 614, read in a search's quotation; England's 130,000 km² remembered). Nothing else changed: `examples/living.rs --people 915000`, a trial that is not landed. Each figure is the mean of the three planets.
+
+| | Today (135,000) | England's density (915,000) | History |
+|---|---|---|---|
+| Living (the hands' budget a head over the bare floors), 1750 | 6.4 | 4.1 | about 1 to 2.5 a head (Humphries and Weisdorf 2016, Table A1: an unskilled man's year bought 2.3 respectable baskets in 1750-60, for a family of 3.25 adults; read) |
+| The same, 1800 | 9.1 | 4.7 | |
+| The same, 1850 | 13.1 | 7.6 | |
+| What a month's wage buys in grain, 1750 | 11.6 rations | 6.2 | 8 to 10 (the report's band, remembered) |
+| Hands on the land (farm, pasture, woods), 1750 | 27.5% | 41.0% | 43% of adult men in 1761, 47% in 1701 (the Cambridge Group's occupations project, read) |
+| Hands on the farms alone, 1750 | 13.2% | 22.4% | |
+| The same, 1850 | 5.5% | 12.7% | |
+| Food's share of the hands' budget, 1750 | 17.8% | 32.6% | |
+| The same, 1790 | 10.0% | 21.5% | a half to seven tenths (Davies and Eden; remembered) |
+| The same, 1900 | 3.0% | 3.7% | a third to three fifths (remembered) |
+| What a farm hand makes a month, 1750 | 19.5 rations | 10.5 | |
+| Hands a farm square, 1750 | 12.6 (31.7 ha a hand) | 95.8 (4.2 ha) | matter's own wheat row: 106 |
+| Bushels an acre, 1750 | 2.0 | 8.1 | 20.8 (Clark, as the crops piece read it) |
+| Workers a head, 1750 | 0.49 | 0.49 | one earner to 3.25 adults' baskets, helped by his wife and children (Humphries and Weisdorf 2016; read) |
+| Children a woman, 1900 | 2.6 | 3.7 | 3.3 to 3.7 (remembered) |
+| Years at school, 1900 | 7.6 | 5.4 | |
+| People, 1900, against 1750 | 2.6 times | 4.0 times | a little over 5 times (remembered) |
+| Real wage, 1900, against 1750 | 3.4 | 1.1 | 2.3 to 2.6 (remembered) |
+| Hungry months, three histories to 1900 | 133 | 284 | |
+| Slowest year, six played at once | 1.9 to 2.2 s | 2.5 to 3.1 s | |
+
+What it says:
+- **The farm's share and the births come right with the people.** At England's density the land takes 41% of the hands against history's 43%, a farm hand makes about half what he makes today, and a woman of 1900 has 3.7 children where today's start gives 2.6. Schooling falls from 7.6 years to 5.4. Nothing in the farm's numbers was changed to get there.
+- **The living halves, and no more.** 6.4 bare livings a head become 4.1. Two factors stay as they were, and they are not the farm's: every one of 0.49 workers a head earns a full wage at the same rate, where a labourer's wife and children earned a part of his (`who_works`: 0.70 of those aged 15 to 64, from the censuses of 1891 to 1911; [hours.md](hours.md) makes it an outcome), and the hands spend about 1.4 times their wages, because what the owners leave of the works' dividends, all the merchants', and the new money by head are theirs (`econ.rs`, the month's incomes). At 0.3 workers a head and a budget equal to the wage, England's density would give about 1.6 to 1.8.
+- **The farm's numbers are two faults that nearly cancel.** The farm's A was fitted where today's empty start puts its hands (`[measured.farm]` in matter's `hand.toml`, 10.7 hands a unit of land). At the row's own 106 hands a square, which England's density reaches, the row's 1.5 t a hectare would come only with an A nearly twice as large. And the row's 441 hours a tonne are Clark's output a farm worker of 1850 in wheat's worth, where 1750's was well below it (labour on the land was nearly three times as productive in 1850 as in 1700: Allen 1994, as Crafts and Harley 2002 quote it; read there). Mending one without the other would move the living by a factor of about two either way. They should be mended together, with the land rationed by its rent ([goods.md](goods.md), "Crops, parked").
+- **The resting state needs the other two first.** Under today's rules births equal deaths where the living is about 1.3 bare livings (`people.y_still`). At England's density it is 4.1. With full wages for 0.49 workers a head and dividends by head, a resting start would need many times England's people on the land. Piece 2 should wait for hours (piece 2 of hours.md, or at least the earnings of wives and children) and for the hands' income to be their own.
 
 ## Speed
 
