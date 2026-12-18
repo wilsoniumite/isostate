@@ -45,6 +45,21 @@ fn req(keys: &[&str]) -> Req {
     Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0, ..Req::default() }
 }
 
+/// Hours a tonne of wheat grown by plough and sickle takes beyond the field's own work (the plough, the sowing,
+/// the sickle): the work of the farm's year that grows with the crop rather than the acre, threshing and
+/// dressing by flail, carting the sheaves and the grain, carting and spreading the dung, the hedges and the
+/// ditches, the horses' keep and the market. Without it a hand in 1750 grew a tonne in 176 hours, enough to feed
+/// ten people where England fed four or five (docs/designs/goods.md, piece 4).
+///
+/// Sized on G. Clark, Econ 110A, chapter 12 (UC Davis, 2001), p. 3: "in 1850 each male agricultural worker produced
+/// the equivalent of 250 bushels of wheat per year", and for most tasks the labour followed total output rather than
+/// the acreage. At 300 days of 10 hours (the same chapter, p. 1) and 27.2 kg a bushel that is 441 hours a tonne
+/// of wheat-equivalent, all of a farm's work. The field's work here (120 hours a hectare and 30 a tonne at 1.5 t)
+/// and the horses' draught folded in come to 176 hours a tonne at the compile, of the row's units of 0.974 kg; 245 more a tonne of them make 441 a tonne of grain. Read as the
+/// cereal's own hours, it takes the farm's average over all it grows (its cattle and sheep among them) as the
+/// cereal's: an estimate. The reaper's and the tractor's rows keep their own hours, not checked here.
+pub const WHEAT_YEAR_H_T: f64 = 245.0;
+
 fn h(l: f64) -> (f64, f64) {
     (l, 0.2 * l)
 }
@@ -202,7 +217,9 @@ pub fn write(c: &mut Ctx) {
                 };
                 ins.extend(extra_in);
                 ins.push((*mover, w_ha * df));
-                let lab = h_ha + (h_t + extra) * y;
+                // the year's other work on a farm of the hand, beyond the field's: see WHEAT_YEAR_H_T
+                let year = if name == "wheat" && *mname == "plough and sickle" { WHEAT_YEAR_H_T } else { 0.0 };
+                let lab = h_ha + (h_t + extra + year) * y;
                 c.make("crop", format!("{name} at {y} t a hectare by {mname}"), ins, vec![(good, kg)], h(lab), vec![], req(&keys), None);
             }
         }

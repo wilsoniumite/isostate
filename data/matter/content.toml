@@ -27,7 +27,7 @@
 # Opening stocks (stock0) of the compile's goods: measured (data/choices.toml, [opening]).
 [meta]
 goods = [
-  { name = "grain", weight = 1.0, price = 0.07155, stock0 = 2.108823778697e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "grain", weight = 1.0, price = 0.1295, stock0 = 2.108823778697e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "wool", weight = 0.6, price = 0.562, stock0 = 8.678550496339e-2 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "timber", weight = 1.6, price = 0.02972, stock0 = 1.100465528141e0 },  # price by the cards' recursion (land, delivered at 2.4725 hours of wages a unit); weight its unit_t over grain's
   { name = "stone", weight = 2.2, price = 9.152e-4, stock0 = 5.966715568976e1 },  # price by the cards' recursion (land); weight its unit_t over grain's
@@ -46,7 +46,7 @@ goods = [
   { name = "building", price = 0.006729, stock0 = 6.238300226414e1 },  # price by the cards' recursion (bricklayers); weight today's (hand: no mass)
   { name = "lumber", weight = 1.2, price = 0.7655, stock0 = 7.361618047644e-8 },  # price by the cards' recursion (saw_pit); weight its unit_t over grain's
   { name = "lime", weight = 1.5, price = 0.02422, stock0 = 1.067449405098e-1 },  # price by the cards' recursion (lime_kiln); weight its unit_t over grain's
-  { name = "beer", weight = 2.0, price = 0.3482, stock0 = 2.778494248102e-1 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
+  { name = "beer", weight = 2.0, price = 0.4199, stock0 = 2.778494248102e-1 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
   { name = "pottery", weight = 1.0, price = 0.06198, stock0 = 7.269566289564e-1 },  # price by the cards' recursion (potbank); weight its unit_t over grain's
   { name = "gas", price = 0.00317, stock0 = 0.000000000000e0 },  # price by the cards' recursion (gasworks); weight today's (hand: no mass)
   { name = "chemicals", weight = 0.9, price = 1.24, stock0 = 7.835058696647e-4 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
@@ -370,12 +370,12 @@ water_frame = { implements = 34.8887039 }
 wireless_telegraph = { comfort = 36.5972114 }
 
 
-# farm: matter's "wheat at 1.5 t a hectare by plough and sickle" (18.1 kg a unit); 3.1885 hours a unit, 100.0 per cent on estimates or fallbacks; rent 2.7647 hours a unit
+# farm: matter's "wheat at 1.5 t a hectare by plough and sickle" (18.1 kg a unit); 8.0086 hours a unit, 100.0 per cent on estimates or fallbacks; rent 2.7647 hours a unit
 # A from the game's 1750 (hand, measured): L/lam 10.74, f 0.5999, mult 1.169; alpha from matter's rent
 [[sector]]
 name = "farm"
-alpha = 0.4644
-A = 280.2
+alpha = 0.2566
+A = 68.12
 
 # pasture: matter's "keep sheep (a sheep a year): its wool" (10.9 kg a unit); 37.9803 hours a unit, 100.0 per cent on estimates or fallbacks; rent 8.7757 hours a unit
 # A from the game's 1750 (hand, measured): L/lam 5.247, f 0.4187, mult 1.158; alpha from matter's rent
