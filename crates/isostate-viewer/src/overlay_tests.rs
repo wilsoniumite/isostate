@@ -325,7 +325,7 @@ fn overlays_are_named_on_the_command_line() {
     assert_eq!(complaint("wages", &r), None);
     assert!(complaint("rents", &r).unwrap().contains("not a map view"));
     assert_eq!(complaint("price:gin", &r).unwrap(), "\"gin\" is not a good of this run: use one of grain, coal");
-    assert!(complaint("deposits:gold", &r).unwrap().starts_with("\"gold\" is not a kind of ground"));
+    assert!(complaint("deposits:cheese", &r).unwrap().starts_with("\"cheese\" is not a kind of ground"));
     // a choice sets the view, its good or kind, and its range, and the range is kept for the view
     let mut ov = MapOverlay::new(None, 0);
     ov.choose(&parse("deposits:clay+year", &r).unwrap());

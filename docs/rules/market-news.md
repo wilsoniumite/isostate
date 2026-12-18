@@ -6,7 +6,7 @@ Towns learn each other's prices, skills and mineral finds a month late, by post,
 
 Code: `crates/isostate-core/src/market_news.rs`, its tests in `market_news/tests.rs`. On while `market_news.enabled` (on in the game).
 
-1. **Start.** `sim::start_from` calls `market_news::start` when the warm-up ends. It makes a route for every pair of towns. For each mining sector whose field is `coal` or `ore` it marks which squares are already known: a pit head there, or a seam that shows at the surface. It clears remembered bids (`mine_promise`) on heads not yet opened, and records each square's commonest dry rock.
+1. **Start.** `sim::start_from` calls `market_news::start` when the warm-up ends. It makes a route for every pair of towns. For each mining sector whose field is a ground (`World::ores`: coal, iron, copper and the rest) it marks which squares are already known: a pit head there, or a seam that shows at the surface. It clears remembered bids (`mine_promise`) on heads not yet opened, and records each square's commonest dry rock.
 2. **Each month** `econ::step_month` begins with `exchange`. Last month's post becomes this month's reading (`received`); this month's post (`posted`) takes the prices as the month begins (`st.price`), the skills (`st.know`) and each town's own survey log. A route from j to i delivers if the two towns are active and reachable now (`st.town_cost` finite) and were last month. Its count of meetings goes up by one with each delivery, and starts again each January and whenever contact is lost.
 3. **Three readers.**
    - Merchants (`econ::step_month`, the trade): the value of shipping to another town is that town's quoted price (`quote`). With no quote they send it nothing.
@@ -39,6 +39,6 @@ All picked by hand.
 
 ## What is wrong with it
 
-A letter takes a month whether the towns are neighbours or at opposite ends of the land, and carrying news costs no work. A catchment stands in for charted ground, a find is public to all at once, and only coal and ore are surveyed. The meetings / 12 weight on skill is a guess.
+A letter takes a month whether the towns are neighbours or at opposite ends of the land, and carrying news costs no work. A catchment stands in for charted ground, a find is public to all at once, and a well's oil or gas deeper than 150 m is never proved by a test, only where it shows. The meetings / 12 weight on skill is a guess.
 
 **News travels at the speed of the road** comes with **Prices that ration**, piece 4 ([designs/market.md](../designs/market.md)). Surveys go to **Ores from the planet, and every ore dug from its deposit** and the finding of what is hidden in **The slice** ([designs/prospecting.md](../designs/prospecting.md)). Skill goes to **Who knows how: one number for all ideas**.

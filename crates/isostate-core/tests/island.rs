@@ -48,7 +48,7 @@ fn each_setting_does_to_the_land_what_it_says() {
     // the land alone is the land to the bit, with no first towns and the woods not thinned
     let full = generate_land(seed, P.W, P.H, P.n_towns, &P.land);
     assert!(plain.town_sites.is_empty() && full.town_sites.len() == 6);
-    assert_eq!((&plain.land, &plain.h, &plain.fertility, &plain.coal), (&full.land, &full.h, &full.fertility, &full.coal));
+    assert_eq!((&plain.land, &plain.h, &plain.fertility, &plain.ore_or_zero("coal")), (&full.land, &full.h, &full.fertility, &full.ore_or_zero("coal")));
     assert_eq!(plain.forest0, plain.forest_pot);
     let count = |v: &[f64]| v.iter().filter(|&&x| x > 0.0).count();
     let sum = |v: &[f64]| v.iter().sum::<f64>();
@@ -58,9 +58,9 @@ fn each_setting_does_to_the_land_what_it_says() {
     rich_land.riches.coal = 2.0;
     let rich = land_alone(seed, P.W, P.H, &rich_land);
     assert_eq!(rich.land, plain.land);
-    assert!(count(&rich.coal) > count(&plain.coal) && sum(&rich.coal) > sum(&plain.coal), "coal cells {} against {}", count(&rich.coal), count(&plain.coal));
+    assert!(count(&rich.ore_or_zero("coal")) > count(&plain.ore_or_zero("coal")) && sum(&rich.ore_or_zero("coal")) > sum(&plain.ore_or_zero("coal")), "coal cells {} against {}", count(&rich.ore_or_zero("coal")), count(&plain.ore_or_zero("coal")));
     assert!(sum(&rich.rock) < sum(&plain.rock) && sum(&rich.forest_pot) < sum(&plain.forest_pot));
-    assert!(rich.coal.iter().chain(&rich.ore).chain(&rich.rock).chain(&rich.clay).chain(&rich.forest_pot).all(|&x| (0.0..=1.0).contains(&x)));
+    assert!(rich.ore_or_zero("coal").iter().chain(&rich.ore_or_zero("iron")).chain(&rich.rock).chain(&rich.clay).chain(&rich.forest_pot).all(|&x| (0.0..=1.0).contains(&x)));
     assert_eq!(rich.fertility, plain.fertility);
     // more towns stand closer, and as many are found as there is room for
     let mut many = test_land();

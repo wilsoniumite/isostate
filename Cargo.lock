@@ -2919,6 +2919,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "isostate-globe",
+ "isostate-matter",
  "miniz_oxide 0.8.9",
  "rand",
  "rand_pcg",

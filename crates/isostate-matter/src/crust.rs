@@ -863,3 +863,197 @@ pub fn family(ty: &DepositType) -> usize {
         },
     }
 }
+
+// ---------------------------------------------------------------- the played region, node by node
+
+/// The deposit types as `data/deposits.toml` holds them, read once: what the region's laying needs
+/// without the rest of matter's tables (`Data`), so that the game can lay a region's deposits when it
+/// is handed over.
+pub fn deposit_types() -> &'static [DepositType] {
+    static TYPES: std::sync::OnceLock<Vec<DepositType>> = std::sync::OnceLock::new();
+    TYPES.get_or_init(|| {
+        let f: crate::deposits::DepositFile = toml::from_str(include_str!("../data/deposits.toml")).expect("deposits.toml");
+        f.deposit
+    })
+}
+
+/// The grounds the game digs (`DepositType::ground`), each once, in the order of the types' first.
+pub fn grounds() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in deposit_types() {
+        if !out.contains(&t.ground) {
+            out.push(t.ground.clone());
+        }
+    }
+    out
+}
+
+/// How deep a working of a type reaches below the ground, m: a well's reach for the types got by wells
+/// (oil, gas, the sulfur of the salt domes), a mine's for every other. They are the globe's own
+/// (`isostate_globe::rock::NEAR_M`, `DRILL_M`), by which it reads its riches, so that coal and iron
+/// read here as they read there.
+pub fn reach_m(ty: &DepositType) -> f32 {
+    (if ty.method == "well" { isostate_globe::rock::DRILL_M } else { isostate_globe::rock::NEAR_M }) as f32
+}
+
+/// One deposit type under a node of the played region (goods.md, piece 4).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NodeDeposit {
+    /// The type, by its place in `deposit_types`.
+    pub ty: u8,
+    /// Its intensity within a working's reach (`reach_m`), 0 to 1: at each of the node's points the
+    /// greatest of the type's bodies whose top lies within reach of the ground, and the mean over the
+    /// points, as the globe reads its riches (`isostate_globe::flat::hand_over`).
+    pub x: f32,
+    /// The depth below the ground to the top of its first body within reach, m, the least over the
+    /// points holding any; nought for a deposit that lies in the loose cover itself (a placer, a laterite).
+    pub top_m: f32,
+    /// The part of `x` read at points where it shows: the body's top at the worn rock surface under the
+    /// globe's `SHOW_M` of loose cover or less, or the deposit in the cover itself.
+    pub shown: f32,
+}
+
+/// The deposits under every node of a played region: the types laid (`lay`) at each node's points
+/// on the worn planet, kept node by node, row-major, `fw` across.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RegionCrust {
+    pub fw: usize,
+    pub fh: usize,
+    /// Node k's deposits are `list[first[k]..first[k + 1]]`, by type.
+    pub first: Vec<u32>,
+    pub list: Vec<NodeDeposit>,
+    /// Seconds it took.
+    pub secs: f64,
+}
+
+impl RegionCrust {
+    /// Node k's deposits.
+    pub fn at(&self, k: usize) -> &[NodeDeposit] {
+        &self.list[self.first[k] as usize..self.first[k + 1] as usize]
+    }
+}
+
+/// What one point reads: each type laid within reach, as (type, x, top, shows).
+fn read_point(p: &Planet, w: &Worn, strat: &Strat, sea_km: &[f32], types: &Types, wc: usize) -> Vec<(u8, f32, f32, bool)> {
+    if w.sea[wc] {
+        return Vec::new();
+    }
+    let point = w.grid.centre(wc);
+    let pc = p.grid.cell_of(point);
+    let Some(ctx) = ctx_at(p, w, strat, pc, point, sea_km[pc], [0.0; 2], 0.0, None) else { return Vec::new() };
+    let all = deposit_types();
+    let laid = ctx.laid_m;
+    let mut out: Vec<(u8, f32, f32, bool)> = Vec::new();
+    for l in lay(&ctx, types) {
+        let ty = &all[l.ty];
+        let (top, shows) = if surface_thick_m(&ty.name).is_some() { (0.0, true) } else { (laid + l.top, l.top <= 0.0 && laid <= isostate_globe::flat::SHOW_M) };
+        if top >= reach_m(ty) {
+            continue;
+        }
+        let x = l.x as f32;
+        match out.iter_mut().find(|o| o.0 as usize == l.ty) {
+            Some(o) => {
+                o.1 = o.1.max(x);
+                o.2 = o.2.min(top);
+                o.3 |= shows;
+            }
+            None => out.push((l.ty as u8, x, top, shows)),
+        }
+    }
+    out
+}
+
+/// Lay every rule under every node of the region `f` handed over from the worn planet `w`.
+///
+/// Each node is read at the sixteen points its riches are read at (`Flat::read_points`), each point
+/// the column of the worn planet's cell under it (about 500 m), worn to that cell's own depth and
+/// under its own loose cover: so a node holds what lies under it, and a deposit's edge, its depth and
+/// its outcrop follow the strata and the wear at the nodes' own scale, as the globe's coal and iron do.
+/// The placers are laid on the nodes themselves: the gold and tin within reach of the nodes upstream,
+/// carried down the region's rivers (nine tenths kept at each node), where a metre of loose cover lies
+/// (sites_land's rule, node by node).
+pub fn region(p: &Planet, w: &Worn, f: &isostate_globe::flat::Flat) -> RegionCrust {
+    use isostate_globe::flat::READ_SIDE;
+    let t0 = std::time::Instant::now();
+    let all = deposit_types();
+    let types = Types { by_name: all.iter().enumerate().map(|(i, t)| (t.name.clone(), i)).collect() };
+    let strat = Strat::new(p);
+    let sea_km = sea_distance(p, w);
+    let n = f.fw * f.fh;
+    const S2: usize = READ_SIDE * READ_SIDE;
+    let cells: Vec<[u32; S2]> = (0..n).into_par_iter().map(|k| f.read_points(k).map(|q| w.grid.cell_of(q) as u32)).collect();
+    let mut read: Vec<u32> = cells.iter().flat_map(|s| s.iter().copied()).collect();
+    read.par_sort_unstable();
+    read.dedup();
+    let readings: Vec<Vec<(u8, f32, f32, bool)>> = read.par_iter().map(|&c| read_point(p, w, &strat, &sea_km, &types, c as usize)).collect();
+    // the sea at the shore: every dry node beside the sea has the sea's water at hand, which pans along
+    // the shore boil or dry for salt (most coasts made their own salt so in the 1700s), however far the
+    // planet's rules lay rock salt or a brine
+    let sea_water = all.iter().position(|t| t.name == "sea water").map(|i| i as u8);
+    let shore = |k: usize| {
+        let (x, y) = (k % f.fw, k / f.fw);
+        !f.sea[k] && [(-1i64, 0i64), (1, 0), (0, -1), (0, 1)].iter().any(|&(dx, dy)| {
+            let (nx, ny) = (x as i64 + dx, y as i64 + dy);
+            nx >= 0 && ny >= 0 && (nx as usize) < f.fw && (ny as usize) < f.fh && f.sea[ny as usize * f.fw + nx as usize]
+        })
+    };
+    // the placers' source, node by node
+    let gi = Rich::ALL.iter().position(|&r| r == Rich::Gold).unwrap();
+    let ti = Rich::ALL.iter().position(|&r| r == Rich::Tin).unwrap();
+    let mut up: Vec<[f64; 2]> = f.riches.iter().map(|r| [r[gi] as f64 / 255.0, r[ti] as f64 / 255.0]).collect();
+    for &k in f.order.iter().rev() {
+        let r = f.rcv[k as usize];
+        if r != isostate_globe::wear::NONE {
+            let v = up[k as usize];
+            let t = &mut up[r as usize];
+            t[0] += 0.9 * v[0];
+            t[1] += 0.9 * v[1];
+        }
+    }
+    let placers = [(types.of("gold placer"), 0usize), (types.of("tin placer"), 1usize)];
+    let per: Vec<Vec<NodeDeposit>> = (0..n)
+        .into_par_iter()
+        .map(|k| {
+            let mut acc: Vec<NodeDeposit> = Vec::new();
+            for &c in &cells[k] {
+                let r = &readings[read.binary_search(&c).unwrap()];
+                for &(ty, x, top, shows) in r {
+                    let sx = if shows { x } else { 0.0 };
+                    match acc.iter_mut().find(|a| a.ty == ty) {
+                        Some(a) => {
+                            a.x += x;
+                            a.top_m = a.top_m.min(top);
+                            a.shown += sx;
+                        }
+                        None => acc.push(NodeDeposit { ty, x, top_m: top, shown: sx }),
+                    }
+                }
+            }
+            for a in acc.iter_mut() {
+                a.x /= S2 as f32;
+                a.shown /= S2 as f32;
+            }
+            if !f.sea[k] && f.laid_m[k] > 1.0 {
+                for &(ty, i) in &placers {
+                    let x = (up[k][i] / 3.0).min(1.0) as f32;
+                    if x > 1e-6 {
+                        acc.push(NodeDeposit { ty: ty as u8, x, top_m: 0.0, shown: x });
+                    }
+                }
+            }
+            if let Some(ty) = sea_water.filter(|_| shore(k)) {
+                acc.push(NodeDeposit { ty, x: 1.0, top_m: 0.0, shown: 1.0 });
+            }
+            acc.sort_by_key(|a| a.ty);
+            acc
+        })
+        .collect();
+    let mut first = Vec::with_capacity(n + 1);
+    let mut list = Vec::new();
+    first.push(0u32);
+    for v in per {
+        list.extend(v);
+        first.push(list.len() as u32);
+    }
+    RegionCrust { fw: f.fw, fh: f.fh, first, list, secs: t0.elapsed().as_secs_f64() }
+}

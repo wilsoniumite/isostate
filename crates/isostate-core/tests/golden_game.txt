@@ -11,8 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: works (W2): the shops of a counted step on one cell are one record
-1750-1775 economy  0x9d4c944beff16991
-1750-1775 books    0x6380fdb14c24343b
-1750-1775 news     0xc62f450956507a89
-1750-1775 run.bin  0xaefe73bc554bf5ae
+# Taken: ores from the planet (goods.md, piece 4): every ore dug by a mine on
+# its ground, salterns on the salt ground, the soil's ores folded into crops
+1750-1775 economy  0xba02cc2e4b8e7f99
+1750-1775 books    0x554ba5a138f6833b
+1750-1775 news     0xccf17f90985d1ae4
+1750-1775 run.bin  0x3fc65b8fd93a735e

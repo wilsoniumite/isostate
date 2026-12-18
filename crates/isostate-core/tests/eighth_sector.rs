@@ -61,12 +61,12 @@ fn a_sector_on_a_field_the_world_does_not_make_is_refused() {
     let text = DEFAULT_CONTENT_TOML.replace("\r\n", "\n");
     let at = text.find("name = \"coalmine\"").expect("the colliery's card");
     let end = at + text[at..].find("\n\n").expect("its end");
-    let text = format!("{}\n{}{}", &text[..end], ORCHARD.replace("field = \"fertility\"", "field = \"peat\""), &text[end..]);
+    let text = format!("{}\n{}{}", &text[..end], ORCHARD.replace("field = \"fertility\"", "field = \"moonstone\""), &text[end..]);
     let C = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap();
     let mut P = test_params();
     params::test_land_on(&mut P);
     let e = sim::try_start(&P, C).err().expect("refused");
-    for word in ["orchard", "peat", "fertility", "coal", "forest"] {
+    for word in ["orchard", "moonstone", "fertility", "deposits.toml", "forest"] {
         assert!(e.contains(word), "{word:?} is not in {e:?}");
     }
 }

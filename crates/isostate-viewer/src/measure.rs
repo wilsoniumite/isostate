@@ -527,13 +527,14 @@ impl Ctx<'_> {
             keys: Vec::new(),
             movers: None,
             ratio: self.m.switches_scale().then_some(self.scaling.log),
+            missing: Vec::new(),
         }
     }
 }
 
 /// A legend with no scale: a title and its tooltip.
 pub fn no_scale(title: String, note: String) -> Legend {
-    Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None }
+    Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new() }
 }
 
 fn wash_of(cells: Vec<u8>, under: Vec<u8>, legend: Legend, soft: f32, lines: bool) -> Wash {
@@ -986,11 +987,11 @@ fn paint_deposits(x: &Ctx) -> Wash {
     };
     let Some(g) = ground_map(r, k, i) else {
         x.blank(&mut cells);
-        return wash_of(cells, Vec::new(), no_scale(title, "This record does not hold what the ground holds.".into()), 0.5, false);
+        return wash_of(cells, Vec::new(), with_missing(no_scale(title, "This record does not hold what the ground holds.".into()), x.r), 0.5, false);
     };
     let Some(sc) = x.scale() else {
         x.blank(&mut cells);
-        return wash_of(cells, Vec::new(), no_scale(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), 0.5, false);
+        return wash_of(cells, Vec::new(), with_missing(no_scale(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), x.r), 0.5, false);
     };
     let is_deposit = replay::DEPOSIT_FIELDS.contains(&kd.field);
     for c in x.lands() {
@@ -1014,7 +1015,7 @@ fn paint_deposits(x: &Ctx) -> Wash {
         },
         _ => String::new(),
     };
-    wash_of(cells, Vec::new(), x.legend(title, note, &kd.stops, &sc, Some("none")), 0.5, is_deposit)
+    wash_of(cells, Vec::new(), with_missing(x.legend(title, note, &kd.stops, &sc, Some("none")), x.r), 0.5, is_deposit)
 }
 
 fn said_deposits(r: &Replay, k: usize, c: usize, which: usize, _: Option<&Month>) -> Option<String> {

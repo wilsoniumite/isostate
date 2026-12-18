@@ -1675,6 +1675,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
                 })
                 .collect(),
             fields: stat.field_names.iter().cloned().zip(stat.fields.iter().cloned()).filter(|f| f.1.len() == n).collect(),
+            missing: stat.missing.clone(),
             ..Default::default()
         },
         // traffic: what each link carried, by the year (`apply_year`)
