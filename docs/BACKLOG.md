@@ -8,31 +8,31 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| The window's small pieces | Window | `window-small` | being built: grounds at the pick, a 1900 save opening fast, cards that overlap, migration that reads |
-| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for one budget and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
-| Who knows how | World | `who-knows-how` | parked: waits for one budget ([goods.md](designs/goods.md), "Who knows how, parked") |
-| One budget | Economy | `one-budget` | built, not landed: waits for the gate |
-| Prices that ration | Economy | `prices-ration` | parked: waits for the households to choose at the price ([market.md](designs/market.md), "What it needs first") |
+| Who earns | Economy | `earners` | being built: each purse gets what its group earned or owns; earners by age and sex, the 0.70 goes ([opening.md](designs/opening.md), "Piece 1, measured") |
+| The reckoning watches | World | `reckoning-1` | being built, [design](designs/reckoning.md) piece 1 |
+| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for who earns and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
+| Who knows how | World | `who-knows-how` | parked: waits for who earns ([goods.md](designs/goods.md), "Who knows how, parked") |
+| Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
 
 The next pieces, in the order they should start. Four builders at most, one for each line of the road.
 
-### 1. One budget, cleared together
+### 1. Who earns
 
-[incomes.md](designs/incomes.md), pieces 1 and 2, and [market.md](designs/market.md), "What it needs first", 1 and 2. Purses by group; one rule for every need on a bench of single households; then a town's market cleared with the households' choice, within one budget, in one round. Built under the old price step, which keeps the island alive while the households learn to choose at the price. Built on its branch and waiting for the gate; the later rounds of the clearing wait for the rate (2 below).
+The living of 1750 was measured (opening.md, "Piece 1, measured"): at England's density a worker earns 4.1 bare livings a head, against history's 1 to 2.5, and the farm is not the cause. Two causes are left. The hands' purse takes the owners' leavings, the merchants' dividends and the new money by head, so their budget is 1.4 times their wages. And `who_works.rs` puts 0.70 of those aged 15 to 64 on a full wage, where history's families had one main earner in three to four mouths and women at half a man's pay. Fixing both should bring it to about 1.6 to 1.8. Finishes [incomes.md](designs/incomes.md) piece 1 and most of [hours.md](designs/hours.md) piece 4.
 
-### 2. The land plans on its season, and the rate (R1)
+### 2. The farm and the opening
 
-market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1. Then prices that ration comes back from its branch.
+The farm's A was fitted at the empty start's density, and its hours a tonne are 1850's in 1750: two faults that nearly cancel, mended together with crops' land by its rent. Then opening.md piece 2, 1750 peopled as the land feeds, once who earns holds.
 
-### 3. Who knows how comes back
+### 3. The land plans on its season, and the rate (R1)
 
-When one budget lands: merge it into `who-knows-how`, re-export, replay the report and `fit-ideas --rounds 2`. Map views are all on main; what is left of them is in [map-views.md](designs/map-views.md).
+market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1, with the reckoning's piece 2. Then prices that ration comes back from its branch.
 
-### 4. The reckoning watches, and a trial of a peopled land
+### 4. Who knows how comes back
 
-Both can start now, beside the others. [reckoning.md](designs/reckoning.md), piece 1, is a rule that only watches. [opening.md](designs/opening.md), piece 1, is today's settled start played with nine times the people, read and not landed. Play the trial before anybody changes the farm's yield to meet a ruler: the yield may be high because the land is empty.
+When who earns lands: merge it into `who-knows-how`, re-export, replay the report and `fit-ideas --rounds 2`. Map views are all on main; what is left of them is in [map-views.md](designs/map-views.md).
 
 ## Small pieces
 
