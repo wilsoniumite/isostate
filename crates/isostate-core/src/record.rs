@@ -653,7 +653,9 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
         rec.town_wage[k * T + t] = st.wbar[t] as f32;
         rec.town_y[k * T + t] = st.y_ratio[t] as f32;
         for g in 0..G {
-            rec.town_price[(k * T + t) * G + g] = st.pbar[(t, g)] as f32;
+            // prices (docs/rules/prices.md): nought, none, for a good with no price
+            // in the town as the year ends
+            rec.town_price[(k * T + t) * G + g] = if crate::prices::has_price(st, t, g) { st.pbar[(t, g)] as f32 } else { 0.0 };
         }
         for j in 0..NT {
             rec.town_know[(k * T + t) * NT + j] = know_byte(st.know[(t, j)]);

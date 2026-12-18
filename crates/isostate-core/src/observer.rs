@@ -216,7 +216,9 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     s.set("towns", t, st.town_active.iter().filter(|&&a| a).count() as f64);
     s.set("firms", t, st.f_alive.iter().filter(|&&a| a).count() as f64);
     for (g, name) in C.good_name.iter().enumerate() {
-        s.set(&format!("price_{name}"), t, P_nat[g]);
+        // prices (docs/rules/prices.md): a good with a price in no town has none to show
+        let shown = (0..T).any(|i| st.town_active[i] && crate::prices::has_price(st, i, g));
+        s.set(&format!("price_{name}"), t, if shown { P_nat[g] } else { f64::NAN });
         s.set(&format!("out_{name}"), t, ms.prod[g]);
     }
     for (m, name) in C.method_name.iter().enumerate() {

@@ -457,7 +457,8 @@ pub fn live_month(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, 
         Some(end) => (end.wage, end.price, end.cash),
         None => (
             (0..T).map(|i| if st.town_active[i] { st.wage[i] as f32 } else { 0.0 }).collect(),
-            (0..T * G).map(|k| st.price.data[k] as f32).collect(),
+            // prices (docs/rules/prices.md): none for a good that has none in the town
+            (0..T * G).map(|k| if crate::prices::has_price(st, k / G, k % G) { st.price.data[k] as f32 } else { f32::NAN }).collect(),
             st.families.iter().map(|f| f.cash).collect(),
         ),
     };
