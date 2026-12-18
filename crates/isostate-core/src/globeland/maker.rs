@@ -12,6 +12,11 @@
 //! - the core's `globeland/planet.rs`, which calls the globe crate, lays the
 //!   region flat, draws the small map and writes the file, and calls nothing
 //!   else of the core's (the test `tests/planet_key.rs` holds it to that);
+//! - of matter's crate, only what `planet.rs` takes from it to lay the
+//!   region's deposits (`crust::region`, goods.md, piece 4): the crust's
+//!   module and the deposit types it reads, and their two tables (`MATTER`).
+//!   The rest of matter (its goods, its compile) makes nothing of a planet,
+//!   and hashing it would make every planet again at each change of a recipe;
 //! - the crates the globe crate uses that make numbers (the pure-Rust `libm`,
 //!   `rand`, `rand_pcg` and what they use), by their versions and checksums
 //!   in `Cargo.lock`; the three that make none are left out and say why
@@ -34,6 +39,17 @@ use std::path::Path;
 pub const GLOBE: &str = "crates/isostate-globe";
 /// The core's file of the planet's making, from the workspace's root.
 pub const PLANET_RS: &str = "crates/isostate-core/src/globeland/planet.rs";
+/// What `planet.rs` takes of matter's crate, which a kept region's deposits
+/// come from (`isostate_matter::crust::region`): the crust's module, the
+/// deposit types it reads, and the tables both build in (`include_str!`).
+/// The test `tests/planet_key.rs` holds planet.rs to reaching nothing of
+/// matter's but its crust (whose region reads only the deposit types).
+pub const MATTER: [&str; 4] = [
+    "crates/isostate-matter/src/crust.rs",
+    "crates/isostate-matter/src/deposits.rs",
+    "crates/isostate-matter/data/crust.toml",
+    "crates/isostate-matter/data/deposits.toml",
+];
 
 /// The crates the globe crate uses that cannot change a number of a planet,
 /// and why: left out of the key, with all they use, so that a new version of
@@ -93,9 +109,11 @@ pub fn maker(root: &Path, rustc: &str) -> Result<Maker, String> {
 }
 
 /// The files hashed, sorted: the globe crate's `Cargo.toml` and every file
-/// under its `src`, whatever its kind, and the core's `planet.rs`.
+/// under its `src`, whatever its kind, the core's `planet.rs` and what it
+/// takes of matter's (`MATTER`).
 pub fn files(root: &Path) -> Result<Vec<String>, String> {
     let mut out = vec![format!("{GLOBE}/Cargo.toml"), PLANET_RS.to_string()];
+    out.extend(MATTER.iter().map(|f| f.to_string()));
     let mut dirs = vec![format!("{GLOBE}/src")];
     while let Some(d) = dirs.pop() {
         let list = std::fs::read_dir(root.join(&d)).map_err(|e| format!("{d}: {e}"))?;
