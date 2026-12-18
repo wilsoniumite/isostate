@@ -693,6 +693,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::accounts::init(&mut st, &C, P);
     // gauges: read off the books at each year's end (docs/rules/gauges.md)
     crate::gauges::init(&mut st, P);
+    // reckoning: what each good costs to make here, at each year's end (docs/rules/reckoning.md)
+    crate::reckoning::init(&mut st, P);
     // owners: the year's sums begin here, as the books do (the warm-up's shares stand)
     crate::owners::start(&mut st);
     // squares (docs/rules/squares.md): the place of what stands as the run opens
@@ -859,6 +861,8 @@ pub fn end_year(sim: &mut Sim) {
     time(Step::EndTasks, || crate::tasks::close_year(st, C, P, year));
     // machines: the ceiling's ramp for the next year (a stand-in, off unless set)
     time(Step::EndMachines, || crate::machines::close_year(st, P, year + 1));
+    // reckoning: what each good costs to make or bring in each town, read by the gauges
+    time(Step::EndReckoning, || crate::reckoning::close_year(st, C, P, year));
     // gauges: read off the books just closed
     time(Step::EndGauges, || crate::gauges::close_year(st, C, P, year));
     // owners: who holds the works and who was paid by them (docs/rules/owners.md)

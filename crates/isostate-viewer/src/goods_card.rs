@@ -747,6 +747,14 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                 _ => None,
             };
             item(info, "Price", amount.as_deref().unwrap_or(if price.is_some() { "" } else { "–" }), price, "", tips.0, Some(crate::overlay::M::PRICE));
+            // the reckoning: what it cost to make or bring, the region's from each town's by what the
+            // town made and brought in, and its four parts
+            if let Some(g) = good {
+                if let Some((cost, parts, tip)) = cost_row(cx, g) {
+                    let shares: Vec<String> = crate::overlay::measure::PARTS.iter().zip(parts).map(|(n, s)| format!("{n} {:.0}%", 100.0 * s)).collect();
+                    item(info, "Cost", &crate::overlay::coin(cost), None, &shares.join("  "), Some(tip), Some(crate::overlay::M::COST));
+                }
+            }
             item(info, "Output", &money_short(c.head.output), growth, if growth.is_some() { "at constant prices" } else { "" }, tips.1, Some(crate::overlay::M::MADE));
             let detail = worst.filter(|_| c.goods.len() > 1).map_or(String::new(), |(&g, row)| format!("{}  {}", cx.book.labels[g], unmet_head(row)));
             item(info, "Unmet", &unmet_head(&c.head), None, &detail, tips.2, None);
@@ -842,6 +850,40 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
     });
     breakdown(p, f, c);
     sources(p, cx, c);
+}
+
+/// What good `g` cost to make or bring in the card's year, for the region: each town's cost
+/// (the core's reckoning), weighted by what the town made and brought in of it (alike where none
+/// did); its four parts as shares of it; and a tooltip with each town's, the largest first.
+fn cost_row(cx: &goods_list::Ctx, g: usize) -> Option<(f32, [f32; 4], TipBody)> {
+    let (r, k) = (cx.r, cx.k);
+    let (h, ng) = (&r.holds, r.header.goods.len());
+    let towns: Vec<(usize, f32, [f32; 4], i32)> = (0..h.made_towns)
+        .filter_map(|t| {
+            let (parts, from) = h.reckoned_parts(k, t, g, ng)?;
+            Some((t, h.reckoned(k, t, g, ng)?, parts, from))
+        })
+        .collect();
+    if towns.is_empty() {
+        return None;
+    }
+    let mut w: Vec<f32> = towns.iter().map(|x| (h.made(k, x.0, g, ng).unwrap_or(0.0) + h.sent(k, x.0, g, ng).map_or(0.0, |s| s.1)).max(0.0)).collect();
+    if !(w.iter().sum::<f32>() > 0.0) {
+        w.fill(1.0);
+    }
+    let sw: f32 = w.iter().sum();
+    let worth: f32 = towns.iter().zip(&w).map(|(x, w)| w * x.1).sum();
+    let cost = worth / sw;
+    let parts = [0, 1, 2, 3].map(|j| towns.iter().zip(&w).map(|(x, w)| w * x.1 * x.2[j]).sum::<f32>() / worth);
+    let mut rows: Vec<_> = crate::overlay::measure::PARTS.iter().zip(parts).map(|(n, s)| row(format!("Of it, {n}"), format!("{:.0}%", 100.0 * s))).collect();
+    let mut order: Vec<usize> = (0..towns.len()).collect();
+    order.sort_by(|&a, &b| w[b].total_cmp(&w[a]).then(a.cmp(&b)));
+    for &i in order.iter().take(8) {
+        let (t, c, _, from) = towns[i];
+        let name = r.header.towns.get(t).map_or("a town", |x| x.name.as_str());
+        rows.push(row(name, format!("{}, {}", crate::overlay::coin(c), crate::overlay::measure::cost_from(r, from))));
+    }
+    Some((cost, parts, TipBody::term(words::glossary(), "cost_to_make", Some(crate::overlay::coin(cost)), rows)))
 }
 
 const SHOWN: usize = 6;

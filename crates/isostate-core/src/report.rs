@@ -73,6 +73,9 @@ pub struct History {
     /// The ores (goods.md, piece 4): what the region's mines dug, and every
     /// good made where an ore it needs was never dug (`Ores`).
     pub ores: Ores,
+    /// The reckoning (docs/rules/reckoning.md) at every fiftieth year and the
+    /// last: a line of what grain, cloth and iron cost to make, and the widest gaps.
+    pub reckoned: Vec<(i64, String)>,
 }
 
 /// What the mines dug in a history, and what was made without them.
@@ -245,7 +248,7 @@ pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, S
 
 /// One history, year by year.
 pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
-    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default() };
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new() };
     let run = || -> Result<(), String> {
         let P = params(seed, start, end_year)?;
         let mut sim = sim::try_start(&P, Rules::Game.content())?;
@@ -260,6 +263,12 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
             let cpu = thread_cpu_seconds().zip(cpu0).map(|(b, a)| b - a);
             h.years.push(read_year(&sim, hungry, cpu));
             h.ores.read(&sim);
+            let year = sim.year - 1;
+            if year % 50 == 0 || sim.year > sim.end_year {
+                if let Some(text) = reckoned(&sim) {
+                    h.reckoned.push((year, text));
+                }
+            }
         }
         Ok(())
     };
@@ -318,7 +327,69 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
     };
     let _ = writeln!(out, "  {money}; slowest year {}", slow.map_or("-".into(), |(s, y)| format!("{y}, {s:.2} s of processor")));
     let _ = writeln!(out, "{}", h.ores.line());
+    for (_, text) in &h.reckoned {
+        out.push_str(text);
+    }
     out
+}
+
+/// The goods the report reads the reckoning of.
+pub const RECKONED: [&str; 3] = ["grain", "cloth", "iron"];
+
+/// Working days in a month of the wage, to write a price as days of work.
+/// Picked by hand: six days a week.
+pub const DAYS_A_MONTH: f64 = 25.0;
+
+/// The reckoning of the year just closed, in words: for grain, cloth and
+/// iron, the reckoned price where each was made (weighted by what each town
+/// made), its four parts, and the days of the town's wage it costs; then the
+/// five widest gaps between the market and the reckoning. None while it is off.
+pub fn reckoned(sim: &Sim) -> Option<String> {
+    let (st, C) = (&sim.st, &sim.content);
+    let y = crate::reckoning::last(st)?;
+    let b = &st.acct;
+    let rec = b.year(b.hist.n.checked_sub(1)?)?;
+    let G = C.G;
+    let made = crate::accounts::GOODS_FIELDS.iter().position(|&n| n == "made")?;
+    let wage = crate::accounts::TOWN_FIELDS.iter().position(|&n| n == "wage")?;
+    let towns: Vec<usize> = (0..st.T_max.min(st.town_active.len())).filter(|&t| st.town_active[t]).collect();
+    let mut out = format!("  reckoned {}:", y.year);
+    for name in RECKONED {
+        let Some(&g) = C.good_index.get(name) else { continue };
+        let (mut w, mut p, mut x, mut days) = (0.0, 0.0, [0.0; 4], 0.0);
+        for &t in &towns {
+            let q = rec.goods[(t * G + g) * crate::accounts::KG + made] as f64;
+            let (Some(r), true) = (y.at(G, t, g), q > 0.0) else { continue };
+            let parts = y.parts_at(G, t, g);
+            let wt = rec.towns[t * crate::accounts::KT + wage] as f64;
+            w += q;
+            p += q * r;
+            for j in 0..4 {
+                x[j] += q * parts[j];
+            }
+            if wt > 0.0 {
+                days += q * r / (wt / DAYS_A_MONTH);
+            }
+        }
+        if w > 0.0 {
+            let pc = |v: f64| format!("{:.0}%", 100.0 * v / p);
+            let _ = write!(out, " {name} {:.3} (hours {}, ground {}, waiting {}, carriage {}; {:.2} days' wage);", p / w, pc(x[0]), pc(x[1]), pc(x[2]), pc(x[3]), days / w);
+        } else {
+            let _ = write!(out, " {name} not made;");
+        }
+    }
+    out.push('\n');
+    let gaps = crate::reckoning::widest_gaps(st, C, 5);
+    if !gaps.is_empty() {
+        let _ = write!(out, "  widest gaps {}:", y.year);
+        for g in gaps {
+            let town = st.town_name.get(g.town).map_or("?", |s| s.as_str());
+            let from = crate::reckoning::from_words(st, C, y.from[g.town * G + g.good]);
+            let _ = write!(out, " {} at {town} {:+.0}% ({:.3} against {:.3}, {from});", C.good_name[g.good], 100.0 * g.gap, g.market, g.reckoned);
+        }
+        out.push('\n');
+    }
+    Some(out)
 }
 
 /// What all the histories come to: the last year's figures across them, and the slowest year.
