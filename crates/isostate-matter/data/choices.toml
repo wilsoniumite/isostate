@@ -85,17 +85,16 @@ massless_hours = 1.0
 # export's first estimates; no source read).
 decay = 0.004
 food_decay = 0.04
-# A works' usual size (K0, loads a month) where matter's bill gives no least works: as many loads as are worth
-# 450 hours, between 2 and 3,200 (make_world.py's rule, kept).
+# A works' usual size (K0, loads a month) where no source names its least works (matter's bill for its row gives
+# none, or an estimated one, or one copied from another kind's bill): as many loads as are worth 450 hours at the
+# game's price, between 2 and 3,200 (make_world.py's rule, kept; at the game's price since 18 December 2026). Where a
+# source names the least works at work in its time, that is the usual size. The cap that stood beside this until
+# 18 December 2026 (`most_value`, never more loads than 2,250 hours' worth) is gone: it held under it the least works
+# of estimated bills, twelve times too large by a slip that divided a year's least by a month's output
+# (docs/designs/goods-choices.md, "The usual size").
 least_k0 = 2.0
 most_k0 = 3200.0
 usual_value = 450.0
-# And never more loads than are worth 2,250 hours a month at the game's price, five times the usual works, where
-# matter's bill does give a least works: its least works are today's, and a platinum roaster's came to 58 tonnes
-# of platinum a month (review of 18 December 2026). Five times is a choice: a works of some ten hands, a large one
-# among 1750's ordinary works (from memory). Tried: twenty times, a works of forty hands; fewer of the export's
-# goods found a maker in the settled start by 1775 (83 of 120 against 88 of 118; landfall alike).
-most_value = 2250.0
 # A works whose own row matter has no plant bill for is a trade of the hand. Its capital was mostly its materials
 # in hand, so it holds a stock of its own inputs as plant, as many months of them as the core's merchants aim to
 # keep on the shelf (`price_target_months`, crates/isostate-core/src/params.rs), and its hands' tools.

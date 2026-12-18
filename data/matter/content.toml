@@ -954,7 +954,7 @@ inputs = { coal = 0.3005484 }
 heat = 0.118534816
 labor = 0.000339273208
 capital = { bar_iron = 0.00530945878, firebrick = 0.291559433, iron = 0.0318341347, lumber = 0.0485036111, mat_brickwork_lime = 0.283237241, tools = 0.00337383859 }
-K0 = 3200
+K0 = 2010
 A0 = 1.0
 known = true
 group = "iron"
@@ -1006,7 +1006,7 @@ inputs = {  }
 heat = 0
 labor = 0.000391729435
 capital = { bar_iron = 0.0110483539, iron = 0.04, lumber = 0.966667156, mat_hemp = 0.0472417696, tools = 0.00389547966 }
-K0 = 2370
+K0 = 474
 A0 = 1.0
 known = false
 group = "coal"
@@ -1024,7 +1024,7 @@ inputs = { stone = 0.453634085 }
 heat = 0
 labor = 0.000177509313
 capital = { bar_iron = 0.0016, iron = 0.04, lumber = 0.0841345566, tools = 0.00176520797 }
-K0 = 3200
+K0 = 2800
 A0 = 1.0
 known = false
 group = "coal"
@@ -1043,7 +1043,7 @@ inputs = {  }
 heat = 0
 labor = 0.000301720283
 capital = { bar_iron = 0.0016, iron = 0.04, lumber = 0.0841345566, tools = 0.00300040059 }
-K0 = 3200
+K0 = 2960
 A0 = 1.0
 known = false
 group = "coal"
@@ -1061,7 +1061,7 @@ inputs = { stone = 1.00807574 }
 heat = 0
 labor = 0.00112565046
 capital = { bar_iron = 0.00355555556, iron = 0.0888888889, lumber = 0.186965681, stone = 2.01615149, tools = 0.0111938193 }
-K0 = 664
+K0 = 869
 A0 = 1.0
 known = true
 group = "coal"
@@ -1079,7 +1079,7 @@ inputs = {  }
 heat = 0
 labor = 0.00141330765
 capital = { bar_iron = 0.00355555556, iron = 0.0888888889, lumber = 0.186965681, tools = 0.014054372 }
-K0 = 606
+K0 = 901
 A0 = 1.0
 known = false
 group = "coal"
@@ -1097,7 +1097,7 @@ inputs = {  }
 heat = 0
 labor = 0.00227771669
 capital = { bricks = 0.736289899, lumber = 0.0409361636, machinery = 0.00854974177, tools = 0.0226503251 }
-K0 = 3200
+K0 = 836
 A0 = 1.0
 known = false
 group = "iron"
@@ -1114,7 +1114,7 @@ inputs = { el_s = 0.326902684 }
 heat = 0
 labor = 0.000427177883
 capital = { el_pb = 0.715329567, lumber = 0.228915175, tools = 0.00424799009 }
-K0 = 3200
+K0 = 761
 A0 = 1.0
 known = false
 group = "coal"
@@ -1151,7 +1151,7 @@ inputs = { cp_chloride_na = 0.801470185, cpd_h2so4 = 0.672499863 }
 heat = 0.128963419
 labor = 0.00049258747
 capital = { iron = 0.682018445, lumber = 0.000945544963, mat_brickwork_lime = 3.40325923, mat_concrete = 0.00267625792, steel = 0.000464643929, tools = 0.00489844341 }
-K0 = 2930
+K0 = 586
 A0 = 1.0
 known = false
 group = "coal"
@@ -1171,7 +1171,7 @@ inputs = { cpd_hcl = 1.02843441 }
 heat = 0.00718642132
 labor = 0.000266018691
 capital = { el_pb = 0.432700927, iron = 0.0000761530826, lumber = 0.138522862, mat_concrete = 0.00014913312, steel = 0.0000258920481, tools = 0.00264537282 }
-K0 = 2110
+K0 = 423
 A0 = 1.0
 known = false
 group = "iron"
@@ -1191,7 +1191,7 @@ inputs = {  }
 heat = 0.00962391137
 labor = 0.001356955
 capital = { bar_iron = 0.0037474517, iron = 0.79252898, lumber = 0.197056367, mat_brickwork_lime = 3.49421344, tools = 0.0134939837 }
-K0 = 3060
+K0 = 613
 A0 = 1.0
 known = true
 group = "coal"
@@ -1208,7 +1208,7 @@ inputs = {  }
 heat = 0
 labor = 0.0107634503
 capital = { bar_iron = 0.0233236152, bricks = 0.736289899, iron = 0.583090379, lumber = 1.26738743, machinery = 0.00854974177, tools = 0.107035107 }
-K0 = 618
+K0 = 124
 A0 = 1.0
 known = true
 group = "coal"
@@ -1225,7 +1225,7 @@ inputs = { cpd_h2so4 = 1.22553234 }
 heat = 0.0929187144
 labor = 0.00392796202
 capital = { bar_iron = 0.0266510254, bricks = 0.718348215, el_pb = 0.216350464, iron = 0.0382961795, lumber = 2.6250354, machinery = 0.00834140431, mat_concrete = 0.0749966849, mat_hemp = 0.133255127, steel = 0.013020701, tools = 0.0390608793 }
-K0 = 565
+K0 = 113
 A0 = 1.0
 known = false
 group = "coal"
@@ -1245,7 +1245,7 @@ inputs = { el_c = 0.208915425 }
 heat = 1.90123879
 labor = 0.00954244723
 capital = { bar_iron = 0.0238823701, el_c = 0.417830851, iron = 1.587972, lumber = 1.25583288, mat_brickwork_lime = 4.95456374, tools = 0.0948930711 }
-K0 = 105
+K0 = 114
 A0 = 1.0
 known = true
 group = "iron"
@@ -1263,7 +1263,7 @@ inputs = { crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 280.5
 heat = 0
 labor = 0.0524601192
 capital = { bricks = 0.736289899, lumber = 0.0409361636, machinery = 0.00854974177, tools = 0.521679785 }
-K0 = 7.86
+K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
@@ -1283,7 +1283,7 @@ inputs = {  }
 heat = 0.818030803
 labor = 0.0246082316
 capital = { bar_iron = 0.424250251, bricks = 0.75387207, iron = 1.55839333, lumber = 37.1247562, machinery = 0.00875390458, mat_hemp = 1.80957259, tools = 0.244711929 }
-K0 = 43.9
+K0 = 11.6
 A0 = 1.0
 known = true
 group = "iron"
@@ -1300,7 +1300,7 @@ inputs = { el_c = 0.12444659 }
 heat = 0.662905005
 labor = 106.537695
 capital = { bar_iron = 1922.203, iron = 6959.60519, lumber = 168181.631, mat_brickwork_lime = 1.74710672, mat_hemp = 8219.16386, tools = 1059.44406 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
@@ -1319,7 +1319,7 @@ inputs = { cp_oxide_ca = 0.0367384611, el_c = 0.300747226, iron_ore = 0.93285957
 heat = 1.8424802
 labor = 0.00226031214
 capital = { bar_iron = 0.00505816318, iron = 1.77800833, lumber = 0.265978948, mat_brickwork_lime = 8.25777123, tools = 0.0224772488 }
-K0 = 1240
+K0 = 248
 A0 = 1.0
 known = true
 group = "iron"
@@ -1337,7 +1337,7 @@ inputs = {  }
 heat = 0
 labor = 334.256395
 capital = { bar_iron = 6202.07236, iron = 22454.9845, lumber = 542645.511, mat_brickwork_lime = 3.49421344, mat_hemp = 26519.5047, tools = 3323.94983 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
@@ -1355,7 +1355,7 @@ inputs = { el_c = 0.206488458 }
 heat = 0.383844924
 labor = 0.0279083867
 capital = { bar_iron = 0.49132413, iron = 2.4881753, lumber = 42.9708479, mat_brickwork_lime = 3.49421344, mat_hemp = 2.09875413, tools = 0.277529701 }
-K0 = 50.2
+K0 = 10
 A0 = 1.0
 known = true
 group = "iron"
@@ -1373,7 +1373,7 @@ inputs = { cp_oxide_ca = 0.114386831, el_c = 0.245002448 }
 heat = 1.89648049
 labor = 0.0946794007
 capital = { bar_iron = 1.70775506, iron = 6.93365293, lumber = 149.333843, mat_brickwork_lime = 3.49421344, mat_hemp = 7.29181325, tools = 0.941521487 }
-K0 = 14.5
+K0 = 2.91
 A0 = 1.0
 known = true
 group = "iron"
@@ -1391,7 +1391,7 @@ inputs = { cp_oxide_ca = 0.628041379, el_c = 0.208817448 }
 heat = 6.13560458
 labor = 0.0751419393
 capital = { bar_iron = 0.190726682, iron = 7.83750533, lumber = 10.0291905, mat_brickwork_lime = 15.3466913, tools = 0.747234878 }
-K0 = 77.9
+K0 = 15.6
 A0 = 1.0
 known = false
 group = "iron"
@@ -1410,7 +1410,7 @@ inputs = { el_c = 0.421719743, electricity = 0.899476055 }
 heat = 0
 labor = 0.0118277892
 capital = { bricks = 2.2560909, el_c = 0.843439486, electricity = 1.79895211, iron = 1.50380911, lumber = 0.204242241, machinery = 0.0261975543, mat_brickwork_lime = 6.94953548, mat_concrete = 0.223058112, steel = 0.038726685, tools = 0.117619224 }
-K0 = 50.2
+K0 = 28.4
 A0 = 1.0
 known = false
 group = "iron"
@@ -1429,7 +1429,7 @@ inputs = { el_c = 0.0603855662 }
 heat = 0.224164799
 labor = 0.00786815013
 capital = { bar_iron = 0.123482373, el_c = 0.120771132, iron = 1.95227023, lumber = 10.7939638, mat_brickwork_lime = 7.49532847, mat_hemp = 0.526770958, tools = 0.0782433386 }
-K0 = 134
+K0 = 37.8
 A0 = 1.0
 known = true
 group = "iron"
@@ -1446,7 +1446,7 @@ inputs = { ore_natural_gas_field_ore_rich_54_m = 18.1604806 }
 heat = 0
 labor = 0.0016678769
 capital = { bricks = 0.736289899, lumber = 0.0409361636, machinery = 0.00854974177, tools = 0.016585888 }
-K0 = 3200
+K0 = 1080
 A0 = 1.0
 known = false
 group = "coal"
@@ -1466,7 +1466,7 @@ inputs = { crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 343.0
 heat = 2.76757094
 labor = 0.0651784793
 capital = { bar_iron = 0.00354738375, iron = 1.69422417, lumber = 0.186535974, mat_brickwork_lime = 8.02769787, tools = 0.648155124 }
-K0 = 6.41
+K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
@@ -1486,7 +1486,7 @@ inputs = { chemicals = 4.99307712, el_c = 0.433122259 }
 heat = 6.2501719
 labor = 0.0103328799
 capital = { bar_iron = 0.0332298909, iron = 3.33384317, lumber = 3.18188388, mat_brickwork_lime = 16.1054468, mat_concrete = 0.220809542, mat_hemp = 0.166149455, steel = 0.0383362949, tools = 0.10275338 }
-K0 = 4.18
+K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
@@ -1505,7 +1505,7 @@ inputs = { el_c = 0.150987054 }
 heat = 0.407778679
 labor = 0.0154692107
 capital = { bar_iron = 0.26345287, iron = 2.51749035, lumber = 23.0323577, mat_brickwork_lime = 7.76249052, mat_hemp = 1.1242659, tools = 0.153830655 }
-K0 = 91.5
+K0 = 18.3
 A0 = 1.0
 known = true
 group = "iron"
@@ -1523,7 +1523,7 @@ inputs = { cpd_h2so4 = 13419.8001, el_zn = 1.0565747 }
 heat = 59.9873224
 labor = 136.922988
 capital = { bar_iron = 1993.3845, cpd_h2so4 = 26839.6001, el_zn = 2.11314941, iron = 10897.5194, lumber = 188125.345, mat_brickwork_lime = 40530.6888, mat_concrete = 5466.45575, mat_hemp = 9966.92249, steel = 949.069765, tools = 1361.60489 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
@@ -1543,7 +1543,7 @@ inputs = { steel = 1 }
 heat = 0.191854455
 labor = 0.001783592
 capital = { bar_iron = 0.000245912893, iron = 0.00614782232, lumber = 0.0129311076, steel = 2, tools = 0.0177365951 }
-K0 = 48
+K0 = 16.8
 A0 = 1.0
 known = true
 group = "engineering"
@@ -1561,7 +1561,7 @@ inputs = { chemicals = 0.0208015709, el_c = 0.0130147435, el_cr = 0.04, el_fe = 
 heat = 0
 labor = 0.00378173169
 capital = { chemicals = 0.0416031418, el_c = 0.0260294869, el_cr = 0.08, el_fe = 1.526, el_w = 0.36, furnace_1600 = 0.02, iron = 0.0468132647, iron_ore = 3.33295499, lumber = 0.027554647, mat_brickwork_lime = 0.0349421344, mat_concrete = 0.0779903074, ore_natural_gas_field_ore_rich_54_m = 1.75416517, steel = 0.0135404449, tools = 0.0376067193 }
-K0 = 39.3
+K0 = 7.86
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1579,7 +1579,7 @@ inputs = { el_c = 0.0576475995, el_co = 0.06, el_w = 0.882352401, electricity = 
 heat = 0
 labor = 0.00170902417
 capital = { el_c = 0.115295199, el_co = 0.12, el_w = 1.7647048, electricity = 0.312169883, furnace_1600 = 0.02, tools = 0.0169950693 }
-K0 = 13.3
+K0 = 2.66
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1599,7 +1599,7 @@ inputs = { el_cu = 0.88, el_sn = 0.12, furnace_1200 = 0.01 }
 heat = 0.295737452
 labor = 0.0018264521
 capital = { bar_iron = 0.000379066789, el_cu = 1.76, el_sn = 0.24, furnace_1200 = 0.02, iron = 0.00947666973, lumber = 0.0199328851, tools = 0.0181628093 }
-K0 = 40.2
+K0 = 10.7
 A0 = 1.0
 known = true
 group = "engineering"
@@ -1617,7 +1617,7 @@ inputs = { el_cu = 0.7, el_zn = 0.3 }
 heat = 0.191854455
 labor = 0.001783592
 capital = { bar_iron = 0.000245912893, el_cu = 1.4, el_zn = 0.6, iron = 0.00614782232, lumber = 0.0129311076, tools = 0.0177365951 }
-K0 = 48.9
+K0 = 14.8
 A0 = 1.0
 known = true
 group = "engineering"
@@ -1635,7 +1635,7 @@ inputs = { el_cu = 0.02, el_sb = 0.06, el_sn = 0.92 }
 heat = 0.0280242744
 labor = 0.00171854025
 capital = { bar_iron = 0.0000359206169, el_cu = 0.04, el_sb = 0.12, el_sn = 1.84, iron = 0.000898015422, lumber = 0.00188885323, tools = 0.0170897002 }
-K0 = 37.3
+K0 = 9.69
 A0 = 1.0
 known = true
 group = "engineering"
@@ -1651,7 +1651,7 @@ inputs = { el_cr = 0.18, el_fe = 0.72, el_ni = 0.1, electricity = 0.0487765441, 
 heat = 0
 labor = 0.00170902417
 capital = { el_cr = 0.36, el_fe = 1.44, el_ni = 0.2, electricity = 0.0975530883, furnace_1600 = 0.02, tools = 0.0169950693 }
-K0 = 20.8
+K0 = 4.17
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1671,7 +1671,7 @@ inputs = { chemicals = 0.0551386647, clay = 0.682276542, furnace_1400 = 0.011017
 heat = 7.73958491
 labor = 0.00402652444
 capital = { bar_iron = 0.012109668, bricks = 0.736289899, iron = 0.302741701, lumber = 0.677712133, machinery = 0.00854974177, tools = 0.0400410147 }
-K0 = 263
+K0 = 52.6
 A0 = 1.0
 known = true
 group = "engineering"
@@ -1689,7 +1689,7 @@ inputs = { calcium_carbonate = 0.0809644258, chemicals = 0.265846617, furnace_14
 heat = 2.0924838
 labor = 0.00111494259
 capital = { bricks = 0.736289899, iron = 0.0221736362, lumber = 0.0562780143, machinery = 0.00854974177, mat_concrete = 0.0434233709, steel = 0.00753903631, tools = 0.0110873368 }
-K0 = 76.5
+K0 = 15.3
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1707,7 +1707,7 @@ inputs = { min_quartz = 1 }
 heat = 0
 labor = 0.000240264776
 capital = { bricks = 0.736289899, lumber = 0.0409361636, machinery = 0.00854974177, tools = 0.00238926786 }
-K0 = 3200
+K0 = 720
 A0 = 1.0
 known = true
 group = "engineering"
@@ -1724,7 +1724,7 @@ inputs = { furnace_1200 = 0.01, mat_glass = 1 }
 heat = 0.406471201
 labor = 0.000247973868
 capital = { bricks = 0.736289899, lumber = 0.0409361636, machinery = 0.00854974177, tools = 0.00246592947 }
-K0 = 73.9
+K0 = 14.8
 A0 = 1.0
 known = false
 group = "building"
@@ -1742,7 +1742,7 @@ inputs = { bricks = 0.499310345, lime = 0.0266176471, min_quartz = 0.14 }
 heat = 0
 labor = 0.000180621127
 capital = { bricks = 0.99862069, lime = 0.0532352941, min_quartz = 0.28, tools = 0.00179615282 }
-K0 = 645
+K0 = 1400
 A0 = 1.0
 known = true
 group = "building"
@@ -1758,7 +1758,7 @@ inputs = { bricks = 0.499310345, lime = 0.0266176471, min_quartz = 0.14 }
 heat = 0
 labor = 0.000180621127
 capital = { bricks = 0.99862069, lime = 0.0532352941, min_quartz = 0.28, tools = 0.00179615282 }
-K0 = 627
+K0 = 1400
 A0 = 1.0
 known = false
 group = "building"
@@ -1775,7 +1775,7 @@ inputs = { lime = 0.0133088235, min_quartz = 0.05, stone = 0.417343358 }
 heat = 0
 labor = 0.000737649127
 capital = { lime = 0.0266176471, min_quartz = 0.1, stone = 0.834686717, tools = 0.00733541296 }
-K0 = 1220
+K0 = 1800
 A0 = 1.0
 known = true
 group = "building"
@@ -1791,7 +1791,7 @@ inputs = { crushed_limestone_ore_typical = 0.48, lime = 0.0998161765, min_quartz
 heat = 0
 labor = 0.000166663052
 capital = { crushed_limestone_ore_typical = 0.96, lime = 0.199632353, min_quartz = 0.6, tools = 0.00165734937 }
-K0 = 810
+K0 = 910
 A0 = 1.0
 known = false
 group = "building"
@@ -1809,7 +1809,7 @@ inputs = { crushed_limestone_ore_typical = 0.5, lime = 0.0865073529, min_quartz 
 heat = 0
 labor = 0.000166371011
 capital = { crushed_limestone_ore_typical = 1, lime = 0.173014706, min_quartz = 0.6, tools = 0.00165444522 }
-K0 = 782
+K0 = 958
 A0 = 1.0
 known = false
 group = "building"
@@ -1827,7 +1827,7 @@ inputs = { mat_concrete = 0.955, steel = 0.045 }
 heat = 0
 labor = 0.000184510519
 capital = { mat_concrete = 1.91, steel = 0.09, tools = 0.00183483015 }
-K0 = 728
+K0 = 264
 A0 = 1.0
 known = false
 group = "building"
@@ -1847,7 +1847,7 @@ inputs = { cpd_nano3 = 0.242718641, ore_lithium_brine_ore_rich_50_m = 3.17782666
 heat = 0
 labor = 0.0266883112
 capital = { bar_iron = 0.000380471066, bricks = 0.0100611472, cpd_nano3 = 0.485437281, el_pb = 0.0372122797, iron = 0.00951177665, lumber = 0.0324745411, machinery = 0.000116829268, ore_lithium_brine_ore_rich_50_m = 6.35565332, tools = 0.265396889 }
-K0 = 34.3
+K0 = 66.4
 A0 = 1.0
 known = true
 group = "textiles"
@@ -1865,7 +1865,7 @@ inputs = { cpd_nano3 = 0.424757621, ore_lithium_brine_ore_rich_50_m = 2.38336999
 heat = 0
 labor = 0.0503148484
 capital = { bar_iron = 0.000887765821, bricks = 0.00754586038, cpd_nano3 = 0.849515242, el_pb = 0.0493279057, iron = 0.0221941455, lumber = 0.0628874983, machinery = 0.0000876219513, ore_lithium_brine_ore_rich_50_m = 4.76673999, tools = 0.500346544 }
-K0 = 18.3
+K0 = 35.6
 A0 = 1.0
 known = true
 group = "textiles"
@@ -1883,7 +1883,7 @@ inputs = { grass = 20 }
 heat = 0
 labor = 0.0285841963
 capital = { grass = 40, tools = 0.284250162 }
-K0 = 7.59
+K0 = 6.53
 A0 = 1.0
 known = true
 group = "textiles"
@@ -1901,7 +1901,7 @@ inputs = { el_s = 0.03 }
 heat = 0.0795630761
 labor = 0.0335332532
 capital = { el_s = 0.06, iron = 0.000843114151, lumber = 0.000583347329, mat_concrete = 0.00165109855, steel = 0.000286658811, tools = 0.333465128 }
-K0 = 32
+K0 = 61.5
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1920,7 +1920,7 @@ inputs = { cpd_c2h6 = 1.12256978, ore_natural_gas_field_ore_rich_54_m = 1.572406
 heat = 0
 labor = 0.000893268931
 capital = { cpd_c2h6 = 2.24513957, ore_natural_gas_field_ore_rich_54_m = 3.14481384, tools = 0.00888294482 }
-K0 = 330
+K0 = 653
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1939,7 +1939,7 @@ inputs = { cpd_c2h6 = 0.481150794, el_cl = 0.567236303, ore_natural_gas_field_or
 heat = 0
 labor = 0.000789172084
 capital = { cpd_c2h6 = 0.962301587, el_cl = 1.13447261, ore_natural_gas_field_ore_rich_54_m = 2.09654256, tools = 0.00784777331 }
-K0 = 437
+K0 = 440
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1958,7 +1958,7 @@ inputs = { cpd_c2h6 = 1.07186141 }
 heat = 2.54044501
 labor = 0.000682744293
 capital = { cpd_c2h6 = 2.14372282, tools = 0.00678942216 }
-K0 = 338
+K0 = 501
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1978,7 +1978,7 @@ inputs = { electricity = 0.0000649038893, fertiliser = 0.150503712, ore_natural_
 heat = 0
 labor = 0.00228958707
 capital = { electricity = 0.000129807779, fertiliser = 0.301007423, ore_natural_gas_field_ore_rich_54_m = 6.56761261, tools = 0.0227683679 }
-K0 = 310
+K0 = 474
 A0 = 1.0
 known = false
 group = "engineering"
@@ -1997,7 +1997,7 @@ inputs = { el_c = 0.855332028, el_cl = 5.04895852, electricity = 7.80424706, fur
 heat = 1.45685337
 labor = 0.0251905921
 capital = { bricks = 6.02895195, el_c = 1.71066406, el_cl = 10.097917, electricity = 15.6084941, furnace_1200 = 0.12397917, gas = 2.78421756, lumber = 0.335196997, machinery = 0.0700077271, min_quartz = 4.36597356, tools = 0.250503103 }
-K0 = 18.5
+K0 = 3.7
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2015,7 +2015,7 @@ inputs = { electricity = 4.87765441, furnace_1600 = 0.015, mat_silicon_solar = 1
 heat = 0
 labor = 0.00364256856
 capital = { electricity = 9.75530883, furnace_1600 = 0.03, mat_silicon_solar = 3, tools = 0.0362228378 }
-K0 = 8.59
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2035,7 +2035,7 @@ inputs = { bar_iron = 0.991888327, el_c = 0.00900811167, furnace_1600 = 0.010008
 heat = 1.0462419
 labor = 0.00283635443
 capital = { bar_iron = 1.98377665, el_c = 0.0180162233, furnace_1600 = 0.0200179288, iron = 0.0110868181, lumber = 0.00767092537, mat_concrete = 0.0217116854, steel = 0.00376951815, tools = 0.028205593 }
-K0 = 91.9
+K0 = 37.2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2053,7 +2053,7 @@ inputs = { chemicals = 0.105890585, crushed_bedded_barite_ore_rich_50_m = 0.3401
 heat = 0.586455766
 labor = 0.00382349039
 capital = { bricks = 0.397550478, chemicals = 0.21178117, crushed_bedded_barite_ore_rich_50_m = 0.680217577, el_c = 0.0864527541, electricity = 0.00403484893, furnace_1400 = 0.0207919198, heat_pump = 0.00000273045611, iron = 0.0270531785, iron_ore = 2.26409023, lumber = 0.0408209537, machinery = 0.00461632562, mat_concrete = 0.0529791412, steel = 0.00919808069, tools = 0.0380219808 }
-K0 = 175
+K0 = 35
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2073,7 +2073,7 @@ inputs = { cpd_h2so4 = 2.56645174, el_c = 0.0510142732, el_fe = 0.723166716, ele
 heat = 1.34608351
 labor = 0.0213383949
 capital = { bricks = 0.0857787899, cpd_h2so4 = 5.13290348, el_c = 0.102028546, el_fe = 1.44633343, electricity = 0.454283481, furnace_1200 = 0.02, heat_pump = 0.0000172760079, iron = 2.69826971, lumber = 0.31779125, machinery = 0.000996056721, mat_brickwork_lime = 11.2292881, mat_concrete = 0.885973688, ore_lithium_brine_ore_rich_50_m = 38.9058613, ore_natural_gas_field_ore_rich_54_m = 0.0111265255, steel = 0.153820113, tools = 0.212195653 }
-K0 = 38.5
+K0 = 36.9
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2108,7 +2108,7 @@ inputs = {  }
 heat = 0
 labor = 0.000555956197
 capital = { tools = 0.0055286018 }
-K0 = 1840
+K0 = 3200
 A0 = 1.0
 known = true
 group = "estates"
@@ -2123,7 +2123,7 @@ inputs = { grass = 6.5625 }
 heat = 0
 labor = 0.00543870192
 capital = { grass = 13.125, tools = 0.054084148 }
-K0 = 31.3
+K0 = 20.7
 A0 = 1.0
 known = true
 group = "estates"
@@ -2139,7 +2139,7 @@ inputs = { grass = 0.98 }
 heat = 0
 labor = 0.000812179487
 capital = { grass = 1.96, tools = 0.0080765661 }
-K0 = 210
+K0 = 138
 A0 = 1.0
 known = true
 group = "estates"
@@ -2155,7 +2155,7 @@ inputs = { grass = 7 }
 heat = 0
 labor = 0.00580128205
 capital = { grass = 14, tools = 0.0576897579 }
-K0 = 29.4
+K0 = 19.4
 A0 = 1.0
 known = true
 group = "estates"
@@ -2171,7 +2171,7 @@ inputs = { cp_chloride_na = 0.230769231, meat = 0.769230769 }
 heat = 0
 labor = 0.000929692636
 capital = { cp_chloride_na = 0.461538462, meat = 1.53846154, tools = 0.0092451535 }
-K0 = 39.2
+K0 = 25.1
 A0 = 1.0
 known = true
 group = "estates"
@@ -2188,7 +2188,7 @@ inputs = {  }
 heat = 0
 labor = 0.0280448718
 capital = { tools = 0.278886951 }
-K0 = 36
+K0 = 73.8
 A0 = 1.0
 known = true
 group = "textiles"
@@ -2270,7 +2270,7 @@ inputs = { dye = 0.517142857, grass = 300 }
 heat = 0
 labor = 4.64168338
 capital = { dye = 1.03428571, grass = 600, tools = 46.1583471 }
-K0 = 1.15
+K0 = 2
 A0 = 1.0
 known = true
 group = "textiles"
@@ -2286,7 +2286,7 @@ inputs = { dye = 0.517142857, mat_hemp = 1 }
 heat = 0
 labor = 0.673746778
 capital = { dye = 1.03428571, mat_hemp = 2, tools = 6.69994807 }
-K0 = 2
+K0 = 2.87
 A0 = 1.0
 known = true
 group = "textiles"
@@ -2303,7 +2303,7 @@ inputs = { dye = 0.517142857, electricity = 0.578092375, mat_nylon = 1 }
 heat = 0
 labor = 0.0142637871
 capital = { lumber = 7.19102618, machinery = 24.2243701, mat_ashlar = 249.997126, tools = 0.141843548 }
-K0 = 65
+K0 = 234
 A0 = 1.0
 known = false
 group = "textiles"
@@ -2321,7 +2321,7 @@ inputs = { mat_firestone = 1 }
 heat = 0
 labor = 0.0000799545584
 capital = { mat_firestone = 2, tools = 0.000795093063 }
-K0 = 340
+K0 = 663
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2337,7 +2337,7 @@ inputs = { mat_firestone = 1 }
 heat = 0
 labor = 0.0000799545584
 capital = { mat_firestone = 2, tools = 0.000795093063 }
-K0 = 340
+K0 = 663
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2353,7 +2353,7 @@ inputs = { firebrick = 0.624137931 }
 heat = 0
 labor = 0.0000799545584
 capital = { firebrick = 1.24827586, tools = 0.000795093063 }
-K0 = 307
+K0 = 625
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2370,7 +2370,7 @@ inputs = { mat_tool_steel = 1 }
 heat = 0
 labor = 0.199419071
 capital = { mat_tool_steel = 2, tools = 1.98308543 }
-K0 = 5.28
+K0 = 6.28
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2388,7 +2388,7 @@ inputs = { die_soft = 0.000125, el_cu = 1.03 }
 heat = 0
 labor = 0.0050848166
 capital = { die_soft = 0.00025, el_cu = 2.06, tools = 0.0505650019 }
-K0 = 36
+K0 = 10.4
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2407,7 +2407,7 @@ inputs = { die_soft = 0.000125, el_fe = 1.03 }
 heat = 0
 labor = 0.00508386039
 capital = { die_soft = 0.00025, el_fe = 2.06, tools = 0.0505554932 }
-K0 = 122
+K0 = 146
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2424,7 +2424,7 @@ inputs = { el_w = 1.03, electricity = 0.00311167843, mat_tool_steel = 0.002 }
 heat = 0
 labor = 0.00512037527
 capital = { el_w = 2.06, electricity = 0.00622335687, mat_tool_steel = 0.004, tools = 0.0509186085 }
-K0 = 13.2
+K0 = 2.65
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2442,7 +2442,7 @@ inputs = { lumber = 0.830275229 }
 heat = 0
 labor = 0.000263958937
 capital = { lumber = 1.66055046, tools = 0.00262488998 }
-K0 = 40.2
+K0 = 8.03
 A0 = 1.0
 known = true
 group = "building"
@@ -2458,7 +2458,7 @@ inputs = { lumber = 0.830275229 }
 heat = 0
 labor = 0.000105119231
 capital = { lumber = 1.66055046, tools = 0.00104533841 }
-K0 = 40.2
+K0 = 8.04
 A0 = 1.0
 known = true
 group = "building"
@@ -2475,7 +2475,7 @@ inputs = { envelope = 1.09553473, floor = 0.115226399, lumber = 0.0512118759 }
 heat = 0
 labor = 0.0880612254
 capital = { envelope = 2.19106946, floor = 0.230452797, lumber = 0.102423752, tools = 0.875708288 }
-K0 = 12.8
+K0 = 4.77
 A0 = 1.0
 known = true
 group = "building"
@@ -2492,7 +2492,7 @@ inputs = { envelope = 0.776268401, floor = 0.123877498, lumber = 0.0829063867 }
 heat = 0
 labor = 0.0475563493
 capital = { envelope = 1.5525368, floor = 0.247754996, lumber = 0.165812773, tools = 0.472915168 }
-K0 = 22.8
+K0 = 6.5
 A0 = 1.0
 known = true
 group = "building"
@@ -2509,7 +2509,7 @@ inputs = { envelope = 0.663599195, floor = 0.142838705, lumber = 0.160709817 }
 heat = 0
 labor = 0.0276878846
 capital = { envelope = 1.32719839, floor = 0.28567741, lumber = 0.321419634, tools = 0.275336959 }
-K0 = 34.8
+K0 = 6.96
 A0 = 1.0
 known = true
 group = "building"
@@ -2526,7 +2526,7 @@ inputs = { envelope = 0.524069961, floor = 0.136637348, lumber = 0.281706317 }
 heat = 0
 labor = 0.0135339471
 capital = { envelope = 1.04813992, floor = 0.273274696, lumber = 0.563412633, tools = 0.13458579 }
-K0 = 36.8
+K0 = 7.37
 A0 = 1.0
 known = true
 group = "building"
@@ -2543,7 +2543,7 @@ inputs = { envelope = 0.43392575, floor = 0.121705441, lumber = 0.368948415 }
 heat = 0
 labor = 0.00823652351
 capital = { envelope = 0.867851501, floor = 0.243410881, lumber = 0.73789683, tools = 0.0819065584 }
-K0 = 37.8
+K0 = 7.55
 A0 = 1.0
 known = true
 group = "building"
@@ -2560,7 +2560,7 @@ inputs = { envelope = 0.391406642, floor = 0.116862455, lumber = 0.592562453 }
 heat = 0
 labor = 0.00502581029
 capital = { envelope = 0.782813284, floor = 0.233724911, lumber = 1.18512491, tools = 0.0499782249 }
-K0 = 31.6
+K0 = 6.32
 A0 = 1.0
 known = true
 group = "building"
@@ -2577,7 +2577,7 @@ inputs = { envelope = 0.378118949, floor = 0.118635574, lumber = 1.27522598 }
 heat = 0
 labor = 0.00307640272
 capital = { envelope = 0.756237898, floor = 0.237271148, lumber = 2.55045197, tools = 0.030592708 }
-K0 = 19.4
+K0 = 3.88
 A0 = 1.0
 known = true
 group = "building"
@@ -2594,7 +2594,7 @@ inputs = { envelope = 0.380038162, floor = 0.12234828, lumber = 3.00915002 }
 heat = 0
 labor = 0.00260349998
 capital = { envelope = 0.760076324, floor = 0.244696561, lumber = 6.01830004, tools = 0.0258900157 }
-K0 = 9.65
+K0 = 2
 A0 = 1.0
 known = true
 group = "building"
@@ -2610,7 +2610,7 @@ inputs = { mat_hemp = 3.78388411, mat_wire_iron = 15.6706379 }
 heat = 0
 labor = 0.0289723895
 capital = { mat_hemp = 7.56776821, mat_wire_iron = 31.3412758, tools = 0.288110476 }
-K0 = 3.65
+K0 = 5.32
 A0 = 1.0
 known = true
 group = "building"
@@ -2626,7 +2626,7 @@ inputs = { lumber = 3.06665558 }
 heat = 0
 labor = 0.000354378525
 capital = { lumber = 6.13331116, tools = 0.00352405057 }
-K0 = 10.9
+K0 = 2.18
 A0 = 1.0
 known = true
 group = "building"
@@ -2642,7 +2642,7 @@ inputs = { mat_tool_steel = 1 }
 heat = 0
 labor = 0.0732740598
 capital = { mat_tool_steel = 2, tools = 0.728660102 }
-K0 = 8.91
+K0 = 10.2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2658,7 +2658,7 @@ inputs = { el_w = 1 }
 heat = 0
 labor = 21.6002175
 capital = { el_w = 2, tools = 214.799299 }
-K0 = 0.463
+K0 = 2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2674,7 +2674,7 @@ inputs = { mat_tool_steel = 1 }
 heat = 0
 labor = 247.521368
 capital = { mat_tool_steel = 2, tools = 2461.42967 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2690,7 +2690,7 @@ inputs = { mat_carbide = 1 }
 heat = 0
 labor = 158.216783
 capital = { mat_carbide = 2, tools = 1573.35703 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2708,7 +2708,7 @@ inputs = { steel = 1 }
 heat = 0
 labor = 0.00491634072
 capital = { steel = 2, tools = 0.0488896253 }
-K0 = 82
+K0 = 16.4
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2725,7 +2725,7 @@ inputs = { bar_iron = 718.232044, iron = 607.734807, lumber = 13.7614679, machin
 heat = 0
 labor = 3.32890608
 capital = { bar_iron = 1436.46409, iron = 1215.46961, lumber = 27.5229358, machinery = 458.715596, tools = 33.1036802 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2742,7 +2742,7 @@ inputs = { bar_iron = 7.4252376, iron = 0.6187698, machinery = 91.7431193, mat_c
 heat = 0
 labor = 2.03591938
 capital = { bar_iron = 14.8504752, iron = 1.2375396, machinery = 183.486239, mat_cotton = 1.2375396, mat_wire_copper = 7.4252376, steel = 883.977901, tools = 20.2458172 }
-K0 = 0.141
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2760,7 +2760,7 @@ inputs = { bar_iron = 11.3562457, iron = 0.946353812, machinery = 26.3302752, ma
 heat = 0
 labor = 0.00290121715
 capital = { bar_iron = 22.7124915, iron = 1.89270762, machinery = 52.6605505, mat_cotton = 1.89270762, mat_natural_rubber = 2.20994475, mat_wire_copper = 14.6711629, steel = 11.0497238, tools = 0.0288506081 }
-K0 = 1.33
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2778,7 +2778,7 @@ inputs = { bar_iron = 11.0497238, machinery = 24.7706422, steel = 1.21546961 }
 heat = 0
 labor = 0.135092447
 capital = { bar_iron = 22.0994475, machinery = 49.5412844, steel = 2.43093923, tools = 1.34340142 }
-K0 = 1.94
+K0 = 2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2794,7 +2794,7 @@ inputs = { iron = 220.994475, machinery = 68.8073394, steel = 497.237569 }
 heat = 0
 labor = 2.03848174
 capital = { iron = 441.98895, machinery = 137.614679, steel = 994.475138, tools = 20.2712981 }
-K0 = 0.104
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2811,7 +2811,7 @@ inputs = { iron = 33.1491713, machinery = 13.7614679, steel = 16.5745856 }
 heat = 0
 labor = 0.154793744
 capital = { iron = 66.2983425, machinery = 27.5229358, steel = 33.1491713, tools = 1.53931726 }
-K0 = 1.24
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2828,7 +2828,7 @@ inputs = { lumber = 9.17431193, machinery = 11.4678899, mat_natural_rubber = 2.7
 heat = 0
 labor = 0.00500636277
 capital = { lumber = 18.3486239, machinery = 22.9357798, mat_natural_rubber = 5.52486188, steel = 66.2983425, tools = 0.0497848327 }
-K0 = 1.15
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2846,7 +2846,7 @@ inputs = { iron = 27.6243094, lumber = 55.0458716, machinery = 45.8715596, steel
 heat = 0
 labor = 0.458691482
 capital = { iron = 55.2486188, lumber = 110.091743, machinery = 91.7431193, steel = 88.3977901, tools = 4.56137114 }
-K0 = 0.302
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2863,7 +2863,7 @@ inputs = { bar_iron = 13.1033605, iron = 1.09194671, machinery = 229.357798, mat
 heat = 0
 labor = 5.50980603
 capital = { bar_iron = 26.2067209, iron = 2.18389341, machinery = 458.715596, mat_cotton = 2.18389341, mat_wire_copper = 13.1033605, steel = 2209.94475, tools = 54.7912294 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2881,7 +2881,7 @@ inputs = { bar_iron = 9.50905431, el_ni = 0.0690607735, iron = 0.727964471, mach
 heat = 0
 labor = 0.00465973481
 capital = { bar_iron = 19.0181086, el_ni = 0.138121547, iron = 1.45592894, machinery = 733.944954, mat_brass = 0.0966850829, mat_cotton = 1.45592894, mat_glass = 0.828729282, mat_wire_copper = 9.1775626, steel = 55.2486188, tools = 0.0463378561 }
-K0 = 0.146
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2899,7 +2899,7 @@ inputs = { bar_iron = 3.27584012, iron = 11.3227104, machinery = 13.7614679, mat
 heat = 0
 labor = 0.00894770242
 capital = { bar_iron = 6.55168024, iron = 22.6454209, machinery = 27.5229358, mat_cotton = 0.545973353, mat_silicon_electronic = 0.000552486188, mat_wire_copper = 5.49683459, steel = 132.624309, tools = 0.0889787432 }
-K0 = 0.824
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2917,7 +2917,7 @@ inputs = { iron = 0.533333333, lumber = 0.166055046, steel = 0.266666667 }
 heat = 0
 labor = 0.0135940799
 capital = { iron = 1.06666667, lumber = 0.332110092, steel = 0.533333333, tools = 0.13518377 }
-K0 = 9.9
+K0 = 13.2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2933,7 +2933,7 @@ inputs = { lumber = 0.311353211, mat_brass = 0.375, steel = 0.25 }
 heat = 0
 labor = 0.03990533
 capital = { lumber = 0.622706422, mat_brass = 0.75, steel = 0.5, tools = 0.396831046 }
-K0 = 3.36
+K0 = 9.32
 A0 = 1.0
 known = true
 group = "engineering"
@@ -2949,7 +2949,7 @@ inputs = { el_al = 2.76243094, machinery = 9.17431193, mat_glass = 0.102977901, 
 heat = 0
 labor = 0.00651534657
 capital = { el_al = 5.52486188, machinery = 18.3486239, mat_glass = 0.205955801, mat_silicon_electronic = 0.00820055249, mat_wire_copper = 16.8072486, steel = 99.6859116, tools = 0.0647906381 }
-K0 = 1.07
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -2969,7 +2969,7 @@ inputs = { envelope = 0.225424056, floor = 0.0698394573, lumber = 0.585125248 }
 heat = 0
 labor = 0.00683183693
 capital = { envelope = 0.450848112, floor = 0.139678915, lumber = 1.1702505, tools = 0.067937917 }
-K0 = 38.5
+K0 = 7.7
 A0 = 1.0
 known = true
 group = "building"
@@ -2985,7 +2985,7 @@ inputs = { mat_pewter = 1 }
 heat = 0
 labor = 0.00604300214
 capital = { mat_pewter = 2, tools = 0.0600934978 }
-K0 = 30.9
+K0 = 8.92
 A0 = 1.0
 known = true
 group = "engineering"
@@ -3002,7 +3002,7 @@ inputs = { bar_iron = 111.388525, iron = 165.745856, machining_medium = 0.010790
 heat = 0
 labor = 2.10400737
 capital = { bar_iron = 222.77705, iron = 331.491713, machining_medium = 0.0215814917, tools = 20.9229054 }
-K0 = 0.353
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3021,7 +3021,7 @@ inputs = { iron = 44.198895, machining_medium = 0.00323722376, mat_cotton = 1.10
 heat = 0
 labor = 0.0348373789
 capital = { iron = 88.3977901, machining_medium = 0.00647444751, mat_cotton = 2.20994475, mat_steel_magnet = 33.1491713, mat_wire_copper = 27.6243094, tools = 0.34643376 }
-K0 = 1.06
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3039,7 +3039,7 @@ inputs = { mat_wire_copper = 38.6740331, oil = 22.0994475, paper = 11.0253583, s
 heat = 0
 labor = 0.0159071225
 capital = { mat_wire_copper = 77.3480663, oil = 44.198895, paper = 22.0507166, steel = 198.895028, tools = 0.158185387 }
-K0 = 0.449
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3057,7 +3057,7 @@ inputs = { iron = 1.10497238, mat_wire_copper = 0.662983425, paper = 0.110253583
 heat = 0
 labor = 0.0252604851
 capital = { iron = 2.20994475, mat_wire_copper = 1.32596685, paper = 0.220507166, steel = 5.52486188, tools = 0.251198141 }
-K0 = 11.1
+K0 = 3.28
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3075,7 +3075,7 @@ inputs = { iron = 110.497238, machining_hard = 0.00552486188, steel = 55.2486188
 heat = 0
 labor = 0.0176695157
 capital = { iron = 220.994475, machining_hard = 0.0110497238, steel = 110.497238, tools = 0.175711174 }
-K0 = 0.518
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3093,7 +3093,7 @@ inputs = { el_ag = 0.00110497238, el_al = 0.110497238, mat_glass = 0.44198895, m
 heat = 0
 labor = 0.000160910389
 capital = { el_ag = 0.00220994475, el_al = 0.220994475, mat_glass = 0.883977901, mat_polyethylene = 0.110497238, mat_silicon_solar = 0.110497238, mat_wire_copper = 0.0331491713, steel = 1.65745856, tools = 0.00160014309 }
-K0 = 49.2
+K0 = 9.83
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3113,7 +3113,7 @@ inputs = { el_al = 0.306122449, el_c = 0.391000219, el_co = 0.0408163265, el_cu 
 heat = 0.710520325
 labor = 0.00144982724
 capital = { bricks = 0.0946204424, el_al = 0.612244898, el_c = 0.782000437, el_co = 0.0816326531, el_cu = 0.326530612, el_ni = 0.244897959, electricity = 1.4917696, iron = 0.863604369, iron_ore = 1.19943838, lumber = 0.0151768526, machinery = 0.00109872531, mat_brickwork_lime = 4.24636255, mat_concrete = 0.028066556, mat_polyethylene = 0.204081633, ore_lithium_brine_ore_rich_50_m = 59.7719841, steel = 0.00487283185, tools = 0.0144175342 }
-K0 = 39.3
+K0 = 10.7
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3131,7 +3131,7 @@ inputs = { el_al = 0.552486188, induction_motor = 0.3, mat_wire_copper = 1.10497
 heat = 0
 labor = 0.00053008547
 capital = { el_al = 1.10497238, mat_wire_copper = 2.20994475, steel = 6.62983425, tools = 0.00527133522 }
-K0 = 9.27
+K0 = 2.37
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3149,7 +3149,7 @@ inputs = { bar_iron = 11.0497238, lumber = 27.5229358, mat_leather = 2.76243094,
 heat = 0
 labor = 0.366182049
 capital = { bar_iron = 22.0994475, lumber = 55.0458716, mat_leather = 5.52486188, tools = 3.64142849, wool = 3.66972477 }
-K0 = 0.956
+K0 = 2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -3165,7 +3165,7 @@ inputs = { dynamo = 1, lumber = 137.614679, mat_glass = 11.0497238, mat_wire_cop
 heat = 0
 labor = 0.0659661918
 capital = { lumber = 275.229358, mat_glass = 22.0994475, mat_wire_copper = 220.994475, steel = 662.983425, tools = 0.655988383 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3185,7 +3185,7 @@ inputs = { diesel_engine = 20, el_al = 24348.2957, el_c = 839.419418, el_cu = 11
 heat = 9343.60642
 labor = 53.3727475
 capital = { el_al = 48696.5914, el_c = 1678.83884, el_cu = 2343.68622, electricity = 0.656240586, iron = 3347.80998, iron_ore = 3826.22924, lumber = 45.8602859, mat_brickwork_lime = 16407.6397, mat_concrete = 129.802345, steel = 44335.2534, tools = 530.755245 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3203,7 +3203,7 @@ inputs = { machining_medium = 0.0000558004576, mat_leather = 0.0357122928, mat_n
 heat = 0
 labor = 0.000106600129
 capital = { machining_medium = 0.000111600915, mat_leather = 0.0714245857, mat_natural_rubber = 0.214273757, steel = 1.71419006, tools = 0.00106006493 }
-K0 = 15.8
+K0 = 15.4
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3221,7 +3221,7 @@ inputs = { iron = 8.28729282, light_engine_petrol = 0.994475138, lumber = 4.5871
 heat = 0
 labor = 0.004888566
 capital = { iron = 16.5745856, light_engine_petrol = 1.98895028, lumber = 9.17431193, machining_medium = 0.00323722376, mat_brass = 2.20994475, mat_glass = 1.10497238, mat_leather = 2.20994475, mat_natural_rubber = 3.31491713, steel = 55.2486188, tools = 0.0486134248 }
-K0 = 1.49
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3240,7 +3240,7 @@ inputs = { building_2 = 0.0186169992, induction_motor = 0.0004, iron = 4.4198895
 heat = 0
 labor = 0.0030391567
 capital = { building_2 = 0.0372339984, induction_motor = 0.0008, iron = 8.83977901, light_engine_petrol = 1.98895028, lumber = 1.83486239, machining_hard = 0.000000552486188, machining_medium = 0.000863259669, mat_glass = 1.10497238, mat_natural_rubber = 2.76243094, steel = 42.0994475, tools = 0.0302223219 }
-K0 = 2.78
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3258,7 +3258,7 @@ inputs = { light_engine_petrol = 2.6519337, lumber = 45.8715596, machining_mediu
 heat = 0
 labor = 0.0309216524
 capital = { light_engine_petrol = 5.3038674, lumber = 91.7431193, machining_medium = 0.012948895, mat_glass = 11.0497238, mat_natural_rubber = 16.5745856, steel = 441.98895, tools = 0.307494555 }
-K0 = 0.234
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3276,7 +3276,7 @@ inputs = { iron = 38.6740331, light_engine_petrol = 1.32596685, machining_medium
 heat = 0
 labor = 0.00647882241
 capital = { iron = 77.3480663, light_engine_petrol = 2.6519337, machining_medium = 0.00431629834, steel = 44.198895, tools = 0.0644274305 }
-K0 = 1.34
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3294,7 +3294,7 @@ inputs = { diesel_engine = 0.6, machining_medium = 0.00863259669, mat_synthetic_
 heat = 0
 labor = 0.0306271605
 capital = { machining_medium = 0.0172651934, mat_synthetic_rubber = 22.0994475, steel = 552.486188, tools = 0.304566035 }
-K0 = 0.215
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3312,7 +3312,7 @@ inputs = { el_al = 0.344827586, light_engine_petrol = 0.310344828, steel = 0.344
 heat = 0
 labor = 0.000073521433
 capital = { el_al = 0.689655172, light_engine_petrol = 0.620689655, steel = 0.689655172, tools = 0.000731120058 }
-K0 = 32
+K0 = 18.8
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3330,7 +3330,7 @@ inputs = { bar_iron = 2.76243094, el_pb = 8.28729282, el_sb = 1.65745856, el_sn 
 heat = 0
 labor = 0.195796133
 capital = { bar_iron = 5.52486188, el_pb = 16.5745856, el_sb = 3.31491713, el_sn = 2.20994475, lumber = 45.8715596, tools = 1.9470578 }
-K0 = 1.24
+K0 = 2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -3348,7 +3348,7 @@ inputs = { envelope = 1196.89262, floor = 230.792909, lumber = 1124.25637 }
 heat = 0
 labor = 76.0902177
 capital = { envelope = 2393.78524, floor = 461.585819, lumber = 2248.51274, tools = 756.664854 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3365,7 +3365,7 @@ inputs = { el_cu = 0.117647059, el_zn = 0.117647059, lumber = 0.244198597, mat_b
 heat = 0
 labor = 0.000106606078
 capital = { el_cu = 0.235294118, el_zn = 0.235294118, lumber = 0.488397194, mat_brass = 0.588235294, mat_steel_magnet = 0.117647059, mat_wire_copper = 0.235294118, tools = 0.00106012408 }
-K0 = 16.3
+K0 = 12
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3383,7 +3383,7 @@ inputs = { el_c = 0.00497512438, iron = 0.497512438, lumber = 0.247843352, mat_s
 heat = 0
 labor = 0.000106606078
 capital = { el_c = 0.00995024876, iron = 0.995024876, lumber = 0.495686704, mat_steel_magnet = 0.199004975, mat_wire_copper = 0.199004975, tools = 0.00106012408 }
-K0 = 15.1
+K0 = 13
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3401,7 +3401,7 @@ inputs = { lumber = 0.593053735, mat_brass = 0.142857143, steel = 0.142857143 }
 heat = 0
 labor = 0.0239308068
 capital = { lumber = 1.18610747, mat_brass = 0.285714286, steel = 0.285714286, tools = 0.237975405 }
-K0 = 12.3
+K0 = 8.41
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3418,7 +3418,7 @@ inputs = { dynamo = 1, mat_glass = 2.76243094, mat_wire_copper = 27.6243094, ste
 heat = 0
 labor = 0.032688604
 capital = { mat_glass = 5.52486188, mat_wire_copper = 55.2486188, steel = 552.486188, tools = 0.325065672 }
-K0 = 0.208
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3437,7 +3437,7 @@ inputs = { cp_oxide_ca = 0.00113588619, cpd_hcl = 0.00180057866, crushed_bedded_
 heat = 0.00212624658
 labor = 0.000127729597
 capital = { cp_oxide_ca = 0.00227177238, cpd_hcl = 0.00360115732, crushed_bedded_barite_ore_rich_50_m = 0.0128071221, el_c = 0.000509821291, el_ni = 0.197368421, electricity = 0.000994963041, iron = 0.00324194022, mat_brickwork_lime = 0.0162097011, mat_glass = 1.64473684, mat_wire_copper = 0.131578947, mat_wire_tungsten = 0.0197368421, ore_natural_gas_field_ore_rich_54_m = 0.000113118103, tools = 0.00127018294 }
-K0 = 4.87
+K0 = 13.5
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3455,7 +3455,7 @@ inputs = { lumber = 0.588680679, mat_wire_copper = 0.0425411231, steel = 0.14180
 heat = 0
 labor = 0.0000952379879
 capital = { lumber = 1.17736136, mat_wire_copper = 0.0850822462, steel = 0.283607487, tools = 0.000947076252 }
-K0 = 19.8
+K0 = 9.22
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3492,7 +3492,7 @@ inputs = { cpd_h2so4 = 0.00973755346, el_pb = 0.0350551925, mat_ferrite_magnet =
 heat = 0
 labor = 0.000103965959
 capital = { cpd_h2so4 = 0.0194751069, el_pb = 0.0701103849, mat_ferrite_magnet = 0.155800855, mat_polyethylene = 1.56385109, mat_wire_copper = 0.155800855, tools = 0.00103386992 }
-K0 = 5.58
+K0 = 34
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3510,7 +3510,7 @@ inputs = { cpd_hf = 0.584795322, el_au = 0.00584795322, electricity = 57.0485896
 heat = 0
 labor = 0.0000599696506
 capital = { cpd_hf = 1.16959064, el_au = 0.0116959064, electricity = 114.097179, mat_silicon_electronic = 0.233918129, mat_wire_copper = 0.584795322, tools = 0.000596356908 }
-K0 = 1.18
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3582,7 +3582,7 @@ inputs = { lumber = 0.275229358, mat_glass = 0.828729282, mat_wire_copper = 0.05
 heat = 0
 labor = 0.000141356125
 capital = { lumber = 0.550458716, mat_glass = 1.65745856, mat_wire_copper = 0.110497238, steel = 0.220994475, tools = 0.00140568939 }
-K0 = 22.8
+K0 = 8.59
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3602,7 +3602,7 @@ inputs = { cpd_h2so4 = 0.000535932081, el_pb = 0.110497238, electricity = 0.0002
 heat = 0.00000128603265
 labor = 0.000317010161
 capital = { cpd_h2so4 = 0.00107186416, el_pb = 0.220994475, electricity = 0.000471952525, heat_pump = 0.0000000043383727, iron = 0.00541973189, lumber = 0.00374989095, mat_concrete = 0.0106136416, mat_glass = 1.98895028, mat_polyethylene = 0.552486188, mat_wire_copper = 0.165745856, steel = 0.00184270884, tools = 0.0031524479 }
-K0 = 29.1
+K0 = 11
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3620,7 +3620,7 @@ inputs = { el_al = 0.192817546, el_in = 0.0000482043866, mat_glass = 0.385635093
 heat = 0
 labor = 0.000105866079
 capital = { el_al = 0.385635093, el_in = 0.0000964087732, mat_glass = 0.771270186, mat_polyethylene = 0.771270186, mat_wire_copper = 0.0578452639, tools = 0.0010527653 }
-K0 = 62.6
+K0 = 15.4
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3638,7 +3638,7 @@ inputs = { integrated_circuit = 0.00582280291, mat_glass = 0.425643488, mat_poly
 heat = 0
 labor = 0.00010436522
 capital = { mat_glass = 0.851286976, mat_polyethylene = 0.34051479, mat_wire_copper = 0.0851286976, steel = 0.681029581, tools = 0.0010378403 }
-K0 = 15.2
+K0 = 10.1
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3656,7 +3656,7 @@ inputs = { el_al = 0.313463246, el_in = 0.0000522438744, lithium_battery = 0.153
 heat = 0
 labor = 0.0000835482877
 capital = { el_al = 0.626926493, el_in = 0.000104487749, mat_glass = 0.313463246, mat_polyethylene = 0.522438744, mat_wire_copper = 0.104487749, tools = 0.000830830227 }
-K0 = 12.7
+K0 = 7.49
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3674,7 +3674,7 @@ inputs = { integrated_circuit = 0.0311964097, lithium_battery = 0.0893932207, ma
 heat = 0
 labor = 0.0000855742589
 capital = { mat_polyethylene = 1.45948115, mat_wire_copper = 0.145948115, tools = 0.000850977117 }
-K0 = 2.44
+K0 = 3.57
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3694,7 +3694,7 @@ inputs = { el_al = 0.14522219, el_au = 0.00014522219, el_c = 0.000089658754, el_
 heat = 0.000169006184
 labor = 0.000399598153
 capital = { el_al = 0.29044438, el_au = 0.00029044438, el_c = 0.000179317508, el_cl = 0.000596788761, el_in = 0.0000968147933, electricity = 0.000717581011, iron = 0.00898876765, lumber = 0.00620017232, mat_brickwork_lime = 0.000138173067, mat_concrete = 0.0175488855, mat_glass = 0.29044438, mat_ndfeb = 0.00968147933, mat_wire_copper = 0.14522219, min_quartz = 0.000172645422, ore_natural_gas_field_ore_rich_54_m = 0.0000297264969, steel = 0.00304678523, tools = 0.00397372865 }
-K0 = 3.06
+K0 = 2.76
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3712,7 +3712,7 @@ inputs = { lumber = 0.754795663, mat_brass = 0.0909090909 }
 heat = 0
 labor = 0.0554032397
 capital = { lumber = 1.50959133, mat_brass = 0.181818182, tools = 0.550947094 }
-K0 = 2.42
+K0 = 6.83
 A0 = 1.0
 known = true
 group = "engineering"
@@ -3728,7 +3728,7 @@ inputs = { lumber = 0.311330408, machining_medium = 0.0000732368235, mat_brass =
 heat = 0
 labor = 0.125688532
 capital = { lumber = 0.622660817, machining_medium = 0.000146473647, mat_brass = 0.999926763, steel = 0.249981691, tools = 1.24988596 }
-K0 = 2.27
+K0 = 6.27
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3745,7 +3745,7 @@ inputs = { el_c = 0.00355745286, el_pt = 0.000355745286, mat_brass = 0.106723586
 heat = 0
 labor = 0.000106606078
 capital = { el_c = 0.00711490573, el_pt = 0.000711490573, mat_brass = 0.213447172, mat_glass = 1.77872643, tools = 0.00106012408 }
-K0 = 4.5
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3764,7 +3764,7 @@ inputs = { electricity = 0.00979857696, mat_brass = 0.104821803, mat_glass = 0.8
 heat = 0
 labor = 0.000176906595
 capital = { el_pb = 0.0886702018, electricity = 0.0195971539, lumber = 0.0283756686, mat_brass = 0.209643606, mat_glass = 1.74703005, mat_wire_copper = 0.034940601, mat_wire_tungsten = 0.00139762404, tools = 0.00175921435 }
-K0 = 39.9
+K0 = 14.2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3782,7 +3782,7 @@ inputs = { iron = 0.666631946, lumber = 0.166046398, machining_medium = 0.000052
 heat = 0
 labor = 0.0192465667
 capital = { iron = 1.33326389, lumber = 0.332092795, machining_medium = 0.000104161242, steel = 0.266652779, tools = 0.191393861 }
-K0 = 13.1
+K0 = 11.8
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3799,7 +3799,7 @@ inputs = { induction_motor = 0.03, mat_polyethylene = 0.276243094, mat_stainless
 heat = 0
 labor = 0.000341610636
 capital = { mat_polyethylene = 0.552486188, mat_stainless = 0.552486188, mat_synthetic_rubber = 0.220994475, mat_wire_copper = 0.110497238, steel = 4.97237569, tools = 0.0033970827 }
-K0 = 21.6
+K0 = 4.31
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3817,7 +3817,7 @@ inputs = { el_al = 0.110497238, induction_motor = 0.02, mat_glass_wool = 0.27624
 heat = 0
 labor = 0.000294491928
 capital = { el_al = 0.220994475, mat_glass_wool = 0.552486188, mat_wire_copper = 0.331491713, steel = 4.4198895, tools = 0.00292851957 }
-K0 = 28.3
+K0 = 5.66
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3835,7 +3835,7 @@ inputs = { el_al = 0.2034588, induction_motor = 0.0184130214, mat_cotton = 0.101
 heat = 0
 labor = 0.0000976047508
 capital = { el_al = 0.406917599, mat_cotton = 0.2034588, steel = 1.2207528, tools = 0.000970612081 }
-K0 = 39.6
+K0 = 19.1
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3853,7 +3853,7 @@ inputs = { iron = 2.76243094, mat_brass = 0.0552486188 }
 heat = 0
 labor = 0.00617781312
 capital = { iron = 5.52486188, mat_brass = 0.110497238, tools = 0.0614341003 }
-K0 = 32
+K0 = 6.41
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3870,7 +3870,7 @@ inputs = { integrated_circuit = 0.000280249307, mat_ferrite_magnet = 0.016388848
 heat = 0
 labor = 0.000106576202
 capital = { mat_ferrite_magnet = 0.0327776967, mat_glass = 0.163888484, mat_wire_copper = 0.163888484, steel = 1.63888484, tools = 0.00105982698 }
-K0 = 78.3
+K0 = 15.7
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3888,7 +3888,7 @@ inputs = { el_al = 0.276243094, induction_motor = 0.15, mat_wire_copper = 0.2762
 heat = 0
 labor = 0.000176695157
 capital = { el_al = 0.552486188, mat_wire_copper = 0.552486188, steel = 2.20994475, tools = 0.00175711174 }
-K0 = 28.7
+K0 = 6.65
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3908,7 +3908,7 @@ inputs = { calcium_carbonate = 0.0182169958, chemicals = 0.0366577876, furnace_1
 heat = 1.20931014
 labor = 0.0436638252
 capital = { bar_iron = 0.00155005499, bricks = 0.0920362374, calcium_carbonate = 0.0364339916, chemicals = 0.0733155753, furnace_1400 = 0.00317259603, iron = 0.0387513747, lumber = 0.0866252637, machinery = 0.00106871772, mat_brass = 1.5, mat_wire_iron = 0.25, min_magnesite = 0.0209192636, min_quartz = 0.15, tools = 0.434206695 }
-K0 = 6.37
+K0 = 11.8
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3926,7 +3926,7 @@ inputs = { bar_iron = 1.65745856, lumber = 6.88073394 }
 heat = 0
 labor = 0.0245628471
 capital = { bar_iron = 3.31491713, lumber = 13.7614679, tools = 0.244260612 }
-K0 = 4.61
+K0 = 2
 A0 = 1.0
 known = true
 group = "engineering"
@@ -3942,7 +3942,7 @@ inputs = { bar_iron = 16.5745856, iron = 11.0497238, lumber = 45.8715596 }
 heat = 0
 labor = 0.312428938
 capital = { bar_iron = 33.1491713, iron = 22.0994475, lumber = 91.7431193, tools = 3.10689079 }
-K0 = 0.622
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3976,7 +3976,7 @@ inputs = { induction_motor = 0.05, mat_natural_rubber = 0.165745856, mat_stainle
 heat = 0
 labor = 0.000135466287
 capital = { mat_natural_rubber = 0.331491713, mat_stainless = 2.20994475, tools = 0.001347119 }
-K0 = 16.7
+K0 = 3.34
 A0 = 1.0
 known = false
 group = "engineering"
@@ -3994,7 +3994,7 @@ inputs = { bar_iron = 1.10497238, lumber = 4.58715596 }
 heat = 0
 labor = 0.0293943178
 capital = { bar_iron = 2.20994475, lumber = 9.17431193, tools = 0.292306262 }
-K0 = 6.85
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4011,7 +4011,7 @@ inputs = { bar_iron = 0.552486188, lumber = 3.66972477 }
 heat = 0
 labor = 0.0283385722
 capital = { bar_iron = 1.10497238, lumber = 7.33944954, tools = 0.281807599 }
-K0 = 8.66
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4028,7 +4028,7 @@ inputs = { iron = 11.0497238, lumber = 27.5229358, mat_brass = 1.65745856 }
 heat = 0
 labor = 0.242851195
 capital = { iron = 22.0994475, lumber = 55.0458716, mat_brass = 3.31491713, tools = 2.41498802 }
-K0 = 1.01
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4045,7 +4045,7 @@ inputs = { bar_iron = 3.31491713, iron = 27.6243094, lumber = 1.83486239 }
 heat = 0
 labor = 0.0969427145
 capital = { bar_iron = 6.62983425, iron = 55.2486188, lumber = 3.66972477, tools = 0.964028585 }
-K0 = 2.38
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4062,7 +4062,7 @@ inputs = { iron = 44.198895, mat_brass = 1.10497238, steel = 2.76243094 }
 heat = 0
 labor = 0.405989806
 capital = { iron = 88.3977901, mat_brass = 2.20994475, steel = 5.52486188, tools = 4.03728924 }
-K0 = 1.77
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4079,7 +4079,7 @@ inputs = { bar_iron = 220.994475, high_pressure_engine = 0.2, iron = 828.729282 
 heat = 0
 labor = 0.111906933
 capital = { bar_iron = 441.98895, iron = 1657.45856, tools = 1.11283744 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4097,7 +4097,7 @@ inputs = { iron = 2.76243094, mat_brass = 0.276243094, steel = 1.65745856 }
 heat = 0
 labor = 0.0343762662
 capital = { iron = 5.52486188, mat_brass = 0.552486188, steel = 3.31491713, tools = 0.341848311 }
-K0 = 8.2
+K0 = 3.54
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4114,7 +4114,7 @@ inputs = { bar_iron = 1104.97238, high_pressure_engine = 1, iron = 441.98895 }
 heat = 0
 labor = 0.16491548
 capital = { bar_iron = 2209.94475, iron = 883.977901, tools = 1.63997096 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4132,7 +4132,7 @@ inputs = { building_2 = 558.509976, mat_brass = 1.10497238, mat_glass = 1.104972
 heat = 0
 labor = 0.00435848053
 capital = { building_2 = 1117.01995, mat_brass = 2.20994475, mat_glass = 2.20994475, steel = 22.0994475, tools = 0.0433420896, wool = 91.7431193 }
-K0 = 0.1
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4151,7 +4151,7 @@ inputs = { cpd_h2so4 = 0.214972646, cpd_nano3 = 0.372611654, el_ag = 0.002762430
 heat = 0
 labor = 0.000301180119
 capital = { cpd_h2so4 = 0.429945291, cpd_nano3 = 0.745223307, el_ag = 0.00552486188, el_pb = 0.119530643, lumber = 0.0382514288, ore_natural_gas_field_ore_rich_54_m = 0.00996550421, paper = 4.41014333, tools = 0.00299502903 }
-K0 = 16
+K0 = 12.1
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4169,7 +4169,7 @@ inputs = { el_al = 5.52486188, induction_motor = 0.6, mat_wire_copper = 1.657458
 heat = 0
 labor = 0.004888566
 capital = { el_al = 11.0497238, mat_wire_copper = 3.31491713, steel = 77.3480663, tools = 0.0486134248 }
-K0 = 1.76
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4187,7 +4187,7 @@ inputs = { el_al = 6.62983425, el_pt = 0.000165745856, industrial_robot = 0.0002
 heat = 0
 labor = 0.0068322304
 capital = { el_al = 13.2596685, el_pt = 0.000331491713, light_engine_petrol = 10.6077348, mat_glass = 4.4198895, mat_nylon = 2.20994475, mat_polyethylene = 8.83977901, mat_pvc = 3.31491713, mat_synthetic_rubber = 5.52486188, mat_wire_copper = 2.20994475, steel = 88.3977901, tools = 0.0679418297 }
-K0 = 1.35
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"
@@ -4205,7 +4205,7 @@ inputs = { el_al = 13.8121547, induction_motor = 10, industrial_robot = 0.0002, 
 heat = 0
 labor = 0.0071944378
 capital = { el_al = 27.6243094, mat_glass = 4.4198895, mat_ndfeb = 0.165745856, mat_polyethylene = 13.2596685, mat_synthetic_rubber = 5.52486188, mat_wire_copper = 6.62983425, steel = 77.3480663, tools = 0.0715437331 }
-K0 = 0.62
+K0 = 2
 A0 = 1.0
 known = false
 group = "engineering"

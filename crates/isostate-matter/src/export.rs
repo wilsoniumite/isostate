@@ -78,8 +78,6 @@ pub struct Load {
     pub least_k0: f64,
     pub most_k0: f64,
     pub usual_value: f64,
-    /// hours a month a works' output is worth at most, at its usual size
-    pub most_value: f64,
     /// months of its hands' wages a trade of the hand holds in tools
     pub tool_months: f64,
 }
@@ -615,12 +613,12 @@ pub fn export(root: &Path) -> Result<Export, String> {
     let (prices, by) = compile::recursion(&world, &fixed, rule);
     for c in cards.values_mut() {
         c.price = prices[&c.name];
-        // never more loads a month than are worth `most_value` hours at the game's price (see `plant`), the
-        // least size of two loads too, where a load is dear: a works of 1750 made a few kilograms of platinum a
-        // month, not two loads of it; but at least a tenth of a load
-        let most = (ch.load.most_value * hand.chosen.wage / HOURS_A_MONTH / c.price).max(0.1);
-        if c.price > 0.0 && c.k0 > most {
-            c.k0 = sig(most, 3);
+        // the usual size where no source names the least works: as many loads as are worth `usual_value` hours at the
+        // game's own price (until 18 December 2026 at matter's first decade's, which for a floor of a house was a
+        // twentieth of the game's, and then held under `most_value` hours at the game's price: a cap)
+        if c.k0.is_nan() {
+            let worth_h = c.price / hand.chosen.wage * HOURS_A_MONTH;
+            c.k0 = sig((ch.load.usual_value / worth_h.max(1e-9)).clamp(ch.load.least_k0, ch.load.most_k0), 3);
         }
     }
 
@@ -701,7 +699,6 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
     need: Option<&String>, land: Option<&LandGood>) -> Result<Good, String> {
     let row = &mx.hm.rows[r];
     let q = row.out_of(g) - row.in_of(g);
-    let p_year = mx.prices_at(cache, year).p[g];
     let (per, kg) = map_load(map, unit_kg, g, mx);
     let s = per / q;
     let name = game_name(mx, g);
@@ -770,7 +767,7 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
     inputs.retain(|_, v| *v > 0.0);
     // the plant: matter's bills for the rows it runs, their goods folded to the world's
     let no_bill = bill_at(mx, cache, year, r).is_none();
-    let (capital, bill, k0) = plant(mx, ch, &f, &acc, tools_h, labor, (r, year), g, per, share, p_year)?;
+    let (capital, bill, k0) = plant(mx, ch, &f, &acc, tools_h, labor, (r, year), g, per, share)?;
     let label = ch.label.get(&name).cloned().unwrap_or_else(|| display(mx, g));
     Ok(Good {
         g, key: mx.key(g), name, label, year, row: r, per, kg, need: need.cloned(), land: land.cloned(), acc, labor, inputs, heat, capital, bill, k0, share, others,
@@ -820,17 +817,14 @@ const TOOLS: &str = "tools";
 /// (choices.toml, [load]). Matter's generic plant charge for rows with no bill (a fifth of their hours a year) is not
 /// taken: a value with no goods named, and one that sized the plant of a weaver at more than a year of his work.
 ///
-/// Its usual size is matter's least works for its own row, where the bill gives one, else as many loads as are
-/// worth `usual_value` hours; and never more than are worth `most_value` hours a month at the game's price (set
-/// once the prices are known, in `export`), since matter's least works are today's (a platinum roaster's least
-/// works was 58 tonnes of platinum a month).
+/// Its usual size is the least works of its own row's bill, where a source names that works at work in its time
+/// (not an estimate, nor copied from another kind's bill); else nought here (NaN), and as many loads as are worth
+/// `usual_value` hours at the game's price once the prices are known (`export`).
 #[allow(clippy::too_many_arguments)]
-fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: f64, (r, year): (usize, i32), g: usize, per: f64, share: f64, p_year: f64)
+fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: f64, (r, year): (usize, i32), g: usize, per: f64, share: f64)
     -> Result<(BTreeMap<String, f64>, String, f64), String> {
     let row = &mx.hm.rows[r];
     let s = per / (row.out_of(g) - row.in_of(g));
-    let value_h = per * p_year;
-    let usual = (ch.load.usual_value / value_h.max(1e-9)).clamp(ch.load.least_k0, ch.load.most_k0);
     // every row the card runs, with how much of it a load takes
     let mut rows = vec![(r, s)];
     for (key, (rname, amount)) in &acc.folds {
@@ -855,8 +849,15 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: 
                 }
                 hours += b.build_hours * a_year;
                 if ri == r {
-                    if b.least > 0.0 && b.least.is_finite() {
-                        k0 = Some((b.least / (a_year / 12.0)).clamp(ch.load.least_k0, ch.load.most_k0));
+                    // the bill's least works, a year, in loads of monthly capacity (until 18 December 2026 divided
+                    // by a month's output, which made every least works twelve times its source's), where a source
+                    // names it: an estimated least (one furnace of a copper works taken for a tin smelter) or one
+                    // copied from another kind's bill (`from`: a brickyard's least is not a porcelain works') is no
+                    // works anybody saw, and the card takes the usual size (`export`)
+                    let read = crate::plant_bills::data_of(&b.key)
+                        .is_none_or(|d| d.from.is_none() && d.least.as_ref().is_some_and(|l| !l.src.is_empty() && l.est.is_empty()));
+                    if read && b.least > 0.0 && b.least.is_finite() {
+                        k0 = Some((b.least / a_year).clamp(ch.load.least_k0, ch.load.most_k0));
                     }
                     named.insert(0, format!("{} (life {} years{})", b.key, b.life_years, if b.estimated { ", estimated" } else { "" }));
                 } else if !named.iter().any(|n: &String| n.starts_with(&b.key)) {
@@ -890,7 +891,7 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: 
     if bare > 0 && main_billed {
         let _ = write!(bill, "; {bare} folded rows with no bill");
     }
-    Ok((capital, bill, sig(k0.unwrap_or(usual), 3)))
+    Ok((capital, bill, k0.map_or(f64::NAN, |k| sig(k, 3))))
 }
 
 /// A good's label from matter's name of it (make_world.py's `display`).
