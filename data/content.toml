@@ -830,7 +830,7 @@ stage = 0
 label = "Improved husbandry"
 discover = { grain = "x25", tools = "x30" }
 headline = "New rotations at {town}"
-story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. Yields climb."
+story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. The corn an acre stays as it was."
 
 # The land machines' quality (docs/rules/machines.md, "How it works"): a learning curve on all of `learns_on` ever
 # made, by any method, held under a ceiling. Under `machines.rungs` the ceiling is this ladder (step 4,

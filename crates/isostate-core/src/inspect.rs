@@ -1000,7 +1000,7 @@ pub(crate) fn technique_words(name: &str) -> Option<&'static str> {
         "steam_pumping" => "steam engines drain the pits, so that the mines can go deeper",
         "wagonway" => "iron wagonways are laid at the pits, so that one horse hauls what four did",
         "railway" => "railways may be laid between the towns, and goods go by rail",
-        "improved_husbandry" => "the farms sow turnips and clover in place of fallow and keep more stock through the winter, so that yields climb",
+        "improved_husbandry" => "the farms sow turnips and clover in place of fallow; the corn an acre stays as it was, and the fodder for the stock is not yet grown on the farms",
         "farm_machinery" => "machines come to the farms, so that fewer hands bring in the same harvest",
         "breeding" => "bred seed and stock, and sprays against blight, make the same field give more",
         "managed_woodland" => "woods are planted and felled in rotation, so that the woods of the town's market area grow back faster",

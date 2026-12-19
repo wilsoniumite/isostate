@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the farm's two faults: A at the rows' own hands a square, and 1750's
-# hours a tonne
-1750-1775 economy  0xba36aa7040415b98
-1750-1775 books    0x2c6678a006d71b7a
-1750-1775 news     0x3b484fac130bc4cd
-1750-1775 run.bin  0x418e69dcb38d21b6
+# Taken: improved husbandry lifts no farm or pasture, and farm machinery's
+# lift is read at its ceiling (the growth piece, 19 December 2026)
+1750-1775 economy  0x4c8fb5343bf5ca65
+1750-1775 books    0x746411296094a57a
+1750-1775 news     0x4d9f5113403d1edc
+1750-1775 run.bin  0x6b59c3d95cdfef48
