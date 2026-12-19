@@ -767,6 +767,119 @@ pub(crate) fn quant(p: (f32, f32)) -> [u16; 2] {
     [(p.0 * UNIT).round().clamp(0.0, u16::MAX as f32) as u16, (p.1 * UNIT).round().clamp(0.0, u16::MAX as f32) as u16]
 }
 
+// ---------------------------------------------------------------- the line as it runs
+
+/// A course as it runs over the ground, and as the viewer draws it: through
+/// every point the book keeps, with points put in along each straight length
+/// longer than twice `SPACING`, every `SPACING` or closer, and `CORNER`
+/// either side of each corner where the length has room; a chain of the
+/// railways' curves through them (Hermite's, its handles 0.9 of the chord),
+/// each running from the point before toward the point after, and leaving
+/// and reaching the two places along the course's own first and last lengths.
+/// Every 0.04 of a cell or closer. A course of two points is its straight line.
+///
+/// The crossings read a link's water on this line (`crossings::read_course`),
+/// and the viewer draws it (`road_course::eased`), so the water a road is
+/// drawn over is the water the run holds a crossing for, to the bit. The
+/// arithmetic is glam's, step for step, so the viewer's line did not move.
+pub fn eased(pts: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    let n = pts.len();
+    if n <= 2 {
+        return pts.to_vec();
+    }
+    let all = spaced(pts);
+    let last = all.len() - 1;
+    let (a, b) = (all[0], all[last]);
+    let da = unit_or(sub(pts[1], pts[0]), (1.0, 0.0));
+    let db = unit_or(sub(pts[n - 1], pts[n - 2]), (1.0, 0.0));
+    let mut stops: Vec<((f32, f32), (f32, f32))> = vec![(a, da)];
+    for i in 1..last {
+        stops.push((all[i], unit_or(sub(all[i + 1], all[i - 1]), da)));
+    }
+    stops.push((b, db));
+    let mut out = vec![a];
+    for w in stops.windows(2) {
+        let k = ((dist(w[0].0, w[1].0) / 0.04).ceil() as usize).max(2);
+        out.extend((1..=k).map(|i| hermite(w[0].0, w[0].1, w[1].0, w[1].1, i as f32 / k as f32)));
+    }
+    // (the last point is the place itself, to the bit)
+    if let Some(p) = out.last_mut() {
+        *p = b;
+    }
+    out
+}
+
+/// How far apart `eased` puts the points along a long straight length, and
+/// how far from a corner the point either side of it stands, in cells.
+pub const SPACING: f32 = 0.15;
+pub const CORNER: f32 = 0.04;
+
+fn sub(p: (f32, f32), q: (f32, f32)) -> (f32, f32) {
+    (p.0 - q.0, p.1 - q.1)
+}
+
+fn dist(p: (f32, f32), q: (f32, f32)) -> f32 {
+    let d = sub(p, q);
+    (d.0 * d.0 + d.1 * d.1).sqrt()
+}
+
+/// `d` made of length one, or `or` where it has none (glam's `normalize_or`).
+fn unit_or(d: (f32, f32), or: (f32, f32)) -> (f32, f32) {
+    let rcp = 1.0 / (d.0 * d.0 + d.1 * d.1).sqrt();
+    if rcp.is_finite() && rcp > 0.0 {
+        (d.0 * rcp, d.1 * rcp)
+    } else {
+        or
+    }
+}
+
+/// The point `t` (0 to 1) of the railways' curve from `a`, leaving along
+/// `da`, to `b`, arriving along `db` (the viewer's `course::Ends::point`).
+fn hermite(a: (f32, f32), da: (f32, f32), b: (f32, f32), db: (f32, f32), t: f32) -> (f32, f32) {
+    let chord = dist(a, b);
+    let (ta, tb) = ((da.0 * chord * 0.9, da.1 * chord * 0.9), (db.0 * chord * 0.9, db.1 * chord * 0.9));
+    let (t2, t3) = (t * t, t * t * t);
+    let (h0, h1, h2, h3) = (2.0 * t3 - 3.0 * t2 + 1.0, t3 - 2.0 * t2 + t, -2.0 * t3 + 3.0 * t2, t3 - t2);
+    (a.0 * h0 + ta.0 * h1 + b.0 * h2 + tb.0 * h3, a.1 * h0 + ta.1 * h1 + b.1 * h2 + tb.1 * h3)
+}
+
+/// The points of `eased`'s curve before the curve: the course's own, with
+/// points put in along its straight lengths. A canal's levels are kept at these.
+pub fn spaced(taut: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    let n = taut.len();
+    let mut out = vec![taut[0]];
+    for (i, w) in taut.windows(2).enumerate() {
+        let len = dist(w[0], w[1]);
+        let k = if len > 2.0 * SPACING { (len / SPACING).ceil() as usize } else { 1 };
+        let mut at: Vec<f32> = (1..=k).map(|j| len * j as f32 / k as f32).collect();
+        // (a corner at either end of the length: a point CORNER from it, where there is room)
+        if len > 3.0 * CORNER {
+            if i > 0 {
+                at.push(CORNER);
+            }
+            if i + 2 < n {
+                at.push(len - CORNER);
+            }
+        }
+        at.sort_by(f32::total_cmp);
+        at.dedup_by(|x, y| (*x - *y).abs() < 0.5 * CORNER);
+        // (the end itself is last, to the bit)
+        if let Some(t) = at.last_mut() {
+            *t = len;
+        }
+        out.extend(at.into_iter().map(|t| {
+            if t >= len {
+                w[1]
+            } else {
+                // (glam's `lerp`: the one end times 1 - s and the other times s)
+                let s = t / len;
+                (w[0].0 * (1.0 - s) + w[1].0 * s, w[0].1 * (1.0 - s) + w[1].1 * s)
+            }
+        }));
+    }
+    out
+}
+
 // ---------------------------------------------------------------- the year
 
 /// The link of square c in slot s, its other end, and the level of road on both.
@@ -860,7 +973,7 @@ pub fn open(st: &mut State, C: &Content, P: &Params, year: i64) {
         }
     }
     let y16 = (year - 1).clamp(i16::MIN as i64, i16::MAX as i64) as i16;
-    find(st, &links, y16);
+    find(st, P, &links, y16);
     for &l in &links {
         st.wc.drawn[l] = true;
     }
@@ -910,7 +1023,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             }
         }
     }
-    find(st, &new, year.clamp(i16::MIN as i64, i16::MAX as i64) as i16);
+    find(st, P, &new, year.clamp(i16::MIN as i64, i16::MAX as i64) as i16);
     lay_near(st);
     tell(st);
 }
@@ -1015,7 +1128,7 @@ pub fn plan(st: &mut State, links: &[usize]) {
 }
 
 /// Places for the cells of `links` that have none, then a course for each link.
-fn find(st: &mut State, links: &[usize], year: i16) {
+fn find(st: &mut State, P: &Params, links: &[usize], year: i16) {
     if links.is_empty() {
         return;
     }
@@ -1049,6 +1162,11 @@ fn find(st: &mut State, links: &[usize], year: i16) {
         st.wc.found.0 += 1;
     }
     let town: Vec<bool> = st.urban.clone();
+    // the rivers, to read each course's water on (`crossings::read_course`)
+    let rivers = match st.world.landform.as_deref() {
+        Some(lf) if crossings::active(st, P) => crossings::river_index(&OnLand { lf, w, h }),
+        _ => Vec::new(),
+    };
     for &l in links {
         let (c, m) = (l / 4, other(l));
         let lv = st.road[c].min(3).min(st.road[m].min(3));
@@ -1065,6 +1183,11 @@ fn find(st: &mut State, links: &[usize], year: i16) {
             st.wc.made.insert(l as u32, samples);
         }
         wear_course(&mut st.wc, w, h, &laid.course.pts);
+        // the water the course crosses, as it runs: the link's crossings from now on
+        if !rivers.is_empty() {
+            let line = eased(&laid.course.pts.iter().map(|&p| CourseBook::at(p)).collect::<Vec<_>>());
+            crossings::read_course(st, P, &rivers, c, m, &line);
+        }
         st.wc.courses.insert(l as u32, laid.course);
         st.wc.new_courses.push(l as u32);
         st.wc.found.1 += 1;
