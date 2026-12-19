@@ -1311,7 +1311,7 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
         } else {
             req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0)
         };
-        let hz = crate::tech::chance(P, p);
+        let hz = crate::tech::chance_of(P, C, k, p);
         let met = if p >= 1.0 && req.is_empty() { ", every idea it needs being known" } else if p >= 1.0 { ", every amount being met" } else { "" };
         let chance = if hz < 0.0005 { "less than one in a thousand".to_string() } else { fmt_pct(hz, 1) };
         out.push_str(&format!(" As things stand a draw at the year's end finds it with a chance of {chance} a year{met}."));

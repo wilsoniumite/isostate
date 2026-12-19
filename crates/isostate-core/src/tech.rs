@@ -63,6 +63,18 @@ pub fn chance(P: &Params, progress: f64) -> f64 {
     P.discovery_rate * p4 / (1.0 + p4)
 }
 
+/// The chance that idea `t` is found in a year, at `progress`: `chance`, but
+/// for an idea laid on the ideas it waited on in history (`Content::tech_lag`),
+/// which under `tree.causes` is found at one over science's lag (`tree.lag`)
+/// once its parents are known: the years from a parent to its child were
+/// history's, not the 5.6 of `discovery_rate` (docs/rules/tree.md).
+pub fn chance_of(P: &Params, C: &Content, t: usize, progress: f64) -> f64 {
+    if P.tree.causes && C.tech_lag.get(t).copied().unwrap_or(false) && progress.is_finite() {
+        return if progress >= 1.0 { 1.0 / P.tree.lag.max(1.0) } else { 0.0 };
+    }
+    chance(P, progress)
+}
+
 /// The first year idea `t` may be found on the island: the content's floor
 /// (`found_after`, 0 for none). Under `tree.causes` there is no floor.
 pub fn sought_from(C: &Content, t: usize) -> i64 {
@@ -166,7 +178,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         }
         let min_ratio = req.iter().map(|&g| made_for(st, C, t, g) / X0[g]).fold(f64::INFINITY, f64::min);
         let progress = if parents_wait { 0.0 } else if req.is_empty() { 1.0 } else { min_ratio.max(0.0) };
-        let hz = chance(P, progress);
+        let hz = chance_of(P, C, t, progress);
         let hit = random(rng) < hz;
         // a pinned idea takes its year's number as the loop would, so that the
         // island's draws stay its own until the pin changes a find

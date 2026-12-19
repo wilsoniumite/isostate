@@ -54,7 +54,8 @@ pub struct Choices {
     #[serde(default)]
     pub buyer: Vec<Buyer>,
     #[serde(default)]
-    pub medicine: Vec<Medicine>,
+    pub idea: Vec<Idea>,
+    pub lag: Lag,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -188,15 +189,29 @@ pub struct Buyer {
     pub who: String,
 }
 
-/// One of medicine's ideas (`data/content.toml`, docs/rules/people.md) as the Matter world finds it: after
-/// the ideas it waited on, which the export writes as its parents, and on no total of goods of its own.
+/// An idea of the tree (`data/content.toml`: a works, an invention or one of medicine's) as the Matter
+/// world finds it: after the ideas it waited on in history, which the export writes as its parents, and on
+/// no total of goods; where it waited on a scale of making, on years of the region's own making of 1750
+/// ("x25"), never on a count, which would be in the thirty goods' units.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Medicine {
+pub struct Idea {
     pub name: String,
+    #[serde(default)]
     pub needs: Vec<String>,
+    /// years of the region's own making in 1750, each "xN"
+    #[serde(default)]
+    pub discover: BTreeMap<String, String>,
     /// what history says it waited on, written above it in the world
     pub why: String,
+}
+
+/// Science's lag (the core's `tree.lag`): the mean of the years from an idea's last parent to it, over the
+/// pairs of `[[idea]]` both of whose years history's table gives (`data/abroad_history.toml`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lag {
+    pub years: f64,
 }
 
 pub fn read_choices(text: &str) -> Result<Choices, String> {
@@ -263,6 +278,9 @@ struct BaseWorld {
     game: Game,
     overlay: String,
     tasks: String,
+    /// the tree's inventions by name (`[[tech]]` of data/content.toml), which are ideas of the game as its
+    /// works are
+    techs: BTreeSet<String>,
 }
 
 fn base_world(mx: &mut Matter, root: &Path, ch: &Choices) -> Result<BaseWorld, String> {
@@ -298,7 +316,9 @@ fn base_world(mx: &mut Matter, root: &Path, ch: &Choices) -> Result<BaseWorld, S
     for t in std::mem::take(&mut h.technique) {
         t.add(mx, &mut traded, &mut h)?;
     }
-    Ok(BaseWorld { written, hand: h, game, overlay, tasks: ctasks })
+    let techs = toml::from_str::<toml::Value>(&content).map_err(|e| format!("data/content.toml: {e}"))?.get("tech").and_then(|t| t.as_array()).into_iter().flatten()
+        .filter_map(|t| t.get("name").and_then(|n| n.as_str()).map(str::to_string)).collect();
+    Ok(BaseWorld { written, hand: h, game, overlay, tasks: ctasks, techs })
 }
 
 /// Lays an overlay's goods, sectors and methods over a game by name, as `tree.world` does.
@@ -1267,24 +1287,55 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             }
         }
     }
-    // medicine's ideas: their parents, and no threshold of goods (the tree's, in the thirty goods' units, is replaced
-    // whole by an empty one); each parent must be an idea of the game, or the core would leave the idea out
-    let ideas: BTreeSet<String> = base.game.methods.iter().map(|m| m.name.clone()).chain(cards.values().filter(|c| c.land.is_none()).map(|c| method_name(&c.name))).collect();
-    if !ch.medicine.is_empty() {
-        let _ = writeln!(ct, "\n# Medicine's ideas (data/content.toml, docs/rules/people.md), found as the world's own ideas are: after the ideas");
-        let _ = writeln!(ct, "# each waited on, its parents, and on no total of goods (crates/isostate-matter/data/choices.toml, [[medicine]]).");
+    // the tree's ideas on their causes: their parents and the region's own years of making, and no count of
+    // goods (the tree's, in the thirty goods' units, is replaced whole); each parent must be an idea of the game
+    // not known in 1750, or the core would leave the idea out, or let it wait on nothing
+    let works: BTreeMap<String, bool> = base.game.methods.iter().map(|m| (m.name.clone(), m.known)).chain(cards.values().filter(|c| c.land.is_none()).map(|c| (method_name(&c.name), c.known))).collect();
+    if !ch.idea.is_empty() {
+        let _ = writeln!(ct, "\n# The tree's ideas (data/content.toml), found as the world's own ideas are: after the ideas each waited on in");
+        let _ = writeln!(ct, "# history, its parents, and on no count of goods; where one waited on a scale of making, on years of the region's");
+        let _ = writeln!(ct, "# own making in 1750. Each is found at science's lag from its last parent, {} years on the mean (crates/isostate-matter/", fmt(ch.lag.years));
+        let _ = writeln!(ct, "# data/choices.toml, [[idea]] and [lag]; docs/rules/tree.md).");
     }
-    for m in &ch.medicine {
+    let mut seen = BTreeSet::new();
+    for m in &ch.idea {
+        let tech = base.techs.contains(&m.name);
+        if !seen.insert(&m.name) || (!tech && !works.contains_key(&m.name)) {
+            return Err(format!("data/choices.toml: [[idea]] {:?} is no idea of the tree, or is written twice", m.name));
+        }
+        if tech && works.contains_key(&m.name) {
+            return Err(format!("data/choices.toml: [[idea]] {:?} is both a works and an invention", m.name));
+        }
+        if works.get(&m.name) == Some(&true) {
+            return Err(format!("data/choices.toml: [[idea]] {:?} is known in 1750", m.name));
+        }
+        if m.needs.is_empty() && m.discover.is_empty() {
+            return Err(format!("data/choices.toml: [[idea]] {} waits on nothing, and would never be found", m.name));
+        }
         for p in &m.needs {
-            if !ideas.contains(p) && !ch.medicine.iter().any(|o| &o.name == p) {
-                return Err(format!("data/choices.toml: [[medicine]] {} waits on {p:?}, which is no idea of the game", m.name));
+            let idea = base.techs.contains(p) || works.contains_key(p);
+            if !idea {
+                return Err(format!("data/choices.toml: [[idea]] {} waits on {p:?}, which is no idea of the game", m.name));
             }
+            if works.get(p) == Some(&true) {
+                return Err(format!("data/choices.toml: [[idea]] {} waits on {p:?}, which is known in 1750 and so no wait", m.name));
+            }
+        }
+        let mut years = Vec::new();
+        for (g, x) in &m.discover {
+            let n = x.strip_prefix('x').and_then(|n| n.parse::<f64>().ok()).filter(|n| *n > 0.0)
+                .ok_or_else(|| format!("data/choices.toml: [[idea]] {} waits on {g} = {x:?}: only years of the region's own making (\"x25\"), never a count", m.name))?;
+            years.push(format!("{g} = \"x{}\"", fmt(n)));
         }
         ct.push('\n');
         for line in m.why.trim().lines() {
             let _ = writeln!(ct, "# {}", line.trim());
         }
-        let _ = writeln!(ct, "[[tech]]\nname = {:?}\nneeds = {:?}\ndiscover = {{}}", m.name, m.needs);
+        let _ = writeln!(ct, "[[{}]]\nname = {:?}\ncauses = true", if tech { "tech" } else { "method" }, m.name);
+        if !m.needs.is_empty() {
+            let _ = writeln!(ct, "needs = {:?}\nlag = true", m.needs);
+        }
+        let _ = writeln!(ct, "discover = {}", if years.is_empty() { "{}".to_string() } else { format!("{{ {} }}", years.join(", ")) });
     }
     let content = ct;
     // what the core will read must read

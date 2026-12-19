@@ -49,3 +49,25 @@ fn no_idea_waits_on_itself() {
     let written = std::fs::read_to_string(export::root().join("data/matter/content.toml")).unwrap();
     export::no_wait_in_a_ring(&toml::from_str(&written).unwrap()).unwrap();
 }
+
+/// Science's lag (`[lag]` in data/choices.toml, the core's `tree.lag`) is read from history, not set: the mean,
+/// over the tree's ideas of `[[idea]]` whose parents and own year history's table gives, of the years from the
+/// last parent to the idea, a child before its parent counted as nought. And no idea of the table waits on a
+/// count of goods.
+#[test]
+fn sciences_lag_is_historys_mean_from_parent_to_child() {
+    let root = export::root();
+    let ch = export::read_choices(&std::fs::read_to_string(root.join("crates/isostate-matter/data/choices.toml")).unwrap()).unwrap();
+    let years: toml::Value = toml::from_str(&std::fs::read_to_string(root.join("crates/isostate-matter/data/abroad_history.toml")).unwrap()).unwrap();
+    let year = |n: &str| years["idea"].get(n).and_then(|v| v.as_integer());
+    let lags: Vec<i64> = ch.idea.iter().filter(|i| !i.needs.is_empty()).filter_map(|i| {
+        let ps: Option<Vec<i64>> = i.needs.iter().map(|p| year(p)).collect();
+        Some((year(&i.name)? - ps?.into_iter().max()?).max(0))
+    }).collect();
+    assert!(lags.len() >= 20, "{} pairs", lags.len());
+    let mean = lags.iter().sum::<i64>() as f64 / lags.len() as f64;
+    assert!((mean - ch.lag.years).abs() < 0.005, "history's mean lag is {mean:.2} years over {} pairs, [lag] says {}", lags.len(), ch.lag.years);
+    for i in &ch.idea {
+        assert!(i.discover.values().all(|x| x.starts_with('x')), "{} waits on a count", i.name);
+    }
+}

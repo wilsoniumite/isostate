@@ -4541,18 +4541,482 @@ fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor", "make_industrial_robot", "make_lithium_battery", "make_mat_glass", "make_mat_ndfeb", "make_mat_polyethylene", "make_mat_synthetic_rubber", "make_mat_wire_copper", "make_microprocessor"]
 discover = { machinery = 88000 }
 
-# Medicine's ideas (data/content.toml, docs/rules/people.md), found as the world's own ideas are: after the ideas
-# each waited on, its parents, and on no total of goods (crates/isostate-matter/data/choices.toml, [[medicine]]).
+# The tree's ideas (data/content.toml), found as the world's own ideas are: after the ideas each waited on in
+# history, its parents, and on no count of goods; where one waited on a scale of making, on years of the region's
+# own making in 1750. Each is found at science's lag from its last parent, 27.69 years on the mean (crates/isostate-matter/
+# data/choices.toml, [[idea]] and [lag]; docs/rules/tree.md).
+
+# The engine works, Newcomen's of 1712 (data/abroad_history.toml), waited on the mines' drainage and on cast iron:
+# it waits, as the tree had it, on 28 years of the region's coal of 1750 and 30 of its iron. The 6,000 loads of
+# machinery go: they were a count, and the region of 1750 makes no machinery to count years of.
+[[method]]
+name = "engine_works"
+causes = true
+discover = { coal = "x28", iron = "x30" }
+
+# The steam winder, a rotary engine winding coal at Hartley Colliery in 1763 (Kanefsky's Early Engine Database,
+# record 408, in data/abroad_history.toml), was the pumping engine turned to winding: it waits on the engine works.
+[[tech]]
+name = "hoist"
+causes = true
+needs = ["engine_works"]
+lag = true
+discover = {}
+
+# The first engine in a brewery, Goodwyn's in 1784 and Whitbread's in 1785 (data/abroad_history.toml), turned the
+# mash and pumped the liquor: it waited on the engine and on an engine that turned a shaft, which in the game is the
+# winder's idea.
+[[method]]
+name = "steam_brewery"
+causes = true
+needs = ["engine_works", "hoist"]
+lag = true
+discover = {}
+
+# Wedgwood's Etruria (1769, data/abroad_history.toml) stood on the Staffordshire coalfield and fired by coal: it
+# waits, as the tree had it, on 35 years of the region's coal of 1750. The 39,000 loads of pottery go.
+[[method]]
+name = "pottery_works"
+causes = true
+discover = { coal = "x35" }
+
+# The textile mill of the game spins on mules and weaves on power looms (matter's row, from 1830): Crompton's mule of
+# 1779 and Cartwright's loom of 1785, at work in Grimshaw's factory of 1790 (data/abroad_history.toml's sources). It
+# waits on both and, as the tree had it, on 40 years of the region's cloth of 1750; the 900 loads of machinery go.
+[[method]]
+name = "textile_mill"
+causes = true
+needs = ["spinning_mule", "make_power_loom"]
+lag = true
+discover = { cloth = "x40" }
+
+# Edge tools of cast steel welded to an iron back, which Frankland showed could be done in 1795 (data/abroad_history.toml):
+# the steel was Huntsman's crucible steel. It waits on it and on 20 years of the region's tools; the 400 loads of
+# steel go.
+[[method]]
+name = "edge_tool_works"
+causes = true
+needs = ["crucible_steel"]
+lag = true
+discover = { tools = "x20" }
+
+# Maudslay's shop of 1798 and his screw-cutting slide lathe of about 1800 (Grace's Guide, in data/abroad_history.toml)
+# cut iron with tools of crucible steel: it waits on the screw lathe and on crucible steel, which it buys.
+[[method]]
+name = "machine_shop"
+causes = true
+needs = ["make_screw_lathe", "crucible_steel"]
+lag = true
+discover = {}
+
+# The steam saws of Portsmouth's wood mills, from 1799 to 1803, were Bentham's and Brunel's, built by Maudslay and
+# driven by an engine (data/abroad_history.toml; Maudslay's part from memory).
+[[method]]
+name = "steam_sawmill"
+causes = true
+needs = ["engine_works", "machine_shop"]
+lag = true
+discover = {}
+
+# The Fourdriniers' paper machine was built and set to work at Frogmore by Bryan Donkin, an engineer of the machine
+# shops, in 1803 (Grace's Guide, in data/abroad_history.toml).
+[[method]]
+name = "machine_paper"
+causes = true
+needs = ["machine_shop"]
+lag = true
+discover = {}
+
+# The first railway worked by locomotives, the Middleton of 1812, ran on Murray's high-pressure engines, after
+# Trevithick's at Penydarren in 1804 (data/abroad_history.toml; Penydarren from memory): a low-pressure engine was too
+# heavy to move itself. It waits on the high-pressure engine. The 150,000 loads of rails and 60,000 of machinery go.
+[[tech]]
+name = "railway"
+causes = true
+needs = ["make_high_pressure_engine"]
+lag = true
+discover = {}
+
+# Trevithick's high-pressure engine drove a threshing machine at Trewithen in 1812, Meikle's machine of about 1786
+# (Science Museum Group, in data/abroad_history.toml). It waits on both and, as the tree had it, on 110 years of the
+# region's grain of 1750; the 150,000 loads of machinery go.
+[[tech]]
+name = "farm_machinery"
+causes = true
+needs = ["make_high_pressure_engine", "make_threshing_machine"]
+lag = true
+discover = { grain = "x110" }
+
+# Gas was made from coal in retorts of cast iron and sent through mains of cast iron (Murdoch's at Soho, 1798; from
+# memory); the first works to sell it through mains was the Gas Light and Coke Company's in 1813
+# (data/abroad_history.toml). It waits on the coke furnace, whose cheap cast iron made the retorts and the mains.
+# The 67 million loads of coal and 1.7 million of iron go.
+[[method]]
+name = "gasworks"
+causes = true
+needs = ["coke_furnace"]
+lag = true
+discover = {}
+
+# The rolling mill of the game rolls rails, Birkinshaw's patent of 1820 for wrought-iron rails rolled at Bedlington
+# (data/abroad_history.toml), from iron puddled out of coke pig (Cort's puddling and grooved rolls, 1783-84; from
+# memory): it waits on the railway and the coke furnace.
+[[method]]
+name = "rolling_mill"
+causes = true
+needs = ["railway", "coke_furnace"]
+lag = true
+discover = {}
+
+# The contract builders lay brick in cement mortar (matter's row): they wait on the cement works. Cubitt's firm of all
+# trades is older (about 1815, data/abroad_history.toml) than Aspdin's cement (1824), so the game's builders come
+# after history's first.
+[[method]]
+name = "contract_builders"
+causes = true
+needs = ["cement_works"]
+lag = true
+discover = {}
+
+# The Leblanc process (patented 1791) made salt cake of salt and sulphuric acid, then black ash of it with limestone
+# and coal; the acid came from the lead chamber. Britain's first works were the Losh family's on the Tyne in 1816, and
+# the trade grew once the salt tax went in 1824 (Wikipedia, "Leblanc process", read 19 December 2026). Salt is the
+# saltern's, known in 1750; the works waits on sulphuric acid, matter's lead chamber. The 470,000 loads of chemicals
+# and 1.4 million of iron go.
+[[method]]
+name = "alkali_works"
+causes = true
+needs = ["make_cpd_h2so4"]
+lag = true
+discover = {}
+
+# Aspdin's cement of 1824 (data/abroad_history.toml) followed Smeaton's finding, for the Eddystone light of 1756-59,
+# that lime burnt from a limestone with clay in it sets under water, and Vicat's hydraulic lime of 1818 (from memory):
+# it waits on hydraulic lime, matter's lime concrete.
+[[method]]
+name = "cement_works"
+causes = true
+needs = ["make_mat_lime_concrete"]
+lag = true
+discover = {}
+
+# Neilson's hot blast (Clyde Iron Works, 1829; data/abroad_history.toml) was the idea of the manager of the Glasgow
+# gasworks, who heated the furnace's air in iron pipes as he heated his retorts (from memory): it waits on the coke
+# furnace and the gasworks.
+[[method]]
+name = "hot_blast"
+causes = true
+needs = ["coke_furnace", "gasworks"]
+lag = true
+discover = {}
+
+# Collins's axe works forged edge tools under trip hammers in dies Elisha Root made from 1832 (data/abroad_history.toml):
+# it waits on the edge tool works and the machine shop.
+[[method]]
+name = "tool_factory"
+causes = true
+needs = ["edge_tool_works", "machine_shop"]
+lag = true
+discover = {}
+
+# Chance's cylinder sheet glass of 1832 (data/abroad_history.toml) was soda glass, the soda the Leblanc works': it
+# waits on the alkali works.
+[[method]]
+name = "sheet_glass"
+causes = true
+needs = ["alkali_works"]
+lag = true
+discover = {}
+
+# Moore and Hascall's combine of 1835 (data/abroad_history.toml) cut and threshed in one: a reaper and a threshing
+# machine on one carriage (from memory). The 100,000 loads of oil go: it was drawn by horses.
+[[tech]]
+name = "combine"
+causes = true
+needs = ["make_reaper", "make_threshing_machine"]
+lag = true
+discover = {}
+
+# The game's hospital and home of care, nursed by trained nurses (its story), is the hospital after antisepsis: before
+# Lister's carbolic of 1865 a ward killed many it took in, and the voluntary hospitals grew after it (from memory).
+# Kaiserswerth's nurses (1836, data/abroad_history.toml) came first. It waits on the germ theory.
+[[method]]
+name = "care_homes"
+causes = true
+needs = ["germ_theory"]
+lag = true
+discover = {}
+
+# Stewart's Marble Palace of 1846, a store of departments with plate-glass windows (data/abroad_history.toml), was lit
+# by gas, as the shops of the 1840s were (from memory): it waits on the gasworks and the sheet glass works.
+[[method]]
+name = "emporium"
+causes = true
+needs = ["gasworks", "sheet_glass"]
+lag = true
+discover = {}
+
+# Colt's armoury at Hartford (1855, data/abroad_history.toml) made parts to gauge on machines Elisha Root built, the
+# die-forger of Collins's axe works (from memory): it waits on the machine shop and the tool factory.
+[[method]]
+name = "engineering_works"
+causes = true
+needs = ["machine_shop", "tool_factory"]
+lag = true
+discover = {}
+
+# Bessemer's converter (1858, data/abroad_history.toml) blew air through the coke pig iron of the hot-blast furnaces
+# with a blowing engine (from memory): it waits on the hot blast and, as the tree had it, on 220 years of the region's
+# iron of 1750; the steel and machinery counted go.
+[[method]]
+name = "bessemer"
+causes = true
+needs = ["hot_blast"]
+lag = true
+discover = { iron = "x220" }
+
+# The first steel rail was rolled at Ebbw Vale in 1857 from Mushet's remelted converter steel (Bishop, in
+# data/abroad_history.toml): it waits on the converter and the rail mill.
+[[method]]
+name = "steel_rolling"
+causes = true
+needs = ["bessemer", "rolling_mill"]
+lag = true
+discover = {}
+
+# Hoffmann's kiln (1859, data/abroad_history.toml) burnt bricks without end where the trade was large: it waits, as the
+# tree had it, on 300 years of the region's bricks of 1750; the 470,000 loads of machinery go.
+[[method]]
+name = "continuous_kiln"
+causes = true
+discover = { bricks = "x300" }
+
+# Solvay's soda (Couillet, 1865; data/abroad_history.toml) used ammonia again and again, first taken from the gasworks'
+# liquor (from memory), and replaced the Leblanc soda: it waits on the alkali works and the gasworks.
+[[method]]
+name = "ammonia_soda"
+causes = true
+needs = ["alkali_works", "gasworks"]
+lag = true
+discover = {}
+
+# The Siemens brothers' tank furnace (1867, data/abroad_history.toml) melted glass without end, fired by gas through
+# their regenerators (from memory): it waits on the sheet glass works and the gasworks.
+[[method]]
+name = "tank_furnace"
+causes = true
+needs = ["sheet_glass", "gasworks"]
+lag = true
+discover = {}
+
+# The typewriter was made for sale from 1870 (the Hansen ball; data/abroad_history.toml), and the Sholes and Glidden
+# from 1873 by Remington, an arms maker, with its machines of interchangeable parts (from memory): it waits on the
+# engineering works. The 0.02 loads of electrical goods a head go.
+[[tech]]
+name = "office_machines"
+causes = true
+needs = ["engineering_works"]
+lag = true
+discover = {}
+
+# Gramme and Fontaine's works of 1871, the first to make dynamos for sale (data/abroad_history.toml): it waits on the
+# dynamo. The 9.8 million loads of steel and 1.9 million of machinery go.
+[[method]]
+name = "electrical_works"
+causes = true
+needs = ["make_dynamo"]
+lag = true
+discover = {}
+
+# The central station sold current from a coal-fired engine driving dynamos: San Francisco's to arc lamps in 1879
+# (data/abroad_history.toml), Edison's Pearl Street to 400 incandescent lamps of 82 customers from 4 September 1882,
+# six dynamos of 100 kW on Porter-Allen high-speed engines (Wikipedia, "Pearl Street Station", read 19 December 2026),
+# and Ferranti's Deptford from 1889 (from memory). It waits on the dynamo, the lamp and the high-pressure engine. The
+# 630 loads of electrical goods and 190 million of coal go.
+[[method]]
+name = "coal_power_station"
+causes = true
+needs = ["make_dynamo", "make_incandescent_lamp", "make_high_pressure_engine"]
+lag = true
+discover = {}
+
+# Clerks by the hundred in offices of the typewriter and the telephone, the exchange from 1878 (data/abroad_history.toml),
+# lit and later worked by current bought from the station, on cheap machine-made paper: it waits on the central
+# station, the telephone and the paper machine. The offices buy electricity.
+[[method]]
+name = "offices"
+causes = true
+needs = ["coal_power_station", "make_telephone", "machine_paper"]
+lag = true
+discover = {}
+
+# The first coal cutter worked by electricity (1887) was a bar cutter driven by a Goolden motor, a dynamo run as a
+# motor (Atkinson and Atkinson, 1891, in data/abroad_history.toml): it waits on the dynamo.
+[[tech]]
+name = "cutter"
+causes = true
+needs = ["make_dynamo"]
+lag = true
+discover = {}
+
+# Charter's tractors of about 1889 were petrol engines on traction-engine chassis (data/abroad_history.toml): it waits
+# on the petrol engine. The 300 loads of oil go.
+[[tech]]
+name = "tractor"
+causes = true
+needs = ["make_light_engine_petrol"]
+lag = true
+discover = {}
+
+# Works driven by motors on current from a station, at Schenectady by 1892 (Devine, "From shafts to wires", 1983, in
+# data/abroad_history.toml), on the induction motor of 1888-89 (from memory): it waits on the central station and the
+# induction motor.
+[[tech]]
+name = "electric_drive"
+causes = true
+needs = ["coal_power_station", "make_induction_motor"]
+lag = true
+discover = {}
+
+# The all-steel skeleton of 1889-90 (data/abroad_history.toml) stood on rolled steel sections and concrete footings
+# (matter's row is reinforced concrete): it waits on steel rolling and the cement works.
+[[method]]
+name = "steel_frame"
+causes = true
+needs = ["steel_rolling", "cement_works"]
+lag = true
+discover = {}
+
+# Benz's Motorwagen of 1886 (data/abroad_history.toml) ran on a petrol engine of his own: it waits on the petrol
+# engine. The 6 million loads of machinery and 300 of oil go: oil is what it burns, not what it waited on (Bertha Benz
+# bought ligroin at an apothecary's in 1888; from memory).
+[[tech]]
+name = "motor_vehicle"
+causes = true
+needs = ["make_light_engine_petrol"]
+lag = true
+discover = {}
+
+# The air's nitrogen was first fixed for sale by Birkeland and Eyde's arc at Notodden in 1905 (data/abroad_history.toml),
+# on current; Haber and Bosch's process, matter's row, took its hydrogen from coke and water gas (from memory): it
+# waits on the central station and the gasworks.
+[[method]]
+name = "nitrogen_works"
+causes = true
+needs = ["coal_power_station", "gasworks"]
+lag = true
+discover = {}
+
+# Ford's moving line of 1913 made motor cars in a works whose machines stood in the order of the work, which unit
+# drive by motors allowed (The Henry Ford, in data/abroad_history.toml; Devine's argument, from memory): it waits on
+# the motor vehicle and electric drive.
+[[tech]]
+name = "moving_line"
+causes = true
+needs = ["motor_vehicle", "electric_drive"]
+lag = true
+discover = {}
+
+# Hybrid seed corn, sold from 1925 (Sutch, in data/abroad_history.toml), and the bred wheats that stood up to heavy
+# dressing paid where fixed nitrogen was cheap (from memory): it waits on the nitrogen works. The 75 million loads of
+# chemicals go.
+[[tech]]
+name = "breeding"
+causes = true
+needs = ["nitrogen_works"]
+lag = true
+discover = {}
+
+# Bergius's hydrogenation (patented 1913, made at Rheinau from 1919) was taken up by BASF under Carl Bosch (Wikipedia,
+# "Bergius process", read 19 December 2026), whose works had learned high pressures making ammonia (from memory), and
+# its first petrol left Leuna in 1927 (data/abroad_history.toml): it waits on the nitrogen works and, as it buys
+# current, the central station. The 960 million loads of coal and a million of electricity go.
+[[method]]
+name = "oil_from_coal"
+causes = true
+needs = ["nitrogen_works", "coal_power_station"]
+lag = true
+discover = {}
+
+# LEO ran J. Lyons's valuations from 1951 (data/abroad_history.toml) on valves, where the offices had run punched cards
+# and adding machines (from memory): it waits on the vacuum tube and office machines. The 5.4 loads of electrical
+# goods a head go.
+[[tech]]
+name = "office_computing"
+causes = true
+needs = ["make_vacuum_tube", "office_machines"]
+lag = true
+discover = {}
+
+# Numerical control (1952, data/abroad_history.toml) moved a machine's slides by electric motors under valve servos
+# read from tape (from memory): it waits on the vacuum tube and electric drive.
+[[tech]]
+name = "automatic_machine"
+causes = true
+needs = ["make_vacuum_tube", "electric_drive"]
+lag = true
+discover = {}
+
+# The Unimate of 1961 (data/abroad_history.toml) was a programmed arm of transistors and a drum memory (from memory):
+# it waits on the automatic machine and the transistor.
+[[tech]]
+name = "industrial_robot"
+causes = true
+needs = ["automatic_machine", "make_transistor"]
+lag = true
+discover = {}
+
+# FANUC's cells of robots ran unattended for weeks from 2002 (data/abroad_history.toml), each robot and machine under a
+# computer of its own: it waits on the robot and the microprocessor.
+[[tech]]
+name = "lights_out_line"
+causes = true
+needs = ["industrial_robot", "make_microprocessor"]
+lag = true
+discover = {}
+
+# The chat model of 2022 (data/abroad_history.toml) was trained on processors of billions of transistors (from memory):
+# it waits on the modern processor and office computing. The 11.6 loads of electrical goods a head go.
+[[tech]]
+name = "models"
+causes = true
+needs = ["make_modern_processor", "office_computing"]
+lag = true
+discover = {}
+
+# The pound lock was old (Briare, 1642; data/abroad_history.toml), and Britain's canals of the 1760s came from its trade
+# in coal (the Bridgewater, dug to carry the Duke's coal to Manchester; from memory), not from news of the idea. It
+# waits on the coal and stone the tree's canal waited on (3 million loads of coal, 1.05 million of stone), read as years
+# of the region's own making in 1750 on the median of planets 1 to 3's settled starts: 1.5 years of coal (0.9, 2.8,
+# 1.5) and half a year of stone.
+[[tech]]
+name = "canal"
+causes = true
+discover = { coal = "x1.5", stone = "x0.5" }
+
+# Woods planted and felled in rotation were known abroad long before 1750 (Nuremberg's sown forest of 1368, Carlowitz in
+# 1713; data/abroad_history.toml), and were taken up where the old woods had been cut out: Carlowitz wrote for Saxony's
+# mines, short of wood (from memory). It waits until the region has cut as much timber as its woods held in 1750: on
+# planets 1 to 3's settled starts the woods held 507, 530 and 720 years of 1750's cutting (2.1 to 2.8 billion loads),
+# so 530 years of the region's own cutting. A colony's woods hold thousands of years of its first cutting, and it
+# learns the craft sooner than its woods would teach it; the tree cannot see the woods (docs/rules/woods.md).
+[[tech]]
+name = "managed_woodland"
+causes = true
+discover = { timber = "x530" }
 
 # The germ theory waited on the laboratory's glass and on coal tar. Koch stained anthrax (1876) and the
 # tubercle bacillus (1882) on glass slides with coal-tar dyes (methylene blue, Bismarck brown), was the first to
 # use an oil-immersion lens and a condenser, and grew his germs on agar in glass dishes (Wikipedia, "Robert
 # Koch", read 19 December 2026). Lister's antiseptic of 1865 was carbolic acid, distilled from coal tar, and Perkin's first
 # aniline dye (1856) came from it too (from memory). Coal tar was the gasworks' leavings: the parents are the
-# gasworks and the soda glass works.
+# gasworks and the soda glass works, the tree's, whose soda-lime glass history had from Chance's of 1832; matter's
+# soda glass, its row of 1860, stood here until 19 December 2026, and with science's lag came a generation late.
 [[tech]]
 name = "germ_theory"
-needs = ["gasworks", "make_mat_glass"]
+causes = true
+needs = ["gasworks", "sheet_glass"]
+lag = true
 discover = {}
 
 # Antibiotics waited on the germ theory and on an electrified chemical trade. The first sulfonamide, Prontosil,
@@ -4564,7 +5028,9 @@ discover = {}
 # antibiotics in 1889, half a century early, where the island had no power to make them with.
 [[tech]]
 name = "antibiotics"
+causes = true
 needs = ["germ_theory", "coal_power_station"]
+lag = true
 discover = {}
 
 # Modern medicine, the fall in deaths of the heart and of the newborn from the 1960s, waited on electronics:
@@ -4574,5 +5040,7 @@ discover = {}
 # (from memory). The parents are antibiotics and the vacuum tube works.
 [[tech]]
 name = "modern_medicine"
+causes = true
 needs = ["antibiotics", "make_vacuum_tube"]
+lag = true
 discover = {}

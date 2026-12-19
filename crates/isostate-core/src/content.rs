@@ -174,6 +174,11 @@ pub struct Content {
     /// year's end. Said only by the ideas of step 4's first stage, the office
     /// machines' three, whose thresholds were a head as uses.
     pub tech_per_head: Vec<bool>,
+    /// The idea is found on its parents at history's lag from them (the
+    /// overlay's `lag`, `tree.lag`; `tech::chance_of`): said by the ideas the
+    /// Matter world lays on the ideas they waited on in history
+    /// (crates/isostate-matter/data/choices.toml, `[[idea]]`).
+    pub tech_lag: Vec<bool>,
     /// Laid under step 4's first stage (`tree.causes`, docs/rules/tree.md):
     /// no idea has a floor year, each machine for tasks waits on an idea of its
     /// own and on no thresholds of its own (`tasks::table_from`).
@@ -653,6 +658,9 @@ pub(crate) struct RawMethod {
     pub(crate) found_after: Option<i64>,
     #[serde(default)]
     pub(crate) per_head: bool,
+    /// Found on its parents at history's lag (`Content::tech_lag`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) lag: bool,
     /// Its parents, by name (`Content::tech_needs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) needs: Vec<String>,
@@ -880,6 +888,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
         tech_per_head: tech_list.iter().map(|(d, _)| d.per_head).collect(),
+        tech_lag: tech_list.iter().map(|(d, _)| d.lag).collect(),
         causes: false,
         tech_needs,
         rungs: false,

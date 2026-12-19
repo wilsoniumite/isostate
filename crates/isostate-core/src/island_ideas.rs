@@ -282,7 +282,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 let after = crate::tech::sought_from(C, k);
                 if pin.is_none() && sought && now >= after && !req.is_empty() {
                     let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
-                    let hz = crate::tech::chance(P, p);
+                    let hz = crate::tech::chance_of(P, C, k, p);
                     if hz >= 0.02 {
                         let wait = (1.0 / hz).round() as i64;
                         let by_year = now - 1 + wait.max(1);

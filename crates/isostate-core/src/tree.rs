@@ -39,6 +39,12 @@ use crate::params::Params;
 /// in the file yet, so 6 lays stage 1 and the content after 1900.
 pub const GAME_STAGE: u32 = 6;
 
+/// Science's lag (`TreeParams::lag`): the mean of the years from the last of
+/// an idea's parents to it, over the pairs of the Matter world's `[[idea]]`
+/// table both of whose years history gives (crates/isostate-matter/data/
+/// abroad_history.toml; choices.toml, `[lag]`).
+pub const LAG_YEARS: f64 = 27.69;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TreeParams {
@@ -93,6 +99,12 @@ pub struct TreeParams {
     /// or read. Left out of the params' file while off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub causes: bool,
+    /// Science's lag, in years: under `causes`, an idea the Matter world lays on
+    /// the ideas it waited on in history (`Content::tech_lag`) is found, once
+    /// they are all known, at a chance of one over this a year, so that the
+    /// years from its last parent to it are, on the mean, history's
+    /// (`tech::chance_of`; crates/isostate-matter/data/choices.toml, `[lag]`).
+    pub lag: f64,
 }
 
 /// The tree's stage, its file, what it leaves out, its
@@ -106,7 +118,7 @@ impl crate::params::Rule for TreeParams {
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
-        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false }
+        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false, lag: LAG_YEARS }
     }
 }
 
@@ -269,6 +281,9 @@ struct OverMethod {
     /// since the start over its people at the year's end
     /// (`Content::tech_per_head`).
     per_head: Option<bool>,
+    /// Found on its parents at history's lag (`Content::tech_lag`, `tree.lag`):
+    /// an idea the Matter world lays on the ideas it waited on in history.
+    lag: Option<bool>,
     /// An idea of medicine: how far it lowers the hazard of children, the
     /// working ages and the old (`Content::tech_medicine`). An entry that says
     /// it is laid only while the people are played (`lay_with`).
@@ -325,6 +340,7 @@ fn raw_of(C: &Content) -> RawContent {
             target: C.tech_target.get(t).copied().filter(|&y| y != 0),
             found_after: C.tech_after.get(t).copied().filter(|&y| y != 0),
             per_head: C.tech_per_head.get(t).copied().unwrap_or(false),
+            lag: C.tech_lag.get(t).copied().unwrap_or(false),
             needs: C.tech_needs.get(t).map(|ps| ps.iter().map(|&p| C.tech_name[p].clone()).collect()).unwrap_or_default(),
             medicine: C.tech_medicine.get(t).copied().filter(|m| m.iter().any(|&v| v != 0.0)),
             ground: m.and_then(|m| C.m_ground.get(m)).copied().filter(|&v| v != 0.0),
@@ -741,6 +757,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.target = o.target.or(r.target);
             r.found_after = o.found_after.or(r.found_after);
             r.per_head = o.per_head.unwrap_or(r.per_head);
+            r.lag = o.lag.unwrap_or(r.lag);
             if let Some(v) = &o.needs {
                 r.needs = v.clone();
             }

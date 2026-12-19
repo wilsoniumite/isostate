@@ -305,3 +305,31 @@ fn without_a_stage_plant_waiting_does_nothing() {
     }
     assert_eq!(a.events.len(), b.events.len());
 }
+
+/// No idea of the tree waits on a count of goods in the game (crates/isostate-matter/data/choices.toml,
+/// `[[idea]]`): the tree's counts were in the thirty goods' units, which the 300 goods' islands meet by the
+/// size of their trades. Each waits on its parents, at science's lag, or on years of the region's own making
+/// in 1750 (a negative threshold, read at the start). Science's lag is choices.toml's `[lag]`.
+#[test]
+fn in_the_game_no_idea_of_the_tree_waits_on_a_count() {
+    let P = isostate_core::params::Rules::Game.params();
+    let C = tree::content(&P, isostate_core::params::Rules::Game.content()).unwrap();
+    let tree: toml::Value = toml::from_str(DEFAULT_CONTENT_TOML).unwrap();
+    let names: std::collections::BTreeSet<&str> = ["method", "tech"].iter().flat_map(|k| tree[k].as_array().unwrap()).filter_map(|e| e.get("name").and_then(|n| n.as_str())).collect();
+    let mut laid = 0;
+    for t in (0..C.NT).filter(|&t| !C.tech_known[t] && names.contains(C.tech_name[t].as_str())) {
+        laid += 1;
+        let counts: Vec<&str> = (0..C.G).filter(|&g| C.tech_disc[(t, g)] > 0.0).map(|g| C.good_name[g].as_str()).collect();
+        assert!(counts.is_empty(), "{} waits on a count of {counts:?}", C.tech_name[t]);
+        assert!(!C.tech_lag[t] || !C.tech_needs[t].is_empty(), "{} waits science's lag on no parent", C.tech_name[t]);
+    }
+    assert!(laid > 70, "{laid} ideas of the tree in the game");
+    let choices: toml::Value = toml::from_str(include_str!("../../isostate-matter/data/choices.toml")).unwrap();
+    assert_eq!(choices["lag"]["years"].as_float(), Some(tree::LAG_YEARS));
+    assert_eq!(P.tree.lag, tree::LAG_YEARS);
+    // the chance once every parent is known is one over the lag, under causes alone
+    let k = C.tech_name.iter().position(|n| n == "coal_power_station").unwrap();
+    assert!(C.tech_lag[k]);
+    assert_eq!(isostate_core::tech::chance_of(&P, &C, k, 1.0), 1.0 / tree::LAG_YEARS);
+    assert_eq!(isostate_core::tech::chance_of(&P, &C, k, 0.5), 0.0);
+}
