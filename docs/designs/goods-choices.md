@@ -58,7 +58,7 @@ A land sector whose row takes farmland (farm, pasture, meadow) has its A set at 
 
 ## What follows by rule
 
-A works known in 1750 that nothing known in 1750 buys from (no works, no household need, no buyer outside) waits for its first buyer's idea: cobalt, whose only buyers here are hard metals and batteries, is not smelted in 1750. Gold and silver wait too, because the goods give them no eighteenth-century use (coin, plate, jewellery): a want of the picks.
+A works known in 1750 that nothing known in 1750 buys from (no works, no household need, no buyer outside) waits for its first buyer's idea: cobalt, whose only buyers here are hard metals and batteries, is not smelted in 1750. Gold and silver wait too, because the goods give them no eighteenth-century use (coin, plate, jewellery): a want of the picks. It is found with that buyer, and so it is not also among the buyer's parents: copper drawn into wire, old know-how, is made for sale once the telegraph buys it, and the telegraph does not wait for it. Until 19 December 2026 it did, and nine such rings (copper wire and the telegraph, limestone and lime concrete, nickel and the automatic machine, gold and the integrated circuit among them) waited on themselves: 71 ideas were never found, in them or behind them: the dynamo, the central station, glass, concrete and the motor car. The export now refuses any ring of parents (`export::no_wait_in_a_ring`).
 
 ## What the checks refuse
 

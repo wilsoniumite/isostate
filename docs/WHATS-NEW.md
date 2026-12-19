@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**The dynamo arrives.** Copper wire, the telegraph and the dynamo are found now. With them come the power station, glass, concrete and the motor car. Nine inventions had each waited for another that waited for it, like two people holding a door.
+
 **The farm works as 1750's farms did.** A farm square takes as many hands as a real one did. A hand grows what a farmer of 1750 grew, and husbandry and machines raise it. A month's wage buys about nine rations of grain, near history's eight. The ploughmen of 1850 have been sent back to wait their turn.
 
 **The graph draws more lines.** Market areas, town growth, residents, deposits and traffic now draw a line on the graph. Compare shows the older year's town discs on its side of the line. What's new shows its count again, having missed its own news for a day.
