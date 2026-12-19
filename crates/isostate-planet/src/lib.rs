@@ -1268,7 +1268,9 @@ pub fn saves_folder() -> PathBuf {
     } else {
         var("XDG_DATA_HOME").or_else(|| var("HOME").map(|d| d.join(".local").join("share"))).map(|d| d.join("isolated-state"))
     };
-    home.map_or_else(|| PathBuf::from("saves"), |d| d.join("saves"))
+    // (the game's own folder's name, matter-saves: until 19 December 2026 this said saves, and
+    // the planet's view kept its planets apart from the game's and made them again)
+    home.map_or_else(|| PathBuf::from("matter-saves"), |d| d.join("matter-saves"))
 }
 
 /// The program's settings, from its command line.
@@ -1376,6 +1378,15 @@ mod tests {
     use super::*;
     use bevy::input::ButtonState;
     use bevy::input::keyboard::{Key, KeyboardInput};
+
+    /// The planet's view keeps its planets where the game keeps its own (the viewer's
+    /// `saves::folder`, matter-saves), so neither makes again what the other made.
+    #[test]
+    fn the_planets_view_keeps_its_planets_beside_the_games() {
+        if std::env::var_os("ISOSTATE_SAVES").is_none_or(|v| v.is_empty()) {
+            assert!(saves_folder().ends_with("matter-saves"), "{}", saves_folder().display());
+        }
+    }
 
     /// A globe of four squares a face, built by hand as `globe::tests` builds one: land everywhere.
     fn tiny_globe() -> Globe {
