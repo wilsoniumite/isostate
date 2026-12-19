@@ -32,6 +32,20 @@ pub use trade::{Separation, Technique, Trade, Wares};
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
 pub const HOURS_A_MONTH: f64 = 208.0;
 
+/// The hectares of one of the core's squares, 2 km a side (`haul::CELL_KM`).
+pub const SQUARE_HA: f64 = crate::haul::CELL_KM * crate::haul::CELL_KM * 100.0;
+
+/// The hands a whole square is worked by at its row's own yield: the units a square gives a month, from the
+/// farmland (hectares a year) a unit of the row takes with its folds, times the row's `h` hours a unit, in
+/// hand-months. None where the row takes no farmland: its sector is then set at the game's measured hands
+/// (`[measured.*]` in hand.toml). A land sector's A is set here (`land_card`, `export`), so that a hand on a
+/// square worked as the row works it makes what the row says, and a hand spread thin over free land makes
+/// more than that, by the land's share, not the other way round (first written on the branch crops-climate).
+pub fn hands_a_square(acc: &Acc, h: f64) -> Option<f64> {
+    let ha = acc.sites.get("farmland").copied().filter(|&ha| ha > 0.0)?;
+    Some(SQUARE_HA / ha / 12.0 * h / HOURS_A_MONTH)
+}
+
 /// Card coefficient in worker-months. At initial skill A0 and usual
 /// capacity K0 the works spends `hours` worker-hours per world unit.
 pub fn labour_at_usual_size(hours: f64, a0: f64) -> f64 {
@@ -1291,6 +1305,11 @@ pub struct Land {
     /// alpha from the rent (farm and pasture) or today's by name
     pub alpha_from_rent: bool,
     pub a: f64,
+    /// the hands a whole square is worked by, the density A is set at: the row's own hectares'
+    /// (`hands_a_square`), else the game's measured 1750
+    pub hands: f64,
+    /// whether `hands` is the row's own
+    pub hands_of_row: bool,
     pub est_share: f64,
     pub own: [f64; 5],
     /// the world's goods the row takes, which the core's sector cannot take
@@ -1365,9 +1384,15 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     let rent = acc.rent;
     let from_rent = gs.name == "farm" || gs.name == "pasture";
     let alpha = if from_rent { rent / (rent + h) } else { gs.alpha };
-    let a = match hand.measured.get(&gs.name) {
-        Some(m) => HOURS_A_MONTH * m.l_over_lam.powf(alpha) / (h * m.f * m.mult),
-        None => f64::NAN,
+    // A at the row's own hands a square where its row names its hectares, else at the game's measured 1750;
+    // the field and the multiplier are the measured 1750's either way
+    let row_hands = hands_a_square(&acc, h).map(|d| sig(d, 4));
+    let (a, hands) = match hand.measured.get(&gs.name) {
+        Some(m) => {
+            let d = row_hands.unwrap_or(m.l_over_lam);
+            (HOURS_A_MONTH * d.powf(alpha) / (h * m.f * m.mult), d)
+        }
+        None => (f64::NAN, f64::NAN),
     };
     // the hours by class: the row's own, or for a basket, the whole basket's with its folds
     let (own, est_share) = if basket.is_empty() {
@@ -1377,7 +1402,7 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     } else {
         (acc.hours, if h > 0.0 { acc.est_h() / h } else { 1.0 })
     };
-    Ok(Land { sector: gs.name.clone(), good: gs.good.clone(), row: hs.row.clone(), per_unit, acc, h, rent, delivered_h, alpha, alpha_from_rent: from_rent, a, est_share, own, left, basket })
+    Ok(Land { sector: gs.name.clone(), good: gs.good.clone(), row: hs.row.clone(), per_unit, acc, h, rent, delivered_h, alpha, alpha_from_rent: from_rent, a, hands, hands_of_row: row_hands.is_some(), est_share, own, left, basket })
 }
 
 // ------------------------------------------------------------------------------------------------ the prices
@@ -1955,8 +1980,12 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 }
             }
             let m = &hand.measured[&l.sector];
-            let _ = writeln!(ct, "# A from the game's 1750 (hand, measured): L/lam {}, f {}, mult {}; alpha {}", fmt(m.l_over_lam), fmt(m.f), fmt(m.mult),
-                if l.alpha_from_rent { "from matter's rent" } else { "today's, by name (hand: matter charges no rent here)" });
+            let at = if l.hands_of_row {
+                format!("the row's own hectares, {} hands a square; f {}, mult {} from the game's 1750 (hand, measured)", fmt(l.hands), fmt(m.f), fmt(m.mult))
+            } else {
+                format!("the game's 1750 (hand, measured): L/lam {}, f {}, mult {}", fmt(m.l_over_lam), fmt(m.f), fmt(m.mult))
+            };
+            let _ = writeln!(ct, "# A at {at}; alpha {}", if l.alpha_from_rent { "from matter's rent" } else { "today's, by name (hand: matter charges no rent here)" });
             let _ = writeln!(ct, "[[sector]]\nname = \"{}\"", l.sector);
             if l.alpha_from_rent {
                 let _ = writeln!(ct, "alpha = {}", fmt(l.alpha));
