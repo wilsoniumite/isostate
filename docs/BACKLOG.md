@@ -9,8 +9,10 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | Piece | Line | Branch | State |
 |---|---|---|---|
 | No switch born off | World | `switches` | parked: the ring of ideas is on main; without the calendar a settled island never finds the motor, because it shrinks after 1900 (Mend first). Sums of output scaled per head were tried and made both starts worse: larger peoples find more, not fewer |
-| The floors, priced as Allen's basket | Economy | `floors` | being built: the living of 1750 measured as Allen measures it, and the floors against his basket |
-| The window's small pieces, round 3 | Viewer | `window-small-3` | being built: Island to region, Add bends out, the game behind the menu, carts across the year, the note line |
+| Why the living grows too fast; meat's price | World | `growth` | being built: the living a head runs to 16 by 1900 against Britain's 11, so schooling runs ahead and births fall; meat sells 13 to 20 times its cost |
+| The map's small faults | Viewer | `map-small` | being built: fences twice, shallow water, fields in marsh, roads over rivers, canals in every view |
+| Plans read the reckoning | Economy | `plans-reckon` | being built: reckoning.md piece 2, first part. A plan reckons its return at the reckoned price, not at a price far from where it settles |
+| The rate, R1 | Economy | `rate-season` | parked: built, but the rate sits at the floor (1.75%) in every town, and taken from the plans' own returns (100% to 9,000%) it drowned the merchants. Comes back with R2 once plans read the reckoning (`rate-season-state.md`) |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for the land's season; its A at the rows' own hands a square came to main with the farm ([goods.md](designs/goods.md), "Crops, parked") |
 | Who knows how | World | `who-knows-how` | parked: who earns has landed; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
@@ -23,9 +25,9 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 The farm's two faults are mended on main (the devlog, 19 December): A at the row's own hands a square, and 1750's hours a tonne. The wage in grain is in history's band now. The floors were priced against Allen's bare-bones basket on `floors` (the devlog, 19 December): they are not cheap for a head, so they stay, and the living is now read Allen's way beside the per-head reading. What keeps a labourer's 1750 below history is dear meat and milk (Mend first), traced on `growth` to tools and the opening's empty plant loop. The living's growth is in history's band at England's density by 1900 since the same piece (husbandry's lift gone, farm machinery's read). Then opening.md piece 2, 1750 peopled as the land feeds.
 
-### 2. The land plans on its season, and the rate (R1)
+### 2. Plans read the reckoning, then the rate (R1 with R2), then the land's season
 
-market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1, with the reckoning's piece 2. Then prices that ration comes back from its branch.
+R1 alone was built and parked on `rate-season` (19 December): with nothing to say what a loan is worth the rate stands at the floor, and the plans that could say it reckon 100% to 9,000%. So first the plans read the reckoned price (reckoning.md piece 2, on `plans-reckon`); then R1 comes back with R2, saving with a reason, as one piece, as rate.md's warning foresaw; then market.md piece 5, the harvest at harvest. Then prices that ration comes back from its branch.
 
 ### 3. Who knows how comes back
 
@@ -72,16 +74,9 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.
 - A university is one small building with no street. It wants a campus.
 - Churches moved by a railway.
-- Carts and boats start over at each new year.
 - A works that outgrows its plot is laid out afresh, and its buildings jump.
 - Woods are a few kilometres across at most.
 - Stray bands on walls from the kit's `Side::with`.
-
-**On the screen**
-- The note line (N) has no cursor and no undo.
-- "Island" where the game means region.
-- The game running behind the main menu.
-- The start page still offers "Add bends" for rivers. Only true rivers stay.
 
 **In the box**
 - The licences of every crate the download carries.

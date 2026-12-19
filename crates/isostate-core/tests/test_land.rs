@@ -101,8 +101,10 @@ fn land_of(seed: u64) -> World {
     sim::init_state(&P, &test_content()).0.world
 }
 
-/// Taken on 17 December 2026, the day the island maker left the core.
-const FROZEN: u64 = 0x592d9e9c035239a3;
+/// Taken on 19 December 2026, when every river came to run as the planet ran it, with none of
+/// the core's meanders (`LandParams::game`, `land.wander` 0). (First taken on 17 December 2026,
+/// the day the island maker left the core.)
+const FROZEN: u64 = 0xe1c9c9a4500b8fd9;
 
 #[test]
 fn the_tests_land_has_not_moved() {

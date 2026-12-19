@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: improved husbandry lifts no farm or pasture, and farm machinery's
-# lift is read at its ceiling (the growth piece, 19 December 2026)
-1750-1775 economy  0x22bf77ac79238572
-1750-1775 books    0x4ef76b4aa8bc4a26
-1750-1775 news     0x890406719e730068
-1750-1775 run.bin  0xd34b84f6a2cef79b
+# Taken: every river runs as the planet ran it, with none of the core's
+# meanders (window-small-3), on main with the ring
+1750-1775 economy  0xd0120acb7bff7b5c
+1750-1775 books    0xd12453eba54a69e6
+1750-1775 news     0x28c1bf532f7f07ba
+1750-1775 run.bin  0x427e580012558750

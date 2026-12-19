@@ -751,10 +751,10 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // one would run on with it. Every term is looked at first, and a purse that
     // is not a finite number is named.
     if !st.money_now.is_finite() {
-        let place = money_not_finite(st).unwrap_or_else(|| "the island's money".into());
+        let place = money_not_finite(st).unwrap_or_else(|| "the region's money".into());
         return Err(format!("{place} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(st.money_now)));
     }
-    for (what, v) in [("the island's money at the start", st.money_start), ("the money issued", st.issued), ("the hand's account of money", st.by_hand.money)] {
+    for (what, v) in [("the region's money at the start", st.money_start), ("the money issued", st.issued), ("the hand's account of money", st.by_hand.money)] {
         if !v.is_finite() {
             return Err(format!("{what} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(v)));
         }
@@ -767,7 +767,7 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // lost.
     if st.money_now < 0.0 {
         return Err(format!(
-            "the island's money went below nothing in {year}-{month:02} ({:.6e}), and a run cannot go on from there",
+            "the region's money went below nothing in {year}-{month:02} ({:.6e}), and a run cannot go on from there",
             st.money_now
         ));
     }

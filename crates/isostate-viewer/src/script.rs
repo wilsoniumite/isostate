@@ -13,7 +13,8 @@
 //!
 //!     key:NAME        press a key for one frame (Space, Left, Right, Up, Down,
 //!                     PageUp, PageDown, Escape, Tab, a letter or a digit;
-//!                     Shift+M with Shift held)
+//!                     Shift+M with Shift held; Ctrl+Z with Control,
+//!                     Ctrl+Shift+Z with both; Home, End and Delete too)
 //!     hold:NAME       press a key and keep it down, until release:NAME lets it
 //!                     go (hold:w walks the view; key:tab puts the interface
 //!                     out of sight and back, bare.rs)
@@ -208,6 +209,8 @@ use crate::{world, Data, MainCam, Orbit, Picked, Timeline};
 enum Step {
     /// the key, and whether Shift is held with it
     Key(KeyCode, bool),
+    /// the key with Control held (key:Ctrl+Z), and whether Shift is held too (key:Ctrl+Shift+Z)
+    Ctrl(KeyCode, bool),
     Click(String),
     Wait(f32),
     Frames(u32),
@@ -471,6 +474,11 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "t" => KeyCode::KeyT,
         "w" => KeyCode::KeyW,
         "x" => KeyCode::KeyX,
+        "y" => KeyCode::KeyY,
+        "z" => KeyCode::KeyZ,
+        "home" => KeyCode::Home,
+        "end" => KeyCode::End,
+        "delete" | "del" => KeyCode::Delete,
         _ => return None,
     })
 }
@@ -482,6 +490,11 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
         let num = |what: &str| arg.parse::<f32>().map_err(|_| format!("{part}: {what} must be a number"));
         let nums = || arg.split(',').map(|v| v.trim().parse::<f32>()).collect::<Result<Vec<f32>, _>>().map_err(|_| format!("{part}: numbers separated by commas"));
         steps.push(match word {
+            "key" if arg.len() > 5 && arg[..5].eq_ignore_ascii_case("ctrl+") => {
+                let rest = &arg[5..];
+                let (shift, name) = if rest.len() > 6 && rest[..6].eq_ignore_ascii_case("shift+") { (true, &rest[6..]) } else { (false, rest) };
+                Step::Ctrl(key_code(name).ok_or_else(|| format!("{part}: no key called {name}"))?, shift)
+            }
             "key" => {
                 let (shift, name) = match arg.split_once('+') {
                     Some((with, name)) if with.eq_ignore_ascii_case("shift") => (true, name),
@@ -954,6 +967,10 @@ fn print_state(world: &mut World, note: &str) {
         let over = world.get_resource::<crate::cursor::Hovered>().and_then(|h| h.0);
         let made = world.get_resource::<crate::pick::Pits>().map_or(0.0, |p| p.took_ms);
         println!("script:   the pointer rests at {:.2},{:.2}, over {:?}; {}; the year's pits and works were listed for it in {made:.1} ms off the main thread", p.0, p.1, over, world.resource::<crate::cursor::HoverCost>().said());
+    }
+    // the carts on the year's roads, and how many went on from the year before (carts.rs)
+    if let Some(roads) = world.get_resource::<crate::carts::Roads>() {
+        println!("script:   {}", roads.said());
     }
     // the hand's ticks on the timeline
     if world.contains_resource::<crate::sandbox::Sandbox>() {
@@ -1462,6 +1479,16 @@ fn step(world: &mut World, sc: &mut Script) {
                 if shift {
                     keys.press(KeyCode::ShiftLeft);
                     sc.keys.push(KeyCode::ShiftLeft);
+                }
+                keys.press(k);
+                sc.keys.push(k);
+                frame = true;
+            }
+            Step::Ctrl(k, shift) => {
+                let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+                for held in [Some(KeyCode::ControlLeft), shift.then_some(KeyCode::ShiftLeft)].into_iter().flatten() {
+                    keys.press(held);
+                    sc.keys.push(held);
                 }
                 keys.press(k);
                 sc.keys.push(k);
@@ -2197,6 +2224,7 @@ mod tests {
         assert_eq!(parse("bogus").err().unwrap(), "bogus: not a step (see the top of script.rs)");
         assert_eq!(parse("key:Nope").err().unwrap(), "key:Nope: no key called Nope");
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
+        assert_eq!(parse("key:Ctrl+Z;key:ctrl+shift+z;key:Home;key:Delete").unwrap(), [Step::Ctrl(KeyCode::KeyZ, false), Step::Ctrl(KeyCode::KeyZ, true), Step::Key(KeyCode::Home, false), Step::Key(KeyCode::Delete, false)]);
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
         assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
         assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
