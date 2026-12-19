@@ -47,11 +47,17 @@ fn poor_middling_and_rich_in_a_good_year_and_a_dear_one() {
     let table = C.service_name.iter().position(|n| n == "table").unwrap();
     let good: Vec<f64> = C.base_price.clone();
     let foods: Vec<usize> = C.servers[food].iter().map(|&(g, _)| g).collect();
-    // a dear year: a harvest short of grain takes its price up by half, and the
-    // other foods of the land by a quarter (bread stays the cheapest a ration)
+    // a dear year: a harvest short of grain takes its price up by three tenths, and
+    // the other foods of the land by a quarter, so bread stays the cheapest a ration
+    // (checked: at 1750's hours a tonne grain costs 0.88 of milk a ration, and a dearth
+    // of half would move the floor to milk, which this bench is not about)
     let mut dear = good.clone();
     for &g in &foods {
-        dear[g] *= if g == grain { 1.5 } else { 1.25 };
+        dear[g] *= if g == grain { 1.3 } else { 1.25 };
+    }
+    let a_ration = |p: &[f64], g: usize| p[g] / C.props[(g, food)];
+    for &g in &foods {
+        assert!(g == grain || a_ration(&dear, grain) < a_ration(&dear, g), "in the dear year {} is cheaper a ration than bread", C.good_name[g]);
     }
     let dearer: Vec<usize> = foods.iter().copied().filter(|&g| g != grain).collect();
     let base = floors(&C, &P, &good);

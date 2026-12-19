@@ -1063,7 +1063,16 @@ fn print_map(world: &World, note: &str) {
     // and the graph on the timeline, while a view is on
     if ov.on() {
         let g = world.resource::<crate::graph::Graph>();
-        let lines: Vec<String> = g.drawn.iter().map(|l| l.place.name(&data.r)).collect();
+        // each line's name, and its figure in the newest year it has one
+        let m = ov.stack.main();
+        let lines: Vec<String> = g
+            .drawn
+            .iter()
+            .map(|l| {
+                let last = m.and_then(|m| crate::graph::series(&data.r, m, ov.which(m), &l.place, data.r.filled.min(data.r.ny)).into_iter().rev().find(|v| v.is_finite()));
+                format!("{} {}", l.place.name(&data.r), last.map_or("none".to_string(), |v| format!("{v:.4}")))
+            })
+            .collect();
         println!("script: graph: {} lines ({}), painted {} times, the last in {:.1} ms and the longest in {:.1} ms, {} pins", lines.len(), lines.join(", "), g.painted, g.paint_ms.0, g.paint_ms.1, g.pins.len());
     }
 }
