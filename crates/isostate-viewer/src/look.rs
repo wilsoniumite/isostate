@@ -826,13 +826,15 @@ mod tests {
 
     /// The water's numbers came out of the shaders into the look: the standard look holds the ones
     /// the shaders had, so the water is drawn as it was, and a file may change any one of them.
+    /// (But for the shallows' clearness, 0.5 there, which went to 0.7 with the swimming pool's
+    /// mend of 19 December 2026: the pale sand showed through too brightly.)
     #[test]
     fn the_water_s_numbers_are_the_look_s_and_the_standard_ones_are_those_the_shaders_had() {
         let w = Look::standard().water_surface;
         let had = [
             (w.steps_per_second, 1.2), (w.froth_grain, 30.0), (w.froth_threshold, 0.08), (w.froth_far, 0.41), (w.froth_white, 0.9), (w.froth_band, 0.04), (w.froth_band_most, 0.06),
             (w.caps_grain, 20.0), (w.caps_threshold, 0.64), (w.caps_white, 0.65), (w.surf_speed, 0.12), (w.surf_spacing, 34.0), (w.surf_white, 0.7),
-            (w.ripple_grain, 22.0), (w.ripple_speed, 1.0), (w.ripple_strength, 0.06), (w.opacity_shallows, 0.5), (w.opacity_deep, 0.92),
+            (w.ripple_grain, 22.0), (w.ripple_speed, 1.0), (w.ripple_strength, 0.06), (w.opacity_shallows, 0.7), (w.opacity_deep, 0.92),
         ];
         for (i, (now, then)) in had.iter().enumerate() {
             assert_eq!(now, then, "{}", WaterSurface::NAMES[i]);

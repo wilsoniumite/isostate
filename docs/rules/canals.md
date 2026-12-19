@@ -51,5 +51,5 @@ The code is `canals.rs`; the promoters are the railways' (`ways.rs`, [railways.m
 - Railway navvies cost nobody's time; a canal's do.
 - The route asks no water of a summit. A rule must feed the summit pound alone, the pounds below are fed through its locks: **Water: irrigation, reservoirs, dams**.
 - A wharf founds no town: **Towns by cause**.
-- The viewer draws no canal: **The look of the later centuries**.
+- The viewer draws a canal as a straight cut between the squares' meeting places, beside the roads (`network::canals`): no locks, wharves, aqueducts or bridges of its own, and it runs through whatever stands in its way: **The look of the later centuries**.
 - `canals.discover_coal`, `discover_stone` and `tree.canal_stone` feed only the old survey, which does not run under `tree.causes`.

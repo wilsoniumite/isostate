@@ -1952,6 +1952,7 @@ fn game_resources(app: &mut App) {
     fresh::<cursor::Hovered>(app);
     fresh::<pick::Pits>(app);
     fresh::<carts::Roads>(app);
+    fresh::<boats::BoatsOut>(app);
     fresh::<note::NoteLine>(app);
     fresh::<follow::Following>(app);
     fresh::<terrain::WaterClock>(app);

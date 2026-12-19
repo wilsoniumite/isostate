@@ -6,6 +6,14 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **A full shelf no longer raises the price.** Merchants with years of a good in stock stop buying from its makers. They then read the empty deliveries as a shortage and raised the price. Now the price falls until the shelf clears. The merchants now know that hoarding is not a shortage.
 
+**Canals on the map.** Canals show in every view now, not only on Traffic. An open canal is water between two towpaths. One being dug is a line of bare clay. They have no locks yet, and the boats are patient.
+
+**Fords look like fords.** A road that fords a river stops at the bank. Its gravel and stepping stones lie under the water between. Roads used to cross small rivers on nothing at all, which impressed the carters.
+
+**Water that looks like water.** Shallow water is greyer and greener, and the sand shows through it less. A lake is pale only along its shore. The region's swimming baths have closed.
+
+**Marsh is left wild.** Fields, farmsteads and woods keep off the marsh, so its reeds and pools show. Land farmed to its last field still farms its marsh. The frogs were not consulted, but seem pleased.
+
 **Turnips are not magic.** Husbandry no longer raises the farms' corn, which an acre never gave more of. Farm machinery lifts a farm by the hours an acre it saves. Wages and the living now grow at England's pace, and hunger comes more often. The turnip growers will have to stop exaggerating.
 
 **A labourer's living, as historians count it.** The game now prices Allen's bare-bones basket: oats, beans, a little meat and butter, soap, linen, candles, fuel. A worker of 1750 earns about one family's baskets a year, where history says two to four. What the poor buy first is not to blame. A load of meat costs sixteen of grain, and the butcher has some explaining to do.
@@ -26,7 +34,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The graph draws more lines.** Market areas, town growth, residents, deposits and traffic now draw a line on the graph. Compare shows the older year's town discs on its side of the line. What's new shows its count again, having missed its own news for a day.
 
-**The great families have left.** No game began with them, and now they are gone for good. The map's Great families' land view went with them. Every works is held by the people who paid for it. The families left no forwarding address.
+**The great families have left.** No game began with them, and now they are gone for good. The map's Great families' land view went with them. Every works is held by the people who paid for it. The families left no forwarding address, and took their double fences.
 
 **What a thing costs to make.** Each year the game works out what each good costs each town to make, or to bring in. It splits that into hours of work, ground, waiting and carriage. A good's card shows it as Cost, and two maps show how far the price sits from it. In 1800 machinery sells for over thirty times what it costs to make, and no millwright has noticed.
 
