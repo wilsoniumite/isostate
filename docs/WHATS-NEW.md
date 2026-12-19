@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Builders expect prices to fall.** A new works now reckons on the price falling to what the good costs to make. It counts the years the gap lasts, as gaps have lasted in the region. Trades no longer wait for a yearly allowance to grow. Builders still think dear goods are a gold mine, just a smaller one.
+**Builders expect prices to fall.** A new factory now counts on its prices falling to what its goods cost to make. It reckons the years a gap lasts, as gaps have lasted in the region. Trades no longer wait for a yearly allowance to grow. Builders still think scarce goods are a gold mine, just a smaller one.
 
 **Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
 

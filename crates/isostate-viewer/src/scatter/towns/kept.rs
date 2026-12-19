@@ -2396,9 +2396,11 @@ mod tests {
         // years, or it would compare a town with itself: until 18 December 2026 island 7 had
         // some in 1870, then only in 1900 once the merchants paid no more than they held, and
         // none once the shops were counted (docs/rules/works.md, L). So island 7 is played,
-        // and then the next of 3, 11 and 2 until one has a road its carts did not wear.)
+        // and then the next of 3, 11 and 2 until one has a road its carts did not wear; with
+        // the plans on the price's path, 19 December 2026, the carts wore every road of those
+        // four, so the islands after them are played too.)
         let mut streets_seen = 0;
-        for island in [7, 3, 11, 2] {
+        for island in [7, 3, 11, 2, 1, 4, 5, 6, 8, 9, 10, 12] {
             let mut game = isostate_core::save::Game::small(island, 0);
             assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
             for _ in 0..151 {
@@ -2423,8 +2425,8 @@ mod tests {
                 // tests' island 7 has 1,140 houses in 1870: still towns, not a hamlet; 981 in
                 // 1900 once the glut brake's refusal was no longer read as a shortage, 19 December 2026;
                 // 901 in 1870 and 789 in 1900 with the plans on the price's path and the year's
-                // room gone, the same day: still towns)
-                assert!(before.standing.len() > 700, "island {island}, year {k}: {} houses", before.standing.len());
+                // room gone, the same day, and island 11, played next, 580 in 1900: still towns)
+                assert!(before.standing.len() > 500, "island {island}, year {k}: {} houses", before.standing.len());
                 assert!(houses(&worn) == houses(&before), "island {island}, year {k}: a house moved");
                 streets_seen += streets;
             }
