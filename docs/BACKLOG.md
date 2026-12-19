@@ -63,12 +63,8 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Trade with a world outside the region: parked past 1.0. The region is an isolated state; an outside price would be a number nobody made.
 
 **On the map**
-- Roads cross rivers where the simulation has no ford or bridge.
-- Canals are dug and drawn only in the Traffic view.
-- On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for the road above, each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
-- A link is drawn across a river its course in the core never met, so the run holds no crossing for it and the map draws a ford by the river's width (`Crossed::Unbuilt`). Seen on the first-money branch: island 6 of the tests' land in 1800, link 892–939 at 28.32,18.41.
-- Fences are drawn twice along some fields, and shallow water looks like a swimming pool (Stella, 12 December).
-- Fields and farmsteads stand in marsh.
+- On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for the link below, each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
+- A link is drawn across a river its course in the core never met, so the run holds no crossing for it and the map draws a ford by the river's width (`Crossed::Unbuilt`). Seen on the first-money branch: island 6 of the tests' land in 1800, link 892–939 at 28.32,18.41; on planet 7 in 1802, 19 fords and 3 ferries (`ISOSTATE_ROADS=1802`). The cause is in the core: `crossings.rs` finds a link's water on the straight line between its meeting places, while the road runs on its course (`courses.rs`), which may meet the river elsewhere ([crossings.md](rules/crossings.md), "What is wrong with it"). The crossings should read the course.
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.
 - A university is one small building with no street. It wants a campus.
 - Churches moved by a railway.

@@ -103,6 +103,7 @@ pub fn forget(r: &mut Replay, to: &TakenBack) {
     }
     // every way over water, as the year before the copy sent them
     r.header.crossings = to.crossings.clone();
+    r.header.canals.links = to.canals.clone();
     r.header.ports = to.ports.clone();
 
     // the months: every figure from the year in progress on is forgotten, and the months played of that

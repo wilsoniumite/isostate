@@ -784,7 +784,10 @@ fn fords_on(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
             // a road that crosses aslant has further to go from bank to bank (up to three times as far)
             let reach = half / along.perp_dot(river).abs().max(0.34) + 0.004;
             let ferry = crossed == Crossed::Ferry || (crossed == Crossed::Unbuilt && !fordable(half));
-            RoadFord { at, along, reach, surface: level.max(0.0) + 0.009, main, ferry }
+            // (the water's surface as the one ground draws it, `one_ground::LIFT` over the river's
+            // level: 0.009 over it, as the ribbons of water stood before the one ground, the ford's
+            // bar floated over the river as a road on nothing)
+            RoadFord { at, along, reach, surface: level.max(0.0) + crate::newland::one_ground::LIFT, main, ferry }
         })
         .collect()
 }
@@ -1054,6 +1057,9 @@ pub fn driven(g: &Ground, a: (f32, f32), b: (f32, f32), main: bool, crossed: Cro
     }
     let dir = (pb - pa) / len;
     let t_of = |p: Vec2| (p - pa).dot(dir) / len;
+    // (a cart drives a ford at the ribbon's height, though the ribbon drawn stops at its banks
+    // (`off_the_fords`): brought down to the ford's bar, it came off the bank by a step taller than
+    // a cart goes down (`trains::steps`), and the carters' rounds left every ford alone)
     let mut layers: Vec<Vec<(f32, f32)>> = vec![ribbon.iter().map(|p| (t_of(Vec2::new(p.x, p.z)), p.y)).collect()];
     for br in &bridges {
         layers.push(br.roadway(&height).into_iter().map(|(t, h)| (t_of(br.point(t)), h)).collect());
@@ -1103,6 +1109,7 @@ fn driven_round(g: &Ground, way: &Way, bridges: &[RoadBridge], fords: &[RoadFord
     };
     let height = |x: f32, z: f32| world::height_at(g, x, z);
     let ribbon = way_line(g, way);
+    // (at a ford the ribbon's height, as `driven` has it)
     let mut layers: Vec<Vec<(f32, f32)>> = vec![ribbon.iter().map(|p| (t_of(Vec2::new(p.x, p.z)), p.y)).collect()];
     for br in bridges {
         layers.push(br.roadway(&height).into_iter().map(|(t, h)| (t_of(br.point(t)), h)).collect());
@@ -1129,6 +1136,97 @@ fn driven_round(g: &Ground, way: &Way, bridges: &[RoadBridge], fords: &[RoadFord
         let p = at(t);
         Vec3::new(p.x, h, p.y)
     }).collect()
+}
+
+/// A road's ribbon as heights along it (`t`, 0 to 1, in order), cut where it fords water: the
+/// lengths outside each ford's span (`fords`, from bank to bank, either way round), each ending at
+/// the ford's bank (`off_the_fords`). Over a ford the road is the ford's bar, under the water.
+fn cut_layer(ribbon: &[(f32, f32)], fords: &[(f32, f32)]) -> Vec<Vec<(f32, f32)>> {
+    let spans: Vec<(f32, f32)> = fords.iter().map(|&(a, b)| (a.min(b), a.max(b))).collect();
+    let height = |t: f32| {
+        let i = ribbon.partition_point(|p| p.0 < t).clamp(1, ribbon.len().max(2) - 1);
+        let ((t0, h0), (t1, h1)) = (ribbon[i - 1], ribbon[i]);
+        if t1 - t0 > 1e-9 { h0 + (h1 - h0) * ((t - t0) / (t1 - t0)).clamp(0.0, 1.0) } else { h1 }
+    };
+    if ribbon.len() < 2 || spans.is_empty() {
+        return vec![ribbon.to_vec()];
+    }
+    let mut out = Vec::new();
+    let mut piece: Vec<(f32, f32)> = Vec::new();
+    let inside = |t: f32| spans.iter().any(|&(a, b)| t > a && t < b);
+    // the ribbon's own points, and the banks of every ford, in order
+    let mut ts: Vec<f32> = ribbon.iter().map(|p| p.0).chain(spans.iter().flat_map(|&(a, b)| [a, b])).filter(|&t| t >= ribbon[0].0 && t <= ribbon[ribbon.len() - 1].0).collect();
+    ts.sort_by(f32::total_cmp);
+    ts.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
+    for t in ts {
+        if inside(t) {
+            if piece.len() > 1 {
+                out.push(std::mem::take(&mut piece));
+            }
+            piece.clear();
+            continue;
+        }
+        piece.push((t, height(t)));
+        // a bank where a ford begins ends the length
+        if spans.iter().any(|&(a, _)| (t - a).abs() < 1e-9) {
+            if piece.len() > 1 {
+                out.push(std::mem::take(&mut piece));
+            }
+            piece.clear();
+        }
+    }
+    if piece.len() > 1 {
+        out.push(piece);
+    }
+    out
+}
+
+/// The way's points cut where it fords water, as the ribbon of its road is laid: the lengths of
+/// the way up to each bank of each ford (`fords_on`), the ford's span left out. A road `width`
+/// wide that crosses aslant is cut so much further back that neither corner of its square end
+/// stands over the water.
+pub fn off_the_fords(way: &Way, width: f32) -> Vec<Vec<Vec2>> {
+    let pts = &way.pts;
+    if way.crossings.is_empty() || pts.len() < 2 {
+        return vec![pts.clone()];
+    }
+    let fords: Vec<RoadFord> = way
+        .crossings
+        .iter()
+        .zip(fords_on(way, false, Crossed::Ford))
+        .map(|(&(_, river, _, _, along), f)| {
+            let aslant = along.dot(river).abs() / along.perp_dot(river).abs().max(0.34);
+            RoadFord { reach: f.reach + 0.5 * width * aslant, ..f }
+        })
+        .collect();
+    let mut cum = vec![0.0f32];
+    for w in pts.windows(2) {
+        cum.push(cum[cum.len() - 1] + w[0].distance(w[1]));
+    }
+    let total = cum[cum.len() - 1].max(1e-6);
+    let t_of = |p: Vec2| {
+        let mut best = (f32::MAX, 0.0f32);
+        for i in 0..pts.len() - 1 {
+            let (q, r) = (pts[i], pts[i + 1]);
+            let u = ((p - q).dot(r - q) / q.distance_squared(r).max(1e-12)).clamp(0.0, 1.0);
+            let d = p.distance_squared(q.lerp(r, u));
+            if d < best.0 {
+                best = (d, cum[i] + u * (cum[i + 1] - cum[i]));
+            }
+        }
+        best.1 / total
+    };
+    let at = |t: f32| {
+        let s = t * total;
+        let i = cum.partition_point(|&c| c < s).clamp(1, pts.len() - 1);
+        let u = ((s - cum[i - 1]) / (cum[i] - cum[i - 1]).max(1e-9)).clamp(0.0, 1.0);
+        pts[i - 1].lerp(pts[i], u)
+    };
+    let layer: Vec<(f32, f32)> = cum.iter().map(|&c| (c / total, 0.0)).collect();
+    cut_layer(&layer, &fords.iter().map(|f| (t_of(f.point(0.0)), t_of(f.point(1.0)))).collect::<Vec<_>>())
+        .into_iter()
+        .map(|l| l.into_iter().map(|(t, _)| at(t)).collect())
+        .collect()
 }
 
 /// The top of several surfaces along a road, each given as heights at points
@@ -1913,6 +2011,15 @@ fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Lo
         // tideway, or over it on a causeway)
         let way = course(r, g, cen, c, m, k);
         if way.span == f32::INFINITY {
+            // (where it fords a river, or is ferried, the ribbon stops at each bank, and a ford's bar lies under
+            // the water between: laid on across, the ribbon stood over the water, and a ford read
+            // as a road that crossed the river on nothing)
+            if r.crossed(c, m, k) != Crossed::Bridge && !way.crossings.is_empty() {
+                for pts in off_the_fords(&way, road_width(lv)) {
+                    roads.ribbon(&way_line(g, &Way { pts, crossings: Vec::new(), water: way.water, span: way.span }), road_width(lv), colour);
+                }
+                continue;
+            }
             roads.ribbon(&way_line(g, &way), road_width(lv), colour);
             continue;
         }
@@ -1922,12 +2029,99 @@ fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Lo
             roads.ribbon(&drape(g, &pts, ROAD_LIFT), road_width(lv), colour);
         }
     }
+    canals(r, g, cen, k, lk, &mut roads);
     Nets { roads, rails }
+}
+
+/// How far a canal runs beside the roads' meeting place of each square it passes, in cells (some
+/// 180 m), so that it lies beside the roads between two squares and not under them.
+const CANAL_ASIDE: Vec2 = Vec2::new(0.065, 0.065);
+/// The width of a canal's water, and of its cut with a towpath either side, in cells (as wide as a
+/// lane, and a main road, as the view draws them: a canal was some 10 m of water and two paths).
+const CANAL_WATER: f32 = 0.016;
+const CANAL_CUT: f32 = 0.03;
+/// How far under the roads' ribbons a canal's lie, so that a road crosses over one as on a bridge.
+const CANAL_UNDER: f32 = 0.0008;
+
+/// The spots a canal between two squares is drawn through: from beside the meeting place of the
+/// one (`CANAL_ASIDE`) to beside the other's.
+pub fn canal_line(cen: &[(f32, f32)], a: usize, b: usize) -> (Vec2, Vec2) {
+    (Vec2::new(cen[a].0, cen[a].1) + CANAL_ASIDE, Vec2::new(cen[b].0, cen[b].1) + CANAL_ASIDE)
+}
+
+/// The canals of year `k` (the core's docs/rules/canals.md), on the ground in every view as the
+/// roads are, from the links the run keeps (`Header::canals`), never guessed between squares that
+/// both have one: each open link a cut with its water and a towpath either side, each link being
+/// dug its cut of bare clay, laid under the roads, and none on standing water.
+fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &mut Builder) {
+    use crate::replay::CanalStands;
+    let year = r.y0 + k as i32;
+    for l in &r.header.canals.links {
+        let stands = l.stands(year);
+        if stands == CanalStands::No || l.a >= cen.len() || l.b >= cen.len() {
+            continue;
+        }
+        let (p, q) = canal_line(cen, l.a, l.b);
+        let n = ((p.distance(q) / 0.02).ceil() as usize).max(1);
+        // (its dry lengths: a canal ends where it meets the sea, a lake or a river it is let into)
+        let mut run: Vec<(f32, f32)> = Vec::new();
+        let mut runs = Vec::new();
+        for i in 0..=n {
+            let at = p.lerp(q, i as f32 / n as f32);
+            if world::height_at(g, at.x, at.y) > 0.02 && world::water_dist(g, at.x, at.y) > 0.0 {
+                run.push((at.x, at.y));
+            } else if run.len() > 1 {
+                runs.push(std::mem::take(&mut run));
+            } else {
+                run.clear();
+            }
+        }
+        if run.len() > 1 {
+            runs.push(run);
+        }
+        for pts in runs {
+            let cut = drape(g, &pts, ROAD_LIFT - 2.0 * CANAL_UNDER);
+            match stands {
+                CanalStands::Open => {
+                    b.ribbon(&cut, CANAL_CUT, *lk.ground.lane_dust);
+                    b.ribbon(&drape(g, &pts, ROAD_LIFT - CANAL_UNDER), CANAL_WATER, *lk.water.river);
+                }
+                _ => b.ribbon(&cut, CANAL_CUT, *lk.ground.spoil_clay),
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ford_cuts_the_road_s_ribbon_at_its_banks_and_nowhere_else() {
+        let ribbon = [(0.0, 1.0), (0.5, 2.0), (1.0, 3.0)];
+        // a ford from 0.6 back to 0.4 (a way may cross either way round)
+        let cut = cut_layer(&ribbon, &[(0.6, 0.4)]);
+        assert_eq!(cut.len(), 2, "{cut:?}");
+        assert_eq!(cut[0].first(), Some(&(0.0, 1.0)));
+        let (end, start) = (cut[0].last().unwrap(), cut[1].first().unwrap());
+        assert!((end.0 - 0.4).abs() < 1e-6 && (end.1 - 1.8).abs() < 1e-5, "the first length ends at the near bank, on the ribbon: {end:?}");
+        assert!((start.0 - 0.6).abs() < 1e-6 && (start.1 - 2.2).abs() < 1e-5, "the second begins at the far bank: {start:?}");
+        assert_eq!(cut[1].last(), Some(&(1.0, 3.0)));
+        // no ford, the ribbon whole
+        assert_eq!(cut_layer(&ribbon, &[]), vec![ribbon.to_vec()]);
+        // a way cut so, as the road is laid: two lengths, from each end to a bank
+        let way = Way { pts: vec![Vec2::ZERO, Vec2::new(1.0, 0.0)], crossings: Vec::new(), water: OnWater::None, span: f32::INFINITY };
+        // (a river 0.05 wide either side of its middle at 0.5, square across the road; then aslant)
+        let square = Way { crossings: vec![(Vec2::new(0.5, 0.0), Vec2::Y, 0.05, 0.0, Vec2::X)], ..way.clone() };
+        let lengths = off_the_fords(&square, 0.02);
+        let bank = 0.05 + 0.004;
+        assert_eq!(lengths.len(), 2);
+        assert!(lengths[0].last().unwrap().distance(Vec2::new(0.5 - bank, 0.0)) < 1e-5 && lengths[1][0].distance(Vec2::new(0.5 + bank, 0.0)) < 1e-5, "{lengths:?}");
+        let aslant = Way { crossings: vec![(Vec2::new(0.5, 0.0), Vec2::new(1.0, 1.0).normalize(), 0.05, 0.0, Vec2::X)], ..way.clone() };
+        let cut = off_the_fords(&aslant, 0.02);
+        assert!(cut[0].last().unwrap().x < 0.5 - 0.05 * 2f32.sqrt() - 0.01, "cut back further, by half the road's width: {cut:?}");
+        assert_eq!(off_the_fords(&way, 0.02), vec![way.pts.clone()]);
+    }
 
     /// The roads the carts wore, measured on recorded runs: for each run
     /// named in `ISOSTATE_WORN_RUNS` (paths to `run.bin`, apart by `;`) and
