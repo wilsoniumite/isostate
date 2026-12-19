@@ -92,6 +92,7 @@ pub mod owners;
 pub mod pace;
 pub mod params;
 pub mod pay;
+pub mod plans;
 pub mod people;
 pub mod peopling;
 pub mod ports;
