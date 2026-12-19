@@ -369,7 +369,7 @@ impl Content {
     }
 
     /// The sector tills its ground: its card's `field` is "fertility" (the
-    /// farm). Husbandry, farm machinery and nitrogen are for it, and the
+    /// farm). Farm machinery and nitrogen are for it, and the
     /// weather strikes it whole.
     pub fn tilled(&self, s: usize) -> bool {
         self.sector_field[s] == "fertility"
