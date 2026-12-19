@@ -93,6 +93,11 @@ pub struct History {
     /// How long gaps last (`Spells`): the years of each spell over twice the
     /// reckoned price, the open ones counted to the last year.
     pub spells: Vec<i64>,
+    /// Supply watches (`supply::Watch`, docs/designs/supply.md, piece 1): in
+    /// 1760, every fiftieth year and the last, every town's ways of getting
+    /// each good against what was bought; and the plans read at the price they leave.
+    pub supply: Vec<String>,
+    pub supply_plans: String,
 }
 
 /// What the mines dug in a history, and what was made without them.
@@ -286,12 +291,13 @@ pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, S
 
 /// One history, year by year.
 pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
-    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), spells: Vec::new(), medicine: String::new() };
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), spells: Vec::new(), medicine: String::new(), supply: Vec::new(), supply_plans: String::new() };
     let run = || -> Result<(), String> {
         let P = params(seed, start, end_year)?;
         crate::plans::listen(true);
         let mut book = crate::plans::Book::default();
         let mut spells = Spells::default();
+        let mut watch = crate::supply::Watch::default();
         let mut sim = sim::try_start(&P, Rules::Game.content())?;
         while sim.year <= sim.end_year {
             let cpu0 = thread_cpu_seconds();
@@ -308,11 +314,15 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
             h.ores.read(&sim);
             let year = sim.year - 1;
             crate::plans::note_machines(&sim.st, &sim.content, &sim.params, year, &sim.st.pexp);
-            book.add(crate::plans::take());
+            let notes = crate::plans::take();
+            watch.year(&sim.st, &sim.content, &sim.params, year, &notes);
+            book.add(notes);
             book.add_realized(year, crate::plans::realized(&sim.st, &sim.content));
             spells.year(&sim, year);
             if year % 50 == 0 || year == 1760 || sim.year > sim.end_year {
                 h.roads.push(roads_and_cost(&sim, year));
+                h.supply.push(watch.lines(&sim.st, &sim.content));
+                h.supply_plans = watch.plan_lines(&sim.st, &sim.content);
             }
             if year % 50 == 0 || sim.year > sim.end_year {
                 if let Some(text) = reckoned(&sim) {
@@ -389,6 +399,10 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
         out.push_str(text);
     }
     out.push_str(&h.plans);
+    for text in &h.supply {
+        out.push_str(text);
+    }
+    out.push_str(&h.supply_plans);
     out.push_str(&h.medicine);
     out
 }
