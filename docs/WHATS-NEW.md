@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**A full shelf no longer raises the price.** Merchants with years of a good on the shelf used to take their own refusal to buy as a shortage and mark the good up to the ceiling. Now its price falls until the shelf clears. Tool steel no longer sells at hundreds of times what it costs to make. The merchants have been told that hoarding is not a shortage.
+**A full shelf no longer raises the price.** Merchants with years of a good in stock stop buying from its makers. They then read the empty deliveries as a shortage and raised the price. Now the price falls until the shelf clears. The merchants now know that hoarding is not a shortage.
 
 **Turnips are not magic.** Husbandry no longer raises the farms' corn, which an acre never gave more of. Farm machinery lifts a farm by the hours an acre it saves. Wages and the living now grow at England's pace, and hunger comes more often. The turnip growers will have to stop exaggerating.
 
