@@ -193,6 +193,16 @@ fn windows(len: f32, storeys: usize, kind: Open, arch: bool) -> Vec<Opening> {
     out
 }
 
+/// The place between two of the windows `windows` puts along a wall of length `len` whose end is
+/// at `from`, nearest `at`: where a hall standing proud of the range ends, so that no window of
+/// the range is cut by its end wall and shows as a sliver beside it.
+fn between_windows(len: f32, from: f32, kind: Open, at: f32) -> f32 {
+    let pitch = if matches!(kind, Open::Glazed { .. }) { 0.02 } else { 0.0115 };
+    let n = ((len - 0.008) / pitch).floor().max(1.0);
+    let step = (len - 0.008) / n;
+    from + 0.004 + step * ((at - from - 0.004) / step).round().clamp(0.0, n)
+}
+
 /// Draw a university as it stands in `year`: the street, and each quad built by then.
 pub fn campus(solid: &mut MeshBuf, site: &Site, c: &Campus, year: i32, detail: Detail, pal: &Palette) {
     // the grounds are level, at the height of the site's origin (the viewer hands in the
@@ -330,11 +340,14 @@ fn quad(solid: &mut MeshBuf, site: &Site, at: (f32, f32), gate: u8, year: i32, d
         if let Some(col) = st.roof {
             // (a little proud of the range it stands in, both faces, so that its walls cover the range's
             // and their windows, where once the two fought in one plane)
+            // (and its ends between two of the range's windows, `between_windows`)
             let o = 0.002;
+            let (side, across) = (QUAD - 2.0 * RANGE, -half + RANGE);
+            let (z0, z1) = (between_windows(side, across, st.window, across + 0.01), between_windows(side, across, st.window, -across - 0.01));
             let hall = match gate {
-                1 => Range::rect_across(-half - o, -half + RANGE + o, -half + RANGE + 0.01, half - RANGE - 0.01),
-                3 => Range::rect_across(half - RANGE - o, half + o, -half + RANGE + 0.01, half - RANGE - 0.01),
-                _ => Range::rect(-half + 0.012 + pick * 0.02, half - 0.012 - (1.0 - pick) * 0.02, -half - o, -half + RANGE + o),
+                1 => Range::rect_across(-half - o, -half + RANGE + o, z0, z1),
+                3 => Range::rect_across(half - RANGE - o, half + o, z0, z1),
+                _ => Range::rect(between_windows(QUAD, -half, st.window, -half + 0.012 + pick * 0.02), between_windows(QUAD, -half, st.window, half - 0.012 - (1.0 - pick) * 0.02), -half - o, -half + RANGE + o),
             };
             let hh = h + STOREY;
             let y0 = -k.drop(&hall);

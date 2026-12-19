@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the two price mends merged with schooled families who count the
-# children who live
-1750-1775 economy  0x067e4eed2d8c5e1a
-1750-1775 books    0x07e59dd018e74fa6
-1750-1775 news     0x59faa0ee45f64403
-1750-1775 run.bin  0xd043f1f6cbf8fa1f
+# Taken: canal points priced on the canal's own card (finder::length_price),
+# so they leave the roads' meeting places; a basin at a town's edge; a cut
+# through houses billed; a university against its town's built edge
+1750-1775 economy  0x3036df7514e8d1c5
+1750-1775 books    0x18cfdeefce813106
+1750-1775 news     0xbe7d50c52a43f78a
+1750-1775 run.bin  0x2ae70095dae82917
