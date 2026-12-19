@@ -298,7 +298,7 @@ wiki = ["Settler", "Immigration"]
 
 [term.abroad]
 name = "Abroad"
-says = "The countries across the sea. In Landfall, ships bring settlers to ports. Towns on the island discover and share technology themselves."
+says = "The countries across the sea. In Landfall, ships bring settlers to ports. Towns in the region discover and share technology themselves."
 see = ["settler", "technology"]
 
 [term.method]

@@ -70,16 +70,9 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.
 - A university is one small building with no street. It wants a campus.
 - Churches moved by a railway.
-- Carts and boats start over at each new year.
 - A works that outgrows its plot is laid out afresh, and its buildings jump.
 - Woods are a few kilometres across at most.
 - Stray bands on walls from the kit's `Side::with`.
-
-**On the screen**
-- The note line (N) has no cursor and no undo.
-- "Island" where the game means region.
-- The game running behind the main menu.
-- The start page still offers "Add bends" for rivers. Only true rivers stay.
 
 **In the box**
 - The licences of every crate the download carries.

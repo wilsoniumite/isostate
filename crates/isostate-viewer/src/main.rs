@@ -1979,9 +1979,10 @@ fn leave_game(world: &mut World) {
         let handle = std::thread::Builder::new()
             .name("the game left".into())
             .spawn(move || {
+                let t0 = std::time::Instant::now();
                 drop(live);
                 if std::env::var_os("ISOSTATE_SWEEP").is_some() {
-                    eprintln!("the game left is saved and gone: {} MB in use", crate::diagnostics::in_use() >> 20);
+                    eprintln!("the game left is saved and gone in {:.0} ms: {} MB in use", t0.elapsed().as_secs_f64() * 1e3, crate::diagnostics::in_use() >> 20);
                 }
             })
             .ok();

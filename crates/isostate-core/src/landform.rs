@@ -46,7 +46,13 @@ pub struct LandParams {
     // settings"): dials laid over the numbers above, each 1 as the land comes,
     // and written to a run's parameters only when they are not
     /// How freely the rivers wander: the meander steps (`meander_steps`) are
-    /// taken this many times over.
+    /// taken this many times over. The game's is 0 (`game`): every river runs
+    /// on the course the planet's water wore, smoothed and with no bend
+    /// tighter than `bend_radius`, and none of the core's own meanders are
+    /// laid on it. 1 (as `Default` has it, and so as a game's rules written
+    /// before 19 December 2026 read back) is the core's meanders, which those
+    /// games keep: the migration in `landwater::meander` is theirs alone, and
+    /// goes once their saves no longer open.
     #[serde(skip_serializing_if = "is_one")]
     pub wander: f64,
     /// How rich the ground is in each of its five riches.
@@ -122,7 +128,7 @@ impl LandParams {
     /// (`globeland::GlobeParams::game`; docs/rules/land.md), laid
     /// on a map of 84 by 120 cells, which `default_params` sets beside it.
     pub fn game() -> LandParams {
-        LandParams { globe: crate::globeland::GlobeParams::game(), ..LandParams::default() }
+        LandParams { globe: crate::globeland::GlobeParams::game(), wander: 0.0, ..LandParams::default() }
     }
 
     /// The steps of meander migration, with the island's setting `wander` laid

@@ -4,6 +4,16 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Rivers run where the planet made them.** Every river now follows the course the planet's water wore. The start page no longer offers Add bends. Games saved earlier keep their bends. The rivers were not consulted, and seem fine with it.
+
+**Region, where the game means region.** The Rules panel, a tooltip and a few warnings said island for the region. They say region now. An island in the sea is still an island.
+
+**Leaving a game stops it at once.** Back at the menu, the game no longer plays out the months it had worked ahead. It saves where it was and stops.
+
+**Carts and boats carry on into January.** A cart on a road the new year still has goes on from where it was. Boats keep sailing their loops. The horses never cared much for New Year.
+
+**Ctrl+Z in the note line.** Ctrl+Z takes back the last word typed or erased. Ctrl+Y puts it back. The arrows move the caret, as before.
+
 **The farm works as 1750's farms did.** A farm square takes as many hands as a real one did. A hand grows what a farmer of 1750 grew, and husbandry and machines raise it. A month's wage buys about nine rations of grain, near history's eight. The ploughmen of 1850 have been sent back to wait their turn.
 
 **The graph draws more lines.** Market areas, town growth, residents, deposits and traffic now draw a line on the graph. Compare shows the older year's town discs on its side of the line. What's new shows its count again, having missed its own news for a day.
