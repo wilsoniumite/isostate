@@ -4,7 +4,41 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-19: the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself, the floors, the living's growth
+## 2026-12-19: the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself, the floors, the living's growth, the glut brake
+
+**The glut brake is no shortage.** Tool steel stood at 350 to 900 times its reckoned cost in ten towns of planet 1's settled start for 19 to 112 years. Each town had idle works with their inputs delivered and 13 to 6,000 months of sales on the shelf. Traced month by month (Wilport, 1860): the stock was 5.1 against sales of 0.2 a month, so the glut brake (`prices::take_at`) took nothing from the works and nothing arrived. 0.15 was asked and all of it was sold off the shelf, yet the month's imbalance, asked against arriving (`econ.rs`, "prices respond"), read 1, the greatest shortage there can be. In `prices::mark`, `price_flow × 1` (0.08) beat `price_speed × gap` (0.03 × -0.92), so the anchor climbed 5% a month to the ceiling with the price at 0.61 of it. The floor never came near. From 1840 to 1900, half of tool steel's town-months over a deep glut read a shortage over 0.9, and in half of those the anchor stood at the ceiling. It is not only tool steel: of the ten widest gaps in each of the other five histories, steel and tool steel on planet 3's settled start, spanning floors and outer walls on planet 2's and cloth on planet 2's landfall were held by the same lock. Rails, iron, machinery and two-storey floors stood at the ceiling with 1 to 4 months of stock and their works busy, short in earnest: their buyers' orders for plant ask again every month at any price. Soap and chemicals' gaps are a by-product's reckoned price near nothing. Before about 1830 tool steel had no makers at all, and the works waiting for it as plant asked 3 to 37 units a month in each town. That is the plant loop, the growth piece's finding, left to its own piece.
+
+The mend (`prices::read_imbalance`): a shortage is read only in the share of the makers' work the merchants take. It is read whole under `glut_months`, not at all from `glut_stop_months`, and in a line between, as the brake goes. A glut is still read whole. Over a deep glut the anchor now falls on the stock's gap, about 3% a month. Tool steel at Wilport came down from 92 times its base price in 1830 to 8 in 1890. A first trial counted the shelf past the brake as offered, a stock beside a month's flow. It crashed prices by up to 11% a month, rail fell to nothing by 1900 on four histories of six, and it was dropped. Not done: a fixed step, a logit width, damping, or prices that ration, which would replace the whole rule ([rules/prices.md](rules/prices.md), piece 8).
+
+Main (f518ce34, with the spells measure) against the branch, planets 1 to 3 to 1900, settled / landfall:
+
+| | Main | The branch |
+|---|---|---|
+| Gaps over 2x: years, median / ninth tenth, all six | 10 / 53 | 4 / 42 |
+| the same, planet 1 to 2050, both starts | 7 / 78 | 5 / 41 |
+| People 1900, planet 1 | 331,000 / 906,000 | 416,000 / 758,000 |
+| People 1900, planet 2 | 411,000 / 1,086,000 | 398,000 / 986,000 |
+| People 1900, planet 3 | 279,000 / 667,000 | 314,000 / 885,000 |
+| Real wage 1900, planets 1 / 2 / 3 settled | 3.45 / 2.37 / 2.63 | 3.97 / 2.23 / 2.32 |
+| Real wage 1900, planets 1 / 2 / 3 landfall | 0.77 / 0.66 / 0.88 | 1.07 / 0.43 / 0.63 |
+| Hungry months 1900, settled | 24 / 9 / 21 | 24 / 6 / 14 |
+| Hungry months 1900, landfall | 67 / 13 / 14 | 74 / 39 / 10 |
+| Goods made 1900, settled | 132 / 128 / 131 | 142 / 135 / 136 |
+| Goods made 1900, landfall | 146 / 144 / 142 | 145 / 93 / 142 |
+| Rail km 1900, settled | 2258 / 2272 / 1650 | 2212 / 2320 / 1420 |
+| Rail km 1900, landfall | 1530 / 796 / 780 | 1692 / 0 / 296 |
+| Road km 1900, settled | 7218 / 7640 / 6874 | 6794 / 7872 / 7026 |
+| Road km 1900, landfall | 3594 / 5136 / 4594 | 4370 / 4012 / 4152 |
+| Meat / milk over cost 1900, settled | 1.07/1.11, 0.99/1.09, 1.07/1.07 | 1.19/1.33, 0.92/1.04, 1.43/1.25 |
+| Meat / milk over cost 1900, landfall | 0.92/1.13, 0.91/1.22, 1.12/1.18 | 0.89/1.11, 0.82/1.21, 0.91/1.24 |
+| Planet 1 settled, 2050: people, wage, goods, hungry | 49,800, 4.79, 108, 13 | 188,000, 5.71, 95, 17 |
+| Planet 1 landfall, 2050 | 1,495,000, 1.73, 166, 128 | 1,853,000, 0.74, 163, 53 |
+| Slowest year, to 1900 / to 2050 | 2.25 s / 4.19 s | 4.16 s / 4.23 s |
+| A nudge of 1e-12 at 1900: mean distance of people, wage and goods (logs) | 0.061 | 0.103 |
+
+The plans' returns for new works on planet 1's settled start, median and ninth tenth, % a year, main against the branch: 1800s 284 / 4,902 against 298 / 4,632; 1850s 377 / 3,805 against 284 / 2,435; 1890s 820 / 8,334 against 560 / 3,380. They are still far above any rate. Prices held at the ceiling over full shelves had been paying for part of them.
+
+One history is worse and only half traced: planet 2's landfall stops at 93 goods (main 144), in both runs a nudge apart and in the first trial's two. Its 1850 is main's: 91 goods. After that, machinery stands at its ceiling in every town and its works stand idle. In 1861, 20 to 290 were asked a month and 2 a month made, against 63 at main's one busy works. The works lack coal (fill 0 where coal has no stock), and coal too is at its ceiling in every town. Engine works wait on 6,000 machinery made and never come. With the mend left off coal alone, the history makes 119 and 129 goods, so the cause runs partly through coal's price and partly elsewhere. My reading, not proven: the lock had held coal and other prices up in towns with full shelves. That paid their makers, and one landfall's takeoff before 1900 was standing on it. The slowest year doubled in one run only: the same planet a nudge away took 2.80 s.
 
 **Why the living grew too fast, and meat's price.** At England's density the living a head ran from 4.0 in 1750 to 7.2 in 1850 and 16 in 1900, where Britain's output a head rose 1.6 times to 1850 and 2.8 times to 1900 (Broadberry, Campbell, Klein, Overton and van Leeuwen 2010, "British Economic Growth, 1270-1870", Table 24: 1,660, 2,140 and 2,718 dollars of 1990 in 1750, 1800 and 1850; Maddison Project Database 2023, as Our World in Data gives it: 2,702, 3,343, 4,332 and 7,594 dollars of 2011 in 1750, 1800, 1850 and 1900; both read). Real wages rose 1.4 to 1.6 times to the 1850s and about 3.4 times to the 1900s (Clark 2005, "The condition of the working class in England", working paper, Table 3, helpers 56.4, 55.2, 92.4 and 190 on 1860-9; Clark 2007, "The long march of history", working paper, Table 1, the farm day wage 70 and 98; read). Crafts and Harley 1992 could not be opened; their output growth is quoted in Broadberry and others 2010, Table 21. Traced part by part with `examples/living.rs` (which now takes `--set`), on planets 1 to 3, settled, at England's density, each figure the mean of the three:
 
