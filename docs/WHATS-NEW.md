@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Smiths get their iron.** The region of 1750 opens with bloomeries for its smiths, where it opened with furnaces for cast iron nobody bought. A works short of iron ore keeps asking for it, so pits are sunk. Ore, clay and bricks can now fetch what it costs to cart them. Tools are still dear: the machine shops want a month of wages in them. The smiths are working on it.
+
 **Canals on the map.** Canals show in every view now, not only on Traffic. An open canal is water between two towpaths. One being dug is a line of bare clay. They have no locks yet, and the boats are patient.
 
 **Fords look like fords.** A road that fords a river stops at the bank. Its gravel and stepping stones lie under the water between. Roads used to cross small rivers on nothing at all, which impressed the carters.
