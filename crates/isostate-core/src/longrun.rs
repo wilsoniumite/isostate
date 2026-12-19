@@ -131,6 +131,21 @@ pub fn ceiling(st: &State, P: &Params, C: &Content, g: usize) -> f64 {
     P.price_ceiling * C.base_price[g] * upper(st)
 }
 
+/// Good `g`'s price ceiling in town `t`: `ceiling`, and never under what the
+/// last year's reckoning says the good costs to make there or bring there
+/// (docs/rules/reckoning.md). The ceiling guards the arithmetic and must not
+/// stand below a good's own cost. Forty times a card at the pit is less than
+/// a load of iron ore, clay or bricks costs carried to the next town: held
+/// there, no carrier could bring them and no pit was sunk for the bloomeries
+/// and brickworks that asked (docs/DEVLOG.md, the plant loop, 19 December 2026).
+pub fn ceiling_at(st: &State, P: &Params, C: &Content, t: usize, g: usize) -> f64 {
+    let c = ceiling(st, P, C, g);
+    match crate::reckoning::last(st).and_then(|y| y.at(C.G, t, g)) {
+        Some(r) if r > c => r,
+        _ => c,
+    }
+}
+
 /// Good `g`'s price floor.
 pub fn floor(st: &State, P: &Params, C: &Content, g: usize) -> f64 {
     // joint (docs/rules/joint.md): a good made together has none to speak of

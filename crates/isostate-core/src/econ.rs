@@ -1048,6 +1048,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // hands: every employer of a short town gets the same share of what it asked
     // for, and carries into next month what it got
+    let Lf_wanted = Lf.clone();
     crate::hands::ration(&short, &supply, &et, &ft, &mut Lex, &mut Lf);
     #[cfg(feature = "wage-trace")]
     for line in &mut st.wage_trace {
@@ -1068,10 +1069,27 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             A[u] * f[u] * (lam[u] * pow_ln(L / lam[u], 1.0 - alpha[u]))
         })
         .collect();
+    // what each works runs at most: what the hands it hired on its smoothed fill
+    // can work up, as much again as they fall short of the fill they expect
     let q_des: Vec<f64> = (0..NFI)
         .map(|i| {
             let q = if l[i] > 0.0 { Lf[i] / (l[i] * phi_prev[i].max(0.05)).max(1e-12) } else { 0.0 };
             q.min(K[i])
+        })
+        .collect();
+    // what each works asks of its inputs: what it would run if it had them, its
+    // plan at the price and the wage (`agents::plant`, with the merchants' take)
+    // on all it has built, at the share of the hands it wanted that the town had.
+    // A works short of an input keeps asking for it, so the shortage reaches the
+    // price and the mines (docs/rules/works.md, M). It runs, and buys, no more
+    // than `q_des` of what it gets.
+    let q_ask: Vec<f64> = (0..NFI)
+        .map(|i| {
+            if !(l[i] > 0.0) {
+                return 0.0;
+            }
+            let hands = if Lf_wanted[i] > 0.0 { (Lf[i] / Lf_wanted[i]).min(1.0) } else { 1.0 };
+            (K[i] * ufirm[i] * hands).min(K[i]).max(q_des[i])
         })
         .collect();
 
@@ -1080,9 +1098,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut req_f = Mat::zeros(NFI, G);
     for i in 0..NFI {
         for &g in &goods_of[i] {
-            req_f[(i, g)] = q_des[i] * a[(i, g)];
+            req_f[(i, g)] = q_ask[i] * a[(i, g)];
         }
-        let heat_need = q_des[i] * h[i];
+        let heat_need = q_ask[i] * h[i];
         for (k, &g) in fuels.iter().enumerate() {
             req_f[(i, g)] += heat_need * hshare[(i, k)] / heat_f[k];
         }
@@ -1953,7 +1971,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let quiet = r.max(outflow).max(arriving) < crumb;
             if st.town_active[t] && prices::has_price(st, t, g) && !quiet {
                 let lo_p = crate::longrun::floor(st, P, C, g);
-                let hi_p = crate::longrun::ceiling(st, P, C, g);
+                let hi_p = crate::longrun::ceiling_at(st, P, C, t, g);
                 // prices: the rule moves a slow anchor, and the price stands
                 // above or below it with the merchants' stock (none on a good
                 // that spoils)
