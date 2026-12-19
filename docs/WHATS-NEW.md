@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**The graph draws more lines.** Market areas, town growth, residents, deposits and traffic now draw a line on the graph. Compare shows the older year's town discs on its side of the line. What's new shows its count again, having missed its own news for a day.
+
 **The great families have left.** No game began with them, and now they are gone for good. The map's Great families' land view went with them. Every works is held by the people who paid for it. The families left no forwarding address.
 
 **What a thing costs to make.** Each year the game works out what each good costs each town to make, or to bring in. It splits that into hours of work, ground, waiting and carriage. A good's card shows it as Cost, and two maps show how far the price sits from it. In 1800 machinery sells for over thirty times what it costs to make, and no millwright has noticed.
