@@ -6,17 +6,18 @@ Written on 19 December 2026 by Claude, with [given.md](given.md), after the zoom
 
 **A price comes off the shelves.** Each month `prices::mark` moves an anchor by how far the stock is from two months of sales and by the month's asking against what arrived. It moves at most 12% a month, between a floor and a ceiling of forty times the good's base price. The code's own comment reads it as a control loop and gives its damping. Every number in it is picked by hand ([rules/prices.md](../rules/prices.md)).
 
-**A plan reads that price.** A founder reckons a new works at the mean of twelve months of the market's price, as if it would last. The reckoning, built on 18 December, says what each good costs to make in each town, and only watches.
+**A plan reads that price, faded.** Until 19 December a founder reckoned a new works at the mean of twelve months of the market's price, as if it would last. Since that evening a plan reads the market's price faded toward the reckoned price, at the speed the region's gaps have closed in its own past ([reckoning.md](reckoning.md), "Piece 2's first part"). The reckoning itself, built on 18 December, says what each good costs to make in each town.
 
 What that has cost, on 18 and 19 December:
 
 - **A price can stand far from any cost for decades.** Gaps over twice the reckoned price last four years at the median and 42 at the ninth tenth, after the glut brake's mend (ten and 53 before).
-- **So a plan reads 250% to 1,050% a year at the median,** and soap boilers 800,000%. Nothing can then say what a loan is worth. The rate taken from those plans drowned the merchants, and the rate built without them stood at its floor.
-- **Read at the reckoned price instead, nobody builds.** The real wage of 1900 fell from 2.9 to 0.1 and no rail was laid. Read on a path between the two prices, at a speed measured from the game's own past, the settled real wage came in under main, by a fifth on planet 2, and the year's room, picked by hand, was put back (the branch `plans-path`, not landed).
+- **So a plan read 250% to 1,050% a year at the median,** and soap boilers 800,000%. Nothing could then say what a loan is worth. The rate taken from those plans drowned the merchants, and the rate built without them stood at its floor.
+- **Read at the reckoned price instead, nobody builds.** The real wage of 1900 fell from 2.9 to 0.1 and no rail was laid.
+- **Read on a path between the two, the game plays better.** It landed late on 19 December. On the mean of six histories to 1900 there are more people, a higher real wage, half the hungry months and more rail than on main, and a works' growth reckons 8% to 18% a year, in history's band. A new works still reckons 190% to 450%: its good sells at 2.4 to 5.6 times the reckoned price on its path. The settled starts hold 0.60 to 0.86 of main's people in 2050. The year's room, picked by hand, went and came back the same day. The path's speed is measured and not picked, and it is still a speed: how fast a price is taken to come down, where this page has a founder read what his own works does to it.
 - **Five mends went in round the price rule in a day:** the brake's refusal read as no shortage, no ceiling under cost, asks grossed up by their fill, a prospect read at its buyers' bid, lines that buy along the way. Each was traced to the line and each was right. Each is one more case in or beside a rule whose own page calls its form made up.
 - **A chain does not start.** The colony's iron, tools and meat each traced to an empty loop: a works that waits on plant, which waits on a works.
 
-**Claude's reading.** The 12% is a brake. It keeps the month stable, and it is what lets a price sit where no cost put it. The ceiling, the glut brake, the year's room, the smoothed price that makers expect and the tripled hurdle are brakes too, and each holds the others up. That is why the truthful rules of 18 and 19 December each stood alone and failed in the game: with one brake taken out, the rest carry what they cannot. They are one piece, and it goes in whole.
+**Claude's reading.** The 12% is a brake. It keeps the month stable, and it is what lets a price sit where no cost put it. The ceiling, the glut brake, the year's room, the smoothed price that makers expect and the tripled hurdle are brakes too, and each holds the others up. That is why five truthful rules of 18 and 19 December each stood alone and failed in the game: with one brake taken out, the rest carry what they cannot. The path is the one that landed, and it kept a brake to do it: the year's room. They are one piece, and it goes in whole.
 
 ## The idea
 
@@ -82,7 +83,7 @@ Claude was half wrong on 18 December. The reckoning worked as an instrument: it 
 
 ## What goes
 
-With piece 3, in the same commit: `price_speed`, `price_flow`, the markup and `MAX_STEP`; two months of stock as a rule of price; the ceiling of forty times and the floor; the glut brake and its months; the price rule's crumbs; the price held at the ceiling for a good with none; the plans' twelve-month price; the price makers expect, for works (`expect_rate`); the year's room and its shares; the hurdle's tripling; the operating rate's margin and band. With piece 4: `expect_rate` for the land, `trade_cap` and `trade_k`.
+With piece 3, in the same commit: `price_speed`, `price_flow`, the markup and `MAX_STEP`; two months of stock as a rule of price; the ceiling of forty times and the floor; the glut brake and its months; the price rule's crumbs; the price held at the ceiling for a good with none; the plans' price on its path and the path's speed; the price makers expect, for works (`expect_rate`); the year's room and its shares; the hurdle's tripling; the operating rate's margin and band. With piece 4: `expect_rate` for the land, `trade_cap` and `trade_k`.
 
 ## Pieces
 
@@ -123,7 +124,7 @@ Rulers that need no history of 300 years come first: what pins, yarn, cloth, nai
 ## What it touches
 
 - **Prices** ([rules/prices.md](../rules/prices.md), [rules/longrun.md](../rules/longrun.md)): replaced by piece 3 for made goods, and by piece 4 for the rest.
-- **The reckoning:** piece 1 is its other half. Piece 2 of [reckoning.md](reckoning.md), the path and its speed, is not built on.
+- **The reckoning:** piece 1 is its other half. The path of [reckoning.md](reckoning.md)'s piece 2 landed on 19 December, and plans read it until piece 3 puts the line in its place. What it gave every good a works can make, a reckoned price, stays.
 - **The rate:** given ([given.md](given.md)). Nothing here waits on a rate that is found.
 - **Works:** entry, the review, the operating rate and the year's room read the line. W3 follows piece 3.
 - **Matter:** piece 2, and the mark for a good that cannot leave the yard.
