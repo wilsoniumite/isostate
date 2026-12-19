@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Smiths get their iron.** The region of 1750 opens with bloomeries for its smiths, where it opened with furnaces for cast iron nobody bought. A works short of iron ore keeps asking for it, so pits are sunk. Ore, clay and bricks now fetch what it costs to cart them. The machine shops still want a month of wages in tools, and the smiths are working on it.
+**Smiths get their iron.** The region of 1750 opens with bloomeries for its smiths. It used to open with furnaces for cast iron nobody bought. A works short of iron ore keeps asking for it, so pits are sunk. Ore, clay and bricks now fetch what it costs to cart them. The machine shops still want a month of wages in tools, and the smiths are working on it.
 
 **Canals follow the ground.** A canal winds along the hillside where cutting straight would climb. It rises by locks and ends at a wharf in town. Its builders pay for every bend and every lock. The straight canal was a surveyor's dream, and the navvies' nightmare.
 
