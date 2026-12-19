@@ -290,11 +290,10 @@ ration_mcal = 49.232
 "prod:food:kept" = 48.0
 
 # ------------------------------------------------------------------------------------------------ discovery
-# An idea not known in 1750 is found when its town has made so many loads of the practice its group belongs
-# to, times one more than its parents (make_world.py's first estimates; goods.md piece 6 replaces them).
-[discover]
-machinery = 8000.0
-other = 15000.0
+# An idea not known in 1750 is found after history's year once its parents are known and the region makes the good of
+# the practice its group belongs to (machinery, electricity, cloth, iron or tools: export.rs, `practice`), named and
+# never counted (docs/designs/schedule.md). Until 19 December 2026 it waited on 8,000 loads of machinery or 15,000 of
+# the practice, times one more than its parents: make_world.py's first estimates, which a region's size read.
 
 # ------------------------------------------------------------------------------------------------ refusals
 [refuse]
@@ -557,37 +556,53 @@ who = "the carters' hauling (tasks.toml, [[use]] lorry)"
 
 # ------------------------------------------------------------------------------------------------ the tree's ideas
 # The tree's ideas (data/content.toml: its works, its inventions and medicine's three) are found in the Matter world
-# as its own ideas are: once the ideas each waited on in history are known on the island, its parents. The tree's
-# thresholds were counts in the thirty goods' units (470,000 loads of chemicals for the alkali works, 630 of
-# electrical goods and 190 million of coal for the central station), which the 300 goods' islands, making a thousand
-# to billions of loads of a good, met by the size of their trades and not by what their people knew: planet 1's
-# settled start never found the alkali works, and four settled histories of six never the central station. Each is
-# written here on its parents, ideas of the game, each with its source; where an idea waited on a scale of making,
-# on years of the region's own making in 1750 ("x40": forty years of 1750's cloth), which reads a region's size in
-# its own goods. The export refuses a count, a parent that is no idea of the game or one known in 1750, and an
-# idea that waits on nothing. Years are history's first use anywhere, from data/abroad_history.toml (its sources)
-# or, for matter's ideas, matter's own row; they are a ruler, never a target.
-#
-# Science's lag. With its parents known an idea was found at the one chance, 0.18 a year: 5.6 years on the mean.
-# History waited longer. Over the pairs of this table whose years history's table gives (the child's year less its
-# last parent's, a child before its parent counted as nought), the mean is the number below, and the years spread as
-# a chance's do: from a few years (the machine shop to the paper machine, 5) to a century (the coke furnace and
-# the engine to the gasworks, 101). The core finds each idea of this table, once its parents are known and its own
-# years of making met, at one over this a year (`tree.lag`, docs/rules/tree.md). Comin and Hobijn's lags from
-# invention to a country's first use run longer still, 45 years on the mean over 15 ideas and 166 countries ("An
-# exploration of technology diffusion", American Economic Review, 2010, as its abstract gives it; read), but those
-# are adoption, where the island invents; Mokyr's reading, that an idea waited on the knowledge under it being cheap
-# to reach, is why the lag is long and not why it is any number (The Gifts of Athena, 2002; from memory).
-[lag]
-years = 27.69
+# as its own ideas are (docs/designs/schedule.md): never before history's year (the export's [history], from
+# data/abroad_history.toml), and after it only once the ideas each waited on in history, its parents, are known on
+# the island and the goods of its practice (`uses`) are made there. The tree's thresholds were counts in the thirty
+# goods' units (470,000 loads of chemicals for the alkali works, 630 of electrical goods and 190 million of coal for
+# the central station), which the 300 goods' islands met by the size of their trades and not by what their people
+# knew; years of the region's own making in 1750 ("x40") followed, and read a region's size again. Each idea is
+# written here on its parents, ideas of the game, and the goods it used, each with its source. The export refuses a
+# count (`uses` names goods and holds no number), a good the game lacks, a parent that is no idea of the game or one
+# known in 1750, and an idea that waits on nothing. Science's lag from a parent to its child, 27.69 years on the
+# mean over the pairs of this table, went with the schedule: history's year does what it did.
+
+[[idea]]
+name = "coke_furnace"
+uses = ["coal", "iron"]
+why = """
+Darby smelted iron with coke at Coalbrookdale from 1709 (data/abroad_history.toml): it waits on coal and iron made
+in the region. The tree's 35 years of 1750's coal and 30 of its iron go."""
+
+[[idea]]
+name = "crucible_steel"
+uses = ["coal", "iron"]
+why = """
+Huntsman melted blister steel in clay pots in a coke fire near Sheffield about 1740 (data/abroad_history.toml): it
+waits on coal and iron made in the region. The tree's 15 years of 1750's coal and 18 of its iron go."""
+
+[[idea]]
+name = "spinning_mule"
+uses = ["cloth"]
+why = """
+Crompton's mule of 1779 spun for weavers already at work (matter's row, wool spun by mule and hand loom, from 1780):
+it waits on cloth made in the region. The compile's 40 years of 1750's cloth go (trades/spinning_mule.toml)."""
+
+[[idea]]
+name = "improved_husbandry"
+uses = ["grain", "tools"]
+why = """
+Turnips and clover sown in place of fallow were described in Flanders and Brabant by about 1645
+(data/abroad_history.toml): it waits on grain grown and tools made in the region. The tree's 25 years of 1750's
+grain and 30 of its tools go."""
 
 [[idea]]
 name = "engine_works"
-discover = { coal = "x28", iron = "x30" }
+uses = ["coal", "iron"]
 why = """
 The engine works, Newcomen's of 1712 (data/abroad_history.toml), waited on the mines' drainage and on cast iron:
-it waits, as the tree had it, on 28 years of the region's coal of 1750 and 30 of its iron. The 6,000 loads of
-machinery go: they were a count, and the region of 1750 makes no machinery to count years of."""
+it waits on coal and iron made in the region. The tree's 28 years of 1750's coal and 30 of its iron go, as did
+its 6,000 loads of machinery: the region of 1750 makes no machinery."""
 
 [[idea]]
 name = "hoist"
@@ -606,28 +621,28 @@ winder's idea."""
 
 [[idea]]
 name = "pottery_works"
-discover = { coal = "x35" }
+uses = ["coal"]
 why = """
 Wedgwood's Etruria (1769, data/abroad_history.toml) stood on the Staffordshire coalfield and fired by coal: it
-waits, as the tree had it, on 35 years of the region's coal of 1750. The 39,000 loads of pottery go."""
+waits on coal made in the region. The tree's 35 years of 1750's coal and its 39,000 loads of pottery go."""
 
 [[idea]]
 name = "textile_mill"
 needs = ["spinning_mule", "make_power_loom"]
-discover = { cloth = "x40" }
+uses = ["cloth"]
 why = """
 The textile mill of the game spins on mules and weaves on power looms (matter's row, from 1830): Crompton's mule of
 1779 and Cartwright's loom of 1785, at work in Grimshaw's factory of 1790 (data/abroad_history.toml's sources). It
-waits on both and, as the tree had it, on 40 years of the region's cloth of 1750; the 900 loads of machinery go."""
+waits on both and on cloth made in the region; the tree's 40 years of 1750's cloth and 900 loads of machinery go."""
 
 [[idea]]
 name = "edge_tool_works"
 needs = ["crucible_steel"]
-discover = { tools = "x20" }
+uses = ["tools"]
 why = """
 Edge tools of cast steel welded to an iron back, which Frankland showed could be done in 1795 (data/abroad_history.toml):
-the steel was Huntsman's crucible steel. It waits on it and on 20 years of the region's tools; the 400 loads of
-steel go."""
+the steel was Huntsman's crucible steel. It waits on it and on tools made in the region; the tree's 20 years of
+1750's tools and 400 loads of steel go."""
 
 [[idea]]
 name = "machine_shop"
@@ -661,11 +676,11 @@ heavy to move itself. It waits on the high-pressure engine. The 150,000 loads of
 [[idea]]
 name = "farm_machinery"
 needs = ["make_high_pressure_engine", "make_threshing_machine"]
-discover = { grain = "x110" }
+uses = ["grain"]
 why = """
 Trevithick's high-pressure engine drove a threshing machine at Trewithen in 1812, Meikle's machine of about 1786
-(Science Museum Group, in data/abroad_history.toml). It waits on both and, as the tree had it, on 110 years of the
-region's grain of 1750; the 150,000 loads of machinery go."""
+(Science Museum Group, in data/abroad_history.toml). It waits on both and on grain grown in the region; the tree's
+110 years of 1750's grain and 150,000 loads of machinery go."""
 
 [[idea]]
 name = "gasworks"
@@ -764,11 +779,11 @@ die-forger of Collins's axe works (from memory): it waits on the machine shop an
 [[idea]]
 name = "bessemer"
 needs = ["hot_blast"]
-discover = { iron = "x220" }
+uses = ["iron"]
 why = """
 Bessemer's converter (1858, data/abroad_history.toml) blew air through the coke pig iron of the hot-blast furnaces
-with a blowing engine (from memory): it waits on the hot blast and, as the tree had it, on 220 years of the region's
-iron of 1750; the steel and machinery counted go."""
+with a blowing engine (from memory): it waits on the hot blast and on iron made in the region; the tree's 220 years
+of 1750's iron and the steel and machinery counted go."""
 
 [[idea]]
 name = "steel_rolling"
@@ -779,10 +794,10 @@ data/abroad_history.toml): it waits on the converter and the rail mill."""
 
 [[idea]]
 name = "continuous_kiln"
-discover = { bricks = "x300" }
+uses = ["bricks"]
 why = """
-Hoffmann's kiln (1859, data/abroad_history.toml) burnt bricks without end where the trade was large: it waits, as the
-tree had it, on 300 years of the region's bricks of 1750; the 470,000 loads of machinery go."""
+Hoffmann's kiln (1859, data/abroad_history.toml) burnt bricks without end where the trade was large: it waits on
+bricks made in the region; the tree's 300 years of 1750's bricks and 470,000 loads of machinery go."""
 
 [[idea]]
 name = "ammonia_soda"
@@ -939,24 +954,22 @@ it waits on the modern processor and office computing. The 11.6 loads of electri
 
 [[idea]]
 name = "canal"
-discover = { coal = "x1.5", stone = "x0.5" }
+uses = ["coal", "stone"]
 why = """
 The pound lock was old (Briare, 1642; data/abroad_history.toml), and Britain's canals of the 1760s came from its trade
 in coal (the Bridgewater, dug to carry the Duke's coal to Manchester; from memory), not from news of the idea. It
-waits on the coal and stone the tree's canal waited on (3 million loads of coal, 1.05 million of stone), read as years
-of the region's own making in 1750 on the median of planets 1 to 3's settled starts: 1.5 years of coal (0.9, 2.8,
-1.5) and half a year of stone."""
+waits on coal and stone dug in the region, the goods the tree's canal waited on; whether a canal is dug, and when, is
+the canals' own reckoning of its trade (docs/rules/canals.md), not the idea's."""
 
 [[idea]]
 name = "managed_woodland"
-discover = { timber = "x530" }
+uses = ["timber"]
 why = """
 Woods planted and felled in rotation were known abroad long before 1750 (Nuremberg's sown forest of 1368, Carlowitz in
-1713; data/abroad_history.toml), and were taken up where the old woods had been cut out: Carlowitz wrote for Saxony's
-mines, short of wood (from memory). It waits until the region has cut as much timber as its woods held in 1750: on
-planets 1 to 3's settled starts the woods held 507, 530 and 720 years of 1750's cutting (2.1 to 2.8 billion loads),
-so 530 years of the region's own cutting. A colony's woods hold thousands of years of its first cutting, and it
-learns the craft sooner than its woods would teach it; the tree cannot see the woods (docs/rules/woods.md)."""
+1713; data/abroad_history.toml), and coppices were cut in rotation in England long before that (from memory). It
+waits on timber cut in the region. The tree's 530 years of 1750's cutting, the woods' size, go: they read a cause,
+woods cut out, that the precursors in use cannot see, so the craft is known early and its gain is the woods' own
+(docs/rules/woods.md)."""
 
 # Medicine's three (docs/rules/people.md), each with the strengths the tree gives it.
 [[idea]]

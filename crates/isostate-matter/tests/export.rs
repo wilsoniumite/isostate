@@ -50,24 +50,38 @@ fn no_idea_waits_on_itself() {
     export::no_wait_in_a_ring(&toml::from_str(&written).unwrap()).unwrap();
 }
 
-/// Science's lag (`[lag]` in data/choices.toml, the core's `tree.lag`) is read from history, not set: the mean,
-/// over the tree's ideas of `[[idea]]` whose parents and own year history's table gives, of the years from the
-/// last parent to the idea, a child before its parent counted as nought. And no idea of the table waits on a
-/// count of goods.
+/// History's year (docs/designs/schedule.md): the world written holds one table, `[history]`, with a year for every
+/// idea of the game not known in 1750, and history's own table's year wherever that has the idea; no idea of the
+/// world waits on a count of goods, only on goods named (`uses`).
 #[test]
-fn sciences_lag_is_historys_mean_from_parent_to_child() {
+fn every_idea_has_historys_year_and_no_count() {
     let root = export::root();
-    let ch = export::read_choices(&std::fs::read_to_string(root.join("crates/isostate-matter/data/choices.toml")).unwrap()).unwrap();
+    let written: toml::Value = toml::from_str(&std::fs::read_to_string(root.join("data/matter/content.toml")).unwrap()).unwrap();
     let years: toml::Value = toml::from_str(&std::fs::read_to_string(root.join("crates/isostate-matter/data/abroad_history.toml")).unwrap()).unwrap();
-    let year = |n: &str| years["idea"].get(n).and_then(|v| v.as_integer());
-    let lags: Vec<i64> = ch.idea.iter().filter(|i| !i.needs.is_empty()).filter_map(|i| {
-        let ps: Option<Vec<i64>> = i.needs.iter().map(|p| year(p)).collect();
-        Some((year(&i.name)? - ps?.into_iter().max()?).max(0))
-    }).collect();
-    assert!(lags.len() >= 20, "{} pairs", lags.len());
-    let mean = lags.iter().sum::<i64>() as f64 / lags.len() as f64;
-    assert!((mean - ch.lag.years).abs() < 0.005, "history's mean lag is {mean:.2} years over {} pairs, [lag] says {}", lags.len(), ch.lag.years);
-    for i in &ch.idea {
-        assert!(i.discover.values().all(|x| x.starts_with('x')), "{} waits on a count", i.name);
+    let history = written["history"].as_table().expect("a [history] table");
+    // an entry laid later replaces an earlier one's table whole: the last `discover` written for a name is the one read
+    let mut last: std::collections::BTreeMap<&str, (bool, usize)> = std::collections::BTreeMap::new();
+    for t in ["method", "tech"].iter().flat_map(|k| written[*k].as_array().unwrap()) {
+        let name = t["name"].as_str().unwrap();
+        let idea = t.get("known").and_then(|k| k.as_bool()) == Some(false) || t.get("causes").is_some();
+        let e = last.entry(name).or_insert((false, 0));
+        e.0 |= idea;
+        if let Some(d) = t.get("discover").and_then(|d| d.as_table()) {
+            e.1 = d.len();
+        }
+        assert!(t.get("uses").is_none_or(|u| u.as_array().is_some_and(|u| u.iter().all(|g| g.is_str()))), "{name}: uses names goods");
     }
+    let mut ideas = 0;
+    for (name, &(idea, counts)) in &last {
+        if !idea {
+            continue;
+        }
+        ideas += 1;
+        let y = history.get(*name).and_then(|y| y.as_integer()).unwrap_or_else(|| panic!("{name} has no year in [history]"));
+        if let Some(h) = years["idea"].get(*name).and_then(|v| v.as_integer()) {
+            assert_eq!(y, h, "{name}: history's table says {h}");
+        }
+        assert_eq!(counts, 0, "{name} waits on a count of goods");
+    }
+    assert!(ideas > 150, "{ideas} ideas");
 }

@@ -11,8 +11,8 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: merge of origin/main (map-small-3) into thresholds
-1750-1775 economy  0xeedf650f358b90b9
-1750-1775 books    0xa8643d390ee06682
-1750-1775 news     0xa93836bc10fae1d3
-1750-1775 run.bin  0xee6a16ab01a139e2
+# Taken: 1
+1750-1775 economy  0xf15f110fce00a814
+1750-1775 books    0xbbcd0de37d9f48b6
+1750-1775 news     0x19a208b68fd5bdee
+1750-1775 run.bin  0x5347718690377ca8

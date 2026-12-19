@@ -39,12 +39,6 @@ use crate::params::Params;
 /// in the file yet, so 6 lays stage 1 and the content after 1900.
 pub const GAME_STAGE: u32 = 6;
 
-/// Science's lag (`TreeParams::lag`): the mean of the years from the last of
-/// an idea's parents to it, over the pairs of the Matter world's `[[idea]]`
-/// table both of whose years history gives (crates/isostate-matter/data/
-/// abroad_history.toml; choices.toml, `[lag]`).
-pub const LAG_YEARS: f64 = 27.69;
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TreeParams {
@@ -99,12 +93,12 @@ pub struct TreeParams {
     /// or read. Left out of the params' file while off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub causes: bool,
-    /// Science's lag, in years: under `causes`, an idea the Matter world lays on
-    /// the ideas it waited on in history (`Content::tech_lag`) is found, once
-    /// they are all known, at a chance of one over this a year, so that the
-    /// years from its last parent to it are, on the mean, history's
-    /// (`tech::chance_of`; crates/isostate-matter/data/choices.toml, `[lag]`).
-    pub lag: f64,
+    /// The world's pace, in years: under `causes` every idea's history's year
+    /// (`Content::tech_target`), before which it is not found, is moved by
+    /// this many, earlier for a number below nought (`tech::sought_from`,
+    /// docs/designs/schedule.md). 0, history's own pace, in the game. The
+    /// setting by which a world may run ahead of history or behind it.
+    pub pace: i64,
 }
 
 /// The tree's stage, its file, what it leaves out, its
@@ -118,7 +112,7 @@ impl crate::params::Rule for TreeParams {
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
-        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false, lag: LAG_YEARS }
+        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false, pace: 0 }
     }
 }
 
@@ -156,6 +150,11 @@ struct Overlay {
     /// as the news's are, and kept by every stage laid over it.
     goods_section: Vec<crate::goods_groups::SectionLine>,
     goods_group: Vec<crate::goods_groups::GroupLine>,
+    /// History's year of each idea, by name (`Content::tech_target`,
+    /// docs/designs/schedule.md): the Matter world's one table of them. Laid
+    /// with the file's last stage over every idea of that name the content
+    /// has; a name it lacks (left out, or of a later stage) is passed over.
+    history: BTreeMap<String, i64>,
 }
 
 #[derive(Default, Deserialize)]
@@ -281,9 +280,10 @@ struct OverMethod {
     /// since the start over its people at the year's end
     /// (`Content::tech_per_head`).
     per_head: Option<bool>,
-    /// Found on its parents at history's lag (`Content::tech_lag`, `tree.lag`):
-    /// an idea the Matter world lays on the ideas it waited on in history.
-    lag: Option<bool>,
+    /// The goods of its practice, by name (`Content::tech_uses`): a list
+    /// written replaces the content's whole. Under `tree.causes` the idea is
+    /// found only while the region makes each of them.
+    uses: Option<Vec<String>>,
     /// An idea of medicine: how far it lowers the hazard of children, the
     /// working ages and the old (`Content::tech_medicine`). An entry that says
     /// it is laid only while the people are played (`lay_with`).
@@ -340,7 +340,7 @@ fn raw_of(C: &Content) -> RawContent {
             target: C.tech_target.get(t).copied().filter(|&y| y != 0),
             found_after: C.tech_after.get(t).copied().filter(|&y| y != 0),
             per_head: C.tech_per_head.get(t).copied().unwrap_or(false),
-            lag: C.tech_lag.get(t).copied().unwrap_or(false),
+            uses: C.tech_uses.get(t).map(|us| us.iter().map(|&g| C.good_name[g].clone()).collect()).unwrap_or_default(),
             needs: C.tech_needs.get(t).map(|ps| ps.iter().map(|&p| C.tech_name[p].clone()).collect()).unwrap_or_default(),
             medicine: C.tech_medicine.get(t).copied().filter(|m| m.iter().any(|&v| v != 0.0)),
             ground: m.and_then(|m| C.m_ground.get(m)).copied().filter(|&v| v != 0.0),
@@ -508,7 +508,9 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
             break;
         }
     }
-    // causes: no idea has a year before which it may not be found, whoever wrote one
+    // causes: no idea has a year before which it may not be found but history's
+    // (`target`, the world's `[history]`), whoever wrote one; and none waits on a
+    // count of goods, only on goods named (`uses`, docs/designs/schedule.md)
     if causes {
         for r in raw.method.iter_mut().chain(raw.tech.iter_mut()) {
             r.found_after = None;
@@ -523,6 +525,12 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
     // methods by name, where the content laid over had it
     if !base.tasks.is_empty() {
         crate::tasks::fill(&mut C);
+    }
+    if causes {
+        if let Some(t) = (0..C.NT).find(|&t| !C.tech_known[t] && (0..C.G).any(|g| C.tech_disc[(t, g)] != 0.0)) {
+            let goods: Vec<&str> = (0..C.G).filter(|&g| C.tech_disc[(t, g)] != 0.0).map(|g| C.good_name[g].as_str()).collect();
+            return Err(format!("tree: under tree.causes the idea {:?} waits on a count of {}: name the goods of its practice in `uses`, and history's year in [history]", C.tech_name[t], goods.join(", ")));
+        }
     }
     Ok(C)
 }
@@ -757,7 +765,14 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.target = o.target.or(r.target);
             r.found_after = o.found_after.or(r.found_after);
             r.per_head = o.per_head.unwrap_or(r.per_head);
-            r.lag = o.lag.unwrap_or(r.lag);
+            if let Some(v) = &o.uses {
+                r.uses = Vec::new();
+                for g in v {
+                    if known(&what, g)? {
+                        r.uses.push(g.clone());
+                    }
+                }
+            }
             if let Some(v) = &o.needs {
                 r.needs = v.clone();
             }
@@ -778,6 +793,13 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                     return Err(format!("{who}: {what} is of the trade {g:?}, which is not one of the six"));
                 }
             }
+        }
+    }
+
+    // history's years, over the ideas the content has by these names
+    for (name, &y) in &over.history {
+        for r in raw.method.iter_mut().chain(raw.tech.iter_mut()).filter(|r| &r.name == name) {
+            r.target = Some(y);
         }
     }
 

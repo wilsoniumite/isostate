@@ -161,8 +161,11 @@ pub struct Content {
     pub method_group: Vec<String>,
     /// Built in 1750 where its good is wanted (the overlay's `seed = true`).
     pub method_seed: Vec<bool>,
-    /// The year an invention is aimed at (0: none). Read by nothing in the
-    /// engine: it is there for whoever fits thresholds and reads a run.
+    /// History's year of the idea (0: none): its first use anywhere, from the
+    /// world's `[history]` table (crates/isostate-matter/data/abroad_history.toml,
+    /// else matter's row, else the tree's own `target`). Under `tree.causes` no
+    /// idea is found before it, moved by `tree.pace` (`tech::sought_from`,
+    /// docs/designs/schedule.md); otherwise it is read by nothing in the engine.
     pub tech_target: Vec<i64>,
     /// The first year an invention may be found (the overlay's `found_after`;
     /// 0: any year). No number is drawn for it before then (`tech::discovery`).
@@ -174,11 +177,11 @@ pub struct Content {
     /// year's end. Said only by the ideas of step 4's first stage, the office
     /// machines' three, whose thresholds were a head as uses.
     pub tech_per_head: Vec<bool>,
-    /// The idea is found on its parents at history's lag from them (the
-    /// overlay's `lag`, `tree.lag`; `tech::chance_of`): said by the ideas the
-    /// Matter world lays on the ideas they waited on in history
-    /// (crates/isostate-matter/data/choices.toml, `[[idea]]`).
-    pub tech_lag: Vec<bool>,
+    /// The goods of each idea's practice (the overlay's `uses`, by place among
+    /// the goods): under `tree.causes` an idea is found only while the region
+    /// makes each of them, and the output of each parent that is a works
+    /// (`tech::precursors`, docs/designs/schedule.md). Named, never counted.
+    pub tech_uses: Vec<Vec<usize>>,
     /// Laid under step 4's first stage (`tree.causes`, docs/rules/tree.md):
     /// no idea has a floor year, each machine for tasks waits on an idea of its
     /// own and on no thresholds of its own (`tasks::table_from`).
@@ -658,9 +661,10 @@ pub(crate) struct RawMethod {
     pub(crate) found_after: Option<i64>,
     #[serde(default)]
     pub(crate) per_head: bool,
-    /// Found on its parents at history's lag (`Content::tech_lag`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) lag: bool,
+    /// The goods of its practice, by name (`Content::tech_uses`): under
+    /// `tree.causes` it is found only while the region makes each of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) uses: Vec<String>,
     /// Its parents, by name (`Content::tech_needs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) needs: Vec<String>,
@@ -785,6 +789,13 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_needs.push(ps);
     }
 
+    // the goods of each idea's practice (`tree::lay_raw` has dropped a good the
+    // content lacks)
+    let mut tech_uses = Vec::with_capacity(NT);
+    for (d, _) in &tech_list {
+        tech_uses.push(d.uses.iter().map(|g| good(g)).collect::<Result<Vec<usize>, String>>()?);
+    }
+
     let mut good_begins = Vec::with_capacity(G);
     for g in &goods {
         good_begins.push(match &g.begins {
@@ -888,7 +899,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
         tech_per_head: tech_list.iter().map(|(d, _)| d.per_head).collect(),
-        tech_lag: tech_list.iter().map(|(d, _)| d.lag).collect(),
+        tech_uses,
         causes: false,
         tech_needs,
         rungs: false,

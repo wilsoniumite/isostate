@@ -1264,10 +1264,10 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
             edits::PinWhen::NotBefore => format!("a pin by hand, which holds it back until {}", p.year),
         });
     }
-    let after = crate::tech::sought_from(C, k);
+    let after = crate::tech::sought_from(C, P, k);
     if now < after {
-        // under `tree.causes` the only such year is the world's, while ideas come by sea
-        waits.push(if C.causes { format!("the year {after}, when the world first had it: while ships come the region finds nothing first") } else { format!("the year {after}, before which it is not sought") });
+        // under `tree.causes` the year is history's, moved by the world's pace (docs/designs/schedule.md)
+        waits.push(if C.causes { format!("the year {after}, history's own: no region finds an idea before history did") } else { format!("the year {after}, before which it is not sought") });
     }
     // its parents (a rung of step 4's stage 3, `needs`): each not yet known on the island
     let parents = C.tech_needs.get(k).map_or(&[][..], |v| &v[..]);
@@ -1275,7 +1275,13 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
     if !unknown.is_empty() {
         waits.push(format!("{}, known nowhere in the region yet", and_list(&unknown)));
     }
-    let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
+    // under `tree.causes` the goods of its practice, each made in the region in the year or not
+    let uses = if C.causes { C.tech_uses.get(k).cloned().unwrap_or_default() } else { Vec::new() };
+    let idle: Vec<String> = uses.iter().filter(|&&g| !crate::tech::in_use(st, g)).map(|&g| lower(&C.good_label[g])).collect();
+    if !idle.is_empty() {
+        waits.push(format!("{}, made nowhere in the region last year", and_list(&idle)));
+    }
+    let req: Vec<usize> = if C.causes { Vec::new() } else { (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect() };
     let mut goods = Vec::new();
     for &g in &req {
         let (made, need) = (crate::tech::made_for(st, C, k, g), st.disc_X0[(k, g)]);
@@ -1303,16 +1309,18 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
     } else {
         format!("It waits on {}.", waits.join("; "))
     };
-    if (!req.is_empty() || !parents.is_empty()) && sought && now >= after {
-        let p = if !unknown.is_empty() {
+    if (!req.is_empty() || !parents.is_empty() || !uses.is_empty()) && sought && now >= after {
+        let p = if C.causes {
+            if crate::tech::ready(st, C, P, k, now) { 1.0 } else { 0.0 }
+        } else if !unknown.is_empty() {
             0.0
         } else if req.is_empty() {
             1.0
         } else {
             req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0)
         };
-        let hz = crate::tech::chance_of(P, C, k, p);
-        let met = if p >= 1.0 && req.is_empty() { ", every idea it needs being known" } else if p >= 1.0 { ", every amount being met" } else { "" };
+        let hz = crate::tech::chance(P, p);
+        let met = if p >= 1.0 && C.causes { ", its year come, every idea it needs known and every good it uses made" } else if p >= 1.0 && req.is_empty() { ", every idea it needs being known" } else if p >= 1.0 { ", every amount being met" } else { "" };
         let chance = if hz < 0.0005 { "less than one in a thousand".to_string() } else { fmt_pct(hz, 1) };
         out.push_str(&format!(" As things stand a draw at the year's end finds it with a chance of {chance} a year{met}."));
     }

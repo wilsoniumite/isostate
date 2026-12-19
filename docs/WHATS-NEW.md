@@ -6,7 +6,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
 
-**Inventions wait on what came before.** The power station comes after the dynamo, the lamp and the engine. Soda waits on sulphuric acid, and the motor car on the petrol engine. Each follows its forerunners by about 27 years, as history's did. Inventors must now cite their sources.
+**Inventions keep history's calendar.** No invention comes before history had it. After its year it comes where the region makes what it needs, once its forerunners are known. A colony can run late, but never early. Nylon no longer turns up in 1804, to the hosiers' quiet relief.
 
 **Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
 

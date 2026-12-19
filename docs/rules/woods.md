@@ -27,7 +27,7 @@ The cover is read too by `highways::cell_cost` (thick woods with no road cost a 
 | drift | 0.01 a year | `0.01 * (pot - cv)`, so a cleared wood comes back | picked by hand, in `land.rs` |
 | `clearing_timber` | 3000 | timber a unit of cover cleared yields, once | picked by hand |
 | `woods.regrow` | 3 | times as fast where the whole town knows the craft | planted woods yield several times what wild woods do; tried by hand |
-| `discover`, in the game | timber "x530" | 530 years of the region's timber of 1750 cut before the craft can be found | read: the settled starts of planets 1 to 3 held 507, 530 and 720 years of 1750's cutting in their woods (choices.toml, `[[idea]]`) |
+| `uses`, in the game | timber, history's year 1600 | found once timber is cut in the region, its year long past (designs/schedule.md); the woods' 530 years of 1750's cutting went on 19 December 2026 | read: managed coppice and sown woods long before 1750 (`abroad_history.toml`, managed_woodland; choices.toml, `[[idea]]`) |
 | `discover`, the tests' thirty goods | timber 40,000,000 | timber made since the start | picked by hand |
 | `found_after` | 1895 | not laid: `tree.causes` drops every floor | |
 
