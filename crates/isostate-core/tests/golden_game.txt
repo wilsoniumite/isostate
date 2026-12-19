@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the two price mends merged with schooled families who count the
-# children who live
-1750-1775 economy  0x067e4eed2d8c5e1a
-1750-1775 books    0x07e59dd018e74fa6
-1750-1775 news     0x59faa0ee45f64403
-1750-1775 run.bin  0xd043f1f6cbf8fa1f
+# Taken: taken again on lines that buy along the way and open in sections
+# (ways-lock), merged with medicine and the map's second five faults
+1750-1775 economy  0x714e628b1546ee41
+1750-1775 books    0xa54f5fedcf63b8da
+1750-1775 news     0xf86f5090d6b559d5
+1750-1775 run.bin  0xf81fe604514baaf9
