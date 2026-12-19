@@ -1605,8 +1605,7 @@ A0 = 1.0
 known = false
 group = "iron"
 fixed_inputs = true
-needs = ["make_crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m", "make_film_print"]
-discover = { iron = 30000 }
+needs = ["make_film_print"]
 
 # el:Cu: matter's "fire-refine bullion from native copper at 600 C" (from 1750), 18.1 of its units a load; 5.9489 hours a load
 # folded: crushed:303 11.8614 by "crush anthracite field ore, rich, 50 m"; crushed:36 693.3115 by "crush native copper in basalt ore, rich, 50 m"; heat:1200 50.0659 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; min:anthracite (dry and ash-free) 10.2483 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:native copper 18.7194 by "gravity separation of crushed native copper in basalt ore, rich, 50 m"; mix:CuMetal1.568328e1,AgMetal3.142942e-2 18.5322 by "melt native copper"; work 15.1541 by "a water wheel"
@@ -1922,8 +1921,8 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_el_co", "make_furnace_1600"]
-discover = { electricity = 45000 }
+needs = ["make_furnace_1600"]
+discover = { electricity = 30000 }
 
 # mat:bronze: matter's "bronze (copper and 12% tin) by melt and cast" (from 1750), 18.1 of its units a load; 0.6838 hours a load
 # folded: crushed:303 4.2882 by "crush anthracite field ore, rich, 50 m"; heat:1200 18.1000 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; min:anthracite (dry and ash-free) 3.7050 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.0303 by "a water wheel"
@@ -2134,8 +2133,7 @@ A0 = 1.0
 known = false
 group = "building"
 fixed_inputs = true
-needs = ["make_crushed_limestone_ore_typical"]
-discover = { tools = 30000 }
+discover = { tools = 15000 }
 
 # mat:concrete: matter's "mix concrete (Portland cement)" (from 1830), 18.1 of its units a load; 0.0623 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3220,8 +3218,8 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_el_ni", "make_mat_glass", "make_mat_wire_copper"]
-discover = { machinery = 32000 }
+needs = ["make_mat_glass", "make_mat_wire_copper"]
+discover = { machinery = 24000 }
 
 # prod:machine:robot: matter's "a Unimate robot arm" (from 1960), 1 of its units a load; 3.3500 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3703,8 +3701,8 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_mat_steel_magnet", "make_mat_wire_copper"]
-discover = { machinery = 24000 }
+needs = ["make_mat_steel_magnet"]
+discover = { machinery = 16000 }
 
 # prod:inv:telephone: matter's "a telephone set" (from 1880), 9.00497512 of its units a load; 0.0399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3775,8 +3773,8 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_cpd_hcl", "make_crushed_bedded_barite_ore_rich_50_m", "make_el_ni", "make_mat_glass", "make_mat_wire_copper", "make_mat_wire_tungsten"]
-discover = { electricity = 105000 }
+needs = ["make_cpd_hcl", "make_el_ni", "make_mat_glass", "make_mat_wire_copper", "make_mat_wire_tungsten"]
+discover = { electricity = 90000 }
 
 # prod:inv:radio_set: matter's "a valve radio set" (from 1930), 2.56664776 of its units a load; 0.0357 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3848,8 +3846,8 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_cpd_hf", "make_el_au", "make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { electricity = 75000 }
+needs = ["make_cpd_hf", "make_mat_silicon_electronic", "make_mat_wire_copper"]
+discover = { electricity = 60000 }
 
 # prod:inv:microprocessor: matter's "a microprocessor (a computer on a chip)" (from 1980), 1720.53232 of its units a load; 0.0257 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4081,8 +4079,8 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_el_pt", "make_mat_glass"]
-discover = { machinery = 24000 }
+needs = ["make_mat_glass"]
+discover = { machinery = 16000 }
 
 # prod:inv:tungsten_lamp: matter's "a tungsten filament lamp, 60 W, lasting 1,000 hours" (from 1910), 632.424878 of its units a load; 0.0662 hours a load
 # folded: el:Ar 0.0632 by "liquefy and distil air"; work 8.1811 by "a motor"
@@ -4244,8 +4242,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_min_magnesite"]
-discover = { machinery = 16000 }
+discover = { machinery = 8000 }
 
 # prod:inv:seed_drill: matter's "a horse-drawn seed drill" (from 1750), 1 of its units a load; 9.1963 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4487,8 +4484,8 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["make_cpd_h2so4", "make_el_ag"]
-discover = { electricity = 45000 }
+needs = ["make_cpd_h2so4"]
+discover = { electricity = 30000 }
 
 # prod:inv:industrial_robot: matter's "an industrial robot arm" (from 1990), 1 of its units a load; 1.8303 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
