@@ -71,9 +71,9 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Churches moved by a railway.
 - A works that outgrows its plot is laid out afresh, and its buildings jump.
 - Woods are a few kilometres across at most.
-- Trees are drawn on a canal, and where a canal ends in a town the viewer's streets may run over its end (`network::canals`).
-- A canal climbs about four locks a kilometre, where England's averaged under one: the route's lock price (`canals.lock_cells`, some 107 m of cut a metre of rise) is cheap. A lock stands where most links of canal meet, since each link's water ends at its far point's ground ([canals.md](rules/canals.md)).
-- No aqueduct carries a canal over a river, and no bridge carries a road over a canal.
+- In a town's cell built up whole a canal's point lies in a street, off the blocks but among them (`canals::canal_point`); and a works may be drawn over a canal, since the viewer's works keep off roads and rails, not canals.
+- Canals still climb some 3 to 6 locks a km by 1900 on planets 1–3 and 7, where England's network has about half a lock a km ([canals.md](rules/canals.md), "What is wrong with it"). Their links climb: nine tenths of the water's rise and fall is net from point to point, on hilly ground. Not counted: the boats' time in the locks beyond the half a lock a km that history's 2d a ton-mile already holds, and the summit's water. Tried and left out: the whole of a lock's time, ten minutes or half a mile of level water, on the boats' way cut planet 7's canals from 1,585 to 563 km by 1850 and its locks a km only from 3.1 to 2.4.
+- An aqueduct is drawn where a canal crosses a river, but the core bills only its banks, as earth, and not its arch; no river is too wide for one (`network::canal_aqueduct`).
 - Stray bands on walls from the kit's `Side::with`.
 
 **In the box**

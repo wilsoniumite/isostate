@@ -111,7 +111,7 @@ impl Default for CanalParams {
             bricks: 80.0,
             timber: 60.0,
             clay: 200.0,
-            lock_cells: 80.0,
+            lock_cells: 218.0,
             wages: 2.0,
             build_months: 36.0,
             hurdle: 0.1,
@@ -883,18 +883,53 @@ fn canal_card(st: &State, P: &Params) -> crate::finder::Card {
 /// The box round `a` and `b` priced by the canal's card, the ground known;
 /// `flat`, without its heights.
 fn canal_field(st: &mut State, P: &Params, a: (f32, f32), b: (f32, f32), own: [usize; 2], flat: bool) -> crate::finder::Field {
+    town_field(st, P, a, b, own, flat, true)
+}
+
+/// `canal_field`, the streets about a town's blocks counted the town's or not (`streets`).
+fn town_field(st: &mut State, P: &Params, a: (f32, f32), b: (f32, f32), own: [usize; 2], flat: bool, with_streets: bool) -> crate::finder::Field {
     use crate::courses::PAD;
     use crate::finder::{Field, LandBox};
     crate::courses::know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
     let mut bx = if flat { LandBox::flat(st, a, b, own, &st.urban) } else { LandBox::laid(st, a, b, own, &st.urban) };
     crate::rail_course::rail_town(st, &mut bx);
+    if with_streets {
+        streets(st, &mut bx);
+    }
     let card = canal_card(st, P);
     Field::of(bx, card)
 }
 
+/// The streets about a town's blocks, as a canal sees them: in a town's cell,
+/// every square beside a house or park square (`rail_town`) is the town's too,
+/// so that a canal's point and course keep off the streets between the blocks
+/// and its wharf stands at the town's edge.
+fn streets(st: &State, bx: &mut crate::finder::LandBox) {
+    let (w, f) = (st.world.W, crate::courses::FINE);
+    let was = bx.town.clone();
+    for i in 0..bx.town.len() {
+        if was[i] {
+            continue;
+        }
+        let (x, y) = ((i % bx.nx) as isize, (i / bx.nx) as isize);
+        let (sx, sy) = ((bx.x0 + x) as usize, (bx.y0 + y) as usize);
+        if !st.urban.get((sy / f) * w + sx / f).copied().unwrap_or(false) {
+            continue;
+        }
+        let near = (-1..=1isize).any(|dy| {
+            (-1..=1isize).any(|dx| {
+                let (xx, yy) = (x + dx, y + dy);
+                xx >= 0 && yy >= 0 && (xx as usize) < bx.nx && (yy as usize) < bx.ny && was[yy as usize * bx.nx + xx as usize]
+            })
+        });
+        bx.town[i] = near;
+    }
+}
+
 /// The canal's point in cell c: as the railway's is chosen
 /// (`rail_course::best_spot`), on the canal's card and no nearer the roads'
-/// meeting place than `APART`.
+/// meeting place than `APART`, off the town's blocks and the streets about them
+/// (`streets`) where the cell has such a spot, and off its blocks where it has not.
 fn canal_point(st: &mut State, P: &Params, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
     let w = st.world.W;
     let (cx, cy) = ((c % w) as f32, (c / w) as f32);
@@ -903,32 +938,178 @@ fn canal_point(st: &mut State, P: &Params, c: usize, far: &[(f32, f32)]) -> (f32
         (lo, hi) = ((lo.0.min(o.0), lo.1.min(o.1)), (hi.0.max(o.0), hi.1.max(o.1)));
     }
     let fd = canal_field(st, P, lo, hi, [usize::MAX; 2], true);
+    let p = crate::rail_course::best_spot(st, c, far, &fd, APART);
+    if p != crate::courses::meeting(st, c) {
+        return p;
+    }
+    // (a cell built up whole has no spot off its streets: one off its blocks, though in a
+    // street, and not the roads' meeting place, which is all `best_spot` has left)
+    let fd = town_field(st, P, lo, hi, [usize::MAX; 2], true, false);
     crate::rail_course::best_spot(st, c, far, &fd, APART)
 }
 
-/// The water's level along a course (`courses::spaced` of its points, in
-/// cells), decimetres: the ground's at the first point, stepping by whole
-/// locks (`LOCK_RISE_M`) wherever the ground lies more than a lock above or
-/// below the pound, and the ground's at the last point, where the last lock
-/// makes up what is left.
-fn pounds(st: &State, pts: &[(f32, f32)]) -> Vec<i16> {
+/// What a mile of level cut cost against a lock and against earth moved, read
+/// on the Grantham Canal (Jessop, 1793 to 1797): 33 miles, 18 locks at about
+/// £950 each (C. Beadle, "A Short History of the Grantham Canal"), raised
+/// £75,000 and later £24,000 more (its Acts), so a mile of cut without its
+/// locks some £1,755 to £2,480, about £2,100: a cell (2 km) some £2,610. Earth
+/// was cut at 3½d a cubic yard (the Brecon canal's contract of the 1790s, and
+/// the Market Weighton's), some £0.019 a cubic metre. A cell of length of
+/// earth a square metre of section deep is so this many cells of level cut.
+pub const EARTH_CELLS: f32 = 0.0146;
+/// The cut's width at the water, with its towpath and bank (a narrow canal's
+/// 30 feet of water and some 15 of paths), metres, and its sides' slope, one
+/// and a half across to one down: a cut or a bank `d` metres past the ground
+/// is `CUT_WIDTH_M * d + CUT_SLOPE * d * d` square metres of section.
+pub const CUT_WIDTH_M: f32 = 14.0;
+pub const CUT_SLOPE: f32 = 1.5;
+/// The deepest a pound is cut below the ground or banked above it, metres (the
+/// Tring cutting of the Grand Junction is some 9 m, the Shelmore bank of the
+/// Shropshire Union some 18 m): past it a canal takes locks, its earth dearer
+/// than any lock long before.
+pub const MAX_CUT_M: f32 = 18.0;
+
+/// What a cut or bank `d` metres past the ground costs a cell of its length, in
+/// cells of level cut (`EARTH_CELLS`).
+pub fn earth(d: f32) -> f32 {
+    let d = d.abs();
+    EARTH_CELLS * (CUT_WIDTH_M * d + CUT_SLOPE * d * d)
+}
+
+/// What a lock costs, in cells of level cut: `lock_cells` over the height's
+/// unit, for each metre of its rise, as the route and the bill read it.
+pub fn lock_price(st: &State, P: &Params) -> f32 {
+    let h_ref = st.world.landform.as_deref().map_or(1500.0, |lf| lf.h_ref.max(1.0));
+    (P.canals.lock_cells / h_ref as f64) as f32 * LOCK_RISE_M
+}
+
+/// The water's level at cell `c`'s canal point, decimetres, where a course
+/// already dug meets it there: a link's water holds that level through the
+/// meeting place (the first course of the map's order that meets it).
+fn level_at(st: &State, c: usize) -> Option<i16> {
+    let (w, h) = (st.world.W, st.world.H);
+    st.cn.courses.iter().find_map(|(&l, co)| {
+        let (o, s) = ((l / 4) as usize, (l % 4) as usize);
+        if co.levels.is_empty() {
+            None
+        } else if o == c {
+            co.levels.first().copied()
+        } else if crate::traffic::other_end(w, h, o, s) == Some(c) {
+            co.levels.last().copied()
+        } else {
+            None
+        }
+    })
+}
+
+/// The ground along a course (`courses::spaced` of its points, in cells),
+/// metres, and the length each spaced point stands for, in cells (half its
+/// lengths either side).
+fn ground_along(st: &State, pts: &[(f32, f32)]) -> (Vec<f32>, Vec<f32>) {
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = crate::crossings::OnLand { lf, w: st.world.W, h: st.world.H };
     let sp = crate::courses::spaced(pts);
     let ground: Vec<f32> = sp.iter().map(|p| crate::crossings::metres_at(&land, p.0, p.1).max(0.0)).collect();
-    let mut lv = ground[0];
-    let mut out = Vec::with_capacity(sp.len());
-    for (i, &g) in ground.iter().enumerate() {
-        if i + 1 == ground.len() {
-            lv = g;
-        } else if g > lv + LOCK_RISE_M {
-            lv += ((g - lv) / LOCK_RISE_M).floor() * LOCK_RISE_M;
-        } else if g < lv - LOCK_RISE_M {
-            lv -= ((lv - g) / LOCK_RISE_M).floor() * LOCK_RISE_M;
+    let lens: Vec<f32> = sp.windows(2).map(|w| m::hypotf(w[1].0 - w[0].0, w[1].1 - w[0].1)).collect();
+    let share = (0..sp.len()).map(|i| 0.5 * (if i > 0 { lens[i - 1] } else { 0.0 } + lens.get(i).copied().unwrap_or(0.0))).collect();
+    (ground, share)
+}
+
+/// The water's level along a course (`courses::spaced` of its points, in
+/// cells), decimetres: the pounds and locks that cost least, each lock at
+/// `lock` cells of level cut and each spaced point's cut or bank at `earth`
+/// over the length it stands for, the water never more than `MAX_CUT_M` from
+/// the ground. The levels step by whole locks (`LOCK_RISE_M`) from the first
+/// point's, which is `from` where a course already dug meets it there and the
+/// ground's where none does; where one meets the last point (`to`) the water
+/// ends at its level, the last lock making up what is left. So a pound holds
+/// its level through a rise of the ground where cutting is cheaper than two
+/// locks, and through a meeting place where the ground lets it.
+fn pounds(st: &State, pts: &[(f32, f32)], from: Option<i16>, to: Option<i16>, lock: f32) -> Vec<i16> {
+    let (ground, share) = ground_along(st, pts);
+    let n = ground.len();
+    let l0 = from.map_or(ground[0], |v| v as f32 / 10.0);
+    let lo = ground.iter().fold(l0, |a, &g| a.min(g)) - MAX_CUT_M;
+    let hi = ground.iter().fold(l0, |a, &g| a.max(g)) + MAX_CUT_M;
+    // (the levels a pound may lie at: the first's, and whole locks above and below it)
+    let (k0, k1) = (((lo - l0) / LOCK_RISE_M).floor() as i32, ((hi - l0) / LOCK_RISE_M).ceil() as i32);
+    let ks = (k1 - k0 + 1) as usize;
+    let lv = |k: usize| l0 + (k as i32 + k0) as f32 * LOCK_RISE_M;
+    let at = |i: usize, level: f32| {
+        let d = level - ground[i];
+        if d.abs() > MAX_CUT_M { f32::INFINITY } else { share[i] * earth(d) }
+    };
+    let start = (-k0) as usize;
+    let mut cost = vec![f32::INFINITY; ks];
+    cost[start] = at(0, l0).min(1e30);
+    let mut back: Vec<Vec<u16>> = Vec::with_capacity(n);
+    back.push(vec![start as u16; ks]);
+    let last_free = to.is_none();
+    for i in 1..n {
+        let mut next = vec![f32::INFINITY; ks];
+        let mut from_k = vec![0u16; ks];
+        if i + 1 == n && !last_free {
+            // (the last point at the level a course already dug holds there)
+            let end = to.map_or(0.0, |v| v as f32 / 10.0);
+            let (mut best, mut arg) = (f32::INFINITY, 0usize);
+            for (j, &c) in cost.iter().enumerate() {
+                let steps = ((end - lv(j)).abs() / LOCK_RISE_M - 1e-3).ceil().max(0.0);
+                let x = c + steps * lock;
+                if x < best {
+                    (best, arg) = (x, j);
+                }
+            }
+            next[0] = best + at(i, end).min(1e30);
+            from_k[0] = arg as u16;
+        } else {
+            for k in 0..ks {
+                let here = at(i, lv(k));
+                if here == f32::INFINITY {
+                    continue;
+                }
+                let (mut best, mut arg) = (f32::INFINITY, k);
+                for (j, &c) in cost.iter().enumerate() {
+                    let x = c + (k as i32 - j as i32).unsigned_abs() as f32 * lock;
+                    if x < best {
+                        (best, arg) = (x, j);
+                    }
+                }
+                next[k] = best + here;
+                from_k[k] = arg as u16;
+            }
         }
-        out.push((lv * 10.0).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16);
+        cost = next;
+        back.push(from_k);
     }
-    out
+    // (the cheapest at the last point, then back along the course)
+    let mut k = if last_free { (0..ks).fold(start, |b, k| if cost[k] < cost[b] { k } else { b }) } else { 0 };
+    let mut ks_of = vec![0usize; n];
+    for i in (0..n).rev() {
+        ks_of[i] = k;
+        k = back[i][k] as usize;
+    }
+    (0..n)
+        .map(|i| {
+            let level = if i + 1 == n && !last_free { to.map_or(0.0, |v| v as f32 / 10.0) } else { lv(ks_of[i]) };
+            (level * 10.0).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16
+        })
+        .collect()
+}
+
+/// What a course's earth costs, in cells of level cut: each spaced point's cut
+/// or bank between its water and the ground (`earth`) over the length it
+/// stands for. A course with no levels has none.
+pub fn course_earth(st: &State, c: &crate::courses::Course) -> f64 {
+    use crate::courses::CourseBook;
+    let pts: Vec<(f32, f32)> = c.pts.iter().map(|&q| CourseBook::at(q)).collect();
+    if pts.len() < 2 || st.world.landform.is_none() {
+        return 0.0;
+    }
+    let (ground, share) = ground_along(st, &pts);
+    if ground.len() != c.levels.len() {
+        return 0.0;
+    }
+    ground.iter().zip(&share).zip(&c.levels).map(|((&g, &s), &v)| (s * earth(v as f32 / 10.0 - g)) as f64).sum::<f64>() + 0.0
 }
 
 /// What a course is: its length in cells, and the metres its locks rise and fall.
@@ -940,6 +1121,13 @@ pub fn course_size(c: &crate::courses::Course) -> (f64, f64) {
     }).sum();
     let locks: i64 = c.levels.windows(2).map(|w| (w[1] as i64 - w[0] as i64).abs()).sum();
     (len as f64, locks as f64 / 10.0)
+}
+
+/// The locks of a course: each step of its water is as many locks as it
+/// takes of `LOCK_RISE_M`, a part of one a whole lock.
+pub fn lock_count(c: &crate::courses::Course) -> usize {
+    let rise = (LOCK_RISE_M * 10.0).round() as i64;
+    c.levels.windows(2).map(|w| ((w[1] as i64 - w[0] as i64).abs() + rise - 1) / rise).sum::<i64>() as usize
 }
 
 /// A canal promoted (`ways::promote`, after the project is put in hand): the
@@ -990,12 +1178,13 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way_id: u8, year: i64) 
             }
             pts.push(pb);
             pts.dedup();
-            let levels = pounds(st, &pts.iter().map(|&q| CourseBook::at(q)).collect::<Vec<_>>());
+            let (from, to) = (level_at(st, o), level_at(st, m_));
+            let levels = pounds(st, &pts.iter().map(|&q| CourseBook::at(q)).collect::<Vec<_>>(), from, to, lock_price(st, P));
             st.cn.courses.insert(l, Course { year: y16, kind: 0, pts, levels });
         }
         if new.contains(&pair[0]) || new.contains(&pair[1]) {
             let (len, lk) = course_size(&st.cn.courses[&l]);
-            length += len;
+            length += len + course_earth(st, &st.cn.courses[&l]);
             locks += lk;
             any = true;
         }
