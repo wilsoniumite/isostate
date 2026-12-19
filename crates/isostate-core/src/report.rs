@@ -87,6 +87,9 @@ pub struct History {
     pub roads: Vec<String>,
     /// The plans' own returns (`plans::Book`), in words.
     pub plans: String,
+    /// Medicine's ideas (docs/rules/people.md): the year each was found and what it
+    /// waited on, and life at birth every fiftieth year (`medicine_line`).
+    pub medicine: String,
     /// How long gaps last (`Spells`): the years of each spell over twice the
     /// reckoned price, the open ones counted to the last year.
     pub spells: Vec<i64>,
@@ -269,7 +272,7 @@ pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, S
 
 /// One history, year by year.
 pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
-    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), spells: Vec::new() };
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), spells: Vec::new(), medicine: String::new() };
     let run = || -> Result<(), String> {
         let P = params(seed, start, end_year)?;
         crate::plans::listen(true);
@@ -304,6 +307,7 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
             if year % 50 == 0 || sim.year > sim.end_year {
                 h.plans = book.lines(&sim.st, &sim.content) + &spells.lines(&sim);
                 h.spells = spells.lengths(sim.year);
+                h.medicine = medicine_line(&sim);
             }
         }
         Ok(())
@@ -370,6 +374,28 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
         out.push_str(text);
     }
     out.push_str(&h.plans);
+    out.push_str(&h.medicine);
+    out
+}
+
+/// Medicine's ideas in the year just closed: for each, the year it was found
+/// (or `-`), each parent's year, and how far the island has come to each good
+/// it waits on; then life at birth in every fiftieth year since 1850.
+pub fn medicine_line(sim: &Sim) -> String {
+    let (st, C) = (&sim.st, &sim.content);
+    let year = |t: usize| if crate::tech::parent_known(st, C, t) && st.tech_year[t] < 0 { "known".to_string() } else if st.tech_year[t] >= 0 { st.tech_year[t].to_string() } else { "-".into() };
+    let mut out = String::from("  medicine:");
+    for t in (0..C.NT).filter(|&t| crate::ages::is_cure(C, t)) {
+        let _ = write!(out, " {} {}", C.tech_name[t], year(t));
+        let parents: Vec<String> = C.tech_needs.get(t).map_or(&[][..], |v| &v[..]).iter().map(|&p| format!("{} {}", C.tech_name[p], year(p))).collect();
+        let goods: Vec<String> = (0..C.G).filter(|&g| st.disc_X0[(t, g)] > 0.0).map(|g| format!("{} {:.2}", C.good_name[g], crate::tech::made_for(st, C, t, g) / st.disc_X0[(t, g)])).collect();
+        if !parents.is_empty() || !goods.is_empty() {
+            let _ = write!(out, " (after {})", parents.into_iter().chain(goods).collect::<Vec<_>>().join(", "));
+        }
+        out.push(';');
+    }
+    let lives: Vec<String> = st.ages.years.iter().filter(|a| a.year >= 1850 && a.year % 50 == 0).map(|a| format!("{} {:.1}", a.year, a.life)).collect();
+    let _ = writeln!(out, " life at birth {}", if lives.is_empty() { "-".into() } else { lives.join(", ") });
     out
 }
 

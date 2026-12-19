@@ -4,6 +4,12 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
+
+**Universities with quads.** A university is now a campus of quads round lawns, along its own street. It gains a quad for every 500 students. The first are stone with a gate tower, later ones brick, then concrete. Old quads stay put, so the dons can find their rooms.
+
+**Churches stay put.** A railway now bends round a churchyard instead of moving the church. Factories keep off canals, and a growing factory keeps the buildings it has. The vicar has stopped packing.
+
 **Lines buy their stone where it is.** A railway buys each material in the towns along its way that have it. It no longer waits for years on one town's empty shelf. A line opens its own track while the line it joins is still building. The navvies had suspected the quarry next door all along.
 
 **Families count the children who live.** Where children still die young, schooled parents have more of them. A settled region has three and a half children a family in 1900, as England did. It grows until 1950, then loses two people in five by 2050, not two in three. The germ theory is late, so the storks work overtime.

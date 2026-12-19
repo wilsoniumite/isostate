@@ -49,6 +49,7 @@ Plant trials (`data/plant_trials/`, named by `choices.toml`'s `[base]`): each fi
 | `[refuse]` | the checks' slack: mass 2 per cent; a return in 1750 between -50 and 300 per cent a year (200 until bricks were made of brick earth: the glasshouse then returned 279, of which 263 points are the core's three per cent margin on glass worth seven times its plant a month) |
 | `[[group]]` | the Markets screen's groups |
 | `[[task_use]]` | the steam hoist's and the lorry's place in the tasks' table (2bfe20f6's numbers), and the ideas their works wait on |
+| `[[medicine]]` | the ideas each of medicine's three waits on in the game, read from history, each with its source: the gasworks (coal tar, for carbolic and the stains) and the soda glass works for the germ theory; the germ theory and the central station for antibiotics; antibiotics and the vacuum tube works for modern medicine. The export writes them as the ideas' parents with no threshold of goods, and refuses a parent that is no idea of the game (19 December 2026) |
 
 ## In matter's own code
 
