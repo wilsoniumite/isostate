@@ -698,6 +698,19 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         let home = usize::try_from(r.header.firms[f].town).ok().and_then(|t| r.header.towns.get(t)).map(|t| cen[t.node]);
         let ground_of = |size: f32| if uni { isostate_gen::town::campus::ground(size * replay::STUDENTS_A_SIZE) } else { site::ground(kind, size) };
         let (from, to, _) = lives[f];
+        // (a university's: the town's ground about its cell the year it was founded, which it
+        // stands against, the core having put it beside the town's built edge, `university::site`)
+        let against: Vec<(f32, f32)> = if uni {
+            let (x, y) = ((cell % r.w) as isize, (cell / r.w) as isize);
+            (-1..=1isize)
+                .flat_map(|dy| (-1..=1isize).map(move |dx| (x + dx, y + dy)))
+                .filter(|&(a, b)| (a, b) != (x, y) && a >= 0 && b >= 0 && (a as usize) < r.w && (b as usize) < r.h)
+                .filter(|&(a, b)| crate::network::town_ground(r, from.min(r.ny - 1), b as usize * r.w + a as usize))
+                .map(|(a, b)| (a as f32, b as f32))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let quarter = (world::hash2(f as i32, 9, 3) * 4.0).floor() as i32;
         // what it was founded for (a STAND-IN: the record's reason gives the sums that chose the
         // cell, not what within the cell drew it): the stream, the railway or the road
@@ -722,9 +735,14 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
                 let by = grid.least(&lots, s.0, s.1, |i, l| if theirs(l) { (((l.x - s.0).abs() - l.hx).max(0.0).hypot(((l.z - s.1).abs() - l.hz).max(0.0))) * pull(i) } else { f32::MAX }, |d| 0.6 * (d - half).max(0.0));
                 // the fire trades and the mills keep out past the edge of the town: it is the
                 // town's own trades that stand among its houses
-                // a university stands in the field next the town (the core gives it the cell by the
-                // town not yet built on, `university::site`): on the side of its cell nearest the town
-                let in_town = if uni { home.map_or(0.0, |(tx, tz)| (tx - s.0).hypot(tz - s.1) * 3.0) } else if matches!(kind, Kind::HandLoom | Kind::Smithy | Kind::Millwright | Kind::Shops) { 0.0 } else { town.map_or(0.0, |(tx, tz)| (0.34 - (tx - s.0).hypot(tz - s.1)).max(0.0) * 2.5) };
+                // a university stands in the field next the town (the core gives it the cell against
+                // the town's built edge, `university::site`): on the side of its cell against the
+                // town's ground, by its last street, and of that side nearest the town's middle
+                let to_town = |x: f32, z: f32| against.iter().map(|&(a, b)| ((a - x).max(x - a - 1.0).max(0.0)).hypot((b - z).max(z - b - 1.0).max(0.0))).fold(f32::MAX, f32::min);
+                let in_town = if uni {
+                    let middle = home.map_or(0.0, |(tx, tz)| (tx - s.0).hypot(tz - s.1));
+                    if against.is_empty() { middle * 3.0 } else { to_town(s.0, s.1) * 6.0 + middle * 0.5 }
+                } else if matches!(kind, Kind::HandLoom | Kind::Smithy | Kind::Millwright | Kind::Shops) { 0.0 } else { town.map_or(0.0, |(tx, tz)| (0.34 - (tx - s.0).hypot(tz - s.1)).max(0.0) * 2.5) };
                 (drawn + in_town + if by < f32::MAX { 0.8 * by } else { 0.0 } + 0.01 * s.4, i)
             })
             .collect();

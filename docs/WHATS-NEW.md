@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
+
 **Builders expect prices to fall.** A new factory now counts on its prices falling to what its goods cost to make. It reckons the years a gap lasts, as gaps have lasted in the region. Trades no longer wait for a yearly allowance to grow. Builders still think scarce goods are a gold mine, just a smaller one.
 
 **Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.

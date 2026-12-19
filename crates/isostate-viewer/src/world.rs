@@ -824,8 +824,10 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
         .collect();
     debug_assert_eq!(ones.len(), n);
 
-    // The ranks: each parcel's place among the dry parcels within two squares and a
-    // half of it, by area. First each measure has its trend across that country
+    // The ranks: each parcel's place among the dry parcels within five squares of
+    // it, by area (two and a half until 19 December 2026, which broke a forest the
+    // ground holds into woods of a few kilometres: every 5 km of country took its
+    // own share of wood on its own wildest parcels). First each measure has its trend across that country
     // taken out (a plane fitted to it there): a rank against one's neighbours is
     // only even where the measure has no drift, and on the flank of a mountain,
     // where everything to one side is higher, every parcel would otherwise rank
@@ -835,7 +837,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
     // parcel itself, so that they say nothing more about how wild it is (if they
     // did, the split of the wild land into wood and heath, and of the rest into
     // arable and pasture, would come out uneven).
-    const REACH: f32 = 2.6;
+    const REACH: f32 = 5.2;
     let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); w * h];
     for (i, o) in ones.iter().enumerate() {
         if o.area > 0.0 {
@@ -845,8 +847,9 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
     let near = |i: usize, each: &mut dyn FnMut(usize)| {
         let p = ones[i].at;
         let (cx, cy) = (p.x.floor() as isize, p.y.floor() as isize);
-        for y in (cy - 3).max(0)..=(cy + 3).min(h as isize - 1) {
-            for x in (cx - 3).max(0)..=(cx + 3).min(w as isize - 1) {
+        let r = REACH.ceil() as isize;
+        for y in (cy - r).max(0)..=(cy + r).min(h as isize - 1) {
+            for x in (cx - r).max(0)..=(cx + r).min(w as isize - 1) {
                 for &j in &buckets[y as usize * w + x as usize] {
                     if ones[j as usize].at.distance_squared(p) < REACH * REACH {
                         each(j as usize);
@@ -946,7 +949,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
         .into_par_iter()
         .map(|t| {
             let (x, y) = (((t % tw) as f32 + 0.5) / FIELD_RES as f32, ((t / tw) as f32 + 0.5) / FIELD_RES as f32);
-            let slow = |s: i32, wide: f32, close: f32| wide * vnoise(x * 0.3 + 2.9, y * 0.3 + 7.3, s) + close * vnoise(x * 1.07 + 5.1, y * 1.07 + 0.7, s + 1);
+            let slow = |s: i32, wide: f32, close: f32| wide * vnoise(x * 0.15 + 2.9, y * 0.15 + 7.3, s) + close * vnoise(x * 1.07 + 5.1, y * 1.07 + 0.7, s + 1);
             // the woods' is strong enough to outweigh a parcel's own rank: a wood of a few
             // parcels and a forest some kilometres across in the same district
             [slow(477, 1.04, 0.48), slow(481, 0.26, 0.12)]
@@ -1245,8 +1248,10 @@ pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
 // the district's own proportion, which makes up for what they take of the
 // parcels beside them.
 
-/// The side of the districts the areas of wood and heath are kept over, in cells.
-const KEEP: usize = 3;
+/// The side of the districts the areas of wood and heath are kept over, in cells: 12 km, so
+/// that a forest the ground holds is drawn as large as it is (3 until 19 December 2026, when
+/// no wood was over a few kilometres across), and the view moves a wood some 6 km at most.
+const KEEP: usize = 6;
 
 /// How many times the districts' lines are drawn (`land_field`).
 const KEEP_ROUNDS: usize = 4;

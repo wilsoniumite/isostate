@@ -10,7 +10,6 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 |---|---|---|---|
 | No switch born off | World | `switches` | parked: the ring of ideas is on main; without the calendar a settled island never finds the motor, because it shrinks after 1950 (Mend first). Sums of output scaled per head were tried and made both starts worse: larger peoples find more, not fewer |
 | Why the living grows too fast; meat's price | World | `growth` | being built: the living a head runs to 16 by 1900 against Britain's 11, so schooling runs ahead and births fall; meat sells 13 to 20 times its cost |
-| The map's small faults | Viewer | `map-small` | being built: fences twice, shallow water, fields in marsh, roads over rivers, canals in every view |
 | Plans read the price's path | Economy | `plans-path` | built, for the gate: the year's room gone, every makeable good reckoned, a plan reads the market faded to the reckoned price at the region's measured speed. Growth reckons 8% to 18% from the 1830s; new works still 190% to 450% (thin plant bills, W3). `expect_rate` waits for the land's season (reckoning.md, piece 2) |
 | The rate, R1 | Economy | `rate-season` | parked: built, but the rate sits at the floor (1.75%) in every town, and taken from the plans' own returns (100% to 9,000%) it drowned the merchants. Comes back with R2 once plans read the reckoning (`rate-season-state.md`) |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for the land's season; its A at the rows' own hands a square came to main with the farm ([goods.md](designs/goods.md), "Crops, parked") |
@@ -71,11 +70,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 
 **On the map**
 - On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for a straight way of the tests' land drawn over water the table does not hold (a run that keeps no courses), each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
-- A town is drawn as dark squares of roofs, one for each 2 km square it fills.
-- Woods are a few kilometres across at most.
-- In a town's cell built up whole a canal's point lies in a street, off the blocks but among them (`canals::canal_point`). The viewer draws it where the core puts it; the core would put it at the built ground's edge, a basin by the town's last street, and bill a cut through the town as the houses it takes.
 - A railway is bent round a churchyard by at most 160 m and not near its ends; past that it still runs through the churchyard, counted in ISOSTATE_TIMING (`rails::round_yards`).
-- A university stands in the square the core gives it, the nearest not yet built on (`university::site`), and the viewer puts it on that square's side nearest the town; that can still be a field or a river from the town's last street. A quad's hall shows slivers of the range's windows at its ends.
 - Canals still climb some 3 to 6 locks a km by 1900 on planets 1–3 and 7, where England's network has about half a lock a km ([canals.md](rules/canals.md), "What is wrong with it"). Their links climb: nine tenths of the water's rise and fall is net from point to point, on hilly ground. Not counted: the boats' time in the locks beyond the half a lock a km that history's 2d a ton-mile already holds, and the summit's water. Tried and left out: the whole of a lock's time, ten minutes or half a mile of level water, on the boats' way cut planet 7's canals from 1,585 to 563 km by 1850 and its locks a km only from 3.1 to 2.4.
 - An aqueduct is drawn where a canal crosses a river, but the core bills only its banks, as earth, and not its arch; no river is too wide for one (`network::canal_aqueduct`).
 
