@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**A labourer's living, as historians count it.** The game now prices Allen's bare-bones basket: oats, beans, a little meat and butter, soap, linen, candles, fuel. A worker of 1750 earns about one family's baskets a year, where history says two to four. What the poor buy first is not to blame. A load of meat costs sixteen of grain, and the butcher has some explaining to do.
+
 **Rivers run where the planet made them.** Every river now follows the course the planet's water wore. The start page no longer offers Add bends. Games saved earlier keep their bends. The rivers were not consulted, and seem fine with it.
 
 **Region, where the game means region.** The Rules panel, a tooltip and a few warnings said island for the region. They say region now. An island in the sea is still an island.
