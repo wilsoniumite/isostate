@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Turnips are not magic.** Improved husbandry no longer raises the farms' corn: the books of the time say an acre gave no more of it under turnips and clover. Farm machinery lifts a farm by what the hours an acre say, not more. A worker's pay now buys about half again as much grain by 1850, as it did in England, where it had doubled. The living grows at history's pace to 1900, and the island goes hungry more often. Turnip growers have been asked to stop exaggerating.
+**Turnips are not magic.** Husbandry no longer raises the farms' corn, which an acre never gave more of. Farm machinery lifts a farm by the hours an acre it saves. Wages and the living now grow at England's pace, and hunger comes more often. The turnip growers will have to stop exaggerating.
 
 **A labourer's living, as historians count it.** The game now prices Allen's bare-bones basket: oats, beans, a little meat and butter, soap, linen, candles, fuel. A worker of 1750 earns about one family's baskets a year, where history says two to four. What the poor buy first is not to blame. A load of meat costs sixteen of grain, and the butcher has some explaining to do.
 
