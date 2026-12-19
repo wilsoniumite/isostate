@@ -8,8 +8,10 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| The reckoning watches | World | `reckoning-1` | being built, [design](designs/reckoning.md) piece 1 |
-| No switch born off | World | `switches` | being built: the six switches RULES.md lists as off, each turned on or taken off main; `machines.rungs` and `lorry.from_motor` first, the causes that replace 1901 and 1909 |
+| No switch born off | World | `switches` | being built: the ring of ideas mended (nine rings, 71 ideas freed); the settled start waits on the hand-set sums of output in `data/content.toml`, which are being made to scale with the region |
+| No idea waits on itself | World | `ring` | being built: the export's ring mend alone, from main, to land before the switches |
+| The floors, priced as Allen's basket | Economy | `floors` | being built: the living of 1750 measured as Allen measures it, and the floors against his basket |
+| The window's small pieces, round 3 | Viewer | `window-small-3` | being built: Island to region, Add bends out, the game behind the menu, carts across the year, the note line |
 | Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for the land's season; its A at the rows' own hands a square came to main with the farm ([goods.md](designs/goods.md), "Crops, parked") |
 | Who knows how | World | `who-knows-how` | parked: who earns has landed; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
@@ -20,7 +22,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 1. The farm and the opening
 
-The farm's two faults are mended on `farm` (the devlog, 19 December): A at the row's own hands a square, and 1750's hours a tonne. The wage in grain is in history's band now and the living of 1750 at England's density is 4.0, which is the floors' and the hands a head's, not the farm's (Mend first). Then opening.md piece 2, 1750 peopled as the land feeds, once the floors are mended.
+The farm's two faults are mended on main (the devlog, 19 December): A at the row's own hands a square, and 1750's hours a tonne. The wage in grain is in history's band now and the living of 1750 at England's density is 4.0, which is the floors' and the hands a head's, not the farm's (Mend first). Then opening.md piece 2, 1750 peopled as the land feeds, once the floors are mended.
 
 ### 2. The land plans on its season, and the rate (R1)
 
