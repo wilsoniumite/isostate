@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Inventions wait on what came before.** The power station comes after the dynamo, the lamp and the engine. Soda waits on sulphuric acid, and the motor car on the petrol engine. Each follows its forerunners by about 27 years, as history's did. Inventors must now cite their sources.
+
 **Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
 
 **Universities with quads.** A university is now a campus of quads round lawns, along its own street. It gains a quad for every 500 students. The first are stone with a gate tower, later ones brick, then concrete. Old quads stay put, so the dons can find their rooms.

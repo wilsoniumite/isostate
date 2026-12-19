@@ -12,7 +12,7 @@ The stock lives in `land.rs` and `econ.rs`; the craft and the records in `woods.
 4. **The year's growth** (`land::update_land_use`, after the land's shares are set): on a cell with woods or wild land, the cover grows by `regrow * cv * (1 - cv / pot) + 0.01 * (pot - cv)`, capped at `pot`. `regrow` is `woods::regrow`: `forest_regrow`, times `1 + (woods.regrow - 1) * know` where the cell's market town knows managed woodland by `know` (0 to 1).
 5. **Clearing** (the same step): when the woods' and wild share of a cell falls, the cover on the land lost is cleared. It yields `clearing_timber` timber a unit into the market town's stock, booked as made (`accounts::note_cleared`). No timber comes from cells outside any market.
 6. **Woods that go.** Where woods and wild hold 0.02 of a cell or less, the cover halves each year, or goes to nothing on a cell taken (a town's, a works', derelict, or outside any market).
-7. **The craft.** `managed_woodland` is an idea of stage 6 of the tree (`data/content.toml`). It is found as every idea is (`tech::discovery`): once the island has made `discover` timber since the start, at `discovery_rate` (0.18) a year, with numbers of its own (`rng::idea_stream`). A town drawn by how much timber it handles knows it at 0.25, and it spreads along the roads (`tech::diffusion`). Off, it is never sought (`woods::sought`).
+7. **The craft.** `managed_woodland` is an idea of stage 6 of the tree (`data/content.toml`). It is found as every idea is (`tech::discovery`): in the game once the island has cut 530 years of its timber of 1750, what the woods of planets 1 to 3's settled starts held (crates/isostate-matter/data/choices.toml, `[[idea]]`; the tests' thirty goods keep the tree's 40 million loads), at `discovery_rate` (0.18) a year, with numbers of its own (`rng::idea_stream`). A town drawn by how much timber it handles knows it at 0.25, and it spreads along the roads (`tech::diffusion`). Off, it is never sought (`woods::sought`).
 8. **Records.** Every month the observer keeps `woods_cover` (`woods::cover`: what stands on woodland and wild land over what it could carry, each cell weighed by that share) and `timber_in_wages` (timber's price in months of the average wage), in `woods::record_month`. A square's card in the inspector shows its cover and how far its town knows the craft (`woods::known_at`).
 9. **By hand.** The brush (`edits::Ground::Timber`) sets the cover between months, making no timber.
 
@@ -27,7 +27,8 @@ The cover is read too by `highways::cell_cost` (thick woods with no road cost a 
 | drift | 0.01 a year | `0.01 * (pot - cv)`, so a cleared wood comes back | picked by hand, in `land.rs` |
 | `clearing_timber` | 3000 | timber a unit of cover cleared yields, once | picked by hand |
 | `woods.regrow` | 3 | times as fast where the whole town knows the craft | planted woods yield several times what wild woods do; tried by hand |
-| `discover` | timber 40,000,000 | timber made since the start before the craft can be found | picked by hand |
+| `discover`, in the game | timber "x530" | 530 years of the region's timber of 1750 cut before the craft can be found | read: the settled starts of planets 1 to 3 held 507, 530 and 720 years of 1750's cutting in their woods (choices.toml, `[[idea]]`) |
+| `discover`, the tests' thirty goods | timber 40,000,000 | timber made since the start | picked by hand |
 | `found_after` | 1895 | not laid: `tree.causes` drops every floor | |
 
 `forest_capacity` has twelve figures because `params.json` keeps twelve and the rules must read back as written.
@@ -43,7 +44,7 @@ The cover is read too by `highways::cell_cost` (thick woods with no road cost a 
 
 ## What is wrong with it
 
-- **The craft is found on a clock of timber made, never on dear timber.** The tree cannot see a price. The 40 million was set against the old 30-goods game's timber; the Matter content's timber is a load of 18.1 kg, and the threshold has not been checked against it.
+- **The craft is found on a clock of timber made, never on dear timber.** The tree cannot see a price, nor the woods: the 530 years are the median settled start's woods, so a colony, whose woods hold thousands of years of its first cutting, learns the craft before its woods run short (1816 to 1846 on planets 1 to 3), and the settled starts from 1942 to 1975.
 - **A craft, not an industry.** Nobody plants a wood because timber pays. The craft only makes woods grow faster, and the woodmen cut what the price bids, not what grows back.
 - **Knowledge acts at once.** A town that knows the craft has every wood of its market area managed from that year, as if replanted overnight.
 - **Timber is still in the plant** of later works, so the cut outgrows the woods even with the craft.
