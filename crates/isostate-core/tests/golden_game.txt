@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the two price mends merged with schooled families who count the
-# children who live
-1750-1775 economy  0x067e4eed2d8c5e1a
-1750-1775 books    0x07e59dd018e74fa6
-1750-1775 news     0x59faa0ee45f64403
-1750-1775 run.bin  0xd043f1f6cbf8fa1f
+# Taken: the tree's ideas on their causes: every idea the Matter world lays
+# over waits on its parents at science's lag, on no count of goods
+1750-1775 economy  0x2ac4a7f55418b08d
+1750-1775 books    0x010e3475f5e44b0e
+1750-1775 news     0xe00920a0581f176b
+1750-1775 run.bin  0x0f4d9621cfa5b7d3

@@ -59,8 +59,9 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// 19 without the great owners of works and land, their records, books and
 /// random stream, and the hired managers of their works: incomes.md, piece 1;
 /// 20 a crossing read on its road's course, `crossings::Link::wet`, and the
-/// canals' points and courses, `CanalState::points` and `courses`: rules/canals.md.)
-pub const LAYOUT: u32 = 20;
+/// canals' points and courses, `CanalState::points` and `courses`: rules/canals.md;
+/// 21 the content's `tech_lag`, the ideas found at science's lag: rules/tree.md.)
+pub const LAYOUT: u32 = 21;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -69,7 +70,7 @@ pub const LAYOUT: u32 = 20;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x2192_890e_2d86_cdfc;
+pub const SHAPE: u64 = 0x1065_f8ba_82cc_6710;
 
 // ---------------------------------------------------------------- writing and reading
 
