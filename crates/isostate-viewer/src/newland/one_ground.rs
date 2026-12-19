@@ -92,6 +92,9 @@ pub const COLOUR_DEPTH: f32 = 20.0;
 /// blue the rivers were drawn in before; a wider river reads a little deeper (`RIVER_TONE_WIDE`
 /// for each cell of its half width).
 pub const RIVER_TONE: f32 = 0.26;
+/// How far in from its shore a lake's water comes to read at least as deep as a river's
+/// (`RIVER_TONE`), in cells (200 m): its pale shallows are a rim along the shore. Picked by hand.
+pub const LAKE_RIM: f32 = 0.1;
 pub const RIVER_TONE_WIDE: f32 = 1.5;
 /// What a lake's water carries for its width (`water_mesh`): wider than any river, so it is still
 /// water, with foam and froth, and never fades into a thread.
@@ -918,7 +921,11 @@ impl OneGround {
     /// funnel, over the sea's shallows, and read the darker the nearer it came to them.
     fn colour_depth(&self, p: Vec3, level: f32, sea: f32, span: f32) -> f32 {
         let inland = smoothstep(0.0, FLARE_REACH, sea.max(0.0));
-        let lake = own_depth(level, p.y);
+        // (a lake reads as deep as a river does once `LAKE_RIM` in from its shore, however shallow
+        // its bed: read by its own depth alone, a shallow lake was the pale shallows and froth from
+        // shore to shore, a swimming pool, Stella's note of 12 December 2026)
+        let rim = smoothstep(0.0, LAKE_RIM, -self.water.lake(p.x, p.z).0);
+        let lake = own_depth(level, p.y).max(RIVER_TONE * rim);
         let river = lake.max(RIVER_TONE + RIVER_TONE_WIDE * span.min(0.15) * inland);
         let own = lerp(river, lake, smoothstep(0.15, LAKE_SPAN, span));
         let sea_reads = (-self.grid_height(p.x, p.z)).max(0.0);

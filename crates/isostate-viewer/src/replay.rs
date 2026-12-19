@@ -194,6 +194,10 @@ pub struct Header {
     /// did not keep them, whose roads are bridged wherever they cross a river.
     #[serde(default)]
     pub crossings: Vec<CrossLink>,
+    /// canals (the core's docs/rules/canals.md): every link of canal, opened or being dug, as
+    /// the run ended (a live game's as its last year ended). Empty for a run played without them.
+    #[serde(default)]
+    pub canals: Canals,
     /// ports (the core's docs/rules/ports.md): every berth that stands as the
     /// run ended (a live game's as its last year ended), with the year it was
     /// built (none for one that stood in the first recorded year). Empty for a
@@ -211,6 +215,48 @@ pub struct Header {
     pub goods_sections: Vec<isostate_core::goods_groups::SectionLine>,
     #[serde(default)]
     pub goods_groups: Vec<isostate_core::goods_groups::GroupLine>,
+}
+
+/// The canals as the header gives them (the core's `canals::links_out`, under `canals`): the
+/// links alone are read.
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Canals {
+    #[serde(default)]
+    pub links: Vec<CanalLink>,
+}
+
+/// A link of canal between two neighbouring cells (the core's `canals::LinkOut`): the year its
+/// canal was begun, and the moment it opened (a year and its part), none while it is dug.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct CanalLink {
+    pub a: usize,
+    pub b: usize,
+    pub begun: i64,
+    #[serde(default)]
+    pub opened: Option<f64>,
+}
+
+/// How a link of canal stands at the end of a year.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CanalStands {
+    /// not begun yet
+    No,
+    /// being dug
+    Dug,
+    /// open, in water
+    Open,
+}
+
+impl CanalLink {
+    /// How it stands as `year` ends: open where it opened in the year or before, dug where it
+    /// was begun by then.
+    pub fn stands(&self, year: i32) -> CanalStands {
+        match self.opened {
+            Some(t) if t < (year + 1) as f64 => CanalStands::Open,
+            _ if self.begun <= year as i64 => CanalStands::Dug,
+            _ => CanalStands::No,
+        }
+    }
 }
 
 /// A tech as the header lists it: its name is all the viewer reads.
@@ -2380,6 +2426,18 @@ mod tests {
         assert_eq!(e, "doubles.bin: its array town_pop holds float64 numbers, and the viewer reads it as float32");
         // and the tiny run as written, in the recorders' words, is read
         assert!(parse("tiny.bin", &tiny_run()).is_ok());
+    }
+
+    #[test]
+    fn a_canal_is_read_from_the_header_and_stands_dug_then_open() {
+        let h = with_header(|v| v["canals"] = serde_json::json!({"cost": 0.13, "wharf": 0.4, "links": [{"a": 3, "b": 4, "begun": 1780, "opened": 1783.5}, {"a": 4, "b": 9, "begun": 1790, "opened": null}]}));
+        let r = parse("canals.bin", &h).unwrap();
+        let l = &r.header.canals.links;
+        assert_eq!(l.len(), 2);
+        assert_eq!([1779, 1780, 1782, 1783].map(|y| l[0].stands(y)), [CanalStands::No, CanalStands::Dug, CanalStands::Dug, CanalStands::Open]);
+        assert_eq!([1789, 1790, 2050].map(|y| l[1].stands(y)), [CanalStands::No, CanalStands::Dug, CanalStands::Dug]);
+        // a run without canals has none
+        assert!(parse("none.bin", &with_header(|_| {})).unwrap().header.canals.links.is_empty());
     }
 
     #[test]

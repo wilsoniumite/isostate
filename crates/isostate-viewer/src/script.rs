@@ -972,6 +972,10 @@ fn print_state(world: &mut World, note: &str) {
     if let Some(roads) = world.get_resource::<crate::carts::Roads>() {
         println!("script:   {}", roads.said());
     }
+    // the boats off the harbours, and how many sailed on from the year before (boats.rs)
+    if let Some(boats) = world.get_resource::<crate::boats::BoatsOut>() {
+        println!("script:   {}", boats.said());
+    }
     // the hand's ticks on the timeline
     if world.contains_resource::<crate::sandbox::Sandbox>() {
         let ticks = crate::ui::hand_ticks(world);
