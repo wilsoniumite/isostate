@@ -2396,9 +2396,11 @@ mod tests {
         // years, or it would compare a town with itself: until 18 December 2026 island 7 had
         // some in 1870, then only in 1900 once the merchants paid no more than they held, and
         // none once the shops were counted (docs/rules/works.md, L). So island 7 is played,
-        // and then the next of 3, 11 and 2 until one has a road its carts did not wear.)
+        // and then the next of 3, 11, 2, 5, 1 and 4 until one has a road its carts did not wear;
+        // 7, 3, 11 and 2 had none once the pits' machines no longer rode the steel poured,
+        // 19 December 2026.)
         let mut streets_seen = 0;
-        for island in [7, 3, 11, 2] {
+        for island in [7, 3, 11, 2, 5, 1, 4] {
             let mut game = isostate_core::save::Game::small(island, 0);
             assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
             for _ in 0..151 {
