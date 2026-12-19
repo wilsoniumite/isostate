@@ -180,9 +180,10 @@ fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     // decades, the 1810s and the 1820s; with the plans on the price's path, the same
     // day, none of seeds 1 to 8 tells one at the game's thresholds, so the test asks
     // for any town that grew faster than the region and any decade with a new town:
-    // what it holds is when and how a decade is told, not how often)
+    // what it holds is when and how a decade is told, not how often; with a works' growth
+    // paid from its own earnings, the same day, seeds 2, 3 and 6 tell one, seed 6 two)
     let mut P = game(1900);
-    P.seed = 5;
+    P.seed = 6;
     P.chronicle.fastest_margin = 0.0;
     P.chronicle.new_towns_min = 1;
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
@@ -234,4 +235,5 @@ fn a_run_to_1900_has_its_history_too() {
     assert_eq!(by_decade.len(), 15);
     assert!(by_decade.values().all(|n| (isostate_core::chronicle::AT_LEAST..=Q.per_decade).contains(n)), "{by_decade:?}");
 }
+
 

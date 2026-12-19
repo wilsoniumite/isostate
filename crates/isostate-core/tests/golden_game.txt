@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: plans read the price's path and the year's room went (reckoning.md,
-# piece 2), merged with the map's third round
-1750-1775 economy  0xa1fca0409d75f730
-1750-1775 books    0x8f82cb6bf5c86266
-1750-1775 news     0x134d20f5e3cbc8fe
-1750-1775 run.bin  0x7be9753c133afbf3
+# Taken: a works grows from its own earnings; a builder's search that finds no
+# way under the quick search's guess lays the quick way
+1750-1775 economy  0x64370ceb7a7d8442
+1750-1775 books    0x8a1826fdf75a40de
+1750-1775 news     0x7ec5b7a1d49162fa
+1750-1775 run.bin  0xaaa1d93e76b9981f

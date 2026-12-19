@@ -776,11 +776,11 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                     spawn_sister(st, C, P, rng, &mut pools, fid, year, pbar, wbar, dK);
                 }
             } else {
+                // a works grows from its own earnings, ploughed back: the town's savers
+                // found new works and back a young one through its first years, but a
+                // standing works' growth is paid from what it holds (docs/rules/works.md,
+                // "The review"), as the mills grew mostly on their own profits
                 let cost = dK * unit_cap_all;
-                let short = cost * 1.1 - crate::money::net(st, works);
-                if short > 0.0 {
-                    st.f_cash[fid] += back_firm(st, C, P, fid, short);
-                }
                 if crate::money::net(st, works) > 0.5 * cost {
                     for g in 0..C.G {
                         st.f_order[(fid, g)] += dK * C.m_cap[(m, g)];
@@ -929,6 +929,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
 
 pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64) {
     let i = st.f_town[fid];
+
     // money (docs/rules/money.md): its cash pays its lenders back first, all it
     // owes or all it holds, and what it still owes is struck out, which they
     // lose; then what is left of its cash is paid out to its owners, or what it
