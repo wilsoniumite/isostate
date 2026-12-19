@@ -1233,7 +1233,14 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             let _ = writeln!(ct, "fixed_inputs = true");
         }
         if !c.known {
-            let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k)).filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g)).map(|o| method_name(&o.name)).collect();
+            // An input's works is a parent when it comes earlier in the order of finding; but not a works
+            // of old know-how that waits for this one as its first buyer (above): copper drawn into wire
+            // was made long before the telegraph, and is made for sale once the telegraph buys it, so it
+            // is found with the telegraph and cannot also be what the telegraph waits for. Until 19
+            // December 2026 it was both: nine such rings, and 71 ideas in or behind them never found.
+            let me = method_name(&c.name);
+            let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k))
+                .filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g) && !o.extra_needs.contains(&me)).map(|o| method_name(&o.name)).collect();
             let n = parents.len();
             parents.extend(c.extra_needs.iter().cloned());
             if !parents.is_empty() {
@@ -1249,7 +1256,9 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
     }
     let content = ct;
     // what the core will read must read
-    toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
+    let read = toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
+    // and no idea of it waits on itself
+    no_wait_in_a_ring(&read)?;
 
     // ---- tasks.toml: the compile's, the meadow beside the pasture, the machines the export's works make
     let mut tasks = base.tasks.replace("names = [\"pasture\"]", "names = [\"pasture\", \"meadow\"]").replace("\"pasture\", \"forestry\"", "\"pasture\", \"meadow\", \"forestry\"")
@@ -1365,6 +1374,39 @@ fn practice(c: &Good) -> &'static str {
         "iron" | "coal" => "iron",
         _ => "tools",
     }
+}
+
+/// No idea of the content written waits on itself through its parents (`needs`), which would leave it never
+/// found, and every idea behind it. (Borrowed from the branch `who-knows-how`, 19 December 2026.)
+pub fn no_wait_in_a_ring(content: &toml::Value) -> Result<(), String> {
+    let mut needs: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for t in content.get("method").and_then(|m| m.as_array()).into_iter().flatten() {
+        if let Some(n) = t.get("name").and_then(|n| n.as_str()) {
+            let ps = needs.entry(n).or_default();
+            ps.extend(t.get("needs").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()));
+        }
+    }
+    // the ideas reached from each, depth first; a name met again on the path is a ring
+    fn walk<'a>(n: &'a str, needs: &BTreeMap<&'a str, Vec<&'a str>>, path: &mut Vec<&'a str>, done: &mut BTreeSet<&'a str>) -> Result<(), String> {
+        if done.contains(n) {
+            return Ok(());
+        }
+        if let Some(i) = path.iter().position(|p| *p == n) {
+            return Err(format!("the export's ideas wait on each other in a ring: {} -> {n}", path[i..].join(" -> ")));
+        }
+        path.push(n);
+        for p in needs.get(n).into_iter().flatten() {
+            walk(p, needs, path, done)?;
+        }
+        path.pop();
+        done.insert(n);
+        Ok(())
+    }
+    let mut done = BTreeSet::new();
+    for n in needs.keys() {
+        walk(n, &needs, &mut Vec::new(), &mut done)?;
+    }
+    Ok(())
 }
 
 fn hls_to_rgb(h: f64, l: f64, s: f64) -> (f64, f64, f64) {

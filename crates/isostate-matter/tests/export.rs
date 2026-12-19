@@ -32,3 +32,20 @@ fn names_come_from_matters_keys_not_its_rows() {
         assert!(!(name.starts_with('m') && name[1..].chars().all(|c| c.is_ascii_digit())), "{name}");
     }
 }
+
+/// No idea waits on itself: the export refuses a ring of `needs`, and what it wrote has none. (Until 19
+/// December 2026 nine rings did, copper wire and the telegraph instrument among them: a works of old
+/// know-how waiting for its first buyer, and that buyer waiting for it.)
+#[test]
+fn no_idea_waits_on_itself() {
+    let ring: toml::Value = toml::from_str(
+        "[[method]]\nname = \"make_wire\"\nneeds = [\"make_telegraph\"]\n\n[[method]]\nname = \"make_telegraph\"\nneeds = [\"make_magnet\", \"make_wire\"]\n\n[[method]]\nname = \"make_magnet\"\n",
+    )
+    .unwrap();
+    let e = export::no_wait_in_a_ring(&ring).unwrap_err();
+    assert!(e.contains("make_telegraph -> make_wire -> make_telegraph"), "{e}");
+    let line: toml::Value = toml::from_str("[[method]]\nname = \"make_wire\"\n\n[[method]]\nname = \"make_telegraph\"\nneeds = [\"make_wire\"]\n").unwrap();
+    assert!(export::no_wait_in_a_ring(&line).is_ok());
+    let written = std::fs::read_to_string(export::root().join("data/matter/content.toml")).unwrap();
+    export::no_wait_in_a_ring(&toml::from_str(&written).unwrap()).unwrap();
+}
