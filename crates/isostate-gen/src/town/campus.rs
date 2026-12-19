@@ -328,14 +328,19 @@ fn quad(solid: &mut MeshBuf, site: &Site, at: (f32, f32), gate: u8, year: i32, d
         }
         // the hall, on the side across the court from the gate, its roof a storey higher
         if let Some(col) = st.roof {
+            // (a little proud of the range it stands in, both faces, so that its walls cover the range's
+            // and their windows, where once the two fought in one plane)
+            let o = 0.002;
             let hall = match gate {
-                1 => Range::rect_across(-half, -half + RANGE, -half + RANGE + 0.01, half - RANGE - 0.01),
-                3 => Range::rect_across(half - RANGE, half, -half + RANGE + 0.01, half - RANGE - 0.01),
-                _ => Range::rect(-half + 0.012 + pick * 0.02, half - 0.012 - (1.0 - pick) * 0.02, -half, -half + RANGE),
+                1 => Range::rect_across(-half - o, -half + RANGE + o, -half + RANGE + 0.01, half - RANGE - 0.01),
+                3 => Range::rect_across(half - RANGE - o, half + o, -half + RANGE + 0.01, half - RANGE - 0.01),
+                _ => Range::rect(-half + 0.012 + pick * 0.02, half - 0.012 - (1.0 - pick) * 0.02, -half - o, -half + RANGE + o),
             };
             let hh = h + STOREY;
             let y0 = -k.drop(&hall);
-            let ops = windows(hall.len, 1, st.window, false).into_iter().map(|o| Opening { y: o.y + h - STOREY * 0.2, h: o.h * 1.6, ..o }).collect::<Vec<_>>();
+            // (the rooms under it windowed as the range's are, and the hall's own tall windows over them)
+            let mut ops = windows(hall.len, st.storeys, st.window, false);
+            ops.extend(windows(hall.len, 1, st.window, false).into_iter().map(|o| Opening { y: o.y + h - STOREY * 0.2, h: o.h * 1.6, ..o }));
             let long = if k.far() { Side::PLAIN } else { Side::free(&ops) };
             k.walls(&hall, y0, hh, &st.wall, [long, Side::PLAIN, long, Side::PLAIN], true, true);
             k.roof(&hall, &RoofSpec { h: hh, rise: RANGE * 0.8, eaves: 0.002, verge: 0.0015, ends: [End::Gable, End::Gable], col, gable: st.wall.col, thick: 0.0009 });
