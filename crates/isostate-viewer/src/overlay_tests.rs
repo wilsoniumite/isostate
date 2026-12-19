@@ -745,6 +745,39 @@ fn an_areas_output_is_the_books_sum_over_its_towns_and_a_rate_their_mean_by_peop
     assert_eq!(graph::square_value(&r, 0, M::PRICE, 0, 2), measure::price(&r, 0, 0, 0));
 }
 
+/// The five views with no figure of their own at a square or a town each give the graph a line:
+/// market areas and town ground in km², residents, how rich the ground is, and what passed
+/// through a square; the other four say why they have none.
+#[test]
+fn market_areas_deposits_and_traffic_give_the_graph_a_line() {
+    use crate::graph::{self, Place};
+    let r = strip_years(3);
+    for m in M::all() {
+        assert_eq!(graph::follows(m), !matches!(m, M::TRADE | M::WORKS | M::ROUTES | M::MIGRATION), "{}", m.row().word);
+    }
+    let km2 = measure::SQUARE_KM2;
+    // Ashby's market holds squares 1 and 2, Brill's square 3; a square reads its market's
+    assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Town(0), 3), [2.0 * km2; 3]);
+    assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Square(2), 3)[1], 2.0 * km2);
+    assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Region, 3)[2], 3.0 * km2);
+    // coal: square 1 is the richest, square 2 a fifth of it, Brill's square none
+    let coal = overlay::KINDS.iter().position(|k| k.field == "coal").unwrap();
+    assert_eq!(graph::series(&r, M::DEPOSITS, coal, &Place::Square(1), 3)[0], 1.0);
+    assert!((graph::series(&r, M::DEPOSITS, coal, &Place::Town(0), 3)[0] - 0.6).abs() < 1e-6);
+    assert!((graph::series(&r, M::DEPOSITS, coal, &Place::Region, 3)[0] - 0.4).abs() < 1e-6);
+    // traffic: each way counted once over the region, half at each of its ends
+    let t = &r.traffic;
+    let (a, b) = (t.weight(r.n, 0, 1, 0), t.weight(r.n, 0, 2, 0));
+    assert!(a > 0.0 && b > 0.0);
+    assert_eq!(graph::series(&r, M::TRAFFIC, 0, &Place::Square(2), 3)[0], 0.5 * (a + b));
+    assert_eq!(graph::series(&r, M::TRAFFIC, 0, &Place::Town(1), 3)[0], 0.5 * b);
+    assert!((graph::series(&r, M::TRAFFIC, 0, &Place::Region, 3)[0] - (a + b)).abs() < 1e-3 * (a + b));
+    // this record keeps no town ground, so town growth and residents have no figure, and say so
+    assert!(graph::series(&r, M::GROWTH, 0, &Place::Region, 3).iter().all(|v| v.is_nan()));
+    assert!(graph::series(&r, M::RESIDENTS, 0, &Place::Town(0), 3).iter().all(|v| v.is_nan()));
+    assert!(graph::how(M::AREAS).contains("sum of its towns") && graph::how(M::DEPOSITS).contains("squares' mean"));
+}
+
 #[test]
 fn two_pins_give_two_lines_and_two_marks_and_the_region_lies_under_them() {
     use crate::graph::{lines, Graph, Place, PINS};
