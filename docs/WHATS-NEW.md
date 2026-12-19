@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**The farm works as 1750's farms did.** A farm square takes as many hands as a real one did. A hand grows what a farmer of 1750 grew, and husbandry and machines raise it. A month's wage buys about nine rations of grain, near history's eight. The ploughmen of 1850 have been sent back to wait their turn.
+
 **The great families have left.** No game began with them, and now they are gone for good. The map's Great families' land view went with them. Every works is held by the people who paid for it. The families left no forwarding address.
 
 **What a thing costs to make.** Each year the game works out what each good costs each town to make, or to bring in. It splits that into hours of work, ground, waiting and carriage. A good's card shows it as Cost, and two maps show how far the price sits from it. In 1800 machinery sells for over thirty times what it costs to make, and no millwright has noticed.

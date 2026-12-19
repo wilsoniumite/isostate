@@ -11,11 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: The great families left the core (incomes.md, piece 1), merged with
-# the reckoning: the books lost their families' and managers' columns and the
-# run file the squares' owners. The economy and the news are main's to the
-# bit.
-1750-1775 economy  0x69f9f1b58c671631
-1750-1775 books    0x45c11dcdd1b16c46
-1750-1775 news     0x3ca7ed5c2dfb5b86
-1750-1775 run.bin  0x8e0bf1b44f61f5b1
+# Taken: the farm's two faults: A at the rows' own hands a square, and 1750's
+# hours a tonne
+1750-1775 economy  0xe81370ebf2e1e957
+1750-1775 books    0xef311e2c09ee4fa2
+1750-1775 news     0xe4daf03c3ba60e62
+1750-1775 run.bin  0x89b3a501e5e9a8cd

@@ -10,7 +10,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 |---|---|---|---|
 | The reckoning watches | World | `reckoning-1` | being built, [design](designs/reckoning.md) piece 1 |
 | No switch born off | World | `switches` | being built: the six switches RULES.md lists as off, each turned on or taken off main; `machines.rungs` and `lorry.from_motor` first, the causes that replace 1901 and 1909 |
-| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for the farm's two faults and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
+| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for the land's season; its A at the rows' own hands a square came to main with the farm ([goods.md](designs/goods.md), "Crops, parked") |
 | Who knows how | World | `who-knows-how` | parked: who earns has landed; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 
@@ -20,7 +20,7 @@ The next pieces, in the order they should start. Four builders at most, one for 
 
 ### 1. The farm and the opening
 
-The farm's A was fitted at the empty start's density, and its hours a tonne are 1850's in 1750: two faults that nearly cancel, mended together with crops' land by its rent. Then opening.md piece 2, 1750 peopled as the land feeds, once who earns holds.
+The farm's two faults are mended on `farm` (the devlog, 19 December): A at the row's own hands a square, and 1750's hours a tonne. The wage in grain is in history's band now and the living of 1750 at England's density is 4.0, which is the floors' and the hands a head's, not the farm's (Mend first). Then opening.md piece 2, 1750 peopled as the land feeds, once the floors are mended.
 
 ### 2. The land plans on its season, and the rate (R1)
 
@@ -35,7 +35,7 @@ When who earns lands: merge it into `who-knows-how`, re-export, replay the repor
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
-- The welfare ratio: a labourer's family in the game lives on about six bare livings a head (the report's living, 1750 to 1800), where history has about one to one and a half (Allen's bare-bones basket; Humphries and Weisdorf 2016). Traced on planet 1 settled, 1750 (`.claude/night/briefs/road/one-budget-state.md`): a month's wage buys 12 rations of the cheapest food (the report's wage/grain, 11.4 in 1750 on main, is above its remembered 8 to 10); workers are 0.49 a head, where a family of one earner and three to four mouths has about 0.3; and the hands' budget is 1.4 times their wages. Those multiply to the six. The first is the farms: a farm hand makes about 20 rations a month and the farms are 13% of the work, where one hand on the land fed four or five (the report's own ag_share ruler). So food is cheap against the wage because the land yields too much a hand. The wage rule is not the cause: a farm hand is paid about 0.6 of what he makes. The next piece; hours.md answers the second part.
+- The living of 1750 reads 4.0 bare livings a head at England's density, where history has 1 to 2.5, with a man's month buying 9.0 rations of grain against history's about 8 (the farm piece, 19 December; opening.md). Traced: the living is the wage in grain times 0.43, because the bare floors cost 0.93 rations of grain a head a month and there are 0.40 hands a head. The floors are picked by hand (`subsistence`: a ration of the cheapest food, warmth 0.25, shelter 0.06, clothing 0.03, wants.md) and cost little beside Allen's bare-bones basket, which held fuel, cloth, light and rent; and a people's 0.40 hands a head is not a labourer's family's quarter. Price Allen's bare-bones basket at the game's 1750 prices, item by item, beside the floors.
 - One budget: only food and drink have ends, so a richer household spends on warmth, clothes and room without end; the old richer set sent that money to comfort. Ends for warmth, clothes and room need matter's measures of them mapped first (the game's unit of warmth and of shelter against heat a year and floor a head), and then a source that calls a level an end. Allen's baskets give floors and a respectable level, not ends.
 - Families have 1.8 children by 1900 against England's about 3.5, because schooling reaches ten years (the births rule; main's own report shows it). Who knows how found it: when the germ theory comes on time rather than decades early, people in 1900 fall by a third.
 - `tasks::tests::a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too` fails on `who-knows-how` from its first round, likely through what is known at the start. Not traced; it comes back with the branch.

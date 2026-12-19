@@ -27,7 +27,7 @@
 # Opening stocks (stock0) of the compile's goods: measured (data/choices.toml, [opening]).
 [meta]
 goods = [
-  { name = "grain", weight = 1.0, price = 0.1295, stock0 = 2.108823778697e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "grain", weight = 1.0, price = 0.1496, stock0 = 2.108823778697e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "wool", weight = 0.6, price = 0.562, stock0 = 8.678550496339e-2 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "timber", weight = 1.6, price = 0.02972, stock0 = 1.100465528141e0 },  # price by the cards' recursion (land, delivered at 2.4725 hours of wages a unit); weight its unit_t over grain's
   { name = "stone", weight = 2.2, price = 9.152e-4, stock0 = 5.966715568976e1 },  # price by the cards' recursion (land); weight its unit_t over grain's
@@ -46,7 +46,7 @@ goods = [
   { name = "building", price = 0.005221, stock0 = 6.238300226414e1 },  # price by the cards' recursion (bricklayers); weight today's (hand: no mass)
   { name = "lumber", weight = 1.2, price = 0.7655, stock0 = 7.361618047644e-8 },  # price by the cards' recursion (saw_pit); weight its unit_t over grain's
   { name = "lime", weight = 1.5, price = 0.02414, stock0 = 1.067449405098e-1 },  # price by the cards' recursion (lime_kiln); weight its unit_t over grain's
-  { name = "beer", weight = 2.0, price = 0.4198, stock0 = 2.778494248102e-1 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
+  { name = "beer", weight = 2.0, price = 0.4446, stock0 = 2.778494248102e-1 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
   { name = "pottery", weight = 1.0, price = 0.06021, stock0 = 7.269566289564e-1 },  # price by the cards' recursion (potbank); weight its unit_t over grain's
   { name = "gas", price = 0.00305, stock0 = 0.000000000000e0 },  # price by the cards' recursion (gasworks); weight today's (hand: no mass)
   { name = "chemicals", weight = 0.9, price = 1.239, stock0 = 7.835058696647e-4 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
@@ -393,46 +393,46 @@ water_frame = { implements = 32.9830081 }
 wireless_telegraph = { comfort = 34.7606871 }
 
 
-# farm: matter's "wheat at 1.5 t a hectare by plough and sickle" (18.1 kg a unit); 8.0086 hours a unit, 100.0 per cent on estimates or fallbacks; rent 2.7647 hours a unit
-# A from the game's 1750 (hand, measured): L/lam 10.74, f 0.5999, mult 1.169; alpha from matter's rent
+# farm: matter's "wheat at 1.5 t a hectare by plough and sickle" (18.1 kg a unit); 9.6809 hours a unit, 100.0 per cent on estimates or fallbacks; rent 2.7647 hours a unit
+# A at the row's own hectares, 84.17 hands a square; f 0.5999, mult 1.169 from the game's 1750 (hand, measured); alpha from matter's rent
 [[sector]]
 name = "farm"
-alpha = 0.2566
-A = 68.12
+alpha = 0.2221
+A = 82.04
 
 # pasture: matter's "keep sheep (a sheep a year): its wool" (10.9 kg a unit); 37.9803 hours a unit, 100.0 per cent on estimates or fallbacks; rent 8.7757 hours a unit
-# A from the game's 1750 (hand, measured): L/lam 5.247, f 0.4187, mult 1.158; alpha from matter's rent
+# A at the row's own hectares, 104.0 hands a square; f 0.4187, mult 1.158 from the game's 1750 (hand, measured); alpha from matter's rent
 [[sector]]
 name = "pasture"
 alpha = 0.1877
-A = 15.41
+A = 27.0
 
 # forestry: matter's "cut wood" (29.0 kg a unit); 0.2320 hours a unit, 100.0 per cent on estimates or fallbacks; rent 0.0000 hours a unit
-# A from the game's 1750 (hand, measured): L/lam 6.259, f 0.409, mult 1.158; alpha today's, by name (hand: matter charges no rent here)
+# A at the game's 1750 (hand, measured): L/lam 6.259, f 0.409, mult 1.158; alpha today's, by name (hand: matter charges no rent here)
 [[sector]]
 name = "forestry"
 A = 3280.0
 
 # quarry: matter's "mine limestone ore, typical" (39.9 kg a unit); 0.0571 hours a unit, 21.5 per cent on estimates or fallbacks; rent 0.0000 hours a unit
-# A from the game's 1750 (hand, measured): L/lam 4.318, f 0.5912, mult 1.164; alpha today's, by name (hand: matter charges no rent here)
+# A at the game's 1750 (hand, measured): L/lam 4.318, f 0.5912, mult 1.164; alpha today's, by name (hand: matter charges no rent here)
 [[sector]]
 name = "quarry"
 A = 7631.0
 
 # claypit: matter's "mine fireclay and kaolin ore, typical" (36.3 kg a unit); 0.0388 hours a unit, 23.7 per cent on estimates or fallbacks; rent 0.0000 hours a unit
-# A from the game's 1750 (hand, measured): L/lam 3.195, f 0.8093, mult 1.164; alpha today's, by name (hand: matter charges no rent here)
+# A at the game's 1750 (hand, measured): L/lam 3.195, f 0.8093, mult 1.164; alpha today's, by name (hand: matter charges no rent here)
 [[sector]]
 name = "claypit"
 A = 7602.0
 
 # ironmine: matter's "mine ironstone of the coal measures ore, typical, 50 m" (32.7 kg a unit); 0.1385 hours a unit, 24.2 per cent on estimates or fallbacks; rent 0.0000 hours a unit
-# A from the game's 1750 (hand, measured): L/lam 2.642, f 1.381, mult 2.716; alpha today's, by name (hand: matter charges no rent here)
+# A at the game's 1750 (hand, measured): L/lam 2.642, f 1.381, mult 2.716; alpha today's, by name (hand: matter charges no rent here)
 [[sector]]
 name = "ironmine"
 A = 535.7
 
 # coalmine: matter's "mine bituminous coal field ore, typical, 50 m" (29.0 kg a unit); 0.1780 hours a unit, 23.5 per cent on estimates or fallbacks; rent 0.0000 hours a unit
-# A from the game's 1750 (hand, measured): L/lam 4.932, f 0.9753, mult 2.55; alpha today's, by name (hand: matter charges no rent here)
+# A at the game's 1750 (hand, measured): L/lam 4.932, f 0.9753, mult 2.55; alpha today's, by name (hand: matter charges no rent here)
 [[sector]]
 name = "coalmine"
 A = 758.2
@@ -953,7 +953,7 @@ K0 = 2335.0
 discover = { cloth = "x40" }
 capital = { lime = 0.3333, lumber = 1.163, machinery = 1.312, stone = 11.72 }
 
-# mine_native_copper_in_basalt: matter's "mine native copper in basalt ore, rich, 50 m"; 0.0852 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: native copper in basalt, which the game digs as copper (data/deposits.toml).
+# mine_native_copper_in_basalt: matter's "mine native copper in basalt ore, rich, 50 m"; 0.0852 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: native copper in basalt, which the game digs as copper (data/deposits.toml).
 [[sector]]
 name = "mine_native_copper_in_basalt"
 label = "Native copper in basalt mine"
@@ -967,7 +967,7 @@ district = "native copper in basalt mines"
 digs = true
 mine = true
 
-# mine_nickel_laterite: matter's "mine nickel laterite ore, rich"; 0.0393 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: nickel laterite, which the game digs as nickel (data/deposits.toml).
+# mine_nickel_laterite: matter's "mine nickel laterite ore, rich"; 0.0393 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: nickel laterite, which the game digs as nickel (data/deposits.toml).
 [[sector]]
 name = "mine_nickel_laterite"
 label = "Nickel laterite mine"
@@ -981,7 +981,7 @@ district = "nickel laterite mines"
 digs = true
 mine = true
 
-# mine_layered_intrusion_chromite_and_platinum_reef: matter's "mine layered intrusion chromite and platinum reef ore, rich, 50 m"; 0.0873 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: layered intrusion chromite and platinum reef, which the game digs as platinum (data/deposits.toml).
+# mine_layered_intrusion_chromite_and_platinum_reef: matter's "mine layered intrusion chromite and platinum reef ore, rich, 50 m"; 0.0873 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: layered intrusion chromite and platinum reef, which the game digs as platinum (data/deposits.toml).
 [[sector]]
 name = "mine_layered_intrusion_chromite_and_platinum_reef"
 label = "Layered intrusion chromite and platinum reef mine"
@@ -995,7 +995,7 @@ district = "layered intrusion chromite and platinum reef mines"
 digs = true
 mine = true
 
-# mine_podiform_chromite: matter's "mine podiform chromite ore, rich, 50 m"; 0.0869 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: podiform chromite, which the game digs as chromite (data/deposits.toml).
+# mine_podiform_chromite: matter's "mine podiform chromite ore, rich, 50 m"; 0.0869 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: podiform chromite, which the game digs as chromite (data/deposits.toml).
 [[sector]]
 name = "mine_podiform_chromite"
 label = "Podiform chromite mine"
@@ -1009,7 +1009,7 @@ district = "podiform chromite mines"
 digs = true
 mine = true
 
-# mine_bauxite: matter's "mine bauxite ore, rich"; 0.0393 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: bauxite, which the game digs as bauxite (data/deposits.toml).
+# mine_bauxite: matter's "mine bauxite ore, rich"; 0.0393 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: bauxite, which the game digs as bauxite (data/deposits.toml).
 [[sector]]
 name = "mine_bauxite"
 label = "Bauxite mine"
@@ -1023,7 +1023,7 @@ district = "bauxite mines"
 digs = true
 mine = true
 
-# mine_lode_tin: matter's "mine lode tin ore, rich, 50 m"; 0.0947 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: lode tin, which the game digs as tin (data/deposits.toml).
+# mine_lode_tin: matter's "mine lode tin ore, rich, 50 m"; 0.0947 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: lode tin, which the game digs as tin (data/deposits.toml).
 [[sector]]
 name = "mine_lode_tin"
 label = "Lode tin mine"
@@ -1037,7 +1037,7 @@ district = "lode tin mines"
 digs = true
 mine = true
 
-# mine_tungsten_skarn: matter's "mine tungsten skarn ore, rich, 50 m"; 0.0911 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: tungsten skarn, which the game digs as tungsten (data/deposits.toml).
+# mine_tungsten_skarn: matter's "mine tungsten skarn ore, rich, 50 m"; 0.0911 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: tungsten skarn, which the game digs as tungsten (data/deposits.toml).
 [[sector]]
 name = "mine_tungsten_skarn"
 label = "Tungsten skarn mine"
@@ -1051,7 +1051,7 @@ district = "tungsten skarn mines"
 digs = true
 mine = true
 
-# mine_lead_and_zinc_in_limestone: matter's "mine lead and zinc in limestone ore, rich, 50 m"; 0.0758 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: lead and zinc in limestone, which the game digs as lead and zinc (data/deposits.toml).
+# mine_lead_and_zinc_in_limestone: matter's "mine lead and zinc in limestone ore, rich, 50 m"; 0.0758 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: lead and zinc in limestone, which the game digs as lead and zinc (data/deposits.toml).
 [[sector]]
 name = "mine_lead_and_zinc_in_limestone"
 label = "Lead and zinc in limestone mine"
@@ -1065,7 +1065,7 @@ district = "lead and zinc in limestone mines"
 digs = true
 mine = true
 
-# mine_sedimentary_exhalative_lead_zinc_and_silver: matter's "mine sedimentary exhalative lead, zinc and silver ore, rich, 50 m"; 0.0808 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: sedimentary exhalative lead, zinc and silver, which the game digs as lead and zinc (data/deposits.toml).
+# mine_sedimentary_exhalative_lead_zinc_and_silver: matter's "mine sedimentary exhalative lead, zinc and silver ore, rich, 50 m"; 0.0808 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: sedimentary exhalative lead, zinc and silver, which the game digs as lead and zinc (data/deposits.toml).
 [[sector]]
 name = "mine_sedimentary_exhalative_lead_zinc_and_silver"
 label = "Sedimentary exhalative lead, zinc and silver mine"
@@ -1079,7 +1079,7 @@ district = "sedimentary exhalative lead, zinc and silver mines"
 digs = true
 mine = true
 
-# mine_zinc_oxide_ore: matter's "mine zinc oxide ore ore, rich"; 0.0546 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: zinc oxide ore, which the game digs as zinc oxide (data/deposits.toml).
+# mine_zinc_oxide_ore: matter's "mine zinc oxide ore ore, rich"; 0.0546 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: zinc oxide ore, which the game digs as zinc oxide (data/deposits.toml).
 [[sector]]
 name = "mine_zinc_oxide_ore"
 label = "Zinc oxide ore mine"
@@ -1093,7 +1093,7 @@ district = "zinc oxide ore mines"
 digs = true
 mine = true
 
-# mine_epithermal_gold_and_silver: matter's "mine epithermal gold and silver ore, rich, 50 m"; 0.0945 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: epithermal gold and silver, which the game digs as gold (data/deposits.toml).
+# mine_epithermal_gold_and_silver: matter's "mine epithermal gold and silver ore, rich, 50 m"; 0.0945 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: epithermal gold and silver, which the game digs as gold (data/deposits.toml).
 [[sector]]
 name = "mine_epithermal_gold_and_silver"
 label = "Epithermal gold and silver mine"
@@ -1107,7 +1107,7 @@ district = "epithermal gold and silver mines"
 digs = true
 mine = true
 
-# mine_cobalt_nickel_arsenide_and_silver_veins: matter's "mine cobalt, nickel, arsenide and silver veins ore, rich, 50 m"; 0.0802 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: cobalt, nickel, arsenide and silver veins, which the game digs as cobalt arsenide (data/deposits.toml).
+# mine_cobalt_nickel_arsenide_and_silver_veins: matter's "mine cobalt, nickel, arsenide and silver veins ore, rich, 50 m"; 0.0802 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: cobalt, nickel, arsenide and silver veins, which the game digs as cobalt arsenide (data/deposits.toml).
 [[sector]]
 name = "mine_cobalt_nickel_arsenide_and_silver_veins"
 label = "Cobalt, nickel, arsenide and silver veins mine"
@@ -1121,7 +1121,7 @@ district = "cobalt, nickel, arsenide and silver veins mines"
 digs = true
 mine = true
 
-# mine_antimony_vein: matter's "mine antimony vein ore, rich, 50 m"; 0.0904 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: antimony vein, which the game digs as antimony (data/deposits.toml).
+# mine_antimony_vein: matter's "mine antimony vein ore, rich, 50 m"; 0.0904 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: antimony vein, which the game digs as antimony (data/deposits.toml).
 [[sector]]
 name = "mine_antimony_vein"
 label = "Antimony vein mine"
@@ -1135,7 +1135,7 @@ district = "antimony vein mines"
 digs = true
 mine = true
 
-# mine_rare_metal_pegmatite: matter's "mine rare-metal pegmatite ore, rich, 50 m"; 0.0629 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: rare-metal pegmatite, which the game digs as pegmatite (data/deposits.toml).
+# mine_rare_metal_pegmatite: matter's "mine rare-metal pegmatite ore, rich, 50 m"; 0.0629 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: rare-metal pegmatite, which the game digs as pegmatite (data/deposits.toml).
 [[sector]]
 name = "mine_rare_metal_pegmatite"
 label = "Rare-metal pegmatite mine"
@@ -1149,7 +1149,7 @@ district = "rare-metal pegmatite mines"
 digs = true
 mine = true
 
-# mine_carbonatite: matter's "mine carbonatite ore, rich, 50 m"; 0.0493 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: carbonatite, which the game digs as carbonatite (data/deposits.toml).
+# mine_carbonatite: matter's "mine carbonatite ore, rich, 50 m"; 0.0493 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: carbonatite, which the game digs as carbonatite (data/deposits.toml).
 [[sector]]
 name = "mine_carbonatite"
 label = "Carbonatite mine"
@@ -1163,7 +1163,7 @@ district = "carbonatite mines"
 digs = true
 mine = true
 
-# mine_ion_adsorption_clay: matter's "mine ion-adsorption clay ore, rich"; 0.0393 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: ion-adsorption clay, which the game digs as rare-earth clay (data/deposits.toml).
+# mine_ion_adsorption_clay: matter's "mine ion-adsorption clay ore, rich"; 0.0393 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: ion-adsorption clay, which the game digs as rare-earth clay (data/deposits.toml).
 [[sector]]
 name = "mine_ion_adsorption_clay"
 label = "Ion-adsorption clay mine"
@@ -1177,7 +1177,7 @@ district = "ion-adsorption clay mines"
 digs = true
 mine = true
 
-# mine_lithium_brine: matter's "mine lithium brine ore, rich, 50 m"; 0.0004 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: lithium brine, which the game digs as salt and potash (data/deposits.toml).
+# mine_lithium_brine: matter's "mine lithium brine ore, rich, 50 m"; 0.0004 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: lithium brine, which the game digs as salt and potash (data/deposits.toml).
 [[sector]]
 name = "mine_lithium_brine"
 label = "Lithium brine mine"
@@ -1191,7 +1191,7 @@ district = "lithium brine mines"
 digs = true
 mine = true
 
-# mine_nitrate_caliche: matter's "mine nitrate caliche ore, rich"; 0.0553 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: nitrate caliche, which the game digs as nitrate (data/deposits.toml).
+# mine_nitrate_caliche: matter's "mine nitrate caliche ore, rich"; 0.0553 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: nitrate caliche, which the game digs as nitrate (data/deposits.toml).
 [[sector]]
 name = "mine_nitrate_caliche"
 label = "Nitrate caliche mine"
@@ -1205,7 +1205,7 @@ district = "nitrate caliche mines"
 digs = true
 mine = true
 
-# mine_oil_field: matter's "mine oil field ore, rich, 60 m"; 0.0732 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: oil field, which the game digs as oil (data/deposits.toml).
+# mine_oil_field: matter's "mine oil field ore, rich, 60 m"; 0.0732 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: oil field, which the game digs as oil (data/deposits.toml).
 [[sector]]
 name = "mine_oil_field"
 label = "Oil field mine"
@@ -1219,7 +1219,7 @@ district = "oil field mines"
 digs = true
 mine = true
 
-# mine_natural_gas_field: matter's "mine natural gas field ore, rich, 54 m"; 0.0010 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: natural gas field, which the game digs as gas (data/deposits.toml).
+# mine_natural_gas_field: matter's "mine natural gas field ore, rich, 54 m"; 0.0010 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: natural gas field, which the game digs as gas (data/deposits.toml).
 [[sector]]
 name = "mine_natural_gas_field"
 label = "Natural gas field mine"
@@ -1233,7 +1233,7 @@ district = "natural gas field mines"
 digs = true
 mine = true
 
-# mine_fluorspar_vein: matter's "mine fluorspar vein ore, rich, 50 m"; 0.0773 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: fluorspar vein, which the game digs as fluorspar (data/deposits.toml).
+# mine_fluorspar_vein: matter's "mine fluorspar vein ore, rich, 50 m"; 0.0773 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: fluorspar vein, which the game digs as fluorspar (data/deposits.toml).
 [[sector]]
 name = "mine_fluorspar_vein"
 label = "Fluorspar vein mine"
@@ -1247,7 +1247,7 @@ district = "fluorspar vein mines"
 digs = true
 mine = true
 
-# mine_bedded_barite: matter's "mine bedded barite ore, rich, 50 m"; 0.0465 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: bedded barite, which the game digs as barite (data/deposits.toml).
+# mine_bedded_barite: matter's "mine bedded barite ore, rich, 50 m"; 0.0465 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: bedded barite, which the game digs as barite (data/deposits.toml).
 [[sector]]
 name = "mine_bedded_barite"
 label = "Bedded barite mine"
@@ -1261,7 +1261,7 @@ district = "bedded barite mines"
 digs = true
 mine = true
 
-# mine_magnesite: matter's "mine magnesite ore, rich, 50 m"; 0.0485 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: magnesite, which the game digs as magnesite (data/deposits.toml).
+# mine_magnesite: matter's "mine magnesite ore, rich, 50 m"; 0.0485 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: magnesite, which the game digs as magnesite (data/deposits.toml).
 [[sector]]
 name = "mine_magnesite"
 label = "Magnesite mine"
@@ -1275,7 +1275,7 @@ district = "magnesite mines"
 digs = true
 mine = true
 
-# mine_gypsum_bed: matter's "mine gypsum bed ore, lean"; 0.0248 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: gypsum bed, which the game digs as gypsum (data/deposits.toml).
+# mine_gypsum_bed: matter's "mine gypsum bed ore, lean"; 0.0248 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: gypsum bed, which the game digs as gypsum (data/deposits.toml).
 [[sector]]
 name = "mine_gypsum_bed"
 label = "Gypsum bed mine"
@@ -1289,7 +1289,7 @@ district = "gypsum bed mines"
 digs = true
 mine = true
 
-# mine_native_sulfur_in_salt_domes: matter's "mine native sulfur in salt domes ore, rich, 300 m"; 0.0010 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: native sulfur in salt domes, which the game digs as sulfur (data/deposits.toml).
+# mine_native_sulfur_in_salt_domes: matter's "mine native sulfur in salt domes ore, rich, 300 m"; 0.0010 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: native sulfur in salt domes, which the game digs as sulfur (data/deposits.toml).
 [[sector]]
 name = "mine_native_sulfur_in_salt_domes"
 label = "Native sulfur in salt domes mine"
@@ -1303,7 +1303,7 @@ district = "native sulfur in salt domes mines"
 digs = true
 mine = true
 
-# mine_cryolite_pegmatite: matter's "mine cryolite pegmatite ore, rich"; 0.0453 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: cryolite pegmatite, which the game digs as cryolite (data/deposits.toml).
+# mine_cryolite_pegmatite: matter's "mine cryolite pegmatite ore, rich"; 0.0453 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). An ore is dug by a mine on its deposit: cryolite pegmatite, which the game digs as cryolite (data/deposits.toml).
 [[sector]]
 name = "mine_cryolite_pegmatite"
 label = "Cryolite pegmatite mine"
@@ -1317,7 +1317,7 @@ district = "cryolite pegmatite mines"
 digs = true
 mine = true
 
-# saltern: matter's "evaporate lithium brine ore, rich, 50 m in pans in the sun"; 0.0516 hours a load, rent 0.0000 hours; A from the game's measured 1750 on ironmine (hand.toml). Salt was boiled or dried where the brine rose or the sea came in, at the wiches of Cheshire and the salterns of every coast: carted to a town as brine, two loads of water would have gone with each load of salt.
+# saltern: matter's "evaporate lithium brine ore, rich, 50 m in pans in the sun"; 0.0516 hours a load, rent 0.0000 hours; A at the game's measured 1750 on ironmine (hand.toml). Salt was boiled or dried where the brine rose or the sea came in, at the wiches of Cheshire and the salterns of every coast: carted to a town as brine, two loads of water would have gone with each load of salt.
 [[sector]]
 name = "saltern"
 label = "Saltern"
@@ -1331,13 +1331,13 @@ district = "salterns"
 digs = true
 mine = true
 
-# meadow: matter's "hay at 3 t a hectare by plough and sickle"; 1.8147 hours a load, rent 1.2718 hours; A from the game's measured 1750 on pasture (hand.toml). Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed.
+# meadow: matter's "hay at 3 t a hectare by plough and sickle"; 1.8147 hours a load, rent 1.2718 hours; A at the row's own hectares, 34.3 hands a square, with the field and multiplier of the game's measured 1750 on pasture (hand.toml). Hay is cut on meadows, which compete with grazing for the same ground; ploughed hay at three tonnes a hectare is data/diet.toml's fold for the cow's feed.
 [[sector]]
 name = "meadow"
 label = "Hay meadow"
 good = "grass"
 alpha = 0.412044931
-A = 467.85
+A = 1014.1
 field = "pasture"
 class = "pasture"
 square = "a hay meadow"
