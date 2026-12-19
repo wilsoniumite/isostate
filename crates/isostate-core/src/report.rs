@@ -106,7 +106,13 @@ pub struct Ores {
     /// A town made a good whose every maker buys an ore that no mine of the region had raised by then,
     /// or steel before any iron ore was raised: each once, with its first year.
     pub faults: Vec<String>,
+    /// The iron trades (`IRON_WORKS`): the first year a works of each stood at work.
+    pub first_works: Vec<(String, i64)>,
 }
+
+/// The methods whose first works the ores' line names: the iron trades, from
+/// the bloomery to the coke furnace.
+pub const IRON_WORKS: [&str; 4] = ["bloomery", "charcoal_furnace", "coke_furnace", "crucible_steel"];
 
 impl Ores {
     /// The year's reading: what the mines raised, and what was made without them.
@@ -116,6 +122,12 @@ impl Ores {
             self.grounds = st.world.ores.iter().map(|o| o.ground.clone()).collect();
         }
         let made = |g: usize| (0..st.T_max).map(|t| st.town_prod_year[(t, g)]).sum::<f64>();
+        for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0) {
+            let name = &c.method_name[st.method(f)];
+            if IRON_WORKS.contains(&name.as_str()) && !self.first_works.iter().any(|w| &w.0 == name) {
+                self.first_works.push((name.clone(), sim.year - 1));
+            }
+        }
         // the ores: the goods of the sectors that dig a ground
         let ores: Vec<usize> = (0..c.NS).filter(|&s| c.sector_digs[s] && crate::world::is_ground(&c.sector_field[s])).map(|s| c.sector_good[s]).collect();
         for &g in &ores {
@@ -123,7 +135,7 @@ impl Ores {
             let name = &c.good_name[g];
             match self.dug.iter_mut().find(|d| &d.0 == name) {
                 Some(d) => d.1 += q,
-                None if q > 0.0 => self.dug.push((name.clone(), q, sim.year)),
+                None if q > 0.0 => self.dug.push((name.clone(), q, sim.year - 1)),
                 None => {}
             }
         }
@@ -160,12 +172,14 @@ impl Ores {
     /// The history's line of it.
     pub fn line(&self) -> String {
         let dug: Vec<String> = self.dug.iter().map(|(n, q, y)| format!("{n} {q:.0} from {y}")).collect();
+        let works: Vec<String> = IRON_WORKS.iter().map(|n| format!("{n} {}", self.first_works.iter().find(|w| w.0 == *n).map_or("-".to_string(), |w| w.1.to_string()))).collect();
         format!(
-            "  ores: {} grounds held ({}); dug: {}; made without its ore dug: {}",
+            "  ores: {} grounds held ({}); dug: {}; made without its ore dug: {}\n  iron works first at work: {}",
             self.grounds.len(),
             self.grounds.join(", "),
             if dug.is_empty() { "none".into() } else { dug.join(", ") },
-            if self.faults.is_empty() { "nothing".into() } else { self.faults.join("; ") }
+            if self.faults.is_empty() { "nothing".into() } else { self.faults.join("; ") },
+            works.join(", ")
         )
     }
 }

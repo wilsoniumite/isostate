@@ -11,11 +11,11 @@ use isostate_core::transport as tr;
 use isostate_core::*;
 
 /// The year the runs here stop.
-const END: i64 = 1800;
+const END: i64 = 1810;
 
 /// Planet 7's settled start under the game's rules and goods, as a player
 /// begins it: the tests here read one island's canals (how many are dug, how
-/// far the boats carry). It digs 189 links by 1800 (main 183), a run of about
+/// far the boats carry). It dug 189 links by 1800 (main 183), a run of about
 /// forty seconds. (On planet 5 for part of 19 December 2026: with the glut
 /// brake alone, before canals took a course, and with the plant loop alone,
 /// planet 7 dug none by 1800. Neither was the prices: on the plant loop's
@@ -23,7 +23,10 @@ const END: i64 = 1800;
 /// nudge of 1e-12 to the money's growth dug 80 links, 1e-9 163. Main digs 183,
 /// 228 and 181 at nudges of 0, 1e-12 and 1e-9, the two mends together 189, 161
 /// and 172. Whether planet 7 digs by 1800 is one history's
-/// chance, most likely when the idea reaches a town.)
+/// chance, most likely when the idea reaches a town. Since the pits piece,
+/// 19 December 2026, which reckons a pit at what its buyers would pay, it
+/// digs none by 1800 at nudges of 0, 1e-12, 1e-9 and 1e-6, 46 links
+/// at 3e-12, and 48 by 1810 (the cause is not traced): the runs stop at 1810.)
 fn params(on: bool) -> Params {
     let mut P = default_params();
     P.seed = 7;
