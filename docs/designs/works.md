@@ -162,6 +162,8 @@ What the time still goes on: before, the slowest year cost about 205 microsecond
 
 Planet 3's landfall moves most, and it is the island a nudge moves most too (its people by 30 per cent). The money check held every month in all twelve.
 
+**The plant loop**, 19 December 2026. Built: the opening's trades follow the content's recipes (`opening_chain`), a works asks for what it would run if it had its inputs (rules/works.md, M), and a town's ceiling never stands under the reckoned cost (longrun.md). Not built, and found by the trace: a plant order still asks at any price (a part nobody makes is dear because nothing comes), and capacity comes by each delivery's share of the order's money, as before. W3's bills at their real size are where the machining rows' tools, a month of their hands' wages, should be read again.
+
 ## What else it touches
 
 - **Honest goods** ([goods.md](goods.md)) supplies the steps. A good that cannot leave the yard has no market, so the count of goods follows from matter.

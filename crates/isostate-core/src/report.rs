@@ -83,7 +83,7 @@ pub struct History {
     /// last: a line of what grain, cloth and iron cost to make, and the widest gaps.
     pub reckoned: Vec<(i64, String)>,
     /// In 1760, every fiftieth year and the last: the roads' length, and
-    /// meat's and milk's price over what they cost to make (`roads_and_cost`).
+    /// the price over what they cost to make of `OVER_COST`'s goods (`roads_and_cost`).
     pub roads: Vec<String>,
     /// The plans' own returns (`plans::Book`), in words.
     pub plans: String,
@@ -373,11 +373,13 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
     out
 }
 
-/// The goods whose price over cost the report prints each fiftieth year.
-pub const OVER_COST: [&str; 2] = ["meat", "milk"];
+/// The goods whose price over cost the report prints each fiftieth year: meat
+/// and milk, and the opening's plant loop (tools, the bricks and wrought iron
+/// a smithy waits on, the lumber of a bloomery's plant, and tool steel).
+pub const OVER_COST: [&str; 7] = ["meat", "milk", "tools", "bricks", "bar_iron", "lumber", "mat_tool_steel"];
 
-/// The roads' length in the year just closed, and the price of meat and of
-/// milk over what each costs to make (`reckoning::Year::gap` plus one), the
+/// The roads' length in the year just closed, and the price of each good of
+/// `OVER_COST` over what it costs to make (`reckoning::Year::gap` plus one), the
 /// mean of the towns that made it weighted by what each made.
 pub fn roads_and_cost(sim: &Sim, year: i64) -> String {
     let (st, C) = (&sim.st, &sim.content);
