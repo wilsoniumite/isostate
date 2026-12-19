@@ -6,6 +6,35 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 ## 2026-12-19: the great families leave, the farm's two faults
 
+**The floors, priced as Allen's basket.** The farm piece left the living of 1750 at 4.0 bare livings a head at England's density, against history's 1 to 2.5, and named two suspects: the floors, picked by hand, and the measure. Allen's welfare ratio is a labourer's pay for a year of full-time work (250 days) over three of a man's baskets and 5% on them for rent, the family of a man, a woman and two small children (Allen 2001, "The great divergence in European wages and prices", Table 3 and pp. 426-7; Allen, Bassino, Ma, Moll-Murata and van Zanden 2011, "Wages, prices, and living standards in China, 1738-1925", Tables 4 and 5 and p. 30; both read). The report and `examples/living.rs` now read it beside the per-head living, as `Allen ratio` and `living/head`: each item of the bare-bones basket is the game's nearest good at each town's prices, a hand's twelve months the year (`basket.rs`, [engel.md](rules/engel.md), "Two readings of the living"); living.rs prints the floors by need and both baskets item by item. Nothing in the game moved: the six histories match their figures before, and no golden was retaken. Allen's basket in 1750 at England's density, in rations of grain a man a month, means of planets 1 to 3, beside London's prices of about 1750 (Allen and others 2011, Table 5, over wheat at 0.91 g of silver a kg, Clark's 4.46 s a bushel; the game prices oats as its grain by calories):
+
+| Item | The game | London's prices |
+|---|---|---|
+| Oats 155 kg and beans 20 kg a year | 1.14 | 0.65 |
+| Meat 5 kg and butter 3 kg | 0.98 | 0.18 |
+| Soap, linen, candles and lamp oil, fuel | 0.38 | 0.25 |
+| The basket | 2.50 | 1.08 |
+
+The floors cost 1.27 rations of grain a head a month (food 1.0, the rest 0.27). Allen's family eats three baskets and 5% between four heads, 0.85 a head at London's prices, so the floors are not cheap for a head, and their fuel, light, cloth and room cost what the basket's do. They stay as they are: changing them would move every number tuned on them (births' `y_still`, schooling's line, clean water) for nothing that is wrong in them. What makes the basket dear is meat and butter, at 5.5 times London's: meat sells at 16 loads of grain a load and milk at 4 from 1750 to 1800, where their cards cost about 1.25 and 0.19, fodder and hours (the backlog). The grain part is dearer too, 1.8 times, because a ration of the game's grain puts four fifths of its weight's calories on the table and oats were cheaper a calorie than wheat. Against that, a hand's twelve months are about 300 days of the wage the farm piece read, where Allen counts 250.
+
+| Ruler | Today's start | England's density | History |
+|---|---|---|---|
+| Living a head (the budget a head over the floors a head), 1750 / 1800 / 1850 | 6.8 / 8.2 / 13.0 | 4.0 / 5.5 / 7.3 | Britain's income a head over 400 dollars of 1990, `school_line`'s unit: about 3.5 to 4.3 / 4.5 / 5.8 (Maddison; remembered) |
+| Allen's ratio, bare-bones, 1750 / 1800 / 1850 | 2.11 / 3.30 / 7.6 | 1.14 / 1.94 / 3.17 | 1750: 1.9 for a farm labourer (11 d a day, Allen 2005, Table 11, at London's prices; a pound of 111.4 g of silver, remembered), about 4 for London's labourers (Allen and others 2011, p. 30; read) |
+| Allen's ratio, respectable, 1750 / 1800 / 1850 | 0.75 / 1.06 / 3.1 | 0.40 / 0.60 / 1.07 | 2.3 in 1750-60 (Humphries and Weisdorf 2016, Table A1, their own baskets and days; read) |
+| The game's floors as Allen's basket, 1750 | 3.83 | 2.36 | |
+| A month's wage in grain, rations, 1750 | 15.8 | 9.0 | about 8 |
+| Food's share of the hands' budget, 1750 / 1800 | 17% / 8.9% | 32% / 14% | a half to seven tenths (remembered) |
+| Years at school, 1850 / 1900 | 6.0 / 7.4 | 4.3 / 5.5 | |
+| Children a woman, 1900 | 2.69 | 3.37 | 3.3 to 3.7 (remembered) |
+| People, 1900 | 347,000 | 3.69 million | a little over five times 1750's |
+| Real wage, 1900 (1750 = 1) | 2.7 | 1.2 | 2.3 to 2.6 (remembered) |
+| Hungry months, three histories to 1900 | 82 | 205 | |
+| Goods made, 1900 | 103 | 109 | |
+| Planet 1, people in 1900 and 2050 | 330,000 and 119,000 | 3.98 million and 2.86 million | |
+
+Each history of the report (planets 1 to 3, both starts, to 1900) is what it was on main: Allen's ratio of 1750 is 1.90 to 2.31 on the settled start and 3.7 to 5.1 at the landing. The slowest year, six histories at once beside three builders' work, was SLOWEST. Read Allen's way, England's 1750 in the game sits at 1.14, inside 1 to 2.5 but under history's own bare-bones reading, for the price of meat and milk and not for the floors. Read a head, 4.0 is about what the rules should read, Britain's income a head in 1750 over a bare living (Claude's reading); schooling runs ahead later, where the living a head grows to 7.3 in 1850 and 16 in 1900 against Britain's 5.8 and 11, and at today's start to 13 and 44. That is not the floors' either.
+
 **The farm's two faults, mended together.** The farm's A was fitted where the empty start put its hands, 10.7 a square, and its hours a tonne were 1850's from 1750 on (the opening's "Piece 1, measured"). Now a land sector whose row takes farmland has its A where its row stands: at the hands a whole square takes when worked as the row works it, from the row's own hectares and hours (`compile::hands_a_square`, taken from the branch crops-climate, the one piece of it that does not wait for the land's season). That is 84 hands a square for the farm, 104 for the pasture and 34 for the meadow; f and the multiplier are still the measured 1750's. And the wheat row's year beyond the field is 1750's: 330 hours a tonne in place of 245, so 535 hours a tonne in all, 1.21 times 1850's 441. Allen's output a day of farm work was 1.50 in 1750 and 1.81 in 1850 (Allen 2005, "English and Welsh agriculture, 1300-1850", Table 15; read). The sources read disagree on the rise: Clark's own series gives 1.10 (Clark 2002, "The agricultural revolution and the industrial revolution", Table 5, real output a male farm worker, 88.5 in 1750-9 and 97.2 in 1850-9; read), Allen's output a farm family 1.25, and Apostolides, Broadberry, Campbell, Overton and van Leeuwen (2008) about 1.65 (as Wikipedia quotes their rates; not opened; Overton's book could not be opened either). Allen's of 1994, "almost three times" from 1700, as Crafts and Harley quoted it, is the estimate his 2005 tables replace. Taking the output a day is a choice (goods-choices.md), made because matter counts hours. What raises the farm from 1750 to 1850 is the game's: improved husbandry as it is found, and farm machinery bought where it pays. Drainage and enclosure are not in the game; their lifts are numbers picked by hand where they are (`husbandry_boost` 0.6, `farm_mach_boost` 0.8). Played on planets 1 to 3, settled, to 1900, at today's 135,000 people and at England's density, 915,000 (`examples/living.rs`, which now prints bushels an acre and acres a hand); each figure the mean of the three:
 
 | Ruler | Today's start, before | after | England's density, before | after | History |
