@@ -4,11 +4,15 @@
 //! schooling each of their cohorts carries, and the living each grew up in:
 //!
 //! - `births = sum over ages 15 to 44 of half the age's people x tfr_a / 30`;
-//! - `tfr_a = max(0, [(1 - k_a) x R0 x lift + k_a x TFR_LOW] x (1 + RISE x (1 - raised_a / y)))`,
+//! - `tfr_a = max(0, [(1 - k_a) x R0 x lift + k_a x low] x (1 + RISE x (1 - raised_a / y)))`,
 //!   the children a woman of that age would have over her thirty years at
 //!   this year's rates;
 //! - `R0` the children a woman that replace a people at a bare living with
 //!   nothing known of medicine, computed from the hazards (`r0`);
+//! - `low = TFR_LOW x r0(the town's hazards) / r0(a rich country's)`, the
+//!   schooled way's children a woman where the town dies as it does: as many
+//!   live to have children of their own as `TFR_LOW`'s did where it was read
+//!   (`low`);
 //! - `y` the town's baskets a head this year, after house rent and the rate
 //!   on pay, and `raised_a` the living the women of that age grew up in: the
 //!   town's running mean of `y` (`ybar`, a tenth of the way to each year's,
@@ -44,10 +48,12 @@ pub const MOTHERS: Range<usize> = 15..45;
 /// the slope where the young live as they grew up, and `1 + RISE` the ceiling.
 pub const RISE: f64 = 0.40;
 
-/// Children a woman of a schooled people living as it grew up: the middle of
-/// the rich countries' 1.5 to 1.9 from 1975 to 2020 (OECD; the World Bank's
-/// high-income group). Not a floor: births move round it as the young live
-/// better or worse than they grew up.
+/// Children a woman of a schooled people living as it grew up, where it dies
+/// as a rich country does: the middle of the rich countries' 1.5 to 1.9 from
+/// 1975 to 2020 (OECD; the World Bank's high-income group). Not a floor:
+/// births move round it as the young live better or worse than they grew
+/// up; and where a town dies sooner, its schooled women have more, so that as
+/// many live (`low`).
 pub const TFR_LOW: f64 = 1.7;
 
 /// The years of a woman's schooling over which births go from the old way to
@@ -88,11 +94,37 @@ pub fn r0(h: &[f64; GROUPS]) -> f64 {
     60.0 * n[0] / n[MOTHERS].iter().sum::<f64>()
 }
 
+/// A rich country's hazards, those `TFR_LOW` was read at: fed full,
+/// uncrowded, and every idea of medicine in `cures` (each idea's strengths)
+/// known whole. Life at birth about 80, England and Wales's of 2017 to 2019
+/// (docs/rules/people.md).
+pub fn rich(ap: &super::AgesParams, y_still: f64, cures: &[[f64; 3]]) -> [f64; GROUPS] {
+    let known: super::Known = cures.iter().map(|&k| (k, 1.0)).collect();
+    super::hazards(ap, y_still, y_still * ap.food_full, 0.0, &known)
+}
+
+/// The schooled way's children a woman at hazards `h` (a town's this year):
+/// `TFR_LOW` times the births that replace a people at `h` over those that
+/// replace one at a rich country's (`rich`). A schooled family plans the
+/// children it raises, not its births: where more die before they are grown
+/// it has more, so that as many live to have their own as `TFR_LOW`'s did
+/// (about 0.82 of what replaces a people, wherever it lives). The old way does
+/// not answer to deaths: its `R0` is read at a bare living's whatever the
+/// town knows, so medicine raises the old way's people, as it did in Europe
+/// before births fell (R. Lee, "The demographic transition: three centuries
+/// of fundamental change", Journal of Economic Perspectives 17, 2003: deaths
+/// fell first, then births; from memory).
+pub fn low(h: &[f64; GROUPS], rich: &[f64; GROUPS]) -> f64 {
+    TFR_LOW * r0(h) / r0(rich)
+}
+
 /// What a town's births are read with this year, but its women.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fertility {
     /// The children a woman that replace a people at a bare living (`r0`).
     pub r0: f64,
+    /// The schooled way's children a woman at the town's hazards this year (`low`).
+    pub low: f64,
     /// The town's baskets a head this year, after house rent and the rate on
     /// pay: the living the young have now.
     pub y: f64,
@@ -103,14 +135,14 @@ pub struct Fertility {
 impl Fertility {
     /// The children a woman of a cohort carrying `c` (its years of school and
     /// the living it grew up in) would have over her thirty years at this
-    /// year's rates: `R0` in the old way and `TFR_LOW` in the schooled way
+    /// year's rates: `R0` in the old way and `low` in the schooled way
     /// where she lives as she grew up, both raised or lowered by `RISE` times
     /// how far she lives better or worse than that; never below nothing.
     pub fn children(&self, c: Carried) -> f64 {
         let k = ramp(c.school);
         // a cohort with no living carried (none should be) reads as living as it grew up
         let raised = if c.raised > 0.0 { c.raised } else { self.y };
-        (((1.0 - k) * self.r0 * self.lift + k * TFR_LOW) * (1.0 + RISE * (1.0 - raised / self.y.max(1e-3)))).max(0.0)
+        (((1.0 - k) * self.r0 * self.lift + k * self.low) * (1.0 + RISE * (1.0 - raised / self.y.max(1e-3)))).max(0.0)
     }
 }
 
@@ -204,7 +236,7 @@ mod tests {
         let n = crate::ages::stationary(&h);
         for y in [1.3, 4.0, 20.0] {
             let c = Cohorts::from_groups(1, n.clone(), vec![as_raised(2.0, y); n.len()]);
-            let (b, _) = births(&c, &Fertility { r0: r0(&h), y, lift: 1.0 });
+            let (b, _) = births(&c, &Fertility { r0: r0(&h), low: TFR_LOW, y, lift: 1.0 });
             let deaths: f64 = c.deaths(&h).iter().sum();
             assert!((b - deaths).abs() < 1e-14, "at {y}: {b} {deaths}");
         }
@@ -213,11 +245,11 @@ mod tests {
     #[test]
     fn a_worse_living_lowers_births_and_a_better_one_raises_them_schooled_or_not() {
         for school in [2.0, 6.0, 10.0] {
-            let at = |y: f64| Fertility { r0: 4.15, y, lift: 1.0 }.children(as_raised(school, 5.0));
+            let at = |y: f64| Fertility { r0: 4.15, low: TFR_LOW, y, lift: 1.0 }.children(as_raised(school, 5.0));
             assert!(at(4.0) < at(5.0) && at(5.0) < at(6.5), "{school} years: {} {} {}", at(4.0), at(5.0), at(6.5));
         }
         // the schooled answer too: TFR_LOW is no floor
-        let at = |y: f64| Fertility { r0: 4.15, y, lift: 1.0 }.children(as_raised(12.0, 10.0));
+        let at = |y: f64| Fertility { r0: 4.15, low: TFR_LOW, y, lift: 1.0 }.children(as_raised(12.0, 10.0));
         assert!((at(10.0) - TFR_LOW).abs() < 1e-12);
         assert!(at(8.0) < TFR_LOW && at(12.0) > TFR_LOW);
         // the most living better can do is 1 + RISE; and never below nothing, however poor
@@ -226,8 +258,29 @@ mod tests {
     }
 
     #[test]
+    fn the_schooled_way_keeps_as_many_living_however_a_town_dies() {
+        let ap = AgesParams::game();
+        // the content's three ideas of medicine (docs/rules/people.md)
+        let cures = [[0.74, 0.43, 0.15], [1.04, 0.34, 0.08], [2.05, 1.01, 0.67]];
+        let rich = rich(&ap, 1.3, &cures);
+        let life = crate::ages::life_at_birth(&rich);
+        assert!((life - 80.2).abs() < 0.3, "a rich country lives {life}");
+        // where TFR_LOW was read, it is TFR_LOW; where more die, more are born
+        assert!((low(&rich, &rich) - TFR_LOW).abs() < 1e-12);
+        let fed = hazards(&ap, 1.3, 1.3 * ap.food_full, 0.0, crate::ages::NOTHING);
+        let bare = hazards(&ap, 1.3, 1.3, 0.0, crate::ages::NOTHING);
+        assert!(TFR_LOW < low(&fed, &rich) && low(&fed, &rich) < low(&bare, &rich));
+        // and as many live to bear their own: low over the births that replace a people
+        // is the same at every hazard, about 0.82
+        for h in [rich, fed, bare] {
+            let kept = low(&h, &rich) / r0(&h);
+            assert!((kept - TFR_LOW / r0(&rich)).abs() < 1e-12 && (kept - 0.82).abs() < 0.02, "{kept}");
+        }
+    }
+
+    #[test]
     fn children_a_woman_fall_with_schooling() {
-        let on = Fertility { r0: 4.15, y: 6.0, lift: 1.0 };
+        let on = Fertility { r0: 4.15, low: TFR_LOW, y: 6.0, lift: 1.0 };
         assert!(on.children(as_raised(6.0, 5.0)) < on.children(as_raised(4.0, 5.0)));
         // a cohort carrying no living reads as living as it grew up
         assert_eq!(on.children(Carried { school: 2.0, raised: 0.0 }), on.children(as_raised(2.0, 6.0)));
