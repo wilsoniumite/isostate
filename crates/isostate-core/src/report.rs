@@ -420,7 +420,12 @@ pub fn roads_and_cost(sim: &Sim, year: i64) -> String {
     let coursed: f64 = courses.iter().map(|c| 2.0 * crate::canals::course_size(c).0).sum::<f64>() + 0.0;
     let locks: usize = courses.iter().map(|c| crate::canals::lock_count(c)).sum();
     let rise: f64 = courses.iter().map(|c| crate::canals::course_size(c).1).sum::<f64>() + 0.0;
-    let _ = write!(line, "; canals {canal:.0} km by cells, {coursed:.0} km on courses, {} links, {locks} locks, {rise:.0} m of locks", st.cn.links.len());
+    // (and what the courses come to in cells of level cut, as the bill reads them: length,
+    // earth, the houses a cut takes and the locks, `canals::promoted`)
+    let houses: f64 = courses.iter().map(|c| crate::canals::course_houses(st, c)).sum::<f64>() + 0.0;
+    let lock = crate::canals::lock_price(st, &sim.params) as f64 / crate::canals::LOCK_RISE_M as f64;
+    let bill: f64 = courses.iter().map(|c| { let (len, rise) = crate::canals::course_size(c); len + crate::canals::course_earth(st, c) + rise * lock }).sum::<f64>() + crate::canals::TOWN as f64 * houses;
+    let _ = write!(line, "; canals {canal:.0} km by cells, {coursed:.0} km on courses, {} links, {locks} locks, {rise:.0} m of locks, {:.1} km through houses, {bill:.0} cells of cut", st.cn.links.len(), 2.0 * houses);
     let (mut bridged, mut forded, mut ferried) = (0, 0, 0);
     for (li, l) in st.xs.table.links.iter().enumerate().filter(|(_, l)| l.n > 0) {
         let drawn = crate::traffic::link(w, l.a as usize, l.b as usize).is_some_and(|(o, s)| st.wc.drawn.get(o * 4 + s).copied().unwrap_or(false));
