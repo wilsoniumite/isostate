@@ -305,3 +305,38 @@ fn without_a_stage_plant_waiting_does_nothing() {
     }
     assert_eq!(a.events.len(), b.events.len());
 }
+
+/// No idea waits on a count of goods in the game, and every idea not known at the start has history's year
+/// (docs/designs/schedule.md; crates/isostate-matter/data/choices.toml, `[[idea]]`, and the export's
+/// `[history]`): the tree's counts were in the thirty goods' units, which the 300 goods' islands meet by the
+/// size of their trades, and the region's own years of making in 1750 read its size again. Each waits on its
+/// year, its parents and the goods of its practice in use, at the one chance.
+#[test]
+fn in_the_game_no_idea_waits_on_a_count_and_each_has_historys_year() {
+    let P = isostate_core::params::Rules::Game.params();
+    let C = tree::content(&P, isostate_core::params::Rules::Game.content()).unwrap();
+    let tree: toml::Value = toml::from_str(DEFAULT_CONTENT_TOML).unwrap();
+    let names: std::collections::BTreeSet<&str> = ["method", "tech"].iter().flat_map(|k| tree[k].as_array().unwrap()).filter_map(|e| e.get("name").and_then(|n| n.as_str())).collect();
+    let mut laid = 0;
+    for t in (0..C.NT).filter(|&t| !C.tech_known[t]) {
+        laid += names.contains(C.tech_name[t].as_str()) as usize;
+        let counts: Vec<&str> = (0..C.G).filter(|&g| C.tech_disc[(t, g)] != 0.0).map(|g| C.good_name[g].as_str()).collect();
+        assert!(counts.is_empty(), "{} waits on a count of {counts:?}", C.tech_name[t]);
+        assert!(C.tech_target[t] >= 1600 && C.tech_target[t] <= 2050, "{} has history's year, not {}", C.tech_name[t], C.tech_target[t]);
+        assert!(!C.tech_needs[t].is_empty() || !C.tech_uses[t].is_empty(), "{} waits on its year alone", C.tech_name[t]);
+    }
+    assert!(laid > 70, "{laid} ideas of the tree in the game");
+    // history's table wins where it has the idea
+    let k = C.tech_name.iter().position(|n| n == "coal_power_station").unwrap();
+    assert_eq!(C.tech_target[k], 1879);
+    let engine = C.tech_name.iter().position(|n| n == "engine_works").unwrap();
+    let uses: Vec<&str> = C.tech_uses[engine].iter().map(|&g| C.good_name[g].as_str()).collect();
+    assert_eq!(uses, ["coal", "iron"]);
+    // the floor moves with the world's pace, and the chance once ready is the one chance
+    assert_eq!(isostate_core::tech::sought_from(&C, &P, k), 1879);
+    let mut early = P.clone();
+    early.tree.pace = -30;
+    assert_eq!(isostate_core::tech::sought_from(&C, &early, k), 1849);
+    assert_eq!(isostate_core::tech::chance(&P, 1.0), P.discovery_rate);
+    assert_eq!(isostate_core::tech::chance(&P, 0.0), 0.0);
+}

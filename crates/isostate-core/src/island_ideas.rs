@@ -273,16 +273,22 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             (None, _) => {
                 said.push("Not yet found anywhere in the region.".to_string());
                 waits = crate::inspect::tree_waits(sim, k);
-                // the rule's own chance, as `tech::discovery` reckons it: a draw a year at
-                // rate p^4 / (1 + p^4), p the least of made over needed, which only rises as
-                // the island makes more; so the mean wait at today's chance is the longest
-                // the mean wait can be, and the year it gives is the latest it is likely by
+                // the rule's own chance, as `tech::discovery` reckons it: under
+                // `tree.causes` a draw a year at `discovery_rate` once the idea is
+                // `ready`; otherwise at rate p^4 / (1 + p^4), p the least of made over
+                // needed, which only rises as the island makes more; so the mean wait
+                // at today's chance is the longest the mean wait can be, and the year
+                // it gives is the latest it is likely by
                 let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
                 let sought = crate::woods::sought(C, P, k) && (!crate::tasks::idea_of_use(C, k) || crate::tasks::idea_sought(C, k)) && (!crate::care::is_idea(C, k) || crate::care::sought(P));
-                let after = crate::tech::sought_from(C, k);
-                if pin.is_none() && sought && now >= after && !req.is_empty() {
-                    let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
-                    let hz = crate::tech::chance(P, p);
+                let after = crate::tech::sought_from(C, P, k);
+                if pin.is_none() && sought && now >= after && (C.causes || !req.is_empty()) {
+                    let p: f64 = if C.causes {
+                        if crate::tech::ready(st, C, P, k, now) { 1.0 } else { 0.0 }
+                    } else {
+                        req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0)
+                    };
+                    let hz: f64 = crate::tech::chance(P, p);
                     if hz >= 0.02 {
                         let wait = (1.0 / hz).round() as i64;
                         let by_year = now - 1 + wait.max(1);

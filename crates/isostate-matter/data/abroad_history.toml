@@ -1,7 +1,7 @@
-# History's table of years abroad (docs/rules/tree.md): the year each idea of the content was first used
-# anywhere, read under step 4's first stage (`tree.causes`) in place of data/abroad.toml. Every year is
-# history's, written before any island was played under the switch; no line is read off the game's own
-# islands, and none is held to a year before which the game would not let the idea be found.
+# History's table of years abroad (docs/rules/tree.md, docs/designs/schedule.md): the year each idea of the
+# content was first used anywhere. The export writes it into the world's [history], and since 19 December 2026
+# no region finds an idea before its year here (moved by `tree.pace`). Every year is history's, written before any
+# island was played under the switch; no line is read off the game's own islands.
 #
 # The years were checked on 11 December 2026 against sources read on the web, one reader to each group of
 # lines, and each line names the event and the work read ("read December 2026" for a page with no year of
@@ -14,9 +14,8 @@
 # the comment: abroad knows such an idea in full by 1750 either way.
 #
 # A use of the tasks rule has no line of its own here: under the switch each waits on an idea of the same
-# name (or on the idea it names), which comes by sea as every idea does. While ideas come by sea the
-# island finds no idea of this table before its year here; an idea the table lacks is the island's own.
-# The years are a ruler for reading a run, never a target to fit it to.
+# name (or on the idea it names). An idea the table lacks takes the first decade of matter's row. The years are
+# a floor and a ruler: a region may come to an idea late, never early, and its lateness is read against them.
 
 [idea]
 # the first century's works
