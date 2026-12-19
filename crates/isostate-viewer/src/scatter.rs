@@ -1999,6 +1999,10 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         if !(world::FARM..=world::HEATH).contains(&cls) {
             continue;
         }
+        // no tree or bush where the marsh is painted, its reeds and pools (terrain.wesl)
+        if world::marsh_at(g, s.x, s.z) > 0.5 {
+            continue;
+        }
         // the tree line: fewer and lower trees and bushes up to the summer snow, none on it
         let p = ground(g, s.x, s.z);
         let bare = world::above_tree_line(s.x, s.z, p.y);
@@ -2122,6 +2126,10 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         // nobody farms from a house above the tree line: the mountain's grass is grazed from below
         let p = ground(g, s.x, s.z);
         if world::above_tree_line(s.x, s.z, p.y) > 0.0 {
+            continue;
+        }
+        // nor from one in a marsh, wherever the field it would farm runs into one
+        if world::marsh_at(g, s.x, s.z) > 0.0 {
             continue;
         }
         // stone and slate in the hills

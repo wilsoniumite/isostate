@@ -5,7 +5,7 @@
     python3 crates/isostate-core/tools/check_facts.py /tmp/s7 /tmp/sweep7/facts.json 7
 
 The first directory holds run.bin, series_monthly.csv and events.json as
-`isostate-core run` writes them (not --lite, and with the same rules, families
+`isostate-core run` writes them (not --lite, and with the same rules
 and end year as the sweep); the second argument is the sweep's facts.json.
 Nothing here shares code with facts.rs: the definitions are written out again
 from docs/rules/README.md, in plain Python with no packages, so a slip in

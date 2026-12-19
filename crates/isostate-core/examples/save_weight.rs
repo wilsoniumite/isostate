@@ -34,7 +34,7 @@ fn main() {
     let dir = std::path::PathBuf::from(args.get(3).cloned().unwrap_or_else(|| ".".into()));
     std::fs::create_dir_all(&dir).unwrap();
     let last_year = *years.iter().max().unwrap();
-    let mut g = Game::begin(Rules::Game, 7, 0, 0, last_year.max(1900), landfall, Switches::default()).unwrap();
+    let mut g = Game::begin(Rules::Game, 7, 0, last_year.max(1900), landfall, Switches::default()).unwrap();
     let t0 = Instant::now();
     for &year in &years {
         while g.last_year() + 1 < year {

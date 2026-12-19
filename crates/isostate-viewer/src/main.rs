@@ -825,7 +825,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
     }
     // the island's settings are tried on the start asked for now, before an island is made for a range no game can have
     if !a.island.plain() {
-        let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed, 0);
+        let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed);
         if a.landfall {
             isostate_core::landfall::landfall(&mut p);
         }
@@ -2027,6 +2027,7 @@ fn game_resources(app: &mut App) {
     fresh::<cursor::Hovered>(app);
     fresh::<pick::Pits>(app);
     fresh::<carts::Roads>(app);
+    fresh::<boats::BoatsOut>(app);
     fresh::<note::NoteLine>(app);
     fresh::<follow::Following>(app);
     fresh::<terrain::WaterClock>(app);
@@ -2059,9 +2060,10 @@ fn leave_game(world: &mut World) {
         let handle = std::thread::Builder::new()
             .name("the game left".into())
             .spawn(move || {
+                let t0 = std::time::Instant::now();
                 drop(live);
                 if std::env::var_os("ISOSTATE_SWEEP").is_some() {
-                    eprintln!("the game left is saved and gone: {} MB in use", crate::diagnostics::in_use() >> 20);
+                    eprintln!("the game left is saved and gone in {:.0} ms: {} MB in use", t0.elapsed().as_secs_f64() * 1e3, crate::diagnostics::in_use() >> 20);
                 }
             })
             .ok();
@@ -4869,7 +4871,7 @@ mod tests {
     }
 
     fn news(year: f32, weight: f32, title: &str) -> replay::Event {
-        replay::Event { year, kind: "family".into(), weight, title: title.into(), text: String::new(), cell: None, family: None, kept: None, seq: 0 }
+        replay::Event { year, kind: "town".into(), weight, title: title.into(), text: String::new(), cell: None, kept: None, seq: 0 }
     }
 
     #[test]

@@ -19,7 +19,7 @@ They bring no money. Every purse is the island's, and the monthly check of the m
 
 ### Like for like
 
-`abroad`'s 1.5 means a living a head in a country where about one in two works. A young colony has fewer hands a head, being full of children, so its income a head is low while a hand there earns well. A family deciding whether to sail does not take on the colony's children. So the pull reads the port's baskets a hand times an old country's hands a head: `y × old × people / hands`, where `old` is `who_works::old_country`, the stationary people at a bare living counted by the rule of who works, with the school a bare living buys and no university or pension. It is computed, so `abroad` keeps the meaning it was set with.
+`abroad`'s 1.5 means a living a head in a country where about one in two works (it was set so; since 18 December 2026 a hand is a man's year of work, and an old country counts about 0.4 hands a head, [hands.md](hands.md)). A young colony has fewer hands a head, being full of children, so its income a head is low while a hand there earns well. A family deciding whether to sail does not take on the colony's children. So the pull reads the port's baskets a hand times an old country's hands a head: `y × old × people / hands`, where `old` is `who_works::old_country`, the stationary people at a bare living counted by the rule of who works, with the school a bare living buys and no university or pension. It is computed, so `abroad` keeps the meaning it was set with.
 
 ## Its numbers
 

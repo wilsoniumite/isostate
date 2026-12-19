@@ -55,7 +55,6 @@ fn every_good_of_the_game_is_in_exactly_one_group_and_every_group_in_a_section()
 fn played(seed: u64, end: i64) -> RunResult {
     let mut P = Rules::Game.params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end);
     sim::run_with(&P, Rules::Game.content(), false, true).expect("a run")
 }
@@ -78,7 +77,7 @@ fn share_of(gap: f64, whole: f64) -> f64 {
     gap / whole.max(1.0)
 }
 
-/// Played under the game's rules, seed 7, six families, to 1760: the
+/// Played under the game's rules, seed 7, to 1760: the
 /// figures of every year add up by good, group and section, unmet is never
 /// netted, and the books' parts add up to output to within 0.001%.
 #[test]
@@ -117,7 +116,7 @@ fn a_played_games_figures_add_up_as_the_books_do() {
 }
 
 /// GOODS-CARD: every group's and every good's card of every year of a game
-/// played under the game's rules (seed 7, six families) to 1760: the value of
+/// played under the game's rules (seed 7) to 1760: the value of
 /// output by part adds up to the methods' and the land's value within
 /// 0.001%, the balance holds with its remainder, a group of one good gives
 /// that good's card, and the card's goods rows are the list's.
@@ -171,8 +170,8 @@ fn a_cards_parts_add_up_its_balance_holds_and_a_group_of_one_is_its_good() {
 
 use goods_groups::Card;
 
-/// GOODS-CARD's measures, played under the game's rules (seed 7, six
-/// families, the settled start) to 1900: the parts' worst gap, the
+/// GOODS-CARD's measures, played under the game's rules (seed 7, the
+/// settled start) to 1900: the parts' worst gap, the
 /// remainder's largest share over every group and year, the groups that gain
 /// most between towns in 1800, 1850 and 1900, and the two cards of the design
 /// page's screen 5. Slow (a game to 1900), so run by name:
@@ -231,7 +230,7 @@ fn the_cards_measured_to_1900() {
         let c = card_of_books(&key, C, h, (1900 - y0) as usize, Set::Group(gr), spread, None).unwrap();
         let p = &c.parts;
         println!("\n{label}, 1900: output {:.0} (list {:.0}), unmet {:.2}%", c.output, c.head.output, c.head.unmet_share() * 100.0);
-        println!("  parts: materials {:.0} fuel {:.0} land's inputs {:.0} transport {:.0} wages {:.0} rent {:.0} managers {:.0} profit {:.0} merchants {:.0} cleared {:.0}", p.materials, p.fuel, p.land_inputs, p.transport, p.wages, p.rent, p.managers, p.profit, p.merchants, c.cleared);
+        println!("  parts: materials {:.0} fuel {:.0} land's inputs {:.0} transport {:.0} wages {:.0} rent {:.0} profit {:.0} merchants {:.0} cleared {:.0}", p.materials, p.fuel, p.land_inputs, p.transport, p.wages, p.rent, p.profit, p.merchants, c.cleared);
         let src = |s: &Source| match *s {
             Source::Group(g) => name(g),
             Source::Land(s) => format!("{} machines", C.sector_label[s]),

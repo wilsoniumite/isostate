@@ -92,7 +92,7 @@ pub fn run_scenario(P: &Params, content: Content, out: &Path, progress: bool, li
 }
 
 const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules game] [--regime landlords|commons] [--end-year Y]
-                         [--start settled|landfall] [--island NAME=VALUE[,NAME=VALUE...]] [--lite] [--families N]
+                         [--start settled|landfall] [--island NAME=VALUE[,NAME=VALUE...]] [--lite]
                          [--params FILE.toml|FILE.json] [--content content.toml] [--quiet]
                          (the island's settings: the globe's knobs, radius, land, rain, wander, coal and the rest,
                          and ore, stone, clay, woods, people, towns; lat and lon, degrees, put the region's middle
@@ -188,7 +188,6 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     let mut regime: Option<RentRegime> = None;
     let mut out: Option<PathBuf> = None;
     let mut end_year: Option<i64> = None;
-    let mut n_families: Option<usize> = None;
     let mut lite = false;
     let mut quiet = false;
     let mut params_file: Option<PathBuf> = None;
@@ -207,7 +206,6 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
             }
             "--out" => out = Some(PathBuf::from(value("--out")?)),
             "--end-year" => end_year = Some(value("--end-year")?.parse().map_err(|e| format!("--end-year: {e}"))?),
-            "--families" => n_families = Some(value("--families")?.parse().map_err(|e| format!("--families: {e}"))?),
             "--lite" => lite = true,
             "--quiet" => quiet = true,
             "--params" => params_file = Some(PathBuf::from(value("--params")?)),
@@ -243,9 +241,6 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     }
     if end_year.is_some() {
         P.end_year = end_year;
-    }
-    if let Some(n) = n_families {
-        P.n_families = n;
     }
     let content = match &content_file {
         Some(p) => load_content(p)?,

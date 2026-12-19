@@ -86,7 +86,7 @@ pub enum Kind {
     /// the smaller kinds of works, together: those of one section, or (past
     /// `MOST_SECTIONS`) the smallest sections' as "Other works"
     OtherWorks,
-    /// the households, the landlords and the families
+    /// the households and the landlords
     Households,
     /// what the farms, woods and pits bought
     LandBuys,
@@ -292,7 +292,7 @@ pub struct GoodFlow {
     pub made: f64,
     pub received: f64,
     pub from_store: f64,
-    /// by the eight buyers: households, landlords, families, works' materials
+    /// by the seven buyers: households, landlords, works' materials
     /// and fuel, the land, building, and railways, canals and the university
     pub bought: f64,
     pub sent: f64,
@@ -630,7 +630,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
         src.push((Key::FromTowns, gb.received));
         let net = gb.made + gb.received - gb.bought - gb.sent;
         src.push((Key::FromStore, (-net).max(0.0)));
-        let mut sink: Vec<(Key, f64)> = vec![(Key::Households, gb.households + gb.landlords + gb.families)];
+        let mut sink: Vec<(Key, f64)> = vec![(Key::Households, gb.households + gb.landlords)];
         // the works' materials and fuel, shared by what each kind used
         let works = gb.works_inputs + gb.works_fuel;
         let users: Vec<(Key, f64)> = tb.methods.iter().flat_map(|mb| mb.uses.iter().filter(|u| u.good == g).map(move |u| (mb.good, u.used + u.burnt))).map(|(o, q)| (wkey[o], q.max(0.0))).collect();

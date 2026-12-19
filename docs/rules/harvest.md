@@ -11,7 +11,7 @@ The code is `harvest.rs`, under `P.harvest` (on in the game; off, nothing is dra
 3. **Half is seen** (`harvest::foreseen`, in `econ::step_month` before hiring). Each land unit's worth of a hand is scaled by its multiplier to the power `foreseen`: a thin crop standing wants fewer reapers, and the wage feels a bad year.
 4. **The crop** (`harvest::brought_in`, after the hands are hired and the machines asked for). Each farm and pasture unit's yield is times its multiplier. The landlord, who takes what is left after wages and carting, carries the difference; in a bad year the rent of poor land can go below nothing.
 5. **The books** (`harvest::yearly`, next turn). The year's factors move to `harvest_year` and `harvest_town` (each town's mean over its farmland, weighted by share times fertility), which the record (`town_harvest`, `harvest`) and the viewer read, and the news is written (`news`).
-6. **Land** is priced on the rent it paid, as the weather left it (`families::land_price`: `years_purchase` times last year's rent, never under the floor).
+6. **Land** is valued in the books on the rent it paid, as the weather left it (`years_purchase` times the year's rents, `accounts.rs`).
 7. **By hand** (`harvest::by_hand`, the sandbox's edit) scales the rest of the year's multipliers on one town's land or the island's, by `factor` to each sector's share.
 
 The rest follows through the markets: less grain, thinner stocks, a dearer price, a lower real wage, and where shelves empty the kitchens go short ([engel.md](engel.md)).

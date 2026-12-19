@@ -14,6 +14,10 @@ Made once (`ensure`, `table`, `links_for`), on `State::xs`.
 2. **Links**: every two neighbouring land cells, joined straight between their meeting places. Where that line meets a river of `MIN_FLOW` or more (`cross_line`), the link crosses water, `WIDTH_PER_ROOT_FLOW` times the root of the flow wide.
 3. **Round the meanders**: where the line cuts one river an even number of times, the way keeps to its bank and goes round; an odd number, it crosses once at the middle point. The extra length is the link's `detour`, at 1 a cell. Where two rivers' points interleave, every point is a crossing.
 
+### Read on the road's course
+
+A link drawn as a road has a course of its own ([courses.md](courses.md)), and from the year it is found its water is read on that course as it runs (`read_course`, called from `courses::find`): on the line `courses::eased` draws through the course's points, which is the line the viewer draws, to the bit. Every point where it meets a drawn river is a crossing, a ford or a ferry by the river's width there; standing water under it, read every sixty-fourth of a cell, is one ferry for the metres it runs over. No meander is gone round, since the course is the way, and the link pays no `detour`. A link whose straight line crossed nothing joins the table; one whose course crosses nothing keeps its place in the record (`Link::wet`), so the years drawn on an earlier course keep their fords. A bridge built on a link stands when its course is found again. The links the cost graph prices but no road runs on keep the straight line.
+
 ### Fords and ferries
 
 A link with no bridge costs more to pass in the cost graph (`charges`, `charge_graph`): `ford_base` plus `ford` a metre of water, or `ferry` where the water is wider than `ford_width`. Nothing is added where both cells have a railway or both are navigable.
@@ -54,6 +58,7 @@ Where the straight way crosses standing water (a 125 m square whose nearest node
 ## What must stay true
 
 - The viewer reads the core's meeting places, so a road's line and its crossings agree to the bit.
+- A road is drawn over a river only where the run holds a crossing for its link, as many as it holds (`road_course::every_road_drawn_over_water_crosses_where_the_run_holds_a_crossing`). The record's list is by cell: the viewer looks it up so.
 - Money balances: the rate goes into the works' cash, the works pays the market and the town (`tests/crossings.rs`).
 - On the old island nothing is kept (`tests/crossings.rs`).
 - A way that crosses a river three times crosses it once where a ford costs (unit test).
@@ -63,7 +68,8 @@ Where the straight way crosses standing water (a 125 m square whose nearest node
 
 ## What is wrong with it
 
-- The table reads straight lines between meeting places; a course ([courses.md](courses.md)) runs between places of its own and may cross elsewhere. The houses, lanes, carts' check and level crossings also read the straight line.
+- A link with no course is priced on the straight line between meeting places, which its course, once found, may not take: the cost graph that chooses where the carts go, and so which links are worn, reads the straight line until then. The houses, lanes, carts' check and level crossings also read the straight line.
+- A course is found knowing nothing of crossings: a river's band is wet ground to it, and it may ford a stream twice where going round is longer.
 - Small streams are still forded twice where going round is far.
 - A bridge is cheap: the parish bridges nearly every busy ford.
 - A bridge between two districts is paid by one.

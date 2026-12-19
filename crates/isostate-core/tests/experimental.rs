@@ -6,8 +6,8 @@ use isostate_core::save::{Game, Switches};
 #[test]
 fn the_retired_preset_is_refused_before_making_a_planet() {
     let old = Switches { experimental: true, ..Default::default() };
-    assert!(Game::begin(Rules::Game, 7, 6, 0, 1900, false, old).is_err());
-    assert!(Game::on_test_land(Rules::Game, 7, 6, 0, 1900, false, old, &Default::default()).is_err());
+    assert!(Game::begin(Rules::Game, 7, 0, 1900, false, old).is_err());
+    assert!(Game::on_test_land(Rules::Game, 7, 0, 1900, false, old, &Default::default()).is_err());
 }
 
 /// The planet's lowland is the game's since 14 December 2026: the game's

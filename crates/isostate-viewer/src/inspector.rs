@@ -14,8 +14,7 @@
 //! never every frame. The block is drawn again only when what it shows
 //! differs from what is drawn. An answer is a few rows of text and the
 //! question costs the thread a few hundredths of a millisecond, so the view
-//! does not wait for it (4.7). None of this runs in the family game, whose
-//! inspector is as it was.
+//! does not wait for it (4.7).
 
 use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
@@ -31,8 +30,8 @@ use crate::sandbox::HAND_INK;
 use crate::ui::{text, UiState, INK, MUTED, RULE};
 use crate::{chart, Data, Pick, Picked, Timeline, UiFont};
 
-/// Where the inspector's block stands in the card: after the node the
-/// family's orders are drawn in, which a sandbox leaves empty.
+/// Where the inspector's block stands in the card: after the node orders
+/// were once drawn in, which a sandbox leaves empty.
 #[derive(Component)]
 pub struct InspectorBlock;
 
@@ -459,7 +458,7 @@ mod tests {
     fn the_small_lines_start_on_a_january_and_tick_the_hands_months() {
         let mut r = crate::replay::tiny(1750);
         let node = r.header.towns.first().map(|t| t.node).unwrap_or(0);
-        let ev = |year: f32, kind: &str, cell: Option<i64>| crate::replay::Event { year, kind: kind.into(), weight: 0.5, title: String::new(), text: String::new(), cell, family: None, kept: None, seq: 0 };
+        let ev = |year: f32, kind: &str, cell: Option<i64>| crate::replay::Event { year, kind: kind.into(), weight: 0.5, title: String::new(), text: String::new(), cell, kept: None, seq: 0 };
         // the hand on the whole island in March 1752, on this town in May 1752, elsewhere in June; a harvest that is not the hand's
         r.header.events = vec![ev(1752.2, "hand", None), ev(1752.37, "hand", Some(node as i64)), ev(1752.45, "hand", Some(node as i64 + 1)), ev(1752.6, "harvest", None)];
         assert_eq!(hand_months(&r, node), vec![26, 28]);

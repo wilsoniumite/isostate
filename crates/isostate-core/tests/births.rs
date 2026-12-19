@@ -2,7 +2,7 @@
 //! year's births in every town are the formula's, read from its women of 15
 //! to 44, their schooling and the living each grew up in, to rounding.
 //!
-//! The runs are played on island 7 under the game's rules with six families.
+//! The runs are played on island 7 under the game's rules.
 //! They lean on no island's history: whatever the island has become, its
 //! births must be the formula's.
 #![allow(non_snake_case)]
@@ -13,7 +13,6 @@ use isostate_core::*;
 fn params(start: &str, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, start).unwrap();
     P

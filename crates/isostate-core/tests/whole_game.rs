@@ -1,4 +1,4 @@
-//! The whole game as a player begins it: planet 7, no great families, the game's
+//! The whole game as a player begins it: planet 7, the game's
 //! rules, from each of the two starts, played month by month from 1750 to the
 //! end of `LAST`. This is what the landing gate leans on, so each start must:
 //!
@@ -37,7 +37,7 @@ const SAME: i64 = 1763;
 const MAKERS: f64 = 0.75;
 
 fn begin(landfall: bool) -> Game {
-    Game::begin(Rules::Game, 7, 0, 1, 1900, landfall, Switches::default()).expect("a new game begins on planet 7")
+    Game::begin(Rules::Game, 7, 1, 1900, landfall, Switches::default()).expect("a new game begins on planet 7")
 }
 
 fn word(landfall: bool) -> &'static str {

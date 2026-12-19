@@ -8,7 +8,7 @@
 //! disk in place of the full planet) becomes the land: its water lines up as the
 //! core holds it, its frontier holds no town, road, rail, farm or works, and a
 //! game runs a few years on it with the books balanced. Played under the game's
-//! rules with six families.
+//! rules.
 #![allow(non_snake_case)]
 
 use isostate_core::globeland::{self, GlobeParams};
@@ -32,7 +32,6 @@ fn on_small_globe(seed: u64, landfall: bool) -> Params {
     globeland::set_cache_dir(small_globes());
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     if landfall {
         landfall::set_start(&mut P, "landfall").unwrap();
     }
@@ -96,7 +95,7 @@ fn a_game_on_a_piece_of_a_globe_is_saved_and_opened_on_it() {
     let P = on_small_globe(3, false);
     let island = Island::read(&P);
     assert!(island.on_globe() && island.plain());
-    let mut g = save::Game::begin_with(Rules::Game, 3, 6, 0, 2050, false, save::Switches::default(), &island).unwrap();
+    let mut g = save::Game::begin_with(Rules::Game, 3, 0, 2050, false, save::Switches::default(), &island).unwrap();
     assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.frozen.is_none());
     g.year().unwrap();
     let head = save::head(&g, "", false, 0);
@@ -491,7 +490,7 @@ fn the_planets_kept_are_the_newest_few() {
 /// Asked for elsewhere, it lies there; asked for in open sea it is moved to
 /// a place that is half land with some sea; asked for at a pole it is kept
 /// off it. A game on a moved region is saved with its place and played again
-/// on it. Played under the game's rules with six families, the globe's knobs
+/// on it. Played under the game's rules, the globe's knobs
 /// as they come.
 #[test]
 fn the_region_is_put_where_asked_kept_on_land_and_saved() {
@@ -562,7 +561,7 @@ fn the_region_is_put_where_asked_kept_on_land_and_saved() {
     assert!(drawn.iter().zip(&a.outline).all(|(x, y)| (x.0 - y.0).abs() < 2e-3 && (x.1 - y.1).abs() < 2e-3), "{:?} against {:?}", &drawn[..3], &a.outline[..3]);
     globeland::keep(seed, &Q.land.globe, &a).unwrap();
     assert!(globeland::planet_seen(seed, &Q.land.globe));
-    let mut g = save::Game::begin_with(Rules::Game, seed, 6, 0, 2050, false, save::Switches::default(), &island).unwrap();
+    let mut g = save::Game::begin_with(Rules::Game, seed, 0, 2050, false, save::Switches::default(), &island).unwrap();
     assert_eq!(g.island(), read);
     g.year().unwrap();
     let head = save::head(&g, "", false, 0);

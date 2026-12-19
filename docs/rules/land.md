@@ -6,7 +6,7 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 **The planet** (crates/isostate-globe; `globeland/planet.rs`). `area` makes planet *n* for island *n* (`isostate_globe::make`, worn by `wear`), picks a region 240 by 168 km (`chosen`: as the game comes the area crossing the most climates, `flat::played`; or at the player's `lat`, `lon`, moved to the nearest place at least half land with some sea) and lays it flat on 84 by 120 cells of 2 km, nodes of 500 m. It is kept on disk (`cache_path`).
 
-**The ground and water** (`globeland::build`). The planet's sea is sea only where it reaches the map's edge; a closed pocket becomes a lake that spills or stands lower by its water balance (`Mended::of`). The coast's floor is laid as a wave-built shelf (`shelf`, `lake_shelf`). Then `landwater::draw_water` traces every stream as a line, wobbles and meanders it (`meander`, Howard and Knutson 1984), marks flood plain and marsh (`wet_ground`) and cuts the ground to the water. `to_the_edge` carries rivers to the map's edge; `to_the_sea` brings each river mouth down to sea level.
+**The ground and water** (`globeland::build`). The planet's sea is sea only where it reaches the map's edge; a closed pocket becomes a lake that spills or stands lower by its water balance (`Mended::of`). The coast's floor is laid as a wave-built shelf (`shelf`, `lake_shelf`). Then `landwater::draw_water` traces every stream as a line on the course the planet's water wore, smooths it and opens out any bend tighter than `bend_radius` (`meander`), marks flood plain and marsh (`wet_ground`) and cuts the ground to the water. `to_the_edge` carries rivers to the map's edge; `to_the_sea` brings each river mouth down to sea level.
 
 **Cells** (`landcells::make_world_in`). Half a cell dry is land; enclosed water is a lake cell (water to the economy) or an inlet (land). Tideways carry a river's flow to the sea, making `estuary`, `navigable` and `coast` cells. Terrain, corn land, grass and woods are read from each cell's year (`globeland::season`, `corn_climate`, `trees_grow`, `terrain`); stone and clay from the rock; the grounds the mines dig (coal, iron, copper, the salts and the rest of `data/deposits.toml`'s grounds) are laid by matter's crust from the planet as the region is handed over (`isostate_matter::crust::region`, kept in the region's file), each node read at sixteen points of the worn planet as the globe reads its own riches, within a working's reach (300 m, a well's 2,000 m); each ground is a field a square (`World::ores`) and is kept node by node for prospecting (`prospect::Deposits`). The outer ring is wild frontier: woods only. First towns: `pick_sites` (fertile country, water, coast, estuary heads, confluences, lake outlets, gaps).
 
@@ -18,7 +18,7 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 ### The island's settings
 
-`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, `true_rivers`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`.
+`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`.
 
 ### The land market (land.rs)
 
@@ -33,7 +33,8 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 | `REGION_LAND`, `REGION_SEA` | 0.5, 0.02 | a placed region's least land, sea | by hand |
 | `river_flow`, `nav_flow`, `nav_slope` | 5, 12 m³/s, 0.0015 | river cell; boats | by hand |
 | `stream_flow` | 0.3 m³/s | least stream drawn | by hand |
-| `meander_steps`, `bend_radius`, `neck` | 260, 3, 2.5 widths | meanders | by hand |
+| `bend_radius` | 3 widths | the tightest bend | by hand |
+| `wander`, `meander_steps`, `neck` | 0; 260, 2.5 widths | the core's meanders (Howard and Knutson 1984), laid only in games saved before 19 December 2026 | by hand |
 | `river_width` | 11 √Q m | 2.5 × hydraulic geometry, to be seen | by hand |
 | `h_ref` | 1,500 m | 1 in `h` | by hand |
 | `MOUNTAIN_RELIEF_M`, `MOUNTAIN_SLOPE` | 260 m, 0.2 | mountains; also warmest month < 10 °C | by hand |
@@ -64,6 +65,6 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 ## What is wrong with it
 
 - Crops, ores and the region's size are World work in [ROADMAP.md](../ROADMAP.md): "Ores from the planet", "Crops from the climate, and fish", "regions half as long again" ([regions](../designs/regions.md)). Corn is one crop read against England's year.
-- Rivers are drawn 2.5 times too wide, and the core's meanders are laid on the planet's courses; [water-ground.md](../designs/water-ground.md).
+- Rivers are drawn 2.5 times too wide; [water-ground.md](../designs/water-ground.md). The core's meander code stays only for games saved before 19 December 2026, which keep their bends, and goes once their saves no longer open.
 - The land market's logit width and speed are picked by hand: ROADMAP "Prices that ration".
 - The tests' land is cut at today's cell size; when regions grow, it keeps its own size and needs no cutting again unless the cell does.

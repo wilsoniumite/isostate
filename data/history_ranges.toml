@@ -78,3 +78,12 @@ year = 1900
 low = 0.08
 high = 0.15
 source = "the share of the occupied in agriculture, England and Wales, census of 1901, about a tenth (from memory)"
+
+# Added on 19 December 2026 with Allen's reading (src/basket.rs): both sources opened that day.
+
+[[range]]
+figure = "allen"
+year = 1750
+low = 1.9
+high = 4.0
+source = "Allen's welfare ratio on the bare-bones basket: a farm labourer's 11 d a day (Allen 2005, Table 11) for 250 days, over three baskets and 5% at London's prices of about 1750 (Allen, Bassino, Ma, Moll-Murata and van Zanden 2011, Tables 4 and 5), 1.9 at 111.4 g of silver a pound (remembered); London's labourers earned about four times it (the same, p. 30)"

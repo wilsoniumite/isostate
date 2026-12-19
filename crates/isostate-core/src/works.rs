@@ -14,7 +14,8 @@
 //!   `year_room` of the town's monthly trade in the good: the works already
 //!   there take it first, the best earners at the head of the queue, and a new
 //!   works takes what is left;
-//! - E. a growing family branch extends a works it has before it founds another;
+//! - E. (gone on 19 December 2026: a growing branch of works under one owner
+//!   extended a works it had before it founded another);
 //! - F. hands walk to work: labour per unit rises by `walk` for each unit of
 //!   path cost between the works and its market, so light trades stand in and
 //!   by the town and only what is tied to coal or clay stays out on it.
@@ -43,17 +44,16 @@
 //! - K. each works is reviewed in its own month (src/by_month.rs).
 //!
 //! Nothing here pays or charges anyone outside the purses `econ::money_total`
-//! counts: an order is paid from the works' cash, its backers' or its family's,
+//! counts: an order is paid from the works' cash or its backers',
 //! and the land a works grows onto is rented at the cell's rent that year.
 
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::families;
 use crate::firms;
 use crate::mat::Mat;
 use crate::params::Params;
-use crate::state::{Event, State};
+use crate::state::State;
 
 /// The numbers of the life cycle. Each lettered part has its own number, so
 /// `--set works.walk=0` (say) measures the rest without it.
@@ -235,10 +235,9 @@ impl State {
     }
 }
 
-/// Whether works `f` is a counted one: of a counted step, and its town's (a
-/// family's works are named).
+/// Whether works `f` is a counted one: of a counted step.
 pub fn is_counted(st: &State, C: &Content, P: &Params, f: usize) -> bool {
-    counted(C, P, st.method(f)) && st.f_owner.get(f).is_none_or(|&o| o < 0)
+    counted(C, P, st.method(f))
 }
 
 /// L. `share` of counted works `f`'s shops close, a whole number of them and
@@ -271,8 +270,7 @@ pub fn close_shops(st: &mut State, C: &Content, P: &Params, f: usize, share: f64
 }
 
 /// The counted records open now, by town, method and cell: where a new shop of
-/// a counted trade joins the shops already there. Only the town's own
-/// (no family holds them) take shops in.
+/// a counted trade joins the shops already there.
 #[derive(Default)]
 pub struct Pools(std::collections::BTreeMap<(usize, usize, usize), usize>);
 
@@ -284,7 +282,7 @@ impl Pools {
         }
         let counted: Vec<bool> = (0..C.M).map(|m| counted(C, P, m)).collect();
         for f in 0..st.F_count {
-            if st.f_alive[f] && counted[st.method(f)] && st.f_owner.get(f).is_none_or(|&o| o < 0) {
+            if st.f_alive[f] && counted[st.method(f)] {
                 by.entry((st.f_town[f], st.method(f), st.f_cell[f])).or_insert(f);
             }
         }
@@ -298,7 +296,7 @@ impl Pools {
 
     /// A counted record opened in the pass.
     pub fn opened(&mut self, st: &State, C: &Content, P: &Params, f: usize) {
-        if counted(C, P, st.method(f)) && st.f_owner.get(f).is_none_or(|&o| o < 0) {
+        if counted(C, P, st.method(f)) {
             self.0.entry((st.f_town[f], st.method(f), st.f_cell[f])).or_insert(f);
         }
     }
@@ -607,7 +605,7 @@ pub fn cell_fits(st: &State, C: &Content, P: &Params, cell: usize, m: usize, K: 
         && water_fits(st, C, cell, m, K)
 }
 
-/// `cell_fits` for someone who will be told why not (the family's site list).
+/// `cell_fits` for someone who will be told why not (a works built by hand).
 pub fn room_on_cell(st: &State, C: &Content, P: &Params, cell: usize, m: usize, K: f64) -> Result<(), String> {
     if cell_fits(st, C, P, cell, m, K) {
         Ok(())
@@ -693,7 +691,7 @@ impl Sisters {
 /// a unit of capacity's plant with its machines for tasks, as a new sister
 /// works is costed (`firms::spawn_sister`).
 pub fn extend_sister(st: &mut State, C: &Content, P: &Params, sisters: &Sisters, parent: usize, dK: f64, unit_cap: f64) -> bool {
-    let (i, m, owner) = (st.f_town[parent], st.method(parent), st.f_owner.get(parent).copied().unwrap_or(-1));
+    let (i, m) = (st.f_town[parent], st.method(parent));
     let line = root(st, parent);
     // (the tie is settled by plant and then by number, so the list's order does not matter)
     let target = sisters
@@ -705,7 +703,6 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, sisters: &Sisters,
                 && st.f_alive[f]
                 && st.method(f) == m
                 && st.f_town[f] == i
-                && st.f_owner.get(f).copied().unwrap_or(-1) == owner
                 && st.f_K[f] > 0.0
                 && st.f_K[f] + st.f_order_K[f] + dK <= max_K(C, P, m)
                 && cell_fits(st, C, P, st.f_cell[f], m, dK)
@@ -715,31 +712,24 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, sisters: &Sisters,
     let Some(f) = target else { return false };
     let cost = dK * unit_cap * 1.15;
     let own = (st.f_cash[parent].max(0.0) * 0.8).min(cost);
-    // what its backers could add: the family's cash, or what the town's savers offer
-    let offered = match families::owner_of_firm(st, parent) {
-        Some(k) => st.families[k].cash.max(0.0),
-        None => firms::town_pool(st, P, i),
-    };
+    // what its backers could add: what the town's savers offer
+    let offered = firms::town_pool(st, P, i);
     if own + offered.min(cost - own) < 0.6 * cost {
         // the concern cannot pay for the growth this year. Nobody's money is
         // touched, and a new sister works, which would cost no less, is not
         // tried either.
         return true;
     }
-    let backed = if families::owner_of_firm(st, parent).is_none() {
-        // owners (docs/rules/owners.md): the works that grows is paid into by
-        // the parent's holders, for the parent's cash, and by the pool; the
-        // parent's own shares do not move
+    // owners (docs/rules/owners.md): the works that grows is paid into by
+    // the parent's holders, for the parent's cash, and by the pool; the
+    // parent's own shares do not move
+    let backed = {
         let s = crate::owners::shares(st, P, parent);
         let mut x = s.map(|v| v * own);
         let (got, y) = if own < cost { firms::draw_pool_parts(st, P, i, cost - own) } else { (0.0, [0.0; 4]) };
         (0..4).for_each(|h| x[h] += y[h]);
         crate::owners::paid_in(st, C, P, f, x);
         got
-    } else if own < cost {
-        firms::back_firm(st, C, P, parent, cost - own)
-    } else {
-        0.0
     };
     st.f_cash[parent] -= own;
     st.f_cash[f] += own + backed;
@@ -881,7 +871,6 @@ pub fn room_left(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64
 /// The capacity a new works of method m in town i is built with. Under the port,
 /// `entry_K_frac` of the usual size; here a share of the town's trade in the good,
 /// within the year's room and what a cell holds, and never below the port's size.
-/// Families found works of this size too, and their site sums are for it.
 pub fn entry_K(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
     let base = entry_floor(C, P, m);
     if sized_entry(P) {
@@ -889,17 +878,6 @@ pub fn entry_K(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
     } else {
         base
     }
-}
-
-/// A new works of capacity K cut down to what `purse` pays for, where a unit of
-/// capacity costs `unit_cost` in capital goods (and founding 15 per cent over
-/// that), but never below the smallest works. A family that cannot afford a
-/// works sized to its market founds the one it can afford. Under the port, K.
-pub fn within_purse(C: &Content, P: &Params, m: usize, K: f64, purse: f64, unit_cost: f64) -> f64 {
-    if !sized_entry(P) {
-        return K;
-    }
-    K.min(0.999 * purse.max(0.0) / (1.15 * unit_cost).max(1e-12)).max(entry_floor(C, P, m))
 }
 
 /// The candidate cells entry may propose a works of capacity K on: none if the
@@ -984,7 +962,7 @@ pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
 /// like the rest.
 ///
 /// In the year a town is founded its mean wage is zero and the land bids around
-/// it are astronomical (FAMILIES.md, "Surprises"); a new works would see that
+/// it are astronomical; a new works would see that
 /// and stay away, and a standing one extends its lease at the rate it already
 /// pays.
 pub fn ordered(st: &mut State, C: &Content, P: &Params, f: usize, dK: f64) {
@@ -1025,53 +1003,6 @@ fn lease_more(st: &mut State, f: usize, need: f64) {
     }
 }
 
-// ---------------------------------------------------------------- E. families extend
-
-/// The works a growing branch of family k would extend by K in town t instead
-/// of founding another of method m: its largest there that would still fit its
-/// cell.
-pub fn family_extension(st: &State, C: &Content, P: &Params, k: usize, t: usize, m: usize, K: f64) -> Option<usize> {
-    (0..st.F_count)
-        .filter(|&f| {
-            st.f_alive[f]
-                && st.f_owner[f] == k as i64
-                && st.f_town[f] == t
-                && st.method(f) == m
-                && st.f_K[f] + st.f_order_K[f] + K <= max_K(C, P, m)
-                && cell_fits(st, C, P, st.f_cell[f], m, K)
-        })
-        .max_by(|&a, &b| st.f_K[a].total_cmp(&st.f_K[b]).then(b.cmp(&a)))
-}
-
-/// Family k orders K more capacity for its works f and pays `cost` into the
-/// works' cash for it, as it would have paid to found a works of that size. The
-/// player hears of it: at once, or with the chronicle in the year's summary of
-/// what the branches did (`chronicle::branch_summary`).
-#[allow(clippy::too_many_arguments)]
-pub fn extend_for_family(st: &mut State, C: &Content, P: &Params, k: usize, f: usize, K: f64, cost: f64, year: i64, events: &mut Vec<Event>) {
-    let m = st.method(f);
-    st.families[k].cash -= cost;
-    st.families[k].income.invested += cost;
-    st.f_cash[f] += cost;
-    for g in 0..C.G {
-        st.f_order[(f, g)] += K * C.m_cap[(m, g)];
-    }
-    st.f_order_K[f] += K;
-    ordered(st, C, P, f, K);
-    // chronicle: an extension is a branch's own doing and goes into the year's summary
-    if k == 0 && !crate::chronicle::works_extended(st, P, k, f, cost) {
-        let fam = &st.families[k];
-        let title = format!("The {} family extends {}", fam.surname, st.f_name[f]);
-        let text = format!("More capacity is ordered for {cost:.0}.");
-        let mut e = Event::new(year as f64 + 0.95, "family", 0.4, title, text);
-        e.town = Some(st.f_town[f]);
-        e.cell = Some(st.f_cell[f]);
-        e.firm = Some(f);
-        e.family = Some(k);
-        events.push(e);
-    }
-}
-
 // ---------------------------------------------------------------- G. the works of 1749 spread out
 
 /// The sites one of the works of 1749 may take in town i (`sim::seed_firms`),
@@ -1101,7 +1032,7 @@ pub fn first_sites(st: &State, i: usize, candidates: Vec<usize>, taken: &[usize]
 /// What works f keeps back from its dividend for the capacity it has on order:
 /// the goods still to come, at its town's prices as they stand. A works'
 /// capital goods arrive a part of what is left each month (`pace::share`) and
-/// are paid for as they arrive, so the money for an order (a family's extension, a new
+/// are paid for as they arrive, so the money for an order (a new
 /// works' founding money) sits in the works' cash for a year or two; without
 /// this the dividend, which pays out 0.4 a month of all the cash above four
 /// months of costs, sends it back to the owners while the plant is still to be

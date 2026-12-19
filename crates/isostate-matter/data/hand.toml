@@ -28,7 +28,11 @@
 #                   delivery in hours of wages per tonne (delivered_h_t). This prices the good only.
 #   [measured.NAME] the game's own 1750, measured on main's binary before the compile read it: for each land
 #                   sector the median over worked units of hands over the unit's land (L/lam), the field f
-#                   and the multiplier mult, with the command and the commit that measured them
+#                   and the multiplier mult, with the command and the commit that measured them. A sector
+#                   whose row takes farmland (farm, pasture, meadow) has its A set at the row's own hands a
+#                   square instead of L/lam (compile::hands_a_square, 19 December 2026); f and mult are
+#                   read here for every sector. They were measured with six great families on the land,
+#                   which no game had and the core no longer has
 
 [chosen]
 # A place is taken forever when a firm opens. Four runs at the prices of an

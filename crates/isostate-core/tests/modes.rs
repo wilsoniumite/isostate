@@ -126,7 +126,6 @@ fn on_a_ship_loads_at_any_shore_for_a_landing() {
 fn on_a_journey_on_the_water_takes_the_time_it_took() {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(1752);
     landfall::set_start(&mut P, "landfall").unwrap();
     let mut sim = sim::start(&P, test_content());

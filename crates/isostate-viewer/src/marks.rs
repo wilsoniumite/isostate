@@ -29,6 +29,11 @@ pub struct At {
     pub half: Vec2,
 }
 
+/// A disc of the year compared across the swipe (true), shown left of its line, or of the clock's
+/// year (false), shown right of it; a disc with none is shown wherever it stands.
+#[derive(Component, Clone, Copy)]
+pub struct Side(pub bool);
+
 /// A works symbol, by its square.
 #[derive(Component, Clone, Copy)]
 pub struct WorksMark(pub usize);
@@ -59,10 +64,12 @@ fn make(mut commands: Commands, ov: Res<MapOverlay>, data: Res<Data>, font: Res<
     }
     let r = &data.r;
     let ground = |x: f32, z: f32| Vec3::new(x, world::height_at(&data.g, x, z).max(0.0), z);
-    for &(t, radius) in &ov.marks.discs {
+    let compared = !ov.marks.discs_then.is_empty();
+    let sides = ov.marks.discs.iter().map(|d| (d, false)).chain(ov.marks.discs_then.iter().map(|d| (d, true)));
+    for (&(t, radius), then) in sides {
         let Some(&(x, z)) = r.header.towns.get(t).and_then(|tw| data.cen.get(tw.node)) else { continue };
         let d = 2.0 * radius;
-        commands.spawn((
+        let mut e = commands.spawn((
             Node { position_type: PositionType::Absolute, width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(1.5)), border_radius: BorderRadius::all(Val::Px(radius)), ..default() },
             BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.78)),
             BorderColor::all(INK.with_alpha(0.85)),
@@ -71,6 +78,9 @@ fn make(mut commands: Commands, ov: Res<MapOverlay>, data: Res<Data>, font: Res<
             GlobalZIndex(-2),
             At { p: ground(x, z), half: Vec2::splat(radius) },
         ));
+        if compared {
+            e.insert(Side(then));
+        }
     }
     // the Migration's rings: round each town's disc (or its point, where it has none), as wide as
     // what it gained, in the sea's green, or lost, in rust
@@ -119,11 +129,17 @@ fn make(mut commands: Commands, ov: Res<MapOverlay>, data: Res<Data>, font: Res<
     }
 }
 
-/// Each mark put where the camera sees its point, or hidden where it sees none.
-fn place(cams: Query<(&Camera, &GlobalTransform), With<MainCam>>, mut q: Query<(&At, &mut Node, &mut Visibility)>) {
+/// Each mark put where the camera sees its point, or hidden where it sees none; a disc of a
+/// compared year only on its own side of the swipe's line.
+fn place(cams: Query<(&Camera, &GlobalTransform), With<MainCam>>, ov: Res<MapOverlay>, windows: Query<&Window, With<bevy::window::PrimaryWindow>>, all_cams: Query<&Camera>, mut q: Query<(&At, &mut Node, &mut Visibility, Option<&Side>)>) {
     let Ok((cam, cam_t)) = cams.single() else { return };
-    for (at, mut node, mut vis) in &mut q {
+    let line = (!ov.marks.discs_then.is_empty()).then(|| crate::swipe::view_width(&windows, &all_cams)).flatten().map(|(w, _)| ov.swipe_at * w);
+    for (at, mut node, mut vis, side) in &mut q {
+        let off_side = |x: f32| matches!((side, line), (Some(s), Some(line)) if (x < line) != s.0);
         match cam.world_to_viewport(cam_t, at.p) {
+            Ok(v) if off_side(v.x) => {
+                vis.set_if_neq(Visibility::Hidden);
+            }
             Ok(v) => {
                 crate::ui::put(&mut node, |n| &mut n.left, Val::Px(v.x - at.half.x));
                 crate::ui::put(&mut node, |n| &mut n.top, Val::Px(v.y - at.half.y));

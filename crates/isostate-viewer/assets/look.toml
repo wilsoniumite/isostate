@@ -111,8 +111,8 @@ clay_pit = "#c69466"
 iron_mine = "#a76c4c"
 colliery = "#4a4643"
 # the bed of the sea, seen through the water: sand, the shelf, the deep
-seabed_sand = "#d2cd9c"
-seabed_shelf = "#6fa8a3"
+seabed_sand = "#b8b28c"
+seabed_shelf = "#5f8f86"
 seabed_deep = "#2f5f78"
 # the beach where the sea has just been and where it is dry, and shingle on a
 # steep shore
@@ -419,9 +419,11 @@ louseworts = "#d77aa6"
 # The sea's surface, painted by its own shader (src/sea.wesl).
 
 # the water by its depth: clear over the sand, green-blue over the shelf,
-# darker beyond, dark blue far out
-shallows = "#9ad6cb"
-shelf = "#5aa8b8"
+# darker beyond, dark blue far out (the shallows and the shelf a greyer,
+# greener water than they were, #9ad6cb and #5aa8b8, whose bright turquoise
+# over pale sand read as a swimming pool: Stella, 12 December 2026)
+shallows = "#7fb2a6"
+shelf = "#4d93a3"
 deep = "#3b7fa3"
 open = "#2c5f86"
 # the foam at the water's edge and on the surf
@@ -473,7 +475,7 @@ ripple_strength = 0.06
 
 # How much the water hides what is under it, over the shallows and out where
 # it is deep: 0 clear, 1 solid
-opacity_shallows = 0.5
+opacity_shallows = 0.7
 opacity_deep = 0.92
 
 [winter]

@@ -41,7 +41,7 @@ pub struct HandParams<'w> {
     /// edits done whose news has not come yet
     pub pending: Option<Res<'w, Pending>>,
     /// The island's answer supplies both the Hand ledger and the meals
-    /// in Markets, including in family games.
+    /// in Markets.
     pub told: Option<Res<'w, crate::inspector::Answers>>,
     /// what waits for the year's turn (`Live::standing`), whose edits head the tab
     pub live: Option<Res<'w, Live>>,
@@ -397,7 +397,7 @@ mod tests {
     #[test]
     fn the_hand_tab_lists_the_hands_news_newest_first_and_finds_its_town() {
         let mut r = crate::replay::tiny(1750);
-        let ev = |year: f32, kind: &str, title: &str, cell: Option<i64>| Event { year, kind: kind.into(), weight: 0.5, title: title.into(), text: String::new(), cell, family: None, kept: None, seq: 0 };
+        let ev = |year: f32, kind: &str, title: &str, cell: Option<i64>| Event { year, kind: kind.into(), weight: 0.5, title: title.into(), text: String::new(), cell, kept: None, seq: 0 };
         r.header.events = vec![ev(1760.2, "hand", "first", Some(0)), ev(1760.4, "harvest", "not by hand", None), ev(1761.5, "hand", "second", None)];
         let titles: Vec<&str> = done_by_hand(&r).map(|e| e.title.as_str()).collect();
         assert_eq!(titles, ["second", "first"]);

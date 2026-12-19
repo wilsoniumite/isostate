@@ -308,7 +308,7 @@ pub fn brought_in(st: &mut State, _C: &Content, P: &Params, Y: Vec<f64>) -> Vec<
     Y
 }
 
-/// The yearly step, called from `sim::yearly` before the families act: close
+/// The yearly step, called from `sim::yearly`: close
 /// the books on the year just finished, tell the news, draw the coming year.
 #[allow(clippy::too_many_arguments)]
 pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, events: &mut Vec<Event>, warm: bool) {

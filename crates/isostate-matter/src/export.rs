@@ -692,9 +692,13 @@ pub fn export(root: &Path) -> Result<Export, String> {
         } else {
             c.acc.rent / (c.acc.rent + h)
         };
-        let a = HOURS_A_MONTH * m.l_over_lam.powf(alpha) / (h * m.f * m.mult);
+        // A at the row's own hands a square where it names its hectares (compile::hands_a_square), else at the
+        // game's measured 1750; the field and the multiplier are the measured 1750's either way
+        let hands = compile::hands_a_square(&c.acc, h).map(|d| sig(d, 4));
+        let a = HOURS_A_MONTH * hands.unwrap_or(m.l_over_lam).powf(alpha) / (h * m.f * m.mult);
+        let hands = hands.ok_or(m.l_over_lam);
         fixed.insert(c.name.clone(), h / HOURS_A_MONTH * hand.chosen.wage / (1.0 - alpha));
-        sectors.push((l.clone(), c.name.clone(), alpha, a, h, c.acc.rent));
+        sectors.push((l.clone(), c.name.clone(), alpha, a, h, c.acc.rent, hands));
         world.sectors.push(GSector { name: l.sector.clone(), good: c.name.clone(), alpha, a });
     }
     let (prices, by) = compile::recursion(&world, &fixed, rule);
@@ -1116,7 +1120,7 @@ fn opening_return(m: &GMethod, p: &BTreeMap<String, f64>, rule: Rule, world: &Ga
 
 #[allow(clippy::too_many_arguments)]
 fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Good>, prices: &BTreeMap<String, f64>, by: &BTreeMap<String, String>,
-    sectors: &[(LandGood, String, f64, f64, f64, f64)], need: &BTreeMap<usize, String>) -> Result<Vec<(String, String)>, String> {
+    sectors: &[(LandGood, String, f64, f64, f64, f64, Result<f64, f64>)], need: &BTreeMap<usize, String>) -> Result<Vec<(String, String)>, String> {
     let names: BTreeMap<usize, &Good> = cards.iter().map(|(&g, c)| (g, c)).collect();
     let fmt = |x: f64| format!("{}", sig(x, 9));
     let table = |m: &BTreeMap<String, f64>| format!("{{ {} }}", m.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| format!("{k} = {}", fmt(*v))).collect::<Vec<_>>().join(", "));
@@ -1197,8 +1201,12 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
         let _ = writeln!(ct, "{k} = {v}");
     }
     ct.push_str(&tail);
-    for (l, good, alpha, a, h, rent) in sectors {
-        let _ = writeln!(ct, "\n# {}: matter's {:?}; {:.4} hours a load, rent {:.4} hours; A from the game's measured 1750 on {} (hand.toml). {}", l.sector, l.row, h, rent, l.measured, l.why);
+    for (l, good, alpha, a, h, rent, hands) in sectors {
+        let at = match hands {
+            Ok(d) => format!("the row's own hectares, {} hands a square, with the field and multiplier of the game's measured 1750 on {}", fmt(*d), l.measured),
+            Err(_) => format!("the game's measured 1750 on {}", l.measured),
+        };
+        let _ = writeln!(ct, "\n# {}: matter's {:?}; {:.4} hours a load, rent {:.4} hours; A at {at} (hand.toml). {}", l.sector, l.row, h, rent, l.why);
         let _ = writeln!(ct, "[[sector]]\nname = {:?}\nlabel = {:?}\ngood = {good:?}\nalpha = {}\nA = {}\nfield = {:?}\nclass = {:?}\nsquare = {:?}\ndistrict = {:?}",
             l.sector, l.label, fmt(*alpha), sig(*a, 5), l.field, l.class, l.square, l.district);
         if l.mine {
@@ -1225,7 +1233,14 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             let _ = writeln!(ct, "fixed_inputs = true");
         }
         if !c.known {
-            let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k)).filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g)).map(|o| method_name(&o.name)).collect();
+            // An input's works is a parent when it comes earlier in the order of finding; but not a works
+            // of old know-how that waits for this one as its first buyer (above): copper drawn into wire
+            // was made long before the telegraph, and is made for sale once the telegraph buys it, so it
+            // is found with the telegraph and cannot also be what the telegraph waits for. Until 19
+            // December 2026 it was both: nine such rings, and 71 ideas in or behind them never found.
+            let me = method_name(&c.name);
+            let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k))
+                .filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g) && !o.extra_needs.contains(&me)).map(|o| method_name(&o.name)).collect();
             let n = parents.len();
             parents.extend(c.extra_needs.iter().cloned());
             if !parents.is_empty() {
@@ -1241,7 +1256,9 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
     }
     let content = ct;
     // what the core will read must read
-    toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
+    let read = toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
+    // and no idea of it waits on itself
+    no_wait_in_a_ring(&read)?;
 
     // ---- tasks.toml: the compile's, the meadow beside the pasture, the machines the export's works make
     let mut tasks = base.tasks.replace("names = [\"pasture\"]", "names = [\"pasture\", \"meadow\"]").replace("\"pasture\", \"forestry\"", "\"pasture\", \"meadow\", \"forestry\"")
@@ -1357,6 +1374,39 @@ fn practice(c: &Good) -> &'static str {
         "iron" | "coal" => "iron",
         _ => "tools",
     }
+}
+
+/// No idea of the content written waits on itself through its parents (`needs`), which would leave it never
+/// found, and every idea behind it. (Borrowed from the branch `who-knows-how`, 19 December 2026.)
+pub fn no_wait_in_a_ring(content: &toml::Value) -> Result<(), String> {
+    let mut needs: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for t in content.get("method").and_then(|m| m.as_array()).into_iter().flatten() {
+        if let Some(n) = t.get("name").and_then(|n| n.as_str()) {
+            let ps = needs.entry(n).or_default();
+            ps.extend(t.get("needs").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()));
+        }
+    }
+    // the ideas reached from each, depth first; a name met again on the path is a ring
+    fn walk<'a>(n: &'a str, needs: &BTreeMap<&'a str, Vec<&'a str>>, path: &mut Vec<&'a str>, done: &mut BTreeSet<&'a str>) -> Result<(), String> {
+        if done.contains(n) {
+            return Ok(());
+        }
+        if let Some(i) = path.iter().position(|p| *p == n) {
+            return Err(format!("the export's ideas wait on each other in a ring: {} -> {n}", path[i..].join(" -> ")));
+        }
+        path.push(n);
+        for p in needs.get(n).into_iter().flatten() {
+            walk(p, needs, path, done)?;
+        }
+        path.pop();
+        done.insert(n);
+        Ok(())
+    }
+    let mut done = BTreeSet::new();
+    for n in needs.keys() {
+        walk(n, &needs, &mut Vec::new(), &mut done)?;
+    }
+    Ok(())
 }
 
 fn hls_to_rgb(h: f64, l: f64, s: f64) -> (f64, f64, f64) {

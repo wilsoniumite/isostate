@@ -61,9 +61,8 @@ fn the_probes_district_is_refused() {
 
 #[test]
 fn people_conserve_money_and_runs_are_deterministic() {
-    // six families too, as the game is played; run_year checks the money stock every month
-    let mut P = params(1809);
-    P.n_families = 6;
+    // as the game is played; run_year checks the money stock every month
+    let P = params(1809);
     let run = || sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let (a, b) = std::thread::scope(|s| {
         let h = s.spawn(run);

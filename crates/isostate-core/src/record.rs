@@ -389,13 +389,6 @@ pub struct Record {
     /// has neither.
     pub moves: Vec<(u16, u16, f32)>,
     pub moves_first: Vec<u32>,
-    /// owners (docs/rules/owners.md): each year's squares whose great family changed, as
-    /// (square, family or -1 for none), laid out as `moves` (both empty in a game with no great
-    /// families); and every square's family as the log last told it, to find the next year's
-    /// changes.
-    pub owner_log: Vec<(u32, i16)>,
-    pub owner_first: Vec<u32>,
-    pub owner_told: Vec<i16>,
 }
 
 /// migration: the town a settler's arc comes from where they came by ship.
@@ -468,9 +461,6 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         route_first: if P.traffic.enabled { vec![0; n_years + 1] } else { Vec::new() },
         moves: Vec::new(),
         moves_first: vec![0; n_years + 1],
-        owner_log: Vec::new(),
-        owner_first: if P.n_families > 0 { vec![0; n_years + 1] } else { Vec::new() },
-        owner_told: Vec::new(),
     }
 }
 
@@ -532,7 +522,7 @@ fn bytes_snapshot(log: &mut Vec<u8>, first: &mut [u32], year: &[u8], k: usize) {
     first[k + 1..].iter_mut().for_each(|f| *f = to);
 }
 
-/// A year's rows of a log kept as one list and where each year begins (`moves`, `owner_log`):
+/// A year's rows of a log kept as one list and where each year begins (`moves`):
 /// year k's replace what it had, and the years after it are left with none until they come.
 fn rows_snapshot<T: Clone>(log: &mut Vec<T>, first: &mut [u32], year: &[T], k: usize) {
     if first.len() < k + 2 {
@@ -737,15 +727,6 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
     // migration: who moved from town to town, and who came by sea
     let moves = year_moves(st, P, C.start_year + k as i64);
     rows_snapshot(&mut rec.moves, &mut rec.moves_first, &moves, k);
-    // owners: the squares whose great family changed
-    if !rec.owner_first.is_empty() && st.cell_owner.len() == N {
-        rec.owner_told.resize(N, -1);
-        let changed: Vec<(u32, i16)> = (0..N).filter(|&c| st.cell_owner[c] as i16 != rec.owner_told[c]).map(|c| (c as u32, st.cell_owner[c] as i16)).collect();
-        for &(c, o) in &changed {
-            rec.owner_told[c as usize] = o;
-        }
-        rows_snapshot(&mut rec.owner_log, &mut rec.owner_first, &changed, k);
-    }
     // squares: what the year's end changed of them
     squares_snapshot(rec, st, k);
     // courses: the places, courses and drawn links the year's end changed
@@ -1049,14 +1030,6 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             arrays.push(i32_array("move_key", vec![rec.moves.len(), 2], &key));
             arrays.push(f32_array("move_val", vec![rec.moves.len()], &val));
         }
-        // owners: the squares whose great family changed, year k's rows owner_first[k] ..
-        // owner_first[k + 1] of owner_key (square, family or -1)
-        if rec.owner_first.len() == n_years + 1 {
-            let first: Vec<i32> = rec.owner_first.iter().map(|&f| f as i32).collect();
-            let key: Vec<i32> = rec.owner_log.iter().flat_map(|m| [m.0 as i32, m.1 as i32]).collect();
-            arrays.push(i32_array("owner_first", vec![n_years + 1], &first));
-            arrays.push(i32_array("owner_key", vec![rec.owner_log.len(), 2], &key));
-        }
         // routes (routes.rs): the steps of the towns' trees the goods went by, laid out as the
         // ways' log; only in a run that keeps its traffic
         if rec.route_first.len() == n_years + 1 {
@@ -1097,6 +1070,29 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     if nu > 0 && rec.use_rungs.len() == n_years * T * nu {
         arrays.push(u8_array("use_rungs", vec![n_years, T, nu], rec.use_rungs.clone()));
         arrays.push(f32_array("use_quality", vec![n_years, T, nu], &rec.use_quality));
+    }
+    // the reckoning (docs/rules/reckoning.md): each year's reckoned price of each good in
+    // each town (NaN for none), its four parts as shares 0 to 255, and where it comes from
+    // (`reckoning::Source::code`), laid over the record's years
+    let rk = &st.reckoning;
+    if !lite && rk.on && rk.years() > 0 && rk.towns == T && rk.goods == C.G {
+        let G = C.G;
+        let (mut price, mut shares, mut from) = (vec![f32::NAN; n_years * T * G], vec![0u8; n_years * T * G * 4], vec![0i32; n_years * T * G]);
+        for k in 0..rk.years() {
+            let Ok(at) = usize::try_from(rk.first + k as i64 - y0) else { continue };
+            if at >= n_years {
+                continue;
+            }
+            let (a, b) = (k * T * G, at * T * G);
+            price[b..b + T * G].copy_from_slice(&rk.prices[a..a + T * G]);
+            shares[b * 4..(b + T * G) * 4].copy_from_slice(&rk.shares[a * 4..(a + T * G) * 4]);
+            for i in 0..T * G {
+                from[b + i] = rk.from[a + i] as i32;
+            }
+        }
+        arrays.push(f32_array("reckoned", vec![n_years, T, G], &price));
+        arrays.push(u8_array("reckoned_parts", vec![n_years, T, G, 4], shares));
+        arrays.push(i32_array("reckoned_from", vec![n_years, T, G], &from));
     }
     // how each idea came (`tech::WAYS`, the names in `meta.tech_ways`), in every record since 10 December 2026
     if st.tech_way.len() == C.NT {

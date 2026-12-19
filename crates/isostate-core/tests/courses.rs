@@ -7,7 +7,7 @@
 //! its road rises a kind; and a course runs
 //! from the place of one of its cells to the place of the other.
 //!
-//! The cases are played under the game's rules with six families, with the
+//! The cases are played under the game's rules, with the
 //! three switches they lean on set by name (`courses`, `squares` and
 //! `traffic`, whose carting the courses wear by): the courses read the books
 //! and the year's carting and are read by no rule, so no other switch matters.
@@ -23,7 +23,6 @@ use isostate_core::*;
 fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     P.courses.enabled = true;
     P.squares.enabled = true;
@@ -53,6 +52,9 @@ fn nothing_in_the_economy_moves_with_the_switch() {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
                     P.courses.enabled = on;
+                    // (the crossings read a road's water on its course, and a canal is billed for
+                    // its own: the courses move the economy through those two and nothing else)
+                    (P.crossings.enabled, P.canals.enabled) = (false, false);
                     sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })
@@ -66,7 +68,7 @@ fn nothing_in_the_economy_moves_with_the_switch() {
     // what moves is where the squares stand (they face the courses), and the record's logs
     assert!(!on.rec.way_log.is_empty() && off.rec.way_first.is_empty());
     // This run is planet 5's piece of a globe, the land as it comes, and it holds what must hold
-    // on any land: the switch moves nothing (above), and no built course kept bills more than
+    // on any land: the switch moves nothing but through the crossings and the canals (above), and no built course kept bills more than
     // the straight line between its places or the lane's course it replaced. The grader's own
     // numbers are held on the tests' land, in the test below.
     for b in &on.state.wc.bills {
@@ -98,7 +100,7 @@ fn nothing_in_the_economy_moves_with_the_switch() {
 /// maker's island 5 (its land is frozen, and the grader's numbers are read
 /// from this one history: docs/rules/README.md, "Where a test is played")
 /// played to 1790 twice. Without the courses the economy, the books and the
-/// news are the same; the same run twice finds the same places, courses and
+/// news are the same, the crossings and the canals off (which read the courses); the same run twice finds the same places, courses and
 /// bills; the builder's search sums the bill of the course it found, read
 /// back at the levels it carried; every built course kept bills no more than
 /// the straight line between its places or the course it replaced, regraded;
@@ -114,6 +116,8 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
                     let mut P = params(5, 1790);
                     isostate_core::params::test_land_on(&mut P);
                     P.courses.enabled = on;
+                    // (the courses move the economy only through the crossings and the canals)
+                    (P.crossings.enabled, P.canals.enabled) = (false, false);
                     sim::run_with(&P, test_content(), false, true).expect("money is conserved")
                 })
             })

@@ -89,12 +89,12 @@ fn saved_and_opened_is_the_same_game(mut g: Game, what: &str) {
 }
 
 fn game(landfall: bool) -> Game {
-    Game::begin(Rules::Game, 7, 0, 5, 1900, landfall, Switches::default()).unwrap()
+    Game::begin(Rules::Game, 7, 5, 1900, landfall, Switches::default()).unwrap()
 }
 
 #[test]
 fn a_small_game_is_the_same_bytes_read_back_and_five_years_on() {
-    let mut g = Game::small(7, 0, 0);
+    let mut g = Game::small(7, 0);
     play_to(&mut g, 1760, 7);
     saved_and_opened_is_the_same_game(g, "small");
 }
@@ -135,7 +135,7 @@ fn both_starts_saved_in_june_1800_are_the_same_games_opened() {
 
 #[test]
 fn a_damaged_save_is_refused_and_says_so() {
-    let mut g = Game::small(7, 0, 0);
+    let mut g = Game::small(7, 0);
     play_to(&mut g, 1752, 0);
     let dir = folder("damaged");
     let path = dir.join("game.isosave");
@@ -179,7 +179,7 @@ fn what_a_game_is_kept_as_is_held_to_the_layout() {
     let line = |kind: &str| words.lines().find(|l| l.starts_with(&format!("{kind} {{ "))).unwrap_or_default().to_string();
     assert!(line("Game").starts_with("Game { sim: Sim;") && line("Sim").contains("st: State") && line("State").contains("pop: Vec<f64>"), "{}\n{}\n{}", line("Game"), line("Sim"), &line("State")[..200]);
 
-    let mut g = Game::small(7, 0, 0);
+    let mut g = Game::small(7, 0);
     play_to(&mut g, 1751, 0);
     let dir = folder("shape");
     let path = dir.join("game.isosave");

@@ -7,7 +7,7 @@
 //! being built and their machines' plant; railways, canals and the
 //! university's rooms).
 //!
-//! Played under `test_params()` with six families, as the game's golden test
+//! Played under `test_params()`, as the game's golden test
 //! is. The test leans on no island's history: whatever buyers a month has,
 //! they must add up. Which kinds were there is printed, not asserted (with
 //! `--nocapture`), since that is the island's history.
@@ -181,7 +181,7 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
             let pairs: [(&str, &[&str], f64); 7] = [
                 ("asked", &["asked"], lg.asked[(t, g)]),
                 ("households and their lorries", &["households"], hh[(t, g)]),
-                ("landlords and families", &["landlords", "families"], lords[(t, g)]),
+                ("landlords", &["landlords"], lords[(t, g)]),
                 ("works' materials and fuel", &["works_inputs", "works_fuel"], works[(t, g)]),
                 ("the land", &["land"], land[(t, g)]),
                 ("works being built", &["building"], building[(t, g)]),
@@ -192,7 +192,7 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
                 let scale: f64 = cols.iter().map(|c| book_total(t, g, c)).sum();
                 assert!(agree(b, l, scale), "{}: the books {b}, the ledger {l}", at(what, t, g));
             }
-            let cols = ["households", "landlords", "families", "works_inputs", "works_fuel", "land", "building", "projects"];
+            let cols = ["households", "landlords", "works_inputs", "works_fuel", "land", "building", "projects"];
             let bought: f64 = cols.iter().map(|c| book(t, g, c)).sum();
             let scale: f64 = cols.iter().map(|c| book_total(t, g, c)).sum();
             assert!(agree(bought, lg.sold[(t, g)], scale), "{}: the books bought {bought}, the market sold {}", at("sold", t, g), lg.sold[(t, g)]);
@@ -214,7 +214,7 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
     for t in (0..T).filter(|&t| st.town_active[t]) {
         let pairs: [(&str, &[&str], f64); 4] = [
             ("households' spending", &["spend_households"], spend_hh[t]),
-            ("landlords' and families' spending", &["spend_landlords", "spend_families"], spend_lords[t]),
+            ("landlords' spending", &["spend_landlords"], spend_lords[t]),
             ("works' investment", &["invest"], invest[t]),
             ("railways', canals' and rooms' outlay", &["projects"], projects[t] + navvies[t]),
         ];
@@ -231,7 +231,6 @@ fn check(start: &str) {
     let mut P = test_params();
     landfall::set_start(&mut P, start).expect("the start is one of the two");
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(*YEARS.last().unwrap());
     assert!(P.accounts.enabled, "the books are kept under the game's rules");
     let mut sim = sim::start(&P, test_content());

@@ -51,7 +51,7 @@ fn found_early() -> Content {
     C
 }
 
-/// Island 3 under the game's rules with six families, played to 1790 on `C`.
+/// Island 3 under the game's rules, played to 1790 on `C`.
 fn played(P: &Params, C: Content) -> Sim {
     let mut s = sim::start(P, C);
     while s.year <= 1790 {
@@ -63,14 +63,13 @@ fn played(P: &Params, C: Content) -> Sim {
 fn game(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     P
 }
 
 #[test]
 fn it_is_found_after_its_year_spreads_and_grows_the_woods_back_faster() {
-    // island 3 under the game's rules with six families, to 1790, with managed woodland
+    // island 3 under the game's rules, to 1790, with managed woodland
     // to be found from 1760 on a unit of timber (`found_early`)
     let P = game(3, 1790);
     let s = played(&P, found_early());

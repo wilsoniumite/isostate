@@ -18,26 +18,35 @@ reads either, and neither draws a random number.
 3. **The cost system**, good by good, island-wide. On the land a sector's
    value is wages and carting (work), rent, the merchants' spread (`rest`) and
    its inputs, shared among the goods the land bought by what each cost. In
-   works a method's value is wages, carting in and out and managers (work),
+   works a method's value is wages and carting in and out (work),
    site rent, materials and fuel split by the books' `uses`, and profit. The
    plant worn out (capacity times `depreciation` times the method's `m_cap`
    bundle at the town's prices) is taken out of profit and counted as goods
    used up. Carting between towns is work in the good carried.
-4. **The whole chain.** With `a` the matrix of input shares, `solve` finds
-   `(I - a)^-1` times the direct shares of wages, rent, the rest and the
-   presence wages. The first three add to one; the worst miss is
-   `chain_error`.
+4. **The whole chain** is the reckoning's ([reckoning.md](reckoning.md)),
+   town by town: of each good's reckoned price in each town, hours and
+   carriage are wages, ground is rent, waiting is the rest, and the presence
+   among the hours is the floor's. A good with no reckoned price in a town
+   is all the rest there. A good's island chain is its towns' weighted by
+   what each spent on it (by what each made of it where none spent, and
+   alike over the towns that reckon it where none made it, as machinery
+   before its first mill; while no town can make a good at all, its chain
+   has no number). The
+   first three add to one; the worst miss is `chain_error`. Without the
+   reckoning every figure read through the chain is no number. (Until 18
+   December 2026 the gauges solved `(I - a)^-1` on the island's input shares
+   of the year's books, with the owners' profit as the rest.)
 5. From the chain: the share of spending paid out as wages, rent and the
-   rest; the households' basket alone; the floor (below); labour inside
-   machinery and inside new plant; each town's two gauges (`TownGauge`).
+   rest, each town's spending through its own chain; the households' basket
+   alone; the floor (below); labour inside machinery and inside new plant;
+   each town's two gauges (`TownGauge`).
 6. **What a wage buys.** The people-weighted mean wage over the first year's,
    over chained Fisher indexes of what households bought, a link a year on
    the goods bought in both years: made goods, the land's goods (a good some
    land sector makes) and all. These are `gauge_fork_*`.
 7. Hours worked in works over hours by each good's hand method (`hand_methods`:
    of the methods known in the first year, the one with the most work a
-   unit); hands in methods found within `NEW_WORK_YEARS`; services spoiled;
-   the families' shares of the works and of the land.
+   unit); hands in methods found within `NEW_WORK_YEARS`; services spoiled.
 8. The machines for tasks are plant too: `tasks::book_of` adds their book and
    their wear, and `tasks::land_return_of` splits the land's rent into the
    machines' return and the ground's part.
@@ -102,10 +111,10 @@ rules default to off and are on in `game()`.
 - `tests/gauges.rs`: off, nothing is kept, no `gauge_` series exists and
   `params.json` does not mention them; without the books they do nothing;
   on, each series holds the year's figure in all twelve months.
-- **A good made in next to nothing breaks the solve.** A few works making
-  almost nothing carry their whole wear on a value of almost nothing, and
-  one such row put the chain's check out by up to 5.7. That is why
-  `MADE_AT_LEAST` exists; such a good is all "the rest".
+- **A good made in next to nothing has no direct shares.** A few works
+  making almost nothing carry their whole wear on a value of almost nothing
+  (it once put the old solve's check out by 5.7). That is why
+  `MADE_AT_LEAST` exists.
 - **A link's means come from the years before it, never round it.** The
   series is written month by month and the news reads each year as it ends.
 - **Links of a year drift where prices bounce.** Timber swings fivefold
@@ -123,7 +132,8 @@ rules default to off and are on in `game()`.
 
 ## What is wrong with it
 
-- The cost system is the island's, not each town's.
+- The chain is the reckoning's cost, not what was paid: the rest is 12% on
+  the plant, not the owners' profit.
 - Wear is reckoned at the year's prices, not paid.
 - Labour inside machinery swings with its makers' profit.
 - The floor counts presence in works only; the land's sectors that hold

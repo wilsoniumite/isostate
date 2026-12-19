@@ -147,7 +147,7 @@ fn place(
 
 /// The width of the view in logical pixels, and its pixels to one of them: the window's, or
 /// with none (pictures taken without one) the picture's, which the cameras draw (layout.rs).
-fn view_width(windows: &Query<&Window, With<PrimaryWindow>>, cams: &Query<&Camera>) -> Option<(f32, f32)> {
+pub fn view_width(windows: &Query<&Window, With<PrimaryWindow>>, cams: &Query<&Camera>) -> Option<(f32, f32)> {
     if let Ok(w) = windows.single() {
         return Some((w.width(), w.scale_factor()));
     }

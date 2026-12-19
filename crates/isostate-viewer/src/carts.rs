@@ -56,6 +56,9 @@ pub struct Roads {
     year: Option<usize>,
     /// a year's rounds handed over and not yet taken (`place`)
     handed: Option<(usize, Vec<TrainPath>)>,
+    /// at the last year put out: the carts that went on from the year before, and those sent
+    /// out afresh, for a script's print
+    carried: (usize, usize),
 }
 
 impl Roads {
@@ -67,6 +70,11 @@ impl Roads {
     /// The year whose roads are on screen, the carts on them: none before the first year's scenery is.
     pub fn year(&self) -> Option<usize> {
         self.year
+    }
+
+    /// For a script's print: the year's rounds, and its carts that went on from the year before.
+    pub fn said(&self) -> String {
+        format!("carts: {} rounds of year {:?}; {} carts went on from the year before, {} were sent out afresh", self.paths.len(), self.year, self.carried.0, self.carried.1)
     }
 }
 
@@ -114,12 +122,16 @@ fn nearest_on(paths: &[TrainPath], at: Vec2) -> Option<(usize, f32)> {
 }
 
 /// Put the carts out on a year's rounds when they are handed over, and on a
-/// year the carts are already on, leave them going. (Until 27 November 2026
-/// the rounds were found here, on the main thread, the frame the clock's year
-/// changed: a third of a second when a record of 2050 opened, and 28 to 40 ms
-/// at the turn to a year not seen before, for the roads' ways that the
-/// year's scenery was finding at the same time.)
-fn place(mut commands: Commands, data: Res<Data>, assets: Option<Res<CartAssets>>, mut roads: ResMut<Roads>, old: Query<Entity, With<Cart>>) {
+/// year the carts are already on, leave them going. A cart on a round the new
+/// year has too, the same cells in either order, goes on from where it was,
+/// so the carts do not start over at the year's turn; a round that is gone
+/// takes its carts with it, and a new one sends out its own. (Until 27
+/// November 2026 the rounds were found here, on the main thread, the frame the
+/// clock's year changed: a third of a second when a record of 2050 opened,
+/// and 28 to 40 ms at the turn to a year not seen before, for the roads' ways
+/// that the year's scenery was finding at the same time. Until 19 December
+/// 2026 every cart was put out afresh each year.)
+fn place(mut commands: Commands, data: Res<Data>, assets: Option<Res<CartAssets>>, mut roads: ResMut<Roads>, mut old: Query<(Entity, &mut Cart)>) {
     let _frames = crate::frames::span(crate::frames::Sys::Traffic);
     let Some(assets) = assets else { return };
     let Some((k, rounds)) = roads.handed.take() else { return };
@@ -129,20 +141,37 @@ fn place(mut commands: Commands, data: Res<Data>, assets: Option<Res<CartAssets>
     }
     let r = &data.r;
     roads.year = Some(k);
-    roads.paths = rounds;
-    for e in &old {
-        commands.entity(e).despawn();
-    }
+    let before = std::mem::replace(&mut roads.paths, rounds);
     // a cart asked for at a spot, for a picture: the first of the round nearest it, held still there
     let spots = pinned_spots();
     let pins: Vec<(usize, f32)> = spots.iter().flatten().filter_map(|&at| nearest_on(&roads.paths, at)).collect();
     // traffic (the core's docs/rules/traffic.md): where the run keeps what each way carried,
     // a round's carts follow the carting along it (`traffic::carts_by_weight`)
     let by_traffic = r.traffic.kept().then(|| crate::traffic::carts_by_weight(&roads.paths.iter().map(|p| crate::traffic::cart_weight_along(r, k, p)).collect::<Vec<f32>>()));
+    // one or two carts on each carter's round, or one to three by its carting
+    let wanted: Vec<usize> = (0..roads.paths.len()).map(|pi| by_traffic.as_ref().map_or(1 + (world::hash2(pi as i32, 7, 43) < 0.35) as usize, |c| c[pi])).collect();
+    // the carts already out carried over to the new year's rounds (none while carts are pinned)
+    let mut kept = vec![0usize; roads.paths.len()];
+    let carried = if spots.is_some() { Default::default() } else { carry_over(&before, &roads.paths) };
+    for (e, mut c) in &mut old {
+        let Some(&(pi, reversed)) = before.get(c.path).and_then(|p| carried.get(&p.cells)) else {
+            commands.entity(e).despawn();
+            continue;
+        };
+        if kept[pi] >= wanted[pi] {
+            commands.entity(e).despawn();
+            continue;
+        }
+        kept[pi] += 1;
+        let (was, now) = (before[c.path].len.max(1e-6), roads.paths[pi].len);
+        let s = (c.s / was).clamp(0.0, 1.0) * now;
+        (c.path, c.s, c.dir) = if reversed { (pi, now - s, -c.dir) } else { (pi, s, c.dir) };
+    }
+    let went_on: usize = kept.iter().sum();
+    roads.carried = (went_on, wanted.iter().sum::<usize>().saturating_sub(went_on));
     for (pi, p) in roads.paths.iter().enumerate() {
-        // one or two carts on each carter's round, or one to three by its carting
-        let count = by_traffic.as_ref().map_or(1 + (world::hash2(pi as i32, 7, 43) < 0.35) as usize, |c| c[pi]);
-        for i in 0..count {
+        let count = wanted[pi];
+        for i in kept[pi]..count {
             let u = world::hash2(pi as i32, i as i32, 41);
             let mut s = p.len * (i as f32 + u) / count as f32;
             if i == 0 {
@@ -163,6 +192,17 @@ fn place(mut commands: Commands, data: Res<Data>, assets: Option<Res<CartAssets>
             ));
         }
     }
+}
+
+/// Which of the new year's rounds each of last year's goes on as, by its
+/// cells (the same cells in either order), and whether it runs the other way.
+fn carry_over(before: &[TrainPath], now: &[TrainPath]) -> std::collections::HashMap<Vec<usize>, (usize, bool)> {
+    let mut by_cells: std::collections::HashMap<Vec<usize>, (usize, bool)> = std::collections::HashMap::new();
+    for (pi, p) in now.iter().enumerate() {
+        by_cells.entry(p.cells.clone()).or_insert((pi, false));
+        by_cells.entry(p.cells.iter().rev().copied().collect()).or_insert((pi, true));
+    }
+    before.iter().filter_map(|p| by_cells.get(&p.cells).map(|&to| (p.cells.clone(), to))).collect()
 }
 
 fn drive(time: Res<Time>, roads: Res<Roads>, mut q: Query<(&mut Cart, &mut Transform)>) {
@@ -772,7 +812,7 @@ mod tests {
     fn the_carts_and_the_traffic_view_find_no_way_on_the_main_thread() {
         use crate::overlay::{MapOverlay, Row, Scale, M};
         use std::sync::Arc;
-        let mut game = isostate_core::save::Game::small(7, 0, 0);
+        let mut game = isostate_core::save::Game::small(7, 0);
         assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
         for _ in 0..40 {
             game.year().unwrap();

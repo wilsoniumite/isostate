@@ -653,7 +653,7 @@ fn displace(code: u32) -> Option<f32> {
 
 // ---------------------------------------------------------------- the year
 
-/// As the run opens, after the warm-up and the families: the squares of what
+/// As the run opens, after the warm-up: the squares of what
 /// stands, each dated as the books date it (a works by its founding, town
 /// ground by the year it was built, a working by its opening).
 pub fn open(st: &mut State, C: &Content, P: &Params, year: i64) {

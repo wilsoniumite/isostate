@@ -1215,6 +1215,9 @@ fn hedged(c0: vec3<f32>, sp: Spot) -> vec3<f32> {
     }
     var c = c0;
     let bl = sp.bl;
+    // nobody hedges a marsh: the hedge and its shadow stop where the marsh begins to be painted
+    // (from 0.3, `class_colour`), and do not fade on across it under the reeds
+    let dry = 1.0 - smoothstep(0.1, 0.3, sp.marsh);
     // the hedge or wall: uneven along its length and bushy up close
     let along = dot(sp.p, vec2<f32>(-sp.toward.y, sp.toward.x));
     let wall = sp.terr >= 3u || (sp.terr == 2u && hash3(bitcast<u32>(bl.i), bitcast<u32>(bl.j), 181u) < 0.65);
@@ -1227,7 +1230,7 @@ fn hedged(c0: vec3<f32>, sp: Spot) -> vec3<f32> {
     let shade_side = smoothstep(0.0, 0.35, dot(sp.toward, SUN_XZ));
     let sw = 1.2 * hw;
     let shadow = band(sp.edge, hw + sw, sp.foot) * shade_side;
-    c *= 1.0 - 0.18 * shadow * sp.enclosed;
+    c *= 1.0 - 0.18 * shadow * sp.enclosed * dry;
     let cover = band(sp.edge, hw, sp.foot);
     var hc = paint.hedge.rgb;
     hc = mix(hc, paint.hedge_autumn.rgb, 0.6 * bell(sp.ph, 0.84, 0.1));
@@ -1238,7 +1241,7 @@ fn hedged(c0: vec3<f32>, sp: Spot) -> vec3<f32> {
         hc = paint.field_wall.rgb * (1.0 + 0.1 * vnoise(along * 80.0, 3.0, 79) * detail(80.0, sp.foot));
     }
     hc = mix(hc, paint.snow.rgb, 0.35 * sp.snow);
-    return mix(c, hc, 0.92 * cover * sp.enclosed);
+    return mix(c, hc, 0.92 * cover * sp.enclosed * dry);
 }
 
 // ------------------------------------------------------------------ other ground
@@ -2461,8 +2464,9 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
         }
         default: { c = rough(sp); }
     }
-    // marsh over the open land of its parcels, its hedges and walls with it: nobody fences a marsh
-    if (sp.marsh > 0.0 && (cls == FARM || cls == PASTURE || cls == HEATH)) {
+    // marsh over the open land of its parcels, its hedges and walls with it: nobody fences a marsh;
+    // and over a wood's floor, where no tree stands on it (scatter.rs)
+    if (sp.marsh > 0.0 && (cls == FARM || cls == PASTURE || cls == HEATH || cls == WOOD)) {
         c = mix(c, marsh_ground(sp), smoothstep(0.3, 0.75, sp.marsh));
     }
     // (the frost lies on a wood's floor, which the trees hide, and far off the canopy they were)

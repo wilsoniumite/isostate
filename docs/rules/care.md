@@ -15,7 +15,7 @@ The content holds most of it (`data/content.toml`, stage 6; the Matter world set
 
 5. The idea is sought only while `care.enabled` is on, with draws of its own (`care::is_idea`, `care::sought`, `rng::idea_stream` in `tech::discovery`), so every other idea is found when it was.
 6. The want (`care::town_rich`, called from `econ::step_month`): a town's households give care a share `w` of the Engel rule's richer set, `w = know * (base + per_old * old_need)` held to `cap`, where `know` is what the town knows of care and `old_need` is (people over 64 + `over80` * people of 80 and over) / all people (`care::old_need`). The other needs give room in proportion (`care::with_care`), so the set still adds up. A town below the Engel rule's reference income buys none; a town that has not heard of care buys none.
-7. Households alone pay. Landlords and families keep their own shares, which have none on care.
+7. Households alone pay. Landlords keep their own share, which has none on care.
 8. A watcher (`care::record_month`, `care::end_year`) keeps care's hands, its share of households' spending, its price over the wage and its price over goods' from its tenth year bought (`BASE_AFTER`). It moves nothing.
 
 ## Its numbers

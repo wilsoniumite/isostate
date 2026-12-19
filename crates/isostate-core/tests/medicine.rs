@@ -3,7 +3,7 @@
 //! knowledge and food give the same hazards in any year and any town; and
 //! `R0` and so the births are read with nothing known.
 //!
-//! The island is island 7 under the game's rules with six families, played to
+//! The island is island 7 under the game's rules, played to
 //! 1760 with the people played and medicine as ideas. No test leans on its
 //! history: each sets the knowledge it reads by hand.
 #![allow(non_snake_case)]
@@ -14,7 +14,6 @@ use isostate_core::*;
 fn params() -> Params {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(1770);
     P
 }

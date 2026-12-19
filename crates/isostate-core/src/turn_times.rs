@@ -72,6 +72,8 @@ pub enum Step {
     EndTasks,
     /// `machines::close_year`.
     EndMachines,
+    /// `reckoning::close_year`.
+    EndReckoning,
     /// `gauges::close_year`.
     EndGauges,
     /// `owners::close_year`.
@@ -133,7 +135,7 @@ pub enum Step {
     MonthByMonth,
 }
 
-const N: usize = 42;
+const N: usize = 43;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -149,6 +151,7 @@ const NAMES: [&str; N] = [
     "end: books",
     "end: tasks",
     "end: machines",
+    "end: reckoning",
     "end: gauges",
     "end: owners",
     "end: pay",
