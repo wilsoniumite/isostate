@@ -1048,7 +1048,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // hands: every employer of a short town gets the same share of what it asked
     // for, and carries into next month what it got
-    let Lf_wanted = Lf.clone();
     crate::hands::ration(&short, &supply, &et, &ft, &mut Lex, &mut Lf);
     #[cfg(feature = "wage-trace")]
     for line in &mut st.wage_trace {
@@ -1077,30 +1076,23 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             q.min(K[i])
         })
         .collect();
-    // what each works asks of its inputs: what it would run if it had them, its
-    // plan at the price and the wage (`agents::plant`, with the merchants' take)
-    // on all it has built, at the share of the hands it wanted that the town had.
-    // A works short of an input keeps asking for it, so the shortage reaches the
-    // price and the mines (docs/rules/works.md, M). It runs, and buys, no more
-    // than `q_des` of what it gets.
-    let q_ask: Vec<f64> = (0..NFI)
-        .map(|i| {
-            if !(l[i] > 0.0) {
-                return 0.0;
-            }
-            let hands = if Lf_wanted[i] > 0.0 { (Lf[i] / Lf_wanted[i]).min(1.0) } else { 1.0 };
-            (K[i] * ufirm[i] * hands).min(K[i]).max(q_des[i])
-        })
-        .collect();
+    // what each works' hands work up at a full fill (docs/rules/works.md, M)
+    let worked: Vec<f64> = (0..NFI).map(|i| if l[i] > 0.0 { Lf[i] / l[i] } else { 0.0 }).collect();
 
     lap(&mut laps, Step::MonthLabour);
     // ---------------- the asks of every buyer, line by line (ledger.rs)
     let mut req_f = Mat::zeros(NFI, G);
     for i in 0..NFI {
         for &g in &goods_of[i] {
-            req_f[(i, g)] = q_ask[i] * a[(i, g)];
+            // works (docs/rules/works.md, M): an input that came short last month is
+            // asked for grossed up by its own fill, so a works whose input never
+            // comes keeps asking for what its hands would use of it; the others as
+            // the hands it hired on its expected fill can use them (`q_des`)
+            let f = if st.fill.rows > ft[i] && st.fill.cols > g { st.fill[(ft[i], g)] } else { 1.0 };
+            let short = if worked[i] > 0.0 && f < 1.0 { (worked[i] / f.max(1e-12)).min(K[i]) } else { 0.0 };
+            req_f[(i, g)] = q_des[i].max(short) * a[(i, g)];
         }
-        let heat_need = q_ask[i] * h[i];
+        let heat_need = q_des[i] * h[i];
         for (k, &g) in fuels.iter().enumerate() {
             req_f[(i, g)] += heat_need * hshare[(i, k)] / heat_f[k];
         }
