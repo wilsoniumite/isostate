@@ -1,6 +1,6 @@
 # The reckoning: what a thing costs to make here
 
-Written on 18 December 2026 by Claude, as a second answer to Stella's question of that day (quoted in [hours.md](hours.md)), after her blog, both papers, the labour repository and the game were read again. She said: "yeah, write them up and send them to the managing session". The other page of that answer is [opening.md](opening.md). Piece 1 is built, and its rules are [rules/reckoning.md](../rules/reckoning.md); the rest is not. This page takes "One reckoning" out of [works.md](works.md), where it was the last piece of its line, and makes it a piece of its own, built first.
+Written on 18 December 2026 by Claude, as a second answer to Stella's question of that day (quoted in [hours.md](hours.md)), after her blog, both papers, the labour repository and the game were read again. She said: "yeah, write them up and send them to the managing session". The other page of that answer is [opening.md](opening.md). Piece 1 is built, and its rules are [rules/reckoning.md](../rules/reckoning.md); the rest is not. This page takes "One reckoning" out of [works.md](works.md), where it was the last piece of its line, and makes it a piece of its own, built first. Since 19 December piece 2 is taken up by [supply.md](supply.md), where a plan reads the price it leaves, and the rate in piece 3 is given ([given.md](given.md)).
 
 ## Today
 

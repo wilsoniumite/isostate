@@ -2,6 +2,8 @@
 
 Written on 18 December 2026 by Claude, with [hours.md](hours.md), as the two answers to Stella's question of that day (quoted there). She said yes to both designs. This page takes over W4 of [works.md](works.md), "Savings and interest", and makes it a piece of its own, built earlier. Nothing here is built.
 
+**19 December 2026:** the rate is given, 10% a year in goods ([given.md](given.md)). R1 to R5 and the bank are for after 1.0, and this page stands as their design. R1 was built that day on the branch `rate-season` and parked: the rate stood at its floor in every town.
+
 ## Today
 
 Waiting is priced in several places, each with a number picked by hand:
