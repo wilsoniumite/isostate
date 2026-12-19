@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
+
 **Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
 
 **Inventions keep history's calendar.** No invention comes before history had it. After its year it comes where the region makes what it needs, once its forerunners are known. A colony can run late, but never early. Nylon no longer turns up in 1804, to the hosiers' quiet relief.

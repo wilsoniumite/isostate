@@ -39,7 +39,10 @@
 //!   goes round a pit head at work, and works may fill the cell beside it
 //!   without ending it. An idle one is lost to a town that wants its cell.
 //!   A pit paying a hand's wage in royalty over the year also counts as
-//!   working.
+//!   working. Where no working of the good stands in a town and its buyers
+//!   stand short, the prospect reads what the best of them would pay
+//!   (`buyers_bid`), not the market's price, which for an ore nobody digs is
+//!   its ceiling; a site so reckoned must still sell at the market's price.
 //! - E. it goes deeper. Each unit raised from a cell lowers the richness the
 //!   hands meet there, `f / (1 + dug / (reserve * f))`, so the near deposits
 //!   are worked first and the workings move on as they tire.
@@ -423,7 +426,14 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             H,
             W,
         };
+        // the towns where a working of the good stands
+        let mut town_digs = vec![false; T];
+        for h in (0..N).filter(|&h| st.mine_opened[r * N + h] != 0 && st.catch[h] >= 0) {
+            town_digs[st.catch[h] as usize] = true;
+        }
         let mut per_town: Vec<Option<(f64, f64, f64, f64, f64)>> = vec![None; T];
+        // what the buyers' bid adds to a run's revenue over the market's, town by town
+        let mut lift = vec![0.0; T];
         // (the far cost: each town's hands' part of an hour's work, and its machines')
         let mut parts: Vec<Option<(f64, f64)>> = vec![None; T];
         for h in 0..N {
@@ -444,14 +454,26 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                     // its royalty is still counted in wages
                     let cl = crate::tasks::land_cost(st, C, P, t, s, w, &|g| pbar[(t, g)]);
                     // a run's revenue at the year's prices, or this month's for a good with none
-                    let p = crate::content::revenue(outs, |g| if pbar[(t, g)] > 0.0 { pbar[(t, g)] } else { st.price[(t, g)] });
+                    let at = |x: usize| if pbar[(t, x)] > 0.0 { pbar[(t, x)] } else { st.price[(t, x)] };
+                    // where no working of the good sells in the town and its buyers stand
+                    // short, the market's price says nothing of what the ore is worth: it
+                    // was made by nobody and is held under its ceiling. The prospect reads
+                    // what the best of those buyers would pay (`buyers_bid`), as the
+                    // ironmaster reckoned the ore beside his furnace.
+                    let short = !town_digs[t] && st.inv[(t, g)] < asked(st, t, g);
+                    let bid = if short { buyers_bid(st, C, P, t, g, w, &at) } else { 0.0 };
+                    let p = crate::content::revenue(outs, |x| if x == g { at(x).max(bid) } else { at(x) });
+                    lift[t] = p - crate::content::revenue(outs, at);
                     let v = (C.sector_A[s] * mult, in_unit, p, w, cl);
                     per_town[t] = Some(v);
                     v
                 }
             };
             let npr = p - crate::content::revenue(outs, |g| crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[h]) - in_unit;
-            if npr > 0.0 && w > 0.0 {
+            // a site is reckoned at the buyers' bid only where its make would sell at
+            // the market's price too: a working hires its hands at that price
+            // (`econ::step_month`), and one that could not would raise nothing
+            if npr - lift[t] > 0.0 && w > 0.0 {
                 // the far cost (docs/rules/far-cost.md): a pit's hands there do
                 // 1/(1 + c) of a hand's work, so the hands' part of its hour costs more
                 let cl = match far.as_deref() {
@@ -612,6 +634,40 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         }
     }
     ms
+}
+
+/// D. What the works of town t that buy good g would pay for a load of it at
+/// most: the best payer's margin, a run's sale less its other inputs, its
+/// heat at the cheapest fuel, its hands at wage `w` and its plant's rate and
+/// wear, over the loads of g the run takes. The ironmaster's reckoning of the
+/// ore he cannot buy: the margin is his to spend on digging it. One works' at
+/// most, never the sum of them, so it is bounded by what one buyer can pay.
+/// 0 where no works at work buys the good, or none would gain by it.
+pub fn buyers_bid(st: &State, C: &Content, P: &Params, t: usize, g: usize, w: f64, price: &dyn Fn(usize) -> f64) -> f64 {
+    let care = crate::care::method(C);
+    let scale = crate::city::scale(st, t).unwrap_or(1.0);
+    let heat_unit = C.fuel_goods.iter().filter(|&&f| C.heat[f] > 0.0 && price(f) > 0.0).map(|&f| price(f) / C.heat[f]).fold(f64::INFINITY, f64::min);
+    let mut best: f64 = 0.0;
+    for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_town[f] == t && st.f_K[f] > 0.0) {
+        let m = st.method(f);
+        if !(C.m_in[(m, g)] > 0.0) {
+            continue;
+        }
+        let prod = st.method_A[m] * (0.5 + 0.5 * st.know[(t, m)]) * scale;
+        let (fac, heat, l) = crate::econ::unit_factors(C, care, m, st.f_K[f], prod);
+        if !(fac.is_finite() && fac > 0.0 && heat.is_finite() && l.is_finite()) {
+            continue;
+        }
+        let sale = crate::content::revenue(&C.method_outputs[m], price);
+        let others: f64 = (0..C.G).filter(|&x| x != g && C.m_in[(m, x)] > 0.0).map(|x| C.m_in[(m, x)] * fac * price(x)).sum();
+        let fuel = if heat > 0.0 { heat * heat_unit } else { 0.0 };
+        let plant: f64 = (0..C.G).filter(|&x| C.m_cap[(m, x)] > 0.0).map(|x| C.m_cap[(m, x)] * price(x)).sum::<f64>() * (P.hurdle + P.depreciation) / 12.0;
+        let margin = (sale - others - fuel - l * w - plant) / (C.m_in[(m, g)] * fac);
+        if margin.is_finite() {
+            best = best.max(margin);
+        }
+    }
+    best
 }
 
 /// The workings' surface, written into the land shares the rule has just

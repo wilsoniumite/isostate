@@ -11,8 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: 1
-1750-1775 economy  0xf15f110fce00a814
-1750-1775 books    0xbbcd0de37d9f48b6
-1750-1775 news     0x19a208b68fd5bdee
-1750-1775 run.bin  0x5347718690377ca8
+# Taken: the pits piece: a prospect reads what its buyers would pay where
+# nobody digs the ore
+1750-1775 economy  0x4cc14c88f383a64f
+1750-1775 books    0x917700654e7b25da
+1750-1775 news     0x4dd2cf0d4054f4c1
+1750-1775 run.bin  0x1b16ad36f4329f31
