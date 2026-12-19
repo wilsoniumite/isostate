@@ -756,6 +756,9 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         if u < 0.25 && !building && K > 0.0 {
             st.f_K[fid] *= 0.85;
         }
+        if u > 0.65 && !building && K > 0.0 {
+            crate::plans::note(st, C, crate::plans::Kind::Growth, year, i, m, roi, pbar);
+        }
         if roi > P.hurdle && u > 0.65 && !building && K > 0.0 {
             // works: no more than the year's room in this town and trade allows
             let dK = works::growth_allowed(st, C, P, fid, K * 0.5f64.min(0.2 * roi / P.hurdle));
@@ -843,6 +846,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
     }
     let ev = evaluate_sites(st, C, P, i, m, &cand, K, pbar, wbar);
     let j = argmax(&ev.roi);
+    crate::plans::note(st, C, crate::plans::Kind::Sister, year, i, m, ev.roi[j], pbar);
     if ev.roi[j] < P.hurdle {
         return None;
     }

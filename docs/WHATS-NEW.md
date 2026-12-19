@@ -12,6 +12,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Marsh is left wild.** Fields, farmsteads and woods keep off the marsh, so its reeds and pools show. Land farmed to its last field still farms its marsh. The frogs were not consulted, but seem pleased.
 
+**Turnips are not magic.** Husbandry no longer raises the farms' corn, which an acre never gave more of. Farm machinery lifts a farm by the hours an acre it saves. Wages and the living now grow at England's pace, and hunger comes more often. The turnip growers will have to stop exaggerating.
+
 **A labourer's living, as historians count it.** The game now prices Allen's bare-bones basket: oats, beans, a little meat and butter, soap, linen, candles, fuel. A worker of 1750 earns about one family's baskets a year, where history says two to four. What the poor buy first is not to blame. A load of meat costs sixteen of grain, and the butcher has some explaining to do.
 
 **Rivers run where the planet made them.** Every river now follows the course the planet's water wore. The start page no longer offers Add bends. Games saved earlier keep their bends. The rivers were not consulted, and seem fine with it.
@@ -26,7 +28,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The dynamo arrives.** Copper wire, the telegraph and the dynamo are found now. With them come the power station, glass, concrete and the motor car. Nine inventions had each waited for another that waited for it, like two people holding a door.
 
-**The farm works as 1750's farms did.** A farm square takes as many hands as a real one did. A hand grows what a farmer of 1750 grew, and husbandry and machines raise it. A month's wage buys about nine rations of grain, near history's eight. The ploughmen of 1850 have been sent back to wait their turn.
+**The farm works as 1750's farms did.** A farm square takes as many hands as a real one did. A hand grows what a farmer of 1750 grew, and machines raise it. A month's wage buys about nine rations of grain, near history's eight. The ploughmen of 1850 have been sent back to wait their turn.
 
 **The graph draws more lines.** Market areas, town growth, residents, deposits and traffic now draw a line on the graph. Compare shows the older year's town discs on its side of the line. What's new shows its count again, having missed its own news for a day.
 

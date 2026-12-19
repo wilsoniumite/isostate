@@ -179,7 +179,6 @@ pub struct Params {
     pub pump_boost: f64,
     pub wagon_input: f64,
     pub wagon_boost: f64,
-    pub husbandry_boost: f64,
     pub farm_mach_boost: f64,
     pub farm_mach_input: f64,
     // land market
@@ -692,8 +691,13 @@ pub fn default_params() -> Params {
         pump_boost: 2.0,
         wagon_input: 0.002,
         wagon_boost: 0.6,
-        husbandry_boost: 0.6,
-        farm_mach_boost: 0.8,
+        // farm machinery's lift on the farm, a unit of the machines' quality q: at
+        // the ceiling q = 4 a farm takes a quarter of the hand's hours an acre (56 hours an
+        // acre of wheat in 1800 and 15 in 1900, Historical Statistics of the United States,
+        // series K 445, as the ceiling reads it, data/content.toml), and the same harvest on a
+        // quarter of the hours is 4^(1 - alpha) times the farm's make, the farm's alpha 0.2221
+        // (matter's rent): (4^0.7779 - 1) / 4 = 0.485
+        farm_mach_boost: 0.485,
         farm_mach_input: 0.0004,
         // land market
         land_theta: 3.0,
@@ -962,6 +966,9 @@ pub const FORGOTTEN: &[&str] = &[
     // railway's course, laid in every game since (its switch was off only on the island maker's land)
     "ways",
     "land.enabled", "land.globe.enabled", "land.fine", "land.land_fraction", "land.relief", "land.coarse_steps", "land.fine_steps", "land.erodibility", "land.deposition", "land.creep", "land.max_slope", "land.upland_lakes", "land.lowland_lake", "land.rain", "land.lakes",
+    // improved husbandry's free lift on farms and pastures, gone on 19 December 2026: the sources
+    // read give the corn an arable acre none and grass none (docs/designs/husbandry.md)
+    "husbandry_boost",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
