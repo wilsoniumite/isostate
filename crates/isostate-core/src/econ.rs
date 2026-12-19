@@ -1154,19 +1154,37 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     if let Some(line) = crate::tasks::orders(st, C, P) {
         ledger.ask((Buyer::WorksTasks, Trade::Plant), line);
     }
-    let mut proj_req = Mat::zeros(st.projects.len(), G);
+    // railways and canals (docs/rules/railways.md, "Where a line buys"): each line
+    // buys each material in the town along its way that serves it cheapest
+    crate::ways::choose_sellers(st, C, P);
+    let (mut proj_town, mut proj_who, mut proj_rows): (Vec<usize>, Vec<usize>, Vec<Vec<f64>>) = (Vec::new(), Vec::new(), Vec::new());
     for (k, pr) in st.projects.iter().enumerate() {
-        // railways (docs/rules/railways.md): the game's lines say how long they take,
-        // and order no more than the cash in hand will pay for
+        // the game's lines say how long they take, and order no more than the cash
+        // in hand will pay for
         let months = if pr.months > 0.0 { pr.months } else { 10.0 };
-        let rq = proj_req.row_mut(k);
+        let mut rq: Vec<f64> = (0..G).map(|g| pr.order[g].min(pr.need[g] / months)).collect();
+        crate::ways::within_means(pr, &mut rq, &pr.prices(&st.price));
+        // a row for each town it buys in, the first its own
+        let sellers: Vec<Vec<(usize, f64)>> = (0..G).map(|g| pr.sellers(g)).collect();
+        let mut towns = vec![pr.town];
         for g in 0..G {
-            rq[g] = pr.order[g].min(pr.need[g] / months);
+            for &(t, _) in &sellers[g] {
+                if rq[g] > 0.0 && !towns.contains(&t) {
+                    towns.push(t);
+                }
+            }
         }
-        crate::ways::within_means(pr, rq, st.price.row(pr.town));
+        for t in towns {
+            proj_town.push(t);
+            proj_who.push(k);
+            proj_rows.push((0..G).map(|g| sellers[g].iter().filter(|s| s.0 == t).map(|s| s.1 * rq[g]).sum()).collect());
+        }
     }
-    let proj_town: Vec<usize> = st.projects.iter().map(|pr| pr.town).collect();
-    ledger.ask((Buyer::Ways, Trade::Plant), Line::new(proj_town, (0..st.projects.len()).collect(), Fold::EachRow, proj_req));
+    let mut proj_req = Mat::zeros(proj_rows.len(), G);
+    for (r, row) in proj_rows.iter().enumerate() {
+        proj_req.row_mut(r).copy_from_slice(row);
+    }
+    ledger.ask((Buyer::Ways, Trade::Plant), Line::new(proj_town, proj_who, Fold::EachRow, proj_req));
     // state (docs/rules/state.md, "The university"): the university's rooms,
     // ordered of its town's builders as a railway orders its materials
     if let Some(line) = crate::university::rooms_order(st, C, P) {
@@ -1668,20 +1686,29 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
 
     let proj_pay = ledger.paid(C, &st.price, &[(Buyer::Ways, Trade::Plant)]);
-    let proj_got = ledger.got((Buyer::Ways, Trade::Plant)).unwrap();
+    let proj_line = ledger.line((Buyer::Ways, Trade::Plant)).unwrap();
     let mut proj_spend = 0.0;
+    // each row's materials are paid for in the town they were bought in
+    let mut pays = vec![0.0; st.projects.len()];
+    let mut got = Mat::zeros(st.projects.len(), G);
+    for (r, (&k, &t)) in proj_line.who.iter().zip(&proj_line.town).enumerate() {
+        pays[k] += proj_pay[r];
+        merch[t] += proj_pay[r];
+        sales_value[t] += proj_pay[r];
+        for g in 0..G {
+            got[(k, g)] += proj_line.got[(r, g)];
+        }
+    }
     for (k, pr) in st.projects.iter_mut().enumerate() {
-        let (pay, got) = (proj_pay[k], proj_got.row(k));
+        let pay = pays[k];
         // canals (docs/rules/canals.md): a way says what its navvies are paid on each
         // shilling of materials; the port's and the railways' three tenths otherwise
         let wages = crate::ways::navvy_share(pr) * pay;
         pr.navvy_pay = wages;
         pr.cash -= pay + wages;
         for g in 0..G {
-            pr.order[g] = (pr.order[g] - got[g]).max(0.0);
+            pr.order[g] = (pr.order[g] - got[(k, g)]).max(0.0);
         }
-        merch[pr.town] += pay;
-        sales_value[pr.town] += pay;
         hh_inc[pr.town] += wages;
         proj_spend += pay + wages;
     }
