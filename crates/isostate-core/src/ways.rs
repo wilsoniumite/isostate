@@ -18,12 +18,14 @@
 //!
 //! Lines being built count as laid when the next one is reckoned, so two projects
 //! of one year never pay twice for the cells they share, and the second is not
-//! credited with what the first already saves. A line that leans on another in
-//! this way does not open before it.
+//! credited with what the first already saves. A railway that leans on another in
+//! this way opens its own cells before it, in sections; a canal waits for it.
 //!
-//! The cost a line is set against is reckoned at prices somebody pays: the
-//! buying town's own for what its makers can supply, the country's makers' for
-//! the rest (`reckoned_price`), and rails marked up by the order book.
+//! The cost a line is set against is reckoned at prices somebody pays, each
+//! material where it comes cheapest to the line with the carting: a town's own
+//! price for what its makers can supply, the country's makers' for the rest
+//! (`reckoned_price`), and rails marked up by the order book. Each month a line
+//! buys along its way where the shelves hold it (`choose_sellers`).
 //!
 //! The module knows nothing about railways in particular. A [`Way`] says what is
 //! being built: what it costs to run on, what a cell of it is made of, how long
@@ -628,26 +630,128 @@ fn reckoned_price(st: &State, pbar: &Mat, g: usize, t: usize, need: f64, months:
     own * local + (1.0 - own) * local.max(makers)
 }
 
-/// What the promoters expect to pay for `need` bought in town `t`: the prices of
-/// `reckoned_price`, with the order-book good marked up by what the lines already
-/// building still have on order, measured in years of the whole country's make
-/// of it; and the way's wages on top for the navvies (`econ::step_month` pays them so).
-fn expected_cost(st: &State, C: &Content, way: &Way, pbar: &Mat, need: &[f64], t: usize) -> f64 {
+/// What it costs to cart a unit of weight from each town to the nearest cell
+/// of a line along `cells`, by the ways that stand (`State::dist`): infinity for
+/// a town that is not active or cannot reach it.
+pub fn reach(st: &State, cells: &[usize]) -> Vec<f64> {
+    (0..st.T_max)
+        .map(|t| {
+            if !st.town_active[t] || st.dist.rows <= t {
+                return f64::INFINITY;
+            }
+            cells.iter().map(|&c| st.dist[(t, c)]).fold(f64::INFINITY, f64::min)
+        })
+        .collect()
+}
+
+/// What the promoters expect to pay for `need`, bought along the way: each
+/// material where `reckoned_price` and the carting to the line (`reach`, at the
+/// island's freight, as every promoter's sum reckons it) come to least, with the
+/// order-book good marked up by what the lines already building still have on
+/// order, measured in years of the whole country's make of it; and the way's
+/// wages on top for the navvies (`econ::step_month` pays them so). Where no town
+/// has a price for a material, `home`'s reckoning is taken.
+fn expected_cost(st: &State, C: &Content, P: &Params, way: &Way, pbar: &Mat, need: &[f64], reach: &[f64], home: usize) -> f64 {
     let mut markup = 1.0;
     if let Some(gb) = way.order_book {
         let backlog: f64 = st.projects.iter().map(|pr| pr.order[gb]).sum();
         let made: f64 = (0..st.T_max).map(|i| st.town_prod_year[(i, gb)]).sum();
         markup += backlog / made.max(1.0);
     }
-    let price = |g: usize| reckoned_price(st, pbar, g, t, need[g], way.build_months);
-    C.sum_goods(|g| if need[g] > 0.0 { need[g] * price(g) * if Some(g) == way.order_book { markup } else { 1.0 } } else { 0.0 }) * (1.0 + way.wages)
+    let freight = crate::longrun::freight(st, P);
+    let mut delivered = vec![0.0; C.G];
+    for g in (0..C.G).filter(|&g| need[g] > 0.0) {
+        let mut best = f64::INFINITY;
+        for t in (0..st.T_max).filter(|&t| reach[t].is_finite()) {
+            let p = reckoned_price(st, pbar, g, t, need[g], way.build_months);
+            let d = p + freight * C.weight[g] * reach[t];
+            if p > 0.0 && d < best {
+                best = d;
+            }
+        }
+        delivered[g] = if best.is_finite() { best } else { reckoned_price(st, pbar, g, home, need[g], way.build_months) };
+    }
+    C.sum_goods(|g| if need[g] > 0.0 { need[g] * delivered[g] * if Some(g) == way.order_book { markup } else { 1.0 } } else { 0.0 }) * (1.0 + way.wages)
 }
 
-/// The cheaper of two towns to buy `need` in, by the promoters' own reckoning,
-/// and what they expect to pay there.
-fn cheaper_town(st: &State, C: &Content, way: &Way, pbar: &Mat, need: &[f64], a: usize, b: usize) -> (usize, f64) {
-    let (ca, cb) = (expected_cost(st, C, way, pbar, need, a), expected_cost(st, C, way, pbar, need, b));
-    if ca <= cb { (a, ca) } else { (b, cb) }
+/// The town whose hands dig a line, and whose market supplies what no other
+/// town has a price for: the market town of the middle of its new cells (of its
+/// route, where it has none), or `a` where that cell has none that is active.
+fn home_town(st: &State, path: &[usize], new_cells: &[usize], a: usize) -> usize {
+    let cells = if new_cells.is_empty() { path } else { new_cells };
+    let Some(&c) = cells.get(cells.len() / 2) else { return a };
+    match st.catch[c] {
+        t if t >= 0 && st.town_active[t as usize] => t as usize,
+        _ => a,
+    }
+}
+
+/// Each month, before the materials are asked for (`econ::step_month`): every
+/// railway's and canal's line chooses where to buy this month's order of each
+/// material it still owes, as a contractor did. Of the towns that can reach the
+/// line and have a price for it, it goes to the one where the price and the
+/// carting from there to the nearest cell of the line (`reach`, at that town's
+/// freight) come to least, and takes what that town's shelves hold, then to the
+/// next, until its order is placed. A town whose day's trade was short of the
+/// good last month (`State::fill` under one) has nothing on its shelves for
+/// plant, which waits for the day's trade (tree.md). The lines go in the order
+/// they were promoted, and what one has taken of a town's shelves is not there
+/// for the next. What no shelf holds is ordered where it is cheapest of the
+/// towns whose shelves served the day's trade, or else where it is cheapest.
+pub fn choose_sellers(st: &mut State, C: &Content, P: &Params) {
+    let G = C.G;
+    // what each town's shelves hold for plant, as the lines take it
+    let mut shelf: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+    let mut buys: Vec<(usize, Vec<(usize, usize, f64)>)> = Vec::new();
+    for (k, pr) in st.projects.iter().enumerate() {
+        if pr.way != RAILWAY && pr.way != CANAL {
+            continue;
+        }
+        let months = if pr.months > 0.0 { pr.months } else { 10.0 };
+        let owed: Vec<usize> = (0..G).filter(|&g| pr.order[g] > 0.0).collect();
+        let reach = reach(st, &pr.cells);
+        let mut buy: Vec<(usize, usize, f64)> = Vec::new();
+        for g in owed {
+            let want = pr.order[g].min(pr.need[g] / months);
+            // the towns that have it, cheapest delivered first
+            let mut towns: Vec<(f64, usize)> = (0..st.T_max)
+                .filter(|&t| reach[t].is_finite() && st.priced.get(t * G + g).copied().unwrap_or(true))
+                .filter_map(|t| {
+                    let p = st.price[(t, g)];
+                    (p > 0.0 && p.is_finite()).then(|| (p + crate::carriage::freight_at(st, P, t) * C.weight[g] * reach[t], t))
+                })
+                .collect();
+            if towns.is_empty() || !(want > 0.0) {
+                continue;
+            }
+            towns.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+            let served = |t: usize| st.fill.rows > t && st.fill[(t, g)] >= 1.0;
+            let mut left = want;
+            for &(_, t) in &towns {
+                if left <= 0.0 {
+                    break;
+                }
+                let held = shelf.entry((t, g)).or_insert_with(|| if served(t) { st.inv[(t, g)].max(0.0) } else { 0.0 });
+                let take = left.min(*held);
+                if take > 0.0 {
+                    *held -= take;
+                    left -= take;
+                    buy.push((g, t, take / want));
+                }
+            }
+            if left > 0.0 {
+                let t = towns.iter().find(|&&(_, t)| served(t)).unwrap_or(&towns[0]).1;
+                match buy.iter_mut().find(|b| b.0 == g && b.1 == t) {
+                    Some(b) => b.2 += left / want,
+                    None => buy.push((g, t, left / want)),
+                }
+            }
+        }
+        buys.push((k, buy));
+    }
+    for (k, buy) in buys {
+        st.projects[k].buy = buy;
+    }
 }
 
 /// Subscriptions from the landlords (35 per cent of their cash) and households
@@ -840,6 +944,7 @@ fn note_year(st: &State, P: &Params, way: &Way, book: &mut WayBook, year: i64) {
 fn project(way: &Way, serves: u8, a: usize, b: usize, target: usize, town: usize, path: Vec<usize>, new: Vec<usize>, need: Vec<f64>, raised: f64, subs: Vec<(bool, usize, f64)>, year: i64, roi: f64, cost: f64, W: usize) -> Project {
     let length = path_length(&path, W);
     Project {
+        buy: Vec::new(),
         a,
         b,
         spur: serves != SERVES_TRUNK && serves != SERVES_TOWN,
@@ -923,7 +1028,8 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
         }
         let (local, trade) = net.sums(st, P, way, &path, &new_cells, &[a_, b_]);
         let need = materials(way, &st.world, &path, &new_cells);
-        let (buy_town, cost) = cheaper_town(st, C, way, pbar, &need, a_, b_);
+        let home = home_town(st, &path, &new_cells, a_);
+        let cost = expected_cost(st, C, P, way, pbar, &need, &reach(st, &path), home);
         let roi = way.induced * (local + trade) / cost.max(1e-9);
         if roi < way.hurdle {
             book.pair_cooldown.insert((a_, b_), year + 4);
@@ -933,7 +1039,7 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
             book.pair_cooldown.insert((a_, b_), year + 2);
             continue;
         };
-        let pr = project(way, SERVES_TRUNK, a_, b_, nb, buy_town, path, new_cells, need, raised, subs, year, roi, cost, W);
+        let pr = project(way, SERVES_TRUNK, a_, b_, nb, home, path, new_cells, need, raised, subs, year, roi, cost, W);
         let mut ev = if pr.new.is_empty() {
             // (a way that floats) nothing new but the cut between two lines that lie
             // side by side: told as what it is, not as so many km of new line
@@ -1055,7 +1161,8 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
         let serve: Vec<usize> = if serves == SERVES_TOWN { vec![town] } else { Vec::new() };
         let (local, trade) = net.sums(st, P, way, &path, &new_cells, &serve);
         let need = materials(way, &st.world, &path, &new_cells);
-        let (buy_town, cost) = cheaper_town(st, C, way, pbar, &need, town, jt);
+        let home = home_town(st, &path, &new_cells, town);
+        let cost = expected_cost(st, C, P, way, pbar, &need, &reach(st, &path), home);
         let roi = way.induced * (local + trade) / cost.max(1e-9);
         if roi < way.hurdle {
             book.spot_cooldown.insert(target, year + way.cool_years);
@@ -1065,7 +1172,7 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
             book.spot_cooldown.insert(target, year + 2);
             continue;
         };
-        st.projects.push(project(way, serves, town, jt, target, buy_town, path, new_cells, need, raised, subs, year, roi, cost, W));
+        st.projects.push(project(way, serves, town, jt, target, home, path, new_cells, need, raised, subs, year, roi, cost, W));
         crate::rail_course::promoted(st, C, P, way.id, year);
         crate::canals::promoted(st, C, P, way.id, year);
         net = Net::new(st, P, way);
@@ -1116,7 +1223,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
         // about the 35 to 8 in which the two subscribe.
         let months = if pr.months > 0.0 { pr.months } else { 10.0 };
         let rq: Vec<f64> = (0..pr.order.len()).map(|g| pr.order[g].min(pr.need[g] / months)).collect();
-        let mut short = month_bill(&rq, st.price.row(pr.town), navvy_share(&pr)) - pr.cash;
+        let mut short = month_bill(&rq, &pr.prices(&st.price), navvy_share(&pr)) - pr.cash;
         for (n, t) in [pr.a, pr.b].into_iter().enumerate() {
             if short <= 0.0 || (n == 1 && pr.b == pr.a) {
                 continue;
@@ -1139,11 +1246,14 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
             keep.push(pr);
             continue;
         }
-        // A line that runs over, or branches from, one still building waits for it:
-        // a branch does not open onto a junction that is not there yet. (The other
-        // line was promoted first and cannot be waiting for this one.)
+        // Where a line runs over, or branches from, one still building, it opens
+        // what is its own and the other lays the cells they share when it opens:
+        // lines opened in sections, as their contractors finished them (railways.md,
+        // "Opened in sections"). A way that floats waits for the other: its links
+        // run through the cells they share, and a cut with no water in it is no canal.
         let layer = (way.layer)(st);
-        if pr.cells.iter().any(|c| layer[*c] == 0 && !pr.new.contains(c)) {
+        let waits_on = pr.cells.iter().filter(|c| layer[**c] == 0 && !pr.new.contains(c)).count();
+        if waits_on > 0 && way.wharf.is_some() {
             keep.push(pr);
             continue;
         }
@@ -1205,10 +1315,20 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
                 way.words.kind,
                 if first { 1.0 } else { way.words.weight },
                 title,
-                format!(
-                    "{:.0} km of {}, begun in {}. Freight between the towns now moves at a fraction of the carting cost.",
-                    pr.length_km, way.words.track, pr.start
-                ),
+                if waits_on > 0 {
+                    format!(
+                        "{:.0} km of {}, begun in {}, opened in sections: the {:.0} km it shares with lines still building open when they do.",
+                        pr.length_km,
+                        way.words.track,
+                        pr.start,
+                        2.0 * waits_on as f64
+                    )
+                } else {
+                    format!(
+                        "{:.0} km of {}, begun in {}. Freight between the towns now moves at a fraction of the carting cost.",
+                        pr.length_km, way.words.track, pr.start
+                    )
+                },
             );
             ev.town = Some(a_);
             ev.cell = Some(st.town_node[a_]);
@@ -1395,6 +1515,70 @@ mod tests {
         progress(&mut st, &default_content(), &way, 1800.6, &mut Vec::new());
         assert!((st.projects[0].cash - 2.0).abs() < 1e-12 && st.lord_cash[a] == 9.0 && st.lord_cash[b] == 9.0);
         assert_eq!(st.hh_cash[b], 1e9);
+    }
+
+    /// railways.md, "Where a line buys": a line goes past a town whose day's trade
+    /// took all its stone to the next that has some on its shelves, and a second
+    /// line finds those shelves as the first left them.
+    #[test]
+    fn a_line_buys_where_the_shelves_hold_it() {
+        let (mut st, way) = island();
+        let (P, C) = (default_params(), default_content());
+        let g = C.gi("stone");
+        let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
+        let (a, b, c) = (act[0], act[1], act[2]);
+        let path = a_line(&st, &way);
+        let need = materials(&way, &st.world, &path, &path);
+        let W = st.world.W;
+        for _ in 0..2 {
+            st.projects.push(project(&way, SERVES_TRUNK, a, b, path[path.len() - 1], a, path.clone(), path.clone(), need.clone(), 1e9, Vec::new(), 1800, 0.1, 1.0, W));
+        }
+        let want = need[g] / way.build_months;
+        st.fill = Mat::filled(st.T_max, C.G, 1.0);
+        st.price = Mat::filled(st.T_max, C.G, 1.0);
+        // the line's own town is cheapest and has stone, but its day's trade took it all
+        st.fill[(a, g)] = 0.3;
+        st.inv[(a, g)] = 1e9;
+        // the next holds one line's month of it; a dearer one holds plenty
+        st.inv[(b, g)] = want;
+        st.price[(b, g)] = 1.5;
+        st.inv[(c, g)] = 1e9;
+        st.price[(c, g)] = 1e6;
+        for t in act.iter().copied().filter(|&t| t != a && t != b && t != c) {
+            st.inv[(t, g)] = 0.0;
+        }
+        choose_sellers(&mut st, &C, &P);
+        assert_eq!(st.projects[0].sellers(g), vec![(b, 1.0)]);
+        assert_eq!(st.projects[1].sellers(g), vec![(c, 1.0)]);
+        // a material it has all of is bought nowhere
+        st.projects[0].order[g] = 0.0;
+        choose_sellers(&mut st, &C, &P);
+        assert!(st.projects[0].buy.iter().all(|x| x.0 != g));
+    }
+
+    /// railways.md, "Opened in sections": a line whose materials are in opens its
+    /// own cells though the line it runs over is still building, which lays the
+    /// cells they share when it opens.
+    #[test]
+    fn a_line_opens_in_sections() {
+        let (mut st, way) = island();
+        let C = default_content();
+        let W = st.world.W;
+        let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
+        let first = a_line(&st, &way);
+        let need = materials(&way, &st.world, &first, &first);
+        st.projects.push(project(&way, SERVES_TRUNK, act[0], act[1], first[first.len() - 1], act[0], first.clone(), first.clone(), need.clone(), 1e9, Vec::new(), 1800, 0.1, 1.0, W));
+        // a second line over the first's cells and two of its own, all its materials in
+        let own: Vec<usize> = (0..st.N).filter(|c| !first.contains(c) && st.world.land[*c]).take(2).collect();
+        let second: Vec<usize> = first.iter().copied().chain(own.iter().copied()).collect();
+        let mut pr = project(&way, SERVES_TRUNK, act[0], act[2], own[1], act[0], second, own.clone(), need, 1e9, Vec::new(), 1801, 0.1, 1.0, W);
+        pr.order.iter_mut().for_each(|q| *q = 0.0);
+        st.projects.push(pr);
+        let mut events = Vec::new();
+        progress(&mut st, &C, &way, 1802.5, &mut events);
+        assert_eq!(st.projects.len(), 1, "the second line opened");
+        assert!(own.iter().all(|&c| st.rail[c] == 1) && first.iter().all(|&c| st.rail[c] == 0));
+        assert!(events.iter().any(|e| e.text.contains("in sections")), "{events:?}");
     }
 
     #[test]

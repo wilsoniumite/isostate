@@ -565,11 +565,18 @@ impl<'a, 's> Kit<'a, 's> {
                 }
                 continue;
             }
-            // the wall between its openings, a storey at a time
+            // the wall between its openings, a storey at a time, counted from the ground: only the
+            // storeys from `lo` up. (A wall that stands on another, a storey added on top of a
+            // block, once drew every storey below its foot as well, over the wall it stands on: a
+            // band of its own colour fighting the lower wall's, and the first one upside down.)
             let rows = ((hi / STOREY - 1e-3).ceil() as i32).max(1);
-            let row_of = |o: &Opening| (((o.y + o.h * 0.5) / STOREY).floor() as i32).clamp(0, rows - 1);
-            for row in 0..rows {
-                let (ra, rb) = (if row == 0 { lo } else { row as f32 * STOREY }, if row == rows - 1 { hi } else { (row + 1) as f32 * STOREY });
+            let first = ((lo / STOREY + 1e-3).floor() as i32).clamp(0, rows - 1);
+            let row_of = |o: &Opening| (((o.y + o.h * 0.5) / STOREY).floor() as i32).clamp(first, rows - 1);
+            for row in first..rows {
+                let (ra, rb) = (if row == first { lo } else { row as f32 * STOREY }, if row == rows - 1 { hi } else { (row + 1) as f32 * STOREY });
+                if rb - ra < 1e-5 {
+                    continue;
+                }
                 let mut here: Vec<&Opening> = s.ops.iter().filter(|o| row_of(o) == row).collect();
                 here.sort_by(|p, q| p.u.total_cmp(&q.u));
                 let mut at = 0.0;
@@ -1315,6 +1322,25 @@ mod tests {
         k.walls(&rg, -0.003, 2.0 * STOREY, &WALL, [Side::with(&ops), Side::NONE, Side::NONE, Side::NONE], true, true);
         assert_eq!(flat.triangles(), 2 * (1 + ops.len()));
         assert!(flat.triangles() * 5 < b.triangles());
+    }
+
+    #[test]
+    fn a_wall_that_stands_on_another_is_built_from_its_own_foot() {
+        // a storey added on top of a block: its windows in its own storey, and nothing of it
+        // below its foot (once every storey under it was drawn again, the first upside down)
+        let pal = Palette::standard();
+        let site = Site::level(Vec3::ZERO, 0.0);
+        let rg = Range::rect(-0.03, 0.03, -0.01, 0.01);
+        let foot = 3.0 * STOREY - 0.0004;
+        let ops = [Opening { u: 0.015, y: 3.0 * STOREY + 0.006, w: 0.01, h: 0.01, kind: Open::Casement }, Opening { u: 0.045, y: 3.0 * STOREY + 0.006, w: 0.01, h: 0.01, kind: Open::Casement }];
+        for detail in [Detail::Near, Detail::Play] {
+            let mut b = MeshBuf::default();
+            let mut k = kit_on(&mut b, &site, &pal, detail);
+            k.walls(&rg, foot, 4.0 * STOREY, &WALL, [Side::with(&ops), Side::NONE, Side::with(&ops), Side::NONE], false, true);
+            assert!(b.is_sound());
+            let low = b.pos.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+            assert!(low >= foot - 1e-5, "{detail:?}: the wall reaches down to {low}, under its foot at {foot}");
+        }
     }
 
     #[test]

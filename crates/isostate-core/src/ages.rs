@@ -395,6 +395,22 @@ fn crowd(st: &State, P: &Params, t: usize, y: f64) -> f64 {
     c * (1.0 - crate::peopling::drains(&P.people, y))
 }
 
+/// Town `t`'s hazards this year at `y` baskets a head: the bare living's,
+/// lowered by food and the medicine it knows, and crowding's toll less what
+/// drains save. Its deaths die at them, and its schooled women's births answer
+/// to them (`births::low`). A dearth's deaths are on top (`year`).
+pub fn town_hazards(st: &State, C: &Content, P: &Params, t: usize, y: f64) -> [f64; GROUPS] {
+    hazards(&P.ages, P.people.y_still, y, crowd(st, P, t, y), &medicine(st, C, P, t))
+}
+
+/// The hazards a rich country dies at, where the schooled way's children a
+/// woman were read (`births::rich`): every idea of medicine the content has,
+/// known whole, fed full, uncrowded.
+pub fn rich_hazards(C: &Content, P: &Params) -> [f64; GROUPS] {
+    let cures: Vec<[f64; 3]> = (0..C.NT).filter(|&k| is_cure(C, k)).map(|k| C.tech_medicine[k]).collect();
+    births::rich(&P.ages, P.people.y_still, &cures)
+}
+
 /// As the first year opens (`sim::start_from`, after the warm-up, with each
 /// town's baskets a head): the income each town's schooling is bought with
 /// set to the warm-up's, and nobody yet gone. The rows were made before the
@@ -500,6 +516,8 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
     // the children a woman that replace a people at a bare living, from the hazards there
     // with nothing known of medicine, whatever the island knows (docs/rules/people.md)
     let r0 = births::r0(&hazards(ap, P.people.y_still, P.people.y_still, 0.0, NOTHING));
+    // and the hazards a rich country dies at, where the schooled way's children were read
+    let rich = rich_hazards(C, P);
     let mut rate = vec![0.0; T];
     for t in 0..T {
         let yt = y.get(t).copied().unwrap_or(0.0);
@@ -530,8 +548,10 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         // only where the start gives the frontier its rule (`frontier.enabled`, a seam
         // the start sets: docs/rules/frontier.md)
         let lifted = if P.frontier.enabled { st.frontier.lifted.get(t).copied().unwrap_or(0.0) } else { 0.0 };
+        // the year's hazards, which the schooled way's births answer to and the deaths die at
+        let h = town_hazards(st, C, P, t, yt);
         // the young's living now against the living each age's women grew up in
-        let f = births::Fertility { r0, y: yt, lift: 1.0 + P.frontier.births * lifted };
+        let f = births::Fertility { r0, low: births::low(&h, &rich), y: yt, lift: 1.0 + P.frontier.births * lifted };
         let (b, women) = births::births(&c, &f);
         sums.women += women;
         let (w, held) = births::women_raised(&c, yt);
@@ -539,7 +559,6 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         sums.raised_held += held;
         st.ages.town_y_raised[t] = if w > 0.0 { held / w } else { f64::NAN };
         st.ages.town_births[t] = b;
-        let h = hazards(ap, P.people.y_still, yt, crowd(st, P, t, yt), &medicine(st, C, P, t));
         let mut dead = c.deaths(&h);
         let x = P.people.dearth * crate::peopling::town_dearth(st, P, t) * n0;
         let more = c.more_deaths(&dead, x, ap.dearth, frail);

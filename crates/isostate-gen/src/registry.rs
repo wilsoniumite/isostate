@@ -249,6 +249,19 @@ fn churches(detail: Detail, pal: &Palette) -> Vec<Specimen> {
         .collect()
 }
 
+fn campuses(detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    use crate::town::campus;
+    [(1850, 400.0f32, "a university of one quad, founded 1850"), (1900, 1800.0, "a university of four quads, founded 1900"), (1965, 2400.0, "a university of five quads, founded 1965")]
+        .into_iter()
+        .map(|(founded, most, name)| {
+            let students: Vec<(i32, f32)> = (0..=30).map(|y| (founded + y, most * (y as f32 / 30.0).max(0.1))).collect();
+            let (w, d) = campus::ground(most);
+            let laid = campus::lay(&crate::works::site::Plot::rect(w, d), &campus::built(&students), Seed::of(founded as u32));
+            specimen(name, |m, site| campus::campus(&mut m.solid, site, &laid, founded + 30, detail, pal))
+        })
+        .collect()
+}
+
 fn stations(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     vec![specimen("station", |m, site| town::station(&mut m.solid, site, detail, pal))]
 }
@@ -504,6 +517,7 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "works on its plot", class: Class::Building, covers: &["works/site::site"], build: works_sites, levels: true },
     Entry { name: "farmstead", class: Class::Building, covers: &["farm::farmstead"], build: farmsteads, levels: true },
     Entry { name: "church", class: Class::Building, covers: &["town/church::church"], build: churches, levels: true },
+    Entry { name: "campus", class: Class::Building, covers: &["town/campus::campus"], build: campuses, levels: true },
     Entry { name: "station", class: Class::Building, covers: &["town/station::station"], build: stations, levels: true },
     Entry { name: "market hall", class: Class::Building, covers: &["town/market::market_hall"], build: market_halls, levels: true },
     Entry { name: "market cross", class: Class::Structure, covers: &["town/market::market_cross"], build: market_crosses, levels: true },

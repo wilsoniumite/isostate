@@ -2446,15 +2446,21 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
             // how full the cell is, so an old middle is one mass and the young
             // ground at a town's edge is closes with a thread of roofs through
             // them. A town in the hills is slate over stone.
+            // The mass is the town's blocks, not its square: the streets between its closes
+            // are left the light of its ground, as a town plan draws them, some 12 m wide and
+            // never under half a pixel, so that from across the island a town is the shape of
+            // its streets and blocks and not a dark square for each 2 km it fills.
             let roofs = select(paint.town_roofs_far.rgb, paint.town_roofs_far_hills.rgb, sp.terr >= 2u);
             let mass = ground.town_kept * sp.far;
+            let street = band(cut_edge(sp.bl, sp.close), max(0.003, 0.5 * sp.foot), sp.foot) * mass;
             if (sp.town_open && sp.filled) {
                 // a filled square's park: from far off a deep green in the roofs
                 c = mix(park(sp), roofs, mass * 0.25);
             } else if (sp.town_open) {
-                c = mix(town_edge(sp), roofs, mass * 0.9 * sp.dense);
+                c = mix(town_edge(sp), roofs, mass * 0.9 * sp.dense * (1.0 - street));
             } else {
-                c = mix(town(sp), roofs, mass * (0.42 + 0.45 * sp.dense));
+                c = mix(town(sp), roofs, mass * (0.42 + 0.45 * sp.dense) * (1.0 - street));
+                c = mix(c, paint.cobbles.rgb, 0.8 * street);
             }
         }
         case DERELICT: { c = derelict(sp); }
