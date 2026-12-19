@@ -273,12 +273,29 @@ pub enum Edge {
 /// along it in the plot's frame. A side marked `Rail` with no line within
 /// `JOIN` of it is a wall to the plan, and no siding is drawn that does not
 /// meet the line.
+///
+/// A works that outgrew its plot and took in the ground about it keeps what
+/// it built where it built it: `before` is the plot it had, and the stages
+/// built before it grew are laid out on that one (`Grown`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plot {
     pub outline: Vec<(f32, f32)>,
     pub edges: Vec<Edge>,
     pub since: Vec<i32>,
     pub line: Vec<(f32, f32)>,
+    pub before: Option<Box<Grown>>,
+}
+
+/// The plot a works had before it took in more ground: that plot, in its
+/// own frame; where its origin lies in the frame of the plot it grew into
+/// (the two are turned alike, and their fronts lie along one line, so the
+/// gate stays on the road); and the first year of the new ground. The stages
+/// a works built before that year stand where they were built on it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Grown {
+    pub plot: Plot,
+    pub at: (f32, f32),
+    pub from: i32,
 }
 
 impl Plot {
@@ -289,7 +306,13 @@ impl Plot {
         if n > 0 {
             edges[0] = Edge::Road;
         }
-        Plot { outline, edges, since: vec![i32::MIN; n], line: Vec::new() }
+        Plot { outline, edges, since: vec![i32::MIN; n], line: Vec::new(), before: None }
+    }
+
+    /// The same plot, grown out of `before`, whose origin lies at `at` in this one's frame, from `from` on.
+    pub fn grown_from(mut self, before: Plot, at: (f32, f32), from: i32) -> Plot {
+        self.before = Some(Box::new(Grown { plot: before, at, from }));
+        self
     }
 
     /// The same plot with the railway running by it along `line` (points in the plot's frame).
@@ -885,15 +908,14 @@ fn core_cover(kind: Kind, process: &Process, size: f32, whole: f32, year: i32, w
 /// `year` is the year the plan is drawn for: the open yards, the siding and
 /// the wharf go by what the plot's sides face then, while each stage's
 /// buildings were placed by what they faced when it was built.
-pub fn plan(kind: Kind, process: &Process, stages: &[Stage], plot: &Plot, year: i32, seed: Seed, pal: &Palette) -> Plan {
-    assert!(plot.is_sound(), "a plot must be convex with its front along x: {plot:?}");
-    let whole = plot;
-    // a workshop's plot has no room for a siding or a quay: its railway and its water are walls to it
+/// A plot as the plan takes it: a workshop's plot has no room for a siding or
+/// a quay, so its railway and its water are walls to it; and a side faces the
+/// railway only where a siding can be led out to the line, where the line
+/// runs within `JOIN` of some point of it.
+fn demote(plot: &Plot) -> Plot {
     let small = { let b = plot.bounds(); (b.1 - b.0).min(b.3 - b.2) < 0.12 };
-    // and a side faces the railway only where a siding can be led out to the line: where the
-    // line runs within `JOIN` of some point of it
     let joins = |i: usize| plot.line.len() >= 2 && [0.1f32, 0.3, 0.5, 0.7, 0.9].into_iter().any(|t| off_line(&plot.line, plot.along(i, t, 0.0)) <= JOIN);
-    let demoted = Plot {
+    Plot {
         edges: plot
             .edges
             .iter()
@@ -905,53 +927,111 @@ pub fn plan(kind: Kind, process: &Process, stages: &[Stage], plot: &Plot, year: 
             })
             .collect(),
         ..plot.clone()
-    };
-    let plot = &demoted;
-    let stages: Vec<Stage> = if stages.is_empty() { vec![Stage { year: 1800, size: 1.0 }] } else { stages.to_vec() };
+    }
+}
+
+/// What has been laid out of a works: what stands on its plot, in the
+/// plot's frame, and what the stages after it go by.
+struct Laying {
+    /// the ground taken: the cart yard, the counting house's and the lane's (the first
+    /// `reserved`), then every building
+    taken: Vec<(f32, f32, f32, f32)>,
+    reserved: usize,
+    /// which of the boxes taken is the counting house's, and its ground
+    office_box: Option<usize>,
+    office_ground: Option<(f32, f32, f32, f32)>,
+    parts: Vec<Part>,
+    gx: f32,
+    gw: f32,
+    cart_yard: (f32, f32, f32, f32),
+    gate: (f32, f32),
+    lane: Option<((f32, f32), (f32, f32), f32)>,
+    squeezed: usize,
+    dropped: usize,
+    last_core: Option<(f32, f32)>,
+    stored: f32,
+}
+
+impl Laying {
+    /// The same, moved by `by`: into the frame of the plot it grew into.
+    fn moved(mut self, by: (f32, f32)) -> Laying {
+        let at = |p: (f32, f32)| (p.0 + by.0, p.1 + by.1);
+        for t in &mut self.taken {
+            *t = (t.0 + by.0, t.1 + by.1, t.2 + by.0, t.3 + by.1);
+        }
+        for p in &mut self.parts {
+            (p.x, p.z) = at((p.x, p.z));
+        }
+        self.office_ground = self.office_ground.map(|o| (o.0 + by.0, o.1 + by.1, o.2, o.3));
+        self.gx += by.0;
+        self.cart_yard = (self.cart_yard.0 + by.0, self.cart_yard.1 + by.1, self.cart_yard.2, self.cart_yard.3);
+        self.gate = at(self.gate);
+        self.lane = self.lane.map(|(a, b, w)| (at(a), at(b), w));
+        self.last_core = self.last_core.map(at);
+        self
+    }
+}
+
+/// Lay out the buildings of a works' stages on its plot (already `demote`d):
+/// the gate, the cart yard, the counting house's ground and the lane, then
+/// each stage's process buildings, its counting house and its stores. A plot
+/// grown out of another (`Plot::before`) has the stages built before it grew
+/// laid out on that one first, and they stand where they stood.
+fn lay(kind: Kind, process: &Process, stages: &[Stage], plot: &Plot, seed: Seed, pal: &Palette) -> Laying {
     let founded = stages[0].year;
     let (bx0, bx1, bz0, bz1) = plot.bounds();
     let (pw, pd) = (bx1 - bx0, bz1 - bz0);
     let span = pw.hypot(pd);
     let mut field = Field::new(plot);
     let incoming = process.incoming(founded);
-    let held = process.incoming(year);
-
-    // the gate, off the middle of the front, and the cart yard inside it
-    let (fa, fb) = plot.side(0);
-    let gw = (0.022 * grain(stages[0].size)).min((fb.0 - fa.0).abs() * 0.4);
-    let gx = fa.0 + (fb.0 - fa.0) * (0.36 + 0.28 * seed.pick(40));
-    let cy = (gw + 0.012, (pd * 0.14).clamp(0.005, 0.034));
-    let cart_yard = (gx, bz1 - WALL - cy.1 * 0.5, cy.0, cy.1);
-    field.take(cart_yard.0, cart_yard.1, cart_yard.2, cart_yard.3);
-    let gate = (gx, bz1 - WALL - cy.1);
-    // the ground beside the gate is kept for the counting house from the first
-    let office_ground = if pw < 0.12 {
-        None
-    } else {
-        let g = grain(1.5);
-        let (lw, ld) = (0.03 * g, 0.021 * g);
-        [1.0f32, -1.0].into_iter().map(|side| (gx + side * (cy.0 * 0.5 + 0.003 + lw * 0.5), bz1 - WALL - ld * 0.5, lw, ld)).find(|o| field.free(o.0 - o.2 * 0.5, o.1 - o.3 * 0.5, o.0 + o.2 * 0.5, o.1 + o.3 * 0.5, 0.0))
+    let before = plot.before.as_ref().map(|b| (stages.iter().take_while(|s| s.year < b.from).count(), b)).filter(|(n, _)| *n > 0);
+    let (laid, first) = match before {
+        Some((n, b)) => {
+            let laid = lay(kind, process, &stages[..n], &demote(&b.plot), seed, pal).moved(b.at);
+            field.taken = laid.taken.clone();
+            (laid, n)
+        }
+        None => {
+            // the gate, off the middle of the front, and the cart yard inside it
+            let (fa, fb) = plot.side(0);
+            let gw = (0.022 * grain(stages[0].size)).min((fb.0 - fa.0).abs() * 0.4);
+            let gx = fa.0 + (fb.0 - fa.0) * (0.36 + 0.28 * seed.pick(40));
+            let cy = (gw + 0.012, (pd * 0.14).clamp(0.005, 0.034));
+            let cart_yard = (gx, bz1 - WALL - cy.1 * 0.5, cy.0, cy.1);
+            field.take(cart_yard.0, cart_yard.1, cart_yard.2, cart_yard.3);
+            let gate = (gx, bz1 - WALL - cy.1);
+            // the ground beside the gate is kept for the counting house from the first
+            let office_ground = if pw < 0.12 {
+                None
+            } else {
+                let g = grain(1.5);
+                let (lw, ld) = (0.03 * g, 0.021 * g);
+                [1.0f32, -1.0].into_iter().map(|side| (gx + side * (cy.0 * 0.5 + 0.003 + lw * 0.5), bz1 - WALL - ld * 0.5, lw, ld)).find(|o| field.free(o.0 - o.2 * 0.5, o.1 - o.3 * 0.5, o.0 + o.2 * 0.5, o.1 + o.3 * 0.5, 0.0))
+            };
+            // (which of the boxes taken is the office's: the wall goes round it once it is built)
+            let office_box = office_ground.map(|o| {
+                field.take(o.0, o.1, o.2, o.3);
+                field.taken.len() - 1
+            });
+            // a lane on into a works with ground enough for buildings either side of it
+            let lane = (pw >= 0.3 && pd >= 0.2).then(|| {
+                let (lw, len) = (0.012, pd * 0.5);
+                let (a, b) = ((gx, cart_yard.1 - cy.1 * 0.5), (gx, cart_yard.1 - cy.1 * 0.5 - len));
+                field.take(gx, (a.1 + b.1) * 0.5, lw, len);
+                (a, b, lw)
+            });
+            // (the boxes taken so far are ground kept, not ground built on: the cart yard, the office's, the lane's)
+            let reserved = field.taken.len();
+            (Laying { taken: Vec::new(), reserved, office_box, office_ground, parts: Vec::new(), gx, gw, cart_yard, gate, lane, squeezed: 0, dropped: 0, last_core: None, stored: 0.0 }, 0)
+        }
     };
-    // (which of the boxes taken is the office's: the wall goes round it once it is built)
-    let office_box = office_ground.map(|o| {
-        field.take(o.0, o.1, o.2, o.3);
-        field.taken.len() - 1
-    });
-    // a lane on into a works with ground enough for buildings either side of it
-    let lane = (pw >= 0.3 && pd >= 0.2).then(|| {
-        let (lw, len) = (0.012, pd * 0.5);
-        let (a, b) = ((gx, cart_yard.1 - cy.1 * 0.5), (gx, cart_yard.1 - cy.1 * 0.5 - len));
-        field.take(gx, (a.1 + b.1) * 0.5, lw, len);
-        (a, b, lw)
-    });
-    // (the boxes taken so far are ground kept, not ground built on: the cart yard, the office's, the lane's)
-    let reserved = field.taken.len();
+    let Laying { reserved, office_box, office_ground, mut parts, gx, gw, cart_yard, gate, lane, mut squeezed, mut dropped, mut last_core, mut stored, .. } = laid;
+    let cy = (cart_yard.2, cart_yard.3);
     // the box round what stands so far (the cart yard and every building and yard), and how far
     // a box would reach out of it: a works takes in new ground only when it has none left within
     // its walls, so its buildings stand close and its yards lie in the bays between them
     let built_box = |field: &Field| field.taken.iter().enumerate().filter(|(k, _)| *k == 0 || *k >= reserved).fold((f32::MAX, f32::MIN, f32::MAX, f32::MIN), |b, (_, t)| (b.0.min(t.0), b.1.max(t.2), b.2.min(t.1), b.3.max(t.3)));
     let out_of = |b: (f32, f32, f32, f32), x: f32, z: f32, w: f32, d: f32| (b.0 - (x - w * 0.5)).max(0.0) + ((x + w * 0.5) - b.1).max(0.0) + (b.2 - (z - d * 0.5)).max(0.0) + ((z + d * 0.5) - b.3).max(0.0);
-
     // where material comes in and where what is made goes out, in a year: over a neighbour's
     // wall, by the siding, at the wharf, or through the gate, in to its one side and out at its other
     let by = |side: usize, t: f32, back: f32| plot.along(side, t, back);
@@ -986,12 +1066,8 @@ pub fn plan(kind: Kind, process: &Process, stages: &[Stage], plot: &Plot, year: 
     };
 
     let dist = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
-    let mut parts: Vec<Part> = Vec::new();
-    let (mut squeezed, mut dropped) = (0, 0);
-    let mut last_core: Option<(f32, f32)> = None;
-    let mut stored = 0.0f32;
 
-    for (i, st) in stages.iter().enumerate() {
+    for (i, st) in stages.iter().enumerate().skip(first) {
         let before = if i == 0 { 0.0 } else { stages[i - 1].size };
         set_back(&mut field, st.year);
         // ---- the process buildings of the stage
@@ -1143,6 +1219,52 @@ pub fn plan(kind: Kind, process: &Process, stages: &[Stage], plot: &Plot, year: 
             }
         }
     }
+    Laying { taken: field.taken, reserved, office_box, office_ground, parts, gx, gw, cart_yard, gate, lane, squeezed, dropped, last_core, stored }
+}
+
+pub fn plan(kind: Kind, process: &Process, stages: &[Stage], plot: &Plot, year: i32, seed: Seed, pal: &Palette) -> Plan {
+    assert!(plot.is_sound(), "a plot must be convex with its front along x: {plot:?}");
+    let whole = plot;
+    let demoted = demote(plot);
+    let plot = &demoted;
+    let stages: Vec<Stage> = if stages.is_empty() { vec![Stage { year: 1800, size: 1.0 }] } else { stages.to_vec() };
+    let founded = stages[0].year;
+    let (bx0, bx1, bz0, bz1) = plot.bounds();
+    let (pw, pd) = (bx1 - bx0, bz1 - bz0);
+    let span = pw.hypot(pd);
+    let incoming = process.incoming(founded);
+    let held = process.incoming(year);
+    let Laying { taken, reserved, office_box, parts, gx, gw, cart_yard, gate, lane, squeezed, dropped, .. } = lay(kind, process, &stages, plot, seed, pal);
+    let mut field = Field::new(plot);
+    field.taken = taken;
+    let built_box = |field: &Field| field.taken.iter().enumerate().filter(|(k, _)| *k == 0 || *k >= reserved).fold((f32::MAX, f32::MIN, f32::MAX, f32::MIN), |b, (_, t)| (b.0.min(t.0), b.1.max(t.2), b.2.min(t.1), b.3.max(t.3)));
+    let out_of = |b: (f32, f32, f32, f32), x: f32, z: f32, w: f32, d: f32| (b.0 - (x - w * 0.5)).max(0.0) + ((x + w * 0.5) - b.1).max(0.0) + (b.2 - (z - d * 0.5)).max(0.0) + ((z + d * 0.5) - b.3).max(0.0);
+    let by = |side: usize, t: f32, back: f32| plot.along(side, t, back);
+    let aside = gw * 0.5 + 0.03;
+    let carries = !incoming.is_empty() || Keep::of(&process.output) != Keep::Nothing;
+    let reaches = |side: usize, parts: &[Part]| {
+        let ((a, _), n) = (plot.side(side), plot.outward(side));
+        carries && parts.iter().any(|p| (a.0 - p.x) * n.0 + (a.1 - p.z) * n.1 - (p.w * n.0.abs() + p.d * n.1.abs()) * 0.5 <= REACH)
+    };
+    let ways = |year: i32, parts: &[Part]| -> ((f32, f32), (f32, f32)) {
+        let siding = plot.find(year, |e| e == Edge::Rail).filter(|s| reaches(*s, parts));
+        let wharf = plot.find(year, |e| e == Edge::Water { navigable: true }).filter(|s| reaches(*s, parts));
+        let fed = plot.find(year, |e| e == Edge::Fed);
+        let feeds = plot.find(year, |e| e == Edge::Feeds);
+        let receive = fed.map(|s| by(s, 0.5, WALL)).or(siding.map(|s| by(s, 0.3, SIDING))).or(wharf.map(|s| by(s, 0.35, WHARF))).unwrap_or((gx - aside, bz1 - 0.02));
+        let dispatch = feeds.map(|s| by(s, 0.5, WALL)).or(siding.map(|s| by(s, 0.72, SIDING))).or(wharf.map(|s| by(s, 0.7, WHARF))).unwrap_or((gx + aside, bz1 - 0.02));
+        (receive, dispatch)
+    };
+    let set_back = |field: &mut Field, year: i32| {
+        for i in 0..plot.edges.len() {
+            match plot.edge(i, year) {
+                Edge::Rail => field.set_back(plot, i, SIDING),
+                Edge::Water { navigable: true } => field.set_back(plot, i, WHARF),
+                _ => {}
+            }
+        }
+    };
+    let dist = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
 
     // ---- the siding and the wharf, along what of their sides is free
     set_back(&mut field, year);

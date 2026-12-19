@@ -468,6 +468,114 @@ fn ease(pts: &[Vec2], level: &[f32], year: &[i32]) -> (Vec<Vec2>, Vec<f32>, Vec<
     (p, l, y)
 }
 
+/// The simulation's courses of the links whose lines were promoted by year
+/// `k` (laid by then, or being laid), as it laid them: where the railway had
+/// run through a town before its church first stood there, which the church
+/// takes its spot clear of (`scatter::towns`). Read off the rail log alone,
+/// so that it does not wait on the churches the lines of year `k` keep clear of.
+pub fn courses_by(r: &Replay, g: &Ground, k: usize) -> Vec<Arc<Vec<Vec2>>> {
+    if !logged(r) {
+        return Vec::new();
+    }
+    let mut guard = NET.lock().unwrap();
+    let net = guard.get_or_insert_with(Net::default);
+    net.extend(r, g, k);
+    let year = r.y0 + k as i32;
+    net.courses.values().filter(|laid| laid.year <= year).map(|laid| Arc::new(laid.pts.clone())).collect()
+}
+
+/// Ground the railway goes round: a churchyard and the way from its gate to
+/// its market place (`scatter::towns::kept_from_rails`), as a box in its own
+/// frame: its middle, the way it is turned (as `Church::yard_holds` takes it),
+/// half its width, and how far it reaches behind its middle and before it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KeepOut {
+    pub at: Vec2,
+    pub yaw: f32,
+    pub half: f32,
+    pub back: f32,
+    pub front: f32,
+}
+
+impl KeepOut {
+    /// Its four corners on the map, `m` out from its sides.
+    fn corners(&self, m: f32) -> [Vec2; 4] {
+        let (sin, cos) = self.yaw.sin_cos();
+        // the yard's own x and z on the map (`yard_meets_box` in scatter/towns.rs)
+        let (ex, ez) = (Vec2::new(cos, -sin), Vec2::new(sin, cos));
+        [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(sx, sz)| self.at + ex * (sx * (self.half + m)) + ez * if sz < 0.0 { -(self.back + m) } else { self.front + m })
+    }
+
+    /// Whether a point is within it, or within `m` of it.
+    pub fn holds(&self, p: Vec2, m: f32) -> bool {
+        let d = p - self.at;
+        let (sin, cos) = self.yaw.sin_cos();
+        let (x, z) = (d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+        x.abs() < self.half + m && z > -(self.back + m) && z < self.front + m
+    }
+}
+
+/// How far the middle of the line keeps from a churchyard's wall: its bed and a little more.
+const YARD_CLEAR: f32 = HALF + 0.014;
+/// The most a line is moved aside for a churchyard: the yards of the biggest
+/// church are 0.12 across, so a line through the middle of one moves some
+/// 0.1. One that would have to move further (it runs along the length of the
+/// yard) is left where the simulation laid it.
+const ROUND_MOST: f32 = 0.16;
+
+/// A line moved aside round the churchyards in its way, as a navvy's
+/// engineer took it round a church: where the simulation's course runs
+/// through a churchyard (its course is known to its squares of 125 m, and
+/// the churches are the viewer's), the line is pushed out sideways, past the
+/// yard's wall on the side it mostly ran, by as much as it must, and eased
+/// back onto its course either side over a length that a train takes at
+/// speed. Its two ends never move: they are where it meets other lines, or ends.
+/// Gives back how many runs through a yard it could not take round.
+fn round_yards(pts: &mut [Vec2], yards: &[KeepOut]) -> usize {
+    let n = pts.len();
+    if n < 3 || yards.is_empty() {
+        return 0;
+    }
+    let (lo, hi) = pts.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+    let mut left = 0;
+    for y in yards {
+        if y.at.x < lo.x - 0.4 || y.at.y < lo.y - 0.4 || y.at.x > hi.x + 0.4 || y.at.y > hi.y + 0.4 {
+            continue;
+        }
+        // (a few passes: a line pushed aside along one wall may still clip a corner)
+        for _ in 0..3 {
+            let Some(i0) = (0..n).find(|&i| y.holds(pts[i], YARD_CLEAR)) else { break };
+            let i1 = (i0..n).take_while(|&i| y.holds(pts[i], YARD_CLEAR)).last().unwrap_or(i0);
+            let (a, b) = (pts[i0.saturating_sub(1)], pts[(i1 + 1).min(n - 1)]);
+            let along = (b - a).normalize_or(Vec2::X);
+            let mut across = Vec2::new(-along.y, along.x);
+            // the side the line mostly ran, of the yard's middle
+            let mean = pts[i0..=i1].iter().fold(Vec2::ZERO, |s, p| s + *p) / (i1 - i0 + 1) as f32;
+            if (mean - y.at).dot(across) < 0.0 {
+                across = -across;
+            }
+            let reach = y.corners(YARD_CLEAR).iter().map(|c| (*c - y.at).dot(across)).fold(f32::MIN, f32::max);
+            let push = pts[i0..=i1].iter().map(|p| reach - (*p - y.at).dot(across)).fold(0.0f32, f32::max) + 0.002;
+            // the length it is eased over either side, by which no curve is tighter than a
+            // train takes (a smoothstep's bend is at most six times its push over the square of it)
+            let ease = 0.15 + 1.5 * push;
+            let s = course::along(pts);
+            let (s0, s1) = (s[i0], s[i1]);
+            if push > ROUND_MOST || s0 < ease || s[n - 1] - s1 < ease {
+                left += 1;
+                break;
+            }
+            for i in 0..n {
+                let off = if s[i] < s0 { s0 - s[i] } else if s[i] > s1 { s[i] - s1 } else { 0.0 };
+                if off < ease {
+                    pts[i] += across * (push * crate::fields::smoothstep(0.0, 1.0, 1.0 - off / ease));
+                }
+            }
+        }
+    }
+    left
+}
+
 /// Said once a program: a record that keeps no rail log is drawn straight.
 static SAID_UNLOGGED: std::sync::Once = std::sync::Once::new();
 
@@ -476,6 +584,9 @@ fn build_year(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RailYear 
     let tr = &r.trans[k * n..(k + 1) * n];
     let towns: HashSet<usize> = r.header.towns.iter().map(|t| t.node).collect();
     let logged = logged(r);
+    // the churchyards of the year, which the lines go round (worked out before the log is
+    // locked: the churches read it too)
+    let yards = crate::scatter::kept_from_rails(r, g, cen, k);
     let mut guard = NET.lock().unwrap();
     let net = guard.get_or_insert_with(Net::default);
     // which cells are joined: the links with a course whose two cells have track laid; or, with
@@ -526,7 +637,11 @@ fn build_year(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RailYear 
         // the course's corners on its squares of 125 m eased into curves a train takes (a line
         // drawn with no log runs straight from place to place, and is not)
         let (pts, level, opened) = if logged { ease(&pts, &level, &opened) } else { (pts, level, opened) };
-        let (pts, level, opened) = densify(&pts, &level, &opened);
+        let (mut pts, level, opened) = densify(&pts, &level, &opened);
+        let left = round_yards(&mut pts, &yards);
+        if left > 0 && std::env::var_os("ISOSTATE_TIMING").is_some() {
+            eprintln!("year {}: a line runs through {left} churchyards it could not be taken round", r.y0 + k as i32);
+        }
         let line = stand_on(r, g, &pts, &level, &opened);
         // each cell where the line passes nearest its point (its ends at their points)
         let mut from = 0;
@@ -570,10 +685,16 @@ fn build_year(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RailYear 
             let laid = v & 4 != 0 && u & 4 != 0;
             if !laid && ((v & 8 != 0 && u & 12 != 0) || (u & 8 != 0 && v & 12 != 0)) && !skip {
                 let course = isostate_core::traffic::link(w, c.min(m), c.max(m)).and_then(|(o, s)| net.courses.get(&((o * 4 + s) as u32)));
-                let way: Vec<Vec2> = match course {
+                let mut way: Vec<Vec2> = match course {
                     Some(laid) if logged => laid.pts.clone(),
                     _ => vec![Vec2::new(cen[c].0, cen[c].1), Vec2::new(cen[m].0, cen[m].1)],
                 };
+                if way.len() >= 2 {
+                    // (the dashes go round the churchyards as the line will)
+                    let (dense, _, _) = densify(&way, &vec![0.0; way.len()], &vec![0; way.len()]);
+                    way = dense;
+                    round_yards(&mut way, &yards);
+                }
                 building.extend(dashes(&way));
             }
         }
@@ -787,7 +908,9 @@ pub fn key(r: &Replay, k: usize) -> u64 {
 /// The railways of year k. They are strung together once and kept for as
 /// long as the network stays the same, which it does for most years.
 pub fn year(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Arc<RailYear> {
-    let key = key(r, k) ^ ident(r, g);
+    // (and the churchyards the lines go round, which a town founded or a church moved by a road changes)
+    let yards = crate::scatter::kept_from_rails(r, g, cen, k).iter().fold(1469598103934665603u64, |h, y| [y.at.x, y.at.y, y.yaw, y.half, y.back, y.front].iter().fold(h, |h, v| (h ^ v.to_bits() as u64).wrapping_mul(1099511628211)));
+    let key = (key(r, k) ^ ident(r, g)).wrapping_mul(1099511628211) ^ yards;
     let mut c = CACHE.lock().unwrap();
     if let Some((ckey, ry)) = c.as_ref() {
         if *ckey == key {

@@ -136,7 +136,7 @@ fn grid_slots(r: &Replay, g: &Ground, n: usize, seed: i32, jitter: f32, placed: 
 // Every works has a plot of its own, as wide and as deep as its kind needs at
 // its size with room for its stores and yards (`site::ground`), and the plots of a cell must not overlap one
 // another, the market place, a churchyard (in any year the church stands
-// there: `towns::churchyards`), the roads, the railway or the river. So the
+// there: `towns::churchyards`), the roads, the railway, a canal or the river. So the
 // ground of a cell is handed out: each works, in the order they were founded,
 // is given the free spot it likes best that holds the plot it will need at
 // the largest size it reaches in the record (`site::ground`). What it likes:
@@ -151,8 +151,12 @@ fn grid_slots(r: &Replay, g: &Ground, n: usize, seed: i32, jitter: f32, placed: 
 // year, and a works founded later never moves one that stands. In a live game the future is not known: when a works
 // is new, or outgrows the ground set aside for it, its cell is laid out
 // again. The works that still fit their ground keep it as it is; the one
-// that outgrew its ground stays where it stands if its bigger plot fits
-// there, and otherwise is found another spot (`lay_out`, `Held`).
+// that outgrew its ground takes in the ground behind and beside its plot,
+// its front on the road where it was, and builds its new stages there, what
+// it built before standing where it stood (`site::Plot::grown_from`); with
+// no ground to be had about it, it keeps its plot and is drawn no bigger
+// than that holds. Only a works whose ground a church has come to is found
+// another spot (`lay_out`, `Held`).
 //
 // A yard is level (`works::site`), so a plot is not given ground that rises
 // more than a storey and a half across it (`Room::rise`), and each works
@@ -260,14 +264,38 @@ fn firm_life(r: &Replay, f: usize) -> (usize, usize, f32) {
     }
 }
 
-/// A point of a road or a railway that works keep clear of: where it is, the
-/// room to leave either side of it, and the room to leave even where ground
-/// is short (none for a road; a railway's own bed, which no yard can stand on).
-type Way = (f32, f32, f32, f32);
+/// What a point that works keep clear of lies on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Along {
+    Road,
+    Rail,
+    /// the ground of a station, an engine house or a shed: a works' gate may face it, as a road
+    Station,
+    Canal,
+}
 
-/// The roads and railways of year `k` as points along them, by the cell each
-/// point lies in: works keep clear of them. The railway is taken where it
-/// runs (`rails.rs`), not as straight lines between the middles of its cells.
+/// A point of a road, a railway or a canal that works keep clear of: where it
+/// is, the room to leave either side of it, the room to leave even where
+/// ground is short (none for a road; a railway's own bed and a canal's cut,
+/// which no yard can stand on), and what it lies on.
+#[derive(Clone, Copy, Debug)]
+struct Way {
+    x: f32,
+    z: f32,
+    clear: f32,
+    at_least: f32,
+    on: Along,
+}
+
+/// How much room a works leaves a canal's middle: its cut and towpaths (`CANAL_CLEAR`)
+/// and a lane's width where ground is not short, and the cut itself where it is.
+const CANAL_ROOM: f32 = 0.036;
+
+/// The roads, railways and canals of year `k` as points along them, by the
+/// cell each point lies in: works keep clear of them. The railway is taken
+/// where it runs (`rails.rs`), not as straight lines between the middles of
+/// its cells, and a canal where it is drawn (`network::canal_lines`), dug or
+/// being dug.
 fn ways(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> std::collections::HashMap<usize, Vec<Way>> {
     let mut out: std::collections::HashMap<usize, Vec<Way>> = Default::default();
     let mut lay = |a: (f32, f32), b: (f32, f32), clear: f32| {
@@ -277,7 +305,7 @@ fn ways(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> std::collection
             let t = i as f32 / n as f32;
             let (x, z) = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
             let c = (z.floor() as usize).min(r.h - 1) * r.w + (x.floor() as usize).min(r.w - 1);
-            out.entry(c).or_default().push((x, z, clear, 0.0));
+            out.entry(c).or_default().push(Way { x, z, clear, at_least: 0.0, on: Along::Road });
         }
     };
     // (every road between road squares, drawn or not (`network::drawn_links`): a works placed
@@ -289,27 +317,40 @@ fn ways(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> std::collection
     // the railway where it really runs, with room for its banks: every point of every line that
     // is not under the ground, told to the cell it lies in and to a neighbour it lies close by
     let rails = crate::rails::year(r, g, cen, k);
-    let mut tell = |x: f32, z: f32, clear: f32, at_least: f32| {
+    let mut tell = |x: f32, z: f32, clear: f32, at_least: f32, on: Along| {
         let cell = |x: f32, z: f32| (z.floor().max(0.0) as usize).min(r.h - 1) * r.w + (x.floor().max(0.0) as usize).min(r.w - 1);
         let mut told: Vec<usize> = Vec::with_capacity(3);
         for (dx, dz) in [(0.0f32, 0.0f32), (0.12, 0.0), (-0.12, 0.0), (0.0, 0.12), (0.0, -0.12)] {
             let c = cell(x + dx, z + dz);
             if !told.contains(&c) {
                 told.push(c);
-                out.entry(c).or_default().push((x, z, clear, at_least));
+                out.entry(c).or_default().push(Way { x, z, clear, at_least, on });
             }
         }
     };
     for line in &rails.lines {
         for (i, p) in line.pts.iter().enumerate() {
             if line.kind[i] != crate::rails::Kind::Tunnel {
-                tell(p.x, p.z, 0.05 + crate::rails::bank_reach(p.y - line.ground[i]), 0.03);
+                tell(p.x, p.z, 0.05 + crate::rails::bank_reach(p.y - line.ground[i]), 0.03, Along::Rail);
             }
         }
     }
     // and the ground of its stations, engine houses and sheds
     for (at, clear) in rails.grounds() {
-        tell(at.x, at.y, clear, 0.0);
+        tell(at.x, at.y, clear, 0.0, Along::Station);
+    }
+    // the canals, dug or being dug, every 0.03 along them
+    for (line, _) in crate::network::canal_lines(r, cen, k) {
+        for s in line.windows(2) {
+            let n = ((s[0].distance(s[1]) / 0.03).ceil() as usize).max(1);
+            for i in 0..n {
+                let p = s[0].lerp(s[1], i as f32 / n as f32);
+                tell(p.x, p.y, CANAL_ROOM, CANAL_CLEAR, Along::Canal);
+            }
+        }
+        if let Some(p) = line.last() {
+            tell(p.x, p.y, CANAL_ROOM, CANAL_CLEAR, Along::Canal);
+        }
     }
     out
 }
@@ -539,8 +580,9 @@ impl LotGrid {
 
 /// How a works stands when its cell is laid out: with no ground yet; with
 /// ground that it is to be found again (it has outgrown it, or a church has
-/// come that it may stand in the way of: it keeps its spot if its ground
-/// still fits there); or with ground that it keeps as it is.
+/// come that it may stand in the way of: it takes in the ground about it, or
+/// keeps its plot, and moves only off a church's ground); or with ground that
+/// it keeps as it is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Held {
     New,
@@ -554,12 +596,12 @@ enum Held {
 /// A cell is laid out again, in a live game, when a works in it is new or
 /// has outgrown the ground set aside for it. The works that have ground and
 /// still fit it keep it, where it is and as it is (`Held::Kept`); only the
-/// new and the outgrown are found ground, among those that stand, and an
-/// outgrown works is tried where it stands first. So nothing in a cell moves
-/// but what has to. A cell laid out for the first time has nothing to keep,
+/// new are found ground, among those that stand, and an outgrown works
+/// takes in the ground about its plot, keeping what it built where it stands.
+/// So nothing in a cell moves but what has to. A cell laid out for the first time has nothing to keep,
 /// so a recorded run is laid out as it always was.
 #[allow(clippy::too_many_arguments)]
-fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[Track], yards: &[towns::Churchyard], cell: usize, firms: &[usize], lives: &[(usize, usize, f32)], rungs: &[i32], held: &[Held], slots: &mut CellGround) -> (usize, usize) {
+fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[Track], yards: &[towns::Churchyard], cell: usize, firms: &[usize], lives: &[(usize, usize, f32)], rungs: &[i32], was: &[f32], held: &[Held], slots: &mut CellGround) -> (usize, usize) {
     let (cx, cy) = ((cell % r.w) as f32, (cell / r.w) as f32);
     // the churchyards that reach into this cell, or near it
     let yards: Vec<&towns::Churchyard> = yards.iter().filter(|y| y.meets_box(cx + 0.5, cy + 0.5, 0.55, 0.55)).collect();
@@ -579,7 +621,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
     }
     spots.sort_by(|a, b| a.4.total_cmp(&b.4));
     // how far each spot is from a road, from the railway and from water
-    let off = |x: f32, z: f32, rail: bool| ways.iter().filter(|w| (w.3 > 0.0) == rail).map(|w| (w.0 - x).hypot(w.1 - z)).fold(f32::MAX, f32::min);
+    let off = |x: f32, z: f32, rail: bool| ways.iter().filter(|w| if rail { w.on == Along::Rail } else { matches!(w.on, Along::Road | Along::Station) }).map(|w| (w.x - x).hypot(w.z - z)).fold(f32::MAX, f32::min);
     let near: Vec<(f32, f32)> = spots.iter().map(|s| (off(s.0, s.1, false), off(s.0, s.1, true))).collect();
     // (how far from water is asked only where a works to be placed might have a wheel to turn:
     // it is the dearest of the three, and a live game lays cells out as a year arrives)
@@ -641,13 +683,20 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         placed.push(f);
         // (what its sides face is looked at again, since the railway may have come by it; its
         // outline is not, and if a road has come to press on a corner the plot stays as it was)
-        let again = plot_of(g, ways, tracks, &rail_year, (x, z, yaw), (w, d), slots.firm_water[f], slots.firm_level[f]);
+        let mut again = plot_of(g, ways, tracks, &rail_year, (x, z, yaw), (w, d), slots.firm_water[f], slots.firm_level[f], true);
         if again.outline == slots.firm_plot[f].outline {
+            // (and what it grew out of, if it took in more ground)
+            again.before = slots.firm_plot[f].before.take();
             slots.firm_plot[f] = again;
         }
     }
     for &f in firms.iter().filter(|&&f| held[f] != Held::Kept) {
         let kind = firm_kind(r, f);
+        // the ground it wants at a size: a university's is its campus's (`town::campus`)
+        let uni = replay::is_university(r, f);
+        // (its town's middle, which a university keeps near)
+        let home = usize::try_from(r.header.firms[f].town).ok().and_then(|t| r.header.towns.get(t)).map(|t| cen[t.node]);
+        let ground_of = |size: f32| if uni { isostate_gen::town::campus::ground(size * replay::STUDENTS_A_SIZE) } else { site::ground(kind, size) };
         let (from, to, _) = lives[f];
         let quarter = (world::hash2(f as i32, 9, 3) * 4.0).floor() as i32;
         // what it was founded for (a STAND-IN: the record's reason gives the sums that chose the
@@ -673,14 +722,16 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
                 let by = grid.least(&lots, s.0, s.1, |i, l| if theirs(l) { (((l.x - s.0).abs() - l.hx).max(0.0).hypot(((l.z - s.1).abs() - l.hz).max(0.0))) * pull(i) } else { f32::MAX }, |d| 0.6 * (d - half).max(0.0));
                 // the fire trades and the mills keep out past the edge of the town: it is the
                 // town's own trades that stand among its houses
-                let in_town = if matches!(kind, Kind::HandLoom | Kind::Smithy | Kind::Millwright | Kind::Shops) { 0.0 } else { town.map_or(0.0, |(tx, tz)| (0.34 - (tx - s.0).hypot(tz - s.1)).max(0.0) * 2.5) };
+                // a university stands in the field next the town (the core gives it the cell by the
+                // town not yet built on, `university::site`): on the side of its cell nearest the town
+                let in_town = if uni { home.map_or(0.0, |(tx, tz)| (tx - s.0).hypot(tz - s.1) * 3.0) } else if matches!(kind, Kind::HandLoom | Kind::Smithy | Kind::Millwright | Kind::Shops) { 0.0 } else { town.map_or(0.0, |(tx, tz)| (0.34 - (tx - s.0).hypot(tz - s.1)).max(0.0) * 2.5) };
                 (drawn + in_town + if by < f32::MAX { 0.8 * by } else { 0.0 } + 0.01 * s.4, i)
             })
             .collect();
         order.sort_by(|a, b| a.0.total_cmp(&b.0));
         // its gate faces the nearest road (or, with none, where its own number says)
         let facing = |x: f32, z: f32| -> i32 {
-            let to = ways.iter().filter(|w| w.3 == 0.0).map(|w| (w.0 - x, w.1 - z)).min_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)));
+            let to = ways.iter().filter(|w| matches!(w.on, Along::Road | Along::Station)).map(|w| (w.x - x, w.z - z)).min_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)));
             match to {
                 Some((dx, dz)) if dx.hypot(dz) < 0.6 => (0..4).max_by(|&a, &b| { let f = |q: i32| { let (s, c) = (q as f32 * std::f32::consts::FRAC_PI_2).sin_cos(); s * dx + c * dz }; f(a).total_cmp(&f(b)) }).unwrap_or(quarter),
                 _ => quarter,
@@ -712,10 +763,11 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             if yards.iter().any(|y| from < y.to && y.from < to && y.meets_box(x, z, hx + wall, hz + wall)) {
                 return false;
             }
-            // the roads and the railway; where room is short, only the railway's own bed
-            if ways.iter().any(|&(wx, wz, clear, at_least)| {
-                let clear = if strict { clear } else { at_least };
-                clear > 0.0 && (wx - x).abs() < hx + clear && (wz - z).abs() < hz + clear
+            // the roads, the railway and the canals; where room is short, only the railway's own
+            // bed and the canal's cut
+            if ways.iter().any(|w| {
+                let clear = if strict { w.clear } else { w.at_least };
+                clear > 0.0 && (w.x - x).abs() < hx + clear && (w.z - z).abs() < hz + clear
             }) {
                 return false;
             }
@@ -743,27 +795,79 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         let year = from.min(r.ny - 1);
         let liked: &[u8] = if matches!(kind, Kind::HandLoom | Kind::Smithy | Kind::Millwright | Kind::Shops) { &[world::URBAN, world::WORKS] } else { &[world::WORKS] };
         let mut size = own;
-        let mut found: Option<(f32, f32, i32)> = None;
-        // (how much room it was given where it was found its ground)
-        let mut given = Room::Proper;
-        // a works that has ground stays where it stands if the ground it now needs fits there,
-        // turned as it stood
-        let stays = held[f] == Held::Again && {
-            let ((x, z, yaw), (w, d)) = (slots.firm_pos[f], site::ground(kind, own));
+        // a works that has ground, and has outgrown it or has a church come near it, keeps what it
+        // built where it stands: it takes in the ground behind and beside its plot, its front where
+        // it was (`Plot::grown_from`), as much as is to be had there down to what it had; with none
+        // to be had it keeps its plot as it is and is drawn no bigger than that holds. Only one
+        // whose ground a church has come to is found other ground.
+        if held[f] == Held::Again {
+            let (x0, z0, yaw) = slots.firm_pos[f];
+            let old = slots.firm_plot[f].clone();
+            let (bx0, bx1, bz0, bz1) = old.bounds();
+            let (w0, d0) = (bx1 - bx0, bz1 - bz0);
             let q = quarter_of(yaw);
-            let (hx, hz) = if q % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
+            let (sin, cos) = yaw.sin_cos();
+            let half = |w: f32, d: f32| if q % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
             // (with the room ground gives where it is short, if need be; but at the last, anywhere
             // above the tide and on any slope, only a works that was found its ground so: one that
             // was given ground fit for a yard is not let grow over a steep bank or to the water's edge)
             let first = slots.firm_room.get(f).copied().unwrap_or(Room::Proper).max(Room::Tight);
-            match [Room::Proper, Room::Tight, Room::Any].into_iter().filter(|&room| room <= first).find(|&room| fits(x, z, hx, hz, &grid, &lots, room)) {
-                Some(room) => {
-                    (found, given) = (Some((x, z, q)), room);
-                    true
+            let rooms: Vec<Room> = [Room::Proper, Room::Tight, Room::Any].into_iter().filter(|&room| room <= first).collect();
+            let level = slots.firm_level[f];
+            let mut took: Option<(f32, f32, f32, f32, (f32, f32), Room, f32)> = None;
+            let mut size = own;
+            'grow: loop {
+                let (gw, gd) = ground_of(size);
+                let (w, d) = (gw.max(w0), gd.max(d0));
+                if w > w0 + 1e-4 || d > d0 + 1e-4 {
+                    let (back, spare) = ((d - d0) * 0.5, (w - w0) * 0.5);
+                    // its middle in its own frame, behind where it was and as far to either side
+                    for sx in [0.0, -spare, spare, -0.5 * spare, 0.5 * spare] {
+                        let (x, z) = (x0 + sx * cos - back * sin, z0 - sx * sin - back * cos);
+                        let (hx, hz) = half(w, d);
+                        // (onto ground no higher than its yard, which is levelled where it stands)
+                        if highest_under(g, (x, z, yaw), (w, d)) + 0.002 > level + 1e-4 {
+                            continue;
+                        }
+                        if let Some(&room) = rooms.iter().find(|&&room| fits(x, z, hx, hz, &grid, &lots, room)) {
+                            took = Some((x, z, w, d, (-sx, back), room, size));
+                            break 'grow;
+                        }
+                    }
                 }
-                None => false,
+                if size <= was[f] * 1.0001 {
+                    break;
+                }
+                size = (size * 0.7).max(was[f]);
             }
-        };
+            if let Some((x, z, w, d, at, room, size)) = took {
+                let (hx, hz) = half(w, d);
+                slots.firm_pos[f] = (x, z, yaw);
+                slots.firm_room[f] = room;
+                slots.firm_cap[f] = if size < own { size } else { f32::MAX };
+                slots.firm_water[f] = world::water_dist(g, x, z) < hx.hypot(hz) + 0.09;
+                // (the year it took the ground in: the year just come)
+                let year = r.y0 + (r.filled.clamp(1, r.ny) - 1) as i32;
+                let cut = plot_of(g, ways, tracks, &rail_year, (x, z, yaw), (w, d), slots.firm_water[f], level, true);
+                let plot = if holds(&cut, &old, at) { cut } else { plot_of(g, ways, tracks, &rail_year, (x, z, yaw), (w, d), slots.firm_water[f], level, false) };
+                slots.firm_plot[f] = plot.grown_from(old, at, year);
+                lots.push(Lot { x, z, hx, hz, from, to });
+                grid.add(lots.len() - 1, &lots[lots.len() - 1]);
+                placed.push(f);
+                continue;
+            }
+            let (hx, hz) = half(w0, d0);
+            if rooms.iter().any(|&room| fits(x0, z0, hx, hz, &grid, &lots, room)) {
+                slots.firm_cap[f] = slots.firm_cap[f].min(was[f]);
+                lots.push(Lot { x: x0, z: z0, hx, hz, from, to });
+                grid.add(lots.len() - 1, &lots[lots.len() - 1]);
+                placed.push(f);
+                continue;
+            }
+        }
+        let mut found: Option<(f32, f32, i32)> = None;
+        // (how much room it was given where it was found its ground)
+        let mut given = Room::Proper;
         // (the class of ground at each spot and the way a works there would face, worked out once
         // for this works as it is tried at one size after another: a live game lays its cells
         // out on the main thread as a year arrives)
@@ -772,7 +876,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             if found.is_some() {
                 break;
             }
-            let (w, d) = site::ground(kind, size);
+            let (w, d) = ground_of(size);
             for pass in 0..=liked.len() {
                 for &(_, i) in &order {
                     let (x, z, wc, sub, _) = spots[i];
@@ -796,7 +900,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             size = (size * 0.7).max(0.4);
         }
         if found.is_none() {
-            let (w, d) = site::ground(kind, size);
+            let (w, d) = ground_of(size);
             let tight = tight.get_or_insert_with(fine);
             'tight: for room in [Room::Tight, Room::Any] {
                 for q in [quarter, quarter + 1] {
@@ -813,7 +917,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         if found.is_some() && size < own {
             squeezed += 1;
         }
-        let (w, d) = site::ground(kind, size);
+        let (w, d) = ground_of(size);
         if found.is_none() {
             given = Room::Any;
         }
@@ -825,17 +929,22 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             // furthest from the yards already there; the higher, of two as far
             let (hx, hz) = if quarter % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
             let ashore = |s: &&(f32, f32, f32)| [(-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)].iter().all(|&(dx, dz)| world::height_at(g, s.0 + dx, s.1 + dz) >= 0.004) && !yards.iter().any(|y| from < y.to && y.from < to && y.meets_box(s.0, s.1, hx, hz));
-            let off_the_line = |s: &&(f32, f32, f32)| !ways.iter().any(|&(wx, wz, _, at_least)| at_least > 0.0 && (wx - s.0).abs() < hx + at_least && (wz - s.1).abs() < hz + at_least);
+            let off_the_line = |s: &&(f32, f32, f32)| !ways.iter().any(|w| w.at_least > 0.0 && (w.x - s.0).abs() < hx + w.at_least && (w.z - s.1).abs() < hz + w.at_least);
             let apart = |s: &(f32, f32, f32)| grid.least(&lots, s.0, s.1, |_, l| if theirs(l) { (l.x - s.0).hypot(l.z - s.1) } else { f32::MAX }, |d| d);
             let furthest = |spots: Vec<&(f32, f32, f32)>| spots.into_iter().rev().map(|s| (apart(s), s)).max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, s)| (s.0, s.1));
-            let at = furthest(tight.iter().filter(ashore).filter(off_the_line).collect()).or_else(|| furthest(tight.iter().filter(ashore).collect())).or_else(|| furthest(tight.iter().collect())).unwrap_or((cx + 0.5, cy + 0.5));
+            // (and off a river, where there is such a spot: a yard is not drawn over running water)
+            let off_the_water = |s: &&(f32, f32, f32)| world::water_dist(g, s.0, s.1) > hx.hypot(hz) * 0.7;
+            let at = furthest(tight.iter().filter(ashore).filter(off_the_line).filter(off_the_water).collect())
+                .or_else(|| furthest(tight.iter().filter(ashore).filter(off_the_line).collect()))
+                .or_else(|| furthest(tight.iter().filter(ashore).collect()))
+                .or_else(|| furthest(tight.iter().collect()))
+                .unwrap_or((cx + 0.5, cy + 0.5));
             (at.0, at.1, quarter)
         });
         let (hx, hz) = if q % 2 == 0 { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
         // a little out of square, less for a big yard so that it keeps to its ground
-        // (a works that stays where it stands keeps the turn it had: the askew of a bigger yard is less)
         let askew = (world::hash2(f as i32, 10, 3) - 0.5) * 0.12 * (0.08 / hx.max(hz)).min(1.0);
-        slots.firm_pos[f] = (x, z, if stays { slots.firm_pos[f].2 } else { q as f32 * std::f32::consts::FRAC_PI_2 + askew });
+        slots.firm_pos[f] = (x, z, q as f32 * std::f32::consts::FRAC_PI_2 + askew);
         slots.firm_room[f] = given;
         slots.firm_cap[f] = if size < own { size } else { f32::MAX };
         slots.firm_water[f] = world::water_dist(g, x, z) < hx.hypot(hz) + 0.09;
@@ -843,7 +952,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
         // the swells between the points looked at)
         let level = highest_under(g, slots.firm_pos[f], (w, d)) + 0.002;
         slots.firm_level[f] = level;
-        slots.firm_plot[f] = plot_of(g, ways, tracks, &rail_year, (x, z, slots.firm_pos[f].2), (w, d), slots.firm_water[f], level);
+        slots.firm_plot[f] = plot_of(g, ways, tracks, &rail_year, (x, z, slots.firm_pos[f].2), (w, d), slots.firm_water[f], level, true);
         lots.push(Lot { x, z, hx, hz, from, to });
         grid.add(lots.len() - 1, &lots[lots.len() - 1]);
         placed.push(f);
@@ -912,19 +1021,19 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
     }
     if homeless > 0 && std::env::var_os("ISOSTATE_PLOTS").is_some() {
         let most = (0..r.ny).map(|k| lots.iter().filter(|l| l.from <= k && k < l.to).count()).max().unwrap_or(0);
-        eprintln!("cell {cell}: {} works over the years, {most} at once at most, {} spots, town {}, {} points of road and rail, {homeless} with no ground", firms.len(), spots.len(), town.is_some(), ways.len());
+        eprintln!("cell {cell}: {} works over the years, {most} at once at most, {} spots, town {}, {} points of road, rail and canal, {homeless} with no ground", firms.len(), spots.len(), town.is_some(), ways.len());
     }
     (squeezed, homeless)
 }
 
 /// The plot of a works whose yard's middle, facing and size are settled: a
 /// rectangle with one of its far corners cut off where a road, the railway
-/// or water presses on it, and what each side faces. `tracks` is the railway
+/// or water presses on it (unless `cut_corner` is false), and what each side faces. `tracks` is the railway
 /// where it runs in the open, `rail_year` the year the line through a point
 /// of the map was laid there, and `level` the height the works' yard is
 /// levelled at.
 #[allow(clippy::too_many_arguments)]
-fn plot_of(g: &Ground, ways: &[Way], tracks: &[Track], rail_year: &dyn Fn(f32, f32) -> Option<i32>, (x, z, yaw): (f32, f32, f32), (w, d): (f32, f32), water: bool, level: f32) -> Plot {
+fn plot_of(g: &Ground, ways: &[Way], tracks: &[Track], rail_year: &dyn Fn(f32, f32) -> Option<i32>, (x, z, yaw): (f32, f32, f32), (w, d): (f32, f32), water: bool, level: f32, cut_corner: bool) -> Plot {
     let (hw, hd) = (w * 0.5, d * 0.5);
     let (sin, cos) = yaw.sin_cos();
     // a point of the works' own frame on the map, and a map direction in the works' frame
@@ -933,12 +1042,14 @@ fn plot_of(g: &Ground, ways: &[Way], tracks: &[Track], rail_year: &dyn Fn(f32, f
     // how hard the land presses on a far corner: how near a road, the railway or water comes to it
     let press = |px: f32, pz: f32| {
         let (mx, mz) = map(px, pz);
-        let way = ways.iter().map(|w| (w.0 - mx).hypot(w.1 - mz) - w.2).fold(f32::MAX, f32::min);
+        let way = ways.iter().map(|w| (w.x - mx).hypot(w.z - mz) - w.clear).fold(f32::MAX, f32::min);
         way.min(world::water_dist(g, mx, mz) - 0.045)
     };
     let (left, right) = (press(-hw, -hd), press(hw, -hd));
     let cut = |p: f32| (0.42 - p * 5.0).clamp(0.0, 0.4);
-    let mut plot = if left <= right && cut(left) >= 0.12 {
+    let mut plot = if !cut_corner {
+        Plot::rect(w, d)
+    } else if left <= right && cut(left) >= 0.12 {
         let k = cut(left);
         Plot::new(vec![(-hw, hd), (hw, hd), (hw, -hd), (-hw + w * k, -hd), (-hw, -hd + d * k)])
     } else if cut(right) >= 0.12 {
@@ -996,6 +1107,36 @@ fn plot_of(g: &Ground, ways: &[Way], tracks: &[Track], rail_year: &dyn Fn(f32, f
         }
     }
     plot
+}
+
+/// University `f` as it stands in year `k`: a quad for every so many students
+/// it has had at the most, each built the year they first called for it
+/// (`town::campus`), on its plot at the height its yard is levelled to.
+#[allow(clippy::too_many_arguments)]
+fn campus(r: &Replay, slots: &Slots, f: usize, k: usize, lod: &Lod, lk: &Look, solid: &mut Builder, height: &dyn Fn(f32, f32) -> f32) {
+    use isostate_gen::town::campus;
+    let (Some(&(x, z, yaw)), Some(plot)) = (slots.firm_pos.get(f), slots.firm_plot.get(f)) else { return };
+    let k0 = r.header.methods[r.header.firms[f].method].k0.max(1e-6);
+    let first = r.firm_first.get(f).copied().unwrap_or(0).max(0) as usize;
+    let students: Vec<(i32, f32)> = (first..=k).filter_map(|y| { let kk = replay::firm_k(r, f, y); (kk > 0.0).then(|| (r.y0 + y as i32, kk / k0 * replay::STUDENTS_A_SIZE)) }).collect();
+    if students.is_empty() {
+        return;
+    }
+    let laid = campus::lay(plot, &campus::built(&students), firm_seed(f));
+    let site_ = Site::on(Vec3::new(x, slots.firm_level[f], z), yaw, height);
+    campus::campus(solid, &site_, &laid, r.y0 + k as i32, lod.at(x, z), lk);
+}
+
+/// Whether plot `outer` holds all of plot `inner`, whose origin lies at `at` in `outer`'s frame.
+fn holds(outer: &Plot, inner: &Plot, at: (f32, f32)) -> bool {
+    let n = outer.outline.len();
+    inner.outline.iter().all(|p| {
+        let p = (p.0 + at.0, p.1 + at.1);
+        (0..n).all(|i| {
+            let (a, o) = (outer.outline[i], outer.outward(i));
+            (p.0 - a.0) * o.0 + (p.1 - a.1) * o.1 <= 1e-4
+        })
+    })
 }
 
 /// A works as the planner takes it in year `k`: its plan, and how it stands that year.
@@ -1145,6 +1286,15 @@ fn firm_facts(r: &Replay, slots: &Slots, f: usize, k: usize) -> Option<Facts> {
         }
         for p in &plot.line {
             (p.0.to_bits(), p.1.to_bits()).hash(&mut h);
+        }
+        // (and the plots it grew out of)
+        let mut before = plot.before.as_deref();
+        while let Some(b) = before {
+            (b.at.0.to_bits(), b.at.1.to_bits(), b.from).hash(&mut h);
+            for p in &b.plot.outline {
+                (p.0.to_bits(), p.1.to_bits()).hash(&mut h);
+            }
+            before = b.plot.before.as_deref();
         }
         // (and which fuel lies in its yards: `site::Process::fuel`'s year)
         (year >= site::COAL_FROM).hash(&mut h);
@@ -1379,6 +1529,8 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
     // which works have no ground yet, which have outgrown theirs, and which keep it
     let mut held: Vec<Held> = (0..n).map(|f| match slots.firm_rung.get(f) { None | Some(&UNLAID) => Held::New, Some(&set) if rungs[f] > set => Held::Again, Some(_) => Held::Kept }).collect();
     let mut dirty: std::collections::HashSet<usize> = (0..n).filter(|&f| held[f] != Held::Kept).map(|f| r.header.firms[f].cell).collect();
+    // the size each works that has ground was drawn at
+    let was: Vec<f32> = (0..n).map(|f| match slots.firm_rung.get(f) { Some(&set) if set != UNLAID => works::rung_size(set, firm_phase(f)).min(slots.firm_cap.get(f).copied().unwrap_or(f32::MAX)), _ => 0.4 }).collect();
     slots.firm_pos.resize(n, (0.0, 0.0, 0.0));
     slots.firm_cap.resize(n, f32::MAX);
     slots.firm_water.resize(n, false);
@@ -1387,7 +1539,7 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
     slots.firm_room.resize(n, Room::Proper);
     let cen = crate::network::centres(r);
     // the churchyards of every year so far. When one is new (a town founded, a church rebuilt
-    // bigger, or moved by a road or the railway), the cells it reaches are laid out again,
+    // bigger, or moved by a road), the cells it reaches are laid out again,
     // so that a works standing where the church has come to gives way to it
     let yards = world::timed("churchyards", || towns::churchyards(r, g, &cen));
     let marks = yards.iter().fold(0u64, |all, y| all ^ y.mark());
@@ -1429,7 +1581,7 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
             .map(|(cell, mut firms)| {
                 firms.sort_by_key(|&f| (r.header.firms[f].born, f));
                 let mut own = CellGround::of(slots, &firms);
-                let (a, b) = lay_out(r, g, &cen, ways.get(&cell).map_or(&[][..], |v| v), &tracks, &yards, cell, &firms, &lives, &rungs, &held, &mut own);
+                let (a, b) = lay_out(r, g, &cen, ways.get(&cell).map_or(&[][..], |v| v), &tracks, &yards, cell, &firms, &lives, &rungs, &was, &held, &mut own);
                 (own, a, b)
             })
             .collect();
@@ -1462,7 +1614,14 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
         // in those cells: how many were new, how many were found ground again (and stayed where they stood), how many kept theirs
         let (dirty, held) = (&dirty, &held);
         let there = |want: Held| (0..n).filter(move |&f| dirty.contains(&r.header.firms[f].cell) && held[f] == want);
-        eprintln!("  {} works were new; {} were found ground again, {} of them where they stood; {} kept their ground as it was", there(Held::New).count(), there(Held::Again).count(), there(Held::Again).filter(|&f| (stood[f].0, stood[f].1) == (slots.firm_pos[f].0, slots.firm_pos[f].1)).count(), there(Held::Kept).count());
+        // (a works that took in the ground about it has its middle moved, and what it built stands where it stood)
+        let grew = |f: &usize| slots.firm_plot[*f].before.as_ref().is_some_and(|b| b.from == r.y0 + (r.filled.clamp(1, r.ny) - 1) as i32);
+        eprintln!("  {} works were new; {} were found ground again, {} of them where they stood and {} on more ground about it; {} kept their ground as it was", there(Held::New).count(), there(Held::Again).count(), there(Held::Again).filter(|&f| (stood[f].0, stood[f].1) == (slots.firm_pos[f].0, slots.firm_pos[f].1)).count(), there(Held::Again).filter(grew).count(), there(Held::Kept).count());
+        if std::env::var_os("ISOSTATE_PLOTS").is_some() {
+            for f in there(Held::Again).filter(grew).take(8) {
+                eprintln!("  {} grew at {:.2},{:.2}", firm_kind(r, f).label(), slots.firm_pos[f].0, slots.firm_pos[f].1);
+            }
+        }
         // how much the land rises across each works' plot: a yard is levelled, so this is how
         // high its retaining wall stands at the most
         let mut rises: Vec<(f32, usize)> = (0..n)
@@ -1505,6 +1664,11 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
         }
     }
     slots.firm_rung = rungs;
+}
+
+/// The churchyards the railway of year `k` goes round (`towns::kept_from_rails`).
+pub(crate) fn kept_from_rails(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Vec<crate::rails::KeepOut> {
+    towns::kept_from_rails(r, g, cen, k)
 }
 
 pub fn make_slots(r: &Replay, g: &Ground) -> Slots {
@@ -1839,7 +2003,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let p = slots.firm_pos[f];
         // the box round the ground it has taken in so far as it lies on the map, and a little
         // room (the rest of its plot is kept for it, and is field or wood until it is wanted)
-        let (x0, x1, z0, z1) = fs.plan.enclosed.bounds();
+        let (x0, x1, z0, z1) = if replay::is_university(r, f) { fs.plan.plot.bounds() } else { fs.plan.enclosed.bounds() };
         let (fw, fd, mx, mz) = (x1 - x0, z1 - z0, (x0 + x1) * 0.5, (z0 + z1) * 0.5);
         let (sin, cos) = p.2.sin_cos();
         let (hx, hz) = ((fw * cos.abs() + fd * sin.abs()) * 0.5 + 0.02, (fw * sin.abs() + fd * cos.abs()) * 0.5 + 0.02);
@@ -1856,6 +2020,11 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             if c1 != c0 {
                 plots.entry(c1).or_default().push(lot);
             }
+        }
+        // a university is a campus of quads about a street (`town::campus`), on all its plot
+        if replay::is_university(r, f) {
+            campus(r, slots, f, k, lod, lk, &mut works_b, &height);
+            continue;
         }
         // an office works after 1900 stands in a building of the forms, by its hands, its year
         // and its square's land value (`towns::lots::office`); every other works as the planner lays it

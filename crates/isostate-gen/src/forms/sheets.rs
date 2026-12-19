@@ -115,6 +115,25 @@ pub(crate) fn blocks(pal: &Palette, detail: Detail) -> Vec<Vec<Cell>> {
     of_kind(pal, detail, Use::Dwellings, |s| s.storeys.1 > 2 && s.source == super::Source::Dense)
 }
 
+/// Blocks of flats raised a storey after 1990, of the three ages before the
+/// one that builds its top storey set back: four, five and six storeys, the
+/// new storey of boards on the old walls. A wall that stands on another is
+/// built from its own foot up (`Kit::walls`), with no band of it below.
+pub(crate) fn raised(pal: &Palette, detail: Detail) -> Vec<Vec<Cell>> {
+    use super::blocks::{block, Age, Block, RANGE_DEPTH};
+    [(Age::Reform, 1905), (Age::Interwar, 1930), (Age::Postwar, 1960)]
+        .into_iter()
+        .map(|(age, year)| {
+            (4u8..=6)
+                .map(|n| {
+                    let b = Block { raised: true, detail, ..Block::new(0.16, RANGE_DEPTH, n, age, Seed::of(40 + n as u32)) };
+                    Cell::new(format!("built {year}, {n} storeys\nraised a storey"), move |m: &mut Model, site: &Site| block(&mut m.solid, &mut m.flat, &mut m.green, site, &b, pal))
+                })
+                .collect()
+        })
+        .collect()
+}
+
 /// The other flats: low flats, slab and point blocks, towers of flats, a mill turned.
 pub(crate) fn flats(pal: &Palette, detail: Detail) -> Vec<Vec<Cell>> {
     of_kind(pal, detail, Use::Dwellings, |s| s.storeys.1 > 2 && s.source != super::Source::Dense)

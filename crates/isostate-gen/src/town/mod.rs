@@ -2,6 +2,7 @@
 //! place, its station once the railway comes, a lighthouse at a harbour, and
 //! the quays, docks and terminals its harbour trust builds.
 
+pub mod campus;
 mod church;
 mod lighthouse;
 mod market;
