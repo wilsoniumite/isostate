@@ -153,7 +153,19 @@ pub struct Reckoning {
     pub from: Vec<u32>,
     /// The last year whole.
     pub last: Option<Year>,
+    /// The spells of the gaps (`SPELL`): for each town and good, `[T][G]`, the
+    /// first year of the spell open there, or -1.
+    pub open: Vec<i64>,
+    /// The years of every spell closed, in the order they closed.
+    pub closed: Vec<i64>,
+    /// The speed a gap closes at in the region, a year: one over the median
+    /// spell so far (`median_spell`), nought while none has been seen.
+    pub speed: f64,
 }
+
+/// A spell is the years a town's market price of a good stands above this
+/// many times its reckoned price (the report's measure since 19 December 2026).
+pub const SPELL: f64 = 2.0;
 
 impl Reckoning {
     /// Years kept.
@@ -208,7 +220,83 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         }
     }
     rk.from.extend_from_slice(&y.from);
+    // the spells: one opens where the market stands above `SPELL` times the
+    // reckoned price, and closes the first year it does not, or its town goes
+    if rk.open.len() != T * G {
+        rk.open = vec![-1; T * G];
+    }
+    for t in 0..T {
+        let active = st.town_active.get(t).copied().unwrap_or(false);
+        for g in 0..G {
+            let k = t * G + g;
+            let over = active && y.gap(G, t, g).is_some_and(|gap| gap > SPELL - 1.0);
+            if over && rk.open[k] < 0 {
+                rk.open[k] = year;
+            } else if !over && rk.open[k] >= 0 {
+                rk.closed.push(year - rk.open[k]);
+                rk.open[k] = -1;
+            }
+        }
+    }
+    rk.speed = median_spell(&rk.closed, rk.open.iter().filter(|&&f| f >= 0).map(|&f| year + 1 - f)).map_or(0.0, |m| 1.0 / m);
     rk.last = Some(y);
+}
+
+/// The median of the spells' years, the closed ones and the open ones counted
+/// to the year after the last (which are known only to last at least that
+/// long), by the product-limit (Kaplan and Meier's): the first length at which
+/// half the spells have closed. Where fewer than half have closed by the
+/// longest seen, that length. None where there are none.
+pub fn median_spell(closed: &[i64], open: impl Iterator<Item = i64>) -> Option<f64> {
+    // (length, closed) sorted by length, the closed first at a tie
+    let mut all: Vec<(i64, bool)> = closed.iter().map(|&n| (n, true)).chain(open.map(|n| (n, false))).collect();
+    if all.is_empty() {
+        return None;
+    }
+    all.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+    let mut left = all.len() as f64;
+    let mut surviving = 1.0;
+    let mut i = 0;
+    while i < all.len() {
+        let n = all[i].0;
+        let (mut ended, mut here) = (0.0, 0.0);
+        while i < all.len() && all[i].0 == n {
+            ended += all[i].1 as u8 as f64;
+            here += 1.0;
+            i += 1;
+        }
+        surviving *= 1.0 - ended / left;
+        left -= here;
+        if surviving <= 0.5 {
+            return Some(n.max(1) as f64);
+        }
+    }
+    Some(all[all.len() - 1].0.max(1) as f64)
+}
+
+/// The goods a works in each town could make (a method the town knows makes
+/// it, and every good it buys has a price there) with no reckoned price there
+/// in the last year: the town-goods, and the
+/// goods so in some town.
+pub fn makeable_unpriced(st: &State, C: &Content) -> (usize, usize) {
+    let Some(y) = last(st) else { return (0, 0) };
+    let G = C.G;
+    let (mut pairs, mut goods) = (0, vec![false; G]);
+    for t in (0..st.T_max.min(st.town_active.len())).filter(|&t| st.town_active[t]) {
+        let mut can = vec![false; G];
+        for m in (0..C.M).filter(|&m| st.know[(t, m)] > crate::prices::KNOWN && crate::prices::can_source(st, C, t, m)) {
+            for &(g, q) in &C.method_outputs[m] {
+                if q > 0.0 {
+                    can[g] = true;
+                }
+            }
+        }
+        for g in (0..G).filter(|&g| can[g] && y.at(G, t, g).is_none()) {
+            pairs += 1;
+            goods[g] = true;
+        }
+    }
+    (pairs, goods.iter().filter(|&&b| b).count())
 }
 
 /// The last year's reckoning (None while it is off or empty).
@@ -398,28 +486,44 @@ pub fn reckon(st: &State, C: &Content, P: &Params, year: i64) -> Year {
         for &t in &towns {
             next.fill(f64::INFINITY);
             next_from.fill(Source::None);
+            // a good with no reckoned price in this pass: the way borrows its market
+            // price instead (`borrowed`), and drops out only where it has neither
+            let lend = |g: usize| market(t, g);
             // heat at its cheapest fuel here
             let heat_unit = fuels
                 .iter()
-                .filter(|&&g| C.heat[g] > 0.0 && price[t * G + g].is_finite())
-                .map(|&g| (price[t * G + g] / C.heat[g], g))
+                .filter_map(|&g| {
+                    let p = if price[t * G + g].is_finite() { price[t * G + g] } else { lend(g) };
+                    (C.heat[g] > 0.0 && p.is_finite()).then(|| (p / C.heat[g], g))
+                })
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             'ways: for w in &ways[t] {
                 let mut x = [w.hours, w.ground, 0.0, w.carriage, w.presence];
+                // what the way pays at market prices for goods with no reckoned price
+                let mut borrowed = 0.0;
                 for &(g, q) in &w.inputs {
                     let k = t * G + g;
                     if !price[k].is_finite() {
-                        continue 'ways;
+                        let p = lend(g);
+                        if !p.is_finite() {
+                            continue 'ways;
+                        }
+                        borrowed += q * p;
+                        continue;
                     }
                     for j in 0..5 {
                         x[j] += q * parts[k][j];
                     }
                 }
                 if w.heat > 0.0 {
-                    let Some((_, fg)) = heat_unit else { continue };
+                    let Some((unit, fg)) = heat_unit else { continue };
                     let q = w.heat / C.heat[fg];
-                    for j in 0..5 {
-                        x[j] += q * parts[t * G + fg][j];
+                    if price[t * G + fg].is_finite() {
+                        for j in 0..5 {
+                            x[j] += q * parts[t * G + fg][j];
+                        }
+                    } else {
+                        borrowed += w.heat * unit;
                     }
                 }
                 // the plant: a year's rate on its worth, and its wear, over a year of runs
@@ -427,7 +531,13 @@ pub fn reckon(st: &State, C: &Content, P: &Params, year: i64) -> Year {
                 for &(g, q) in &w.plant {
                     let k = t * G + g;
                     if !price[k].is_finite() {
-                        continue 'ways;
+                        let p = lend(g);
+                        if !p.is_finite() {
+                            continue 'ways;
+                        }
+                        worth += q * p;
+                        borrowed += wear / 12.0 * q * p;
+                        continue;
                     }
                     worth += q * price[k];
                     for j in 0..5 {
@@ -435,6 +545,18 @@ pub fn reckon(st: &State, C: &Content, P: &Params, year: i64) -> Year {
                     }
                 }
                 x[2] += rate / 12.0 * worth;
+                // a borrowed price is not known to be hours, ground, waiting or carriage:
+                // it is shared among them as the rest of the way's cost is (all hours
+                // where the way has no other cost)
+                if borrowed > 0.0 {
+                    let known = x[0] + x[1] + x[2] + x[3];
+                    if known > 0.0 {
+                        let f = 1.0 + borrowed / known;
+                        x.iter_mut().for_each(|v| *v *= f);
+                    } else {
+                        x[0] += borrowed;
+                    }
+                }
                 let total = x[0] + x[1] + x[2] + x[3];
                 if !(total.is_finite() && total > 0.0) {
                     continue;
@@ -561,5 +683,5 @@ pub fn from_words(st: &State, C: &Content, code: u32) -> String {
 }
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Reckoning { on, towns, goods, first, prices, shares, from, last });
+crate::state_file::keep!(Reckoning { on, towns, goods, first, prices, shares, from, last, open, closed, speed });
 crate::state_file::keep!(Year { year, price, parts, presence, from, market, passes });

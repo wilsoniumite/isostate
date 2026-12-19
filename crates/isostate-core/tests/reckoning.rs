@@ -1,10 +1,10 @@
-//! The reckoning (docs/rules/reckoning.md): it watches and moves nothing, its
-//! four parts add up to each reckoned price, every good with a maker has one
-//! in every town that can reach one, and the gauges read it.
+//! The reckoning (docs/rules/reckoning.md): the plans read the price on its
+//! path to it, its spells give the speed, its four parts add up to each
+//! reckoned price, every good with a maker has one in every town that can
+//! reach one, and the gauges read it.
 #![allow(non_snake_case)]
 
 use isostate_core::reckoning::{self, Source};
-use isostate_core::state_file::Keep;
 use isostate_core::*;
 
 const END: i64 = 1756;
@@ -25,42 +25,91 @@ fn play(on: bool) -> sim::Sim {
     s
 }
 
-fn bits(v: &[f64]) -> Vec<u64> {
-    v.iter().map(|x| if x.is_nan() { u64::MAX } else { x.to_bits() }).collect()
+/// With the reckoning off nothing reads it: a plan reads the market's price.
+/// With it on, a plan reads each price on its path to the reckoned one, at
+/// the speed the region's spells say (docs/rules/works.md, "What a plan reads").
+#[test]
+fn a_plan_reads_the_price_on_its_path() {
+    assert!(default_params().reckoning.enabled, "on under the game's rules");
+    let off = play(false);
+    assert!(!off.st.reckoning.on && off.st.reckoning.years() == 0);
+    assert_eq!(off.st.reckoning.speed, 0.0);
+    let t = (0..off.st.T_max).find(|&t| off.st.town_active[t]).unwrap();
+    assert_eq!(plans::path(&off.st, &off.params, t, 0, 1.5), 1.5, "no reckoning, no path");
+
+    let mut on = play(true);
+    let (G, P) = (on.content.G, on.params.clone());
+    let rk = &on.st.reckoning;
+    assert!(rk.on && rk.years() > 0 && rk.open.len() == on.st.T_max * G);
+    // the speed is one over the median spell of those the years have seen
+    let end = on.year - 1;
+    let open: Vec<i64> = rk.open.iter().filter(|&&f| f >= 0).map(|&f| end + 1 - f).collect();
+    let median = reckoning::median_spell(&rk.closed, open.into_iter()).expect("spells were seen");
+    assert_eq!(rk.speed, 1.0 / median);
+    let k = plans::gap_share(P.hurdle, P.depreciation, rk.speed);
+    assert!(k > 0.0 && k < 1.0);
+    let y = reckoning::last(&on.st).unwrap().clone();
+    let (mut read, mut none) = (0, 0);
+    for t in (0..on.st.T_max).filter(|&t| on.st.town_active[t]) {
+        for g in 0..G {
+            match y.at(G, t, g) {
+                Some(r) => {
+                    read += 1;
+                    for p in [0.5 * r, r, 40.0 * r] {
+                        let want = r + (p - r) * k;
+                        assert!((plans::path(&on.st, &P, t, g, p) - want).abs() <= 1e-12 * want, "{} at {t}", on.content.good_name[g]);
+                    }
+                }
+                None => {
+                    none += 1;
+                    assert_eq!(plans::path(&on.st, &P, t, g, 2.0), 2.0, "no reckoned price: the market's");
+                }
+            }
+        }
+    }
+    assert!(read > 0, "{read} read on a path, {none} at the market's");
+    // before any gap is seen the plan reads the market
+    on.st.reckoning.speed = 0.0;
+    let (t, g) = (0..on.st.T_max * G).map(|k| (k / G, k % G)).find(|&(t, g)| y.at(G, t, g).is_some()).unwrap();
+    assert_eq!(plans::path(&on.st, &P, t, g, 3.0), 3.0);
 }
 
-/// A run with the reckoning on is the run with it off, to the byte: every
-/// part of the state and of the run but the reckoning itself and the gauges
-/// that read it, every series but the books' own, and the news.
+/// A price that fades from `p` to `r` at `s` a year, earned on plant that
+/// wears at `wear` and discounted at `rate`, is worth what `r + (p - r) k`
+/// would be for ever.
 #[test]
-fn a_run_with_it_on_is_the_same_run_to_the_byte() {
-    assert!(default_params().reckoning.enabled, "on under the game's rules");
-    let (mut on, mut off) = (play(true), play(false));
-    assert!(on.st.reckoning.on && on.st.reckoning.years() > 0, "the reckoning kept its years");
-    assert!(!off.st.reckoning.on && off.st.reckoning.years() == 0);
-    // (the time the books' measures took on this machine is no part of the island)
-    for s in [&mut on, &mut off] {
-        s.st.acct.seconds = 0.0;
-        for x in &mut s.st.wc.searched {
-            x.secs = 0.0;
-        }
+fn the_share_of_a_gap_is_what_it_earns_over_the_plants_life() {
+    let (rate, wear, s, r, p) = (0.12, 0.04, 0.2, 1.0, 40.0);
+    let (mut worth, dy) = (0.0, 1e-3);
+    for i in 0..400_000 {
+        let y = (i as f64 + 0.5) * dy;
+        worth += (-(rate + wear) * y).exp() * (r + (p - r) * (-s * y).exp()) * dy;
     }
-    let leave = ["reckoning", "gauges", "series"];
-    let differ: Vec<&str> = on.st.parts().into_iter().zip(off.st.parts()).filter(|(a, b)| !leave.contains(&a.0) && a != b).map(|(a, _)| a.0).collect();
-    assert!(differ.is_empty(), "the state differs in {differ:?}");
-    // (the rules differ by the switch alone)
-    let mut P = on.params.clone();
-    P.reckoning.enabled = false;
-    assert_eq!(serde_json::to_string(&P).unwrap(), serde_json::to_string(&off.params).unwrap());
-    let differ: Vec<&str> = on.parts().into_iter().zip(off.parts()).filter(|(a, b)| !["st", "params"].contains(&a.0) && a != b).map(|(a, _)| a.0).collect();
-    assert!(differ.is_empty(), "the run differs in {differ:?}");
-    assert_eq!(on.st.series.names, off.st.series.names);
-    for (i, name) in on.st.series.names.iter().enumerate() {
-        if name.starts_with("gauge_") {
-            continue;
-        }
-        assert_eq!(bits(&on.st.series.data[i]), bits(&off.st.series.data[i]), "the series {name}");
-    }
+    let k = plans::gap_share(rate, wear, s);
+    assert!(((rate + wear) * worth - (r + (p - r) * k)).abs() < 1e-6 * p, "{} against {}", (rate + wear) * worth, r + (p - r) * k);
+    assert_eq!(plans::gap_share(rate, wear, 0.0), 1.0, "a gap that never closes is earned whole");
+    // a site that reads the reckoned prices ties with the hurdle in the reckoning's terms
+    let P = default_params();
+    assert!((plans::hurdle(&P, plans::SITE_USE, 1.0) - 0.85 * 0.16).abs() < 1e-12);
+    assert!((plans::hurdle(&P, 1.0, 1.0) - 0.16).abs() < 1e-12);
+}
+
+/// The median spell by the product-limit: the open spells count as lasting
+/// at least as long as they have.
+#[test]
+fn the_median_spell_counts_the_open_ones() {
+    let m = |closed: &[i64], open: &[i64]| reckoning::median_spell(closed, open.iter().copied());
+    assert_eq!(m(&[], &[]), None);
+    assert_eq!(m(&[1, 2, 3], &[]), Some(2.0));
+    assert_eq!(m(&[2, 4, 6, 8], &[]), Some(4.0));
+    // fewer than half closed: the longest seen
+    assert_eq!(m(&[1], &[10, 10]), Some(10.0));
+    assert_eq!(m(&[], &[1, 1, 1]), Some(1.0));
+    // an open spell of a year leaves the one closed at three the last at risk
+    assert_eq!(m(&[3], &[1]), Some(3.0));
+    // three open spells of 20 years keep the median past the closed ones of 2
+    assert_eq!(m(&[2, 2], &[20, 20, 20]), Some(20.0));
+    assert_eq!(m(&[2, 2, 2], &[20, 20]), Some(2.0));
 }
 
 #[test]

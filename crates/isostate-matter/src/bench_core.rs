@@ -207,8 +207,8 @@
 //! 0.15, closing after three; a use under 0.25 shrinks a works by 0.15; a return above 0.12 with a
 //! use above 0.65 grows it by K x min(0.5, 0.2 x return / 0.12). The use is the core's smoothed use
 //! (0.9 old, 0.1 new, of the use times the fill). Left out, each said so on the page: entry
-//! (`spawn_sister`, firms.rs :592), sister works, the town's room and the lease
-//! (`works::growth_allowed`, `cell_fits`, `max_K`), finance (`back_firm`, :324), the tasks' machines
+//! (`spawn_sister`, firms.rs :592), sister works, the town's room (gone from the core on
+//! 19 December 2026) and the lease (`cell_fits`, `max_K`), finance (`back_firm`, :324), the tasks' machines
 //! (`machines_a_unit`, :580), and trade between towns. Growth arrives at once, with no plant to order.
 //! - *The return* is the year's profit over the plant of the works' capacity, as the core reads it:
 //!   revenue less the spread, the inputs, the rent and the wages of its labour, its plant's own hours

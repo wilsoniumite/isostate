@@ -152,7 +152,10 @@ impl TakenBack {
             canals: if s.params.canals.enabled { iso::canals::links_out(&s.st) } else { Vec::new() }
                 .into_iter()
                 .filter(|l| l.begun <= back.game.last_year())
-                .map(|l| replay::CanalLink { a: l.a, b: l.b, begun: l.begun, opened: l.opened.filter(|&t| t < (back.game.last_year() + 1) as f64), pts: l.pts, levels: l.levels })
+                .map(|l| ((l.a, l.b), replay::CanalLink { a: l.a, b: l.b, begun: l.begun, opened: l.opened.filter(|&t| t < (back.game.last_year() + 1) as f64), pts: l.pts, levels: l.levels }))
+                // (by their two cells, as the year's end lays them in the header)
+                .collect::<std::collections::BTreeMap<(usize, usize), _>>()
+                .into_values()
                 .collect(),
             // (a berth finished in the months of the year in progress is told with that year's end)
             ports: iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect(),
@@ -2105,6 +2108,10 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     // canals (the core's docs/rules/canals.md): every link opened or being dug as the year ends
     if !y.canals.is_empty() {
         r.header.canals.links = y.canals.iter().map(|l| replay::CanalLink { a: l.a, b: l.b, begun: l.begun, opened: l.opened, pts: l.pts.clone(), levels: l.levels.clone() }).collect();
+        // (by their two cells: the core lists the open links before those being dug, so a canal
+        // opened in the months of a year moves up the list, and a copy taken back then must
+        // find them in the same order)
+        r.header.canals.links.sort_by_key(|l| (l.a, l.b));
     }
     // ports (the core's docs/rules/ports.md): every berth as the year ends
     if !y.ports.is_empty() {
