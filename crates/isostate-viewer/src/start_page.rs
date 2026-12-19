@@ -2582,10 +2582,10 @@ fn news_count(wn: Res<crate::whats_new::WhatsNew>, mut count: Query<(&mut Node, 
     }
     *done = true;
     for (mut n, children) in &mut count {
-        n.display = if wn.new > 0 { Display::Flex } else { Display::None };
+        n.display = if wn.count > 0 { Display::Flex } else { Display::None };
         for c in children.iter() {
             if let Ok(mut t) = texts.get_mut(c) {
-                t.0 = wn.new.to_string();
+                t.0 = wn.count.to_string();
             }
         }
     }
