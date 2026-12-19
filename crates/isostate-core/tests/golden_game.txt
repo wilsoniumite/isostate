@@ -11,10 +11,8 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the plant loop on the merged tree: the opening's trades by the
-# content's recipes, a short input asked for by its own fill, a ceiling never
-# under a good's reckoned cost
-1750-1775 economy  0x5cae50deffaca20c
-1750-1775 books    0x5f82df0f34fb537e
-1750-1775 news     0xd55f064226f9aacd
-1750-1775 run.bin  0xdad265b200c51bbc
+# Taken: the glut brake and the plant loop together
+1750-1775 economy  0x2b1a4a1d97db5e5e
+1750-1775 books    0xadfe09459fa7875a
+1750-1775 news     0x32daa1b124b20adf
+1750-1775 run.bin  0x8bcacdbd5a3a6637

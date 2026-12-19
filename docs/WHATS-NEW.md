@@ -4,9 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Smiths get their iron.** The region of 1750 opens with bloomeries for its smiths. It used to open with furnaces for cast iron nobody bought. A works short of iron ore keeps asking for it, so pits are sunk. Ore, clay and bricks now fetch what it costs to cart them. The machine shops still want a month of wages in tools, and the smiths are working on it.
-
-**A full shelf no longer raises the price.** Merchants with years of a good in stock stop buying from its makers. They then read the empty deliveries as a shortage and raised the price. Now the price falls until the shelf clears. The merchants now know that hoarding is not a shortage.
+**Prices follow what is made and kept.** Smiths open with bloomeries, and a works short of ore keeps asking for it. Ore, clay and bricks fetch at least what it costs to bring them. A full shelf no longer raises a price: it falls until the shelf clears. The merchants now know that hoarding is not a shortage.
 
 **Canals follow the ground.** A canal winds along the hillside where cutting straight would climb. It rises by locks and ends at a wharf in town. Its builders pay for every bend and every lock. The straight canal was a surveyor's dream, and the navvies' nightmare.
 
