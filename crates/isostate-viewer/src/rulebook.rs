@@ -335,7 +335,7 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
 }
 
 /// The words over the tab.
-pub const ABOUT: &str = "Open a group to change how your island works. A dot marks changes you’ve made.";
+pub const ABOUT: &str = "Open a group to change how your region works. A dot marks changes you’ve made.";
 /// Before the first answer.
 pub const ASKING: &str = "Asking the simulation for its rules...";
 /// In a game that is not a sandbox (a picture asked for the tab by name).

@@ -118,7 +118,7 @@ impl TryFrom<PriceSettings> for PriceParams {
             }
         }
         if markup < 0.0 {
-            return Err(format!("prices.markup is {markup}, and a negative markup asks more as the shelves fill, which wrecks the island: give 0 (the port's rule) or more, 0.3 to 0.8 being where it steadies prices"));
+            return Err(format!("prices.markup is {markup}, and a negative markup asks more as the shelves fill, which wrecks the region's prices: give 0 (the port's rule) or more, 0.3 to 0.8 being where it steadies prices"));
         }
         if glut_months < 0.0 {
             return Err(format!("prices.glut_months is {glut_months}, and it has to be a number of months of stock, or 0 for merchants who always take all"));

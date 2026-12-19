@@ -281,6 +281,9 @@ pub struct Live {
     tx: Option<mpsc::Sender<Cmd>>,
     rx: Mutex<mpsc::Receiver<Msg>>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// raised as the game is left: the thread stops after the month in hand
+    /// and saves, and plays none of the months still asked of it (`Drop`)
+    leaving: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// months of the year in progress (the one after the newest year's end
     /// there is) that have been asked for, and that have come
     pub asked: usize,
@@ -468,9 +471,12 @@ impl Live {
 }
 
 impl Drop for Live {
-    /// Leaving the game: the thread finishes what it was asked, and the save
-    /// of it, before the program ends.
+    /// Leaving the game: the thread finishes the month in hand and saves the
+    /// game as it then stands, before the program ends or the next game begins.
+    /// (Until 19 December 2026 it played every month still asked of it first,
+    /// up to a whole year and its turn, with the menu already up.)
     fn drop(&mut self) {
+        self.leaving.store(true, std::sync::atomic::Ordering::SeqCst);
         self.tx = None;
         if let Some(t) = self.thread.take() {
             let _ = t.join();
@@ -1219,17 +1225,20 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     // the last picture of the window, which the window takes and each save carries
     let picture: Picture = Default::default();
     let for_saves = picture.clone();
+    let leaving: std::sync::Arc<std::sync::atomic::AtomicBool> = Default::default();
+    let stop = leaving.clone();
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
         .spawn(move || {
             let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves));
-            run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg)
+            run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop)
         })
         .map_err(|e| format!("cannot start the simulation thread: {e}"))?;
     let live = Live {
         tx: Some(tx_cmd),
         rx: Mutex::new(rx_msg),
         thread: Some(thread),
+        leaving,
         asked: months,
         months,
         // a game opens on the newest year there is
@@ -1387,13 +1396,23 @@ pub type Picture = std::sync::Arc<Mutex<Option<Vec<u8>>>>;
 /// every year. `learnt` is what has been watched of the towns' knowledge,
 /// year by year, for a town's card (`inspect::Learnt`).
 #[allow(clippy::too_many_arguments)]
-fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, keeper: Option<Keeper>, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>) {
+#[allow(clippy::too_many_arguments)]
+fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, keeper: Option<Keeper>, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>, leaving: &std::sync::atomic::AtomicBool) {
     // months have been played since the last save
     let mut unkept = false;
     // the game as it stood just before the last edit by hand, to take it back (one copy only)
     let mut back: Option<Back> = None;
     let timing = std::env::var_os("ISOSTATE_TIMING").is_some();
     while let Ok(cmd) = rx.recv() {
+        // the game is being left: what was asked of it and not yet done is dropped, and the game
+        // is saved as it stands (the months asked ahead would only keep it running behind the menu)
+        if leaving.load(std::sync::atomic::Ordering::SeqCst) {
+            if std::env::var_os("ISOSTATE_SWEEP").is_some() {
+                let dropped = std::iter::once(cmd).chain(rx.try_iter()).filter(|c| matches!(c, Cmd::Step)).count();
+                eprintln!("the game left: {dropped} months asked of it are not played");
+            }
+            break;
+        }
         let mut year_end = false;
         let msg = match cmd {
             Cmd::Step => {
@@ -1412,7 +1431,8 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                                 // (The year has ended by the time December is taken, so the month carries the
                                 // year's end's news as well as its own, and the year that follows has none to add.)
                                 if tx.send(Msg::Month(Box::new(month))).is_err() {
-                                    return;
+                                    // (no window to tell: the year as it ended is saved below)
+                                    break;
                                 }
                                 year_end = true;
                                 learnt.year_end(s);

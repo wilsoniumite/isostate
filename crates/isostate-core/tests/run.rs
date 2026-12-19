@@ -57,7 +57,7 @@ fn money_below_nothing_stops_the_run_and_says_so() {
     assert!(money_total(&s.st) < 0.0);
     let mut off = s.clone();
     let e = sim::run_month(&mut s, 1).expect_err("a run with its money below nothing goes no further");
-    assert!(e.starts_with("the island's money went below nothing in 1750-02 ("), "{e}");
+    assert!(e.starts_with("the region's money went below nothing in 1750-02 ("), "{e}");
     // the check for leaks is as it was, and with the check off (examples/purses.rs)
     // the month is played so that the purses can be read
     off.check_money = false;

@@ -647,7 +647,7 @@ pub fn fixed_at_start(name: &str) -> bool {
 /// then `Params::check`, and the refusals of section 2.7 of the design.
 fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Params, String> {
     if fixed_at_start(name) {
-        return Err(format!("the rule {name} sizes the island or is read only as a run begins, and cannot be changed in the middle of one"));
+        return Err(format!("the rule {name} sizes the region or is read only as a run begins, and cannot be changed in the middle of one"));
     }
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));

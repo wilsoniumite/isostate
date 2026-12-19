@@ -417,8 +417,6 @@ pub enum Field {
     Isle(usize),
     /// one of the globe's knobs, by its place in `GLOBE_ON_PAGE`
     Knob(usize),
-    /// the rivers as the core meanders them or as the planet ran them (`Island::true_rivers`)
-    Rivers,
 }
 
 impl Field {
@@ -430,9 +428,6 @@ impl Field {
         let mut v = Vec::new();
         for (part, _) in GROUPS {
             v.extend((0..GLOBE_ON_PAGE.len()).filter(|&k| GLOBE_ON_PAGE[k].part == part).map(Field::Knob));
-            if part == Part::Land {
-                v.push(Field::Rivers);
-            }
             v.extend((0..SETTINGS.len()).filter(|&i| SETTINGS[i].part == part).map(Field::Isle));
         }
         v
@@ -441,7 +436,6 @@ impl Field {
     /// The group of the island's settings it is laid in, if it is one of them.
     pub fn part(self) -> Option<Part> {
         match self {
-            Field::Rivers => Some(Part::Land),
             Field::Knob(k) => Some(GLOBE_ON_PAGE[k].part),
             Field::Isle(i) => Some(SETTINGS[i].part),
             _ => None,
@@ -452,7 +446,6 @@ impl Field {
         match self {
             Field::Isle(i) => ON_PAGE[i.min(ON_PAGE.len() - 1)].label,
             Field::Knob(k) => knob(k).name,
-            Field::Rivers => "Rivers",
             Field::Start => "Start",
             Field::Seed => "Planet",
             Field::To => "Last year",
@@ -479,19 +472,18 @@ impl Field {
             // (a setting's tooltip is its term's, from the glossary: `setting_tip`)
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
-            Field::Rivers => "Choose Add bends for more curves in local rivers. Original keeps the river courses from the planet map.",
         }
     }
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Start | Field::Season | Field::Relief | Field::Rivers)
+        matches!(self, Field::Start | Field::Season | Field::Relief)
     }
 
     /// The market towns are the settled island's. Landfall has one.
     pub fn shown(self, c: &Choices) -> bool {
         match self {
-            Field::Knob(_) | Field::Rivers => c.island.on_globe(),
+            Field::Knob(_) => c.island.on_globe(),
             Field::Isle(i) => match SETTINGS[i].part {
                 Part::People if SETTINGS[i].name == "towns" => !c.landfall(),
                 Part::People => true,
@@ -536,7 +528,6 @@ impl Choices {
             Field::Start => (starts().iter().map(|s| s.name.to_string()).collect(), self.start),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
             Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
-            Field::Rivers => (vec!["Add bends".into(), "Original".into()], (self.island.true_rivers == Some(true)) as usize),
             _ => (vec![self.value(f)], 0),
         }
     }
@@ -580,8 +571,6 @@ impl Choices {
             if isostate_core::globeland::check_at(self.island.lat, self.island.lon).is_ok() {
                 (out.lat, out.lon) = (self.island.lat, self.island.lon);
             }
-            // the rivers as the planet ran them, said only when on
-            out.true_rivers = self.island.true_rivers.filter(|&t| t);
         } else {
             out.globe = Some(false);
         }
@@ -629,7 +618,6 @@ impl Choices {
                     self.island.people = None;
                 }
             }
-            Field::Rivers => self.island.true_rivers = (i == 1).then_some(true),
             Field::Season => self.season = i.min(SEASONS.len() - 1),
             Field::Relief => self.relief = i.min(RELIEFS.len() - 1),
             _ => {}
@@ -765,7 +753,6 @@ impl Choices {
             Field::View => if self.view.is_none() { "Opens on the plain map.".into() } else { "Opens on this map view. M steps through them.".into() },
             // (a setting's row has no line under it: its tooltip says what it is)
             Field::Isle(_) | Field::Knob(_) => String::new(),
-            Field::Rivers => if self.island.true_rivers == Some(true) { "Each river on the course the planet's water wore.".into() } else { "The game's own bends laid on the planet's rivers.".into() },
         }
     }
 
@@ -1729,7 +1716,6 @@ fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
     let says = match field {
         Field::Isle(i) => setting_tip(i),
         Field::Knob(k) => knob_tip(k),
-        Field::Rivers => tip(field.label(), field.says()),
         _ => return,
     };
     p.spawn((
@@ -2891,8 +2877,6 @@ mod tests {
             // the island's settings, a row each (and every step of each below)
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
             // the rivers as the planet ran them, said only when chosen, and off again says nothing
-            ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
-            ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--new", |a| a.island.plain()),
             ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--new --island ore=0.25", |a| a.island.ore == Some(0.25)),
             ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(2), 1)), "--new --island stone=1.5", |a| a.island.stone == Some(1.5)),
             ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(3), -1)), "--new --island clay=0.75", |a| a.island.clay == Some(0.75)),

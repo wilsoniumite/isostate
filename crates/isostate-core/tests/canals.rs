@@ -210,7 +210,10 @@ fn in_company_canals_are_dug_and_money_is_conserved() {
     let book = &st.cn.book;
     assert!(!book.lines.is_empty() && st.cn.links.len() >= 5, "{} canals, {} links", book.lines.len(), st.cn.links.len());
     assert!(st.projects.iter().all(|pr| pr.cash >= 0.0));
-    assert!(st.cn.years.iter().any(|y| y.navvies > 50.0) && st.cn.years.iter().any(|y| y.ton_cells > 0.0));
+    // (the most navvies at work in a year: 48 on planet 7 to 1800 since every river runs as the
+    // planet ran it, 19 December 2026, digging 11 canals of 171 links; over 50 before, on the
+    // core's meanders)
+    assert!(st.cn.years.iter().any(|y| y.navvies > 30.0) && st.cn.years.iter().any(|y| y.ton_cells > 0.0));
     // a junction cut between two canals that lay side by side is told as one, never
     // as so many km of canal; every other canal between towns is told by its towns
     let news: Vec<&Event> = r.events.iter().filter(|e| e.kind == "canal").collect();
