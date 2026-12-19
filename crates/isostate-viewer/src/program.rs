@@ -289,6 +289,12 @@ pub fn game_part(app: &mut App, f: impl FnOnce(&mut App)) {
             }
         }
         for (_, s) in schedules.iter_mut() {
+            // the program's own startup, put back as it was: none of it is the game's. (Until 19
+            // December 2026 it was gated as the game's too, being out of `before`, so it found the
+            // program in the Opening and never ran: What's new never read the devlog.)
+            if startup.contains(&s.label()) {
+                continue;
+            }
             let had = before.get(&s.label());
             let new: Vec<SystemKey> = s.graph().systems.iter().map(|(k, _, _)| k).filter(|k| had.is_none_or(|h| !h.contains(k))).collect();
             let systems = &mut s.graph_mut().systems;
@@ -331,4 +337,37 @@ pub fn keep<R: Resource>(app: &mut App) {
 pub fn unsorted(app: &App) -> Vec<String> {
     let parts = app.world().resource::<GameParts>();
     parts.made.iter().filter(|(id, _)| !parts.fresh.contains_key(id) && !parts.kept.contains(id)).map(|(_, n)| n.clone()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Resource, Default)]
+    struct Ran {
+        program: u32,
+        game: u32,
+    }
+
+    /// The program's own startup runs once as it starts, whatever state it opens in; the game's
+    /// waits for a game, and runs each time one begins.
+    #[test]
+    fn the_programs_startup_runs_at_once_and_the_games_with_each_game() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin));
+        app.init_resource::<Ran>();
+        app.add_systems(Startup, |mut ran: ResMut<Ran>| ran.program += 1);
+        plugin(&mut app, Program::Menu);
+        game_part(&mut app, |app| {
+            app.add_systems(Startup, |mut ran: ResMut<Ran>| ran.game += 1);
+        });
+        for _ in 0..4 {
+            app.update();
+        }
+        assert_eq!((app.world().resource::<Ran>().program, app.world().resource::<Ran>().game), (1, 0));
+        app.world_mut().resource_mut::<NextState<Program>>().set(Program::Playing);
+        app.update();
+        app.update();
+        assert_eq!((app.world().resource::<Ran>().program, app.world().resource::<Ran>().game), (1, 1));
+    }
 }
