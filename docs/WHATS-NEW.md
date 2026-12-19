@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
+
 **Families count the children who live.** Where children still die young, schooled parents have more of them. A settled region has three and a half children a family in 1900, as England did. It grows until 1950, then loses two people in five by 2050, not two in three. The germ theory is late, so the storks work overtime.
 
 **Locks priced as Jessop paid.** A lock now costs what a canal's builders paid for one, so canals keep to the contour. A pound holds its level through a junction and cuts through a hillock. Roads cross canals on stone bridges, and canals cross rivers on aqueducts. The trees now keep to the bank, grumbling.

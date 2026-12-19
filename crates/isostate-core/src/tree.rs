@@ -476,7 +476,10 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
         // itself: whatever names it is dropped
         let gone: BTreeSet<String> =
             skip.iter().cloned().chain(over.meta.goods.iter().filter(|g| !raw.meta.goods.iter().any(|r| r.name == g.name)).map(|g| g.name.clone())).collect();
-        lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes, rungs), &BTreeSet::new(), &gone)?;
+        // medicine's ideas are laid only while the people are played, and not when left out: the world's
+        // word on them neither (the Matter world lays their parents, docs/rules/people.md)
+        let not_laid: BTreeSet<String> = over.tech.iter().filter(|o| o.medicine.is_some() && (!cures || skip.contains(&o.name))).map(|o| o.name.clone()).collect();
+        lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes, rungs), &not_laid, &gone)?;
         improvements = world.improvement;
     }
     // an idea whose parent the content lacks (left out, or of a later stage) is

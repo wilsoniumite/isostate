@@ -9,7 +9,7 @@
 //! three shares of age, those who took ship since the last line, the hungry
 //! months, and the years of school the families' line gives at `ybar`
 //! (`line`). At the end, when medicine's three ideas and oil from coal were
-//! found and how far the island came to the goods each waits on.
+//! found and how far the island came to the goods and the ideas each waits on.
 //!
 //!     cargo run -p isostate-core --release --example births_trace -- --seed 1 --start settled --end-year 2050 [--people N] [--every 10] [--edits FILE.json] [--set name=value]
 //!
@@ -152,6 +152,8 @@ fn main() {
         let waits: Vec<String> = (0..C.G)
             .filter(|&g| st.disc_X0[(t, g)] > 0.0)
             .map(|g| format!("{} {:.0} of {:.0}", C.good_name[g], st.cumprod[g], st.disc_X0[(t, g)]))
+            // and the ideas it waits on, with the year each was found (medicine's, in the game)
+            .chain(C.tech_needs[t].iter().map(|&p| format!("{} {}", C.tech_name[p], if st.tech_year[p] >= 0 { st.tech_year[p].to_string() } else if C.tech_known[p] { "known".into() } else { "-".into() })))
             .collect();
         println!("{}: found {} | {}", C.tech_name[t], st.tech_year[t], waits.join(", "));
     }

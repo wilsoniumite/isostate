@@ -53,6 +53,8 @@ pub struct Choices {
     pub task_use: Vec<TaskUse>,
     #[serde(default)]
     pub buyer: Vec<Buyer>,
+    #[serde(default)]
+    pub medicine: Vec<Medicine>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -184,6 +186,17 @@ pub struct TaskUse {
 pub struct Buyer {
     pub key: String,
     pub who: String,
+}
+
+/// One of medicine's ideas (`data/content.toml`, docs/rules/people.md) as the Matter world finds it: after
+/// the ideas it waited on, which the export writes as its parents, and on no total of goods of its own.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Medicine {
+    pub name: String,
+    pub needs: Vec<String>,
+    /// what history says it waited on, written above it in the world
+    pub why: String,
 }
 
 pub fn read_choices(text: &str) -> Result<Choices, String> {
@@ -1254,6 +1267,25 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             }
         }
     }
+    // medicine's ideas: their parents, and no threshold of goods (the tree's, in the thirty goods' units, is replaced
+    // whole by an empty one); each parent must be an idea of the game, or the core would leave the idea out
+    let ideas: BTreeSet<String> = base.game.methods.iter().map(|m| m.name.clone()).chain(cards.values().filter(|c| c.land.is_none()).map(|c| method_name(&c.name))).collect();
+    if !ch.medicine.is_empty() {
+        let _ = writeln!(ct, "\n# Medicine's ideas (data/content.toml, docs/rules/people.md), found as the world's own ideas are: after the ideas");
+        let _ = writeln!(ct, "# each waited on, its parents, and on no total of goods (crates/isostate-matter/data/choices.toml, [[medicine]]).");
+    }
+    for m in &ch.medicine {
+        for p in &m.needs {
+            if !ideas.contains(p) && !ch.medicine.iter().any(|o| &o.name == p) {
+                return Err(format!("data/choices.toml: [[medicine]] {} waits on {p:?}, which is no idea of the game", m.name));
+            }
+        }
+        ct.push('\n');
+        for line in m.why.trim().lines() {
+            let _ = writeln!(ct, "# {}", line.trim());
+        }
+        let _ = writeln!(ct, "[[tech]]\nname = {:?}\nneeds = {:?}\ndiscover = {{}}", m.name, m.needs);
+    }
     let content = ct;
     // what the core will read must read
     let read = toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
@@ -1380,7 +1412,7 @@ fn practice(c: &Good) -> &'static str {
 /// found, and every idea behind it. (Borrowed from the branch `who-knows-how`, 19 December 2026.)
 pub fn no_wait_in_a_ring(content: &toml::Value) -> Result<(), String> {
     let mut needs: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for t in content.get("method").and_then(|m| m.as_array()).into_iter().flatten() {
+    for t in ["method", "tech"].iter().flat_map(|k| content.get(*k).and_then(|m| m.as_array()).into_iter().flatten()) {
         if let Some(n) = t.get("name").and_then(|n| n.as_str()) {
             let ps = needs.entry(n).or_default();
             ps.extend(t.get("needs").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()));
