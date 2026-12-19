@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Families count the children who live.** Where children still die young, schooled parents have more of them. A settled region has three and a half children a family in 1900, as England did. It grows until 1950, then loses two people in five by 2050, not two in three. The germ theory is late, so the storks work overtime.
+
 **Locks priced as Jessop paid.** A lock now costs what a canal's builders paid for one, so canals keep to the contour. A pound holds its level through a junction and cuts through a hillock. Roads cross canals on stone bridges, and canals cross rivers on aqueducts. The trees now keep to the bank, grumbling.
 
 **Prices follow what is made and kept.** Smiths open with bloomeries, and a works short of ore keeps asking for it. Ore, clay and bricks fetch at least what it costs to bring them. A full shelf no longer raises a price: it falls until the shelf clears. The merchants now know that hoarding is not a shortage.
