@@ -554,3 +554,43 @@ who = "the works' and pits' hauling (tasks.toml, [[use]] hoist)"
 [[buyer]]
 key = "prod:machine:lorry"
 who = "the carters' hauling (tasks.toml, [[use]] lorry)"
+
+# ------------------------------------------------------------------------------------------------ medicine
+# Medicine's three ideas (data/content.toml, docs/rules/people.md) are found in the Matter world as its own ideas
+# are: once the ideas each waited on in history are known on the island, its parents, at the one chance of
+# finding (docs/rules/tree.md), and on no total of goods of its own. The tree's thresholds were totals in the
+# thirty goods' units (a million loads of glass, 59 million of chemicals, 15 million of electrical goods), which
+# the 300 goods' islands met in 1844 or never by the size of their trades. The parents are picked by hand from
+# history, each with its source; the strengths stay the tree's.
+[[medicine]]
+name = "germ_theory"
+needs = ["gasworks", "make_mat_glass"]
+why = """
+The germ theory waited on the laboratory's glass and on coal tar. Koch stained anthrax (1876) and the
+tubercle bacillus (1882) on glass slides with coal-tar dyes (methylene blue, Bismarck brown), was the first to
+use an oil-immersion lens and a condenser, and grew his germs on agar in glass dishes (Wikipedia, "Robert
+Koch", read 19 December 2026). Lister's antiseptic of 1865 was carbolic acid, distilled from coal tar, and Perkin's first
+aniline dye (1856) came from it too (from memory). Coal tar was the gasworks' leavings: the parents are the
+gasworks and the soda glass works."""
+
+[[medicine]]
+name = "antibiotics"
+needs = ["germ_theory", "coal_power_station"]
+why = """
+Antibiotics waited on the germ theory and on an electrified chemical trade. The first sulfonamide, Prontosil,
+was an azo dye of IG Farben's Bayer, found by screening dyes against streptococci in mice from 1931 and
+published in 1935 (Wikipedia, "Prontosil", read 19 December 2026); penicillin was made in quantity from 1943
+in deep steel tanks, stirred and aired by motors, and dried frozen (inventions.toml's penicillin, which takes
+electricity; from memory). The parents are the germ theory and the central station, the island's power. The
+electrical works, the trade of dynamos and lamps, was tried in its place: a settled planet 1 then found
+antibiotics in 1889, half a century early, where the island had no power to make them with."""
+
+[[medicine]]
+name = "modern_medicine"
+needs = ["antibiotics", "make_vacuum_tube"]
+why = """
+Modern medicine, the fall in deaths of the heart and of the newborn from the 1960s, waited on electronics:
+the first coronary care units (Toronto and Kansas City, 1962) watched every patient's heart day and night on a
+monitor (data/abroad_history.toml's sources), its trace drawn on a cathode-ray tube and raised by amplifiers,
+and the electrocardiograph, the X-ray set and the incubator were the hospital's electrical goods before it
+(from memory). The parents are antibiotics and the vacuum tube works."""

@@ -120,3 +120,26 @@ fn the_played_year_reads_what_each_town_knows_and_the_old_ways_births_read_nothi
     assert_eq!(k.births, n.births);
 }
 
+
+#[test]
+fn in_the_game_each_idea_of_medicine_waits_on_the_ideas_it_waited_on_and_on_no_goods() {
+    // the Matter world lays each on its parents (crates/isostate-matter/data/choices.toml,
+    // [[medicine]]) and replaces the tree's thresholds, totals in the thirty goods' units,
+    // with none; a parent the content lacked would leave the idea out without a word
+    let P = Rules::Game.params();
+    let C = tree::content(&P, Rules::Game.content()).unwrap();
+    // (each list in the order of its names)
+    let want = [("germ_theory", ["gasworks", "make_mat_glass"]), ("antibiotics", ["coal_power_station", "germ_theory"]), ("modern_medicine", ["antibiotics", "make_vacuum_tube"])];
+    assert_eq!(cures(&C).len(), want.len(), "the game has every idea of medicine");
+    for (name, parents) in want {
+        let t = C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("{name} is laid"));
+        assert!(ages::is_cure(&C, t), "{name} carries its strengths");
+        let mut has: Vec<&str> = C.tech_needs[t].iter().map(|&p| C.tech_name[p].as_str()).collect();
+        has.sort();
+        assert_eq!(has, parents, "{name}'s parents");
+        assert!((0..C.G).all(|g| C.tech_disc[(t, g)] == 0.0), "{name} waits on no total of goods");
+    }
+    // and the tests' thirty goods keep the tree's own
+    let C = tree::content(&params(), test_content()).unwrap();
+    assert!(cures(&C).iter().all(|&t| C.tech_needs[t].is_empty() && (0..C.G).any(|g| C.tech_disc[(t, g)] > 0.0)));
+}

@@ -2231,10 +2231,12 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 # each with draws of its own (`rng::idea_stream`), so that every other idea is found when it was. Known in
 # a town as an invention is; a town's yearly hazard of death of children, the working ages and the old is
 # lowered by `exp(-medicine x know x food)` (`ages::hazards`), so a poor town gains less of it.
-# Each is found on one good, its threshold read once (4 December 2026) off a sweep of islands 1 to 8 with
-# the people played and the calendar's medicine (`--set people.played=true`, 6c16d7b), so that the median
-# island's expected year of finding under the tree's hazard is the idea's aim (`target`). The aims are
-# dates in another unit, of the tree's kind, for step 4 to make causes. The strengths are read as one
+# In the game the Matter world lays each on the ideas it waited on in history, its parents, and on no total
+# of goods (crates/isostate-matter/data/choices.toml, [[medicine]]; since 19 December 2026). The thresholds
+# below are the thirty goods' only, which the tests play: each on one good, read once (4 December 2026) off
+# a sweep of islands 1 to 8 with the people played and the calendar's medicine (`--set people.played=true`,
+# 6c16d7b), so that the median island's expected year of finding under the tree's hazard is the idea's aim
+# (`target`): dates in another unit, of the tree's kind. The 300 goods' islands met them in 1844 or never. The strengths are read as one
 # chain of life tables (docs/rules/people.md): each the log of the ratio of a broad group's hazard in one
 # table to the next, read as `ages.food` is, from Farr's healthy districts (West at life 49, the fed table)
 # to England and Wales 1930-32, 1950-52 and 2017-19 (the ONS's 2022-based period tables, both sexes).
