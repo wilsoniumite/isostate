@@ -131,6 +131,7 @@ pub static SHEETS: &[Sheet] = &[
     Sheet { name: "market", about: "A market place with its church and the houses round it: a small town half built up in 1780, and a big town fully in 1880.", land: Land::Town, build: market },
     Sheet { name: "market-play", about: "The same market places at the play level in every picture, to see that level close up.", land: Land::Town, build: market_play },
     Sheet { name: "landmarks", about: "What marks a town out: its church in its churchyard (a small town's, with a spire, and a big town's), station, market cross, market hall and lighthouse.", land: Land::Town, build: landmarks },
+    Sheet { name: "campus", about: "A university (town::campus): founded in 1850, 1900 and 1965 down the rows, with 500, 2,000 and 4,000 students across, its quads each built the year its students called for it, seen in 2000.", land: Land::Town, build: campus },
     Sheet { name: "railway", about: "What stands by a railway: a town's station, the winding engine house at the head of an inclined plane (before 1850), the banking engine's shed at the foot of a steep bank (after), and the buffer stop at the end of a line; each beside a length of track.", land: Land::Pasture, build: railway },
     Sheet { name: "works-kinds", about: "Every kind of works at three times the standard size, built about 1820, side by side: to tell them apart by shape.", land: Land::Pasture, build: works_kinds },
     Sheet { name: "works-small", about: "Every kind of works at its smallest, 0.4 of the standard size, as most stand in the game today: built in 1760, then built in 1870.", land: Land::Yard, build: works_small },
@@ -199,6 +200,7 @@ pub static SHEETS: &[Sheet] = &[
     Sheet { name: "forms", about: "Every building form at one scale (forms::FORMS): the years across (today's houses, then the new forms built to 1918, 1919 to 1945, 1946 to 1969, 1970 to 1994, 1995 to 2050) and the storeys up (one or two at the front to 23 to 40 at the back); each form once, in the cell of the middle of its years and of its storeys.", land: Land::Town, build: crate::forms::sheets::every_form },
     Sheet { name: "forms-houses", about: "The houses of the suburbs after 1900 (semis, detached houses, bungalows) close to, a row each: in their first year, between, and in their last; a cottage of 1840 first for the scale.", land: Land::Town, build: crate::forms::sheets::houses },
     Sheet { name: "forms-blocks", about: "Blocks of flats after 1900 close to, flats over shops on lots thrown together and courtyard blocks, each in its four ages, a row each: at their fewest storeys in their first year, between, and at their most in their last; a cottage of 1840 first for the scale.", land: Land::Town, build: crate::forms::sheets::blocks },
+    Sheet { name: "forms-raised", about: "Blocks of flats raised a storey after 1990, built in 1905, 1930 and 1960 down the rows, of four, five and six storeys across: the new storey of boards stands on the old walls, with no band of it below.", land: Land::Town, build: crate::forms::sheets::raised },
     Sheet { name: "forms-flats", about: "The other flats after 1900 (low flats, slab and point blocks, towers of flats, a mill turned to flats) close to, a row each: at their fewest storeys in their first year, between, and at their most in their last; a cottage of 1840 first for the scale.", land: Land::Town, build: crate::forms::sheets::flats },
     Sheet { name: "forms-offices", about: "The forms of offices close to, a row each: at their fewest storeys in their first year, between, and at their most in their last; a cottage of 1840 first for the scale.", land: Land::Town, build: crate::forms::sheets::offices },
     Sheet { name: "forms-sheds", about: "The sheds and the car park close to, a row each: at their fewest storeys in their first year, between, and at their most in their last; a cottage of 1840 first for the scale.", land: Land::Town, build: crate::forms::sheets::sheds },
@@ -545,6 +547,26 @@ fn market(pal: &Palette, detail: Detail) -> Vec<Vec<Cell>> {
 
 fn market_play(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     market_at(Detail::Play, pal)
+}
+
+/// Universities of three foundings and three sizes, each grown to its size over
+/// the forty years after its founding, as `town::campus` lays and draws them.
+fn campus(pal: &Palette, detail: Detail) -> Vec<Vec<Cell>> {
+    use crate::town::campus;
+    [1850, 1900, 1965]
+        .into_iter()
+        .map(|founded| {
+            [500.0f32, 2000.0, 4000.0]
+                .into_iter()
+                .map(|most| {
+                    let students: Vec<(i32, f32)> = (0..=40).map(|y| (founded + y, most * (y as f32 / 40.0).max(0.1))).collect();
+                    let (w, d) = campus::ground(most);
+                    let laid = campus::lay(&crate::works::site::Plot::rect(w, d), &campus::built(&students), Seed::of(founded as u32));
+                    Cell::new(format!("founded {founded}\n{most} students"), move |m, site| campus::campus(&mut m.solid, site, &laid, 2000, detail, pal))
+                })
+                .collect()
+        })
+        .collect()
 }
 
 fn landmarks(pal: &Palette, detail: Detail) -> Vec<Vec<Cell>> {

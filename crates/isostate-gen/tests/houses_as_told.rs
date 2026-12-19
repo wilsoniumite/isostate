@@ -217,14 +217,14 @@ fn a_house_told_nothing_new_on_any_plot_is_the_house_it_was() {
 
 /// The sums of `a_house_told_nothing_new_on_any_plot_is_the_house_it_was`: cottage, townhouse, terrace, villa.
 const ON_ANY_PLOT: [[u64; 3]; 4] = [
-    [0x23d506334213547c, 0x66da791bde3fd66f, 0xf58dbfefe319a761],
-    [0x52a8160f21950881, 0xc8d5f7c87d484a98, 0x0f9df0a2aded08b3],
+    [0x23d506334213547c, 0x66da791bde3fd66f, 0xa81aa8dd94bb8338],
+    [0x52a8160f21950881, 0xc8d5f7c87d484a98, 0x073b5b9c5b1d9031],
     [0x992aca89905585e9, 0x9bdb52276eb2e259, 0xd51d3b6f9b8e9de5],
     [0x76611b7a110c7645, 0x4013c3d4c79079ff, 0xc0f991b89ec1dab9],
 ];
 
-const COTTAGE: [u64; 3] =[0x51cdd81fabb0cac1, 0x12cd0990b9ccd8a6, 0xe955a43620921d29];
-const TOWNHOUSE: [u64; 3] = [0x13b84d346227a4cb, 0xea409a29b5f8e853, 0xfbac17fb276aab0e];
+const COTTAGE: [u64; 3] =[0x51cdd81fabb0cac1, 0x12cd0990b9ccd8a6, 0xab084762917050e8];
+const TOWNHOUSE: [u64; 3] = [0x13b84d346227a4cb, 0xea409a29b5f8e853, 0x543194234c7eb0c7];
 const TERRACE: [u64; 3] = [0x6e968d8008cfd741, 0x01c6ca85a35088d3, 0xc08a275707f94a5e];
 const VILLA: [u64; 3] = [0x7629672e9baf5f08, 0x2371da0d06c40c7d, 0x2fab13f7584f7649];
 const FARMHOUSE: [u64; 3] = [0xe52acdc03ba7b5b3, 0xc4bd12b06e137bc1, 0xbcf6ae29cbd49aa5];

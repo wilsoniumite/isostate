@@ -1722,7 +1722,7 @@ pub fn sit_universities(r: &mut Replay) {
 
 /// Students to a standard works' size: a university of 400 is drawn as one
 /// standard works of the offices, one of 20,000 as fifty.
-const STUDENTS_A_SIZE: f32 = 400.0;
+pub(crate) const STUDENTS_A_SIZE: f32 = 400.0;
 
 /// Each university of a recorded run stands on the map as a works does, until it
 /// has a drawing of its own: it is put at the end of the record's works, of the
