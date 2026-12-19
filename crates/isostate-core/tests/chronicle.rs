@@ -169,15 +169,16 @@ fn a_run_from_1755_ranks_by_the_calendars_decades() {
 fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     let mut C = test_content();
     C.start_year = 1755;
-    // (to 1840: on the tests' land seed 7 had no decade's item to tell before then,
-    // and since 18 December 2026, with a town's market cleared in one round, it has
-    // none to 1860, its towns growing no faster than the island; every other seed
-    // of 1 to 8 tells two to four, and seed 1 four)
-    let mut P = game(1840);
-    P.seed = 1;
+    // (to 1840 on seed 1 until 19 December 2026: on the tests' land seed 7 had no
+    // decade's item to tell before then, and since 18 December, with a town's market
+    // cleared in one round, it had none to 1860. With improved husbandry's free lift
+    // gone (the growth piece) no seed of 1 to 8 tells one to 1840, the tests' land
+    // starting below a bare living, and of seeds 1 to 4 to 1900 only seed 3 does)
+    let mut P = game(1900);
+    P.seed = 3;
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
     let of_decade: Vec<&Event> = r.events.iter().filter(|e| e.title.contains("fastest-growing town of the") || e.title.contains(" new towns in the ")).collect();
-    assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1840");
+    assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1900");
     for e in &of_decade {
         let year = e.year.floor() as i64;
         assert_eq!(year % 10, 9, "{} is told in {year}", e.title);

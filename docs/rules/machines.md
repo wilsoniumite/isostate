@@ -11,7 +11,7 @@ Each is an `[[improvement]]` line in data/content.toml (`lines_of`): `known_by`,
 1. **Quality** (`quality`): `(1 + Q / quality_Q0) ^ quality_b`, Q all the steel made by any method (`[land_machines]` `learns_on`), held under `ceiling`.
 2. **Uses** (`uses`): a line counts in a town whose know of its idea is above 0.05. A machine's gain on a unit is the output's price (`econ::sector_revenue`, at `pexp`) times `boost / (1 + all boosts)`; an improvement's, `boost / (1 + boost)`. Cost is the line's goods. The share that buys rises from 0 where gain equals cost to 1 at `1 + adopt_span` times cost.
 3. **Standing** (`end_month`, at the end of `econ::step_month`): each column moves `1 / life_months` of the way to know × share × the fill of the line's scarcest good. A town not founded holds -1 and starts from what it would keep; a new town copies its old market's shares (`new_towns`).
-4. **The land's multiplier** (`econ::sector_tfp` then `machines::sector_tfp`): `tools_mult × (1 + husbandry_boost × know)` on farms and pastures, × `(1 + Σ boost × standing)` for machines, × `Π (1 + boost × standing)` for improvements. Each farm that keeps a line up buys its goods for its own output (`own` in `sector_buys`). Pumps and wagonways are charged `input` on every unit where known. Other goods than the machines' (`land_goods`) go through `bought_more`.
+4. **The land's multiplier** (`econ::sector_tfp` then `machines::sector_tfp`): `tools_mult` × `(1 + Σ boost × standing)` for machines, × `Π (1 + boost × standing)` for improvements. Each farm that keeps a line up buys its goods for its own output (`own` in `sector_buys`). Pumps and wagonways are charged `input` on every unit where known. Other goods than the machines' (`land_goods`) go through `bought_more`.
 5. **Inherited skill** (`inherit_skill`, from `firms::update_productivity`): a learned method starts from `inherit` of the skill of an earlier-found learned method of the same good.
 
 ### Nitrogen and breeding
@@ -41,8 +41,7 @@ All picked by hand except `quality_cap`.
 | `inherit` | 0.5 | the heir's start |
 | `pump_boost`, `pump_input` | 2; 0.0004 | pumps |
 | `wagon_boost`, `wagon_input` | 0.6; 0.002 | wagonways (rails) |
-| `farm_mach_boost`, `farm_mach_input` | 0.8; 0.0004 | farm machinery |
-| `husbandry_boost` | 0.6 | husbandry's lift, free |
+| `farm_mach_boost`, `farm_mach_input` | 0.485; 0.0004 | farm machinery. The lift is read, the input picked: at the ceiling q = 4 a farm takes a quarter of the hand's hours an acre (K 445, as `quality_cap` reads it), and the same harvest on a quarter of the hours is 4^(1 − 0.2221) times a farm's make (Cobb-Douglas, the farm's land share from matter's rent), so the lift at q = 4 is 1.94, 0.485 a unit of q |
 | `tools_boost`, `tools_scale` | 0.5; 0.01 | implements lift all land |
 
 ## What must stay true
@@ -60,5 +59,5 @@ All picked by hand except `quality_cap`.
 
 - The ramp is a date; the ladder read from history is flat at 4, so turning `rungs` on stops the farms' and pits' output a hand from 1900 to about 1950. Road: **No dates left in the rules**, and **Who knows how**. The cap itself is an artificial limit on learning.
 - Machines are bought as a flow per unit of output, and no farm buys one outright. Road: **W3 and W4: plant at its real size**.
-- Pumps and wagonways are bought whatever they cost; husbandry and tools lift for nothing; every boost is picked by hand.
+- Pumps and wagonways are bought whatever they cost; tools lift for nothing; every boost but farm machinery's is picked by hand. Farm machinery's lift is read at the ceiling alone: the line `boost × q` between q = 1 and 4 is a shape, not a reading. Improved husbandry lifts nothing (husbandry.md): its gain was fodder and stock, which wait for a farm that grows fodder.
 - One good "rails": a steel rail counts as three at the mill, so it cheapens new track too. The converter's cheaper plant and thresholds (`content::machines_content`) are made up. Road: **Honest goods**.

@@ -17,7 +17,8 @@
 //!     cargo run -p isostate-core --release --example living -- --seed 1 --start settled --end-year 1850 [--people N]
 //!
 //! `--people` sets the people of 1750 past the island setting's range (a trial of
-//! the start's density, not a setting a player has).
+//! the start's density, not a setting a player has). `--set name=value`, as
+//! often as wanted, changes a rule's number for a trial (`params::set_field`).
 #![allow(non_snake_case)]
 use isostate_core::params::Rules;
 use isostate_core::{basket, report, sim};
@@ -46,6 +47,15 @@ fn main() {
             P.start.people = n;
         } else {
             P.pop0 = n.round() as i64;
+        }
+    }
+    // `--set name=value`, as often as wanted: a trial with a rule's number changed
+    for (i, a) in args.iter().enumerate() {
+        if a == "--set" {
+            let kv = args.get(i + 1).expect("--set name=value");
+            let (k, v) = kv.split_once('=').expect("--set name=value");
+            P = isostate_core::params::set_field(&P, k, &isostate_core::params::parse_value(v)).unwrap_or_else(|e| panic!("{e}"));
+            println!("set {k} = {v}");
         }
     }
     let mut sim = sim::try_start(&P, Rules::Game.content()).expect("a start");

@@ -225,21 +225,19 @@ pub fn unit_factors(C: &Content, care: Option<usize>, m: usize, K: f64, prod: f6
 
 /// Productivity multiplier and per-unit machine inputs for one land sector in one town.
 ///
-/// Tools make every land worker better (households' implements), improved
-/// husbandry lifts farms and pastures, and the land's machines and
-/// improvements of the ground lift the rest, each from its line in the
-/// content (`machines::Improvement`): steam pumps and iron wagonways in the
-/// mines, farm machinery late. Machine inputs are bought per unit of output.
+/// Tools make every land worker better (households' implements), and the
+/// land's machines and improvements of the ground lift the rest, each from its
+/// line in the content (`machines::Improvement`): steam pumps and iron
+/// wagonways in the mines, farm machinery late. Machine inputs are bought per
+/// unit of output. Improved husbandry lifts nothing here: the rotation did not
+/// raise the corn an arable acre gave, and no source gives permanent grass a
+/// lift from it (docs/designs/husbandry.md, "The lift on the farm"); its gain
+/// was fodder and the stock it fed, which waits for a farm that grows fodder.
 ///
 /// Returns the multiplier and the bill: the machines' goods per unit
 /// (`Content::land_goods`, machinery and rails in the game) and their cost.
 pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat) -> (f64, crate::machines::Bill) {
-    let k = &st.know;
-    let mut mult = st.tools_mult[town];
-    let ag = C.tilled(sec) || C.grazed(sec);
-    if ag {
-        mult *= 1.0 + P.husbandry_boost * k[(town, st.t_husb)];
-    }
+    let mult = st.tools_mult[town];
     // machines (docs/rules/machines.md): bought where they pay, and better with the steel poured
     crate::machines::sector_tfp(st, C, P, sec, town, price, mult)
 }
