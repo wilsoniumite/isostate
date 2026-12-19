@@ -6,22 +6,23 @@ An entry is a bold title and a few lines. If a player can see or press it, the l
 
 ## 2026-12-19: the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself
 
-**No idea waits on itself.** Matter's export wrote nine rings of ideas, each waiting on itself: a works of old know-how that nothing in 1750 buys waits for its first buyer and is found with it, and the export also made it that buyer's parent. Copper wire and the telegraph instrument were one; limestone and lime concrete, nickel and the automatic machine, gold and the integrated circuit others; 71 ideas in or behind them were never found, the dynamo, the central station, glass, concrete and the motor car among them. Copper was drawn into wire for pins, bell-pulls and strings long before any telegraph, so the rule for parents now leaves such a works out, and the export refuses any ring (`export::no_wait_in_a_ring`, borrowed from who knows how, with a test; [goods-choices.md](designs/goods-choices.md)). The golden hashes did not move: planet 7 finds none of these before their end. Main against main with the rings broken, played on 19 December; to 1900 the mean of planets 1 to 3 from both starts (hungry months summed over the six), to 2050 planet 1, settled / landfall, hungry months summed from 1901:
+**No idea waits on itself.** Matter's export wrote nine rings of ideas, each waiting on itself: a works of old know-how that nothing in 1750 buys waits for its first buyer and is found with it, and the export also made it that buyer's parent. Copper wire and the telegraph instrument were one; limestone and lime concrete, nickel and the automatic machine, gold and the integrated circuit others; 71 ideas in or behind them were never found, the dynamo, the central station, glass, concrete and the motor car among them. Copper was drawn into wire for pins, bell-pulls and strings long before any telegraph, so the rule for parents now leaves such a works out, and the export refuses any ring (`export::no_wait_in_a_ring`, borrowed from who knows how, with a test; [goods-choices.md](designs/goods-choices.md)). The golden hashes did not move: planet 7 finds none of these before their end. Main (with the farm's two faults mended) against main with the rings broken, played on 19 December; to 1900 the mean of planets 1 to 3 from both starts (hungry months summed over the six), to 2050 planet 1, settled / landfall, hungry months summed from 1901:
 
 | Ruler | Main | Rings broken |
 |---|---|---|
-| People, 1900 | 777,800 | 771,300 |
-| Real wage, 1900 | 1.84 | 1.67 |
-| Hungry months to 1900 | 365 | 423 |
-| Goods made, 1900 | 108.8 | 135.7 |
-| Rail km, 1900 | 1,329 | 1,193 |
-| People, 2050 | 63,500 / 1,886,000 | 123,800 / 3,059,000 |
-| Real wage, 2050 | 4.95 / 2.42 | 4.22 / 1.41 |
-| Hungry months, 1901 to 2050 | 34 / 149 | 35 / 61 |
-| Goods made, 2050 | 88 / 108 | 117 / 165 |
-| Rail km, 2050 | 2,600 / 2,866 | 2,564 / 2,710 |
+| People, 1900 | 707,900 | 684,400 |
+| Real wage, 1900 | 1.83 | 1.70 |
+| Hungry months to 1900 | 409 | 401 |
+| Goods made, 1900 | 106.5 | 133.8 |
+| Rail km, 1900 | 1,535 | 1,380 |
+| People, 2050 | 119,200 / 2,100,000 | 111,400 / 2,103,000 |
+| Real wage, 2050 | 5.73 / 0.86 | 4.82 / 1.15 |
+| Hungry months, 1901 to 2050 | 2 / 7 | 5 / 13 |
+| Goods made, 2050 | 72 / 106 | 100 / 161 |
+| Rail km, 2050 | 2,656 / 2,818 | 2,598 / 2,814 |
 
-To 1900 the planets differ more than the two do: the colony of planet 1 is hungrier (223 months against 139), planet 3's less (42 against 101). By 2050 the regions hold twice the people at a lower real wage and are hungry less often. In the game: Ideas shows the dynamo, the telegraph, glass and concrete found.
+To 1900 the planets differ more than the two do: the real wage is higher on four of the six and lower on two, most on planet 3's settled start (1.69 against 2.37), whose railway is shorter. A quarter more goods are made by 1900 and half as many again by 2050. In the game: Ideas shows the dynamo, the telegraph, glass and concrete found.
+
 **The farm's two faults, mended together.** The farm's A was fitted where the empty start put its hands, 10.7 a square, and its hours a tonne were 1850's from 1750 on (the opening's "Piece 1, measured"). Now a land sector whose row takes farmland has its A where its row stands: at the hands a whole square takes when worked as the row works it, from the row's own hectares and hours (`compile::hands_a_square`, taken from the branch crops-climate, the one piece of it that does not wait for the land's season). That is 84 hands a square for the farm, 104 for the pasture and 34 for the meadow; f and the multiplier are still the measured 1750's. And the wheat row's year beyond the field is 1750's: 330 hours a tonne in place of 245, so 535 hours a tonne in all, 1.21 times 1850's 441. Allen's output a day of farm work was 1.50 in 1750 and 1.81 in 1850 (Allen 2005, "English and Welsh agriculture, 1300-1850", Table 15; read). The sources read disagree on the rise: Clark's own series gives 1.10 (Clark 2002, "The agricultural revolution and the industrial revolution", Table 5, real output a male farm worker, 88.5 in 1750-9 and 97.2 in 1850-9; read), Allen's output a farm family 1.25, and Apostolides, Broadberry, Campbell, Overton and van Leeuwen (2008) about 1.65 (as Wikipedia quotes their rates; not opened; Overton's book could not be opened either). Allen's of 1994, "almost three times" from 1700, as Crafts and Harley quoted it, is the estimate his 2005 tables replace. Taking the output a day is a choice (goods-choices.md), made because matter counts hours. What raises the farm from 1750 to 1850 is the game's: improved husbandry as it is found, and farm machinery bought where it pays. Drainage and enclosure are not in the game; their lifts are numbers picked by hand where they are (`husbandry_boost` 0.6, `farm_mach_boost` 0.8). Played on planets 1 to 3, settled, to 1900, at today's 135,000 people and at England's density, 915,000 (`examples/living.rs`, which now prints bushels an acre and acres a hand); each figure the mean of the three:
 
 | Ruler | Today's start, before | after | England's density, before | after | History |
