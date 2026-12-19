@@ -377,6 +377,28 @@ pub fn roads_and_cost(sim: &Sim, year: i64) -> String {
     let (st, C) = (&sim.st, &sim.content);
     let road = st.road.iter().filter(|&&r| r > 1).count() as f64 * 2.0;
     let mut line = format!("  {year}: roads {road:.0} km");
+    // the canals open, by their cells' steps and on their courses; the drawn roads over water,
+    // by how they cross it; and the bridges built (docs/rules/canals.md, crossings.md)
+    let w = st.world.W;
+    let step = |a: usize, b: usize| if a % w != b % w && a / w != b / w { 2.0 * std::f64::consts::SQRT_2 } else { 2.0 };
+    let canal: f64 = st.cn.links.iter().map(|l| step(l.a, l.b)).sum::<f64>() + 0.0;
+    let coursed: f64 = st.cn.links.iter().filter_map(|l| crate::traffic::link(w, l.a, l.b)).filter_map(|(o, s)| st.cn.courses.get(&((o * 4 + s) as u32))).map(|c| 2.0 * crate::canals::course_size(c).0).sum::<f64>() + 0.0;
+    let _ = write!(line, "; canals {canal:.0} km by cells, {coursed:.0} km on courses, {} links", st.cn.links.len());
+    let (mut bridged, mut forded, mut ferried) = (0, 0, 0);
+    for (li, l) in st.xs.table.links.iter().enumerate().filter(|(_, l)| l.n > 0) {
+        let drawn = crate::traffic::link(w, l.a as usize, l.b as usize).is_some_and(|(o, s)| st.wc.drawn.get(o * 4 + s).copied().unwrap_or(false));
+        if drawn {
+            if st.xs.built[li] != crate::crossings::NOT_BUILT {
+                bridged += 1;
+            } else if l.ferry {
+                ferried += 1;
+            } else {
+                forded += 1;
+            }
+        }
+    }
+    let built = st.xs.bridges.iter().filter(|b| !b.inherited);
+    let _ = write!(line, "; drawn roads over water {bridged} bridged, {forded} forded, {ferried} ferried; {} bridges built for {:.0}", built.clone().count(), built.map(|b| b.cost).sum::<f64>() + 0.0);
     let (Some(y), Some(rec), Some(made)) = (
         crate::reckoning::last(st),
         st.acct.hist.n.checked_sub(1).and_then(|n| st.acct.year(n)),

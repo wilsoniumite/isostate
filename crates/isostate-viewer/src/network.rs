@@ -2052,7 +2052,10 @@ pub fn canal_line(cen: &[(f32, f32)], a: usize, b: usize) -> (Vec2, Vec2) {
 /// The canals of year `k` (the core's docs/rules/canals.md), on the ground in every view as the
 /// roads are, from the links the run keeps (`Header::canals`), never guessed between squares that
 /// both have one: each open link a cut with its water and a towpath either side, each link being
-/// dug its cut of bare clay, laid under the roads, and none on standing water.
+/// dug its cut of bare clay, laid under the roads, and none on standing water. A link the run
+/// dug on a course runs on it (`canal_way`), with a lock wherever its water steps
+/// (`canal_locks`) and a wharf where it ends on a town's ground (`canal_wharf`); one with no
+/// course is drawn straight beside the roads (`canal_line`).
 fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &mut Builder) {
     use crate::replay::CanalStands;
     let year = r.y0 + k as i32;
@@ -2061,13 +2064,16 @@ fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &m
         if stands == CanalStands::No || l.a >= cen.len() || l.b >= cen.len() {
             continue;
         }
-        let (p, q) = canal_line(cen, l.a, l.b);
-        let n = ((p.distance(q) / 0.02).ceil() as usize).max(1);
+        let line = canal_way(cen, l);
         // (its dry lengths: a canal ends where it meets the sea, a lake or a river it is let into)
         let mut run: Vec<(f32, f32)> = Vec::new();
         let mut runs = Vec::new();
-        for i in 0..=n {
-            let at = p.lerp(q, i as f32 / n as f32);
+        let mut dense = vec![line[0]];
+        for w in line.windows(2) {
+            let n = ((w[0].distance(w[1]) / 0.02).ceil() as usize).max(1);
+            dense.extend((1..=n).map(|i| w[0].lerp(w[1], i as f32 / n as f32)));
+        }
+        for at in dense {
             if world::height_at(g, at.x, at.y) > 0.02 && world::water_dist(g, at.x, at.y) > 0.0 {
                 run.push((at.x, at.y));
             } else if run.len() > 1 {
@@ -2089,7 +2095,86 @@ fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &m
                 _ => b.ribbon(&cut, CANAL_CUT, *lk.ground.spoil_clay),
             }
         }
+        if stands != CanalStands::Open {
+            continue;
+        }
+        for (at, along) in canal_locks(l) {
+            if world::height_at(g, at.x, at.y) > 0.02 && world::water_dist(g, at.x, at.y) > 0.0 {
+                canal_lock(g, lk, b, at, along);
+            }
+        }
+        for (c, at, along) in [(l.a, line[0], line[1] - line[0]), (l.b, line[line.len() - 1], line[line.len() - 2] - line[line.len() - 1])] {
+            if town_ground(r, k, c) && world::height_at(g, at.x, at.y) > 0.02 {
+                canal_wharf(g, lk, b, at, along.normalize_or(Vec2::X));
+            }
+        }
     }
+}
+
+/// The line a link of canal is drawn on: its course as the run dug it, eased as a road's is
+/// (the core's `courses::eased`), or, where it has none, straight beside the roads (`canal_line`).
+pub fn canal_way(cen: &[(f32, f32)], l: &crate::replay::CanalLink) -> Vec<Vec2> {
+    if l.pts.len() >= 2 {
+        let at: Vec<(f32, f32)> = l.pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect();
+        isostate_core::courses::eased(&at).into_iter().map(|(x, y)| Vec2::new(x, y)).collect()
+    } else {
+        let (p, q) = canal_line(cen, l.a, l.b);
+        vec![p, q]
+    }
+}
+
+/// The locks of a link of canal: where its water steps (`CanalLink::levels`, one a point of
+/// the core's `courses::spaced` of its course), the spot and the way the canal runs there.
+pub fn canal_locks(l: &crate::replay::CanalLink) -> Vec<(Vec2, Vec2)> {
+    let at: Vec<(f32, f32)> = l.pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect();
+    if at.len() < 2 {
+        return Vec::new();
+    }
+    let sp: Vec<Vec2> = isostate_core::courses::spaced(&at).into_iter().map(|(x, y)| Vec2::new(x, y)).collect();
+    if sp.len() != l.levels.len() {
+        return Vec::new();
+    }
+    (1..sp.len())
+        .filter(|&j| l.levels[j] != l.levels[j - 1])
+        .map(|j| (sp[j], (sp[(j + 1).min(sp.len() - 1)] - sp[j - 1]).normalize_or(Vec2::X)))
+        .collect()
+}
+
+/// A lock's chamber, in cells: its length along the canal and its stone walls' height and
+/// thickness, the toy's own (a narrow lock was some 22 m by 2 m; the view draws the canal itself
+/// as wide as a lane).
+const LOCK_LEN: f32 = 0.03;
+const LOCK_WALL: f32 = 0.004;
+
+/// A lock at `at` on a canal running along `along`: two stone walls either side of the water,
+/// a pair of timber gates at each end, and the beams across them.
+fn canal_lock(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, along: Vec2) {
+    let side = Vec2::new(-along.y, along.x) * (0.5 * CANAL_WATER + 0.5 * LOCK_WALL);
+    let half = along * (0.5 * LOCK_LEN);
+    let y = |p: Vec2| world::height_at(g, p.x, p.y).max(0.0) + ROAD_LIFT;
+    let v = |p: Vec2, up: f32| Vec3::new(p.x, y(p) + up, p.y);
+    for s in [side, -side] {
+        b.beam(v(at - half + s, 0.5 * LOCK_WALL), v(at + half + s, 0.5 * LOCK_WALL), LOCK_WALL, *lk.rail.stone);
+    }
+    for e in [at - half, at + half] {
+        b.beam(v(e + side, LOCK_WALL), v(e - side, LOCK_WALL), 0.5 * LOCK_WALL, *lk.timber.waterwheel);
+        // the balance beams, swung out over the towpath
+        for s in [side, -side] {
+            b.beam(v(e + s, 1.4 * LOCK_WALL), v(e + s + (e - at).normalize_or(along) * 0.012 + s * 0.6, 1.4 * LOCK_WALL), 0.35 * LOCK_WALL, *lk.timber.fence);
+        }
+    }
+}
+
+/// A wharf where a canal ends on a town's ground: a stone quay beside the water at its end,
+/// reaching back along it, and a heap of what it landed.
+fn canal_wharf(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, along: Vec2) {
+    let side = Vec2::new(-along.y, along.x);
+    let quay = at + along * 0.02 + side * (0.5 * CANAL_WATER + 0.008);
+    let base = Vec3::new(quay.x, world::height_at(g, quay.x, quay.y).max(0.0) + ROAD_LIFT - 0.001, quay.y);
+    let yaw = along.y.atan2(along.x);
+    b.block(base, 0.04, 0.014, 0.003, -yaw, *lk.stone.yard_wall, Some(*lk.stone.yard_wall), 0.002);
+    let heap = quay + side * 0.003 + along * 0.008;
+    b.block(Vec3::new(heap.x, base.y + 0.003, heap.y), 0.008, 0.006, 0.004, -yaw, *lk.timber.planks, Some(*lk.timber.planks), 0.0);
 }
 
 #[cfg(test)]

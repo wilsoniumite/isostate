@@ -234,6 +234,13 @@ pub struct CanalLink {
     pub begun: i64,
     #[serde(default)]
     pub opened: Option<f64>,
+    /// Its course from `a`'s point to `b`'s, in the core's `courses::UNIT`s, and the water's
+    /// level at each point of `courses::spaced` of it, decimetres (a lock wherever it steps);
+    /// empty in a run that digs no courses, whose canal is drawn straight (`network::canal_line`).
+    #[serde(default)]
+    pub pts: Vec<[u16; 2]>,
+    #[serde(default)]
+    pub levels: Vec<i16>,
 }
 
 /// How a link of canal stands at the end of a year.
