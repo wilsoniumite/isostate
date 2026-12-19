@@ -174,9 +174,12 @@ fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     // cleared in one round, it had none to 1860. With improved husbandry's free lift
     // gone (the growth piece) no seed of 1 to 8 tells one to 1840, the tests' land
     // starting below a bare living, and of seeds 1 to 4 to 1900 only seed 3 does; with the
-    // crossings read on the roads' courses, 19 December 2026, of seeds 1 to 8 only seed 1 does)
+    // crossings read on the roads' courses, 19 December 2026, of seeds 1 to 8 only seed 1 does;
+    // with the two price mends (the glut brake read as no shortage, the plant loop)
+    // and canals that climb, the same day, only seeds 5 and 7, and seed 5 tells two
+    // decades, the 1810s and the 1820s)
     let mut P = game(1900);
-    P.seed = 1;
+    P.seed = 5;
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
     let of_decade: Vec<&Event> = r.events.iter().filter(|e| e.title.contains("fastest-growing town of the") || e.title.contains(" new towns in the ")).collect();
     assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1900");

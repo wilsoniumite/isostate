@@ -259,6 +259,66 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
     st.cell_firms = cnt;
 }
 
+/// The trades that feed the artisans of 1750, by the content's own recipes: in each
+/// town, the need of each good on the plan goes up its cheapest known maker at the
+/// opening prices (`maker_cost`) to that maker's inputs that a known method makes,
+/// and those join the plan after the goods they feed. A smithy of matter's world
+/// works wrought iron, so the opening has bloomeries, and the bloomeries' charcoal
+/// counts their need. (Until 19 December 2026 the chain was stage 0's, written in:
+/// cast iron at 0.55 of the tools and charcoal at 2.3 of the iron, so the opening
+/// had charcoal furnaces whose cast iron nobody bought and no maker of the wrought
+/// iron its smiths worked: their stock was gone in half a year, and tools stood at
+/// forty times their cost for the next fifty; docs/DEVLOG.md, the plant loop.)
+/// A good the land gives (ore, timber, stone) is the mines' and the land's.
+fn opening_chain(st: &State, C: &Content, pbar: &Mat, wbar: &[f64], plan: &mut Vec<usize>, need: &mut Mat) {
+    let made: Vec<bool> = (0..C.G).map(|g| (0..C.M).any(|m| C.tech_known[m] && C.method_makes(m, g))).collect();
+    // a good's place in the chain: the longest way down to it from a good on the plan
+    // (the content's recipes of 1750 have no loop; a way longer than the goods is one)
+    let mut order: Vec<usize> = plan.clone();
+    for t in 0..st.T_max {
+        if !st.town_active[t] {
+            continue;
+        }
+        let mut level = vec![usize::MAX; C.G];
+        let mut stack: Vec<(usize, usize)> = plan.iter().map(|&g| (g, 0)).collect();
+        while let Some((g, d)) = stack.pop() {
+            if d > C.G || (level[g] != usize::MAX && level[g] >= d) {
+                continue;
+            }
+            level[g] = d;
+            if let Some(m) = cheapest_maker(C, pbar.row(t), wbar[t], g) {
+                stack.extend((0..C.G).filter(|&h| C.m_in[(m, h)] > 0.0 && made[h] && h != g).map(|h| (h, d + 1)));
+            }
+        }
+        let mut goods: Vec<usize> = (0..C.G).filter(|&g| level[g] != usize::MAX).collect();
+        goods.sort_by_key(|&g| (level[g], g));
+        for &g in &goods {
+            if let Some(m) = cheapest_maker(C, pbar.row(t), wbar[t], g) {
+                for h in (0..C.G).filter(|&h| C.m_in[(m, h)] > 0.0 && made[h] && h != g && level[h] > level[g]) {
+                    need[(t, h)] += C.m_in[(m, h)] * need[(t, g)];
+                }
+            }
+            if !order.contains(&g) {
+                order.push(g);
+            }
+        }
+    }
+    *plan = order;
+}
+
+/// The known method that makes g most cheaply at the prices `p` and the wage `w`:
+/// its inputs, its heat at the cheapest fuel and its hands, a unit (`maker_cost`).
+fn cheapest_maker(C: &Content, p: &[f64], w: f64, g: usize) -> Option<usize> {
+    (0..C.M).filter(|&m| C.tech_known[m] && C.method_makes(m, g)).min_by(|&a, &b| maker_cost(C, p, w, a).total_cmp(&maker_cost(C, p, w, b)).then(a.cmp(&b)))
+}
+
+/// What a unit of method m's run costs at the prices `p` and the wage `w`.
+fn maker_cost(C: &Content, p: &[f64], w: f64, m: usize) -> f64 {
+    let heat = C.fuel_goods.iter().map(|&f| p[f] / C.heat[f]).filter(|x| x.is_finite() && *x > 0.0).fold(f64::INFINITY, f64::min);
+    let heat = if C.m_heat[m] > 0.0 { C.m_heat[m] * heat } else { 0.0 };
+    crate::util::pairwise_sum_by(C.G, |h| C.m_in[(m, h)] * p[h]) + heat + C.m_labor[m] * w
+}
+
 /// The artisans of 1750: enough smiths, weavers, colliers and furnaces for local demand.
 /// A town's need for a trade is split into up to six works, each sited in turn at the
 /// best of its candidate cells, each a cell no works of its trade in its town has
@@ -278,15 +338,19 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
             need[(t, g)] += q * st.pop[t];
         }
     }
-    let (iron, tools, charcoal, bricks) = (C.gi("iron"), C.gi("tools"), C.gi("charcoal"), C.gi("bricks"));
+    let bricks = C.gi("bricks");
     for t in 0..T {
-        need[(t, iron)] += 0.55 * need[(t, tools)];
-        need[(t, charcoal)] += 2.3 * need[(t, iron)];
         need[(t, bricks)] += 0.03 * st.pop[t];
     }
     let mut plan: Vec<usize> = ["tools", "cloth", "iron", "charcoal", "bricks", "services"].iter().map(|n| C.gi(n)).collect();
+    // the trades that feed them, by the content's own recipes (`opening_chain`)
+    opening_chain(st, C, pbar, wbar, &mut plan, &mut need);
     // tree: the 1750 trades of the goods the port does not have (none under the port)
-    plan.extend(crate::tree::seed_plan(C, &mut need));
+    for g in crate::tree::seed_plan(C, &mut need) {
+        if !plan.contains(&g) {
+            plan.push(g);
+        }
+    }
     let fits = |st: &State, cell, m, K| {
         if works::minimum(C, P, m) > 0.0 { works::cell_fits(st, C, P, cell, m, K) } else { works::water_fits(st, C, cell, m, K) }
     };
@@ -704,6 +768,12 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
 
 /// One month of the recorded run: the economy, railway construction, the money check, the observer.
 pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
+    run_month_ledger(sim, month).map(|_| ())
+}
+
+/// `run_month`, giving back the month's ledger of buyers (ledger.rs): what each
+/// line asked and got. For the examples that trace a market (`examples/plant_loop.rs`).
+pub fn run_month_ledger(sim: &mut Sim, month: usize) -> Result<crate::ledger::Ledger, String> {
     // the turn timed (`turn_times`, off unless asked)
     let _timed = crate::turn_times::timer(crate::turn_times::Step::Months);
     let Sim { st, content: C, params: P, events, year, rngs, .. } = sim;
@@ -711,7 +781,7 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     if month == 0 {
         crate::purse::announce(st, P, *year, events);
     }
-    econ::step_month(st, C, P);
+    let ledger = econ::month_ledger(st, C, P);
     // the turn timed (`turn_times`, off unless asked): what follows the market, apart
     let mut laps = crate::turn_times::laps();
     // longrun (docs/rules/longrun.md): the month goes into the year's link of the
@@ -737,7 +807,7 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     observer::record_month(st, C, P, sim.t);
     crate::turn_times::lap(&mut laps, crate::turn_times::Step::MonthAfter);
     sim.t += 1;
-    Ok(())
+    Ok(ledger)
 }
 
 /// The month's money check, on `st.money_now` as `run_month` has just counted it:

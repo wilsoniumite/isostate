@@ -817,7 +817,7 @@ fn prices_go_with_trade(st: &mut State, C: &Content, P: &Params, share: &Mat) {
         for g in 0..G {
             if trade[(j, g)] > 0.0 {
                 let own = st.outflow[(j, g)].max(0.0);
-                let (lo, hi) = (crate::longrun::floor(st, P, C, g), crate::longrun::ceiling(st, P, C, g));
+                let (lo, hi) = (crate::longrun::floor(st, P, C, g), crate::longrun::ceiling_at(st, P, C, j, g));
                 let was = st.price[(j, g)];
                 for (v, sum) in [(&mut st.price, &worth), (&mut st.pexp, &hoped)] {
                     v[(j, g)] = ((own * v[(j, g)] + sum[(j, g)]) / (own + trade[(j, g)])).clamp(lo, hi);

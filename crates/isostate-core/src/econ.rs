@@ -1068,19 +1068,29 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             A[u] * f[u] * (lam[u] * pow_ln(L / lam[u], 1.0 - alpha[u]))
         })
         .collect();
+    // what each works runs at most: what the hands it hired on its smoothed fill
+    // can work up, as much again as they fall short of the fill they expect
     let q_des: Vec<f64> = (0..NFI)
         .map(|i| {
             let q = if l[i] > 0.0 { Lf[i] / (l[i] * phi_prev[i].max(0.05)).max(1e-12) } else { 0.0 };
             q.min(K[i])
         })
         .collect();
+    // what each works' hands work up at a full fill (docs/rules/works.md, M)
+    let worked: Vec<f64> = (0..NFI).map(|i| if l[i] > 0.0 { Lf[i] / l[i] } else { 0.0 }).collect();
 
     lap(&mut laps, Step::MonthLabour);
     // ---------------- the asks of every buyer, line by line (ledger.rs)
     let mut req_f = Mat::zeros(NFI, G);
     for i in 0..NFI {
         for &g in &goods_of[i] {
-            req_f[(i, g)] = q_des[i] * a[(i, g)];
+            // works (docs/rules/works.md, M): an input that came short last month is
+            // asked for grossed up by its own fill, so a works whose input never
+            // comes keeps asking for what its hands would use of it; the others as
+            // the hands it hired on its expected fill can use them (`q_des`)
+            let f = if st.fill.rows > ft[i] && st.fill.cols > g { st.fill[(ft[i], g)] } else { 1.0 };
+            let short = if worked[i] > 0.0 && f < 1.0 { (worked[i] / f.max(1e-12)).min(K[i]) } else { 0.0 };
+            req_f[(i, g)] = q_des[i].max(short) * a[(i, g)];
         }
         let heat_need = q_des[i] * h[i];
         for (k, &g) in fuels.iter().enumerate() {
@@ -1948,12 +1958,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             // (`prices::UNIT_CRUMB`) is no shortage and no glut
             let crumb = crate::prices::UNIT_CRUMB;
             let imbalance = if r.max(arriving) >= crumb { (r - arriving) / (r + arriving) } else { 0.0 };
+            // and a shortage the glut brake made by turning the makers away is
+            // none (`prices::read_imbalance`, docs/rules/prices.md, "The brake is no shortage")
+            let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, g)], of);
             // and a good with no price here has none to move, and a crumb asked, sold
             // or brought moves nothing
             let quiet = r.max(outflow).max(arriving) < crumb;
             if st.town_active[t] && prices::has_price(st, t, g) && !quiet {
                 let lo_p = crate::longrun::floor(st, P, C, g);
-                let hi_p = crate::longrun::ceiling(st, P, C, g);
+                let hi_p = crate::longrun::ceiling_at(st, P, C, t, g);
                 // prices: the rule moves a slow anchor, and the price stands
                 // above or below it with the merchants' stock (none on a good
                 // that spoils)
