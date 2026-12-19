@@ -61,8 +61,11 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// 20 a crossing read on its road's course, `crossings::Link::wet`, and the
 /// canals' points and courses, `CanalState::points` and `courses`: rules/canals.md;
 /// 21 where a line buys each material, `Project::buy`: rules/railways.md;
-/// 22 the content's `tech_uses`, the goods each idea is found while in use: designs/schedule.md.)
-pub const LAYOUT: u32 = 22;
+/// 22 the content's `tech_uses`, the goods each idea is found while in use: designs/schedule.md;
+/// 23 the gaps' spells and their speed, `Reckoning::open`, `closed` and `speed`,
+/// and without the year's room, `works_added` and `ByMonth::room`: reckoning.md, piece 2;
+/// 24 the year's room again, `works_added` and `ByMonth::room`, until W3.)
+pub const LAYOUT: u32 = 24;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -71,7 +74,7 @@ pub const LAYOUT: u32 = 22;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0xdc43_45ce_02a5_27ae;
+pub const SHAPE: u64 = 0xa524_f710_1e39_d8c2;
 
 // ---------------------------------------------------------------- writing and reading
 

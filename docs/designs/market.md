@@ -1,5 +1,7 @@
 # Prices that ration
 
+**19 December 2026:** [supply.md](supply.md) comes first. This page's rule is its piece 4, for what the ground gives, and this page's bench is that piece's bench. Its fourth need, the rate, is given ([given.md](given.md)).
+
 ## Today
 
 A price drifts. It moves by how far the shelves are from two months of sales, at most about 12% a month, between a floor and a ceiling of 40 times its usual level. Merchants send away at most 30% of a stock in a month, answer a margin with a fixed 0.6, and stop buying between four and eight months of stock. None of these is a cause.

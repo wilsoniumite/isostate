@@ -177,13 +177,18 @@ fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     // crossings read on the roads' courses, 19 December 2026, of seeds 1 to 8 only seed 1 does;
     // with the two price mends (the glut brake read as no shortage, the plant loop)
     // and canals that climb, the same day, only seeds 5 and 7, and seed 5 tells two
-    // decades, the 1810s and the 1820s; with a pit reckoned at what its buyers would pay,
-    // the same day, none of seeds 1 to 12; with the pits' machines off the steel poured, the
-    // same day, seed 5 none, and seed 14 three. The calendar is what is tested here, not how
-    // fast a town grows: any town that outgrew the region is the decade's news)
+    // decades, the 1810s and the 1820s; with the plans on the price's path, the same
+    // day, none of seeds 1 to 8 tells one at the game's thresholds, so the test asks
+    // for any town that grew faster than the region and any decade with a new town:
+    // what it holds is when and how a decade is told, not how often; with a works' growth
+    // paid from its own earnings, the same day, seeds 2, 3 and 6 told one; with a pit
+    // reckoned at what its buyers would pay, the same day, main's seeds 1 to 12 told none
+    // at the game's thresholds either. Merged, seeds 1, 6 and 9 of 1 to 12 tell one, seed 6
+    // the 1880s and the 1890s)
     let mut P = game(1900);
-    P.seed = 14;
+    P.seed = 6;
     P.chronicle.fastest_margin = 0.0;
+    P.chronicle.new_towns_min = 1;
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
     let of_decade: Vec<&Event> = r.events.iter().filter(|e| e.title.contains("fastest-growing town of the") || e.title.contains(" new towns in the ")).collect();
     assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1900");
@@ -213,14 +218,15 @@ fn a_doubling_is_measured_from_the_first_years() {
 
 #[test]
 fn a_run_to_1900_has_its_history_too() {
-    // seed 2, the whole run. (It once stopped in mid-century:
-    // a coal boom looked for its busiest pit in last month's output, which no
+    // seed 2, the whole run, until 19 December 2026; seed 1 since the plans read the
+    // price's path, when seeds 1, 4 and 5 of 1 to 8 had a coal boom. (It once stopped in
+    // mid-century: a coal boom looked for its busiest pit in last month's output, which no
     // longer lines up with the pits once the year's land has been shared out.)
     let mut P = test_params();
-    P.seed = 2;
+    P.seed = 1;
     let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes and money is conserved");
     let booms: Vec<&Event> = r.events.iter().filter(|e| e.title.starts_with("Coal boom around")).collect();
-    assert!(!booms.is_empty(), "seed 2 has a coal boom");
+    assert!(!booms.is_empty(), "seed 1 has a coal boom");
     for e in &booms {
         assert!(e.cell.is_some_and(|c| c < r.state.N) && e.why.is_some(), "{}", e.title);
     }

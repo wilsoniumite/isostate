@@ -157,6 +157,15 @@ pub fn year_profit(st: &State, f: usize) -> f64 {
     }
 }
 
+/// A works' make over the months it holds, as a year's, as `year_profit`.
+pub fn year_out(st: &State, f: usize) -> f64 {
+    let acc = st.f_out_acc[f];
+    match st.bm.f_held.get(f) {
+        Some(&n) if n != 12 && n > 0 => acc * 12.0 / n as f64,
+        _ => acc,
+    }
+}
+
 /// The share of its capacity a works keeps after a review's wear: a year's
 /// `depreciation`, or the months it held of it in the run's first year.
 pub fn kept_after_wear(st: &State, P: &Params, f: usize) -> f64 {

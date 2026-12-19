@@ -12,6 +12,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Inventions keep history's calendar.** No invention comes before history had it. After its year it comes where the region makes what it needs, once its forerunners are known. A colony can run late, but never early. Nylon no longer turns up in 1804, to the hosiers' quiet relief.
 
+**Builders expect prices to fall.** A new factory now counts on its prices falling to what its goods cost to make. It reckons the years a gap lasts, as gaps have lasted in the region. Builders still think scarce goods are a gold mine, just a smaller one.
+
+**Factories grow on their own profits.** A factory pays for its own growth out of what it earns. The town's savers put their money into new factories and young ones. The savers find this very restful.
+
 **Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
 
 **Universities with quads.** A university is now a campus of quads round lawns, along its own street. It gains a quad for every 500 students. The first are stone with a gate tower, later ones brick, then concrete. Old quads stay put, so the dons can find their rooms.

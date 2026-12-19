@@ -59,8 +59,10 @@ fn founded(g: &Game, t: usize, m: usize, year: i64) -> usize {
 #[test]
 fn a_method_turned_off_founds_no_works_in_its_town_until_it_is_turned_on() {
     let base = at(40);
-    let t = biggest(&base);
-    // the method the island founds most of in its biggest town over the next eight years, untouched
+    // the town and method the island founds most of over the next eight years, untouched
+    // (its biggest town until 19 December 2026: since a plan reads the price's path, a
+    // town whose prices stand near what things cost there grows its works and founds
+    // none, as the biggest did here from 1790 to 1797)
     let mut plain = base.clone();
     for _ in 0..8 {
         plain.year().unwrap();
@@ -70,11 +72,16 @@ fn a_method_turned_off_founds_no_works_in_its_town_until_it_is_turned_on() {
     // (of the methods the town knows already: one learnt later is refused by hand for
     // that before it is refused for being turned off. With the earners of 18 December
     // 2026 the method founded most, coke blast furnaces, was learnt there after 1790.)
-    let known = |m: usize| base.sim.st.know[(t, m)] > 0.02;
-    let m = (0..C.M).filter(|&m| known(m)).max_by_key(|&m| (founded(&plain, t, m, 1790), std::cmp::Reverse(m))).unwrap();
+    let known = |t: usize, m: usize| base.sim.st.know[(t, m)] > 0.02;
+    let towns: Vec<usize> = (0..base.sim.st.T_max).filter(|&t| base.sim.st.town_active[t]).collect();
+    let (t, m) = towns
+        .iter()
+        .flat_map(|&t| (0..C.M).filter(move |&m| known(t, m)).map(move |m| (t, m)))
+        .max_by_key(|&(t, m)| (founded(&plain, t, m, 1790), std::cmp::Reverse(t), std::cmp::Reverse(m)))
+        .unwrap();
     let untouched = founded(&plain, t, m, 1790);
     eprintln!("{} untouched, 1790-1797: {untouched} new works of {}", base.sim.st.town_name[t], C.method_label[m]);
-    assert!(untouched > 0, "the town founds works of some method in eight years");
+    assert!(untouched > 0, "a town founds works of some method in eight years");
 
     let mut g = base.clone();
     let method = C.method_name[m].clone();

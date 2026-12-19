@@ -32,7 +32,7 @@ A lane (`finder::walk`): length at rolling resistance r over `R_WAY` (worn 1, op
 
 ### The builder's way
 
-A turnpike or trunk road (`finder::walk_built`) carries the formation's level, on a grid of `RES`, square by square. A piece costs its surface and haul (`ways_year`, `BuildStep::lp`) and its earth at `EARTH`, width `WIDTH`, side slopes `SIDE` (`earth_at`). The search is bound by the straight line's bill or the old course's. Quick searches near the ground, then four and sixteen times wider, give a guess that bounds the full search (`quick_guess`). A trunk road's link keeps a memo and a price bracket (`Memo`, `bracket`). The grader (`grade`) bills the course found, the straight line and the old course; the least is kept. A built road reads the ground as earlier formations left it (`CourseBook::made`).
+A turnpike or trunk road (`finder::walk_built`) carries the formation's level, on a grid of `RES`, square by square. A piece costs its surface and haul (`ways_year`, `BuildStep::lp`) and its earth at `EARTH`, width `WIDTH`, side slopes `SIDE` (`earth_at`). The search is bound by the straight line's bill or the old course's. Quick searches near the ground, then four and sixteen times wider, give a guess that bounds the full search (`quick_guess`); where no way comes under it, the quick search's way is laid, which the full search could not undercut (it was searched again with no bound, which once read 42 million levels for one link). A trunk road's link keeps a memo and a price bracket (`Memo`, `bracket`). The grader (`grade`) bills the course found, the straight line and the old course; the least is kept. A built road reads the ground as earlier formations left it (`CourseBook::made`).
 
 ### The trunk road's bill
 

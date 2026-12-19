@@ -523,9 +523,13 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
 fn the_books_do_not_change_what_a_save_is_checked_by() {
     // the fingerprint a save carries is of the island's history, which the
     // books only read: with them or without, a year and three months in, it is
-    // the same, so a run with the books and the same run without them have one history
+    // the same, so a run with the books and the same run without them have one
+    // history. (The reckoning, which needs the books, is read by the plans:
+    // docs/rules/reckoning.md. It is off in both.)
     let stand = |books: bool| {
-        let mut s = sim::start(&params(Rules::Game, 7, 1752, books), test_content());
+        let mut P = params(Rules::Game, 7, 1752, books);
+        P.reckoning.enabled = false;
+        let mut s = sim::start(&P, test_content());
         sim::run_year(&mut s).unwrap();
         for month in 0..3 {
             sim::run_month(&mut s, month).unwrap();
