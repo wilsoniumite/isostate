@@ -89,3 +89,25 @@ fn the_price_is_the_cost_of_the_last_way_needed() {
     assert_eq!(supply::price_at(&ways, 21.0), None, "more is bought than every way gives: no way left");
     assert_eq!(supply::price_at(&[], 1.0), None);
 }
+
+/// Where buyers ask less as the price rises, the line clears at the cost of the
+/// last way needed, or where they want just what the cheaper ways give.
+#[test]
+fn a_line_clears_where_what_is_asked_meets_what_the_ways_give() {
+    let way = |cost: f64, cap: f64| Way { from: From::Plan, cost, cap, made: 0.0, joint: false };
+    let asked = |p: f64| (20.0 - p).max(0.0);
+    let near = |a: f64, b: f64| (a - b).abs() < 0.01;
+    // the second way is needed: its cost
+    let (p, q) = supply::clear(&[way(1.0, 5.0), way(10.0, 100.0)], &asked, true, 12.0).unwrap();
+    assert!(near(p, 10.0) && near(q, 10.0), "{p} {q}");
+    // buyers will not pay what the second costs: they take the first's five at 15
+    let (p, q) = supply::clear(&[way(1.0, 5.0), way(18.0, 100.0)], &asked, true, 12.0).unwrap();
+    assert!(near(p, 15.0) && near(q, 5.0), "{p} {q}");
+    // past the last way, the same
+    let (p, _) = supply::clear(&[way(1.0, 5.0)], &asked, true, 12.0).unwrap();
+    assert!(near(p, 15.0), "{p}");
+    // asked whatever the price: the last way needed, or none
+    let fixed = |_: f64| 12.0;
+    assert_eq!(supply::clear(&[way(1.0, 5.0), way(4.0, 10.0)], &fixed, false, 2.0), Some((4.0, 12.0)));
+    assert_eq!(supply::clear(&[way(1.0, 5.0)], &fixed, false, 2.0), None);
+}

@@ -137,6 +137,8 @@ pub struct Year {
     pub spread: Vec<(usize, usize, f64)>,
     /// works with a good bought that has no price in the town, left off the line
     pub works_unpriced: usize,
+    /// each (town, method): the cheapest run of its works standing
+    pub cheapest: BTreeMap<(usize, usize), f64>,
     /// the year's prices a run and a plan are costed at, and the households choose at:
     /// the market's mean, or the town's price now where it had none (infinite for neither)
     prices: Vec<f64>,
@@ -217,6 +219,7 @@ pub fn read(st: &State, C: &Content, P: &Params, year: i64) -> Option<Year> {
         line: vec![f64::NAN; T * G],
         spread: Vec::new(),
         works_unpriced: 0,
+        cheapest: BTreeMap::new(),
         prices: vec![f64::INFINITY; T * G],
         wage: vec![0.0; T],
         budget: vec![0.0; T],
@@ -351,6 +354,7 @@ pub fn read(st: &State, C: &Content, P: &Params, year: i64) -> Option<Year> {
         if n_tm.get(&(t, m)).copied().unwrap_or(0) >= 2 && lo > 0.0 {
             y.spread.push((t, m, hi / lo));
         }
+        y.cheapest.insert((t, m), lo);
     }
 
     // ---- the land
@@ -429,6 +433,72 @@ fn leans(st: &State, C: &Content, P: &Params, rk: &crate::reckoning::Year, t: us
     }
 }
 
+/// Where a line clears: the price at which what is asked (`asked`, falling
+/// with the price where `elastic`) is what the ways cheaper than it give.
+/// It is the cost of the last way needed, or, where buyers will not pay what
+/// the next way costs, the price at which they want just what the cheaper
+/// ways make. Some(price, what is asked there); None where even every way
+/// together gives less than is asked at the market's price `market` (and, for
+/// a good households buy, at sixty-four times it).
+pub fn clear(ways: &[Way], asked: &dyn Fn(f64) -> f64, elastic: bool, market: f64) -> Option<(f64, f64)> {
+    let n = ways.len();
+    if n == 0 {
+        return None;
+    }
+    if !elastic {
+        let q = asked(f64::NAN);
+        return price_at(ways, q).map(|p| (p, q));
+    }
+    let mut cum = Vec::with_capacity(n);
+    let mut sum = 0.0;
+    for w in ways {
+        sum += w.cap;
+        cum.push(sum);
+    }
+    // the price at which what is asked is `have`, between `lo` and `hi` (asked(lo) > have >= asked(hi))
+    let root = |mut lo: f64, mut hi: f64, have: f64| {
+        for _ in 0..12 {
+            let mid = 0.5 * (lo + hi);
+            if asked(mid) > have { lo = mid } else { hi = mid }
+        }
+        let p = 0.5 * (lo + hi);
+        (p, have)
+    };
+    // the first way whose cumulative capacity meets what is asked at its own cost
+    let meets = |i: usize| {
+        let q = asked(ways[i].cost);
+        (cum[i] >= q * (1.0 - 1e-9), q)
+    };
+    let (ok_last, q_last) = meets(n - 1);
+    if !ok_last {
+        // past the last way: the price at which buyers want just what every way gives
+        let have = cum[n - 1];
+        let mut hi = market.max(ways[n - 1].cost);
+        let top = 64.0 * hi;
+        while asked(hi) > have {
+            hi *= 4.0;
+            if hi > top || !hi.is_finite() {
+                return None;
+            }
+        }
+        let _ = q_last;
+        return Some(root(ways[n - 1].cost, hi, have));
+    }
+    let (mut lo, mut hi) = (0usize, n - 1);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if meets(mid).0 { hi = mid } else { lo = mid + 1 }
+    }
+    let i = lo;
+    let q = asked(ways[i].cost);
+    let before = if i > 0 { cum[i - 1] } else { 0.0 };
+    if i > 0 && before >= q && ways[i - 1].cost < ways[i].cost {
+        // the ways before it are enough at its cost: buyers want just what they give at a price between
+        return Some(root(ways[i - 1].cost, ways[i].cost, before));
+    }
+    Some((ways[i].cost, q))
+}
+
 /// What the households of town `t` buy a head of good `g` in a month at the
 /// year's prices with `g` at `p`, with the year's budget a head (`wants`).
 fn households_at(C: &Content, y: &Year, ctx: &Choice, t: usize, g: usize, p: f64) -> f64 {
@@ -467,6 +537,10 @@ pub struct Left {
     pub no_way: bool,
     /// it sells nothing at the price left: dearer than the last way needed
     pub idle: bool,
+    /// its run's cost over the price left of its named output's share, and over
+    /// the cheapest run of a works of its method standing in the town (NaN for none)
+    pub cost_over_price: f64,
+    pub cost_over_cheapest: f64,
 }
 
 /// Every plan of `notes` that is a works' (new, sister, growth), put on the
@@ -482,6 +556,7 @@ pub fn plans_left(st: &State, C: &Content, P: &Params, y: &Year, notes: &[Note])
         weights: crate::care::town_rich(st, C, P, &C.weights),
     };
     let mut base: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+    let mut best_cell: BTreeMap<(usize, usize), f64> = BTreeMap::new();
     let mut out = Vec::new();
     for n in notes.iter().filter(|n| matches!(n.kind, Kind::New | Kind::Sister | Kind::Growth)) {
         let (t, m) = (n.town, n.what);
@@ -490,8 +565,13 @@ pub fn plans_left(st: &State, C: &Content, P: &Params, y: &Year, notes: &[Note])
         }
         // its capacity: a growth that would ask for nothing is read at the limit of a small one
         let K = if n.cap > 0.0 { n.cap } else { 1e-6 * C.m_K0[m] };
+        // its productivity on the town's best cell for it, as a site's plan reads it
+        // (`firms::evaluate_sites`): the works of its method already there lift it
+        let agglo = *best_cell.entry((t, m)).or_insert_with(|| {
+            crate::firms::standable_cells(st, t).iter().map(|&c| 1.0 + P.agglo_same * isostate_globe::m::ln_1p(st.same_counts[(m, c)])).fold(1.0, f64::max)
+        });
         let know = st.know[(t, m)];
-        let prod = st.method_A[m] * (0.5 + 0.5 * know) * crate::city::scale(st, t).unwrap_or(1.0);
+        let prod = st.method_A[m] * (0.5 + 0.5 * know) * agglo * crate::city::scale(st, t).unwrap_or(1.0);
         let Some((run, base_l)) = run_of(st, C, P, t, m, K, prod, None, None) else { continue };
         // its cost a run, at the year's prices (as `read` prices a works')
         let price = |g: usize| {
@@ -525,7 +605,7 @@ pub fn plans_left(st: &State, C: &Content, P: &Params, y: &Year, notes: &[Note])
         let outs = &C.method_outputs[m];
         let v: Vec<f64> = outs.iter().map(|&(g, yld)| (yld * if price(g).is_finite() { price(g) } else { C.base_price[g] }).max(0.0)).collect();
         let sum: f64 = v.iter().sum();
-        let (mut margin, mut at_left, mut at_market, mut no_way, mut sells) = (0.0, 0.0, 0.0, false, 0.0);
+        let (mut margin, mut at_left, mut at_market, mut no_way, mut sells, mut over) = (0.0, 0.0, 0.0, false, 0.0, f64::NAN);
         for (&(g, yld), &vg) in outs.iter().zip(&v) {
             if !(yld > 0.0) {
                 continue;
@@ -539,26 +619,23 @@ pub fn plans_left(st: &State, C: &Content, P: &Params, y: &Year, notes: &[Note])
             ways.push(Way { from: From::Plan, cost: c, cap, made: 0.0, joint: outs.len() > 1 });
             sort(&mut ways);
             let market = y.market[k];
-            // the households' part at the price left: what they buy a head there over what they bought at the market's
-            let mut q = line.need(line.bought);
-            let mut p = price_at(&ways, q);
-            if line.households > 0.0 && market.is_finite() && y.budget[t] > 0.0 {
-                let q0 = *base.entry((t, g)).or_insert_with(|| households_at(C, y, &ctx, t, g, market));
+            // what is asked at a price: the works' asks as they were, the households' as
+            // they would choose there, by what they buy a head at it over at the market's
+            let q0 = if line.households > 0.0 && market.is_finite() && y.budget[t] > 0.0 {
+                *base.entry((t, g)).or_insert_with(|| households_at(C, y, &ctx, t, g, market))
+            } else {
+                0.0
+            };
+            let asked = |p: f64| {
                 if q0 > 0.0 {
-                    for _ in 0..4 {
-                        let Some(pl) = p else { break };
-                        let q1 = households_at(C, y, &ctx, t, g, pl);
-                        q = line.need(line.bought - line.households + line.households * q1 / q0);
-                        p = price_at(&ways, q);
-                    }
+                    line.need(line.bought - line.households + line.households * households_at(C, y, &ctx, t, g, p) / q0)
+                } else {
+                    line.need(line.bought)
                 }
-            }
-            let p = match p {
-                Some(p) => p,
-                None => {
-                    no_way = true;
-                    if market.is_finite() { market } else { continue }
-                }
+            };
+            let Some((p, q)) = clear(&ways, &asked, q0 > 0.0, market) else {
+                no_way = true;
+                continue;
             };
             // what it sells: all of its capacity where it is cheaper than the last way
             // needed, what is left to give where it is the last, nothing where dearer
@@ -566,10 +643,13 @@ pub fn plans_left(st: &State, C: &Content, P: &Params, y: &Year, notes: &[Note])
             let sold = if c > p { 0.0 } else { cap.min((q - cheaper).max(0.0)) };
             margin += sold * (p - c);
             sells += sold;
+            if g == C.method_out[m] {
+                over = c / p;
+            }
             at_left += yld * p;
             at_market += yld * if market.is_finite() { market } else { p };
         }
-        out.push(Left { note: *n, roi: margin / (K * plant), price_over_market: if at_market > 0.0 { at_left / at_market } else { f64::NAN }, no_way, idle: !(sells > 0.0) });
+        out.push(Left { note: *n, roi: margin / (K * plant), price_over_market: if at_market > 0.0 { at_left / at_market } else { f64::NAN }, no_way, idle: !(sells > 0.0), cost_over_price: over, cost_over_cheapest: y.cheapest.get(&(t, m)).map_or(f64::NAN, |&lo| cost / lo) });
     }
     out
 }
@@ -583,6 +663,9 @@ pub struct Watch {
     by: BTreeMap<i64, Vec<(f64, f64, bool)>>,
     /// the highest at the price left, one each town and method
     best: BTreeMap<(usize, usize), (f64, Left)>,
+    /// the plans that sell nothing at the price left: their run's cost over that price,
+    /// and over the cheapest run of their method's works standing in the town
+    idle: (Vec<f64>, Vec<f64>),
     /// the last year read
     pub last: Option<Year>,
 }
@@ -599,6 +682,12 @@ impl Watch {
             if l.no_way {
                 continue;
             }
+            if l.idle {
+                self.idle.0.push(l.cost_over_price);
+                if l.cost_over_cheapest.is_finite() {
+                    self.idle.1.push(l.cost_over_cheapest);
+                }
+            }
             let e = self.best.entry((l.note.town, l.note.what)).or_insert((f64::NEG_INFINITY, l));
             if l.roi > e.0 {
                 *e = (l.roi, l);
@@ -614,8 +703,8 @@ impl Watch {
         let mut out = String::new();
         let towns: Vec<usize> = (0..y.towns.min(st.town_active.len())).filter(|&t| st.town_active[t]).collect();
         // the shares, weighed by what was sold (bought at the market's price)
-        let (mut line, mut reck) = ([0.0f64; 4], [0.0f64; 4]);
-        let (mut nline, mut nreck) = ([0usize; 4], [0usize; 4]);
+        let (mut line, mut reck) = ([0.0f64; 5], [0.0f64; 5]);
+        let (mut nline, mut nreck) = ([0usize; 5], [0usize; 5]);
         let mut none: Vec<(f64, usize, usize)> = Vec::new();
         let (mut joint, mut keeps_not, mut untraded, mut unreckoned, mut borrowed, mut sold_n) = (0, 0, 0, 0, 0, 0);
         let side = |m: f64, p: f64| -> usize {
@@ -638,7 +727,8 @@ impl Watch {
                     continue;
                 }
                 sold_n += 1;
-                let a = side(m, y.line[k]);
+                // (no way, but the shelf gave all that was bought)
+                let a = if !y.line[k].is_finite() && l.ways.is_empty() && l.need(l.bought) <= 0.0 { 4 } else { side(m, y.line[k]) };
                 line[a] += w;
                 nline[a] += 1;
                 if a == 3 {
@@ -658,8 +748,8 @@ impl Watch {
         let pc = |v: f64| if total > 0.0 { format!("{:.0}%", 100.0 * v / total) } else { "-".into() };
         let _ = writeln!(
             out,
-            "  supply {}: {sold_n} town-goods sold; the market's price against the line's: within a quarter {} ({}), above {} ({}), below {} ({}), no way left {} ({})",
-            y.year, pc(line[0]), nline[0], pc(line[1]), nline[1], pc(line[2]), nline[2], pc(line[3]), nline[3]
+            "  supply {}: {sold_n} town-goods sold; the market's price against the line's: within a quarter {} ({}), above {} ({}), below {} ({}), no way left {} ({}), no way but the shelf gave all {} ({})",
+            y.year, pc(line[0]), nline[0], pc(line[1]), nline[1], pc(line[2]), nline[2], pc(line[3]), nline[3], pc(line[4]), nline[4]
         );
         let _ = writeln!(
             out,
@@ -724,6 +814,19 @@ impl Watch {
             let idle = left.iter().filter(|p| p.2).count() as f64 / left.len().max(1) as f64;
             let _ = writeln!(out, "    {d}s {:>7} {:>9.1} {:>9.1} {:>7} {:>9.1} {:>9.1} {:>6.0}%", v.len(), q(a.clone(), 0.5), q(a, 0.9), b.len(), q(b.clone(), 0.5), q(b, 0.9), 100.0 * idle);
         }
+        let med = |v: &[f64]| {
+            let mut v: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+            v.sort_by(f64::total_cmp);
+            if v.is_empty() { f64::NAN } else { v[(v.len() - 1) / 2] }
+        };
+        let _ = writeln!(
+            out,
+            "    plans selling nothing at the price left: {}; a run's cost over that price, median {:.2}; over the cheapest run of their method's works in the town ({} of them), median {:.2}",
+            self.idle.0.len(),
+            med(&self.idle.0),
+            self.idle.1.len(),
+            med(&self.idle.1)
+        );
         let mut top: Vec<&(f64, Left)> = self.best.values().collect();
         top.sort_by(|a, b| b.0.total_cmp(&a.0));
         if !top.is_empty() {
