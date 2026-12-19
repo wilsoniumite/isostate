@@ -62,6 +62,8 @@ fn print_year(sim: &sim::Sim, C: &isostate_core::content::Content, ledger: &isos
             done += 1;
         }
     }
+    let sections = sim.events.iter().filter(|e| e.text.contains("in sections")).count();
+    println!("   news so far of lines opened in sections: {sections}");
     let km: f64 = st.rail.iter().filter(|&&r| r > 0).count() as f64 * 2.0;
     let rw = isostate_core::railways::way(st, C, P);
     let know = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| (rw.knows)(st, t)).fold(0.0, f64::max);
