@@ -399,6 +399,11 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
     st.mine_districts.clear();
     // the far cost (docs/rules/far-cost.md): c on every square, where it is read
     let far: Option<Vec<f64>> = crate::far::read(st, P).map(|c| c.to_vec());
+    // each town's works at work, for what its buyers would pay (`buyers_bid`)
+    let mut works_of: Vec<Vec<usize>> = vec![Vec::new(); T];
+    for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0 && st.f_town[f] < T) {
+        works_of[st.f_town[f]].push(f);
+    }
     for r in 0..R {
         let s = st.mine_sectors[r];
         // the named output's market: its glut and its trade (interface 2 will say
@@ -461,7 +466,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                     // what the best of those buyers would pay (`buyers_bid`), as the
                     // ironmaster reckoned the ore beside his furnace.
                     let short = !town_digs[t] && st.inv[(t, g)] < asked(st, t, g);
-                    let bid = if short { buyers_bid(st, C, P, t, g, w, &at) } else { 0.0 };
+                    let bid = if short { buyers_bid(st, C, P, &works_of[t], t, g, w, &at) } else { 0.0 };
                     let p = crate::content::revenue(outs, |x| if x == g { at(x).max(bid) } else { at(x) });
                     lift[t] = p - crate::content::revenue(outs, at);
                     let v = (C.sector_A[s] * mult, in_unit, p, w, cl);
@@ -643,12 +648,14 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
 /// ore he cannot buy: the margin is his to spend on digging it. One works' at
 /// most, never the sum of them, so it is bounded by what one buyer can pay.
 /// 0 where no works at work buys the good, or none would gain by it.
-pub fn buyers_bid(st: &State, C: &Content, P: &Params, t: usize, g: usize, w: f64, price: &dyn Fn(usize) -> f64) -> f64 {
+/// `works` are town t's works at work.
+#[allow(clippy::too_many_arguments)]
+pub fn buyers_bid(st: &State, C: &Content, P: &Params, works: &[usize], t: usize, g: usize, w: f64, price: &dyn Fn(usize) -> f64) -> f64 {
     let care = crate::care::method(C);
     let scale = crate::city::scale(st, t).unwrap_or(1.0);
     let heat_unit = C.fuel_goods.iter().filter(|&&f| C.heat[f] > 0.0 && price(f) > 0.0).map(|&f| price(f) / C.heat[f]).fold(f64::INFINITY, f64::min);
     let mut best: f64 = 0.0;
-    for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_town[f] == t && st.f_K[f] > 0.0) {
+    for &f in works {
         let m = st.method(f);
         if !(C.m_in[(m, g)] > 0.0) {
             continue;
