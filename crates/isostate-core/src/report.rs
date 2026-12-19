@@ -295,6 +295,7 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
             let year = sim.year - 1;
             crate::plans::note_machines(&sim.st, &sim.content, &sim.params, year, &sim.st.pexp);
             book.add(crate::plans::take());
+            book.add_realized(year, crate::plans::realized(&sim.st, &sim.content));
             spells.year(&sim, year);
             if year % 50 == 0 || year == 1760 || sim.year > sim.end_year {
                 h.roads.push(roads_and_cost(&sim, year));
@@ -506,6 +507,16 @@ pub fn reckoned(sim: &Sim) -> Option<String> {
         }
     }
     out.push('\n');
+    let rk = &st.reckoning;
+    let (pairs, goods) = crate::reckoning::makeable_unpriced(st, C);
+    let _ = writeln!(
+        out,
+        "  gaps close at {:.3} a year (one over the median spell; {} closed, {} open); a plan earns {:.0}% of a gap; makeable with no reckoned price: {pairs} town-goods, {goods} goods",
+        rk.speed,
+        rk.closed.len(),
+        rk.open.iter().filter(|&&f| f >= 0).count(),
+        100.0 * crate::plans::gap_share(sim.params.hurdle, sim.params.depreciation, rk.speed)
+    );
     let gaps = crate::reckoning::widest_gaps(st, C, 5);
     if !gaps.is_empty() {
         let _ = write!(out, "  widest gaps {}:", y.year);

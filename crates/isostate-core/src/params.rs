@@ -845,6 +845,11 @@ fn merge_json(base: &mut serde_json::Value, over: &serde_json::Value) {
 /// (`people.growth_floor`, `people.ease`). A file or a `--set` that still names one is refused with
 /// this, rather than as a name nobody has heard of.
 pub const RETIRED: &[(&str, &str)] = &[
+    (
+        "works.year_room",
+        "the year's room went on 19 December 2026: it slowed building most where least was made, and a plan now reads the price's path (docs/designs/reckoning.md, piece 2)",
+    ),
+    ("works.room_share", "it was the most of the year's room one works' growth took, and went with works.year_room"),
     ("railways.max_projects", "it is the constant railways::MAX_PROJECTS, 40 lines building at once"),
     ("canals.max_projects", "it is the constant canals::MAX_PROJECTS, 12 canals digging at once"),
     ("canals.districts", "it is the constant canals::DISTRICTS, 6 districts looked at a year"),

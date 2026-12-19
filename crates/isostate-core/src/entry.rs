@@ -146,14 +146,18 @@ struct Town {
     /// The price of heat on a site (the fuels' mix at their delivered
     /// prices there), the same for every method that burns.
     hunit: HashMap<usize, f64>,
+    /// Each good's price as a plan reads what it buys and sells, on its path
+    /// (`plans::path`; the year's mean where there is none).
+    flow: Vec<f64>,
 }
 
 impl Town {
-    fn new(st: &State, C: &Content, i: usize) -> Town {
+    fn new(st: &State, C: &Content, P: &Params, i: usize, pbar: &Mat) -> Town {
         let cells = firms::standable_cells(st, i);
         let rent_low = cells.iter().map(|&c| st.land_rent_only[c]).fold(f64::INFINITY, f64::min);
         let near_ok = cells.iter().all(|&c| st.dcatch[c] >= 0.0);
-        Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new(), hunit: HashMap::new() }
+        let flow = crate::plans::path_row(st, P, i, pbar);
+        Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new(), hunit: HashMap::new(), flow }
     }
 
     /// Whether any works of method m stands near any site (its weights are
@@ -184,9 +188,9 @@ impl Town {
     }
 
     /// Good g's cheapest delivered price on any site, as `evaluate_sites` prices it.
-    fn pin_low(&mut self, st: &State, pbar: &Mat, g: usize) -> f64 {
+    fn pin_low(&mut self, st: &State, g: usize) -> f64 {
         if self.pin_low[g].is_nan() {
-            let p = pbar[(self.i, g)];
+            let p = self.flow[g];
             let row = st.delta.row(g);
             self.pin_low[g] = self.cells.iter().map(|&c| (p + row[c]).max(0.25 * p)).fold(f64::INFINITY, f64::min);
         }
@@ -243,7 +247,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             if !crate::prices::can_source(st, C, i, m) {
                 continue;
             }
-            let town = town.get_or_insert_with(|| Town::new(st, C, i));
+            let town = town.get_or_insert_with(|| Town::new(st, C, P, i, pbar));
             if town.cells.is_empty() {
                 continue;
             }
@@ -258,7 +262,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             };
             let row = rows[m].get_or_insert_with(|| Row::new(C, m));
             let K = works::entry_K(st, C, P, i, m);
-            let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
+            let need = crate::plans::hurdle(P, crate::plans::SITE_USE, if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 });
             let bounded = !could_pay(st, C, P, town, row, care, m, K, need, most, pbar, wbar);
             if bounded && !check {
                 n.bounded += 1;
@@ -268,7 +272,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             if let Some(g) = row.bulkiest {
                 chosen.extend(town.cheapest(st, g).iter().copied());
             }
-            let cells = works::sites_with_room(st, C, P, i, m, K, chosen.into_iter().collect());
+            let cells = works::sites_with_room(st, C, P, m, K, chosen.into_iter().collect());
             if cells.is_empty() {
                 if bounded {
                     n.bounded += 1;
@@ -297,7 +301,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
                 continue;
             }
             n.proposed += 1;
-            crate::plans::note(st, C, crate::plans::Kind::New, year, i, m, roi[j], pbar);
+            crate::plans::note(st, C, P, crate::plans::Kind::New, year, i, m, roi[j], pbar);
             // the sums kept for the works' record: where its sites are weighed
             // each on its own (no machines of the tasks, whose plant is priced
             // at the sites' mean hands), those on the best site alone
@@ -364,7 +368,7 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
     let (f, h, l) = unit_factors(C, care, m, K, prod);
     let mut inputs = 0.0;
     for &(g, v) in &row.inputs {
-        inputs += v * f * town.pin_low(st, pbar, g);
+        inputs += v * f * town.pin_low(st, g);
     }
     let mut hunit = 0.0;
     if h > 0.0 {
@@ -374,10 +378,10 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
         }
         hunit = f64::INFINITY;
         for &g in &C.fuel_goods {
-            hunit = hunit.min(town.pin_low(st, pbar, g) / C.heat[g]);
+            hunit = hunit.min(town.pin_low(st, g) / C.heat[g]);
         }
     }
-    let rev = revenue(&C.method_outputs[m], |g| pbar[(i, g)]);
+    let rev = revenue(&C.method_outputs[m], |g| town.flow[g]);
     let pout = rev - works::entry_spread(P, rev);
     let costs = inputs + h * hunit + l * wbar[i];
     let margin = pout - inputs - h * hunit - l * wbar[i];
@@ -429,15 +433,16 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
     let fuels = &C.fuel_goods;
     // a method that burns nothing: its heat costs nothing a unit, whatever the
     // fuels' price, as long as that price is a number
-    let no_heat = C.m_heat[m] == 0.0 && P.heat_theta > 0.0 && fuels.iter().all(|&g| pbar[(i, g)] > 0.0 && pbar[(i, g)].is_finite() && C.heat[g] > 0.0 && C.heat[g].is_finite());
+    let flow = &town.flow;
+    let no_heat = C.m_heat[m] == 0.0 && P.heat_theta > 0.0 && fuels.iter().all(|&g| flow[g] > 0.0 && flow[g].is_finite() && C.heat[g] > 0.0 && C.heat[g].is_finite());
     let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
     let mut share = vec![0.0; fuels.len()];
     let mut fp = vec![0.0; fuels.len()];
     let outs = &C.method_outputs[m];
-    let spread = works::entry_spread(P, revenue(outs, |g| pbar[(i, g)]));
+    let spread = works::entry_spread(P, revenue(outs, |g| flow[g]));
     let foot = works::land_take(C, P, m, K);
     let cap_cost = K * row.caps.iter().fold(0.0, |s, &(g, v)| s + v * pbar[(i, g)]);
-    let pin = |g: usize, c: usize| (pbar[(i, g)] + st.delta[(g, c)]).max(0.25 * pbar[(i, g)]);
+    let pin = |g: usize, c: usize| (flow[g] + st.delta[(g, c)]).max(0.25 * flow[g]);
     cells
         .iter()
         .enumerate()
@@ -452,7 +457,7 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
                     heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
                 })
             };
-            let mut pout = revenue(outs, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c]);
+            let mut pout = revenue(outs, |g| flow[g] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c]);
             if spread != 0.0 {
                 pout -= spread;
             }

@@ -54,7 +54,10 @@ fn in_hands_the_freight_is_the_hands_at_a_wage_on_both_starts() {
     // where a second round had spent it on what was there, so the warm-up spends
     // less and its last wage carts at 0.0169, against the settled island's 0.0133;
     // the band is a guard on the freight, not a ruler of history, and moves to 0.015)
-    for (start, first) in [("settled", (0.011, 0.018)), ("landfall", (0.015, 0.040))] {
+    // (on 19 December 2026, with the year's room gone and the plans on the price's path,
+    // the settled island's warm-up builds more and its first wage carts at 0.0186: the
+    // band moves to 0.020, a guard still)
+    for (start, first) in [("settled", (0.011, 0.020)), ("landfall", (0.015, 0.040))] {
         let r = run_on(start, carriage::Wage::Town);
         let (st, P) = (&r.state, &r.params);
         let w = carriage::island_wage(st);

@@ -34,7 +34,13 @@ const SAVED: i64 = 1760;
 /// The year whose end the saved game and the game never closed must agree at.
 const SAME: i64 = 1763;
 /// The share of the begun goods that must have a maker in the last year.
-const MAKERS: f64 = 0.75;
+/// (0.75 until 19 December 2026. With the year's room gone a landing grows the
+/// trades it has before it founds new ones, and its first iron ore comes later:
+/// planet 7's landing digs none by 1800, where main dug it from 1775, and makes
+/// 59 of the 87 goods begun; planets 2 and 3's landings dig it 14 to 22 years
+/// later than main's and ten to forty times as much by 1900. Its guard, not
+/// history's ruler.)
+const MAKERS: f64 = 0.65;
 
 fn begin(landfall: bool) -> Game {
     Game::begin(Rules::Game, 7, 1, 1900, landfall, Switches::default()).expect("a new game begins on planet 7")

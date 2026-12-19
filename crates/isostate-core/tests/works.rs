@@ -124,14 +124,11 @@ fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
     assert_eq!(C.m_K0[m], base.m_K0[m]);
     assert_eq!(tree::lay(&C, "", 6).unwrap().m_min_capacity, C.m_min_capacity);
     assert_eq!(tree::lay(&C, &size("0.0"), 6).unwrap().m_min_capacity, base.m_min_capacity);
-    let mut st = State { outflow: Mat::zeros(1, C.G), works_added: Mat::zeros(1, C.M), cell_K_share: vec![0.0], ..State::default() };
+    let st = State { outflow: Mat::zeros(1, C.G), cell_K_share: vec![0.0], ..State::default() };
     assert_eq!(works::entry_K(&st, &C, &off, 0, m), off.entry_K_frac * C.m_K0[m]);
-    assert_eq!(works::year_budget(&st, &C, &on, 0, m), 3181.0);
     assert_eq!(works::entry_K(&st, &C, &on, 0, m), 3181.0);
     assert_eq!(works::sister_K(&C, &on, m, 500.0), 3181.0);
-    assert_eq!(works::sites_with_room(&st, &C, &on, 0, m, 3181.0, vec![0]), vec![0]);
-    st.works_added[(0, m)] = 100.0;
-    assert!(works::sites_with_room(&st, &C, &on, 0, m, 3181.0, vec![0]).is_empty());
+    assert_eq!(works::sites_with_room(&st, &C, &on, m, 3181.0, vec![0]), vec![0]);
 }
 
 #[test]
@@ -486,40 +483,23 @@ fn a_town(P: &Params, C: &Content) -> (State, usize, Mat, Vec<f64>) {
 }
 
 #[test]
-fn the_years_room_at_its_edges() {
+fn a_new_works_is_sized_to_its_market_within_a_cell() {
     let C = test_content();
     let on = params(7, 1750);
     let (mut st, i, _, _) = a_town(&on, &C);
     let m = method(&C, "smithy");
     let g = C.method_out[m];
     let base = on.entry_K_frac * C.m_K0[m];
-    let mut ids = alive(&st);
-    let pbar = st.price.clone();
-    works::new_year(&mut st, &C, &on, &pbar, &mut ids);
-    assert_eq!(st.works_added[(i, m)], 0.0, "the year's room is whole when the review starts");
-
     // a town that buys a hundred usual smithies' worth of tools a month
     st.outflow[(i, g)] = 100.0 * C.m_K0[m];
     let sold = st.outflow[(i, g)];
-    assert!((works::year_budget(&st, &C, &on, i, m) - on.works.year_room * sold).abs() < 1e-9);
     assert!((works::entry_K(&st, &C, &on, i, m) - on.works.entry_share * sold).abs() < 1e-9);
     let cells = st.town_cells[i].clone();
-    assert!(!works::sites_with_room(&st, &C, &on, i, m, base, cells.clone()).is_empty());
-    // the works already there took all but a sliver of it: a newcomer is the smallest works, and has nowhere to go
-    st.works_added[(i, m)] = on.works.year_room * sold - 0.5 * base;
-    assert!((works::room_left(&st, &C, &on, i, m) - 0.5 * base).abs() < 1e-9);
-    assert_eq!(works::entry_K(&st, &C, &on, i, m), base);
-    assert!(works::sites_with_room(&st, &C, &on, i, m, base, cells.clone()).is_empty());
-    // more than the room was ordered: nothing is left, not less than nothing
-    st.works_added[(i, m)] = sold;
-    assert_eq!(works::room_left(&st, &C, &on, i, m), 0.0);
-
+    assert!(!works::sites_with_room(&st, &C, &on, m, base, cells.clone()).is_empty());
     // a trade the town has none of can always start, with the smallest works
-    st.works_added[(i, m)] = 0.0;
     st.outflow[(i, g)] = 0.0;
-    assert_eq!(works::year_budget(&st, &C, &on, i, m), base);
     assert_eq!(works::entry_K(&st, &C, &on, i, m), base);
-    assert!(!works::sites_with_room(&st, &C, &on, i, m, base, cells.clone()).is_empty());
+    assert!(!works::sites_with_room(&st, &C, &on, m, base, cells.clone()).is_empty());
     // and a huge trade is no reason for a works larger than a cell holds
     st.outflow[(i, g)] = 1e9;
     assert_eq!(works::entry_K(&st, &C, &on, i, m), works::max_K(&C, &on, m));
@@ -531,10 +511,10 @@ fn more_ground_is_never_free() {
     let on = params(7, 1750);
     let (mut st, _, _, _) = a_town(&on, &C);
     let f = alive(&st).into_iter().find(|&f| st.f_K[f] > 0.0 && st.f_rent[f] > 0.0).expect("a works of 1750");
-    let (i, m, c) = (st.f_town[f], st.method(f), st.f_cell[f]);
+    let c = st.f_cell[f];
     let lease = st.works_lease[f];
     assert!((lease - works::land_held(&st, &C, &on, f)).abs() < 1e-12, "a works of 1750 has a lease on the land it stands on");
-    let (rent, share, added) = (st.f_rent[f], st.cell_K_share[c], st.works_added[(i, m)]);
+    let (rent, share) = (st.f_rent[f], st.cell_K_share[c]);
 
     // the works have taken the cell and no other use is left to price its land:
     // the works doubles, and pays for the new ground at the rate it pays already
@@ -545,7 +525,6 @@ fn more_ground_is_never_free() {
     assert!((st.works_lease[f] - 2.0 * lease).abs() < 1e-12);
     assert!((st.f_rent[f] - 2.0 * rent).abs() < 1e-9 * rent, "{} against {rent}", st.f_rent[f]);
     assert!((st.cell_K_share[c] - share - lease).abs() < 1e-12, "the ground is taken the day it is ordered");
-    assert!((st.works_added[(i, m)] - added - dK).abs() < 1e-12, "and the order counts against the year's room");
 
     // where the cell's land earns more than that, the new ground costs what a newcomer would bid for it
     let rate = 10.0 * st.f_rent[f] / st.works_lease[f];

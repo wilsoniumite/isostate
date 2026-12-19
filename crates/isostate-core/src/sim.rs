@@ -582,12 +582,11 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     crate::far::year(st, C, P, year, &pbar, &wbar);
     // by month (src/by_month.rs): each works was reviewed, and each town's
     // entrants came, in its own month, and the year's lists hold what its months
-    // did; only the ground turns here (and the year's tally of what was added,
-    // which the room's store no longer reads). The warm-up reviews and enters
+    // did; only the ground turns here. The warm-up reviews and enters
     // at the year's end, as ever.
     let by_month = !warm;
     let closed = if by_month {
-        crate::works::year_room(st, C, P);
+        crate::works::year_ground(st, C, P);
         st.bm.closed.clone()
     } else {
         st.new_firms_year.clear();
@@ -753,7 +752,7 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::squares::open(&mut st, &C, P, y0);
     // by month (src/by_month.rs): each works standing takes its month, and the
     // ring of prices and wages opens on the warm-up's last year
-    crate::by_month::start(&mut st, &C, P);
+    crate::by_month::start(&mut st);
     st.money_start = econ::money_total(&st);
     st.issued = 0.0;
     // the turn timed (`turn_times`, off unless asked): from the first recorded month

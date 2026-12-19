@@ -2421,8 +2421,10 @@ mod tests {
                 eprintln!("island {island}, {}: {} houses, {streets} lengths of road not worn drawn as streets", r.y0 + k as i32, before.standing.len());
                 // (over 2000 until 19 December 2026; with improved husbandry's free lift gone the
                 // tests' island 7 has 1,140 houses in 1870: still towns, not a hamlet; 981 in
-                // 1900 once the glut brake's refusal was no longer read as a shortage, 19 December 2026)
-                assert!(before.standing.len() > 900, "island {island}, year {k}: {} houses", before.standing.len());
+                // 1900 once the glut brake's refusal was no longer read as a shortage, 19 December 2026;
+                // 901 in 1870 and 789 in 1900 with the plans on the price's path and the year's
+                // room gone, the same day: still towns)
+                assert!(before.standing.len() > 700, "island {island}, year {k}: {} houses", before.standing.len());
                 assert!(houses(&worn) == houses(&before), "island {island}, year {k}: a house moved");
                 streets_seen += streets;
             }
