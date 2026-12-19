@@ -6,7 +6,8 @@
 //! spent on goods and house rent over it; `div/w`, `mer/w` and `new/w`, the
 //! works' dividends to the households, the merchants' dividends and the new money
 //! and the fund over it), births and deaths a thousand, life at birth, the goods
-//! made and the hungry months.
+//! made and the hungry months; and the farms' bushels of grain an acre in the year
+//! and acres a farm hand (`bu/ac`, `ac/hd`).
 //!
 //!     cargo run -p isostate-core --release --example living -- --seed 1 --start settled --end-year 1850 [--people N]
 //!
@@ -15,6 +16,13 @@
 #![allow(non_snake_case)]
 use isostate_core::params::Rules;
 use isostate_core::{report, sim};
+
+/// A ration of grain, kg: matter's wheat unit (`data/matter/content.toml`, the farm's row).
+const GRAIN_KG: f64 = 18.1;
+/// A bushel of wheat, kg (Clark's, as matter's `living.rs` takes it).
+const BUSHEL_KG: f64 = 27.2;
+/// A square of 2 km a side in acres: 400 ha at 2.471 acres a hectare.
+const SQUARE_ACRES: f64 = 400.0 * 2.471;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -39,8 +47,8 @@ fn main() {
     let land_cells = sim.st.world.land.iter().filter(|&&l| l).count() as f64;
     println!("planet {seed}, {start}, {} people in 1750 on {land_cells} land squares of 4 km2", P.pop0);
     println!(
-        "{:>5} {:>9} {:>6} {:>7} {:>7} {:>6} {:>6} {:>6} {:>7} {:>7} {:>7} {:>6} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5}",
-        "year", "people", "a km2", "living", "wage/gr", "wk/hd", "farm%", "land%", "make/hd", "L/sq", "farmsq", "food%", "rwage", "hungr", "wage", "school", "kids", "bth/k", "dth/k", "life", "spd/w", "inc/w", "div/w", "mer/w", "new/w", "goods", "secs"
+        "{:>5} {:>9} {:>6} {:>7} {:>7} {:>6} {:>6} {:>6} {:>7} {:>7} {:>7} {:>5} {:>5} {:>6} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5}",
+        "year", "people", "a km2", "living", "wage/gr", "wk/hd", "farm%", "land%", "make/hd", "L/sq", "farmsq", "bu/ac", "ac/hd", "food%", "rwage", "hungr", "wage", "school", "kids", "bth/k", "dth/k", "life", "spd/w", "inc/w", "div/w", "mer/w", "new/w", "goods", "secs"
     );
     let mut slowest = (0.0f64, 0i64);
     let mut hungry_total = 0usize;
@@ -92,7 +100,7 @@ fn main() {
         let made = is_made.iter().filter(|&&m| m).count();
         if (year - 1750) % every == 0 || year == end {
             println!(
-                "{:>5} {:>9.0} {:>6.1} {:>7.2} {:>7.2} {:>6.3} {:>6.1} {:>6.1} {:>7.1} {:>7.1} {:>7.0} {:>6.1} {:>6.2} {:>5} {:>6.2} {:>6.1} {:>5.2} {:>5.1} {:>5.1} {:>5.1} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5} {:>5.2}",
+                "{:>5} {:>9.0} {:>6.1} {:>7.2} {:>7.2} {:>6.3} {:>6.1} {:>6.1} {:>7.1} {:>7.1} {:>7.0} {:>5.1} {:>5.1} {:>6.1} {:>6.2} {:>5} {:>6.2} {:>6.1} {:>5.2} {:>5.1} {:>5.1} {:>5.1} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5} {:>5.2}",
                 year,
                 pop,
                 pop / (4.0 * land_cells),
@@ -104,6 +112,8 @@ fn main() {
                 fo / fl.max(1e-9),
                 fl / fa.max(1e-9),
                 fa / 12.0,
+                fo * GRAIN_KG / BUSHEL_KG / (fa / 12.0 * SQUARE_ACRES).max(1e-9),
+                fa * SQUARE_ACRES / fl.max(1e-9),
                 100.0 * mean("budget_food"),
                 mean("real_wage"),
                 hungry,

@@ -2581,8 +2581,9 @@ mod tests {
         prices[(t, C.sector_outputs[s][0].0)] = 100.0;
         let wages = vec![2.5; st.T_max];
         let bid = |st: &State, C: &Content, P: &Params| land::sector_bids(st, C, P, &prices, &wages)[(s, c)];
-        // with hands enough the labour fits, and the bid is the whole cell's
-        st.pop[t] = 1e12;
+        // with hands enough the labour fits, and the bid is the whole cell's (1e12 was
+        // enough until the pasture's A was set at its row's own hands a square)
+        st.pop[t] = 1e15;
         let old = bid(&st, &C, &P);
         st.pop[t] = 20.0;
         let (h, goods) = land_work_parts(&st, &C, &P, t, s, &|g| prices[(t, g)]);
