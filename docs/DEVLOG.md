@@ -4,7 +4,24 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-19: the great families leave
+## 2026-12-19: the great families leave, no idea waits on itself
+
+**No idea waits on itself.** Matter's export wrote nine rings of ideas, each waiting on itself: a works of old know-how that nothing in 1750 buys waits for its first buyer and is found with it, and the export also made it that buyer's parent. Copper wire and the telegraph instrument were one; limestone and lime concrete, nickel and the automatic machine, gold and the integrated circuit others; 71 ideas in or behind them were never found, the dynamo, the central station, glass, concrete and the motor car among them. Copper was drawn into wire for pins, bell-pulls and strings long before any telegraph, so the rule for parents now leaves such a works out, and the export refuses any ring (`export::no_wait_in_a_ring`, borrowed from who knows how, with a test; [goods-choices.md](designs/goods-choices.md)). The golden hashes did not move: planet 7 finds none of these before their end. Main against main with the rings broken, played on 19 December; to 1900 the mean of planets 1 to 3 from both starts (hungry months summed over the six), to 2050 planet 1, settled / landfall, hungry months summed from 1901:
+
+| Ruler | Main | Rings broken |
+|---|---|---|
+| People, 1900 | 777,800 | 771,300 |
+| Real wage, 1900 | 1.84 | 1.67 |
+| Hungry months to 1900 | 365 | 423 |
+| Goods made, 1900 | 108.8 | 135.7 |
+| Rail km, 1900 | 1,329 | 1,193 |
+| People, 2050 | 63,500 / 1,886,000 | 123,800 / 3,059,000 |
+| Real wage, 2050 | 4.95 / 2.42 | 4.22 / 1.41 |
+| Hungry months, 1901 to 2050 | 34 / 149 | 35 / 61 |
+| Goods made, 2050 | 88 / 108 | 117 / 165 |
+| Rail km, 2050 | 2,600 / 2,866 | 2,564 / 2,710 |
+
+To 1900 the planets differ more than the two do: the colony of planet 1 is hungrier (223 months against 139), planet 3's less (42 against 101). By 2050 the regions hold twice the people at a lower real wage and are hungry less often. In the game: Ideas shows the dynamo, the telegraph, glass and concrete found.
 
 **The great families leave the core.** No game the viewer begins had any, so they went: `families.rs` (2,219 lines), its tests (494), the probe that weighed a save with them (`examples/save_state.rs`, 1,175, kept in the tag v0.6.0), and everything they reached into: their purses, budgets and land boost in the month, the hired managers of their works (`absentee_cut`, and the managers' columns of the books), their land and its rents, their branches of works in `firms.rs` and `works.rs` (the bonus at a branch's site, extending a works they had, founding what their purse paid for), their news in the chronicle (`own_great`, `own_small`, successions, first of a kind), the squares' owners in the record (`owner_log`, `owner_first`, `owner_told`), the families' and managers' columns of the books and gauges, the family names and the `misc` random stream, which nothing else drew from. 6,300 lines out and 1,050 in, over 160 files. What stays was theirs only by where it lived: the trades a method belongs to (`trades.rs`), a works' worth (`owners::works_value`) and a site's sums for the hand's tools (`edits::SiteOption`). A game without them is the same game to the bit: planet 7 from both starts to 1800, begun as the viewer begins it, matched part by part, every series, the books by town and works, the gauges, the news and the owners, before and after; the economy and news hashes of the goldens did not move, the books' and `run.bin`'s did, being columns fewer. Tests that played with six families play without them and guard what they guarded; the tests of the families alone went ([owners.md](rules/owners.md), [chronicle.md](rules/chronicle.md)). A save of layout 18 or older is refused in a sentence (`LAYOUT` 19). The colony of planet 7 to 2000 has its slowest year at 3.64 s of processor, on a shared machine ([designs/works.md](designs/works.md), "Speed"). In the game: the map's Great families' land view is gone.
 
