@@ -174,6 +174,8 @@ fn the_flow_term_reads_what_was_offered() {
     let gap = tree::price_gap(C, P, iron, st.inv[(t, iron)], st.outflow[(t, iron)], r_, kept);
     let step = |arriving: f64| {
         let imbalance = if r_ + arriving > 1e-9 { (r_ - arriving) / (r_ + arriving).max(1e-9) } else { 0.0 };
+        // (and a shortage only in the share the brake takes, `prices::read_imbalance`)
+        let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, iron)], st.outflow[(t, iron)]);
         anchor0 * (P.price_speed * gap + P.price_flow * imbalance).clamp(-prices::MAX_STEP, prices::MAX_STEP).exp()
     };
     let (offered, today) = (step(kept + thrown + came), step(kept + came));

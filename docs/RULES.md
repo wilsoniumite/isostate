@@ -70,7 +70,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Depreciation, by_month.rs | wear | half | `depreciation` 4% a year for every plant |
 | Owners' shares, owners.rs | who paid in is paid out | true | |
 | Fuel ration, fuel.rs | works burn the fuel that came | true | |
-| Opening works of 1750, sim.rs:300-304 | 1750's trades | made up | iron 0.55 × tools, charcoal 2.3 × iron, bricks 0.03 a head; 1.25 × need; the goods named |
+| Opening works of 1750, sim.rs (`seed_firms`) | 1750's trades | half | the trades that feed them by the content's recipes (`opening_chain`); bricks 0.03 a head; 1.25 × need; the goods named |
 | Railways and canals: `railways`, `canals`, ways.rs | promoters build where the saving pays | half | top 30 town pairs (ways.rs:895); saving × `rail_induced` 2.5; hurdles `rail_hurdle` 0.06, canals 0.1; subscribed 35% of landlords' cash, 8% of households', refused under half (ways.rs:653-680); rail 5 × (40 rails, 30 timber, 30 stone) a cell; 24 months; `RULING` 1/100, `BANK` 1/37.7; 40 lines at once; branches: 8 districts, gaps 3 and 6, 5 years' rest; canals: a step 0.08 and the wharf 0.45 (history's, rules/modes.md; `cost` 0.13 and `wharf` 0.4 weigh only a journey's time), stone 150, bricks 80, timber 60, clay 200, `lock_cells` 218 (history: the Grantham Canal's locks against its cut), earth at 3½d a cubic yard on a cut 14 m wide with sides of 1.5 (`EARTH_CELLS`, `CUT_WIDTH_M`, `CUT_SLOPE`, `MAX_CUT_M` 18 m), `wages` 2, 36 months, 12 at once, navvies ≤ 0.2 of hands; a canal's course: a town's square `TOWN` 30, its point `APART` 0.06 cell from the roads' (canals.rs) |
 
 ## People and wants

@@ -119,8 +119,9 @@ fn a_works_keeps_its_first_square_while_it_stands() {
     // (282 since births answer the living the young grew up in, 4 December 2026: fewer people, fewer works;
     // 245 on the planet made in libm's maths, 14 December 2026, another island 7 in its details;
     // 175 with the earners of 18 December 2026, when the works' pool became the owners' alone
-    // and the hands stopped putting their cash into works)
-    assert!(first.len() > 150, "{} works with squares", first.len());
+    // and the hands stopped putting their cash into works; 149 with the glut brake's
+    // refusal no longer read as a shortage, 19 December 2026: one history's count)
+    assert!(first.len() > 140, "{} works with squares", first.len());
 }
 
 #[test]
