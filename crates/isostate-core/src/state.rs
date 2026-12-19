@@ -458,6 +458,9 @@ pub struct State {
     pub chron: crate::chronicle::ChronicleState,
 
     // ---------------- works: the life cycle
+    /// (T, M): capacity each method in each town has ordered so far this year
+    /// (growth, sister works, new works), against the year's room.
+    pub works_added: Mat,
     /// The share of its cell each works pays rent on: the most land it has taken so far.
     pub works_lease: Vec<f64>,
     /// The share of its plant's hands each works keeps ground for, with the

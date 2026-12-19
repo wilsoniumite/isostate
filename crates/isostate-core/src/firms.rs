@@ -428,7 +428,7 @@ pub fn create_firm(
     // works (part J): a works of the blocks on a town's cell lets floor there, not a yard
     works::opened_on_floor(st, C, P, fid);
     *works::ground_mut(st, fid) += works::land_take(C, P, m, K);
-    works::opened(st, C, P, fid, K); // works: the lease
+    works::opened(st, C, P, fid, K); // works: the year's room and the lease
     crate::tasks::opened(st, C, fid); // tasks: built at its town's target
     Some(fid)
 }
@@ -668,8 +668,8 @@ pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng,
                 continue;
             }
             let K = works::entry_K(st, C, P, i, m);
-            // works: only where the cell can hold it
-            let cells = works::sites_with_room(st, C, P, m, K, cells);
+            // works: only where the year's room is not taken and the cell can hold it
+            let cells = works::sites_with_room(st, C, P, i, m, K, cells);
             if cells.is_empty() {
                 continue;
             }
@@ -687,7 +687,7 @@ pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng,
 /// Grow profitable firms, shrink idle ones, close the hopeless.
 pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64]) -> Vec<usize> {
     let mut alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
-    works::new_year(st, C, P, pbar, &mut alive); // works: the ground back, the best earners served first
+    works::new_year(st, C, P, pbar, &mut alive); // works: the year's room, the best earners served first
     review_these(st, C, P, rng, year, pbar, wbar, &alive)
 }
 
@@ -696,7 +696,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64,
 #[allow(clippy::too_many_arguments)]
 pub fn review_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, month: u8, pbar: &Mat, wbar: &[f64]) -> Vec<usize> {
     let mut these: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.bm.f_month.get(f) == Some(&month)).collect();
-    works::best_first(st, C, pbar, &mut these);
+    works::best_first(st, C, P, pbar, &mut these);
     review_these(st, C, P, rng, year, pbar, wbar, &these)
 }
 
@@ -767,8 +767,11 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         // (its books are at the use it ran at, so the rate and its wear whole)
         let need = crate::plans::hurdle(P, 1.0, 1.0);
         if roi > need && u > 0.65 && !building && K > 0.0 {
-            let dK = K * 0.5f64.min(0.2 * roi / need);
-            if (K + dK) / st.shops(fid) > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
+            // works: no more than the year's room in this town and trade allows
+            let dK = works::growth_allowed(st, C, P, fid, K * 0.5f64.min(0.2 * roi / need));
+            if dK <= 0.0 {
+                // works: the room is taken; wait for next year
+            } else if (K + dK) / st.shops(fid) > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
                 // (works, L: a counted works' shops each stay within the largest a works
                 // grows where it stands; the cell's ground holds them all, `cell_fits`)
                 // works: a sister works it already has takes the growth, if one has room
@@ -786,7 +789,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                         st.f_order[(fid, g)] += dK * C.m_cap[(m, g)];
                     }
                     st.f_order_K[fid] += dK;
-                    works::ordered(st, C, P, fid, dK); // works: the lease
+                    works::ordered(st, C, P, fid, dK); // works: the year's room and the lease
                 }
             }
         }
@@ -874,6 +877,9 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
     }
     // works: a sister works the size of the growth step, on a cell with room for it
     let K = works::sister_K(C, P, m, dK);
+    if works::minimum(C, P, m) > 0.0 && works::room_left(st, C, P, i, m) < 0.999 * K {
+        return None;
+    }
     cand.retain(|&c| works::cell_fits(st, C, P, c, m, K));
     if cand.is_empty() {
         return None;

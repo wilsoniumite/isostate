@@ -272,7 +272,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             if let Some(g) = row.bulkiest {
                 chosen.extend(town.cheapest(st, g).iter().copied());
             }
-            let cells = works::sites_with_room(st, C, P, m, K, chosen.into_iter().collect());
+            let cells = works::sites_with_room(st, C, P, i, m, K, chosen.into_iter().collect());
             if cells.is_empty() {
                 if bounded {
                     n.bounded += 1;

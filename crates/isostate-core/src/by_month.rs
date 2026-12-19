@@ -32,6 +32,10 @@
 //!   prices and wages (`firms::entry_month`). Within a town entry is as at the
 //!   year's end: its proposals ranked by return, its own pool. Towns share
 //!   nothing in entry but the works' table. The year's end has no entry.
+//! - **The room, a store.** The capacity a town's trade may add (works.md,
+//!   part D) is kept in a store (`room`) that fills by a twelfth of the year's
+//!   room at each month's close, up to one year's room; growth and entry draw
+//!   on it. It opens on what the warm-up's last year left of its room.
 //! - **Pace from 1750.** A works asks each month for a twelfth of its plant
 //!   still to come from the first month of the recorded run, not from 1901
 //!   (`pace::FROM`; `pace.months` still read). The
@@ -70,6 +74,11 @@ pub struct ByMonth {
     pub wage_ring: Vec<Vec<f64>>,
     /// The works the year's reviews have closed so far, for the year's news.
     pub closed: Vec<usize>,
+    /// (T, M): the room's store, the capacity each town's trade may still add
+    /// (works.md, part D). It fills by a twelfth of the year's room a month,
+    /// up to one year's room, and growth and entry draw on it. Empty where
+    /// the room is not rationed.
+    pub room: Mat,
 }
 
 /// The month a town's entry comes in, 0 to 11: its place in the towns' table
@@ -80,10 +89,33 @@ pub fn town_month(i: usize) -> u8 {
     ((i * 7) % 12) as u8
 }
 
+/// Capacity `k` taken from the room's store of town `i`'s trade `m` (a new
+/// works, or a standing one's order). Nothing while the store is not kept.
+pub fn draw_room(st: &mut State, i: usize, m: usize, k: f64) {
+    if st.bm.room.rows > 0 {
+        st.bm.room[(i, m)] -= k;
+    }
+}
+
+/// The month's twelfth of each town's year's room goes into its store, which
+/// holds no more than one year's room.
+fn fill_room(st: &mut State, C: &Content, P: &Params) {
+    if st.bm.room.rows == 0 {
+        return;
+    }
+    for i in 0..st.bm.room.rows {
+        for m in 0..C.M {
+            let year = crate::works::year_budget(st, C, P, i, m);
+            let v = &mut st.bm.room[(i, m)];
+            *v = (*v + year / 12.0).min(year);
+        }
+    }
+}
+
 /// The recorded run opens: each works standing takes its place in the table
 /// modulo 12 as its month, and the ring is filled with the warm-up's last
 /// year, the year its last review read.
-pub fn start(st: &mut State) {
+pub fn start(st: &mut State, C: &Content, P: &Params) {
     let n = st.f_alive.len();
     st.bm.f_month = (0..n).map(|f| (f % 12) as u8).collect();
     st.bm.f_held = vec![0; n];
@@ -93,6 +125,17 @@ pub fn start(st: &mut State) {
     st.bm.wage_ring = vec![w; 12];
     st.bm.month = 11;
     st.bm.closed.clear();
+    // the room's store opens on what the warm-up's last year left of its room
+    st.bm.room = Mat::default();
+    if crate::works::rationed(P) && st.works_added.rows > 0 {
+        let mut room = Mat::zeros(st.works_added.rows, st.works_added.cols);
+        for i in 0..room.rows {
+            for m in 0..room.cols {
+                room[(i, m)] = crate::works::room_left(st, C, P, i, m);
+            }
+        }
+        st.bm.room = room;
+    }
 }
 
 /// A works was founded: it takes the month whose books were closed last, and
@@ -171,12 +214,13 @@ pub fn new_towns(st: &mut State, founded: &[usize]) {
 
 /// The close of month `month` (0 for January) of the recorded run, once its
 /// economy has run: the month's prices and wages go into the ring, every works
-/// standing holds one month more of books, the works whose month it is are reviewed on their own twelve months, and the
+/// standing holds one month more of books, the room's store takes its twelfth,
+/// the works whose month it is are reviewed on their own twelve months, and the
 /// towns whose month it is see their entrants. January first clears the year's
 /// lists.
 pub fn month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, month: usize) {
     if st.bm.f_month.is_empty() {
-        start(st); // a state made without `sim::start_from`
+        start(st, C, P); // a state made without `sim::start_from`
     }
     let k = month % 12;
     st.bm.month = k as u8;
@@ -192,6 +236,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, 
         st.closed_year.clear();
         st.bm.closed.clear();
     }
+    fill_room(st, C, P);
     let (pbar, wbar) = ring_means(st);
     // the turn timed (`turn_times`, off unless asked): the month's review and
     // entry count as the year's, inside the months

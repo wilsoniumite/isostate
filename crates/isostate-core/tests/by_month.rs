@@ -160,12 +160,14 @@ fn a_review_reads_the_last_twelve_months_prices_and_wages() {
 
 /// Island 3 under the game's rules, played
 /// month by month to 1753. A town's entrants come in its own month and in no
-/// other, and none at the year's end.
+/// other, none at the year's end, and
+/// the room's store never holds more than one year's room.
 #[test]
-fn entry_comes_town_by_town_in_its_month() {
+fn entry_comes_town_by_town_in_its_month_and_the_room_is_a_store() {
     let mut P = save::small_params(3);
     P.end_year = Some(1753);
     let mut s = sim::start(&P, test_content());
+    assert!(s.st.bm.room.rows > 0, "the room is kept as a store");
     let mut entrants = 0;
     while s.year <= s.end_year {
         for month in 0..12 {
@@ -177,6 +179,12 @@ fn entry_comes_town_by_town_in_its_month() {
                     entrants += 1;
                     let i = st.f_town[f];
                     assert_eq!(by_month::town_month(i) as usize, month, "works {f} entered town {i} in {}-{month}", s.year);
+                }
+            }
+            for i in 0..st.bm.room.rows {
+                for m in 0..st.bm.room.cols {
+                    let year = works::year_budget(st, &s.content, &s.params, i, m);
+                    assert!(st.bm.room[(i, m)] <= year * (1.0 + 1e-12), "town {i} trade {m} holds more than a year's room in {}-{month}", s.year);
                 }
             }
         }

@@ -38,7 +38,7 @@ fn as_files(key: &str) -> (String, String) {
 
 #[test]
 fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
-    assert_eq!(RETIRED.len(), 21, "sixteen constants, two folded pairs, and four that went with the rule they served");
+    assert_eq!(RETIRED.len(), 19, "sixteen constants, two folded pairs, and two that went with the rule they served");
     for (n, &(key, became)) in RETIRED.iter().enumerate() {
         // the sweep's --set, over either set of rules (a mechanism left at its default is started from there)
         for P in [test_params(), test_params()] {
