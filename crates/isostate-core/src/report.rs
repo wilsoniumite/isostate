@@ -83,13 +83,16 @@ pub struct History {
     /// last: a line of what grain, cloth and iron cost to make, and the widest gaps.
     pub reckoned: Vec<(i64, String)>,
     /// In 1760, every fiftieth year and the last: the roads' length, and
-    /// meat's and milk's price over what they cost to make (`roads_and_cost`).
+    /// the price over what they cost to make of `OVER_COST`'s goods (`roads_and_cost`).
     pub roads: Vec<String>,
     /// The plans' own returns (`plans::Book`), in words.
     pub plans: String,
     /// Medicine's ideas (docs/rules/people.md): the year each was found and what it
     /// waited on, and life at birth every fiftieth year (`medicine_line`).
     pub medicine: String,
+    /// How long gaps last (`Spells`): the years of each spell over twice the
+    /// reckoned price, the open ones counted to the last year.
+    pub spells: Vec<i64>,
 }
 
 /// What the mines dug in a history, and what was made without them.
@@ -269,11 +272,12 @@ pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, S
 
 /// One history, year by year.
 pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
-    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), medicine: String::new() };
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), spells: Vec::new(), medicine: String::new() };
     let run = || -> Result<(), String> {
         let P = params(seed, start, end_year)?;
         crate::plans::listen(true);
         let mut book = crate::plans::Book::default();
+        let mut spells = Spells::default();
         let mut sim = sim::try_start(&P, Rules::Game.content())?;
         while sim.year <= sim.end_year {
             let cpu0 = thread_cpu_seconds();
@@ -291,6 +295,7 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
             let year = sim.year - 1;
             crate::plans::note_machines(&sim.st, &sim.content, &sim.params, year, &sim.st.pexp);
             book.add(crate::plans::take());
+            spells.year(&sim, year);
             if year % 50 == 0 || year == 1760 || sim.year > sim.end_year {
                 h.roads.push(roads_and_cost(&sim, year));
             }
@@ -300,7 +305,8 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
                 }
             }
             if year % 50 == 0 || sim.year > sim.end_year {
-                h.plans = book.lines(&sim.st, &sim.content);
+                h.plans = book.lines(&sim.st, &sim.content) + &spells.lines(&sim);
+                h.spells = spells.lengths(sim.year);
                 h.medicine = medicine_line(&sim);
             }
         }
@@ -393,11 +399,13 @@ pub fn medicine_line(sim: &Sim) -> String {
     out
 }
 
-/// The goods whose price over cost the report prints each fiftieth year.
-pub const OVER_COST: [&str; 2] = ["meat", "milk"];
+/// The goods whose price over cost the report prints each fiftieth year: meat
+/// and milk, and the opening's plant loop (tools, the bricks and wrought iron
+/// a smithy waits on, the lumber of a bloomery's plant, and tool steel).
+pub const OVER_COST: [&str; 7] = ["meat", "milk", "tools", "bricks", "bar_iron", "lumber", "mat_tool_steel"];
 
-/// The roads' length in the year just closed, and the price of meat and of
-/// milk over what each costs to make (`reckoning::Year::gap` plus one), the
+/// The roads' length in the year just closed, and the price of each good of
+/// `OVER_COST` over what it costs to make (`reckoning::Year::gap` plus one), the
 /// mean of the towns that made it weighted by what each made.
 pub fn roads_and_cost(sim: &Sim, year: i64) -> String {
     let (st, C) = (&sim.st, &sim.content);
@@ -521,6 +529,12 @@ pub fn summary(hs: &[History]) -> String {
         }
         let (lo, hi) = (v.iter().copied().fold(f64::INFINITY, f64::min), v.iter().copied().fold(f64::NEG_INFINITY, f64::max));
         let _ = writeln!(out, "  {name:<14} last year: mean {:>10}, least {:>10}, most {:>10}", cell(k, v.iter().sum::<f64>() / v.len() as f64), cell(k, lo), cell(k, hi));
+    }
+    let mut spells: Vec<i64> = hs.iter().flat_map(|h| h.spells.iter().copied()).collect();
+    if !spells.is_empty() {
+        spells.sort();
+        let q = |f: f64| spells[((spells.len() - 1) as f64 * f).round() as usize];
+        let _ = writeln!(out, "  gaps over 2x   all histories: {} spells, years median {}, ninth tenth {}, most {}", spells.len(), q(0.5), q(0.9), q(1.0));
     }
     let slow = hs.iter().flat_map(|h| h.years.iter().filter_map(move |y| y.cpu_seconds.map(|s| (s, y.year, h.seed, &h.start)))).max_by(|a, b| a.0.total_cmp(&b.0));
     if let Some((s, y, seed, start)) = slow {
@@ -713,4 +727,93 @@ mod tests {
         assert_eq!(csv(std::slice::from_ref(&h)).lines().count(), 4);
         assert!(summary(&[h]).starts_with("1 histories, 0 stopped"));
     }
+}
+
+/// How long gaps last: each town and good whose market price stood at more
+/// than twice its reckoned price (docs/rules/reckoning.md) is a spell of years,
+/// from the first year over to the first year under, or to the end. The ten
+/// widest say how their market stood the year each was widest: the stock in
+/// months of sales and shipments, the works that make it and their use, and
+/// the anchor of the merchants' price against its ceiling (docs/rules/prices.md).
+#[derive(Clone, Debug, Default)]
+pub struct Spells {
+    /// (town, good) -> (first year, widest gap, the market that year)
+    open: std::collections::BTreeMap<(usize, usize), (i64, f64, String)>,
+    /// (town, good, first year, first year under, widest gap, the market)
+    closed: Vec<(usize, usize, i64, i64, f64, String)>,
+}
+
+impl Spells {
+    /// Read the year's reckoning.
+    pub fn year(&mut self, sim: &Sim, year: i64) {
+        let (st, C) = (&sim.st, &sim.content);
+        let Some(y) = crate::reckoning::last(st) else { return };
+        for t in (0..st.T_max.min(st.town_active.len())).filter(|&t| st.town_active[t]) {
+            for g in 0..C.G {
+                let gap = y.gap(C.G, t, g).unwrap_or(f64::NAN);
+                if gap > 1.0 {
+                    let e = self.open.entry((t, g)).or_insert((year, 0.0, String::new()));
+                    if gap > e.1 {
+                        e.1 = gap;
+                        e.2 = market_words(sim, t, g);
+                    }
+                } else if let Some((from, widest, words)) = self.open.remove(&(t, g)) {
+                    self.closed.push((t, g, from, year, widest, words));
+                }
+            }
+        }
+        // a town gone closes its spells
+        let gone: Vec<(usize, usize)> = self.open.keys().copied().filter(|&(t, _)| !st.town_active.get(t).copied().unwrap_or(false)).collect();
+        for k in gone {
+            let (from, widest, words) = self.open.remove(&k).unwrap();
+            self.closed.push((k.0, k.1, from, year, widest, words));
+        }
+    }
+
+    /// The years of every spell, the open ones counted to `end`.
+    pub fn lengths(&self, end: i64) -> Vec<i64> {
+        self.closed.iter().map(|s| s.3 - s.2).chain(self.open.values().map(|o| end - o.0)).collect()
+    }
+
+    /// In words: how many, how long, and the ten widest.
+    pub fn lines(&self, sim: &Sim) -> String {
+        let end = sim.year;
+        let mut all: Vec<(usize, usize, i64, i64, f64, &str, bool)> = self.closed.iter().map(|s| (s.0, s.1, s.2, s.3, s.4, s.5.as_str(), false)).collect();
+        all.extend(self.open.iter().map(|(&(t, g), (from, widest, words))| (t, g, *from, end, *widest, words.as_str(), true)));
+        if all.is_empty() {
+            return String::new();
+        }
+        let mut len: Vec<i64> = all.iter().map(|s| s.3 - s.2).collect();
+        len.sort();
+        let q = |f: f64| len[((len.len() - 1) as f64 * f).round() as usize];
+        let mut out = format!("  gaps over 2x: {} spells, years median {} ninth tenth {} most {}, {} still open\n", all.len(), q(0.5), q(0.9), q(1.0), self.open.len());
+        all.sort_by(|a, b| b.4.total_cmp(&a.4));
+        for s in all.iter().take(10) {
+            let town = sim.st.town_name.get(s.0).map_or("?", |x| x.as_str());
+            let _ = writeln!(out, "    {} at {town}: {:.0}x at its widest, {} to {}{} ({} years); {}", sim.content.good_name[s.1], 1.0 + s.4, s.2, s.3, if s.6 { " open" } else { "" }, s.3 - s.2, s.5);
+        }
+        out
+    }
+}
+
+/// How town `t`'s market for good `g` stands: the stock in months of sales
+/// and shipments, the works that make it and their use, and the anchor
+/// against the ceiling.
+fn market_words(sim: &Sim, t: usize, g: usize) -> String {
+    let (st, C, P) = (&sim.st, &sim.content, &sim.params);
+    let months = st.inv[(t, g)] / st.outflow[(t, g)].max(1e-12);
+    let ceiling = crate::longrun::ceiling(st, P, C, g);
+    let works: Vec<String> = (0..st.F_count)
+        .filter(|&f| st.f_alive[f] && st.f_town[f] == t && st.f_steps[f].iter().any(|m| C.method_outputs[m].iter().any(|o| o.0 == g)))
+        .map(|f| format!("{:.2}", st.f_u[f]))
+        .collect();
+    format!(
+        "stock {:.3}, {} months of sales; made {:.3} in the year; works at use [{}]; anchor {:.2} of the ceiling, price {:.2} of the anchor",
+        st.inv[(t, g)],
+        if months < 1e4 { format!("{months:.1}") } else { "no".into() },
+        st.town_prod_year[(t, g)],
+        works.join(" "),
+        st.price_anchor[(t, g)] / ceiling,
+        st.price[(t, g)] / st.price_anchor[(t, g)]
+    )
 }

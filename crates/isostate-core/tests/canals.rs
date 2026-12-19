@@ -15,16 +15,15 @@ const END: i64 = 1800;
 
 /// Planet 7's settled start under the game's rules and goods, as a player
 /// begins it: the tests here read one island's canals (how many are dug, how
-/// far the boats carry). It digs 174 links by 1800, a run of about forty
-/// seconds. (Island 2 of the tests' land, with the tests' goods, to 1860 until
-/// 18 December 2026. With the earners of that day, a hand a man's year and the
-/// hands living on their pay, that island's people fall from 130,000 to 53,000
-/// by 1860, and none of the tests' islands 1 to 16 digs a canal by 1860 (2, 5
-/// and 6, which did, none by 1900 either), nor planet 7 with the tests' goods: canals were known there in 1800
-/// where they had been in 1770, and their materials cost three times what they
-/// had against the carting they would save. Island 3 until the same morning:
-/// with a town's market cleared in one round its canal, found in 1762, was
-/// never promoted by 1860.)
+/// far the boats carry). It digs 189 links by 1800 (main 183), a run of about
+/// forty seconds. (On planet 5 for part of 19 December 2026: with the glut
+/// brake alone, before canals took a course, and with the plant loop alone,
+/// planet 7 dug none by 1800. Neither was the prices: on the plant loop's
+/// branch no pair of towns was so much as weighed for a canal by 1800, and a
+/// nudge of 1e-12 to the money's growth dug 80 links, 1e-9 163. Main digs 183,
+/// 228 and 181 at nudges of 0, 1e-12 and 1e-9, the two mends together 189, 161
+/// and 172. Whether planet 7 digs by 1800 is one history's
+/// chance, most likely when the idea reaches a town.)
 fn params(on: bool) -> Params {
     let mut P = default_params();
     P.seed = 7;
