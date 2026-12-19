@@ -33,7 +33,7 @@
 //! (stage 3). Stage 3 lays down rock from it (`rock`).
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use rayon::prelude::*;
 
@@ -215,6 +215,129 @@ pub struct Frame {
     pub plate: Vec<u16>,
 }
 
+/// How the crust moved from one picture of the film to the next (`Planet::turns`
+/// from era to era, a watched step's `progress::Shot` from step to step): each
+/// plate's turn, as the axis it turns about as long as the angle it turns
+/// through, radians (none for a plate gone), by the plates' numbers as they
+/// moved; the plates the picture before's became as the era began (`from`,
+/// where one split or a tiny one was taken in: the picture before's number,
+/// then the moving plate's), and those the moving plates became as it ended
+/// (`to`, in order: a plate welded to another in a step, or a tiny one taken in
+/// as the era ended). A plate in neither keeps its number.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Turn {
+    pub spin: Vec<Option<[f32; 3]>>,
+    pub from: Vec<(u16, u16)>,
+    pub to: Vec<(u16, u16)>,
+}
+
+impl Turn {
+    /// The land on a grid a share `f` (0 to 1) of the way from one picture of
+    /// the film (`a`: its heights and plates) to the next (`b`), by the rule a
+    /// step of the plates moves the crust by (`World::step`): a cell's crust is
+    /// where a plate's turn, taken back that share of the way, finds crust of
+    /// that plate, or of the plate it came of (`from`); of two that come to one
+    /// cell, the one the next picture has there, else the higher; where none
+    /// comes, the next picture's (the floor a parting makes, or what the move
+    /// uncovered). Its heights are the picture before's: what the move did to
+    /// them comes with the next picture.
+    pub fn part(&self, grid: &Grid, f: f64, a: (&[i16], &[u16]), b: (&[i16], &[u16])) -> (Vec<i16>, Vec<u16>) {
+        let back: Vec<Option<M3>> = self.spin.iter().map(|w| w.map(|w| rotation(d3(w), -f))).collect();
+        // where each plate's crust can be come to: its cap (`caps`) turned on with it, so that a
+        // cell outside it is not looked back from, which finds nothing on that plate
+        let near: Vec<Option<(V3, f64)>> = self.caps(grid, a.1).into_iter().zip(&self.spin).map(|(cap, w)| Some((apply(&rotation(d3((*w)?), f), cap?.0), cap?.1))).collect();
+        (0..grid.cells())
+            .into_par_iter()
+            .map(|c| {
+                let p = grid.centre(c);
+                let kept = b.1[c];
+                let mut best: Option<(u16, usize)> = None;
+                for (k, m) in back.iter().enumerate() {
+                    let (Some(m), Some((mid, least))) = (m, near.get(k).copied().flatten()) else { continue };
+                    if dot(p, mid) < least {
+                        continue;
+                    }
+                    let src = grid.cell_of(apply(m, p));
+                    let (was, k) = (a.1[src], k as u16);
+                    if was != k && !self.from.contains(&(was, k)) {
+                        continue;
+                    }
+                    let label = self.label(k);
+                    best = match best {
+                        Some((bl, bs)) if (bl == kept) != (label == kept) => if label == kept { Some((label, src)) } else { Some((bl, bs)) },
+                        Some((bl, bs)) => if a.0[src] > a.0[bs] { Some((label, src)) } else { Some((bl, bs)) },
+                        None => Some((label, src)),
+                    };
+                }
+                match best {
+                    Some((label, src)) => (a.0[src], label),
+                    None => (b.0[c], kept),
+                }
+            })
+            .unzip()
+    }
+
+    /// The cap of the sphere each moving plate's crust lies in, in the picture
+    /// before (`plates`), with the crust it came of (`from`): its middle, and
+    /// the least `dot` a point in it has with the middle, two cells' widths
+    /// past its farthest cell's centre, so that every point of its cells is in
+    /// it; none for a plate gone or with no crust there.
+    fn caps(&self, grid: &Grid, plates: &[u16]) -> Vec<Option<(V3, f64)>> {
+        let ids = self.spin.len();
+        // the plates a cell of plate `q` before is crust of, as they move
+        let of = |q: u16| std::iter::once(q).chain(self.from.iter().filter(move |&&(was, _)| was == q).map(|&(_, k)| k)).map(|k| k as usize).filter(|&k| self.spin.get(k).is_some_and(|w| w.is_some()));
+        let sums = (0..grid.cells())
+            .into_par_iter()
+            .fold(
+                || vec![[0.0; 3]; ids],
+                |mut s, c| {
+                    for k in of(plates[c]) {
+                        s[k] = add(s[k], grid.centre(c));
+                    }
+                    s
+                },
+            )
+            .reduce(|| vec![[0.0; 3]; ids], |a, b| a.iter().zip(&b).map(|(&x, &y)| add(x, y)).collect());
+        let mid: Vec<Option<V3>> = sums.iter().map(|&s| (norm(s) > 0.0).then(|| unit(s))).collect();
+        let least = (0..grid.cells())
+            .into_par_iter()
+            .fold(
+                || vec![1.0f64; ids],
+                |mut l, c| {
+                    for k in of(plates[c]) {
+                        if let Some(m) = mid[k] {
+                            l[k] = l[k].min(dot(m, grid.centre(c)));
+                        }
+                    }
+                    l
+                },
+            )
+            .reduce(|| vec![1.0; ids], |a, b| a.iter().zip(&b).map(|(&x, &y)| x.min(y)).collect());
+        let cell = std::f64::consts::PI / grid.n as f64;
+        mid.iter().zip(&least).map(|(m, &l)| m.map(|m| (m, m::cos((m::acos(l.clamp(-1.0, 1.0)) + cell).min(std::f64::consts::PI))))).collect()
+    }
+
+    /// The number a moving plate's crust has in the next picture (`to`,
+    /// followed through one plate welded to another and that to a third).
+    pub fn label(&self, mut k: u16) -> u16 {
+        for _ in 0..self.to.len() {
+            match self.to.iter().find(|&&(gone, _)| gone == k) {
+                Some(&(_, keep)) => k = keep,
+                None => break,
+            }
+        }
+        k
+    }
+}
+
+/// The plates that cells of one numbering became in another, where they
+/// differ: a plate split (part of its crust another's) or a tiny one taken in
+/// (`World::absorb_tiny`).
+fn relabelled(before: &[u16], after: &[u16]) -> Vec<(u16, u16)> {
+    let pairs: BTreeSet<(u16, u16)> = before.iter().zip(after).filter(|(a, b)| a != b).map(|(&a, &b)| (a, b)).collect();
+    pairs.into_iter().collect()
+}
+
 /// The crust, cell by cell. Everything here moves with the crust.
 #[derive(Clone)]
 struct Crust {
@@ -284,9 +407,11 @@ pub struct Planet {
     pub boundary: Vec<Boundary>,
     pub plates: Vec<Plate>,
     pub hotspots: Vec<V3>,
-    /// The film: the start, then the end of each era.
+    /// The film: the start, then the end of each era; and how the crust moved
+    /// in each era, from one era's end to the next (`Turn`).
     pub frame_grid: Grid,
     pub frames: Vec<Frame>,
+    pub turns: Vec<Turn>,
     pub log: Vec<EraLog>,
     /// Each era's warmth against today's at the equator, °C (the last is today, 0).
     pub era_warmth_c: Vec<f32>,
@@ -475,6 +600,9 @@ struct World<'a> {
     /// Continent met in collision between two plates so far, km², by the pair
     /// (smaller id first).
     together: BTreeMap<(u16, u16), f64>,
+    /// Every plate that became part of another, and that one, in order
+    /// (`merge`): for the film, which follows the crust's numbers (`Turn::to`).
+    merged: Vec<(u16, u16)>,
     /// The last step's subduction: the cells at the trench's edge and the plate
     /// that stays up there, and the arc's strength by cell (for today's volcanoes).
     trench_cells: Vec<u32>,
@@ -1074,6 +1202,7 @@ impl<'a> World<'a> {
 
     /// Plate `gone` becomes part of plate `keep`.
     fn merge(&mut self, gone: u16, keep: u16) {
+        self.merged.push((gone, keep));
         for p in self.crust.plate.iter_mut() {
             if *p == gone {
                 *p = keep;
@@ -1303,14 +1432,7 @@ impl<'a> World<'a> {
                 self.water_km3 = water_below(&self.grid, &h, sea) * self.s.deep.ocean.max(0.0);
             }
             if !first || self.s.deep.ocean != 1.0 {
-                let top = h.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
-                let low = h.iter().fold(f32::INFINITY, |a, &b| a.min(b));
-                let (mut lo, mut hi) = (low - 1.0, top + 1.0);
-                for _ in 0..48 {
-                    let mid = 0.5 * (lo + hi);
-                    if water_below(&self.grid, &h, mid) < self.water_km3 { lo = mid } else { hi = mid }
-                }
-                sea = 0.5 * (lo + hi);
+                sea = held_sea(&self.grid, &h, self.water_km3);
             }
         }
         if !self.peaks.is_empty() {
@@ -1472,6 +1594,34 @@ impl<'a> World<'a> {
         (log, clim)
     }
 
+    /// The plates as they stand within an era, for a screen that watches the
+    /// planet being made (`progress::watch`): the heights as the era's end
+    /// works them out (`heights`, and with deep time the worn relief on them,
+    /// the sea's level and a volcano's new growth as `deep_heights` puts them),
+    /// nothing of the crust or the relief changed, so that a planet watched is
+    /// the same to the bit as one that is not (`heights` rewrites the peaks it
+    /// hands on, which each of their readers works out afresh first).
+    fn shot_frame(&mut self, fg: &Grid, t_now: f64) -> Frame {
+        let mut h = self.heights(t_now);
+        if self.crust.relief.is_empty() {
+            let sea = self.sea_and_peaks(&mut h);
+            return self.frame(fg, &h, sea);
+        }
+        for (v, r) in h.iter_mut().zip(&self.crust.relief) {
+            *v += r;
+        }
+        let sea = if self.s.deep.water && self.water_km3 > 0.0 { held_sea(&self.grid, &h, self.water_km3) } else { sea_level(&self.grid, &h, self.s.land_share) };
+        if !self.peaks.is_empty() {
+            for c in 0..h.len() {
+                let grow = self.peaks[c] - self.crust.baked[c];
+                if grow > 0.0 && h[c] < sea {
+                    h[c] += grow.min((sea + ISLAND_TOP_M - h[c]).max(0.0));
+                }
+            }
+        }
+        self.frame(fg, &h, sea)
+    }
+
     fn frame(&self, fg: &Grid, h: &[f32], sea: f32) -> Frame {
         let rel: Vec<f32> = h.iter().map(|&v| v - sea).collect();
         let (height_m, plate) = if fg.n == self.grid.n {
@@ -1494,6 +1644,19 @@ const ISLAND_TOP_M: f32 = 2500.0;
 fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// The sea's level at which it holds `water_km3` over the heights `h`
+/// (`Deep::water`: the sea holds the same water every era).
+fn held_sea(grid: &Grid, h: &[f32], water_km3: f64) -> f32 {
+    let top = h.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
+    let low = h.iter().fold(f32::INFINITY, |a, &b| a.min(b));
+    let (mut lo, mut hi) = (low - 1.0, top + 1.0);
+    for _ in 0..48 {
+        let mid = 0.5 * (lo + hi);
+        if water_below(grid, h, mid) < water_km3 { lo = mid } else { hi = mid }
+    }
+    0.5 * (lo + hi)
 }
 
 /// The water a sea at `sea` holds over the heights `h`, km³.
@@ -1687,6 +1850,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         sea_climate: Vec::new(),
         water_km3: 0.0,
         deep_sp: if s.deep.on { Some(crate::wear::DeepSpreads::new(&grid, &s.deep)) } else { None },
+        merged: Vec::new(),
     };
     w.plates = (0..s.plates).map(|_| Plate { spin: [0.0; 3], alive: true }).collect();
     for k in 0..s.plates {
@@ -1707,6 +1871,13 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         let sea = w.sea_and_peaks(&mut h);
         frames.push(w.frame(&fg, &h, sea));
     }
+    // a screen that watches the planet form has a picture after every step (`progress::watch`)
+    let watched = crate::progress::watched();
+    let shot = |era: usize, step: usize, frame: Frame, turn: Option<Turn>| crate::progress::show(crate::progress::Shot { era, step, eras: e, steps: s.steps, era_myr: s.era_myr, frame, turn });
+    if watched {
+        shot(0, 0, frames[0].clone(), None);
+    }
+    let mut turns: Vec<Turn> = Vec::new();
 
     let mut rs = stream(seed, 6);
     let mut h_today = Vec::new();
@@ -1729,6 +1900,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
     let wander_seed = stream(seed, 12).seed();
     for era in 0..e {
         crate::progress::say(format!("the plates, era {} of {e}", era + 1));
+        let ids_before = w.crust.plate.clone();
         // the start of an era: motions drift, a plate may split, tiny ones go
         if era > 0 {
             // the continents' gathering: the mean of their crust's positions, as
@@ -1772,10 +1944,21 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             want_split = false;
         }
         w.log[era].absorbed += w.absorb_tiny();
+        // how the crust moves this era, for the film: each plate's turn, and the
+        // plates the last picture's became as the era began
+        let spins = |w: &World| -> Vec<Option<[f32; 3]>> { w.plates.iter().map(|p| p.alive.then(|| f3(p.spin))).collect() };
+        let spin = spins(&w);
+        let from_ids = relabelled(&ids_before, &w.crust.plate);
+        let merged_from = w.merged.len();
+        // a step's turn: the plates moving as it began, a step's share of their era's turn, and
+        // those welded to another in it (or taken in as the era ended)
+        let a_step = |st: usize, spin: &[Option<[f32; 3]>], to: &[(u16, u16)]| Turn { spin: spin.iter().map(|v| v.map(|v| v.map(|x| x / s.steps as f32))).collect(), from: if st == 0 { from_ids.clone() } else { Vec::new() }, to: to.to_vec() };
+        let mut last_step = (merged_from, spin.clone());
         let mut from = 0;
         let mut era_clim: Option<climate::Climate> = None;
         for st in 0..s.steps {
             let t_now = (era as f64 + (st + 1) as f64 / s.steps as f64) * s.era_myr;
+            last_step = (w.merged.len(), spins(&w));
             w.step(era, 1.0 / s.steps as f64, t_now);
             if s.deep.on && ends.contains(&(st + 1)) {
                 // the stretch's share of the era's wear; the last era's stops
@@ -1795,6 +1978,10 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                     era_clim = Some(clim);
                 }
                 from = st + 1;
+            }
+            if watched && st + 1 < s.steps {
+                let frame = w.shot_frame(&fg, t_now);
+                shot(era, st + 1, frame, Some(a_step(st, &last_step.1, &w.merged[last_step.0..])));
             }
         }
         w.log[era].absorbed += w.absorb_tiny();
@@ -1874,6 +2061,10 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             crust.risen.iter_mut().for_each(|v| *v = 0.0);
         }
         frames.push(w.frame(&fg, &h, sea));
+        turns.push(Turn { spin: spin.clone(), from: from_ids.clone(), to: w.merged[merged_from..].to_vec() });
+        if watched {
+            shot(era, s.steps, frames[frames.len() - 1].clone(), Some(a_step(s.steps.saturating_sub(1), &last_step.1, &w.merged[last_step.0..])));
+        }
         era_climates.push(EraClimate::of(&clim));
         if last {
             h_today = h;
@@ -1927,6 +2118,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         hotspots: w.hotspots.clone(),
         frame_grid: fg,
         frames,
+        turns,
         log: w.log.clone(),
         era_warmth_c: warmth.iter().map(|&v| v as f32).collect(),
         era_climates,
