@@ -390,8 +390,11 @@ pub fn roads_and_cost(sim: &Sim, year: i64) -> String {
     let w = st.world.W;
     let step = |a: usize, b: usize| if a % w != b % w && a / w != b / w { 2.0 * std::f64::consts::SQRT_2 } else { 2.0 };
     let canal: f64 = st.cn.links.iter().map(|l| step(l.a, l.b)).sum::<f64>() + 0.0;
-    let coursed: f64 = st.cn.links.iter().filter_map(|l| crate::traffic::link(w, l.a, l.b)).filter_map(|(o, s)| st.cn.courses.get(&((o * 4 + s) as u32))).map(|c| 2.0 * crate::canals::course_size(c).0).sum::<f64>() + 0.0;
-    let _ = write!(line, "; canals {canal:.0} km by cells, {coursed:.0} km on courses, {} links", st.cn.links.len());
+    let courses: Vec<&crate::courses::Course> = st.cn.links.iter().filter_map(|l| crate::traffic::link(w, l.a, l.b)).filter_map(|(o, s)| st.cn.courses.get(&((o * 4 + s) as u32))).collect();
+    let coursed: f64 = courses.iter().map(|c| 2.0 * crate::canals::course_size(c).0).sum::<f64>() + 0.0;
+    let locks: usize = courses.iter().map(|c| crate::canals::lock_count(c)).sum();
+    let rise: f64 = courses.iter().map(|c| crate::canals::course_size(c).1).sum::<f64>() + 0.0;
+    let _ = write!(line, "; canals {canal:.0} km by cells, {coursed:.0} km on courses, {} links, {locks} locks, {rise:.0} m of locks", st.cn.links.len());
     let (mut bridged, mut forded, mut ferried) = (0, 0, 0);
     for (li, l) in st.xs.table.links.iter().enumerate().filter(|(_, l)| l.n > 0) {
         let drawn = crate::traffic::link(w, l.a as usize, l.b as usize).is_some_and(|(o, s)| st.wc.drawn.get(o * 4 + s).copied().unwrap_or(false));

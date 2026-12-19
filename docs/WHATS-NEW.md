@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Locks priced as Jessop paid.** A lock now costs what a canal's builders paid for one, so canals keep to the contour. A pound holds its level through a junction and cuts through a hillock. Roads cross canals on stone bridges, and canals cross rivers on aqueducts. The trees now keep to the bank, grumbling.
+
 **Prices follow what is made and kept.** Smiths open with bloomeries, and a works short of ore keeps asking for it. Ore, clay and bricks fetch at least what it costs to bring them. A full shelf no longer raises a price: it falls until the shelf clears. The merchants now know that hoarding is not a shortage.
 
 **Canals follow the ground.** A canal winds along the hillside where cutting straight would climb. It rises by locks and ends at a wharf in town. Its builders pay for every bend and every lock. The straight canal was a surveyor's dream, and the navvies' nightmare.

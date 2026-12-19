@@ -241,8 +241,9 @@ fn canals_alone_or_in_company_are_the_same_mechanism() {
 
 /// A canal runs on a course of its own (docs/rules/canals.md, "The course"):
 /// each link dug on the new land has one, from its cell's canal point to its
-/// neighbour's, with its water in level pounds that step by whole locks, and within a
-/// lock of the ground under it; and the header gives the viewer the course.
+/// neighbour's, with its water in level pounds that step by whole locks, cut or banked no
+/// deeper than `MAX_CUT_M`, and holding one level where links meet; and the header gives the
+/// viewer the course.
 #[test]
 fn every_canal_runs_on_a_course_with_its_locks() {
     use isostate_core::courses::{spaced, CourseBook};
@@ -253,6 +254,7 @@ fn every_canal_runs_on_a_course_with_its_locks() {
     let land = crossings::OnLand { lf, w: W, h: st.world.H };
     let rise = (canals::LOCK_RISE_M * 10.0).round() as i64;
     let (mut links, mut locks, mut longer) = (0usize, 0i64, 0.0f64);
+    let mut at_point: std::collections::BTreeMap<usize, i16> = Default::default();
     for l in &st.cn.links {
         let (o, s) = traffic::link(W, l.a, l.b).expect("neighbours");
         let c = st.cn.courses.get(&((o * 4 + s) as u32)).unwrap_or_else(|| panic!("the link {}-{} has no course", l.a, l.b));
@@ -264,13 +266,18 @@ fn every_canal_runs_on_a_course_with_its_locks() {
         assert_eq!(sp.len(), c.levels.len(), "a level at every point of its line");
         for (j, w) in c.levels.windows(2).enumerate() {
             let step = (w[1] as i64 - w[0] as i64).abs();
-            // (whole locks, but for the last, which makes up what is left to the far point's ground)
+            // (whole locks, but for the last, which makes up what is left to the level a course
+            // already dug holds at the far point)
             assert!(j + 2 == c.levels.len() || step % rise == 0, "a pound steps by {step} dm");
             locks += step / rise;
         }
         for (p, &lv) in sp.iter().zip(&c.levels) {
             let g = crossings::metres_at(&land, p.0, p.1).max(0.0);
-            assert!((lv as f32 / 10.0 - g).abs() <= canals::LOCK_RISE_M + 0.06, "the water at {p:?} stands {} m from the ground's {g}", lv as f32 / 10.0);
+            assert!((lv as f32 / 10.0 - g).abs() <= canals::MAX_CUT_M + 0.06, "the water at {p:?} stands {} m from the ground's {g}", lv as f32 / 10.0);
+        }
+        // (a pound holds its level through a meeting place: every link there has the same water)
+        for (cell, lv) in [(o, c.levels[0]), (m_, *c.levels.last().unwrap())] {
+            assert_eq!(*at_point.entry(cell).or_insert(lv), lv, "the links meeting at cell {cell} hold one level");
         }
         let (dx, dy) = ((l.a % W).abs_diff(l.b % W), (l.a / W).abs_diff(l.b / W));
         longer += canals::course_size(c).0 / if dx + dy == 2 { std::f64::consts::SQRT_2 } else { 1.0 };

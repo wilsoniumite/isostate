@@ -11,8 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the glut brake and the plant loop together
-1750-1775 economy  0x2b1a4a1d97db5e5e
-1750-1775 books    0xadfe09459fa7875a
-1750-1775 news     0x32daa1b124b20adf
-1750-1775 run.bin  0x8bcacdbd5a3a6637
+# Taken: canal-mend: locks priced from history (lock_cells 218), pounds the
+# cheapest of locks and earth holding their level through joins, a canal's
+# point off a town's streets
+1750-1775 economy  0x1bd0d03d90b5a865
+1750-1775 books    0x378b51dae0a3e91e
+1750-1775 news     0x1d3319f1994a49db
+1750-1775 run.bin  0xdd1862d21f1f5ee1
