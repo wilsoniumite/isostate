@@ -4,11 +4,17 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+<<<<<<< HEAD
 **Canals follow the ground.** A canal winds along the hillside where cutting straight would climb. It rises by locks and ends at a wharf in town. Its builders pay for every bend and every lock. The straight canal was a surveyor's dream, and the navvies' nightmare.
 
 **Fords on the books.** A road meets a river only where the carts pay to cross it. Each ford, ferry and bridge is where the road really runs. The fords nobody paid for have been sent the bill.
 
 **Canals on the map.** Canals show in every view now, not only on Traffic. An open canal is water between two towpaths. One being dug is a line of bare clay.
+=======
+**A full shelf no longer raises the price.** Merchants with years of a good in stock stop buying from its makers. They then read the empty deliveries as a shortage and raised the price. Now the price falls until the shelf clears. The merchants now know that hoarding is not a shortage.
+
+**Canals on the map.** Canals show in every view now, not only on Traffic. An open canal is water between two towpaths. One being dug is a line of bare clay. They have no locks yet, and the boats are patient.
+>>>>>>> price-glut
 
 **Fords look like fords.** A road that fords a river stops at the bank. Its gravel and stepping stones lie under the water between. Roads used to cross small rivers on nothing at all, which impressed the carters.
 

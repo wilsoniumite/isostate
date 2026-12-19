@@ -1948,6 +1948,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             // (`prices::UNIT_CRUMB`) is no shortage and no glut
             let crumb = crate::prices::UNIT_CRUMB;
             let imbalance = if r.max(arriving) >= crumb { (r - arriving) / (r + arriving) } else { 0.0 };
+            // and a shortage the glut brake made by turning the makers away is
+            // none (`prices::read_imbalance`, docs/rules/prices.md, "The brake is no shortage")
+            let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, g)], of);
             // and a good with no price here has none to move, and a crumb asked, sold
             // or brought moves nothing
             let quiet = r.max(outflow).max(arriving) < crumb;

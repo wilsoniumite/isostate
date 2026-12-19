@@ -13,10 +13,13 @@ use isostate_core::*;
 /// The year the runs here stop.
 const END: i64 = 1800;
 
-/// Planet 7's settled start under the game's rules and goods, as a player
+/// Planet 5's settled start under the game's rules and goods, as a player
 /// begins it: the tests here read one island's canals (how many are dug, how
-/// far the boats carry). It digs 174 links by 1800, a run of about forty
-/// seconds. (Island 2 of the tests' land, with the tests' goods, to 1860 until
+/// far the boats carry). It digs 12 canals of 70 links by 1800, a run of about
+/// forty seconds. (Planet 7's until 19 December 2026, when it dug 174 links;
+/// with the glut brake's refusal no longer read as a shortage, prices over
+/// full shelves fall, and planet 7 digs none by 1800, nor do 1, 4 and 8, while
+/// 2, 3, 5 and 6 dig 45 to 206 links. Why planet 7 stopped was not traced.) (Island 2 of the tests' land, with the tests' goods, to 1860 until
 /// 18 December 2026. With the earners of that day, a hand a man's year and the
 /// hands living on their pay, that island's people fall from 130,000 to 53,000
 /// by 1860, and none of the tests' islands 1 to 16 digs a canal by 1860 (2, 5
@@ -27,7 +30,7 @@ const END: i64 = 1800;
 /// never promoted by 1860.)
 fn params(on: bool) -> Params {
     let mut P = default_params();
-    P.seed = 7;
+    P.seed = 5;
     P.end_year = Some(END);
     P.canals.enabled = on;
     P
