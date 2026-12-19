@@ -16,6 +16,8 @@
 | [hours.md](hours.md) | A household's day: hours sold, worked for itself, or kept. Written 18 December |
 | [reckoning.md](reckoning.md) | What a thing costs to make here, town by town, in hours, ground, waiting and carriage; the resting state. Written 18 December |
 | [opening.md](opening.md) | 1750 peopled as the land feeds; an old country beside new land. Written 18 December |
+| [given.md](given.md) | What the game takes as given (the planet, what can be made of it, the human animal, the rate at 10%) and what comes out. Written 19 December |
+| [supply.md](supply.md) | Every way of getting a good, cheapest first: the price as the cost of the last unit needed, and a plan read at the price it leaves. Written 19 December |
 | [regions.md](regions.md) | Bigger regions, more towns |
 | [schedule.md](schedule.md) | Ideas on history's schedule: no idea before history's year, then found where its precursors are in use. Written 19 December |
 

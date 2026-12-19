@@ -35,19 +35,23 @@ Four lines of work that can go side by side. Within a line, in this order.
 - [ ] The opening: a trial with nine times the people, which can be played now; then 1750 peopled as the land feeds, half of the land settled and half new, on towns by cause and the reckoning's resting state ([opening](designs/opening.md))
 - [ ] Towns by cause, then regions half as long again
 
-**Economy** · [works](designs/works.md), [prices](designs/market.md), [the rate](designs/rate.md), [incomes](designs/incomes.md), [hours](designs/hours.md), [the reckoning](designs/reckoning.md)
+**Economy** · [what is given](designs/given.md), [supply](designs/supply.md), [works](designs/works.md), [incomes](designs/incomes.md), [hours](designs/hours.md), [the reckoning](designs/reckoning.md), [prices that ration](designs/market.md)
+
+Ordered again on 19 December 2026, around given.md and supply.md. Stella, that day, of the two pages: "I think you'd be right. Go ahead and send them." One builder at a time on this line.
 - [x] No price without a maker; nobody pays with money they lack
 - [x] W1 and W2: works hold steps, shops are counted
 - [x] One budget: purses by group, one rule for every need (incomes 1 and 2); a town's market cleared with the households' choice in one round
-- [ ] The land plans on its season; the rate, R1: one price for waiting, on the loans there are
-- [ ] The reckoning: what every good costs to make in every town, in hours, ground, waiting and carriage. It watches first (1, built 18 December 2026: the goods screen's Cost, the map's Cost to make and Price over cost, the gauges read it). Then plans read it (2), with the land's season and R1
-- [ ] Markets cleared together, a few rounds a month: what a short good leaves spent on what is still there (waits for the rate: [market.md](designs/market.md), "What it needs first")
-- [ ] Prices that ration (built on its branch; [what it needs first](designs/market.md))
-- [ ] Saving with a reason (R2) and what ground is worth (R5); hours chosen (hours, 1 and 2); the resting state (the reckoning, 3); the yearly table and the People screen (incomes 3)
-- [ ] The bank (R3 and R4)
+- [x] The reckoning watches: what every good costs to make in every town, in hours, ground, waiting and carriage (built 18 December 2026: the goods screen's Cost, the map's Cost to make and Price over cost, the gauges read it)
+- [ ] The rate is given: 10% a year, in goods, a setting ([given.md](designs/given.md)). In the code with the turn
+- [ ] Supply watches: every way of getting a good, cheapest first; each plan at the price it leaves; what must be made where (supply 1)
+- [ ] Made at home: a hand's way for every good hands can make (supply 2; matter's, beside supply 1)
+- [ ] The turn: the price is the cost of the last way needed. The old price rule, its ceiling, its brake, the year's room and the plans' price go in the same commit (supply 3)
+- [ ] What the ground gives: the harvest at harvest, kept and sent. Prices that ration and the crops come back on it (supply 4; [market.md](designs/market.md))
+- [ ] Hours chosen (hours, 1 and 2): the first thing let out again
 - [ ] W3: plant at its real size, once the towns of 1750 are peopled as the land feeds (World, the opening)
+- [ ] The resting state (the reckoning, 3); the yearly table and the People screen (incomes 3)
 - [ ] Work for oneself: free land and the house (hours, 3 to 5)
-- [ ] W5 and W6: several steps under one roof, make or buy, on the reckoning
+- [ ] W5 and W6: several steps under one roof, make or buy, as ways on the line
 
 **Front door** · [design](designs/front-door.md)
 - [ ] The plates move while the planet is made
@@ -73,6 +77,8 @@ Stella plays for some hours and writes down everything. It is ready when you can
 ## After 1.0
 
 Living things and their genealogy, the family game, politics, trade with other regions, years past 2050, other worlds on the menu, translations.
+
+A rate that is found, saving with a reason, the bank, what ground is worth and what a shilling is worth ([rate.md](designs/rate.md), R1 to R5). Until then the rate is given ([given.md](designs/given.md)).
 
 ## Not on the road, on purpose
 
