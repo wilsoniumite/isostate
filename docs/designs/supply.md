@@ -1,6 +1,6 @@
 # Supply: every way of getting a good, cheapest first
 
-Written on 19 December 2026 by Claude, with [given.md](given.md), after the zoom-out Stella asked for that day. She said of both: "I think you'd be right. Go ahead and send them." Nothing here is built. It takes up piece 2 of [reckoning.md](reckoning.md), which was tried twice, and comes before [market.md](market.md) returns.
+Written on 19 December 2026 by Claude, with [given.md](given.md), after the zoom-out Stella asked for that day. She said of both: "I think you'd be right. Go ahead and send them." Piece 2 was built the same day ([works.md](works.md), "Made at home"); the rest is not. It takes up piece 2 of [reckoning.md](reckoning.md), which was tried twice, and comes before [market.md](market.md) returns.
 
 ## Today
 
@@ -28,7 +28,7 @@ For every good in every town there are ways of getting it:
 - **A works here,** each up to what it can make, at what a run costs it: its inputs, its heat and its hours. Its plant is built already, so it runs while the price covers the run.
 - **Brought** from another town, at the price there and the carriage, as far as that town has any to spare.
 - **From the shelf,** at what a kept load is worth ([market.md](market.md), "Keep it").
-- **Made at home, by hand,** by anybody with hand tools and a hearth: no plant, no least size, many hours ([works.md](works.md), "At home"). Adam Smith's pin-maker working alone made perhaps twenty pins in a day, and ten men in a small works 48,000 (*The Wealth of Nations*, book I, chapter 1; from memory).
+- **Made at home, by hand,** by anybody with hand tools and a hearth: no plant, no least size, many hours ([works.md](works.md), "At home"). A man alone, Adam Smith wrote, "could scarce, perhaps, with his utmost industry, make one pin in a day", and ten men in a small works made upwards of 48,000 (*The Wealth of Nations*, book I, chapter 1; read on 19 December 2026).
 
 Line them up, cheapest first. Buyers are served down the line, and the price is the cost of the last way needed. Where the cheaper ways are full and buyers will not pay what the next way costs, the price is the one at which they want just what the cheaper ways make.
 

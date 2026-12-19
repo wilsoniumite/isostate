@@ -136,6 +136,14 @@ alone buys is folded into it. It refuses a good with no maker or no
 buyer, a card that makes mass, a raw good with no ground under it and
 a return on plant in 1750 outside -50 to 200 per cent a year.
 
+`by_hand.toml` holds the hand's way of each good a works makes: the
+cheapest row of matter's a person could work with hand tools and a
+hearth, with its hours, the world's goods it buys, its heat and its
+tools, and no plant bill or least size (docs/designs/supply.md, piece
+2; `crates/isostate-matter/src/hand_way.rs`). Its head lists the goods
+with none and why. Nothing in the game reads it yet: the line of ways
+of supply.md's piece 3 will.
+
 `market_tasks.toml` divides the direct work of the export's methods
 between hauling, tending, clerical work, judgement and presence, from
 matter's hours by class at 1750. A method matter keys by hand and
