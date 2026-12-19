@@ -506,8 +506,11 @@ impl RoadFord {
     }
 }
 
+/// How far under the water's surface a ford's bar of gravel lies (`road_ford`), some 13 cm drawn.
+pub const FORD_UNDER: f32 = 0.0002;
+
 /// A ford: the road's gravel laid as a bar across the water at the road's
-/// width, just over the surface where the stream runs thin over it, with a
+/// width, just under the surface where the stream runs thin over it, with a
 /// line of stepping stones beside it for whoever is on foot; or, for a
 /// ferry, a landing of timber on each bank and the ferry's flat boat moored
 /// at one.
@@ -534,9 +537,12 @@ pub fn road_ford(solid: &mut MeshBuf, f: &RoadFord, pal: &Palette) {
         solid.block(mid, 0.024, 2.0 * half, 0.004, yaw, hull, Some(shade(*pal.timber.planks, 0.9)), 0.0);
         return;
     }
-    // the bar of gravel, a shade paler than the road where the water has washed it
+    // the bar of gravel, a shade paler than the road where the water has washed it, a hair under
+    // the water's surface: the river runs over it, so the road goes down into the water and comes
+    // out of it on the far bank. Laid a hair over the water, the bar was the road's own colour
+    // from bank to bank, and a road at a ford read as one that crossed the river on nothing.
     let gravel = shade(if f.main { *pal.ground.road_gravel } else { *pal.ground.lane_dust }, 1.08);
-    let y = f.wade() - 0.0003;
+    let y = f.surface - FORD_UNDER;
     solid.quad(at(0.0, half, y), at(1.0, half, y), at(1.0, -half, y), at(0.0, -half, y), gravel);
     // the stepping stones, one every so far along its downstream side
     let stone = *pal.bridges.lane_stone;
@@ -839,8 +845,10 @@ mod tests {
         let mut m = MeshBuf::default();
         road_ford(&mut m, &f, &pal);
         let (lo, hi) = m.bounds().unwrap();
-        // the bar of gravel a hair over the water, the stepping stones standing out of it
-        assert!(m.is_sound() && lo.y >= 0.097 && hi.y < 0.103, "{lo} {hi}");
+        // the bar of gravel a hair under the water, the stepping stones standing out of it
+        assert!(m.is_sound() && lo.y >= 0.097 && hi.y < 0.103 && hi.y > 0.1, "{lo} {hi}");
+        let bar = m.pos.iter().filter(|p| (p[2] - 4.0).abs() < 0.0111).map(|p| p[1]).fold(f32::MAX, f32::min);
+        assert!(bar < 0.1 && bar > 0.0995, "the bar lies under the surface: {bar}");
         assert!((hi.x - lo.x - 0.04).abs() < 0.004, "it reaches as far as the water does: {lo} {hi}");
         assert!((f.wade() - 0.1016).abs() < 1e-6);
         let mut ferry = MeshBuf::default();

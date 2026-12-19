@@ -24,8 +24,23 @@ struct BoatAssets {
     mat: Handle<StandardMaterial>,
 }
 
+/// For a script's print: the year the boats were last put out for, and of those out then, how
+/// many sailed on round their loops from the year before and how many were put out afresh.
+#[derive(Resource, Default)]
+pub struct BoatsOut {
+    year: Option<usize>,
+    on: usize,
+    fresh: usize,
+}
+
+impl BoatsOut {
+    pub fn said(&self) -> String {
+        format!("boats: out for year {:?}; {} sailed on from the year before, {} were put out afresh", self.year, self.on, self.fresh)
+    }
+}
+
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, setup).add_systems(Update, (place, sail).chain());
+    app.init_resource::<BoatsOut>().add_systems(Startup, setup).add_systems(Update, (place, sail).chain());
 }
 
 pub(crate) fn boat_mesh(lk: &Look) -> Builder {
@@ -69,7 +84,7 @@ fn setup(mut commands: Commands, look: Res<TheLook>, mut meshes: ResMut<Assets<M
 /// harbour that has grown sends out one more, and one that has shrunk or is
 /// no longer a town calls its boats in. (Until 19 December 2026 every boat was
 /// put out afresh each year, at the start of its loop.)
-fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Option<Res<BoatAssets>>, mut old: Query<(Entity, &mut Boat)>, mut last: Local<Option<usize>>) {
+fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Option<Res<BoatAssets>>, mut old: Query<(Entity, &mut Boat)>, mut last: Local<Option<usize>>, mut said: ResMut<BoatsOut>) {
     let _frames = crate::frames::span(crate::frames::Sys::Traffic);
     let Some(assets) = assets else { return };
     let r = &data.r;
@@ -78,6 +93,7 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
         return;
     }
     *last = Some(k);
+    *said = BoatsOut { year: Some(k), on: 0, fresh: 0 };
     let mut out: std::collections::HashMap<(usize, usize), Entity> = old.iter().map(|(e, b)| (b.of, e)).collect();
     let g = &data.g;
     let sea_at = |x: f32, z: f32| world::height_at(g, x, z) < -0.03;
@@ -130,9 +146,11 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
             if let Some(e) = out.remove(&(t, i)) {
                 if let Ok((_, mut b)) = old.get_mut(e) {
                     (b.centre, b.radius) = (centre, radius);
+                    said.on += 1;
                     continue;
                 }
             }
+            said.fresh += 1;
             commands.spawn((
                 Mesh3d(assets.mesh.clone()),
                 MeshMaterial3d(assets.mat.clone()),
