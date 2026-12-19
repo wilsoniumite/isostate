@@ -397,8 +397,23 @@ pub fn medicine_line(sim: &Sim) -> String {
     }
     let lives: Vec<String> = st.ages.years.iter().filter(|a| a.year >= 1850 && a.year % 50 == 0).map(|a| format!("{} {:.1}", a.year, a.life)).collect();
     let _ = writeln!(out, " life at birth {}", if lives.is_empty() { "-".into() } else { lives.join(", ") });
+    // the tree's ideas the Matter world lays on their causes (docs/rules/tree.md): the year each was found
+    let found: Vec<String> = TREE_IDEAS.iter().filter_map(|n| C.tech_name.iter().position(|t| t == n)).map(|t| format!("{} {}", C.tech_name[t], year(t))).collect();
+    let _ = writeln!(out, "  ideas: {}", found.join(", "));
     out
 }
+
+/// The tree's ideas of `data/content.toml` that the game plays (docs/rules/tree.md, "The Matter world"), in
+/// the order of history's years, whose years the report prints beside medicine's.
+pub const TREE_IDEAS: [&str; 48] = [
+    "hoist", "engine_works", "steam_brewery", "pottery_works", "textile_mill", "edge_tool_works", "machine_shop", "steam_sawmill",
+    "machine_paper", "railway", "farm_machinery", "gasworks", "contract_builders", "rolling_mill", "alkali_works", "cement_works",
+    "hot_blast", "tool_factory", "sheet_glass", "combine", "care_homes", "emporium", "engineering_works", "steel_rolling",
+    "bessemer", "continuous_kiln", "ammonia_soda", "tank_furnace", "office_machines", "electrical_works", "coal_power_station",
+    "offices", "cutter", "tractor", "electric_drive", "steel_frame", "managed_woodland", "motor_vehicle", "nitrogen_works",
+    "moving_line", "breeding", "oil_from_coal", "office_computing", "automatic_machine", "industrial_robot", "lights_out_line",
+    "models", "canal",
+];
 
 /// The goods whose price over cost the report prints each fiftieth year: meat
 /// and milk, and the opening's plant loop (tools, the bricks and wrought iron

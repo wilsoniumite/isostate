@@ -1,9 +1,12 @@
 //! Knowledge: discovery from use, diffusion between towns, learning by doing.
 //!
-//! Nothing is unlocked by a tree. A method becomes discoverable once the economy
-//! has handled enough of the goods it combines (Weitzman-style recombination),
-//! appears first in the town that handles most of them, and spreads along trade
-//! routes. Its productivity then climbs a learning curve with cumulative output.
+//! In the game (`tree.causes`) an idea is found on history's schedule
+//! (docs/designs/schedule.md): never before history's year, and after it once
+//! its parents are known and the region makes the goods of its practice, in
+//! the town that makes most of what it waits on. It spreads along trade routes,
+//! and its productivity climbs a learning curve with cumulative output. The
+//! tests' thirty goods keep the older rule: found once the economy has handled
+//! enough of the goods it combines (Weitzman-style recombination).
 
 use isostate_globe::m;
 use crate::content::Content;
@@ -40,18 +43,20 @@ pub fn came(st: &mut State, t: usize, way: u8) {
     }
 }
 
-/// The chance that an idea is found in a year, at `progress`, the least over
-/// its goods of what the island has made over what the idea waits on. The one
-/// chance of every finding on the island: the tree's ideas (`discovery`), the
-/// canal before step 4 (`canals::knowledge`), and what the ideas' plate and
-/// the inspector say of a wait.
+/// The chance that an idea is found in a year, at `progress`. The one chance
+/// of every finding on the island: the tree's ideas (`discovery`), the canal
+/// before step 4 (`canals::knowledge`), and what the ideas' plate and the
+/// inspector say of a wait.
 ///
 /// Off, as it has been since the port: `discovery_rate * p^4 / (1 + p^4)`, a
 /// chance that is never quite nothing below the thresholds and half the rate
-/// at them. Under `tree.causes` (docs/rules/tree.md) the gate is hard: no
-/// chance at all below the thresholds, and `discovery_rate` (0.18 a year) at
-/// or above them, so the mean wait from the year they are met is 5.6 years.
-/// A progress that is not a number (no goods to wait on) is no chance.
+/// at them, `progress` the least over an idea's goods of what the island has
+/// made over what the idea waits on. Under `tree.causes` the gate is hard and
+/// `progress` is 1 or nothing (`ready`): no chance at all until the idea's
+/// year, parents and goods in use allow it, and `discovery_rate` (0.18 a year)
+/// after, so that half of all finds come within 3.9 years of the day they may
+/// and nine in ten within 12.8 (docs/designs/schedule.md). A progress that is
+/// not a number (no goods to wait on) is no chance.
 pub fn chance(P: &Params, progress: f64) -> f64 {
     if !progress.is_finite() {
         return 0.0;
@@ -63,13 +68,85 @@ pub fn chance(P: &Params, progress: f64) -> f64 {
     P.discovery_rate * p4 / (1.0 + p4)
 }
 
-/// The first year idea `t` may be found on the island: the content's floor
-/// (`found_after`, 0 for none). Under `tree.causes` there is no floor.
-pub fn sought_from(C: &Content, t: usize) -> i64 {
+/// The first year idea `t` may be found on the island. Under `tree.causes`
+/// history's year (`Content::tech_target`, the world's `[history]`) moved by
+/// the world's pace (`tree.pace`), or none for an idea with no year;
+/// otherwise the content's floor (`found_after`, 0 for none).
+pub fn sought_from(C: &Content, P: &Params, t: usize) -> i64 {
     if C.causes {
-        return 0;
+        let y = C.tech_target.get(t).copied().unwrap_or(0);
+        return if y > 0 { y + P.tree.pace } else { 0 };
     }
     C.tech_after.get(t).copied().unwrap_or(0)
+}
+
+/// What the region made of good `g` in the year just ended, over its towns.
+pub fn made_in_year(st: &State, g: usize) -> f64 {
+    crate::util::pairwise_sum_by(st.T_max, |i| st.town_prod_year[(i, g)])
+}
+
+/// Whether good `g` is in use in the region: made in the year just ended, more
+/// than a crumb of it (`prices::UNIT_CRUMB`, a hundredth of a load). The scale
+/// is one: a works or a worked field or mine makes it at all. The year
+/// (`sought_from`) holds the pace, and what this asks is the cause alone, so a
+/// region's size moves neither (docs/designs/schedule.md).
+pub fn in_use(st: &State, g: usize) -> bool {
+    made_in_year(st, g) > crate::prices::UNIT_CRUMB
+}
+
+/// The goods idea `t`'s finding town is read by, under `tree.causes`: the goods
+/// of its practice (`Content::tech_uses`) and the output of each parent that
+/// is a works, in the goods' order. Only the first are a gate (`ready`): a
+/// parent's works may wait on its child for a buyer, as copper wire waited on
+/// the telegraph, and a gate on it would hold both for ever.
+pub fn precursors(C: &Content, t: usize) -> Vec<usize> {
+    let mut gs: Vec<usize> = C.tech_uses.get(t).cloned().unwrap_or_default();
+    gs.extend(C.tech_needs.get(t).into_iter().flatten().filter(|&&p| p < C.M).map(|&p| C.method_out[p]));
+    gs.sort_unstable();
+    gs.dedup();
+    gs
+}
+
+/// Whether idea `t` may be found this year under `tree.causes`
+/// (docs/designs/schedule.md): its year is come (`sought_from`), every parent
+/// is known (`parent_known`), and every good of its practice is in use in the
+/// region (`in_use`). An idea with no year, no parent and no good waits on
+/// nothing and is never found.
+pub fn ready(st: &State, C: &Content, P: &Params, t: usize, year: i64) -> bool {
+    let from = sought_from(C, P, t);
+    let parents = C.tech_needs.get(t).map_or(&[][..], |v| &v[..]);
+    let uses = C.tech_uses.get(t).map_or(&[][..], |v| &v[..]);
+    if from <= 0 && parents.is_empty() && uses.is_empty() {
+        return false;
+    }
+    year >= from && parents.iter().all(|&p| parent_known(st, C, p)) && uses.iter().all(|&g| in_use(st, g))
+}
+
+/// The town that finds idea `t` under `tree.causes`: the one that makes most of
+/// what it waits on (`precursors`), each good read as the town's share of the
+/// region's making, so that a good made by the million does not drown one made
+/// by the load; where the region makes none of them, the town that knows its
+/// parents best; the larger town on a tie, and the first of equals.
+pub fn finding_town(st: &State, C: &Content, t: usize, act: &[usize]) -> usize {
+    let gs: Vec<(usize, f64)> = precursors(C, t).into_iter().map(|g| (g, made_in_year(st, g))).filter(|&(_, m)| m > 0.0).collect();
+    let parents = C.tech_needs.get(t).map_or(&[][..], |v| &v[..]);
+    let score = |i: usize| -> f64 {
+        if gs.is_empty() {
+            crate::util::pairwise_sum_by(parents.len(), |k| st.know[(i, parents[k])])
+        } else {
+            crate::util::pairwise_sum_by(gs.len(), |k| st.town_prod_year[(i, gs[k].0)] / gs[k].1)
+        }
+    };
+    let mut best = act[0];
+    let mut top = (score(best), st.pop[best]);
+    for &i in &act[1..] {
+        let s = (score(i), st.pop[i]);
+        if s.0 > top.0 || (s.0 == top.0 && s.1 > top.1) {
+            best = i;
+            top = s;
+        }
+    }
+    best
 }
 
 /// What the island has made of good `g` since the start, as idea `t` reads it:
@@ -132,12 +209,12 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         // its year with no draw of its own. A run with no edits has no pins,
         // and then this is the port's loop, draw for draw
         let pinned = if st.by_hand.pins.is_empty() { Pinned::Free } else { crate::edits::pin_says(st, crate::edits::Idea::Tech(t), year) };
-        // nothing is sought before the year the content says (the overlay's
-        // `found_after`; never in the port's content; under `tree.causes` the
-        // world's year while ideas come by sea, `sought_from`), and managed
+        // nothing is sought before the year the content says (`sought_from`:
+        // history's, moved by the world's pace, under `tree.causes`; the overlay's
+        // `found_after` otherwise, never in the port's content), and managed
         // woodland only with its rule on (woods, docs/rules/woods.md): no
         // number is drawn for it
-        if year < sought_from(C, t) ||!crate::woods::sought(C, P, t) {
+        if year < sought_from(C, P, t) || !crate::woods::sought(C, P, t) {
             if pinned == Pinned::Find && crate::woods::sought(C, P, t) {
                 crate::edits::find_pinned(st, C, t, year, events);
                 if st.tech_year[t] == year {
@@ -149,12 +226,14 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         }
         let X0 = st.disc_X0.row(t).to_vec();
         let req: Vec<usize> = (0..C.G).filter(|&g| X0[g] > 0.0).collect();
-        // an idea with parents (`needs`: the rungs of step 4's stage 3, laid only
-        // under `tasks.rungs`) waits on them; one with parents and no goods is
-        // found by the one chance at a progress of 1 once every parent is known
+        // an idea with parents (`needs`) waits on them; under the older rule one
+        // with parents and no goods is found by the one chance at a progress of
+        // 1 once every parent is known. Under `tree.causes` the schedule's gate
+        // (`ready`): its year, its parents and the goods of its practice in use
         let parents = C.tech_needs.get(t).map_or(&[][..], |v| &v[..]);
         let parents_wait = parents.iter().any(|&p| !parent_known(st, C, p));
-        if req.is_empty() && parents.is_empty() {
+        let waits_on_nothing = if C.causes { sought_from(C, P, t) <= 0 && parents.is_empty() && C.tech_uses.get(t).is_none_or(|u| u.is_empty()) } else { req.is_empty() && parents.is_empty() };
+        if waits_on_nothing {
             if pinned == Pinned::Find {
                 crate::edits::find_pinned(st, C, t, year, events);
                 if st.tech_year[t] == year {
@@ -164,8 +243,12 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
             }
             continue;
         }
-        let min_ratio = req.iter().map(|&g| made_for(st, C, t, g) / X0[g]).fold(f64::INFINITY, f64::min);
-        let progress = if parents_wait { 0.0 } else if req.is_empty() { 1.0 } else { min_ratio.max(0.0) };
+        let progress = if C.causes {
+            if ready(st, C, P, t, year) { 1.0 } else { 0.0 }
+        } else {
+            let min_ratio = req.iter().map(|&g| made_for(st, C, t, g) / X0[g]).fold(f64::INFINITY, f64::min);
+            if parents_wait { 0.0 } else if req.is_empty() { 1.0 } else { min_ratio.max(0.0) }
+        };
         let hz = chance(P, progress);
         let hit = random(rng) < hz;
         // a pinned idea takes its year's number as the loop would, so that the
@@ -182,20 +265,25 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         }
         if hit {
             let act: Vec<usize> = (0..st.T_max).filter(|&i| st.town_active[i]).collect();
-            // the likeliest place is the one handling most of the ingredients,
-            // but any town that handles them at all has a chance (an idea with
-            // parents and no goods: the town that knows its parents best)
-            let w: Vec<f64> = act
-                .iter()
-                .map(|&i| {
-                    let score = if req.is_empty() { parents.iter().map(|&p| st.know[(i, p)]).sum() } else { pairwise_sum_by(req.len(), |k| st.town_prod_year[(i, req[k])] / X0[req[k]]) };
-                    let v = score + 1e-9 * st.pop[i];
-                    v * v
-                })
-                .collect();
-            let total: f64 = crate::util::pairwise_sum(&w);
-            let p: Vec<f64> = w.iter().map(|&x| x / total).collect();
-            let i = act[choice_p(rng, &p)];
+            let i = if C.causes {
+                // the town that makes most of what it waits on (docs/designs/schedule.md)
+                finding_town(st, C, t, &act)
+            } else {
+                // the likeliest place is the one handling most of the ingredients,
+                // but any town that handles them at all has a chance (an idea with
+                // parents and no goods: the town that knows its parents best)
+                let w: Vec<f64> = act
+                    .iter()
+                    .map(|&i| {
+                        let score = if req.is_empty() { parents.iter().map(|&p| st.know[(i, p)]).sum() } else { pairwise_sum_by(req.len(), |k| st.town_prod_year[(i, req[k])] / X0[req[k]]) };
+                        let v = score + 1e-9 * st.pop[i];
+                        v * v
+                    })
+                    .collect();
+                let total: f64 = crate::util::pairwise_sum(&w);
+                let p: Vec<f64> = w.iter().map(|&x| x / total).collect();
+                act[choice_p(rng, &p)]
+            };
             st.know[(i, t)] = st.know[(i, t)].max(0.25);
             st.tech_year[t] = year;
             st.tech_town[t] = i as i64;

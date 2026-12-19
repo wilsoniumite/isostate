@@ -2232,7 +2232,7 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 # a town as an invention is; a town's yearly hazard of death of children, the working ages and the old is
 # lowered by `exp(-medicine x know x food)` (`ages::hazards`), so a poor town gains less of it.
 # In the game the Matter world lays each on the ideas it waited on in history, its parents, and on no total
-# of goods (crates/isostate-matter/data/choices.toml, [[medicine]]; since 19 December 2026). The thresholds
+# of goods (crates/isostate-matter/data/choices.toml, [[idea]], as every idea of this file the game plays; since 19 December 2026). The thresholds
 # below are the thirty goods' only, which the tests play: each on one good, read once (4 December 2026) off
 # a sweep of islands 1 to 8 with the people played and the calendar's medicine (`--set people.played=true`,
 # 6c16d7b), so that the median island's expected year of finding under the tree's hazard is the idea's aim

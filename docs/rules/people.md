@@ -22,11 +22,11 @@ Births are on [births.md](births.md); new towns and the people who go with a dis
 
 **Crowding** (`peopling::crowding_term`) is `town_deaths × townsfolk share × townsfolk / (townsfolk + town_size)`. Drains and clean water (`peopling::drains`) take it away between 4 and 10 baskets a head.
 
-**Medicine** is three ideas of the tree in `data/content.toml`, stage 6, each with a `medicine` line of three strengths. In the game the Matter world lays each on the ideas it waited on in history, its parents, and on no total of goods (`crates/isostate-matter/data/choices.toml`, `[[medicine]]`, which the export writes into the world as `[[tech]]` entries): once every parent is known on the island, the one chance of finding draws for it each year, and it spreads as any idea does ([tree.md](tree.md)). A town gains medicine only as far as it is fed.
+**Medicine** is three ideas of the tree in `data/content.toml`, stage 6, each with a `medicine` line of three strengths. In the game the Matter world lays each on the ideas it waited on in history, its parents, and on no total of goods (`crates/isostate-matter/data/choices.toml`, `[[idea]]`, which the export writes into the world as `[[tech]]` entries, as it does every idea of the tree the game plays): it is found not before history's year (1865, 1935 and 1962), once every parent is known on the island, at the one chance, and it spreads as any idea does ([tree.md](tree.md), [designs/schedule.md](../designs/schedule.md)). A town gains medicine only as far as it is fed.
 
 | idea | waits on, in the game | why (`choices.toml` gives the sources) | strengths: children, working ages, old |
 |---|---|---|---|
-| `germ_theory` | the gasworks, the soda glass works | Koch's slides, dishes and coal-tar stains; Lister's carbolic, from coal tar | 0.74, 0.43, 0.15 |
+| `germ_theory` | the gasworks, the sheet glass works (soda glass) | Koch's slides, dishes and coal-tar stains; Lister's carbolic, from coal tar | 0.74, 0.43, 0.15 |
 | `antibiotics` | the germ theory, the central station | the sulfonamides, a dye works' find; penicillin from tanks stirred and aired by motors | 1.04, 0.34, 0.08 |
 | `modern_medicine` | antibiotics, the vacuum tube works | the coronary care unit's monitors, the electrocardiograph, the X-ray set | 2.05, 1.01, 0.67 |
 
@@ -49,7 +49,7 @@ Students of 18 go to the university's seat (`ages::students`, [state.md](state.m
 | `PROFILE`, cap | 17 values, 0.9 | each group's hazard over its broad group's; the most it can be | picked by hand |
 | `ages.food_full`, `people.y_still` | 6, 1.3 | food is full at 6 × the bare living, `y_still` | picked by hand (no life table carries an income); `y_still` tuned under an older rule |
 | medicine's strengths | table above | each the log of a broad group's hazard in one table over the next | Farr's 49, then England and Wales 1930-32, 1950-52 and 2017-19: ONS, "Past and projected numbers surviving at exact age from the 2022-based England and Wales life tables" (2026), both sexes the mean |
-| medicine's parents | table above | the ideas each waits on in the game | picked by hand from history, each with its source (`choices.toml`, `[[medicine]]`) |
+| medicine's parents | table above | the ideas each waits on in the game | picked by hand from history, each with its source (`choices.toml`, `[[idea]]`) |
 | medicine's thresholds, the tests' thirty goods only | above | units made since 1750 | read once so that the median 30-goods island found each near 1880, 1940, 1970 |
 | `town_deaths`, `town_size`, `ages.toll` | 0.012, 10,000; 1.6, 0.7, 1.0 | crowding's deaths a head, the townsfolk at half of them, each group's part | picked by hand |
 | `clean_from`, `clean_span` | 4, 6 | drains from 4 baskets, done 6 later | picked by hand |
@@ -70,7 +70,6 @@ Students of 18 go to the university's seat (`ages::students`, [state.md](state.m
 - The start dies like England of 1681, life about 32, where England in 1750 lived 37 to 40. A cause of deaths that is not food (the retreat of epidemics, inoculation) is missing.
 - A year of age dies at its five-year group's hazard: a step every five years where a table is smooth.
 - Medicine is three steps, each known whole within a generation, where life rose steadily: a settled island that finds the germ theory about 1880 lives 59 years in 1900, where England and Wales lived about 48 in 1900-02 and reached 60 only in 1930-32.
-- Antibiotics and modern medicine wait on the central station, the second through the vacuum tube, whose works wait on electricity made. The central station waits on 630 loads of electrical goods and 190 million of coal, totals in the thirty goods' units: of the six settled histories played on 19 December 2026 (planets 1 to 3, main and nudged by nothing) two found it, so four never found antibiotics and none found modern medicine. When the central station is laid on its own causes, they follow.
-- The germ theory follows its parents by the one chance alone, a mean of 5.6 years. Planet 2's settled start has the gasworks in 1821 and soda glass in 1830 and finds it in 1832; history had both by then and waited a generation for Pasteur.
+- The central station waits on the dynamo, the lamp and the high-pressure engine and on its year, 1879: 1890 to 1897 on planets 1 to 3, both starts (the schedule, 19 December 2026). Antibiotics follow from 1937 to 1943 (history 1935) and modern medicine from 1962 to 1968 (history 1962); the germ theory comes from 1878 to 1892 (history 1865). Medicine no longer answers to the region: a region poorer or richer than Europe finds it at Europe's time, and only its food decides what it gains.
 - A town loses medicine it knows when its food falls.
 - `y_still`, `food_full`, crowding, dearth and migration are picked by hand, and `y` is income a head of the whole town. **Incomes from work and property, one rule for every need** replaces them.

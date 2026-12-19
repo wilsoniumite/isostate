@@ -6,6 +6,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
 
+**Inventions keep history's calendar.** No invention comes before history had it. After its year it comes where the region makes what it needs, once its forerunners are known. A colony can run late, but never early. Nylon no longer turns up in 1804, to the hosiers' quiet relief.
+
 **Builders expect prices to fall.** A new factory now counts on its prices falling to what its goods cost to make. It reckons the years a gap lasts, as gaps have lasted in the region. Trades no longer wait for a yearly allowance to grow. Builders still think scarce goods are a gold mine, just a smaller one.
 
 **Factories grow on their own profits.** A factory pays for its own growth out of what it earns. The town's savers put their money into new factories and young ones. The savers find this very restful.

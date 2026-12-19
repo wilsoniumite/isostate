@@ -226,8 +226,13 @@ pub fn find_pinned(st: &mut State, C: &Content, t: usize, year: i64, events: &mu
 /// The town a pin finds idea `t` of the tree in (`find_pinned`), which the
 /// island's timeline also finds it in when it is dragged to now
 /// (`island_ideas`): the town that handled most of the idea's goods last year,
-/// against their thresholds. It only reads.
+/// against their thresholds; under `tree.causes` the town the schedule would
+/// find it in (`tech::finding_town`). It only reads.
 pub fn pinned_town(st: &State, C: &Content, t: usize) -> Option<usize> {
+    if C.causes {
+        let act: Vec<usize> = (0..st.T_max).filter(|&i| st.town_active[i]).collect();
+        return (!act.is_empty()).then(|| crate::tech::finding_town(st, C, t, &act));
+    }
     let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(t, g)] > 0.0).collect();
     let mut best: Option<(f64, usize)> = None;
     for i in (0..st.T_max).filter(|&i| st.town_active[i]) {

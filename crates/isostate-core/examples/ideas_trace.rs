@@ -5,6 +5,8 @@
 //! it, and every idea not found with how far it came. For medicine's ideas
 //! (docs/rules/people.md): what each waited on, on each planet.
 //!
+//! Each row says the slowest year since the last row, in seconds by the clock, and the works alive.
+//!
 //! With `--prices`, each good's price too (the mean over the towns that price it) and its makers'
 //! capacity a month by method, so a good that stops being made says why.
 //!
@@ -48,12 +50,15 @@ fn main() {
         print!(" {:>12} {:>10}", format!("{n} sum"), "year");
     }
     println!();
+    let mut slow = 0.0f64;
     while sim.year <= end {
+        let t0 = std::time::Instant::now();
         for month in 0..12 {
             sim::run_month(&mut sim, month).expect("a month");
         }
         let year = sim.year;
         sim::end_year(&mut sim);
+        slow = slow.max(t0.elapsed().as_secs_f64());
         if year < from || ((year - 1750) % every != 0 && year != end) {
             continue;
         }
@@ -63,6 +68,8 @@ fn main() {
         let us = st.series.get("urban_share");
         let urban = us[t1.saturating_sub(12)..t1.min(us.len())].iter().copied().filter(|x| x.is_finite()).sum::<f64>() / 12.0;
         print!("{:>5} {:>9.0} {:>5.1} {:>6.2} {:>6.2}", year, a.people, a.life, a.school, urban);
+        print!(" slowest {slow:.2}s works {}", st.f_alive.iter().filter(|&&x| x).count());
+        slow = 0.0;
         for &g in &gi {
             let y: f64 = (0..st.T_max).map(|t| st.town_prod_year[(t, g)]).sum();
             print!(" {:>12.0} {:>10.0}", st.cumprod[g], y);

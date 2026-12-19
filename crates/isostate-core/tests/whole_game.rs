@@ -15,19 +15,22 @@
 //!   begun by then (`Content::good_begun`; a good of a later idea that no one
 //!   has found cannot have a maker yet).
 //!
-//! The gate asked for 1750 to 1800: landfall plays that; the settled start
-//! plays to 1775, since a year of it costs some seconds and the test is to
-//! stay near two minutes (`last`).
+//! The gate asked for 1750 to 1800: landfall plays that and on to 1825; the
+//! settled start plays to 1775, since a year of it costs some seconds and the
+//! test is to stay near two minutes (`last`).
 
 use isostate_core::params::Rules;
 use isostate_core::save::{self, Game, Switches};
 
-/// The last year played: 1800 at landfall, which the gate asks for and which
-/// one town plays quickly; 1775 on the settled start, whose six towns cost
-/// some seconds a year (by 1775 a landfall colony has not yet a maker for
-/// three quarters of its goods).
+/// The last year played: 1825 at landfall, past the 1800 the gate asks for,
+/// which a colony of a few towns plays quickly; 1775 on the settled start,
+/// whose six towns cost some seconds a year. By 1775 a landfall colony has not
+/// yet a maker for three quarters of its goods, nor by 1800 since ideas keep
+/// history's schedule: a colony that makes no iron finds none of the iron
+/// trades, which wait on iron in use (docs/designs/schedule.md), and planet
+/// 7's digs no iron ore before 1800.
 fn last(landfall: bool) -> i64 {
-    if landfall { 1800 } else { 1775 }
+    if landfall { 1825 } else { 1775 }
 }
 /// The year the game is saved in, at the end of June.
 const SAVED: i64 = 1760;
@@ -173,6 +176,6 @@ fn the_settled_start_plays_to_1775_and_saves_honestly() {
 }
 
 #[test]
-fn landfall_plays_to_1800_and_saves_honestly() {
+fn landfall_plays_to_1825_and_saves_honestly() {
     whole_game(true);
 }

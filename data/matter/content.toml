@@ -1471,7 +1471,7 @@ A0 = 1.0
 known = false
 group = "iron"
 fixed_inputs = true
-discover = { iron = 15000 }
+uses = ["iron"]
 
 # cpd:H2SO4: matter's "the lead chamber" (from 1860), 18.1 of its units a load; 0.1599 hours a load
 # folded: cpd:SO2 11.8224 by "burn sulfur"
@@ -1490,7 +1490,7 @@ known = false
 group = "coal"
 fixed_inputs = true
 needs = ["make_el_s"]
-discover = { iron = 30000 }
+uses = ["iron"]
 
 # cpd:HCl: matter's "salt cake (Leblanc, first step)" (from 1860), 18.1 of its units a load; 0.3688 hours a load; 50.0 per cent of the row's cost, beside cp:Sulfate:Na 35.2577
 # folded: crushed:303 3.7399 by "crush anthracite field ore, rich, 50 m"; heat:600 41.9117 by "burn anthracite (dry and ash-free) with hot blast in fireclay at 600 C"; min:anthracite (dry and ash-free) 3.2313 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.0264 by "a water wheel"
@@ -1510,7 +1510,7 @@ known = false
 group = "coal"
 fixed_inputs = true
 needs = ["make_cpd_h2so4"]
-discover = { iron = 30000 }
+uses = ["iron"]
 
 # el:Cl: matter's "the Deacon process" (from 1860), 18.1 of its units a load; 0.0996 hours a load
 # folded: crushed:303 0.1042 by "crush anthracite field ore, rich, 50 m"; heat:600 1.1678 by "burn anthracite (dry and ash-free) with hot blast in fireclay at 600 C"; min:anthracite (dry and ash-free) 0.0900 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.0007 by "a water wheel"
@@ -1530,7 +1530,7 @@ known = false
 group = "iron"
 fixed_inputs = true
 needs = ["make_cpd_hcl"]
-discover = { iron = 30000 }
+uses = ["iron"]
 
 # cp:Oxide:Ca: matter's "roast gypsum bed ore, lean at 850 C" (from 1750), 18.1 of its units a load; 0.4501 hours a load
 # folded: crushed:303 0.1395 by "crush anthracite field ore, rich, 50 m"; crushed:383 42.2535 by "crush gypsum bed ore, lean"; heat:1000 0.9079 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; min:anthracite (dry and ash-free) 0.1206 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.1008 by "a water wheel"
@@ -1568,7 +1568,7 @@ known = false
 group = "coal"
 fixed_inputs = true
 needs = ["make_cpd_h2so4"]
-discover = { iron = 30000 }
+uses = ["iron"]
 
 # el:Zn: matter's "fire-refine condensate from calcine of smithsonite" (from 1750), 18.1 of its units a load; 2.8403 hours a load
 # folded: crushed:162 242.6013 by "crush zinc oxide ore ore, rich"; crushed:303 27.5680 by "crush anthracite field ore, rich, 50 m"; heat:1000 142.9475 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; heat:400 56.7815 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 400 C"; heat:600 14.9361 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 600 C"; min:anthracite (dry and ash-free) 23.8187 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:smithsonite 39.5198 by "gravity separation of crushed zinc oxide ore ore, rich"; mix:ZnMetal1.521647e1,CdMetal4.578678e-2 18.5649 by "smelt calcine of smithsonite with carbon at 1000 C"; mix:ZnOxide1.223011e1,CdOxide3.680074e-2 25.6646 by "calcine smithsonite at 400 C"; work 5.3524 by "a water wheel"
@@ -1753,7 +1753,7 @@ A0 = 1.0
 known = false
 group = "iron"
 fixed_inputs = true
-discover = { iron = 15000 }
+uses = ["iron"]
 
 # el:Pb: matter's "fire-refine bullion from calcine of galena at 600 C" (from 1750), 18.1 of its units a load; 2.0448 hours a load
 # folded: crushed:153 201.8247 by "crush sedimentary exhalative lead, zinc and silver ore, rich, 50 m"; crushed:303 3.2504 by "crush anthracite field ore, rich, 50 m"; heat:600 36.0056 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 600 C"; min:anthracite (dry and ash-free) 2.8083 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:galena 21.7971 by "gravity separation of crushed sedimentary exhalative lead, zinc and silver ore, rich, 50 m"; mix:AgMetal1.062894e-2,PbMetal4.819259e0,BiMetal1.449401e-3 18.4962 by "smelt calcine of galena with carbon at 600 C"; mix:AgMetal9.867763e-3,PbOxide4.474133e0,BiOxide1.345604e-3 20.3295 by "roast galena at 650 C"; work 4.0308 by "a water wheel"
@@ -1789,7 +1789,7 @@ A0 = 1.0
 known = false
 group = "coal"
 fixed_inputs = true
-discover = { iron = 15000 }
+uses = ["iron"]
 
 # el:Co: matter's "smelt CoO with carbon at 1400 C" (from 1930), 18.1 of its units a load; 24.4028 hours a load
 # folded: cp:Oxide:Co 23.4834 by "roast cobaltite at 650 C"; crushed:303 40.1298 by "crush anthracite field ore, rich, 50 m"; heat:1400 77.6678 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1400 C"; min:anthracite (dry and ash-free) 34.6721 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:cobaltite 51.9972 by "gravity separation of crushed cobalt, nickel, arsenide and silver veins ore, rich, 50 m"; work 101.7187 by "a water wheel"
@@ -1809,7 +1809,7 @@ known = false
 group = "iron"
 fixed_inputs = true
 needs = ["make_crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m", "make_mat_carbide"]
-discover = { iron = 30000 }
+uses = ["iron"]
 
 # el:Cr: matter's "reduce to a sponge Cr2O3 with carbon at 1600 C" (from 1860), 18.1 of its units a load; 3.5630 hours a load
 # folded: cp:Oxide:Cr 33.0675 by "roast calcine of podiform chromite ore, rich, 50 m with soda and leach"; crushed:303 90.6275 by "crush anthracite field ore, rich, 50 m"; crushed:99 63.6578 by "crush podiform chromite ore, rich, 50 m"; heat:1000 144.5201 by "burn anthracite (dry and ash-free) with hot blast in fireclay at 1000 C"; heat:1600 240.6539 by "burn anthracite (dry and ash-free) with hot blast in magnesia and dolomite (basic) at 1600 C"; heat:400 25.5428 by "burn anthracite (dry and ash-free) with hot blast in fireclay at 400 C"; min:anthracite (dry and ash-free) 78.3022 by "wash coal of crushed anthracite field ore, rich, 50 m"; mix:MgOxide1.124094e0,SiOxide6.831057e-1,CrOxide7.836335e0,FeOxide3.984458e0 65.3261 by "calcine podiform chromite ore, rich, 50 m at 400 C"; work 0.8738 by "a water wheel"
@@ -1828,7 +1828,7 @@ A0 = 1.0
 known = false
 group = "iron"
 fixed_inputs = true
-discover = { iron = 15000 }
+uses = ["iron"]
 
 # el:Sb: matter's "smelt Sb2O3 with carbon at 800 C" (from 1750), 18.1 of its units a load; 3.6409 hours a load
 # folded: cp:Oxide:Sb 22.1096 by "roast stibnite at 650 C"; crushed:210 430.7462 by "crush antimony vein ore, rich, 50 m"; crushed:303 5.9128 by "crush anthracite field ore, rich, 50 m"; heat:800 51.9843 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 800 C"; min:anthracite (dry and ash-free) 5.1087 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:stibnite 25.7640 by "gravity separation of crushed antimony vein ore, rich, 50 m"; work 10.1274 by "a water wheel"
@@ -1866,7 +1866,7 @@ known = false
 group = "iron"
 fixed_inputs = true
 needs = ["make_cpd_h2so4"]
-discover = { iron = 30000 }
+uses = ["iron"]
 
 # mat:tool_steel: matter's "tool steel (1.2% carbon, hardened) by forge, quench and temper a high-carbon steel" (from 1750), 18.1 of its units a load; 0.6678 hours a load
 # folded: crushed:303 2.7819 by "crush anthracite field ore, rich, 50 m"; heat:1000 18.1000 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; min:anthracite (dry and ash-free) 2.4036 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.0196 by "a water wheel"
@@ -1904,7 +1904,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_cr", "make_furnace_1600"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # mat:carbide: matter's "cemented carbide (tungsten carbide in cobalt) by carburise tungsten, press with cobalt and sinter" (from 1930), 18.1 of its units a load; 0.6399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -1922,7 +1922,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_furnace_1600"]
-discover = { electricity = 30000 }
+uses = ["electricity"]
 
 # mat:bronze: matter's "bronze (copper and 12% tin) by melt and cast" (from 1750), 18.1 of its units a load; 0.6838 hours a load
 # folded: crushed:303 4.2882 by "crush anthracite field ore, rich, 50 m"; heat:1200 18.1000 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; min:anthracite (dry and ash-free) 3.7050 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.0303 by "a water wheel"
@@ -1994,7 +1994,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_cr", "make_el_ni", "make_furnace_1600"]
-discover = { electricity = 60000 }
+uses = ["electricity"]
 
 # mat:porcelain: matter's "porcelain by body of kaolin, feldspar and quartz, fired hard" (from 1750), 18.1 of its units a load; 1.5075 hours a load
 # folded: crushed:303 112.2240 by "crush anthracite field ore, rich, 50 m"; crushed:357 24.7666 by "crush fireclay and kaolin ore, rich"; heat:1400 217.2000 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1400 C"; min:anthracite (dry and ash-free) 96.9615 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:kaolinite 11.1450 by "hand-sorting of crushed fireclay and kaolin ore, rich"; work 0.8456 by "a water wheel"
@@ -2032,7 +2032,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_min_magnesite"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # mat:firestone: matter's "firestone (dressed sandstone or ganister) by quarry and dress" (from 1750), 18.1 of its units a load; 0.0900 hours a load
 # plant: ceramics and glass (life 25 years, estimated); its hands' tools, a month of their wages; left out: 0.4286 hours to build and erect a load of monthly capacity
@@ -2067,7 +2067,7 @@ known = false
 group = "building"
 fixed_inputs = true
 needs = ["make_mat_glass"]
-discover = { tools = 30000 }
+uses = ["tools"]
 
 # mat:brickwork_lime: matter's "mix brickwork in lime mortar" (from 1750), 18.1 of its units a load; 0.0676 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -2100,7 +2100,7 @@ A0 = 1.0
 known = false
 group = "building"
 fixed_inputs = true
-discover = { tools = 15000 }
+uses = ["tools"]
 
 # mat:ashlar: matter's "mix stone masonry (dressed limestone in lime mortar)" (from 1750), 18.1 of its units a load; 0.2762 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -2133,7 +2133,7 @@ A0 = 1.0
 known = false
 group = "building"
 fixed_inputs = true
-discover = { tools = 15000 }
+uses = ["tools"]
 
 # mat:concrete: matter's "mix concrete (Portland cement)" (from 1830), 18.1 of its units a load; 0.0623 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -2151,7 +2151,7 @@ known = false
 group = "building"
 fixed_inputs = true
 needs = ["make_crushed_limestone_ore_typical"]
-discover = { tools = 30000 }
+uses = ["tools"]
 
 # mat:reinforced_concrete: matter's "mix reinforced concrete" (from 1900), 18.1 of its units a load; 0.0691 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -2169,7 +2169,7 @@ known = false
 group = "building"
 fixed_inputs = true
 needs = ["make_mat_concrete"]
-discover = { tools = 30000 }
+uses = ["tools"]
 
 # mat:hemp: matter's "hemp at 1.5 t a hectare by plough and sickle" (from 1750), 18.1 of its units a load; 8.4279 hours a load
 # folded: cp:Chloride:K 1.3804 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; cpd:NaNO3 4.3932 by "purify nitratine to NaNO3"; crushed:252 4.3041 by "crush phosphorite ore, rich"; crushed:270 64.0409 by "crush nitrate caliche ore, rich"; draught 3.6200 by "a horse's draught"; min:francolite 1.9368 by "hand-sorting of crushed phosphorite ore, rich"; min:nitratine 4.4829 by "hand-sorting of crushed nitrate caliche ore, rich"; nat:K 0.7240 by "KCl spread"; nat:N 0.7240 by "Chile nitrate spread"; nat:P 0.1086 by "ground phosphate rock"; nat:co2 29.4767 by "draw carbon dioxide from the air"; nat:land 0.0121 by "a hectare of farmland, a year"; ore:252 4.3041 by "mine phosphorite ore, rich"; ore:261 57.5187 by "mine lithium brine ore, rich, 50 m"; ore:270 64.0409 by "mine nitrate caliche ore, rich"; work 0.2721 by "a water wheel"
@@ -2241,7 +2241,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_s"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # mat:synthetic_rubber: matter's "rubber, synthetic (styrene-butadiene) by crack, polymerise, vulcanise" (from 1950), 18.1 of its units a load; 0.3344 hours a load
 # folded: heat:600 452.5000 by "burn methane with cold blast in fireclay at 600 C"; min:methane 21.3220 by "gas plant of natural gas field ore, rich, 54 m"
@@ -2260,7 +2260,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_c2h6"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # mat:pvc: matter's "PVC by chlorinate ethylene, polymerise" (from 1940), 18.1 of its units a load; 0.2955 hours a load
 # folded: heat:400 362.0000 by "burn methane with cold blast in fireclay at 400 C"; min:methane 14.2147 by "gas plant of natural gas field ore, rich, 54 m"
@@ -2279,7 +2279,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_c2h6", "make_el_cl"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # mat:polyethylene: matter's "polyethylene by crack ethane, polymerise" (from 1940), 18.1 of its units a load; 0.2556 hours a load
 # folded: heat:1000 452.5000 by "electric heat at 1000 C"
@@ -2298,7 +2298,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_c2h6"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # mat:nylon: matter's "nylon by adipic acid and hexamethylenediamine, polymerise and draw" (from 1940), 18.1 of its units a load; 0.4878 hours a load
 # folded: cpd:C8H18 13.7036 by "refine crude oil"; heat:400 1133.9983 by "burn methane with cold blast in fireclay at 400 C"; min:crude oil 54.2354 by "separate oil from water of oil field ore, rich, 60 m"; min:methane 44.5288 by "gas plant of natural gas field ore, rich, 54 m"
@@ -2316,7 +2316,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # mat:silicon_solar: matter's "silicon, solar (99.9999%) by reduce the chloride on hot rods with hydrogen" (from 1960), 18.1 of its units a load; 9.4314 hours a load
 # folded: cp:Chloride:Si 109.4861 by "silicon tetrachloride"; cp:Oxide:Si 38.7218 by "purify quartz to SiO2"; el:H 2.7150 by "reform methane with steam"; heat:1000 99.8264 by "electric heat at 1000 C"; heat:1200 159.6660 by "electric heat at 1200 C"
@@ -2335,7 +2335,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_cl"]
-discover = { electricity = 30000 }
+uses = ["electricity"]
 
 # mat:silicon_electronic: matter's "silicon, electronic (99.9999999%) by zone-refine and draw a single crystal" (from 1960), 18.1 of its units a load; 1.3638 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -2353,7 +2353,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_furnace_1600", "make_mat_silicon_solar"]
-discover = { electricity = 45000 }
+uses = ["electricity"]
 
 # mat:steel_magnet: matter's "magnet steel (1% carbon, hardened) by harden and magnetise a carbon steel" (from 1860), 18.1 of its units a load; 1.0619 hours a load
 # folded: crushed:303 15.1705 by "crush anthracite field ore, rich, 50 m"; heat:1600 54.3000 by "burn anthracite (dry and ash-free) with hot blast in magnesia and dolomite (basic) at 1600 C"; min:anthracite (dry and ash-free) 13.1073 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.1071 by "a water wheel"
@@ -2372,7 +2372,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # mat:ferrite_magnet: matter's "ferrite magnet (barium ferrite) by sinter barium carbonate and iron oxide" (from 1960), 18.1 of its units a load; 1.4315 hours a load
 # folded: cp:Carbonate:Ba 3.2137 by "witherite from black ash"; cp:Sulfate:Ba 3.8007 by "purify barite to BaSO4"; cpd:BaS 2.7585 by "black ash from barite"; crushed:45 37.0179 by "crush banded iron formation ore, rich, 50 m"; heat:1000 13.8144 by "electric heat at 1000 C"; heat:1400 90.5000 by "electric heat at 1400 C"; heat:200 0.5461 by "a heat pump"; min:barite 3.8783 by "froth flotation of crushed bedded barite ore, rich, 50 m"; min:hematite 15.6030 by "high-intensity magnetic separation of crushed banded iron formation ore, rich, 50 m"; work 1.6844 by "a motor"
@@ -2391,7 +2391,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_crushed_bedded_barite_ore_rich_50_m", "make_heat_pump"]
-discover = { electricity = 45000 }
+uses = ["electricity"]
 
 # mat:ndfeb: matter's "neodymium magnet by melt, mill, press in a field and sinter" (from 1990), 18.1 of its units a load; 6.3028 hours a load
 # folded: cp:Oxide:B 0.5947 by "boric oxide from boric acid"; cp:Oxide:Nd 5.7482 by "leach calcine of bastnaesite with sulfuric acid"; cpd:H3BO3 1.0563 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; crushed:231 619.0524 by "crush carbonatite ore, rich, 50 m"; el:B 0.1810 by "smelt B2O3 with carbon at 2200 C"; el:Nd 4.8297 by "smelt Nd2O3 with carbon at 2500 C"; heat:1200 90.5000 by "electric heat at 1200 C"; heat:200 3.4552 by "a heat pump"; heat:2200 10.8750 by "electric heat at 2200 C"; heat:2500 41.2786 by "electric heat at 2500 C"; heat:400 1.9212 by "burn methane with cold blast in fireclay at 400 C"; heat:800 96.1964 by "electric heat at 800 C"; min:bastnaesite 69.3339 by "froth flotation of crushed carbonatite ore, rich, 50 m"; min:methane 0.0754 by "gas plant of natural gas field ore, rich, 54 m"; mix:YOxide5.951478e-3,LaOxide1.963988e0,CeOxide2.916224e0,PrOxide2.559135e-1,NdOxide7.141773e-1,SmOxide4.761182e-2,EuOxide5.951478e-3,GdOxide1.190296e-2,TbOxide1.190296e-3,DyOxide1.190296e-3,ThOxide1.190296e-2 53.1569 by "calcine bastnaesite at 800 C"; work 26.5653 by "a motor"
@@ -2411,7 +2411,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_h2so4", "make_heat_pump"]
-discover = { electricity = 45000 }
+uses = ["electricity"]
 
 # nat:beeswax: matter's "keep bees for their wax" (from 1750), 18.1 of its units a load; 54.3000 hours a load
 # ground: land 3.6200
@@ -2641,7 +2641,7 @@ known = false
 group = "textiles"
 fixed_inputs = true
 needs = ["make_mat_nylon"]
-discover = { cloth = 30000 }
+uses = ["cloth"]
 
 # prod:furnace:1200: matter's "lined with firestone (dressed sandstone or ganister)" (from 1750), 1.81 of its units a load; 0.0299 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -2761,7 +2761,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { electricity = 15000 }
+uses = ["electricity"]
 
 # prod:floor: matter's "floor on prod:arch:6:0.125" (from 1750), 8.69135616 of its units a load; 0.0988 hours a load
 # folded: prod:arch:6:0.125 3.9111 by "timber, hardwood (oak) arch"
@@ -3028,7 +3028,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_carbide"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:light_engine:petrol: matter's "petrol engine of steel, 0.25% carbon" (from 1880), 15.0833333 of its units a load; 1.8407 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3045,7 +3045,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:machine:hoist: matter's "a steam crane of 10 tons in the works" (from 1751), 1 of its units a load; 1246.3424 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3080,7 +3080,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_wire_copper"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:machine:cutter: matter's "an electric chain coal cutter" (from 1870), 1 of its units a load; 1.0862 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3098,7 +3098,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_natural_rubber", "make_mat_wire_copper"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:machine:coal_cutter: matter's "Firth's pick machine, worked by compressed air" (from 1750), 1 of its units a load; 50.5786 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3131,7 +3131,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:machine:tractor: matter's "a Fordson tractor" (from 1880), 1 of its units a load; 57.9548 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3148,7 +3148,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:machine:lorry: matter's "a Ford Model TT lorry" (from 1880), 1 of its units a load; 1.8744 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3166,7 +3166,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_natural_rubber", "motor_vehicle"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:machine:combine: matter's "a horse-drawn combine of 7 ft" (from 1840), 1 of its units a load; 171.7341 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3183,7 +3183,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:machine:moving_line: matter's "Ford's moving assembly line" (from 1870), 1 of its units a load; 2062.8714 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3201,7 +3201,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_wire_copper"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:machine:automatic_machine: matter's "a machine tool controlled by tape" (from 1870), 1 of its units a load; 1.7446 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3219,7 +3219,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_glass", "make_mat_wire_copper"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:machine:robot: matter's "a Unimate robot arm" (from 1960), 1 of its units a load; 3.3500 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3237,7 +3237,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:machine:typewriter: matter's "a Sholes and Glidden typewriter" (from 1750), 1.20666667 of its units a load; 5.0896 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3287,7 +3287,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_mat_glass", "make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { machinery = 40000 }
+uses = ["machinery"]
 
 # prod:shelter: matter's "32 storeys" (from 1750), 35.5357079 of its units a load; 1.9888 hours a load
 # folded: prod:building:32 0.5923 by "32 storeys on timber, softwood (pine, spruce), stairs"
@@ -3339,7 +3339,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:dynamo: matter's "a self-excited dynamo, 50 kW" (from 1870), 1 of its units a load; 13.0431 hours a load
 # folded: mat:gutta_percha 10.0000 by "gather gutta-percha from wild trees"
@@ -3359,7 +3359,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_steel_magnet", "make_mat_wire_copper"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:inv:transformer: matter's "a transformer, 1 MVA" (from 1890), 1 of its units a load; 5.9556 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3377,7 +3377,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_wire_copper"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:induction_motor: matter's "an induction motor, 10 kW" (from 1890), 1 of its units a load; 9.4575 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3395,7 +3395,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_wire_copper"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:diesel_engine: matter's "a diesel engine, 100 kW" (from 1930), 1 of its units a load; 6.6155 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3413,7 +3413,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_machining_hard"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:solar_panel: matter's "a square metre of solar panel, 200 W, framed and mounted" (from 1990), 1 of its units a load; 0.0602 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3431,7 +3431,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_ag", "make_el_al", "make_mat_glass", "make_mat_polyethylene", "make_mat_silicon_solar", "make_mat_wire_copper"]
-discover = { machinery = 56000 }
+uses = ["machinery"]
 
 # prod:inv:lithium_battery: matter's "a lithium-ion battery, a kWh" (from 2000), 3.69387755 of its units a load; 0.5428 hours a load
 # folded: cp:Chloride:Li 2.3260 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; crushed:51 19.6108 by "crush ironstone of the coal measures ore, rich, 50 m"; el:Li 0.3694 by "electrolyse molten LiCl"; el:Mn 0.7388 by "blow in a converter condensate from calcine of ironstone of the coal measures ore, rich, 50 m"; heat:1000 39.3789 by "electric heat at 1000 C"; heat:2200 87.1778 by "electric heat at 2200 C"; mix:AlOxide5.336653e-1,SiOxide1.081494e0,CaOxide1.577907e-1,MnOxide1.105026e0,FeOxide1.005591e1 13.7974 by "roast ironstone of the coal measures ore, rich, 50 m at 850 C"; mix:CaMetal2.353965e0,MnMetal1.648509e1 0.8324 by "smelt calcine of ironstone of the coal measures ore, rich, 50 m with carbon at 2200 C"; work 0.0574 by "a motor"
@@ -3451,7 +3451,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_el_co", "make_el_ni", "make_mat_polyethylene"]
-discover = { electricity = 75000 }
+uses = ["electricity"]
 
 # prod:inv:heat_pump: matter's "a heat pump for a house, 8 kW of heat" (from 1950), 1 of its units a load; 0.1985 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3469,7 +3469,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor", "make_mat_wire_copper"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:stage_coach: matter's "a stage coach for six inside" (from 1750), 1 of its units a load; 137.0986 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3503,7 +3503,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_dynamo", "make_mat_glass", "make_mat_wire_copper"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:motor_ship: matter's "a diesel motor ship of 10,000 t" (from 1930), 1 of its units a load; 19907.4011 hours a load
 # folded: crushed:375 28137.3563 by "crush magnesite ore, rich, 50 m"; crushed:51 62558.8481 by "crush ironstone of the coal measures ore, rich, 50 m"; el:Mg 7070.1201 by "smelt calcine of magnesite ore, rich, 50 m with carbon at 2000 C"; el:Mn 2356.7067 by "blow in a converter condensate from calcine of ironstone of the coal measures ore, rich, 50 m"; heat:1000 191241.6838 by "electric heat at 1000 C"; heat:2000 252245.1582 by "electric heat at 2000 C"; heat:2200 278098.7047 by "electric heat at 2200 C"; heat:800 942682.6786 by "electric heat at 800 C"; mat:duralumin 471341.3393 by "aluminium alloy (duralumin) by melt, roll and age"; mix:AlOxide5.336653e-1,SiOxide1.081494e0,CaOxide1.577907e-1,MnOxide1.105026e0,FeOxide1.005591e1 44014.0583 by "roast ironstone of the coal measures ore, rich, 50 m at 850 C"; mix:CaMetal2.353965e0,MnMetal1.648509e1 2655.3107 by "smelt calcine of ironstone of the coal measures ore, rich, 50 m with carbon at 2200 C"; mix:MgOxide2.298045e1,SiOxide7.219450e-1,CaOxide5.424561e-1 14064.6886 by "calcine magnesite ore, rich, 50 m at 850 C"; prod:ship:150:diesel 10000.0000 by "aluminium alloy (duralumin) hull, 150 m, diesel"; work 265.6767 by "a motor"
@@ -3522,7 +3522,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_diesel_engine", "make_el_al"]
-discover = { electricity = 45000 }
+uses = ["electricity"]
 
 # prod:inv:safety_bicycle: matter's "a safety bicycle with pneumatic tyres" (from 1890), 1.292785 of its units a load; 0.0399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3540,7 +3540,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_natural_rubber"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:motor_car: matter's "a motor car as first built by hand, 15 kW" (from 1910), 1 of its units a load; 1.8303 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3558,7 +3558,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_light_engine_petrol", "make_mat_glass", "make_mat_natural_rubber"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:mass_car: matter's "a mass-made motor car, 15 kW (the Model T's kind)" (from 1930), 1 of its units a load; 1.1379 hours a load
 # folded: prod:inv:moving_line 0.0000 by "a moving assembly line, a works for 200,000 cars a year"
@@ -3577,7 +3577,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_induction_motor", "make_light_engine_petrol", "make_machining_hard", "make_mat_glass", "make_mat_natural_rubber"]
-discover = { machinery = 48000 }
+uses = ["machinery"]
 
 # prod:inv:motor_bus: matter's "a motor bus for forty" (from 1910), 1 of its units a load; 11.5771 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3595,7 +3595,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_light_engine_petrol", "make_mat_glass", "make_mat_natural_rubber"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:tractor: matter's "a farm tractor, 20 kW" (from 1920), 1 of its units a load; 2.4257 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3613,7 +3613,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_light_engine_petrol"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:combine_harvester: matter's "a self-propelled combine harvester" (from 1950), 1 of its units a load; 11.4668 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3631,7 +3631,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_diesel_engine", "make_mat_synthetic_rubber"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:inv:chainsaw: matter's "a petrol chainsaw" (from 1950), 1.56034483 of its units a load; 0.0275 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3649,7 +3649,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_light_engine_petrol"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:inv:hand_press: matter's "a wooden hand press with its type" (from 1750), 1 of its units a load; 73.3061 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3684,7 +3684,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:telegraph_instrument: matter's "a telegraph instrument and its battery" (from 1860), 1.06470588 of its units a load; 0.0399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3702,7 +3702,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_steel_magnet"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:telephone: matter's "a telephone set" (from 1880), 9.00497512 of its units a load; 0.0399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3720,7 +3720,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_steel_magnet", "make_mat_wire_copper"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:inv:phonograph: matter's "a gramophone" (from 1890), 2.58571429 of its units a load; 8.9597 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3737,7 +3737,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:wireless_telegraph: matter's "a wireless telegraph station" (from 1900), 1 of its units a load; 12.2386 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3755,7 +3755,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_dynamo", "make_mat_glass", "make_mat_wire_copper"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:vacuum_tube: matter's "a vacuum tube (a triode)" (from 1910), 595.394737 of its units a load; 0.0478 hours a load
 # folded: cp:Chloride:Ba 0.0931 by "BaO to BaCl2 with HCl"; cp:Oxide:Ba 0.0685 by "smelt calcine of bedded barite ore, rich, 50 m with carbon at 2000 C"; el:Ba 0.0595 by "electrolyse molten BaCl2"; heat:2000 0.3787 by "electric heat at 2000 C"; heat:400 0.0195 by "burn methane with cold blast in fireclay at 400 C"; min:methane 0.0008 by "gas plant of natural gas field ore, rich, 54 m"; mix:AlOxide4.519336e-1,SiOxide1.908292e0,BaOxide5.623883e0 0.0795 by "roast bedded barite ore, rich, 50 m at 650 C"
@@ -3774,7 +3774,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_hcl", "make_el_ni", "make_mat_glass", "make_mat_wire_copper", "make_mat_wire_tungsten"]
-discover = { electricity = 90000 }
+uses = ["electricity"]
 
 # prod:inv:radio_set: matter's "a valve radio set" (from 1930), 2.56664776 of its units a load; 0.0357 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3792,7 +3792,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_wire_copper", "make_transformer", "make_vacuum_tube"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:transistor: matter's "a discrete transistor" (from 1960), 16131.9073 of its units a load; 0.0399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3810,7 +3810,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_au", "make_el_ni", "make_mat_pvc", "make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { electricity = 90000 }
+uses = ["electricity"]
 
 # prod:inv:transistor_radio: matter's "a transistor radio" (from 1960), 70.499887 of its units a load; 0.0389 hours a load
 # folded: prod:inv:lead_acid_battery 0.0352 by "a lead-acid battery, a kWh"
@@ -3829,7 +3829,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_h2so4", "make_mat_ferrite_magnet", "make_mat_polyethylene", "make_mat_wire_copper", "make_transistor"]
-discover = { machinery = 48000 }
+uses = ["machinery"]
 
 # prod:inv:integrated_circuit: matter's "an integrated circuit of the 1960s, a few dozen transistors" (from 1960), 10584.7953 of its units a load; 0.0225 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3847,7 +3847,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_hf", "make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { electricity = 60000 }
+uses = ["electricity"]
 
 # prod:inv:microprocessor: matter's "a microprocessor (a computer on a chip)" (from 1980), 1720.53232 of its units a load; 0.0257 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3865,7 +3865,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_hf", "make_el_au", "make_mat_pvc", "make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { electricity = 90000 }
+uses = ["electricity"]
 
 # prod:inv:memory_chip: matter's "a memory chip" (from 1970), 1723.80952 of its units a load; 0.0257 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3883,7 +3883,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_hf", "make_mat_pvc", "make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { electricity = 75000 }
+uses = ["electricity"]
 
 # prod:inv:modern_processor: matter's "a processor of a billion transistors" (from 2010), 502.777778 of its units a load; 0.0233 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3901,7 +3901,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_hf", "make_mat_polyethylene", "make_mat_silicon_electronic", "make_mat_wire_copper"]
-discover = { electricity = 75000 }
+uses = ["electricity"]
 
 # prod:inv:television_set: matter's "a black-and-white television set" (from 1940), 1 of its units a load; 0.0529 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3919,7 +3919,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_glass", "make_mat_wire_copper", "make_transformer", "make_vacuum_tube"]
-discover = { machinery = 40000 }
+uses = ["machinery"]
 
 # prod:inv:colour_television: matter's "a colour television set" (from 1970), 1 of its units a load; 0.1026 hours a load
 # folded: cp:Oxide:Y 0.0050 by "leach xenotime with sulfuric acid"; crushed:237 7.4160 by "crush ion-adsorption clay ore, rich"; heat:200 0.0009 by "a heat pump"; min:xenotime 0.0133 by "high-intensity magnetic separation of crushed ion-adsorption clay ore, rich"; work 0.1967 by "a motor"
@@ -3938,7 +3938,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_h2so4", "make_heat_pump", "make_integrated_circuit", "make_mat_glass", "make_mat_polyethylene", "make_mat_wire_copper", "make_transistor"]
-discover = { electricity = 120000 }
+uses = ["electricity"]
 
 # prod:inv:flat_television: matter's "a flat-screen television with its own computer" (from 2010), 1.74499879 of its units a load; 0.0396 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3956,7 +3956,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_el_in", "make_mat_glass", "make_mat_polyethylene", "make_mat_wire_copper", "make_modern_processor"]
-discover = { machinery = 56000 }
+uses = ["machinery"]
 
 # prod:inv:personal_computer: matter's "a personal computer" (from 1990), 1.54082943 of its units a load; 0.0391 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3974,7 +3974,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_integrated_circuit", "make_mat_glass", "make_mat_polyethylene", "make_mat_wire_copper", "make_memory_chip", "make_microprocessor"]
-discover = { machinery = 56000 }
+uses = ["machinery"]
 
 # prod:inv:laptop: matter's "a laptop computer of the 2010s" (from 2010), 9.45614127 of its units a load; 0.0313 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -3992,7 +3992,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_el_in", "make_lithium_battery", "make_mat_glass", "make_mat_polyethylene", "make_mat_wire_copper", "make_memory_chip", "make_modern_processor"]
-discover = { machinery = 72000 }
+uses = ["machinery"]
 
 # prod:inv:mobile_phone: matter's "a mobile telephone" (from 2000), 66.0415222 of its units a load; 0.0320 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4010,7 +4010,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_integrated_circuit", "make_lithium_battery", "make_mat_polyethylene", "make_mat_wire_copper", "make_memory_chip", "make_microprocessor"]
-discover = { machinery = 56000 }
+uses = ["machinery"]
 
 # prod:inv:smartphone: matter's "a smartphone" (from 2010), 87.6173879 of its units a load; 0.1070 hours a load
 # folded: cp:Chloride:Ta 0.0073 by "chlorinate tantalite"; crushed:225 12.2619 by "crush rare-metal pegmatite ore, rich, 50 m"; el:Si 0.0007 by "smelt quartz with carbon at 2000 C"; el:Ta 0.0035 by "reduce TaCl5 with silicon at 600 C"; heat:1000 0.0065 by "electric heat at 1000 C"; heat:2000 0.0236 by "electric heat at 2000 C"; heat:600 0.0043 by "burn methane with cold blast in fireclay at 600 C"; min:methane 0.0002 by "gas plant of natural gas field ore, rich, 54 m"; min:tantalite 0.0066 by "gravity separation of crushed rare-metal pegmatite ore, rich, 50 m"; work 0.2960 by "a motor"
@@ -4029,7 +4029,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_el_au", "make_el_cl", "make_el_in", "make_lithium_battery", "make_mat_glass", "make_mat_ndfeb", "make_mat_wire_copper", "make_memory_chip", "make_modern_processor"]
-discover = { electricity = 165000 }
+uses = ["electricity"]
 
 # prod:inv:slide_rule: matter's "a slide rule" (from 1750), 82.2727273 of its units a load; 20.7430 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4062,7 +4062,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:incandescent_lamp: matter's "an incandescent lamp with a carbon filament, 60 W, lasting 600 hours" (from 1880), 643.898968 of its units a load; 0.0399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4080,7 +4080,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_glass"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:tungsten_lamp: matter's "a tungsten filament lamp, 60 W, lasting 1,000 hours" (from 1910), 632.424878 of its units a load; 0.0662 hours a load
 # folded: el:Ar 0.0632 by "liquefy and distil air"; work 8.1811 by "a motor"
@@ -4099,7 +4099,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_glass", "make_mat_wire_copper", "make_mat_wire_tungsten"]
-discover = { electricity = 60000 }
+uses = ["electricity"]
 
 # prod:inv:sewing_machine: matter's "a sewing machine" (from 1860), 1.20660382 of its units a load; 7.2059 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4116,7 +4116,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:washing_machine: matter's "an electric washing machine" (from 1950), 1 of its units a load; 0.1279 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4134,7 +4134,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_induction_motor", "make_mat_polyethylene", "make_mat_stainless", "make_mat_synthetic_rubber", "make_mat_wire_copper"]
-discover = { machinery = 48000 }
+uses = ["machinery"]
 
 # prod:inv:refrigerator: matter's "an electric refrigerator for a house" (from 1940), 1 of its units a load; 0.1103 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4152,7 +4152,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor", "make_mat_glass_wool", "make_mat_wire_copper"]
-discover = { machinery = 40000 }
+uses = ["machinery"]
 
 # prod:inv:vacuum_cleaner: matter's "an electric vacuum cleaner" (from 1910), 3.68260427 of its units a load; 0.0365 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4170,7 +4170,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor"]
-discover = { machinery = 24000 }
+uses = ["machinery"]
 
 # prod:inv:gas_cooker: matter's "a gas cooker" (from 1880), 1 of its units a load; 2.3130 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4187,7 +4187,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:microwave_oven: matter's "a microwave oven" (from 1970), 1.48319078 of its units a load; 0.0399 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4205,7 +4205,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_integrated_circuit", "make_mat_ferrite_magnet", "make_mat_glass", "make_mat_wire_copper"]
-discover = { machinery = 40000 }
+uses = ["machinery"]
 
 # prod:inv:air_conditioner: matter's "a room air conditioner" (from 1940), 1 of its units a load; 0.0662 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4223,7 +4223,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor", "make_mat_wire_copper"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:safety_lamp: matter's "a miner's safety lamp" (from 1820), 22.625 of its units a load; 16.3477 hours a load
 # folded: crushed:303 17.5350 by "crush anthracite field ore, rich, 50 m"; heat:1400 33.9375 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1400 C"; mat:glass_potash 2.2625 by "glass (potash, of the forest) by melt sand with wood ash and lime"; min:anthracite (dry and ash-free) 15.1502 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.1238 by "a water wheel"
@@ -4242,7 +4242,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:seed_drill: matter's "a horse-drawn seed drill" (from 1750), 1 of its units a load; 9.1963 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4275,7 +4275,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:reaper: matter's "a horse reaper" (from 1840), 1 of its units a load; 58.5174 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4292,7 +4292,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:milking_machine: matter's "a milking machine" (from 1920), 1 of its units a load; 0.0507 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4310,7 +4310,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_induction_motor", "make_mat_natural_rubber", "make_mat_stainless"]
-discover = { machinery = 32000 }
+uses = ["machinery"]
 
 # prod:inv:cotton_gin: matter's "a cotton gin" (from 1800), 1 of its units a load; 11.0052 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4327,7 +4327,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:spinning_jenny: matter's "a spinning jenny of 16 spindles" (from 1770), 1 of its units a load; 10.6100 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4344,7 +4344,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:water_frame: matter's "a water frame of 96 spindles" (from 1780), 1 of its units a load; 90.9235 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4361,7 +4361,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:power_loom: matter's "a power loom of cast iron" (from 1830), 1 of its units a load; 36.2954 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4378,7 +4378,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:screw_lathe: matter's "a screw-cutting lathe" (from 1800), 1 of its units a load; 152.0026 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4395,7 +4395,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:steam_hammer: matter's "a steam hammer" (from 1840), 1 of its units a load; 41.8980 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4413,7 +4413,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_high_pressure_engine"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:rock_drill: matter's "a pneumatic rock drill and its compressor's share" (from 1870), 1 of its units a load; 12.8705 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4430,7 +4430,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-discover = { machinery = 8000 }
+uses = ["machinery"]
 
 # prod:inv:steam_shovel: matter's "a steam shovel" (from 1840), 1 of its units a load; 61.7444 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4448,7 +4448,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_high_pressure_engine"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:cinema: matter's "a cinema of 500 seats with its projector" (from 1910), 1 of its units a load; 1.6318 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4466,7 +4466,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_mat_glass"]
-discover = { machinery = 16000 }
+uses = ["machinery"]
 
 # prod:inv:film_print: matter's "a print of a film, two hours on celluloid" (from 1910), 1 of its units a load; 0.7039 hours a load
 # folded: cpd:HNO3 5.0000 by "nitric acid from saltpetre"; cpd:NaNO3 6.7443 by "purify nitratine to NaNO3"; crushed:270 70.2236 by "crush nitrate caliche ore, rich"; heat:200 2.0075 by "burn methane with cold blast in fireclay at 200 C"; min:methane 0.0676 by "gas plant of natural gas field ore, rich, 54 m"; min:nitratine 6.8819 by "froth flotation of crushed nitrate caliche ore, rich"; work 3.5268 by "a motor"
@@ -4485,7 +4485,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_cpd_h2so4"]
-discover = { electricity = 30000 }
+uses = ["electricity"]
 
 # prod:inv:industrial_robot: matter's "an industrial robot arm" (from 1990), 1 of its units a load; 1.8303 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4503,7 +4503,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor", "make_mat_wire_copper", "make_microprocessor"]
-discover = { machinery = 40000 }
+uses = ["machinery"]
 
 # prod:inv:modern_car: matter's "a modern motor car, 80 kW, made with robots" (from 1990), 1 of its units a load; 2.5580 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4521,7 +4521,7 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_el_pt", "make_industrial_robot", "make_light_engine_petrol", "make_mat_glass", "make_mat_nylon", "make_mat_polyethylene", "make_mat_pvc", "make_mat_synthetic_rubber", "make_mat_wire_copper", "make_microprocessor"]
-discover = { machinery = 96000 }
+uses = ["machinery"]
 
 # prod:inv:electric_car: matter's "an electric car with a 60 kWh battery" (from 2010), 1 of its units a load; 2.6936 hours a load
 # plant: no bill of matter's for its own row: 2 months of its inputs in stock; its hands' tools, a month of their wages
@@ -4539,21 +4539,521 @@ known = false
 group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor", "make_industrial_robot", "make_lithium_battery", "make_mat_glass", "make_mat_ndfeb", "make_mat_polyethylene", "make_mat_synthetic_rubber", "make_mat_wire_copper", "make_microprocessor"]
-discover = { machinery = 88000 }
+uses = ["machinery"]
 
-# Medicine's ideas (data/content.toml, docs/rules/people.md), found as the world's own ideas are: after the ideas
-# each waited on, its parents, and on no total of goods (crates/isostate-matter/data/choices.toml, [[medicine]]).
+# The tree's ideas (data/content.toml), found as the world's own ideas are: not before history's year ([history],
+# below), after the ideas each waited on in history, its parents, and while the region makes the goods of its
+# practice (`uses`), never on a count of goods (crates/isostate-matter/data/choices.toml, [[idea]];
+# docs/designs/schedule.md).
+
+# Darby smelted iron with coke at Coalbrookdale from 1709 (data/abroad_history.toml): it waits on coal and iron made
+# in the region. The tree's 35 years of 1750's coal and 30 of its iron go.
+[[method]]
+name = "coke_furnace"
+causes = true
+discover = {}
+uses = ["coal", "iron"]
+
+# Huntsman melted blister steel in clay pots in a coke fire near Sheffield about 1740 (data/abroad_history.toml): it
+# waits on coal and iron made in the region. The tree's 15 years of 1750's coal and 18 of its iron go.
+[[method]]
+name = "crucible_steel"
+causes = true
+discover = {}
+uses = ["coal", "iron"]
+
+# Crompton's mule of 1779 spun for weavers already at work (matter's row, wool spun by mule and hand loom, from 1780):
+# it waits on cloth made in the region. The compile's 40 years of 1750's cloth go (trades/spinning_mule.toml).
+[[method]]
+name = "spinning_mule"
+causes = true
+discover = {}
+uses = ["cloth"]
+
+# Turnips and clover sown in place of fallow were described in Flanders and Brabant by about 1645
+# (data/abroad_history.toml): it waits on grain grown and tools made in the region. The tree's 25 years of 1750's
+# grain and 30 of its tools go.
+[[tech]]
+name = "improved_husbandry"
+causes = true
+discover = {}
+uses = ["grain", "tools"]
+
+# The engine works, Newcomen's of 1712 (data/abroad_history.toml), waited on the mines' drainage and on cast iron:
+# it waits on coal and iron made in the region. The tree's 28 years of 1750's coal and 30 of its iron go, as did
+# its 6,000 loads of machinery: the region of 1750 makes no machinery.
+[[method]]
+name = "engine_works"
+causes = true
+discover = {}
+uses = ["coal", "iron"]
+
+# The steam winder, a rotary engine winding coal at Hartley Colliery in 1763 (Kanefsky's Early Engine Database,
+# record 408, in data/abroad_history.toml), was the pumping engine turned to winding: it waits on the engine works.
+[[tech]]
+name = "hoist"
+causes = true
+needs = ["engine_works"]
+discover = {}
+uses = []
+
+# The first engine in a brewery, Goodwyn's in 1784 and Whitbread's in 1785 (data/abroad_history.toml), turned the
+# mash and pumped the liquor: it waited on the engine and on an engine that turned a shaft, which in the game is the
+# winder's idea.
+[[method]]
+name = "steam_brewery"
+causes = true
+needs = ["engine_works", "hoist"]
+discover = {}
+uses = []
+
+# Wedgwood's Etruria (1769, data/abroad_history.toml) stood on the Staffordshire coalfield and fired by coal: it
+# waits on coal made in the region. The tree's 35 years of 1750's coal and its 39,000 loads of pottery go.
+[[method]]
+name = "pottery_works"
+causes = true
+discover = {}
+uses = ["coal"]
+
+# The textile mill of the game spins on mules and weaves on power looms (matter's row, from 1830): Crompton's mule of
+# 1779 and Cartwright's loom of 1785, at work in Grimshaw's factory of 1790 (data/abroad_history.toml's sources). It
+# waits on both and on cloth made in the region; the tree's 40 years of 1750's cloth and 900 loads of machinery go.
+[[method]]
+name = "textile_mill"
+causes = true
+needs = ["spinning_mule", "make_power_loom"]
+discover = {}
+uses = ["cloth"]
+
+# Edge tools of cast steel welded to an iron back, which Frankland showed could be done in 1795 (data/abroad_history.toml):
+# the steel was Huntsman's crucible steel. It waits on it and on tools made in the region; the tree's 20 years of
+# 1750's tools and 400 loads of steel go.
+[[method]]
+name = "edge_tool_works"
+causes = true
+needs = ["crucible_steel"]
+discover = {}
+uses = ["tools"]
+
+# Maudslay's shop of 1798 and his screw-cutting slide lathe of about 1800 (Grace's Guide, in data/abroad_history.toml)
+# cut iron with tools of crucible steel: it waits on the screw lathe and on crucible steel, which it buys.
+[[method]]
+name = "machine_shop"
+causes = true
+needs = ["make_screw_lathe", "crucible_steel"]
+discover = {}
+uses = []
+
+# The steam saws of Portsmouth's wood mills, from 1799 to 1803, were Bentham's and Brunel's, built by Maudslay and
+# driven by an engine (data/abroad_history.toml; Maudslay's part from memory).
+[[method]]
+name = "steam_sawmill"
+causes = true
+needs = ["engine_works", "machine_shop"]
+discover = {}
+uses = []
+
+# The Fourdriniers' paper machine was built and set to work at Frogmore by Bryan Donkin, an engineer of the machine
+# shops, in 1803 (Grace's Guide, in data/abroad_history.toml).
+[[method]]
+name = "machine_paper"
+causes = true
+needs = ["machine_shop"]
+discover = {}
+uses = []
+
+# The first railway worked by locomotives, the Middleton of 1812, ran on Murray's high-pressure engines, after
+# Trevithick's at Penydarren in 1804 (data/abroad_history.toml; Penydarren from memory): a low-pressure engine was too
+# heavy to move itself. It waits on the high-pressure engine. The 150,000 loads of rails and 60,000 of machinery go.
+[[tech]]
+name = "railway"
+causes = true
+needs = ["make_high_pressure_engine"]
+discover = {}
+uses = []
+
+# Trevithick's high-pressure engine drove a threshing machine at Trewithen in 1812, Meikle's machine of about 1786
+# (Science Museum Group, in data/abroad_history.toml). It waits on both and on grain grown in the region; the tree's
+# 110 years of 1750's grain and 150,000 loads of machinery go.
+[[tech]]
+name = "farm_machinery"
+causes = true
+needs = ["make_high_pressure_engine", "make_threshing_machine"]
+discover = {}
+uses = ["grain"]
+
+# Gas was made from coal in retorts of cast iron and sent through mains of cast iron (Murdoch's at Soho, 1798; from
+# memory); the first works to sell it through mains was the Gas Light and Coke Company's in 1813
+# (data/abroad_history.toml). It waits on the coke furnace, whose cheap cast iron made the retorts and the mains.
+# The 67 million loads of coal and 1.7 million of iron go.
+[[method]]
+name = "gasworks"
+causes = true
+needs = ["coke_furnace"]
+discover = {}
+uses = []
+
+# The rolling mill of the game rolls rails, Birkinshaw's patent of 1820 for wrought-iron rails rolled at Bedlington
+# (data/abroad_history.toml), from iron puddled out of coke pig (Cort's puddling and grooved rolls, 1783-84; from
+# memory): it waits on the railway and the coke furnace.
+[[method]]
+name = "rolling_mill"
+causes = true
+needs = ["railway", "coke_furnace"]
+discover = {}
+uses = []
+
+# The contract builders lay brick in cement mortar (matter's row): they wait on the cement works. Cubitt's firm of all
+# trades is older (about 1815, data/abroad_history.toml) than Aspdin's cement (1824), so the game's builders come
+# after history's first.
+[[method]]
+name = "contract_builders"
+causes = true
+needs = ["cement_works"]
+discover = {}
+uses = []
+
+# The Leblanc process (patented 1791) made salt cake of salt and sulphuric acid, then black ash of it with limestone
+# and coal; the acid came from the lead chamber. Britain's first works were the Losh family's on the Tyne in 1816, and
+# the trade grew once the salt tax went in 1824 (Wikipedia, "Leblanc process", read 19 December 2026). Salt is the
+# saltern's, known in 1750; the works waits on sulphuric acid, matter's lead chamber. The 470,000 loads of chemicals
+# and 1.4 million of iron go.
+[[method]]
+name = "alkali_works"
+causes = true
+needs = ["make_cpd_h2so4"]
+discover = {}
+uses = []
+
+# Aspdin's cement of 1824 (data/abroad_history.toml) followed Smeaton's finding, for the Eddystone light of 1756-59,
+# that lime burnt from a limestone with clay in it sets under water, and Vicat's hydraulic lime of 1818 (from memory):
+# it waits on hydraulic lime, matter's lime concrete.
+[[method]]
+name = "cement_works"
+causes = true
+needs = ["make_mat_lime_concrete"]
+discover = {}
+uses = []
+
+# Neilson's hot blast (Clyde Iron Works, 1829; data/abroad_history.toml) was the idea of the manager of the Glasgow
+# gasworks, who heated the furnace's air in iron pipes as he heated his retorts (from memory): it waits on the coke
+# furnace and the gasworks.
+[[method]]
+name = "hot_blast"
+causes = true
+needs = ["coke_furnace", "gasworks"]
+discover = {}
+uses = []
+
+# Collins's axe works forged edge tools under trip hammers in dies Elisha Root made from 1832 (data/abroad_history.toml):
+# it waits on the edge tool works and the machine shop.
+[[method]]
+name = "tool_factory"
+causes = true
+needs = ["edge_tool_works", "machine_shop"]
+discover = {}
+uses = []
+
+# Chance's cylinder sheet glass of 1832 (data/abroad_history.toml) was soda glass, the soda the Leblanc works': it
+# waits on the alkali works.
+[[method]]
+name = "sheet_glass"
+causes = true
+needs = ["alkali_works"]
+discover = {}
+uses = []
+
+# Moore and Hascall's combine of 1835 (data/abroad_history.toml) cut and threshed in one: a reaper and a threshing
+# machine on one carriage (from memory). The 100,000 loads of oil go: it was drawn by horses.
+[[tech]]
+name = "combine"
+causes = true
+needs = ["make_reaper", "make_threshing_machine"]
+discover = {}
+uses = []
+
+# The game's hospital and home of care, nursed by trained nurses (its story), is the hospital after antisepsis: before
+# Lister's carbolic of 1865 a ward killed many it took in, and the voluntary hospitals grew after it (from memory).
+# Kaiserswerth's nurses (1836, data/abroad_history.toml) came first. It waits on the germ theory.
+[[method]]
+name = "care_homes"
+causes = true
+needs = ["germ_theory"]
+discover = {}
+uses = []
+
+# Stewart's Marble Palace of 1846, a store of departments with plate-glass windows (data/abroad_history.toml), was lit
+# by gas, as the shops of the 1840s were (from memory): it waits on the gasworks and the sheet glass works.
+[[method]]
+name = "emporium"
+causes = true
+needs = ["gasworks", "sheet_glass"]
+discover = {}
+uses = []
+
+# Colt's armoury at Hartford (1855, data/abroad_history.toml) made parts to gauge on machines Elisha Root built, the
+# die-forger of Collins's axe works (from memory): it waits on the machine shop and the tool factory.
+[[method]]
+name = "engineering_works"
+causes = true
+needs = ["machine_shop", "tool_factory"]
+discover = {}
+uses = []
+
+# Bessemer's converter (1858, data/abroad_history.toml) blew air through the coke pig iron of the hot-blast furnaces
+# with a blowing engine (from memory): it waits on the hot blast and on iron made in the region; the tree's 220 years
+# of 1750's iron and the steel and machinery counted go.
+[[method]]
+name = "bessemer"
+causes = true
+needs = ["hot_blast"]
+discover = {}
+uses = ["iron"]
+
+# The first steel rail was rolled at Ebbw Vale in 1857 from Mushet's remelted converter steel (Bishop, in
+# data/abroad_history.toml): it waits on the converter and the rail mill.
+[[method]]
+name = "steel_rolling"
+causes = true
+needs = ["bessemer", "rolling_mill"]
+discover = {}
+uses = []
+
+# Hoffmann's kiln (1859, data/abroad_history.toml) burnt bricks without end where the trade was large: it waits on
+# bricks made in the region; the tree's 300 years of 1750's bricks and 470,000 loads of machinery go.
+[[method]]
+name = "continuous_kiln"
+causes = true
+discover = {}
+uses = ["bricks"]
+
+# Solvay's soda (Couillet, 1865; data/abroad_history.toml) used ammonia again and again, first taken from the gasworks'
+# liquor (from memory), and replaced the Leblanc soda: it waits on the alkali works and the gasworks.
+[[method]]
+name = "ammonia_soda"
+causes = true
+needs = ["alkali_works", "gasworks"]
+discover = {}
+uses = []
+
+# The Siemens brothers' tank furnace (1867, data/abroad_history.toml) melted glass without end, fired by gas through
+# their regenerators (from memory): it waits on the sheet glass works and the gasworks.
+[[method]]
+name = "tank_furnace"
+causes = true
+needs = ["sheet_glass", "gasworks"]
+discover = {}
+uses = []
+
+# The typewriter was made for sale from 1870 (the Hansen ball; data/abroad_history.toml), and the Sholes and Glidden
+# from 1873 by Remington, an arms maker, with its machines of interchangeable parts (from memory): it waits on the
+# engineering works. The 0.02 loads of electrical goods a head go.
+[[tech]]
+name = "office_machines"
+causes = true
+needs = ["engineering_works"]
+discover = {}
+uses = []
+
+# Gramme and Fontaine's works of 1871, the first to make dynamos for sale (data/abroad_history.toml): it waits on the
+# dynamo. The 9.8 million loads of steel and 1.9 million of machinery go.
+[[method]]
+name = "electrical_works"
+causes = true
+needs = ["make_dynamo"]
+discover = {}
+uses = []
+
+# The central station sold current from a coal-fired engine driving dynamos: San Francisco's to arc lamps in 1879
+# (data/abroad_history.toml), Edison's Pearl Street to 400 incandescent lamps of 82 customers from 4 September 1882,
+# six dynamos of 100 kW on Porter-Allen high-speed engines (Wikipedia, "Pearl Street Station", read 19 December 2026),
+# and Ferranti's Deptford from 1889 (from memory). It waits on the dynamo, the lamp and the high-pressure engine. The
+# 630 loads of electrical goods and 190 million of coal go.
+[[method]]
+name = "coal_power_station"
+causes = true
+needs = ["make_dynamo", "make_incandescent_lamp", "make_high_pressure_engine"]
+discover = {}
+uses = []
+
+# Clerks by the hundred in offices of the typewriter and the telephone, the exchange from 1878 (data/abroad_history.toml),
+# lit and later worked by current bought from the station, on cheap machine-made paper: it waits on the central
+# station, the telephone and the paper machine. The offices buy electricity.
+[[method]]
+name = "offices"
+causes = true
+needs = ["coal_power_station", "make_telephone", "machine_paper"]
+discover = {}
+uses = []
+
+# The first coal cutter worked by electricity (1887) was a bar cutter driven by a Goolden motor, a dynamo run as a
+# motor (Atkinson and Atkinson, 1891, in data/abroad_history.toml): it waits on the dynamo.
+[[tech]]
+name = "cutter"
+causes = true
+needs = ["make_dynamo"]
+discover = {}
+uses = []
+
+# Charter's tractors of about 1889 were petrol engines on traction-engine chassis (data/abroad_history.toml): it waits
+# on the petrol engine. The 300 loads of oil go.
+[[tech]]
+name = "tractor"
+causes = true
+needs = ["make_light_engine_petrol"]
+discover = {}
+uses = []
+
+# Works driven by motors on current from a station, at Schenectady by 1892 (Devine, "From shafts to wires", 1983, in
+# data/abroad_history.toml), on the induction motor of 1888-89 (from memory): it waits on the central station and the
+# induction motor.
+[[tech]]
+name = "electric_drive"
+causes = true
+needs = ["coal_power_station", "make_induction_motor"]
+discover = {}
+uses = []
+
+# The all-steel skeleton of 1889-90 (data/abroad_history.toml) stood on rolled steel sections and concrete footings
+# (matter's row is reinforced concrete): it waits on steel rolling and the cement works.
+[[method]]
+name = "steel_frame"
+causes = true
+needs = ["steel_rolling", "cement_works"]
+discover = {}
+uses = []
+
+# Benz's Motorwagen of 1886 (data/abroad_history.toml) ran on a petrol engine of his own: it waits on the petrol
+# engine. The 6 million loads of machinery and 300 of oil go: oil is what it burns, not what it waited on (Bertha Benz
+# bought ligroin at an apothecary's in 1888; from memory).
+[[tech]]
+name = "motor_vehicle"
+causes = true
+needs = ["make_light_engine_petrol"]
+discover = {}
+uses = []
+
+# The air's nitrogen was first fixed for sale by Birkeland and Eyde's arc at Notodden in 1905 (data/abroad_history.toml),
+# on current; Haber and Bosch's process, matter's row, took its hydrogen from coke and water gas (from memory): it
+# waits on the central station and the gasworks.
+[[method]]
+name = "nitrogen_works"
+causes = true
+needs = ["coal_power_station", "gasworks"]
+discover = {}
+uses = []
+
+# Ford's moving line of 1913 made motor cars in a works whose machines stood in the order of the work, which unit
+# drive by motors allowed (The Henry Ford, in data/abroad_history.toml; Devine's argument, from memory): it waits on
+# the motor vehicle and electric drive.
+[[tech]]
+name = "moving_line"
+causes = true
+needs = ["motor_vehicle", "electric_drive"]
+discover = {}
+uses = []
+
+# Hybrid seed corn, sold from 1925 (Sutch, in data/abroad_history.toml), and the bred wheats that stood up to heavy
+# dressing paid where fixed nitrogen was cheap (from memory): it waits on the nitrogen works. The 75 million loads of
+# chemicals go.
+[[tech]]
+name = "breeding"
+causes = true
+needs = ["nitrogen_works"]
+discover = {}
+uses = []
+
+# Bergius's hydrogenation (patented 1913, made at Rheinau from 1919) was taken up by BASF under Carl Bosch (Wikipedia,
+# "Bergius process", read 19 December 2026), whose works had learned high pressures making ammonia (from memory), and
+# its first petrol left Leuna in 1927 (data/abroad_history.toml): it waits on the nitrogen works and, as it buys
+# current, the central station. The 960 million loads of coal and a million of electricity go.
+[[method]]
+name = "oil_from_coal"
+causes = true
+needs = ["nitrogen_works", "coal_power_station"]
+discover = {}
+uses = []
+
+# LEO ran J. Lyons's valuations from 1951 (data/abroad_history.toml) on valves, where the offices had run punched cards
+# and adding machines (from memory): it waits on the vacuum tube and office machines. The 5.4 loads of electrical
+# goods a head go.
+[[tech]]
+name = "office_computing"
+causes = true
+needs = ["make_vacuum_tube", "office_machines"]
+discover = {}
+uses = []
+
+# Numerical control (1952, data/abroad_history.toml) moved a machine's slides by electric motors under valve servos
+# read from tape (from memory): it waits on the vacuum tube and electric drive.
+[[tech]]
+name = "automatic_machine"
+causes = true
+needs = ["make_vacuum_tube", "electric_drive"]
+discover = {}
+uses = []
+
+# The Unimate of 1961 (data/abroad_history.toml) was a programmed arm of transistors and a drum memory (from memory):
+# it waits on the automatic machine and the transistor.
+[[tech]]
+name = "industrial_robot"
+causes = true
+needs = ["automatic_machine", "make_transistor"]
+discover = {}
+uses = []
+
+# FANUC's cells of robots ran unattended for weeks from 2002 (data/abroad_history.toml), each robot and machine under a
+# computer of its own: it waits on the robot and the microprocessor.
+[[tech]]
+name = "lights_out_line"
+causes = true
+needs = ["industrial_robot", "make_microprocessor"]
+discover = {}
+uses = []
+
+# The chat model of 2022 (data/abroad_history.toml) was trained on processors of billions of transistors (from memory):
+# it waits on the modern processor and office computing. The 11.6 loads of electrical goods a head go.
+[[tech]]
+name = "models"
+causes = true
+needs = ["make_modern_processor", "office_computing"]
+discover = {}
+uses = []
+
+# The pound lock was old (Briare, 1642; data/abroad_history.toml), and Britain's canals of the 1760s came from its trade
+# in coal (the Bridgewater, dug to carry the Duke's coal to Manchester; from memory), not from news of the idea. It
+# waits on coal and stone dug in the region, the goods the tree's canal waited on; whether a canal is dug, and when, is
+# the canals' own reckoning of its trade (docs/rules/canals.md), not the idea's.
+[[tech]]
+name = "canal"
+causes = true
+discover = {}
+uses = ["coal", "stone"]
+
+# Woods planted and felled in rotation were known abroad long before 1750 (Nuremberg's sown forest of 1368, Carlowitz in
+# 1713; data/abroad_history.toml), and coppices were cut in rotation in England long before that (from memory). It
+# waits on timber cut in the region. The tree's 530 years of 1750's cutting, the woods' size, go: they read a cause,
+# woods cut out, that the precursors in use cannot see, so the craft is known early and its gain is the woods' own
+# (docs/rules/woods.md).
+[[tech]]
+name = "managed_woodland"
+causes = true
+discover = {}
+uses = ["timber"]
 
 # The germ theory waited on the laboratory's glass and on coal tar. Koch stained anthrax (1876) and the
 # tubercle bacillus (1882) on glass slides with coal-tar dyes (methylene blue, Bismarck brown), was the first to
 # use an oil-immersion lens and a condenser, and grew his germs on agar in glass dishes (Wikipedia, "Robert
 # Koch", read 19 December 2026). Lister's antiseptic of 1865 was carbolic acid, distilled from coal tar, and Perkin's first
 # aniline dye (1856) came from it too (from memory). Coal tar was the gasworks' leavings: the parents are the
-# gasworks and the soda glass works.
+# gasworks and the soda glass works, the tree's, whose soda-lime glass history had from Chance's of 1832; matter's
+# soda glass, its row of 1860, stood here until 19 December 2026, and with science's lag came a generation late.
 [[tech]]
 name = "germ_theory"
-needs = ["gasworks", "make_mat_glass"]
+causes = true
+needs = ["gasworks", "sheet_glass"]
 discover = {}
+uses = []
 
 # Antibiotics waited on the germ theory and on an electrified chemical trade. The first sulfonamide, Prontosil,
 # was an azo dye of IG Farben's Bayer, found by screening dyes against streptococci in mice from 1931 and
@@ -4564,8 +5064,10 @@ discover = {}
 # antibiotics in 1889, half a century early, where the island had no power to make them with.
 [[tech]]
 name = "antibiotics"
+causes = true
 needs = ["germ_theory", "coal_power_station"]
 discover = {}
+uses = []
 
 # Modern medicine, the fall in deaths of the heart and of the newborn from the 1960s, waited on electronics:
 # the first coronary care units (Toronto and Kansas City, 1962) watched every patient's heart day and night on a
@@ -4574,5 +5076,218 @@ discover = {}
 # (from memory). The parents are antibiotics and the vacuum tube works.
 [[tech]]
 name = "modern_medicine"
+causes = true
 needs = ["antibiotics", "make_vacuum_tube"]
 discover = {}
+uses = []
+
+# History's year of each idea not known in 1750, before which no region finds it (docs/designs/schedule.md):
+# crates/isostate-matter/data/abroad_history.toml's where it has the idea, else the first decade of matter's row
+# (a works that waits on its first buyer: the buyer's), else the year the tree's entry aims at. One table, to be
+# edited as one; `tree.pace` moves every year of it at once.
+[history]
+alkali_works = 1791
+ammonia_soda = 1865
+antibiotics = 1935
+articulated_lorry = 1964
+automatic_machine = 1952
+bessemer = 1858
+breeding = 1925
+canal = 1600
+care_homes = 1836
+cement_works = 1825
+cheaper_robot = 1990
+cnc = 1972
+coal_power_station = 1879
+cobot = 2008
+coke_furnace = 1709
+combine = 1835
+container = 1956
+continuous_kiln = 1859
+contract_builders = 1815
+corn_head = 1954
+crucible_steel = 1740
+cutter = 1887
+desk_computer = 1979
+diesel_lorry = 1924
+edge_tool_works = 1795
+electric_drive = 1891
+electric_typewriter = 1925
+electrical_works = 1871
+emporium = 1846
+engine_works = 1712
+engineering_works = 1855
+face_conveyor = 1905
+farm_machinery = 1812
+flexible_cell = 1979
+fork_lift = 1920
+four_wheel_drive = 1955
+gasworks = 1813
+germ_theory = 1865
+hoist = 1763
+hot_blast = 1829
+improved_husbandry = 1645
+industrial_robot = 1961
+lean_line = 1962
+lights_out_line = 2002
+machine_paper = 1803
+machine_shop = 1798
+make_air_conditioner = 1940
+make_arithmometer = 1860
+make_chainsaw = 1950
+make_cinema = 1910
+make_cloth_nylon = 1940
+make_colour_television = 1970
+make_combine_harvester = 1950
+make_cotton_gin = 1800
+make_cpd_c2h6 = 1890
+make_cpd_h2so4 = 1860
+make_cpd_hcl = 1860
+make_cpd_hf = 1860
+make_crushed_bedded_barite_ore_rich_50_m = 1910
+make_crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 1910
+make_crushed_limestone_ore_typical = 1760
+make_diesel_engine = 1930
+make_dynamo = 1870
+make_el_ag = 1910
+make_el_al = 1870
+make_el_au = 1960
+make_el_cl = 1860
+make_el_co = 1930
+make_el_cr = 1860
+make_el_in = 1860
+make_el_ni = 1870
+make_el_pt = 1880
+make_el_s = 1860
+make_electric_car = 2010
+make_electric_tram = 1890
+make_film_print = 1910
+make_flat_television = 2010
+make_furnace_1600 = 1860
+make_gas_cooker = 1880
+make_heat_pump = 1950
+make_high_pressure_engine = 1800
+make_incandescent_lamp = 1880
+make_induction_motor = 1890
+make_industrial_robot = 1990
+make_integrated_circuit = 1960
+make_laptop = 2010
+make_light_engine_petrol = 1880
+make_lithium_battery = 2000
+make_machine_automatic_machine = 1870
+make_machine_combine = 1840
+make_machine_cutter = 1870
+make_machine_electric_drive = 1870
+make_machine_hoist = 1751
+make_machine_lorry = 1880
+make_machine_moving_line = 1870
+make_machine_office_computing = 1960
+make_machine_pit_haulage = 1880
+make_machine_robot = 1960
+make_machine_tractor = 1880
+make_machining_hard = 1930
+make_mass_car = 1930
+make_mat_brickwork_cement = 1830
+make_mat_carbide = 1930
+make_mat_concrete = 1830
+make_mat_ferrite_magnet = 1960
+make_mat_glass = 1860
+make_mat_glass_wool = 1940
+make_mat_hss = 1900
+make_mat_lime_concrete = 1760
+make_mat_natural_rubber = 1860
+make_mat_ndfeb = 1990
+make_mat_nylon = 1940
+make_mat_polyethylene = 1940
+make_mat_pvc = 1940
+make_mat_reinforced_concrete = 1900
+make_mat_silicon_electronic = 1960
+make_mat_silicon_solar = 1960
+make_mat_stainless = 1920
+make_mat_steel_magnet = 1860
+make_mat_synthetic_rubber = 1950
+make_mat_wire_copper = 1860
+make_mat_wire_tungsten = 1910
+make_memory_chip = 1970
+make_microprocessor = 1980
+make_microwave_oven = 1970
+make_milking_machine = 1920
+make_min_magnesite = 1820
+make_mobile_phone = 2000
+make_modern_car = 1990
+make_modern_processor = 2010
+make_motor_bus = 1910
+make_motor_car = 1910
+make_motor_ship = 1930
+make_penny_post = 1840
+make_personal_computer = 1990
+make_phonograph = 1890
+make_power_loom = 1830
+make_radio_set = 1930
+make_reaper = 1840
+make_refrigerator = 1940
+make_rock_drill = 1870
+make_safety_bicycle = 1890
+make_safety_lamp = 1820
+make_screw_lathe = 1800
+make_sewing_machine = 1860
+make_smartphone = 2010
+make_solar_panel = 1990
+make_spinning_jenny = 1770
+make_steam_hammer = 1840
+make_steam_shovel = 1840
+make_telegraph_instrument = 1860
+make_telephone = 1880
+make_television_set = 1940
+make_threshing_machine = 1790
+make_tractor = 1920
+make_transformer = 1890
+make_transistor = 1960
+make_transistor_radio = 1960
+make_tungsten_lamp = 1910
+make_vacuum_cleaner = 1910
+make_vacuum_tube = 1910
+make_washing_machine = 1950
+make_water_frame = 1780
+make_wireless_telegraph = 1900
+managed_woodland = 1600
+models = 2022
+modern_medicine = 1962
+motor_vehicle = 1886
+moving_line = 1913
+nitrogen_works = 1905
+office_computing = 1951
+office_machines = 1870
+offices = 1880
+oil_from_coal = 1927
+pit_haulage = 1912
+pit_minding = 1976
+pneumatic_tyre = 1917
+pottery_works = 1769
+power_loader = 1934
+powered_supports = 1958
+punched_cards = 1890
+railway = 1812
+reasoning_models = 2024
+rented_computing = 2006
+rolling_mill = 1820
+rotary_combine = 1975
+routed_lorry = 1983
+satellite_steering = 1999
+self_propelled_combine = 1938
+sheet_glass = 1832
+soap_works = 1800
+spinning_mule = 1780
+steam_brewery = 1784
+steam_sawmill = 1803
+steel_frame = 1890
+steel_rolling = 1857
+tank_furnace = 1867
+textile_mill = 1771
+three_point_hitch = 1936
+thyristor_drive = 1965
+tool_factory = 1832
+tractor = 1889
+tractor_tyres = 1932
+unit_drive = 1891
+web = 1995
