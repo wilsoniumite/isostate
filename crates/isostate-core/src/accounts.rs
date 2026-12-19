@@ -1083,9 +1083,10 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     }
 
     // ---- railways and canals
-    let proj_got = lg.got((Buyer::Ways, Trade::Plant)).expect("the railways and canals are always asked");
-    for (k, pr) in st.projects.iter().enumerate() {
-        let (t, got) = (pr.town, proj_got.row(k));
+    // (a line buys each material where it can be had along its way: a row for each town it bought in)
+    let proj = lg.line((Buyer::Ways, Trade::Plant)).expect("the railways and canals are always asked");
+    for (r, &t) in proj.town.iter().enumerate() {
+        let got = proj.got.row(r);
         let mut pay = 0.0;
         for g in 0..G {
             if got[g] != 0.0 {
@@ -1093,10 +1094,14 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                 pay += got[g] * p[(t, g)];
             }
         }
+        a.towns[t * KT + T_PROJECTS] += pay;
+    }
+    for pr in &st.projects {
         // the navvies' wages on those materials, as econ::step_month has just
-        // paid them: three tenths for a railway, a canal says its own
-        let wages = pr.navvy_pay;
-        a.towns[t * KT + T_PROJECTS] += pay + wages;
+        // paid them, in the town whose hands dig the line: three tenths for a
+        // railway, a canal says its own
+        let (t, wages) = (pr.town, pr.navvy_pay);
+        a.towns[t * KT + T_PROJECTS] += wages;
         mk[t * kinds + hk(T_PAY_PROJ)] += wages;
     }
     // ---- the university's rooms, bought by the treasury as a project's materials
