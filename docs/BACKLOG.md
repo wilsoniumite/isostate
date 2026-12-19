@@ -66,14 +66,12 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 **On the map**
 - On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for a straight way of the tests' land drawn over water the table does not hold (a run that keeps no courses), each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.
-- A university is one small building with no street. It wants a campus.
-- Churches moved by a railway.
-- A works that outgrows its plot is laid out afresh, and its buildings jump.
 - Woods are a few kilometres across at most.
-- In a town's cell built up whole a canal's point lies in a street, off the blocks but among them (`canals::canal_point`); and a works may be drawn over a canal, since the viewer's works keep off roads and rails, not canals.
+- In a town's cell built up whole a canal's point lies in a street, off the blocks but among them (`canals::canal_point`). The viewer draws it where the core puts it; the core would put it at the built ground's edge, a basin by the town's last street, and bill a cut through the town as the houses it takes.
+- A railway is bent round a churchyard by at most 160 m and not near its ends; past that it still runs through the churchyard, counted in ISOSTATE_TIMING (`rails::round_yards`).
+- A university stands where the works planner puts an office, often in the fields a kilometre from its town; it wants to stand at the town's edge, on a street of the town.
 - Canals still climb some 3 to 6 locks a km by 1900 on planets 1–3 and 7, where England's network has about half a lock a km ([canals.md](rules/canals.md), "What is wrong with it"). Their links climb: nine tenths of the water's rise and fall is net from point to point, on hilly ground. Not counted: the boats' time in the locks beyond the half a lock a km that history's 2d a ton-mile already holds, and the summit's water. Tried and left out: the whole of a lock's time, ten minutes or half a mile of level water, on the boats' way cut planet 7's canals from 1,585 to 563 km by 1850 and its locks a km only from 3.1 to 2.4.
 - An aqueduct is drawn where a canal crosses a river, but the core bills only its banks, as earth, and not its arch; no river is too wide for one (`network::canal_aqueduct`).
-- Stray bands on walls from the kit's `Side::with`.
 
 **In the box**
 - The licences of every crate the download carries.
