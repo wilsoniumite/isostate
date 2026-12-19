@@ -761,7 +761,7 @@ fn market_areas_deposits_and_traffic_give_the_graph_a_line() {
     assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Square(2), 3)[1], 2.0 * km2);
     assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Region, 3)[2], 3.0 * km2);
     // coal: square 1 is the richest, square 2 a fifth of it, Brill's square none
-    let coal = overlay::KINDS.iter().position(|k| k.field == "coal").unwrap();
+    let coal = KINDS.iter().position(|k| k.field == "coal").unwrap();
     assert_eq!(graph::series(&r, M::DEPOSITS, coal, &Place::Square(1), 3)[0], 1.0);
     assert!((graph::series(&r, M::DEPOSITS, coal, &Place::Town(0), 3)[0] - 0.6).abs() < 1e-6);
     assert!((graph::series(&r, M::DEPOSITS, coal, &Place::Region, 3)[0] - 0.4).abs() < 1e-6);
