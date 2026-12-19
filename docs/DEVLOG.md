@@ -4,7 +4,36 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-19: the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself
+## 2026-12-19: the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself, the floors
+
+**The floors, priced as Allen's basket.** The farm piece left the living of 1750 at 4.0 bare livings a head at England's density, against history's 1 to 2.5, and named two suspects: the floors, picked by hand, and the measure. Allen's welfare ratio is a labourer's pay for a year of full-time work (250 days) over three of a man's baskets and 5% on them for rent, the family of a man, a woman and two small children (Allen 2001, "The great divergence in European wages and prices", Table 3 and pp. 426-7; Allen, Bassino, Ma, Moll-Murata and van Zanden 2011, "Wages, prices, and living standards in China, 1738-1925", Tables 4 and 5 and p. 30; both read). The report and `examples/living.rs` now read it beside the per-head living, as `Allen ratio` and `living/head`: each item of the bare-bones basket is the game's nearest good at each town's prices, a hand's twelve months the year (`basket.rs`, [engel.md](rules/engel.md), "Two readings of the living"); living.rs prints the floors by need and both baskets item by item. Nothing in the game moved: the six histories and the report match main's to every figure, before the merge of the ring and after it, and no golden was retaken. The rulers are main's with the ring. Allen's basket in 1750 at England's density, in rations of grain a man a month, means of planets 1 to 3, beside London's prices of about 1750 (Allen and others 2011, Table 5, over wheat at 0.91 g of silver a kg, Clark's 4.46 s a bushel; the game prices oats as its grain by calories):
+
+| Item | The game | London's prices |
+|---|---|---|
+| Oats 155 kg and beans 20 kg a year | 1.14 | 0.65 |
+| Meat 5 kg and butter 3 kg | 0.98 | 0.18 |
+| Soap, linen, candles and lamp oil, fuel | 0.38 | 0.25 |
+| The basket | 2.50 | 1.08 |
+
+The floors cost 1.27 rations of grain a head a month (food 1.0, the rest 0.27). Allen's family eats three baskets and 5% between four heads, 0.85 a head at London's prices, so the floors are not cheap for a head, and their fuel, light, cloth and room cost what the basket's do. They stay as they are: changing them would move every number tuned on them (births' `y_still`, schooling's line, clean water) for nothing that is wrong in them. What makes the basket dear is meat and butter, at 5.5 times London's: meat sells at 16 loads of grain a load and milk at 4 from 1750 to 1800, where their cards cost about 1.25 and 0.19, fodder and hours (the backlog). The grain part is dearer too, 1.8 times, because a ration of the game's grain puts four fifths of its weight's calories on the table and oats were cheaper a calorie than wheat. Against that, a hand's twelve months are about 300 days of the wage the farm piece read, where Allen counts 250.
+
+| Ruler | Today's start | England's density | History |
+|---|---|---|---|
+| Living a head (the budget a head over the floors a head), 1750 / 1800 / 1850 | 6.8 / 8.4 / 13.6 | 4.0 / 5.5 / 7.2 | Britain's income a head over 400 dollars of 1990, `school_line`'s unit: about 3.5 to 4.3 / 4.5 / 5.8 (Maddison; remembered) |
+| Allen's ratio, bare-bones, 1750 / 1800 / 1850 | 2.11 / 3.39 / 7.8 | 1.14 / 1.98 / 2.86 | 1750: 1.9 for a farm labourer (11 d a day, Allen 2005, Table 11, at London's prices; a pound of 111.4 g of silver, remembered), about 4 for London's labourers (Allen and others 2011, p. 30; read) |
+| Allen's ratio, respectable, 1750 / 1800 / 1850 | 0.75 / 1.09 / 3.3 | 0.40 / 0.61 / 1.06 | 2.3 in 1750-60 (Humphries and Weisdorf 2016, Table A1, their own baskets and days; read) |
+| The game's floors as Allen's basket, 1750 | 3.83 | 2.36 | |
+| A month's wage in grain, rations, 1750 | 15.8 | 9.0 | about 8 |
+| Food's share of the hands' budget, 1750 / 1800 | 17% / 8.6% | 32% / 14% | a half to seven tenths (remembered) |
+| Years at school, 1850 / 1900 | 5.9 / 7.3 | 4.4 / 5.5 | |
+| Children a woman, 1900 | 2.72 | 3.47 | 3.3 to 3.7 (remembered) |
+| People, 1900 | 359,000 | 3.76 million | a little over five times 1750's |
+| Real wage, 1900 (1750 = 1) | 2.4 | 1.16 | 2.3 to 2.6 (remembered) |
+| Hungry months, three histories to 1900 | 69 | 194 | |
+| Goods made, 1900 | 131 | 138 | |
+| Planet 1, people in 1900 and 2050 | 332,000 and 111,000 | 4.15 million and 3.68 million | |
+
+The report (planets 1 to 3, both starts, to 1900) gives every figure main gives; Allen's ratio of 1750 is 1.90 to 2.31 on the settled start and 3.7 to 5.1 at the landing. Pricing the baskets each month costs a year 1.648 s of processor on the settled start against main's 1.646, and 1.082 against 1.067 at the landing, both reports played side by side; the slowest year was 5.22 s against main's 5.06 (planet 3 settled, 1891), on a machine busy with tests and eight other histories. Read Allen's way, England's 1750 in the game sits at 1.14, inside 1 to 2.5 but under history's own bare-bones reading, for the price of meat and milk and not for the floors. Read a head, 4.0 is about what the rules should read, Britain's income a head in 1750 over a bare living (Claude's reading); schooling runs ahead later, where the living a head grows to 7.2 in 1850 and 16 in 1900 against Britain's 5.8 and 11, and at today's start to 13.6 and 41. That is not the floors' either.
 
 **No idea waits on itself.** Matter's export wrote nine rings of ideas, each waiting on itself: a works of old know-how that nothing in 1750 buys waits for its first buyer and is found with it, and the export also made it that buyer's parent. Copper wire and the telegraph instrument were one; limestone and lime concrete, nickel and the automatic machine, gold and the integrated circuit others; 71 ideas in or behind them were never found, the dynamo, the central station, glass, concrete and the motor car among them. Copper was drawn into wire for pins, bell-pulls and strings long before any telegraph, so the rule for parents now leaves such a works out, and the export refuses any ring (`export::no_wait_in_a_ring`, borrowed from who knows how, with a test; [goods-choices.md](designs/goods-choices.md)). The golden hashes did not move: planet 7 finds none of these before their end. Main (with the farm's two faults mended) against main with the rings broken, played on 19 December; to 1900 the mean of planets 1 to 3 from both starts (hungry months summed over the six), to 2050 planet 1, settled / landfall, hungry months summed from 1901:
 
