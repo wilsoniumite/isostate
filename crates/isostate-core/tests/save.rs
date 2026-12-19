@@ -94,8 +94,8 @@ fn to_turn(g: &mut Game) -> Vec<save::Outcome> {
 
 #[test]
 fn a_month_at_a_time_is_the_same_game_as_a_year_at_a_time() {
-    let mut a = Game::small(7, 0, 0);
-    let mut b = Game::small(7, 0, 0);
+    let mut a = Game::small(7, 0);
+    let mut b = Game::small(7, 0);
     for _ in 0..4 {
         a.year().unwrap();
         orders_for(&mut a);
@@ -114,7 +114,7 @@ fn a_month_at_a_time_is_the_same_game_as_a_year_at_a_time() {
 
 #[test]
 fn a_works_ordered_in_the_middle_of_a_year_waits_for_its_turn() {
-    let mut a = Game::small(7, 0, 77);
+    let mut a = Game::small(7, 77);
     play(&mut a, 3);
     let at_turn = a.clone();
     months(&mut a, 4);
@@ -157,7 +157,7 @@ fn a_works_ordered_in_the_middle_of_a_year_waits_for_its_turn() {
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
 
     // the same orders given again on the same land make the same island, and it goes on the same
-    let c = given(Game::small(7, 0, 77), &a);
+    let c = given(Game::small(7, 77), &a);
     assert_eq!(c.orders, a.orders);
     assert_eq!(save::check(&c.sim), save::check(&a.sim));
     play(&mut a, 2);
@@ -183,7 +183,7 @@ fn a_works_ordered_in_the_middle_of_a_year_waits_for_its_turn() {
 
 #[test]
 fn a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them() {
-    let mut a = Game::small(7, 0, 0);
+    let mut a = Game::small(7, 0);
     play(&mut a, 3);
     months(&mut a, 4);
     let works = a_works(&a).expect("a works the hand may build");
@@ -206,7 +206,7 @@ fn a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them() {
 
 #[test]
 fn orders_that_name_anything_at_all_are_refused_or_carried_out_and_the_game_goes_on() {
-    let mut g = Game::new(7, 0, 5);
+    let mut g = Game::new(7, 5);
     play(&mut g, 3);
     // every number an edit can hold, at its ends, just inside them and just outside: squares, towns, works
     let numbers = [0usize, 1, 2, 3, 7, 63, 64, 65, 255, 9_999, 10_000, 10_001, 1 << 20, 1 << 32, usize::MAX / 2, usize::MAX - 1, usize::MAX];
@@ -261,22 +261,9 @@ fn orders_that_name_anything_at_all_are_refused_or_carried_out_and_the_game_goes
 }
 
 #[test]
-fn a_game_with_as_many_families_as_there_are_names_starts_and_plays() {
-    assert_eq!(save::MAX_FAMILIES, 30);
-    let mut g = Game::small(7, save::MAX_FAMILIES, 0);
-    assert_eq!(g.sim.st.families.len(), 30);
-    let names: std::collections::BTreeSet<&str> = g.sim.st.families.iter().map(|f| f.surname.as_str()).collect();
-    assert_eq!(names.len(), 30, "every family has a surname of its own");
-    g.year().unwrap();
-    let back = opened(&g);
-    assert_eq!(back.sim.st.families.len(), 30);
-    assert_eq!(save::check(&back.sim), save::check(&g.sim));
-}
-
-#[test]
 fn every_saves_head_says_its_land_and_its_rules() {
     // a game's land is a piece of a globe, the land's rule on, and its save's head says which
-    let mut g = Game::new(7, 0, 0);
+    let mut g = Game::new(7, 0);
     assert!(g.on_land() && g.sim.st.world.landform.is_some() && g.sim.params.land.globe.frozen.is_none());
     g.year().unwrap();
     let head = save::head(&g, "", false, 0);
@@ -298,7 +285,7 @@ fn every_saves_head_says_its_land_and_its_rules() {
     assert_eq!(save::rules_fingerprint(Rules::Game), save::rules_fingerprint(Rules::Game));
 
     // the tests' own land: a game there is saved and opened as any other, to the last digit
-    let mut t = Game::on_test_land(params::Rules::Game, 7, 0, 0, 1900, false, save::Switches::default(), &Default::default()).unwrap();
+    let mut t = Game::on_test_land(params::Rules::Game, 7, 0, 1900, false, save::Switches::default(), &Default::default()).unwrap();
     assert!(t.sim.params.land.globe.frozen.is_some());
     assert_ne!(t.sim.st.world.terrain, g.sim.st.world.terrain, "another land");
     t.year().unwrap();
@@ -311,7 +298,7 @@ fn every_saves_head_says_its_land_and_its_rules() {
 /// a last year the rules do not allow is refused, in a sentence.
 #[test]
 fn a_games_last_year_is_kept_in_its_save_and_checked() {
-    let mut g = Game::new(7, 0, 5);
+    let mut g = Game::new(7, 5);
     play(&mut g, 2);
     assert_eq!(g.to(), 1900);
     let head = save::head(&g, "", false, 0);
@@ -321,17 +308,17 @@ fn a_games_last_year_is_kept_in_its_save_and_checked() {
     assert_eq!(back.to(), 1900);
     assert_eq!(save::check(&back.sim), save::check(&g.sim));
     // a game to 1900 begun with its year has the very parameters of one begun without it
-    let g1900 = Game::under_to(params::Rules::Game, 7, 0, 5, 1900).unwrap();
-    assert_eq!(g1900.sim.params, Game::new(7, 0, 5).sim.params);
+    let g1900 = Game::under_to(params::Rules::Game, 7, 5, 1900).unwrap();
+    assert_eq!(g1900.sim.params, Game::new(7, 5).sim.params);
     // one to 2050 says so, and the head's parameters are the game's
-    let g2050 = Game::under_to(params::Rules::Game, 7, 0, 5, 2050).unwrap();
+    let g2050 = Game::under_to(params::Rules::Game, 7, 5, 2050).unwrap();
     let head = save::head(&g2050, "", false, 0);
     assert_eq!((g2050.to(), head.to), (2050, 2050));
     assert_eq!(save::head_params(&head).unwrap().end_year, Some(2050));
     // a last year outside 1900 to 2050 is refused
     assert_eq!(save::last_year_allowed(params::Rules::Game, 2051).unwrap_err(), "a game is played to a year from 1900 to 2050, not 2051");
     assert!(save::last_year_allowed(params::Rules::Game, 1899).unwrap_err().ends_with("not 1899"));
-    assert!(Game::under_to(params::Rules::Game, 7, 0, 5, 2100).is_err());
+    assert!(Game::under_to(params::Rules::Game, 7, 5, 2100).is_err());
     assert_eq!(save::last_year_allowed(params::Rules::Game, 1900), Ok(()));
     assert_eq!(save::LATEST_YEAR, 2050);
 }

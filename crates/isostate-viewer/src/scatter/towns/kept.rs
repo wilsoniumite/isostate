@@ -2399,7 +2399,7 @@ mod tests {
         // and then the next of 3, 11 and 2 until one has a road its carts did not wear.)
         let mut streets_seen = 0;
         for island in [7, 3, 11, 2] {
-            let mut game = isostate_core::save::Game::small(island, 0, 0);
+            let mut game = isostate_core::save::Game::small(island, 0);
             assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
             for _ in 0..151 {
                 game.year().unwrap();
@@ -2419,7 +2419,9 @@ mod tests {
                 crate::network::ALL_IN_TEST.with(|a| a.set(false));
                 let streets = worn.lane_of.iter().filter(|of| of.unworn).count();
                 eprintln!("island {island}, {}: {} houses, {streets} lengths of road not worn drawn as streets", r.y0 + k as i32, before.standing.len());
-                assert!(before.standing.len() > 2000, "island {island}, year {k}: {} houses", before.standing.len());
+                // (over 2000 until 19 December 2026; with improved husbandry's free lift gone the
+                // tests' island 7 has 1,140 houses in 1870: still towns, not a hamlet)
+                assert!(before.standing.len() > 1000, "island {island}, year {k}: {} houses", before.standing.len());
                 assert!(houses(&worn) == houses(&before), "island {island}, year {k}: a house moved");
                 streets_seen += streets;
             }

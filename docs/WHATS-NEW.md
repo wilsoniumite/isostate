@@ -4,6 +4,44 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Canals follow the ground.** A canal winds along the hillside where cutting straight would climb. It rises by locks and ends at a wharf in town. Its builders pay for every bend and every lock. The straight canal was a surveyor's dream, and the navvies' nightmare.
+
+**Fords on the books.** A road meets a river only where the carts pay to cross it. Each ford, ferry and bridge is where the road really runs. The fords nobody paid for have been sent the bill.
+
+**Canals on the map.** Canals show in every view now, not only on Traffic. An open canal is water between two towpaths. One being dug is a line of bare clay.
+
+**Fords look like fords.** A road that fords a river stops at the bank. Its gravel and stepping stones lie under the water between. Roads used to cross small rivers on nothing at all, which impressed the carters.
+
+**Water that looks like water.** Shallow water is greyer and greener, and the sand shows through it less. A lake is pale only along its shore. The region's swimming baths have closed.
+
+**Marsh is left wild.** Fields, farmsteads and woods keep off the marsh, so its reeds and pools show. Land farmed to its last field still farms its marsh. The frogs were not consulted, but seem pleased.
+
+**Turnips are not magic.** Husbandry no longer raises the farms' corn, which an acre never gave more of. Farm machinery lifts a farm by the hours an acre it saves. Wages and the living now grow at England's pace, and hunger comes more often. The turnip growers will have to stop exaggerating.
+
+**A labourer's living, as historians count it.** The game now prices Allen's bare-bones basket: oats, beans, a little meat and butter, soap, linen, candles, fuel. A worker of 1750 earns about one family's baskets a year, where history says two to four. What the poor buy first is not to blame. A load of meat costs sixteen of grain, and the butcher has some explaining to do.
+
+**Rivers run where the planet made them.** Every river now follows the course the planet's water wore. The start page no longer offers Add bends. Games saved earlier keep their bends. The rivers were not consulted, and seem fine with it.
+
+**Region, where the game means region.** The Rules panel, a tooltip and a few warnings said island for the region. They say region now. An island in the sea is still an island.
+
+**Leaving a game stops it at once.** Back at the menu, the game no longer plays out the months it had worked ahead. It saves where it was and stops.
+
+**Carts and boats carry on into January.** A cart on a road the new year still has goes on from where it was. Boats keep sailing their loops. The horses never cared much for New Year.
+
+**Ctrl+Z in the note line.** Ctrl+Z takes back the last word typed or erased. Ctrl+Y puts it back. The arrows move the caret, as before.
+
+**The dynamo arrives.** Copper wire, the telegraph and the dynamo are found now. With them come the power station, glass, concrete and the motor car. Nine inventions had each waited for another that waited for it, like two people holding a door.
+
+**The farm works as 1750's farms did.** A farm square takes as many hands as a real one did. A hand grows what a farmer of 1750 grew, and machines raise it. A month's wage buys about nine rations of grain, near history's eight. The ploughmen of 1850 have been sent back to wait their turn.
+
+**The graph draws more lines.** Market areas, town growth, residents, deposits and traffic now draw a line on the graph. Compare shows the older year's town discs on its side of the line. What's new shows its count again, having missed its own news for a day.
+
+**The great families have left.** No game began with them, and now they are gone for good. The map's Great families' land view went with them. Every works is held by the people who paid for it. The families left no forwarding address, and took their double fences.
+
+**What a thing costs to make.** Each year the game works out what each good costs each town to make, or to bring in. It splits that into hours of work, ground, waiting and carriage. A good's card shows it as Cost, and two maps show how far the price sits from it. In 1800 machinery sells for over thirty times what it costs to make, and no millwright has noticed.
+
+**Who earns.** Wives, daughters and children of ten work now, each at their own pay. A woman earns half a man's year, a child a quarter. Workers live on their pay, and the profits of works and shops go to the owners. Workers no longer find dividends in their pockets, and were never sure where those came from.
+
 **One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
 
 **Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.

@@ -64,8 +64,8 @@ Every draw comes from a stream of its own (`rng.rs`), made from the seed and the
 | 2 `firms` | where firms stand; review and entry |
 | 3 `tech` | discovery |
 | 4 `people` | founding towns when `people` is off |
-| 5 `rail` | railway plans |
-| 6 `misc` | the great families |
+| 5 `rail` | nothing: no longer made |
+| 6 `misc` | nothing since 19 December 2026: no longer made |
 | 7 `harvest` | the weather |
 | 8 `people_stream` | `peopling` |
 | 9 `canal_stream` | canals |

@@ -11,7 +11,6 @@ fn running_a_motor_cannot_burn_negative_fuel() {
     // whether the works can also produce that fuel itself.
     let mut p = test_params();
     p.seed = 33;
-    p.n_families = 6;
     p.end_year = Some(1940);
     p.accounts.enabled = true;
     landfall::landfall(&mut p);
@@ -48,8 +47,7 @@ fn running_a_motor_cannot_burn_negative_fuel() {
 fn a_short_fuel_stays_within_the_works_allocation() {
     // Two copies of the same town, the same desired production and the same
     // day at market. With coal gone, only the other fuels can give heat.
-    let mut p = test_params();
-    p.n_families = 6;
+    let p = test_params();
     let mut sim = sim::start(&p, test_content());
     let c = &sim.content;
     let coal = c.good_name.iter().position(|g| g == "coal").unwrap();

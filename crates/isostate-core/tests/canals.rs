@@ -11,20 +11,23 @@ use isostate_core::transport as tr;
 use isostate_core::*;
 
 /// The year the runs here stop.
-const END: i64 = 1860;
+const END: i64 = 1800;
 
-/// Island 2 on the tests' land (`params::test_land`), whose ground is frozen:
-/// the tests here read one island's canals (how many are dug, how far the
-/// boats carry). (Island 3 until 18 December 2026: with a town's market
-/// cleared in one round its canal, found in 1762, is never promoted by 1860;
-/// whether the promoters' sums clear their hurdle is a close thing on the
-/// tests' land, whose people halve by 1800 on main too, and of its islands 1
-/// to 8 those of 2, 5 and 6 dig canals, 2 the most, 13 links.) Money conserved with canals on the game's land is held by the
-/// game's golden test and the gate's sweeps.
+/// Planet 7's settled start under the game's rules and goods, as a player
+/// begins it: the tests here read one island's canals (how many are dug, how
+/// far the boats carry). It digs 174 links by 1800, a run of about forty
+/// seconds. (Island 2 of the tests' land, with the tests' goods, to 1860 until
+/// 18 December 2026. With the earners of that day, a hand a man's year and the
+/// hands living on their pay, that island's people fall from 130,000 to 53,000
+/// by 1860, and none of the tests' islands 1 to 16 digs a canal by 1860 (2, 5
+/// and 6, which did, none by 1900 either), nor planet 7 with the tests' goods: canals were known there in 1800
+/// where they had been in 1770, and their materials cost three times what they
+/// had against the carting they would save. Island 3 until the same morning:
+/// with a town's market cleared in one round its canal, found in 1762, was
+/// never promoted by 1860.)
 fn params(on: bool) -> Params {
-    let mut P = test_params();
-    isostate_core::params::test_land_on(&mut P);
-    P.seed = 2;
+    let mut P = default_params();
+    P.seed = 7;
     P.end_year = Some(END);
     P.canals.enabled = on;
     P
@@ -32,7 +35,7 @@ fn params(on: bool) -> Params {
 
 fn run(on: bool) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&params(on), test_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&params(on), default_content(), false, true).expect("money is conserved every month")
 }
 
 /// One run with the canals on, shared by the tests below.
@@ -152,7 +155,7 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
     let P = params(true);
     let k = isostate_core::canals::NAVVY_ADJUST;
     assert!(k > 0.0 && k < 1.0);
-    let mut sim = sim::start(&P, test_content());
+    let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
     let T = sim.st.T_max;
     let mut was = vec![0.0; T];
@@ -185,30 +188,32 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
         }
         sim::end_year(&mut sim);
     }
-    assert!(most > 100.0, "the largest gang in a town was {most:.0}");
+    // (92 men's years on planet 7 by 1800: a gang large enough to be seen going by degrees)
+    assert!(most > 50.0, "the largest gang in a town was {most:.0}");
     // and the bills they follow do come in lumps: this is what the degrees are for
-    // (2 of 40 town-months on the tests' land, where one canal is dug)
+    // (187 of 756 town-months on planet 7 to 1800; 2 of 40 on the tests' land, where one canal was dug)
     assert!(months > 20 && lumps > 0, "{lumps} of {months} town-months saw the canals' wage bill halve or double");
 }
 
-/// The game as it is played: every mechanism on and six families.
+/// The game as it is played: every mechanism on.
 #[test]
-fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
-    // (island 3 on the tests' land: how many canals are dug is one history's number. Until 17
-    // December 2026 this was the island maker's island 7 to 1800, where fifty years dug 2
-    // canals of 12 links. With six families island 3 still digs them where, alone since
-    // 18 December 2026, it does not, and island 2 does not)
-    let mut P = params(true);
-    P.n_families = 6;
-    P.seed = 3;
-    let r = sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
+fn in_company_canals_are_dug_and_money_is_conserved() {
+    // (planet 7's settled start, as above: how many canals are dug is one history's number.
+    // Until 17 December 2026 this was the island maker's island 7 to 1800, where fifty years
+    // dug 2 canals of 12 links; then island 3 of the tests' land, until the earners of
+    // 18 December, after which none of the tests' islands digs one)
+    let P = params(true);
+    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
     let book = &st.cn.book;
     assert!(!book.lines.is_empty() && st.cn.links.len() >= 5, "{} canals, {} links", book.lines.len(), st.cn.links.len());
     assert!(st.projects.iter().all(|pr| pr.cash >= 0.0));
-    assert!(st.cn.years.iter().any(|y| y.navvies > 50.0) && st.cn.years.iter().any(|y| y.ton_cells > 0.0));
+    // (the most navvies at work in a year: 48 on planet 7 to 1800 since every river runs as the
+    // planet ran it, 19 December 2026, digging 11 canals of 171 links; over 50 before, on the
+    // core's meanders)
+    assert!(st.cn.years.iter().any(|y| y.navvies > 30.0) && st.cn.years.iter().any(|y| y.ton_cells > 0.0));
     // a junction cut between two canals that lay side by side is told as one, never
     // as so many km of canal; every other canal between towns is told by its towns
     let news: Vec<&Event> = r.events.iter().filter(|e| e.kind == "canal").collect();
@@ -233,4 +238,49 @@ fn canals_alone_or_in_company_are_the_same_mechanism() {
     let mut plain = test_params();
     plain.canals = canals::CanalParams::default();
     assert!(!serde_json::to_string(&plain).unwrap().contains("\"canals\""));
+}
+
+/// A canal runs on a course of its own (docs/rules/canals.md, "The course"):
+/// each link dug on the new land has one, from its cell's canal point to its
+/// neighbour's, with its water in level pounds that step by whole locks, and within a
+/// lock of the ground under it; and the header gives the viewer the course.
+#[test]
+fn every_canal_runs_on_a_course_with_its_locks() {
+    use isostate_core::courses::{spaced, CourseBook};
+    let r = canals();
+    let st = &r.state;
+    let W = st.world.W;
+    let lf = st.world.landform.as_deref().expect("planet 7's land");
+    let land = crossings::OnLand { lf, w: W, h: st.world.H };
+    let rise = (canals::LOCK_RISE_M * 10.0).round() as i64;
+    let (mut links, mut locks, mut longer) = (0usize, 0i64, 0.0f64);
+    for l in &st.cn.links {
+        let (o, s) = traffic::link(W, l.a, l.b).expect("neighbours");
+        let c = st.cn.courses.get(&((o * 4 + s) as u32)).unwrap_or_else(|| panic!("the link {}-{} has no course", l.a, l.b));
+        let m_ = if o == l.a { l.b } else { l.a };
+        assert_eq!(c.pts.first(), st.cn.points.get(&(o as u32)), "the course leaves its cell's point");
+        assert_eq!(c.pts.last(), st.cn.points.get(&(m_ as u32)), "and reaches its neighbour's");
+        let at: Vec<(f32, f32)> = c.pts.iter().map(|&p| CourseBook::at(p)).collect();
+        let sp = spaced(&at);
+        assert_eq!(sp.len(), c.levels.len(), "a level at every point of its line");
+        for (j, w) in c.levels.windows(2).enumerate() {
+            let step = (w[1] as i64 - w[0] as i64).abs();
+            // (whole locks, but for the last, which makes up what is left to the far point's ground)
+            assert!(j + 2 == c.levels.len() || step % rise == 0, "a pound steps by {step} dm");
+            locks += step / rise;
+        }
+        for (p, &lv) in sp.iter().zip(&c.levels) {
+            let g = crossings::metres_at(&land, p.0, p.1).max(0.0);
+            assert!((lv as f32 / 10.0 - g).abs() <= canals::LOCK_RISE_M + 0.06, "the water at {p:?} stands {} m from the ground's {g}", lv as f32 / 10.0);
+        }
+        let (dx, dy) = ((l.a % W).abs_diff(l.b % W), (l.a / W).abs_diff(l.b / W));
+        longer += canals::course_size(c).0 / if dx + dy == 2 { std::f64::consts::SQRT_2 } else { 1.0 };
+        links += 1;
+    }
+    eprintln!("{links} links on their courses, {:.3} times as long as from cell to cell on average, {locks} locks", longer / links as f64);
+    assert!(links >= 10 && locks > 0);
+    // the header holds the courses
+    let h = header(r);
+    let first = &h["canals"]["links"][0];
+    assert!(first["pts"].as_array().is_some_and(|p| p.len() >= 2) && first["levels"].as_array().is_some_and(|p| !p.is_empty()));
 }

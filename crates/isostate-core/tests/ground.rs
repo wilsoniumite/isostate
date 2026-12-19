@@ -10,7 +10,7 @@
 //! Every case is played on island 7 of the tests' land (`params::test_land`,
 //! whose ground is frozen: each case is one island's history, a town with no
 //! coal in its district, the first city's pits; docs/rules/README.md, "Where
-//! a test is played") under the game's rules with six families, and
+//! a test is played") under the game's rules, and
 //! compares a game with a copy of itself left untouched. It
 //! leans on the mines' rule, which finds and works a deposit and gives up a
 //! working that stands idle. The
@@ -28,7 +28,7 @@ fn by_hand(edit: Edit) -> Order {
 
 /// The tests' land played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::on_test_land(Rules::Game, 7, 6, 1_000, 1900, false, save::Switches::default(), &Default::default()).unwrap();
+    let mut g = Game::on_test_land(Rules::Game, 7, 1_000, 1900, false, save::Switches::default(), &Default::default()).unwrap();
     for _ in 0..years {
         g.year().unwrap();
         g.turn();

@@ -40,7 +40,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 - [x] W1 and W2: works hold steps, shops are counted
 - [x] One budget: purses by group, one rule for every need (incomes 1 and 2); a town's market cleared with the households' choice in one round
 - [ ] The land plans on its season; the rate, R1: one price for waiting, on the loans there are
-- [ ] The reckoning: what every good costs to make in every town, in hours, ground, waiting and carriage. It watches first (1), which can be built now. Then plans read it (2), with the land's season and R1
+- [ ] The reckoning: what every good costs to make in every town, in hours, ground, waiting and carriage. It watches first (1, built 18 December 2026: the goods screen's Cost, the map's Cost to make and Price over cost, the gauges read it). Then plans read it (2), with the land's season and R1
 - [ ] Markets cleared together, a few rounds a month: what a short good leaves spent on what is still there (waits for the rate: [market.md](designs/market.md), "What it needs first")
 - [ ] Prices that ration (built on its branch; [what it needs first](designs/market.md))
 - [ ] Saving with a reason (R2) and what ground is worth (R5); hours chosen (hours, 1 and 2); the resting state (the reckoning, 3); the yearly table and the People screen (incomes 3)

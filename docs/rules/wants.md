@@ -8,8 +8,10 @@ The code is `crates/isostate-core/src/wants.rs`, with the kitchens in `preview_m
 
 Each town has two groups, by what they live on (`wants::GROUPS`):
 
-- **The hands** live on wages: the land's, the works', the carters', the navvies' and the teachers'. Their purse also takes the households' part of the works' dividends, the merchants' dividends, pensions and the month's new money. Their purse is `hh_cash`.
-- **The owners** live on the rent of land, its royalties and their part of the works' dividends ([owners.md](owners.md)). Their purse is `lord_cash`.
+- **The hands** live on wages: the land's, the works', the carters', the navvies' and the teachers', earned by men, women and children at their own pay ([hands.md](hands.md)). Their purse also takes pensions, the common fund's dividend by head (under the commons, the rent paid out by head), and their part of the month's new money, as far as they hold money ([money.md](money.md)). Their purse is `hh_cash`.
+- **The owners** live on the rent of land, its royalties, the works' dividends ([owners.md](owners.md)), the merchants' dividends and their part of the new money. They keep the works and the shops: the pool that builds the works is theirs. Their purse is `lord_cash`.
+
+Each purse gets what its group earned or owns. Until 18 December 2026 the hands' purse also took a part of the works' dividends (they paid into the pool), all of the merchants' and the new money by head, and the hands spent about 1.2 times their pay; a labourer of 1750 had no dividends (Humphries and Weisdorf 2016 reckon a family's living from the man's pay and his wife's and children's, and nothing else). The hands' income is now their pay, their pensions and about a fiftieth more.
 
 The owners are `lord_share` (1%) of the town's people and the hands the rest; until 18 December the landlords were 1% on top of the people. Each group's budget is what its purse spends this month (`cons_income`, `cons_wealth`; saving is piece 4 of incomes.md, with the rate). Nobody's budget is a share of anybody else's: the five fifths cut from one purse at 0.375 to 2.05 of the mean went.
 

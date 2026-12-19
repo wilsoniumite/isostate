@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
-//!                      [--jobs N] [--csv FILE]
+//!                      [--jobs N] [--csv FILE] [--nudge X]
 //! ```
 //!
 //! plays each planet on each start asked for, several at once, and prints for
@@ -15,7 +15,7 @@
 
 use std::fmt::Write as _;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use serde::Deserialize;
 
@@ -23,7 +23,7 @@ use crate::params::{Params, Rules};
 use crate::sim::{self, Sim};
 
 pub const USAGE: &str = "usage: isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
-                            [--jobs N] [--csv FILE]
+                            [--jobs N] [--csv FILE] [--nudge X]
                          (plays the planets side by side and prints a short table of each history)";
 
 /// The figures read every year, in the table's order: name, heading.
@@ -41,7 +41,7 @@ pub const FIGURES: [(&str, &str); 16] = [
     ("coal_head", "coal/head"),
     // how well people live, and what follows from it: schooling goes by the living, and
     // births by schooling (docs/rules/births.md)
-    ("living", "living"),
+    ("living", "living/head"),
     ("wage_grain", "wage/grain"),
     ("food_share", "food/budget"),
     ("school", "school yrs"),
@@ -55,11 +55,17 @@ pub const GRAIN: (&str, &str) = ("grain_head", "grain/head");
 /// the table's eighteenth column: history's ruler for how many one hand on the land feeds.
 pub const LAND: (&str, &str) = ("ag_share", "on land");
 
-/// One history's year: the figures of `FIGURES`, then grain a head and the share on the land.
+/// Allen's welfare ratio on the bare-bones basket, the table's nineteenth column: a hand's
+/// pay for a year over the cost of a family's three baskets and 5% for rent, at the
+/// year's prices (basket.rs; docs/rules/engel.md, "Allen's reading"). `living` is the
+/// game's own reading, a head's budget over the floors a head.
+pub const ALLEN: (&str, &str) = ("allen", "Allen ratio");
+
+/// One history's year: the figures of `FIGURES`, then grain a head, the share on the land and Allen's ratio.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Year {
     pub year: i64,
-    pub v: [f64; 18],
+    pub v: [f64; 19],
     pub cpu_seconds: Option<f64>,
 }
 
@@ -73,6 +79,14 @@ pub struct History {
     /// The ores (goods.md, piece 4): what the region's mines dug, and every
     /// good made where an ore it needs was never dug (`Ores`).
     pub ores: Ores,
+    /// The reckoning (docs/rules/reckoning.md) at every fiftieth year and the
+    /// last: a line of what grain, cloth and iron cost to make, and the widest gaps.
+    pub reckoned: Vec<(i64, String)>,
+    /// In 1760, every fiftieth year and the last: the roads' length, and
+    /// meat's and milk's price over what they cost to make (`roads_and_cost`).
+    pub roads: Vec<String>,
+    /// The plans' own returns (`plans::Book`), in words.
+    pub plans: String,
 }
 
 /// What the mines dug in a history, and what was made without them.
@@ -174,12 +188,13 @@ pub fn ranges() -> Vec<Range> {
 }
 
 fn index(figure: &str) -> Option<usize> {
-    FIGURES.iter().chain([&GRAIN, &LAND]).position(|(n, _)| *n == figure)
+    FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]).position(|(n, _)| *n == figure)
 }
 
 /// The year just played, read off the state and the monthly series. `hungry` is
-/// how many of its months had a group under the famine line.
-pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
+/// how many of its months had a group under the famine line, and `baskets` its
+/// months' sums of Allen's baskets.
+pub fn read_year(sim: &Sim, hungry: usize, baskets: &crate::basket::Sums, cpu_seconds: Option<f64>) -> Year {
     let (st, C) = (&sim.st, &sim.content);
     let s = &st.series;
     let t1 = sim.t;
@@ -221,6 +236,7 @@ pub fn read_year(sim: &Sim, hungry: usize, cpu_seconds: Option<f64>) -> Year {
             last("ages_children"),
             a_head("out_grain"),
             mean("ag_share"),
+            baskets.bare_ratio(),
         ],
         cpu_seconds,
     }
@@ -232,9 +248,14 @@ fn hungry_month(sim: &Sim) -> bool {
     st.engel.meals.month.hungry > 0.0
 }
 
+/// `--nudge X`: the issue of money, `money.growth`, times 1 + X, a change
+/// that means nothing, to measure how far two games a nudge apart part.
+static NUDGE: AtomicU64 = AtomicU64::new(0);
+
 /// The parameters of planet `seed` on a start, to `end_year`, as `run` makes them.
 pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, String> {
     let mut P = Rules::Game.params();
+    P.money.growth *= 1.0 + f64::from_bits(NUDGE.load(Ordering::Relaxed));
     crate::landfall::set_start(&mut P, start)?;
     P.seed = seed;
     if end_year.is_some() {
@@ -245,21 +266,39 @@ pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, S
 
 /// One history, year by year.
 pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
-    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default() };
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new() };
     let run = || -> Result<(), String> {
         let P = params(seed, start, end_year)?;
+        crate::plans::listen(true);
+        let mut book = crate::plans::Book::default();
         let mut sim = sim::try_start(&P, Rules::Game.content())?;
         while sim.year <= sim.end_year {
             let cpu0 = thread_cpu_seconds();
             let mut hungry = 0;
+            let mut baskets = crate::basket::Sums::default();
             for month in 0..12 {
                 sim::run_month(&mut sim, month).map_err(|e| format!("{}: {e}", sim.year))?;
                 hungry += hungry_month(&sim) as usize;
+                baskets.add_month(&sim.st, &sim.content, &sim.params);
             }
             sim::end_year(&mut sim);
             let cpu = thread_cpu_seconds().zip(cpu0).map(|(b, a)| b - a);
-            h.years.push(read_year(&sim, hungry, cpu));
+            h.years.push(read_year(&sim, hungry, &baskets, cpu));
             h.ores.read(&sim);
+            let year = sim.year - 1;
+            crate::plans::note_machines(&sim.st, &sim.content, &sim.params, year, &sim.st.pexp);
+            book.add(crate::plans::take());
+            if year % 50 == 0 || year == 1760 || sim.year > sim.end_year {
+                h.roads.push(roads_and_cost(&sim, year));
+            }
+            if year % 50 == 0 || sim.year > sim.end_year {
+                if let Some(text) = reckoned(&sim) {
+                    h.reckoned.push((year, text));
+                }
+            }
+            if year % 50 == 0 || sim.year > sim.end_year {
+                h.plans = book.lines(&sim.st, &sim.content);
+            }
         }
         Ok(())
     };
@@ -291,7 +330,7 @@ fn cell(k: usize, v: f64) -> String {
 /// The table of one history, with history's ranges where it has them.
 pub fn table(h: &History, ranges: &[Range]) -> String {
     let mut out = format!("planet {}, {}\n", h.seed, h.start);
-    let heads: Vec<&str> = FIGURES.iter().chain([&GRAIN, &LAND]).map(|(_, head)| *head).collect();
+    let heads: Vec<&str> = FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]).map(|(_, head)| *head).collect();
     let _ = writeln!(out, "{:>5} {}", "year", heads.iter().map(|x| format!("{x:>12}")).collect::<String>());
     let marked = marks(&h.years);
     let mut from = 0;
@@ -318,13 +357,135 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
     };
     let _ = writeln!(out, "  {money}; slowest year {}", slow.map_or("-".into(), |(s, y)| format!("{y}, {s:.2} s of processor")));
     let _ = writeln!(out, "{}", h.ores.line());
+    for line in &h.roads {
+        let _ = writeln!(out, "{line}");
+    }
+    for (_, text) in &h.reckoned {
+        out.push_str(text);
+    }
+    out.push_str(&h.plans);
     out
+}
+
+/// The goods whose price over cost the report prints each fiftieth year.
+pub const OVER_COST: [&str; 2] = ["meat", "milk"];
+
+/// The roads' length in the year just closed, and the price of meat and of
+/// milk over what each costs to make (`reckoning::Year::gap` plus one), the
+/// mean of the towns that made it weighted by what each made.
+pub fn roads_and_cost(sim: &Sim, year: i64) -> String {
+    let (st, C) = (&sim.st, &sim.content);
+    let road = st.road.iter().filter(|&&r| r > 1).count() as f64 * 2.0;
+    let mut line = format!("  {year}: roads {road:.0} km");
+    // the canals open, by their cells' steps and on their courses; the drawn roads over water,
+    // by how they cross it; and the bridges built (docs/rules/canals.md, crossings.md)
+    let w = st.world.W;
+    let step = |a: usize, b: usize| if a % w != b % w && a / w != b / w { 2.0 * std::f64::consts::SQRT_2 } else { 2.0 };
+    let canal: f64 = st.cn.links.iter().map(|l| step(l.a, l.b)).sum::<f64>() + 0.0;
+    let coursed: f64 = st.cn.links.iter().filter_map(|l| crate::traffic::link(w, l.a, l.b)).filter_map(|(o, s)| st.cn.courses.get(&((o * 4 + s) as u32))).map(|c| 2.0 * crate::canals::course_size(c).0).sum::<f64>() + 0.0;
+    let _ = write!(line, "; canals {canal:.0} km by cells, {coursed:.0} km on courses, {} links", st.cn.links.len());
+    let (mut bridged, mut forded, mut ferried) = (0, 0, 0);
+    for (li, l) in st.xs.table.links.iter().enumerate().filter(|(_, l)| l.n > 0) {
+        let drawn = crate::traffic::link(w, l.a as usize, l.b as usize).is_some_and(|(o, s)| st.wc.drawn.get(o * 4 + s).copied().unwrap_or(false));
+        if drawn {
+            if st.xs.built[li] != crate::crossings::NOT_BUILT {
+                bridged += 1;
+            } else if l.ferry {
+                ferried += 1;
+            } else {
+                forded += 1;
+            }
+        }
+    }
+    let built = st.xs.bridges.iter().filter(|b| !b.inherited);
+    let _ = write!(line, "; drawn roads over water {bridged} bridged, {forded} forded, {ferried} ferried; {} bridges built for {:.0}", built.clone().count(), built.map(|b| b.cost).sum::<f64>() + 0.0);
+    let (Some(y), Some(rec), Some(made)) = (
+        crate::reckoning::last(st),
+        st.acct.hist.n.checked_sub(1).and_then(|n| st.acct.year(n)),
+        crate::accounts::GOODS_FIELDS.iter().position(|&n| n == "made"),
+    ) else {
+        return line;
+    };
+    for name in OVER_COST {
+        let Some(&g) = C.good_index.get(name) else { continue };
+        let (mut w, mut x) = (0.0, 0.0);
+        for t in (0..st.T_max.min(st.town_active.len())).filter(|&t| st.town_active[t]) {
+            let q = rec.goods[(t * C.G + g) * crate::accounts::KG + made] as f64;
+            if let (Some(gap), true) = (y.gap(C.G, t, g), q > 0.0) {
+                w += q;
+                x += q * (1.0 + gap);
+            }
+        }
+        if w > 0.0 {
+            let _ = write!(line, "; {name} {:.2} times its cost", x / w);
+        }
+    }
+    line
+}
+
+/// The goods the report reads the reckoning of.
+pub const RECKONED: [&str; 3] = ["grain", "cloth", "iron"];
+
+/// Working days in a month of the wage, to write a price as days of work.
+/// Picked by hand: six days a week.
+pub const DAYS_A_MONTH: f64 = 25.0;
+
+/// The reckoning of the year just closed, in words: for grain, cloth and
+/// iron, the reckoned price where each was made (weighted by what each town
+/// made), its four parts, and the days of the town's wage it costs; then the
+/// five widest gaps between the market and the reckoning. None while it is off.
+pub fn reckoned(sim: &Sim) -> Option<String> {
+    let (st, C) = (&sim.st, &sim.content);
+    let y = crate::reckoning::last(st)?;
+    let b = &st.acct;
+    let rec = b.year(b.hist.n.checked_sub(1)?)?;
+    let G = C.G;
+    let made = crate::accounts::GOODS_FIELDS.iter().position(|&n| n == "made")?;
+    let wage = crate::accounts::TOWN_FIELDS.iter().position(|&n| n == "wage")?;
+    let towns: Vec<usize> = (0..st.T_max.min(st.town_active.len())).filter(|&t| st.town_active[t]).collect();
+    let mut out = format!("  reckoned {}:", y.year);
+    for name in RECKONED {
+        let Some(&g) = C.good_index.get(name) else { continue };
+        let (mut w, mut p, mut x, mut days) = (0.0, 0.0, [0.0; 4], 0.0);
+        for &t in &towns {
+            let q = rec.goods[(t * G + g) * crate::accounts::KG + made] as f64;
+            let (Some(r), true) = (y.at(G, t, g), q > 0.0) else { continue };
+            let parts = y.parts_at(G, t, g);
+            let wt = rec.towns[t * crate::accounts::KT + wage] as f64;
+            w += q;
+            p += q * r;
+            for j in 0..4 {
+                x[j] += q * parts[j];
+            }
+            if wt > 0.0 {
+                days += q * r / (wt / DAYS_A_MONTH);
+            }
+        }
+        if w > 0.0 {
+            let pc = |v: f64| format!("{:.0}%", 100.0 * v / p);
+            let _ = write!(out, " {name} {:.3} (hours {}, ground {}, waiting {}, carriage {}; {:.2} days' wage);", p / w, pc(x[0]), pc(x[1]), pc(x[2]), pc(x[3]), days / w);
+        } else {
+            let _ = write!(out, " {name} not made;");
+        }
+    }
+    out.push('\n');
+    let gaps = crate::reckoning::widest_gaps(st, C, 5);
+    if !gaps.is_empty() {
+        let _ = write!(out, "  widest gaps {}:", y.year);
+        for g in gaps {
+            let town = st.town_name.get(g.town).map_or("?", |s| s.as_str());
+            let from = crate::reckoning::from_words(st, C, y.from[g.town * G + g.good]);
+            let _ = write!(out, " {} at {town} {:+.0}% ({:.3} against {:.3}, {from});", C.good_name[g.good], 100.0 * g.gap, g.market, g.reckoned);
+        }
+        out.push('\n');
+    }
+    Some(out)
 }
 
 /// What all the histories come to: the last year's figures across them, and the slowest year.
 pub fn summary(hs: &[History]) -> String {
     let mut out = format!("{} histories, {} stopped\n", hs.len(), hs.iter().filter(|h| h.stopped.is_some()).count());
-    for (k, (name, _)) in FIGURES.iter().chain([&GRAIN, &LAND]).enumerate() {
+    for (k, (name, _)) in FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]).enumerate() {
         let v: Vec<f64> = hs.iter().filter_map(|h| h.years.last()).map(|y| y.v[k]).filter(|x| x.is_finite()).collect();
         if v.is_empty() {
             continue;
@@ -345,7 +506,7 @@ pub fn summary(hs: &[History]) -> String {
 /// Every year of every history, one row each.
 pub fn csv(hs: &[History]) -> String {
     let mut out = String::from("seed,start,year");
-    for (name, _) in FIGURES.iter().chain([&GRAIN, &LAND]) {
+    for (name, _) in FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]) {
         out.push(',');
         out.push_str(name);
     }
@@ -392,6 +553,7 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
                     w => vec![w.to_string()],
                 }
             }
+            "--nudge" => NUDGE.store(value("--nudge")?.parse::<f64>().map_err(|e| format!("--nudge: {e}"))?.to_bits(), Ordering::Relaxed),
             "--end-year" => end_year = Some(value("--end-year")?.parse().map_err(|e| format!("--end-year: {e}"))?),
             "--jobs" => jobs = value("--jobs")?.parse().map_err(|e| format!("--jobs: {e}"))?,
             "--csv" => csv_file = Some(value("--csv")?),

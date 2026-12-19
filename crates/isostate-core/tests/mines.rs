@@ -12,10 +12,9 @@ use isostate_core::mines::{self, MineParams};
 use isostate_core::*;
 
 /// The game's rules on island `seed`.
-fn params(seed: u64, n_families: usize, end_year: i64) -> Params {
+fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = n_families;
     P.end_year = Some(end_year);
     P
 }
@@ -29,10 +28,9 @@ fn run(P: &Params) -> RunResult {
 }
 
 /// The game's rules under the commons, as `--rules game --regime commons` runs them.
-fn commons(seed: u64, n_families: usize, end_year: i64) -> Params {
+fn commons(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = n_families;
     P.end_year = Some(end_year);
     P.rent_regime = RentRegime::Commons;
     P
@@ -53,20 +51,19 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
     // each way and the money itself below nothing (the month's issue is a
     // share of the money counted before the wages reach the households), where
     // the monthly check allows a millionth of one unit and read the purses'
-    // rounding as money lost: in January 1762 with six families, in 1764 with
-    // none. Both are played past that year here. Under the game's rules a
+    // rounding as money lost, in 1764. It is played past that year here. Under the game's rules a
     // town can no longer hire hands it does not have (docs/rules/hands.md),
     // which spares island 3 its bad year at the root, so the fund's rule is
     // held here with that rule off, on the bad year it was written for. The
     // works' two mends of the pass (works.md, parts G and H) give the island
     // another history from the warm-up on, so they are off here too.
-    for (families, end_year) in [(6, 1763), (0, 1765)] {
+    {
         // The production tree spares island 3 its bad year, and every other: with the
         // tree laid no common fund on islands 1 to 10 is in debt for a single month
-        // to 1770, with six families or none. The rule is the commons' own and the
+        // to 1770. The rule is the commons' own and the
         // tree does not touch it, so it is tried on the island as it was without it.
         // On the tests' land (the case was the old island's, which went on 17 December 2026).
-        let mut P = commons(3, families, end_year);
+        let mut P = commons(3, 1765);
         P.tree = Default::default();
         isostate_core::params::test_land_on(&mut P);
         let mut s = sim::start(&P, test_content());
@@ -78,7 +75,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
             let year = s.year;
             for month in 0..12 {
                 // the monthly money check is in here: this is where the run stopped
-                sim::run_month(&mut s, month).unwrap_or_else(|e| panic!("{families} families: {e}"));
+                sim::run_month(&mut s, month).unwrap_or_else(|e| panic!("{e}"));
                 let st = &s.st;
                 if st.fund_cash < 0.0 {
                     months += 1;
@@ -95,11 +92,11 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         // the island is the one this test was written on: the fund was in debt
         // for years, and deeper than all the money there was. (If a later rule
         // spares island 3 its bad year, find another island that has one.)
-        assert!(months > 24 && deepest > money, "{families} families: {months} months in debt, {deepest} at the deepest, of {money}");
+        assert!(months > 24 && deepest > money, "{months} months in debt, {deepest} at the deepest, of {money}");
         // nobody was charged for it: no town's households ever held less than nothing
-        assert!(least.0 >= 0.0, "{families} families: the households of {} hold {}", least.1, least.0);
+        assert!(least.0 >= 0.0, "the households of {} hold {}", least.1, least.0);
         // the debt is paid off out of the rents, and the dividend comes back
-        assert!(s.st.fund_cash > 0.0, "{families} families: the fund holds {} at the end", s.st.fund_cash);
+        assert!(s.st.fund_cash > 0.0, "the fund holds {} at the end", s.st.fund_cash);
         // the rule itself: in debt the fund has nothing to share out, in credit
         // what it holds; and it is the fund's own rule, not the mines'
         let mut st = s.st.clone();
@@ -116,7 +113,7 @@ fn a_fund_in_debt_is_repaid_by_its_rents_alone() {
     // in debt by hand, the money going to the households by head, as the wages
     // of a working that sold nothing would. The total is as it was, so the
     // monthly check goes on holding.
-    repaid_by_rents_alone(&commons(7, 0, 1752));
+    repaid_by_rents_alone(&commons(7, 1752));
 }
 
 fn repaid_by_rents_alone(P: &Params) {
@@ -170,7 +167,7 @@ fn repaid_by_rents_alone(P: &Params) {
 
 #[test]
 fn the_land_arithmetic_holds_every_year() {
-    let P = params(5, 0, 1765);
+    let P = params(5, 1765);
     let mut s = sim::start(&P, test_content());
     let C = s.content.clone();
     while s.year <= s.end_year {
@@ -207,7 +204,7 @@ fn the_land_arithmetic_holds_every_year() {
 
 #[test]
 fn a_lease_is_whole_and_nobody_sinks_inside_it() {
-    let r = run(&params(7, 0, 1775));
+    let r = run(&params(7, 1775));
     let (st, C, P) = (&r.state, &r.content, &r.params);
     let (N, W) = (st.N, st.world.W);
     let mut some = 0;
@@ -243,7 +240,7 @@ fn a_lease_is_whole_and_nobody_sinks_inside_it() {
 
 #[test]
 fn the_royalty_is_paid_out_whole() {
-    let P = params(3, 6, 1755);
+    let P = params(3, 1755);
     let mut s = sim::start(&P, test_content());
     while s.year <= s.end_year {
         sim::run_year(&mut s).unwrap();
@@ -270,15 +267,11 @@ fn the_royalty_is_paid_out_whole() {
     // a farm's rent is its own cell's, as before
     let farm = (0..NE).find(|&u| mines::row(st, st.ex_sector[u]).is_none()).unwrap();
     assert_eq!(parts.iter().zip(&cells).filter(|&(&p, &c)| c == st.ex_cell[farm] && p == rent[farm]).count() >= 1, true);
-    // and with families the cells a working's royalty went to are those of its lease:
-    // over the year just run, deposit cells were paid rent
-    let leased: Vec<usize> = (0..st.N).filter(|&c| (0..st.mine_sectors.len()).any(|r| st.mine_head[r * st.N + c] >= 0)).collect();
-    assert!(!leased.is_empty() && leased.iter().any(|&c| st.cell_rent_year[c] != 0.0));
 }
 
 #[test]
 fn what_is_raised_is_counted_against_the_deposit() {
-    let r = run(&params(3, 0, 1780));
+    let r = run(&params(3, 1780));
     let st = &r.state;
     let N = st.N;
     for row in 0..st.mine_sectors.len() {
@@ -288,7 +281,7 @@ fn what_is_raised_is_counted_against_the_deposit() {
     }
     // a deposit that tires gives less: with a reserve a hundredth of the game's
     // the same forty years raise less coal for dearer
-    let mut P = params(3, 0, 1780);
+    let mut P = params(3, 1780);
     P.mines.reserve = 0.01 * MineParams::game().reserve;
     let tired = run(&P);
     let mean = |r: &RunResult, name: &str| {
@@ -297,7 +290,7 @@ fn what_is_raised_is_counted_against_the_deposit() {
     };
     assert!(mean(&tired, "price_coal") > mean(&r, "price_coal"), "{} against {}", mean(&tired, "price_coal"), mean(&r, "price_coal"));
     // and with none the richness never falls
-    let mut P = params(3, 0, 1760);
+    let mut P = params(3, 1760);
     P.mines.reserve = 0.0;
     let fresh = run(&P);
     let C = &fresh.content;
@@ -316,8 +309,8 @@ fn what_is_raised_is_counted_against_the_deposit() {
 
 #[test]
 fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
-    let patient = run(&params(5, 0, 1775));
-    let mut P = params(5, 0, 1775);
+    let patient = run(&params(5, 1775));
+    let mut P = params(5, 1775);
     P.mines.idle_years = 1;
     let hasty = run(&P);
     // (what is given up during the warm-up is not kept in `mine_left`, and with
@@ -383,7 +376,7 @@ fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
     // (island 3 of the tests' land; held back on the island maker's island 3 at stage 5c2 of the globe: the case is
     // two workings of fifty hands each in that island's third year. Planet 3 had them until the
     // water's second pass moved its history, and then had one.)
-    let mut P = params(3, 0, 1752);
+    let mut P = params(3, 1752);
     isostate_core::params::test_land_on(&mut P);
     let mut s = sim::start(&P, test_content());
     while s.year < s.end_year {
@@ -435,7 +428,7 @@ fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
 
 #[test]
 fn the_viewer_is_given_the_workings() {
-    let r = run(&params(3, 0, 1760));
+    let r = run(&params(3, 1760));
     let (st, C, rec) = (&r.state, &r.content, &r.rec);
     assert_eq!(rec.workings.len(), rec.n_years);
     let last = rec.workings.last().unwrap();

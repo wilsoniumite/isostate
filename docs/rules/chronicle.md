@@ -7,7 +7,7 @@ The editor of the news: it says why each item is news, marks the few of each dec
 The code is `chronicle.rs`; the hooks elsewhere are a line or two each, marked `chronicle:`. The switch is `chronicle.enabled`, on under the game's rules (`ChronicleParams::game()`).
 
 1. **Provenance.** `chronicle::why(P, test, series, value, threshold, baseline, note)` gives an event its `why`: the test that fired, the series, the value, the line it passed, what it was set against, and a sentence. The observer, the harvest, hunger (`famine_provenance`), large closures, emigration, settlers and every story below use it. Numbers are rounded to six figures. Inventions, railways, new towns and the families' items have none: they happened, no test fired.
-2. **The families' news.** A works a branch of the player's family opens on its own is told only when it takes a trade to a new town (`works_founded`, 0.6); the rest of the year's openings and extensions are one item (`branch_summary`, `own_summary`). The family's great moments weigh `own_great`, its everyday news `own_small`; a succession is one item (`succession`, from the facts in `Burial`). A game begins with no great families, so this part is quiet in a new game.
+2. **The player's own news** went with the great families on 19 December 2026 ([incomes.md](../designs/incomes.md), piece 1): the openings of a family's branches, its great moments and its successions.
 3. **Three mends to the observer.** Every town gets its size milestones, a later one lighter (`city_milestones`: 0.55 and up for the first, 0.45 and up after). Doublings are measured from the mean of the first `BASE_YEARS` (`baseline`). A rival's "first of its kind" is its first ever (`first_of_kind`, from `ChronicleState::kinds`).
 4. **The year's end.** `chronicle::yearly`, after the observer in `sim::run_year`: note each town's people, coal, wage, prices and moves; tell the stories; mark the decades (`rank`).
 5. **Stories** (kind `region`, one of a kind a year, the hardest hit leading):
@@ -42,7 +42,6 @@ All picked by hand, set against how the news read (`ChronicleParams`, under `chr
 ## What must stay true
 
 - Off, it leaves no trace: no `why` or `kept` in `events.json`, no `chronicle` in `params.json`, `State::chron` empty (`tests/chronicle.rs`, `switched_off_it_leaves_no_trace`).
-- `floor` stays under `own_great`, or the family's great moments lose their place (`the_floor_stays_under_the_players_great_moments`).
 - A live game's marks at the end are the recorded run's; a run from 1755 has a short first decade.
 - Nothing about a town is compared across a redrawing of its district: a founding, or `REDRAWN_SHARE` of its people moving with their cells. Its peak starts again, and a town that comes first because a rival's district was cut is told as being first, not as overtaking.
 - A mechanism that files two kinds about one event names them as one in `class`, or both take places.

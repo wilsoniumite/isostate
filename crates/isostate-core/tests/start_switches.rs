@@ -18,7 +18,7 @@ fn throw(name: &str, on: bool) -> Order {
 
 #[test]
 fn an_order_cannot_replace_the_rules_of_the_game() {
-    let mut game = Game::landfall_to(Rules::Game, 7, 6, 1_000, 1900).unwrap();
+    let mut game = Game::landfall_to(Rules::Game, 7, 1_000, 1900).unwrap();
     for step in [0, 5] {
         months(&mut game, step);
         let before = game.sim.params.clone();

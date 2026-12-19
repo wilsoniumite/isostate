@@ -7,7 +7,7 @@
 //! given the same edits as a dated list, come back the same to the last digit;
 //! and asking the making changes nothing.
 //!
-//! Every case is played on island 7 under the game's rules with six families
+//! Every case is played on island 7 under the game's rules
 //! (`Game::new`), and compares a game with a copy of itself. They lean on the
 //! works rule, which sizes a works by hand and says whether a square has
 //! room, and on the books (`accounts.enabled`), which the making is drawn
@@ -26,7 +26,7 @@ fn by_hand(edit: Edit) -> Order {
 
 /// Island 7 played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::small(7, 6, 1_000);
+    let mut g = Game::small(7, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -67,7 +67,11 @@ fn a_method_turned_off_founds_no_works_in_its_town_until_it_is_turned_on() {
         plain.turn();
     }
     let C = &base.sim.content;
-    let m = (0..C.M).max_by_key(|&m| (founded(&plain, t, m, 1790), std::cmp::Reverse(m))).unwrap();
+    // (of the methods the town knows already: one learnt later is refused by hand for
+    // that before it is refused for being turned off. With the earners of 18 December
+    // 2026 the method founded most, coke blast furnaces, was learnt there after 1790.)
+    let known = |m: usize| base.sim.st.know[(t, m)] > 0.02;
+    let m = (0..C.M).filter(|&m| known(m)).max_by_key(|&m| (founded(&plain, t, m, 1790), std::cmp::Reverse(m))).unwrap();
     let untouched = founded(&plain, t, m, 1790);
     eprintln!("{} untouched, 1790-1797: {untouched} new works of {}", base.sim.st.town_name[t], C.method_label[m]);
     assert!(untouched > 0, "the town founds works of some method in eight years");

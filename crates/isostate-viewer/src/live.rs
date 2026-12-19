@@ -117,6 +117,8 @@ pub struct TakenBack {
     pub crossings: Vec<replay::CrossLink>,
     /// every berth as it stood (the core's ports), which each year sends whole
     pub ports: Vec<iso::ports::PortOut>,
+    /// every link of canal as it stood (the core's canals), which each year sends whole
+    pub canals: Vec<replay::CanalLink>,
     /// the monthly series of the months played of the year in progress, as
     /// they were sent (each with its place in the run): the year's end, now
     /// forgotten, wrote the books' figure for the whole year over them
@@ -145,6 +147,13 @@ impl TakenBack {
             // (as the last year's end sent them: a bridge finished in the months of the year in progress
             // is told with that year's end)
             crossings: crossings.iter().map(|l| replay::CrossLink { a: l.a, b: l.b, bridged: l.bridged.filter(|&y| y <= back.game.last_year()), ferry: l.ferry }).collect(),
+            // (a link of canal begun or opened in the months of the year in progress is told with
+            // that year's end)
+            canals: if s.params.canals.enabled { iso::canals::links_out(&s.st) } else { Vec::new() }
+                .into_iter()
+                .filter(|l| l.begun <= back.game.last_year())
+                .map(|l| replay::CanalLink { a: l.a, b: l.b, begun: l.begun, opened: l.opened.filter(|&t| t < (back.game.last_year() + 1) as f64), pts: l.pts, levels: l.levels })
+                .collect(),
             // (a berth finished in the months of the year in progress is told with that year's end)
             ports: iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect(),
             series: (s.t.saturating_sub(back.game.month)..s.t).map(|t| (t, iso::live::month_series(&s.st, t))).collect(),
@@ -281,6 +290,9 @@ pub struct Live {
     tx: Option<mpsc::Sender<Cmd>>,
     rx: Mutex<mpsc::Receiver<Msg>>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// raised as the game is left: the thread stops after the month in hand
+    /// and saves, and plays none of the months still asked of it (`Drop`)
+    leaving: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// months of the year in progress (the one after the newest year's end
     /// there is) that have been asked for, and that have come
     pub asked: usize,
@@ -468,9 +480,12 @@ impl Live {
 }
 
 impl Drop for Live {
-    /// Leaving the game: the thread finishes what it was asked, and the save
-    /// of it, before the program ends.
+    /// Leaving the game: the thread finishes the month in hand and saves the
+    /// game as it then stands, before the program ends or the next game begins.
+    /// (Until 19 December 2026 it played every month still asked of it first,
+    /// up to a whole year and its turn, with the menu already up.)
     fn drop(&mut self) {
+        self.leaving.store(true, std::sync::atomic::Ordering::SeqCst);
         self.tx = None;
         if let Some(t) = self.thread.take() {
             let _ = t.join();
@@ -608,7 +623,7 @@ fn take_place(o: &Opening, seed: u64) -> Result<(Option<Saver>, Option<String>),
 /// it, handed to `each` after every year (the census, census.rs).
 pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), String> {
     let rules = iso::params::Rules::Game;
-    let mut game = Game::under_to(rules, seed, 0, 0, iso::save::LATEST_YEAR)?;
+    let mut game = Game::under_to(rules, seed, 0, iso::save::LATEST_YEAR)?;
     let mut board = Board::new(&game.sim);
     while !game.over() {
         game.year()?;
@@ -620,7 +635,7 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
 }
 
 /// For a test that holds one island's history: a new game of island `seed`
-/// on the tests' land and the small content (`Game::small`, six families),
+/// on the tests' land and the small content (`Game::small`),
 /// with `tree.stage` set as given, its first year and `advance` more, as
 /// `start` fills the board of a new game (as `ISOSTATE_NO_BOOKS` does, the
 /// game's own simulation is started again on the changed rules).
@@ -628,7 +643,7 @@ pub fn play_through(seed: u64, mut each: impl FnMut(&Replay)) -> Result<(), Stri
 /// island, which went with the island maker.)
 #[cfg(test)]
 pub(crate) fn played_at_stage(seed: u64, advance: usize, stage: u32) -> Result<Replay, String> {
-    let mut game = Game::small(seed, 6, 0);
+    let mut game = Game::small(seed, 0);
     let mut params = game.sim.params.clone();
     params.tree.stage = stage;
     game.sim = iso::sim::start(&params, iso::tree::test_content());
@@ -664,7 +679,7 @@ impl Played {
     /// says 1900 for the game's rules, a game begun with nothing asked).
     pub fn to_within(seed: u64, year: i64, months: usize, last: i64) -> Played {
         let rules = iso::params::Rules::Game;
-        let mut game = Game::under_to(rules, seed, 0, 0, last).expect("a game to its last year");
+        let mut game = Game::under_to(rules, seed, 0, last).expect("a game to its last year");
         let mut board = Board::new(&game.sim);
         while game.last_year() + 1 < year {
             game.year().expect("a year");
@@ -1080,7 +1095,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
                 switches: game.begun,
                 island: game.island(),
                 anew: None,
-                same_land: iso::save::params(game.rules, head.planet, 0).land.globe.model() == head.land_model,
+                same_land: iso::save::params(game.rules, head.planet).land.globe.model() == head.land_model,
             });
             game
         }
@@ -1097,9 +1112,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
             // the land is a piece of a globe (docs/rules/land.md); landfall (docs/rules/landfall.md)
             // is one town in a corner of it; the start's two switches are as asked (`Game::begin`);
             // and the island's settings are as asked (`--island`)
-            // (with no great families: land and works belong to landlords and households)
             crate::loading::say("Beginning the game: the land and its first families", 0.08);
-            let mut game = Game::begin_with(rules, o.seed, 0, saves::now(), to, o.landfall, o.switches, &o.island)?;
+            let mut game = Game::begin_with(rules, o.seed, saves::now(), to, o.landfall, o.switches, &o.island)?;
             // For measuring what the books of account cost a game (docs/rules/accounts.md):
             // the same game without them. They only watch, so it is the same island
             // month for month, and a save of it is one the game with books goes on with.
@@ -1220,17 +1234,20 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     // the last picture of the window, which the window takes and each save carries
     let picture: Picture = Default::default();
     let for_saves = picture.clone();
+    let leaving: std::sync::Arc<std::sync::atomic::AtomicBool> = Default::default();
+    let stop = leaving.clone();
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
         .spawn(move || {
             let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves));
-            run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg)
+            run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop)
         })
         .map_err(|e| format!("cannot start the simulation thread: {e}"))?;
     let live = Live {
         tx: Some(tx_cmd),
         rx: Mutex::new(rx_msg),
         thread: Some(thread),
+        leaving,
         asked: months,
         months,
         // a game opens on the newest year there is
@@ -1388,13 +1405,23 @@ pub type Picture = std::sync::Arc<Mutex<Option<Vec<u8>>>>;
 /// every year. `learnt` is what has been watched of the towns' knowledge,
 /// year by year, for a town's card (`inspect::Learnt`).
 #[allow(clippy::too_many_arguments)]
-fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, keeper: Option<Keeper>, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>) {
+#[allow(clippy::too_many_arguments)]
+fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, keeper: Option<Keeper>, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>, leaving: &std::sync::atomic::AtomicBool) {
     // months have been played since the last save
     let mut unkept = false;
     // the game as it stood just before the last edit by hand, to take it back (one copy only)
     let mut back: Option<Back> = None;
     let timing = std::env::var_os("ISOSTATE_TIMING").is_some();
     while let Ok(cmd) = rx.recv() {
+        // the game is being left: what was asked of it and not yet done is dropped, and the game
+        // is saved as it stands (the months asked ahead would only keep it running behind the menu)
+        if leaving.load(std::sync::atomic::Ordering::SeqCst) {
+            if std::env::var_os("ISOSTATE_SWEEP").is_some() {
+                let dropped = std::iter::once(cmd).chain(rx.try_iter()).filter(|c| matches!(c, Cmd::Step)).count();
+                eprintln!("the game left: {dropped} months asked of it are not played");
+            }
+            break;
+        }
         let mut year_end = false;
         let msg = match cmd {
             Cmd::Step => {
@@ -1413,7 +1440,8 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                                 // (The year has ended by the time December is taken, so the month carries the
                                 // year's end's news as well as its own, and the year that follows has none to add.)
                                 if tx.send(Msg::Month(Box::new(month))).is_err() {
-                                    return;
+                                    // (no window to tell: the year as it ended is saved below)
+                                    break;
                                 }
                                 year_end = true;
                                 learnt.year_end(s);
@@ -1611,6 +1639,8 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         land: None,
         // (crossings: each year brings them, `take_year`)
         crossings: Vec::new(),
+        // (canals: each year brings them, `take_year`)
+        canals: Default::default(),
         // (ports: each year brings them, `take_year`)
         ports: Vec::new(),
         techs: stat.techs.iter().map(|t| replay::TechName { name: t.name.clone() }).collect(),
@@ -1656,7 +1686,6 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         series: vec![f32::NAN; stat.series.len() * series_len],
         series_len,
         filled: 0,
-        owner: Vec::new(),
         // made on the first year that brings them (`apply_year`)
         built: Vec::new(),
         res: Vec::new(),
@@ -1726,6 +1755,19 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
         let of = |c: usize| (0..slots * ng).map(|i| year[i * kg + c]).collect::<Vec<f32>>();
         (made, price, sent, received) = (of(col("made")), of(col("price")), of(col("sent")), of(col("received")));
     }
+    // the reckoning of the same year, laid out as the books' table: what each good cost to make or
+    // bring in each town, its four parts as shares and where it came from (the core's `reckoning.rs`)
+    let (mut reckoned, mut reckoned_parts, mut reckoned_from) = (Vec::new(), Vec::new(), Vec::new());
+    if let Some(y) = iso::reckoning::last(st).filter(|y| !made.is_empty() && y.price.len() == made.len()) {
+        reckoned = y.price.iter().map(|&p| p as f32).collect();
+        reckoned_parts = (0..y.price.len())
+            .flat_map(|k| {
+                let p = y.price[k];
+                (0..4).map(move |j| if p.is_finite() && p > 0.0 { ((y.parts[k * 4 + j] / p).clamp(0.0, 1.0) * 255.0).round() as u8 } else { 0 })
+            })
+            .collect();
+        reckoned_from = y.from.iter().map(|&c| c as i32).collect();
+    }
     // the timber standing, on the fields' scale
     let cover = if st.cover.len() == n { iso::record::field_bytes(&st.cover) } else { Vec::new() };
     // how much of each worked deposit's richness the hands still meet (mines.rs, E)
@@ -1754,7 +1796,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     }
     // the year's flows between towns, for the Trade measure's arcs
     let flows = if st.acct.on && h.n > 0 { st.acct.year(h.n - 1).map(|y| crate::arcs::flows_of(y.trade)).unwrap_or_default() } else { Vec::new() };
-    replay::HoldsYear { made, price, sent, received, flows, cover, left, now }
+    replay::HoldsYear { made, price, sent, received, reckoned, reckoned_parts, reckoned_from, flows, cover, left, now }
 }
 
 /// Add news to the run's list, each item with its place in the simulation's list.
@@ -1768,7 +1810,6 @@ fn add_news(r: &mut Replay, events: &[iso::Event]) {
             title: e.title.clone(),
             text: e.text.clone(),
             cell: e.cell.map(|c| c as i64),
-            family: e.family,
             kept: e.kept,
             seq: sent + j,
         });
@@ -2002,7 +2043,6 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             // closed before it was told of (in the year it was founded, or before the game began)
             died: f.died.map_or(-1, |d| d as i32),
             reason: serde_json::to_value(&f.reason).ok(),
-            owner: f.owner,
         });
     }
     replay::add_capacities(r, k, &y.firm_K);
@@ -2062,17 +2102,13 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     if !y.crossings.is_empty() {
         r.header.crossings = y.crossings.iter().map(|l| replay::CrossLink { a: l.a, b: l.b, bridged: l.bridged, ferry: l.ferry }).collect();
     }
+    // canals (the core's docs/rules/canals.md): every link opened or being dug as the year ends
+    if !y.canals.is_empty() {
+        r.header.canals.links = y.canals.iter().map(|l| replay::CanalLink { a: l.a, b: l.b, begun: l.begun, opened: l.opened, pts: l.pts.clone(), levels: l.levels.clone() }).collect();
+    }
     // ports (the core's docs/rules/ports.md): every berth as the year ends
     if !y.ports.is_empty() {
         r.header.ports = y.ports.clone();
-    }
-    if !y.cell_owner.is_empty() {
-        if r.owner.is_empty() {
-            r.owner = vec![-1; ny * n];
-        }
-        for (c, &o) in y.cell_owner.iter().take(n).enumerate() {
-            r.owner[k * n + c] = o.clamp(-1, 127) as i8;
-        }
     }
     r.filled = r.filled.max(k + 1);
 }

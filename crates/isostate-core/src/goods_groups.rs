@@ -286,8 +286,8 @@ fn column(fields: &[&str], name: &str) -> usize {
     fields.iter().position(|&c| c == name).expect("a column the books have")
 }
 
-/// The columns of `acct_goods` of what buyers bought: the eight kinds of buyer.
-pub const BUYERS: [&str; 8] = ["households", "landlords", "families", "works_inputs", "works_fuel", "land", "building", "projects"];
+/// The columns of `acct_goods` of what buyers bought: the seven kinds of buyer.
+pub const BUYERS: [&str; 7] = ["households", "landlords", "works_inputs", "works_fuel", "land", "building", "projects"];
 
 /// Keep the three largest.
 fn top3(towns: &mut Towns, town: usize, v: f64) {
@@ -402,7 +402,7 @@ fn year_with_outputs(key: &Key, makers: &Makers, b: &Books, out: Option<&Outputs
 }
 
 /// A group's output split into the books' parts (`accounts.rs`): the methods'
-/// materials, fuel, carting in and out, wages, rent, managers and profit, the
+/// materials, fuel, carting in and out, wages, rent and profit, the
 /// land's inputs, carting, wages and rent, and the merchants' cut (the spread
 /// on the value of both, or more where they could not pay all of it). They add up to the group's output less timber
 /// cleared.
@@ -416,14 +416,13 @@ pub struct Parts {
     pub transport: f64,
     pub wages: f64,
     pub rent: f64,
-    pub managers: f64,
     pub profit: f64,
     pub merchants: f64,
 }
 
 impl Parts {
     pub fn sum(&self) -> f64 {
-        self.materials + self.fuel + self.land_inputs + self.transport + self.wages + self.rent + self.managers + self.profit + self.merchants
+        self.materials + self.fuel + self.land_inputs + self.transport + self.wages + self.rent + self.profit + self.merchants
     }
 }
 
@@ -453,12 +452,11 @@ pub fn parts(key: &Key, makers: &Makers, b: &Books, _spread: f64) -> Vec<Parts> 
             p.transport += v("cart_in") + v("cart_out");
             p.wages += v("wages");
             p.rent += v("rent");
-            p.managers += v("managers");
             p.profit += v("profit");
             // the merchants' cut: what the make fetched less all the works paid and
             // kept, which was what the merchants paid for it (the spread on its value,
             // or more where they could not pay all of it: money.md)
-            p.merchants += v("value") - v("inputs") - v("fuel") - v("cart_in") - v("cart_out") - v("wages") - v("rent") - v("managers") - v("profit");
+            p.merchants += v("value") - v("inputs") - v("fuel") - v("cart_in") - v("cart_out") - v("wages") - v("rent") - v("profit");
         }
         for s in 0..NS {
             let g = makers.sector_good[s];
@@ -549,7 +547,7 @@ pub enum Source {
     Land(usize),
 }
 
-/// Who bought: households (with landlords and families), the farms, pits and
+/// Who bought: households (with landlords), the farms, pits and
 /// mines, works being built or enlarged, railways and canals being built, and
 /// the works, by the goods group of what they make.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -624,8 +622,8 @@ pub struct Card {
     pub inputs_check: (f64, f64),
     /// by kind, at the buying towns' prices, largest first
     pub buyers: Vec<(Buyer, f64)>,
-    /// households, landlords and families: the Households row's parts
-    pub households: [f64; 3],
+    /// households and landlords: the Households row's parts
+    pub households: [f64; 2],
     /// the stock's change: above nothing into store, below it from store
     pub store: f64,
     pub spoiled: f64,
@@ -733,12 +731,11 @@ pub fn card(key: &Key, out: &Outputs, b: &Tables, set: Set, _spread: f64, known:
             p.transport += v("cart_in") + v("cart_out");
             p.wages += v("wages");
             p.rent += v("rent");
-            p.managers += v("managers");
             p.profit += v("profit");
             // the merchants' cut: what the make fetched less all the works paid and
             // kept, which was what the merchants paid for it (the spread on its value,
             // or more where they could not pay all of it: money.md)
-            p.merchants += v("value") - v("inputs") - v("fuel") - v("cart_in") - v("cart_out") - v("wages") - v("rent") - v("managers") - v("profit");
+            p.merchants += v("value") - v("inputs") - v("fuel") - v("cart_in") - v("cart_out") - v("wages") - v("rent") - v("profit");
             mat_fuel_in += v("inputs") + v("fuel") + v("cart_in");
             by_town[t] += v("value");
             maker_v(Maker::Method(m), v("value"));
@@ -805,8 +802,8 @@ pub fn card(key: &Key, out: &Outputs, b: &Tables, set: Set, _spread: f64, known:
         for &g in &goods {
             let pr = price(t, g);
             let q = |n: &str| grow(t, g, gc(n)) * pr;
-            let hh = [q("households"), q("landlords"), q("families")];
-            for i in 0..3 {
+            let hh = [q("households"), q("landlords")];
+            for i in 0..2 {
                 c.households[i] += hh[i];
             }
             buy(Buyer::Households, hh.iter().sum());
@@ -1165,7 +1162,7 @@ mod tests {
             let row = &mut m[(town * M + method) * KM..(town * M + method + 1) * KM];
             row[mc("value")] = value;
             let rest = value * 0.94;
-            for (col, share) in [("inputs", 0.3), ("fuel", 0.1), ("cart_in", 0.05), ("cart_out", 0.05), ("wages", 0.3), ("rent", 0.05), ("managers", 0.05), ("profit", 0.1)] {
+            for (col, share) in [("inputs", 0.3), ("fuel", 0.1), ("cart_in", 0.05), ("cart_out", 0.05), ("wages", 0.3), ("rent", 0.05), ("profit", 0.15)] {
                 row[mc(col)] = rest * share;
             }
         }

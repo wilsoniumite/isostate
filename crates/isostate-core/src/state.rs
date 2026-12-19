@@ -10,7 +10,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::families::Family;
 use crate::mat::Mat;
 use crate::observer::{ObserverState, Series};
 use crate::transport::Graph;
@@ -114,9 +113,6 @@ pub struct Event {
     pub tech: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub firm: Option<usize>,
-    /// The family the news is about (`families`; never set without families).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub family: Option<usize>,
     // chronicle: both absent unless `chronicle.enabled`
     /// Why this is news: the test, the number and what it was held against.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -373,19 +369,6 @@ pub struct State {
     pub series: Series,
     pub obs: ObserverState,
 
-    // ---------------- families (all empty when `n_families` is 0)
-    pub families: Vec<Family>,
-    /// Owning family of each firm slot, or -1 for the anonymous small capital.
-    pub f_owner: Vec<i64>,
-    /// Money each family works has paid its family so far: dividends, and its
-    /// cash when it closed.
-    pub f_paid: Vec<f64>,
-    /// Owning family of each cell, or -1 for the anonymous gentry.
-    pub cell_owner: Vec<i64>,
-    /// Rent each cell has paid this year so far, whoever received it.
-    pub cell_rent_paid: Vec<f64>,
-    /// Rent each cell paid over the last complete year (what land is priced on).
-    pub cell_rent_year: Vec<f64>,
     /// (T, G): what each town's buyers asked for last month (households, landlords,
     /// works, mines, building and railway orders), whether or not they got it.
     pub requests: Mat,
@@ -449,7 +432,7 @@ pub struct State {
     pub harvest_dearth_year: i64,
 
     // ---------------- chronicle (empty unless `chronicle.enabled`)
-    /// What the chronicle remembers of towns and families between years.
+    /// What the chronicle remembers of towns between years.
     pub chron: crate::chronicle::ChronicleState,
 
     // ---------------- works: the life cycle
@@ -588,6 +571,10 @@ pub struct State {
     /// The gauges read off the books (docs/rules/gauges.md; empty while
     /// `gauges` is off). Nothing in the economy reads them either.
     pub gauges: crate::gauges::Gauges,
+    /// The reckoning: what each good costs to make or bring in each town, each
+    /// year (docs/rules/reckoning.md; empty while it is off). Nothing in the
+    /// economy reads it; the gauges do.
+    pub reckoning: crate::reckoning::Reckoning,
 
     /// crossings (docs/rules/crossings.md; empty while it does not act): the
     /// menders at work this month on the road works, by town (`crossings::take_menders`).

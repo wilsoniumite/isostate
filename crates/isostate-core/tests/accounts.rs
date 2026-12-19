@@ -1,6 +1,6 @@
 //! The books (docs/rules/accounts.md): they change nothing
-//! in the run they watch, they balance, they agree with what the observer and
-//! the families keep for themselves, and they are the same books every time.
+//! in the run they watch, they balance, they agree with what the observer
+//! keeps for itself, and they are the same books every time.
 //! Played under the game's rules (the port's runs here moved onto the game on
 //! 3 December 2026).
 #![allow(non_snake_case)]
@@ -8,11 +8,10 @@
 use isostate_core::accounts::{self, GOODS_FIELDS, KG, KL, KM, KT, KW, METHOD_FIELDS, TOWN_FIELDS, WORKS_FIELDS};
 use isostate_core::*;
 
-fn params(rules: Rules, seed: u64, families: usize, end_year: i64, books: bool) -> Params {
+fn params(rules: Rules, seed: u64, end_year: i64, books: bool) -> Params {
     let mut P = rules.params();
     isostate_core::params::small(&mut P);
     P.seed = seed;
-    P.n_families = families;
     P.end_year = Some(end_year);
     P.accounts.enabled = books;
     P
@@ -80,7 +79,7 @@ fn header(blob: &[u8]) -> serde_json::Value {
 #[test]
 fn switched_off_no_books_are_kept() {
     assert!(test_params().accounts.enabled);
-    let mut P = params(Rules::Game, 7, 0, 1752, false);
+    let mut P = params(Rules::Game, 7, 1752, false);
     // the gauges read the books, and are off without them
     P.gauges.enabled = false;
     let r = run(Rules::Game, &P);
@@ -96,8 +95,8 @@ fn switched_off_no_books_are_kept() {
 }
 
 /// Every year of a run: goods, incomes and spending all balance.
-fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
-    let r = run(rules, &params(rules, seed, families, end, true));
+fn balances(rules: Rules, seed: u64, end: i64) {
+    let r = run(rules, &params(rules, seed, end, true));
     let (st, C) = (&r.state, &r.content);
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
@@ -106,13 +105,13 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         // made + received + moved + oversold = bought + sent + spoiled + added to stock,
         // for every town and good, as the books added it up in double precision
         assert!(y.balance_goods < 1e-9, "{}: {} of {} unplaced in town {}", y.year, y.balance_goods_units, C.good_name[y.balance_goods_at.1], y.balance_goods_at.0);
-        // every month, what was paid as income is what households, landlords,
-        // families and the fund received
+        // every month, what was paid as income is what households, landlords
+        // and the fund received
         assert!(y.balance_income < 1e-9, "{}: incomes off by {:e}", y.year, y.balance_income);
         // and over the year
         let rents = y.rent_farm + y.rent_pits + y.rent_sites + y.rent_town;
-        let paid = y.wage_bill + y.div_households + y.div_families + y.div_landlords + y.merchants_div + rents + y.fund_div + y.issue;
-        let got = y.to_households + y.to_landlords + y.to_fund + y.to_families.iter().map(|f| f.dividends + f.rents).sum::<f64>();
+        let paid = y.wage_bill + y.div_households + y.div_landlords + y.merchants_div + rents + y.fund_div + y.issue;
+        let got = y.to_households + y.to_landlords + y.to_fund;
         assert!((paid - got).abs() < 1e-9 * paid, "{}: {paid} paid as income and {got} received", y.year);
         // what the island earned is what it spent on goods, house rent and building
         assert!(y.balance_spending < 1e-9, "{}: income {} against spending {}", y.year, y.income, y.spending);
@@ -129,7 +128,7 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         for t in 0..T {
             for g in 0..G {
                 let v = |name: &str| rec.goods[(t * G + g) * KG + col(name)] as f64;
-                let bought = v("households") + v("landlords") + v("families") + v("works_inputs") + v("works_fuel") + v("land") + v("building") + v("projects");
+                let bought = v("households") + v("landlords") + v("works_inputs") + v("works_fuel") + v("land") + v("building") + v("projects");
                 let through = v("stock_open") + v("made") + v("received");
                 let left = v("made") + v("received") + v("moved") + v("oversold") - bought - v("sent") - v("spoiled") - (v("stock") - v("stock_open"));
                 // (and what single precision loses on the largest of the terms: a town founded in
@@ -163,12 +162,11 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         // the towns' tables add up to the island's account
         let near = |a: f64, b: f64| (a - b).abs() <= 1e-5 * b.abs() + 1e-3;
         let town = |name: &str| (0..T).map(|t| rec.towns[t * KT + tcol(name)] as f64).sum::<f64>();
-        let kinds = ["pay_works", "pay_land", "pay_projects", "cart_works", "cart_land", "cart_trade", "managers", "div_works", "div_merchants", "fund", "issue"];
+        // (the merchants' dividend is the owners', not the households': wants.md, "The groups")
+        let kinds = ["pay_works", "pay_land", "pay_projects", "cart_works", "cart_land", "cart_trade", "div_works", "fund", "issue"];
         let received: f64 = kinds.iter().map(|n| town(n)).sum();
         assert!(near(received, y.to_households), "{}: the towns' households received {received}, the island's {}", y.year, y.to_households);
         assert!(near(town("rent_land"), y.rent_farm + y.rent_pits) && near(town("rent_sites"), y.rent_sites) && near(town("rent_town"), y.rent_town));
-        assert!(near(town("rent_families"), y.to_families.iter().map(|f| f.rents).sum()));
-        assert!(near(town("div_families"), y.to_families.iter().map(|f| f.dividends).sum()));
         let land_rent: f64 = rec.land.chunks(KL).map(|l| l[KL - 1] as f64).sum();
         assert!(near(land_rent, y.rent_farm + y.rent_pits), "{}: the sectors' rents", y.year);
         assert!(near(y.rent_by_sector.iter().sum(), y.rent_farm + y.rent_pits));
@@ -181,7 +179,7 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         let S = C.S;
         let need = |who: usize| (0..T * S).map(|k| rec.needs[k * 2 + who] as f64).sum::<f64>();
         assert!(near(need(0), y.spend_households), "{}: {} on households' needs, {} on their goods", y.year, need(0), y.spend_households);
-        assert!(near(need(1), y.spend_landlords + y.spend_families));
+        assert!(near(need(1), y.spend_landlords));
         assert!(near(y.need_households.iter().sum(), y.spend_households));
         // the works' rows, kept for the last year only, add up to their methods' and to the island's
         assert_eq!(rec.works_id.is_empty(), y.year != r.state.acct.years.last().unwrap().year, "{}", y.year);
@@ -190,23 +188,23 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         }
         let works = |name: &str| rec.works.chunks(KW).map(|w| w[wcol(name)] as f64).sum::<f64>();
         let method = |name: &str| rec.methods.chunks(KM).map(|m| m[mcol(name)] as f64).sum::<f64>();
-        for name in ["out", "value", "wages", "inputs", "fuel", "cart_in", "cart_out", "rent", "managers", "profit", "dividends"] {
+        for name in ["out", "value", "wages", "inputs", "fuel", "cart_in", "cart_out", "rent", "profit", "dividends"] {
             assert!(near(works(name), method(name)), "{} {name}: {} over the works, {} over the methods", y.year, works(name), method(name));
         }
-        assert!(near(works("dividends"), y.div_households + y.div_families + y.div_landlords));
+        assert!(near(works("dividends"), y.div_households + y.div_landlords));
         assert!(near(works("wages"), y.pay_works) && near(works("invest"), y.invest));
     }
 }
 
 #[test]
 fn the_books_balance_under_the_game() {
-    balances(Rules::Game, 7, 6, 1784);
+    balances(Rules::Game, 7, 1784);
 }
 
 #[test]
 fn the_books_balance_under_the_commons() {
     // rents go to the common fund and out again as a dividend to every household
-    let mut P = params(Rules::Game, 2, 0, 1760, true);
+    let mut P = params(Rules::Game, 2, 1760, true);
     P.rent_regime = RentRegime::Commons;
     let r = run(Rules::Game, &P);
     for y in &r.state.acct.years {
@@ -217,73 +215,9 @@ fn the_books_balance_under_the_commons() {
 }
 
 #[test]
-fn the_books_follow_what_a_player_does_between_years() {
-    // a works founded and land bought between two years, as the viewer's player
-    // does: the works has books from its first year, with its owner, the land's
-    // rent reaches the family in the books, and everything still balances
-    let P = params(Rules::Game, 3, 6, 1772, true);
-    let mut s = sim::start(&P, test_content());
-    let C = s.content.clone();
-    let d = pending(&s.st, 0);
-    decide(&mut s.st, &C, &s.params, 0, d[0].id, 0, &mut s.events).unwrap();
-    // (the year it happened in, the works, the family's rents the same year played without
-    // the land bought)
-    let mut done: Option<(i64, usize, f64)> = None;
-    while s.year <= s.end_year {
-        sim::run_year(&mut s).expect("money is conserved every month");
-        if let Some((year, f, _)) = done {
-            if s.year == year + 1 {
-                // its first year's books, while that is the last complete year
-                let wb = accounts::works_books(&s.st, &C, f).expect("the new works' books");
-                assert_eq!(wb.years.first().map(|y| (y.year, y.owner)), Some((year, Some(0))), "it has books from its first year, in the player's name");
-                assert!(wb.years.iter().any(|y| y.invest > 0.0), "and they show it being built");
-            }
-            continue;
-        }
-        let seat = s.st.families[0].seat;
-        let mut founded = None;
-        'site: for c in 0..s.st.N {
-            if s.st.catch[c] != seat as i64 {
-                continue;
-            }
-            let Ok(options) = site_options(&s.st, &C, &s.params, 0, c) else { continue };
-            for o in options.iter().filter(|o| o.allowed.is_ok()) {
-                if let Ok(f) = found_works(&mut s.st, &C, &s.params, 0, o.method, c, s.year, &mut s.events) {
-                    founded = Some(f);
-                    break 'site;
-                }
-            }
-        }
-        let Some(f) = founded else { continue };
-        // the same island played on through the year without the land bought, to set beside it
-        let mut without = s.clone();
-        sim::run_year(&mut without).expect("money is conserved every month");
-        let mut bought = 0;
-        for c in 0..s.st.N {
-            if bought < 3 && s.st.catch[c] == seat as i64 && may_buy_land(&s.st, 0, c).is_ok() && buy_land(&mut s.st, &C, &s.params, 0, c).is_ok() {
-                bought += 1;
-            }
-        }
-        assert!(bought > 0, "the player can buy some land around its seat");
-        done = Some((s.year, f, without.st.acct.years.last().unwrap().to_families[0].rents));
-    }
-    let (year, _, rents_without) = done.expect("the player could found some works at its seat in twenty years");
-    let st = &s.st;
-    for y in &st.acct.years {
-        assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}: {} {} {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
-    }
-    let k = (year - 1750) as usize;
-    // against the same year without it (until 4 December 2026 against the year before, which
-    // fails where the family's other rents fall, as they did on this island in 1751 once
-    // births answered the living the young grew up in)
-    let rents = st.acct.years[k].to_families[0].rents;
-    assert!(rents > rents_without, "the land's rent reaches the family in the books: {rents} in {year}, {rents_without} without the land");
-}
-
-#[test]
 fn a_game_opened_has_its_books_again() {
     // a save is the whole game, books and all
-    let mut g = save::Game::small(3, 6, 0);
+    let mut g = save::Game::small(3, 0);
     for _ in 0..3 {
         g.year().unwrap();
     }
@@ -342,7 +276,7 @@ fn a_game_left_in_the_middle_of_a_year_goes_on_with_the_same_books() {
     // month, through the turn where what waited is carried out and well
     // into the year after the next, its books are those of the game that was
     // never left: the sums the books were running in June came back too.
-    let mut g = save::Game::small(3, 6, 0);
+    let mut g = save::Game::small(3, 0);
     for _ in 0..2 {
         g.year().unwrap();
         g.turn();
@@ -420,8 +354,8 @@ fn same_whole(a: &sim::Sim, b: &sim::Sim, when: &str) {
     same_books(a, b, when);
 }
 
-/// Two months as a viewer would hold them: the same month, wage, price and
-/// cash to the last bit, and every series but the books' own (whose figure for
+/// Two months as a viewer would hold them: the same month, wage and price
+/// to the last bit, and every series but the books' own (whose figure for
 /// a month of a closed year is the year's, written when it closed; for a month
 /// of an open year both are NaN, and that is compared too).
 fn same_month(sent: &LiveMonth, kept: &LiveMonth, own: &[usize], when: &str) {
@@ -429,7 +363,6 @@ fn same_month(sent: &LiveMonth, kept: &LiveMonth, own: &[usize], when: &str) {
     assert_eq!((sent.year, sent.month, sent.index), (kept.year, kept.month, kept.index), "{when}");
     assert_eq!(f32bits(&sent.wage), f32bits(&kept.wage), "{when}: the wages, {}-{}", kept.year, kept.month);
     assert_eq!(f32bits(&sent.price), f32bits(&kept.price), "{when}: the prices, {}-{}", kept.year, kept.month);
-    assert_eq!(bits(&sent.cash), bits(&kept.cash), "{when}: the families' cash, {}-{}", kept.year, kept.month);
     let open = own.iter().all(|&i| kept.series[i].is_nan());
     for i in (0..sent.series.len()).filter(|i| open || !own.contains(i)) {
         assert_eq!(sent.series[i].to_bits(), kept.series[i].to_bits(), "{when}: series {i}, {}-{}", kept.year, kept.month);
@@ -437,7 +370,6 @@ fn same_month(sent: &LiveMonth, kept: &LiveMonth, own: &[usize], when: &str) {
 }
 
 #[test]
-#[ignore = "fault in the new game: the families' cash a month sends (live_month) is not the books' kept month (months_kept) from April 1750, on both contents"]
 fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     // The game's thread sends every month as it is played (`live_month`), and
     // a viewer keeps each town's prices and wages by the month from them for
@@ -449,7 +381,7 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     // the same game saved in June and opened, at a turn and opened, and opened
     // twice. December too: a game sends it once the year has ended, and it is
     // told as it ended, not as the next January opens.
-    let mut g = save::Game::small(3, 6, 0);
+    let mut g = save::Game::small(3, 0);
     let (C, P) = (g.sim.content.clone(), g.sim.params.clone());
     let stat = live::live_static(&g.sim.st, &C);
     let own: Vec<usize> = (0..stat.series.len()).filter(|&i| accounts::own_series(&stat.series[i].name)).collect();
@@ -457,8 +389,8 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     let mut sent: Vec<LiveMonth> = Vec::new();
     let again = |g: &save::Game| crate::again::opened(g);
     let mut at_turn = None;
-    // Decembers whose close the year's end moved, in prices or wages, and in the families' cash
-    let (mut moved, mut spent) = (0, 0);
+    // Decembers whose close the year's end moved, in prices or wages
+    let mut moved = 0;
     while g.sim.t < 2 * 12 + 5 {
         // money made by hand at the turn of 1752, as a player's edit moves money between years
         if (g.last_year(), g.month) == (1751, 0) {
@@ -477,7 +409,6 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
             let opens: Vec<f32> = st.price.data.iter().map(|&p| p as f32).collect();
             let wages: Vec<f32> = (0..st.T_max).map(|i| if st.town_active[i] { st.wage[i] as f32 } else { 0.0 }).collect();
             moved += (opens != m.price || wages != m.wage) as usize;
-            spent += st.families.iter().zip(&m.cash).any(|(f, &c)| f.cash != c) as usize;
         }
         sent.push(m);
         if turned {
@@ -487,7 +418,7 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
     }
     assert_eq!((g.last_year(), g.month), (1751, 5));
     // (both Decembers would have been told otherwise as January opened: so the books' close is what was sent)
-    assert_eq!((moved, spent), (2, 2), "Decembers whose prices or wages, and whose cash, the year's end moved");
+    assert_eq!(moved, 2, "Decembers whose prices or wages the year's end moved");
     // a game opened in June has 1751's twelve months and 1752's five, and so has the game that was played
     let in_june = again(&g);
     let twice = again(&in_june);
@@ -506,34 +437,31 @@ fn a_game_gone_on_with_has_the_months_it_did_not_watch() {
         same_month(&sent[m.index], m, &own, "opened at a turn");
     }
     // without the books there is nothing to hand out
-    let mut s = sim::start(&params(Rules::Game, 3, 6, 1751, false), test_content());
+    let mut s = sim::start(&params(Rules::Game, 3, 1751, false), test_content());
     sim::run_month(&mut s, 0).unwrap();
     assert!(live::months_kept(&s.st, &s.content).is_empty());
 }
 
 #[test]
-fn a_works_founded_at_the_years_end_is_in_that_years_books() {
+fn every_works_standing_at_the_years_end_has_its_row_in_that_years_books() {
     // The year in progress has a row for each works there is, and grows when
-    // works are founded (`fit_works`). Works founded in the year's end, after
-    // December's month and before the books close, have their row in the
-    // year's books, with the year's end's capacity and cash, as they had when
-    // the rows were for every works there was room for.
-    let P = params(Rules::Game, 3, 6, 1760, true);
+    // works are founded (`fit_works`). Every works standing when the books
+    // close has its row in the year's books. (Until 19 December 2026 the great
+    // families founded works in the year's end, after December's month and
+    // before the books closed, and this test held that they had their rows;
+    // nothing founds a works there now, by_month.rs's test holds that.)
+    let P = params(Rules::Game, 3, 1760, true);
     let mut s = sim::start(&P, test_content());
-    let mut founded = 0;
     while s.year <= s.end_year {
         for month in 0..12 {
             sim::run_month(&mut s, month).unwrap();
         }
-        let before = s.st.F_count;
         sim::end_year(&mut s);
         let rec = s.st.acct.year(s.st.acct.hist.n - 1).unwrap();
         for f in (0..s.st.F_count).filter(|&f| s.st.f_alive[f]) {
             assert!(rec.works_id.binary_search(&(f as u32)).is_ok(), "works {f}, standing at the end of {}, has no row in its books", s.year - 1);
         }
-        founded += s.st.F_count - before;
     }
-    assert!(founded > 0, "some works were founded at a year's end");
 }
 
 #[test]
@@ -543,7 +471,7 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
     // and the game hold the same ones, and whichever closes a year first
     // while the other still stands takes its own.
     use std::sync::Arc;
-    let mut g = save::Game::small(3, 6, 0);
+    let mut g = save::Game::small(3, 0);
     for _ in 0..2 * 12 + 5 {
         if g.month().unwrap() {
             g.turn();
@@ -580,7 +508,7 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
     assert_eq!(room(&g.sim), before, "a year is put away where room was kept for it");
     same_whole(&g.sim, &copy.sim, "the game and its copy, a year on");
     // and a game that never was copied says the same
-    let mut alone = save::Game::small(3, 6, 0);
+    let mut alone = save::Game::small(3, 0);
     for _ in 0..2 * 12 + 5 {
         if alone.month().unwrap() {
             alone.turn();
@@ -597,7 +525,7 @@ fn the_books_do_not_change_what_a_save_is_checked_by() {
     // books only read: with them or without, a year and three months in, it is
     // the same, so a run with the books and the same run without them have one history
     let stand = |books: bool| {
-        let mut s = sim::start(&params(Rules::Game, 7, 6, 1752, books), test_content());
+        let mut s = sim::start(&params(Rules::Game, 7, 1752, books), test_content());
         sim::run_year(&mut s).unwrap();
         for month in 0..3 {
             sim::run_month(&mut s, month).unwrap();
@@ -619,7 +547,7 @@ fn a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures() {
     // without one, and the year's message brings the year's figure for all
     // twelve. A viewer that writes it in holds exactly the series the
     // simulation holds, which is what a loaded game's viewer reads.
-    let mut g = save::Game::small(3, 6, 0);
+    let mut g = save::Game::small(3, 0);
     let (C, P) = (g.sim.content.clone(), g.sim.params.clone());
     let stat = live::live_static(&g.sim.st, &C);
     // (the reckoning of pay, counted among the books' own, has no figure before machines hold any work: docs/rules/pay.md)
@@ -685,12 +613,11 @@ fn a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures() {
 
 #[test]
 fn a_run_of_one_year_and_towns_not_yet_founded() {
-    let r = run(Rules::Game, &params(Rules::Game, 4, 0, 1750, true));
+    let r = run(Rules::Game, &params(Rules::Game, 4, 1750, true));
     let (st, C) = (&r.state, &r.content);
     assert_eq!((st.acct.years.len(), st.acct.hist.n), (1, 1));
     let y = &st.acct.years[0];
     assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9);
-    assert!(y.to_families.is_empty() && y.div_families == 0.0 && y.works_value_families == 0.0);
     // a slot with no town in it yet has empty books, with the prices it stands at
     let empty = (0..st.T_max).find(|&t| !st.town_active[t]).expect("some slot is still empty");
     let rec = st.acct.year(0).unwrap();
@@ -710,7 +637,7 @@ fn a_run_of_one_year_and_towns_not_yet_founded() {
 
 #[test]
 fn a_town_and_a_works_can_be_asked_for() {
-    let r = run(Rules::Game, &params(Rules::Game, 7, 6, 1764, true));
+    let r = run(Rules::Game, &params(Rules::Game, 7, 1764, true));
     let (st, C) = (&r.state, &r.content);
     let iron = C.gi("iron");
     // a town's books for a past year and for the last
@@ -734,7 +661,7 @@ fn a_town_and_a_works_can_be_asked_for() {
     let by_methods: f64 = last.methods.iter().filter(|m| m.good == iron).map(|m| m.out).sum();
     assert!((by_methods - g.made).abs() < 1e-4 * g.made);
     for m in &last.methods {
-        let spent = m.inputs + m.fuel + m.cart_in + m.wages + m.rent + m.managers + m.profit;
+        let spent = m.inputs + m.fuel + m.cart_in + m.wages + m.rent + m.profit;
         let revenue = m.value * (1.0 - r.params.merchant_spread) - m.cart_out;
         assert!((spent - revenue).abs() < 1e-4 * revenue.abs().max(1.0), "{}: {spent} against {revenue}", m.name);
     }
@@ -767,14 +694,14 @@ fn a_town_and_a_works_can_be_asked_for() {
     assert!(!wb.years.is_empty() && wb.years.last().unwrap().year == 1764);
     assert!(wb.years.iter().all(|y| y.year >= st.f_born[f].max(1750)));
     for y in &wb.years {
-        let left = y.revenue - y.inputs - y.fuel - y.cart_in - y.wages - y.rent - y.managers - y.profit;
+        let left = y.revenue - y.inputs - y.fuel - y.cart_in - y.wages - y.rent - y.profit;
         assert!(left.abs() < 1e-4 * y.revenue.abs().max(1.0), "{}: {left} of revenue {} unplaced", y.year, y.revenue);
         assert!(y.util >= 0.0 && y.util <= 1.0 + 1e-6 && y.months <= 12.0);
     }
     assert!(!wb.inputs.is_empty() && wb.inputs.iter().all(|i| i.cost > 0.0));
     assert!(accounts::works_books(st, C, st.F_count).is_none());
     // with the works' part switched off the towns' books are kept and no works'
-    let mut P = params(Rules::Game, 7, 0, 1752, true);
+    let mut P = params(Rules::Game, 7, 1752, true);
     P.accounts.works = false;
     let r = run(Rules::Game, &P);
     assert!(r.state.acct.hist.works_id.is_empty() && r.state.acct.hist.n == 3 && !r.state.acct.year(2).unwrap().goods.is_empty());

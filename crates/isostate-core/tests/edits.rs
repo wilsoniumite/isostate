@@ -6,7 +6,7 @@
 //! harvest is that year's harvest and draws nothing; a refused edit leaves no
 //! trace; and an edit is written in the log as the design says.
 //!
-//! Every case is played on island 7 under the game's rules with six families.
+//! Every case is played on island 7 under the game's rules.
 //! They compare a game with itself (given again, saved and opened, or copied
 //! and edited), so
 //! they do not lean on the island's history beyond the rules each one names:
@@ -25,7 +25,7 @@ fn series_bits(g: &Game) -> Vec<Vec<u64>> {
 
 /// A game on island 7 played `years` years from its start, at the turn.
 fn played(years: usize) -> Game {
-    let mut g = Game::small(7, 6, 1_000);
+    let mut g = Game::small(7, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -95,7 +95,7 @@ fn a_session_with_edits_given_again_is_the_same_to_the_last_digit() {
 
     let text = serde_json::to_string(&a.orders).unwrap();
     assert!(text.contains(r#""kind":"by_hand","edit":{"what":"people""#), "{text}");
-    let mut b = given(Game::small(7, 6, 1_000), &a);
+    let mut b = given(Game::small(7, 1_000), &a);
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
     assert_eq!(series_bits(&b), series_bits(&a));
     assert_eq!(b.orders, a.orders);
@@ -202,7 +202,7 @@ fn a_refused_edit_leaves_no_trace() {
         }
     }
     // a harvest with the weather switched off (until 3 December 2026, under the port's rules)
-    let mut dry = Game::small(7, 6, 0);
+    let mut dry = Game::small(7, 0);
     dry.sim.params.harvest = Default::default();
     let check = save::check(&dry.sim);
     let why = dry.give(by_hand(Edit::Harvest { town: None, factor: 0.9 })).unwrap_err();
@@ -291,7 +291,7 @@ fn the_new_edits_given_again_are_the_same_to_the_last_digit() {
     for what in ["discover", "rule", "found_town"] {
         assert!(text.contains(&format!(r#""kind":"by_hand","edit":{{"what":"{what}""#)), "{what}: {text}");
     }
-    let mut b = given(Game::small(7, 6, 1_000), &a);
+    let mut b = given(Game::small(7, 1_000), &a);
     assert_eq!(b.orders, a.orders);
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
     assert_eq!(series_bits(&b), series_bits(&a));
@@ -445,8 +445,8 @@ fn a_new_edit_refused_leaves_no_trace() {
 
 #[test]
 fn a_run_with_an_empty_list_of_edits_is_the_run_without() {
-    // any rules would do; the game's, with six families, to 1765
-    let mut P = save::small_params(7, 6);
+    // any rules would do; the game's, to 1765
+    let mut P = save::small_params(7);
     P.end_year = Some(1765);
     let mut plain = isostate_core::sim::start(&P, test_content());
     while plain.year <= plain.end_year {
@@ -515,7 +515,7 @@ fn farm_square(g: &Game, town: usize) -> (usize, String, f64, f64) {
         .expect("a farm square on which a works may be built")
 }
 
-/// Island 7 at the turn into 1790, under the game's rules with six families.
+/// Island 7 at the turn into 1790, under the game's rules.
 /// The cases of this stage lean on two of its rules beside the hand: the works
 /// rule, which sizes a works by hand and says whether a square has room, and
 /// the owners' rule, which says who holds it and where a closed works' cash
@@ -556,8 +556,7 @@ fn a_works_built_by_hand_at_a_turn_stands_and_its_cost_is_booked() {
     assert_eq!((st.by_hand.count, st.by_hand.people), (ledger.count + 1, ledger.people));
     let now = econ::money_total(st);
     assert!(((now - money) - cost).abs() <= 1e-9 * now, "the island's money rose by {} for a cost of {cost}", now - money);
-    // no family owns it, its reason is the hand's, and it was born in the year it was built for
-    assert!(st.f_owner[f] < 0);
+    // its reason is the hand's, and it was born in the year it was built for
     assert_eq!((st.f_reason[f].kind.as_str(), st.f_born[f]), ("hand", 1790));
     // owners: held as a works the town's savers founded that day is, by the pool ratio
     assert_eq!(st.owners.stake[f], isostate_core::owners::pool_ratio(st, &g.sim.params, town));
@@ -597,7 +596,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     let mid = opened(&g);
     assert_eq!(save::check(&mid.sim), save::check(&g.sim));
     assert_eq!(mid.waiting, g.waiting);
-    // nothing changes to December: it is not word to the family
+    // nothing changes to December
     // (works are founded in their own months, src/by_month.rs, so the count of
     // works moves; the hand's ledger does not)
     while !g.month().unwrap() {
@@ -628,7 +627,7 @@ fn a_works_ordered_by_hand_in_mid_year_waits_for_the_turn() {
     // and a year after it, the same orders given again on the same land: the same
     g.year().unwrap();
     g.turn();
-    let after = given(Game::small(7, 6, 1_000), &g);
+    let after = given(Game::small(7, 1_000), &g);
     assert_eq!(save::check(&after.sim), save::check(&g.sim));
     assert_eq!(series_bits(&after), series_bits(&g));
     assert!(drift(&g) < 1e-6);
@@ -640,15 +639,13 @@ fn a_works_closed_by_hand_sends_its_cash_where_close_firm_does() {
     let mut g = at_1790();
     let st = &g.sim.st;
     let C = &g.sim.content;
-    let value = |f: usize| isostate_core::families::works_value(st, C, f);
+    let value = |f: usize| isostate_core::owners::works_value(st, C, f);
     let f = (0..st.F_count).filter(|&f| st.f_alive[f]).max_by(|&a, &b| value(a).total_cmp(&value(b))).unwrap();
     let (i, cash, cell) = (st.f_town[f], st.f_cash[f], st.f_cell[f]);
-    let owner = isostate_core::families::owner_of_firm(st, f);
     let shares = isostate_core::owners::peek(st, &g.sim.params, f);
     let (hh, lords, merch) = (st.hh_cash[i], st.lord_cash[i], st.merch_cash[i]);
-    let family = owner.map(|k| st.families[k].cash);
     let (money, ledger) = (econ::money_total(st), st.by_hand.clone());
-    eprintln!("{} ({}), in {}: cash {cash:.0}, owner {owner:?}, shares {shares:?}", st.f_name[f], C.method_label[st.method(f)], st.town_name[i]);
+    eprintln!("{} ({}), in {}: cash {cash:.0}, shares {shares:?}", st.f_name[f], C.method_label[st.method(f)], st.town_name[i]);
     assert_eq!(g.give(by_hand(Edit::CloseWorks { works: f })).unwrap(), save::Done::Done);
     let st = &g.sim.st;
     assert!(!st.f_alive[f]);
@@ -656,14 +653,12 @@ fn a_works_closed_by_hand_sends_its_cash_where_close_firm_does() {
     assert!(st.closed_year.contains(&f));
     assert_ne!(st.firm_at[cell], f as i64, "the square no longer names it");
     let near = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
-    match (cash >= 0.0, owner) {
-        (false, _) => assert!(near(st.merch_cash[i], merch + cash)),
-        (true, Some(k)) => assert!(near(st.families[k].cash, family.unwrap() + cash)),
+    if cash < 0.0 {
+        assert!(near(st.merch_cash[i], merch + cash));
+    } else {
         // owners: by its shares, to the town it stands in
-        (true, None) => {
-            let to_lords = isostate_core::owners::lords_part(&shares, cash);
-            assert!(near(st.lord_cash[i], lords + to_lords) && near(st.hh_cash[i], hh + cash - to_lords));
-        }
+        let to_lords = isostate_core::owners::lords_part(&shares, cash);
+        assert!(near(st.lord_cash[i], lords + to_lords) && near(st.hh_cash[i], hh + cash - to_lords));
     }
     assert_eq!(st.by_hand.money, ledger.money, "nothing is booked by hand");
     assert!(near(econ::money_total(st), money));
@@ -685,7 +680,7 @@ fn a_works_by_hand_refused_leaves_no_trace() {
     // (At the turn into 1790 until 14 December 2026: on the planet with the lowland no
     // square of island 7 is nine tenths built up at the end of 1785 or, here, of 1789;
     // one is at the end of 1790, three of 1795 and six of 1800)
-    let mut g = Game::small(7, 6, 1_000);
+    let mut g = Game::small(7, 1_000);
     for _ in 0..51 {
         g.year().unwrap();
         g.turn();
@@ -781,8 +776,8 @@ fn the_edits_that_wait_are_written_in_the_log_and_read_back() {
 
 #[test]
 fn a_list_with_a_works_by_hand_is_played_before_january_and_refused_after() {
-    // (g) under the game's rules with six families, to 1800
-    let mut P = save::small_params(7, 6);
+    // (g) under the game's rules, to 1800
+    let mut P = save::small_params(7);
     P.end_year = Some(1799);
     let before = edits::play(&P, test_content(), &[]).unwrap();
     assert_eq!(before.year, 1800);

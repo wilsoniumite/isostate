@@ -7,7 +7,7 @@
 //! run on the simulation's thread between two months.
 //!
 //! The case played on an island (island 7 at the turn into 1790, under the
-//! game's rules with six families) compares the walk with the edit on the same
+//! game's rules) compares the walk with the edit on the same
 //! game, so it leans on no rule's history: whichever offers the island's rules
 //! make, the two must agree.
 #![allow(non_snake_case)]
@@ -86,7 +86,7 @@ fn the_player_choices_and_every_rules_switch_are_there() {
 #[test]
 fn a_name_fixed_when_the_island_is_made_offers_nothing() {
     let book = rulebook(&test_params());
-    for name in ["seed", "W", "n_families", "tree.stage", "land.h_ref", "accounts.enabled", "family_start_cash"] {
+    for name in ["seed", "W", "end_year", "tree.stage", "land.h_ref", "accounts.enabled"] {
         let e = entry(&book, name).unwrap_or_else(|| panic!("{name} not walked"));
         assert_eq!(e.fixed.as_deref(), Some(FIXED), "{name}");
         assert!(e.offers.is_empty(), "{name} is fixed and offers {:?}", e.offers);
@@ -105,8 +105,8 @@ fn a_name_fixed_when_the_island_is_made_offers_nothing() {
 
 #[test]
 fn what_the_walk_says_of_an_offer_is_what_the_edit_does_with_it() {
-    // island 7 under the game's rules with six families, at the turn into 1790
-    let mut g = Game::small(7, 6, 1_000);
+    // island 7 under the game's rules, at the turn into 1790
+    let mut g = Game::small(7, 1_000);
     for _ in 0..40 {
         g.year().unwrap();
         g.turn();
@@ -173,10 +173,10 @@ fn the_dial_is_offered_in_multiples_and_set_by_hand_to_tenfold() {
     // a number not wide keeps the halves
     let hurdle = entry(&book, "hurdle").unwrap();
     assert_eq!(hurdle.offers.iter().map(|o| o.word.as_str()).collect::<Vec<_>>(), ["None", "Half", "As set", "Half again", "Double"]);
-    // island 7 under the game's rules with six families, at the turn into 1790 (as the walk's
+    // island 7 under the game's rules, at the turn into 1790 (as the walk's
     // case above): Tenfold is carried out by hand, and the next walk has the dial at 10, Tenfold
     // inked (refused as the value it has already) and As set offered back
-    let mut g = Game::small(7, 6, 1_000);
+    let mut g = Game::small(7, 1_000);
     for _ in 0..40 {
         g.year().unwrap();
         g.turn();

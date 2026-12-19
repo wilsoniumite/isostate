@@ -97,7 +97,7 @@
 //!     pan:X,Z,DIST,SECS   move the camera there smoothly, as a drag and the wheel would
 //!     year:Y              put the clock on a year
 //!     scrub:Y0,Y1,SECS    drag the timeline from one year to another
-//!     tab:NAME            a side panel: family, holdings, markets, news or none
+//!     tab:NAME            a side panel: markets, news or none
 //!     markets:WORD        what the Markets panel shows: island, or open:GOOD for a good's chart
 //!     overlay:NAME        a map view: rent, areas, reach, price, price:coal, wages or plain
 //!     queue:N             wait until a year is on its way to the renderer and N of its meshes
@@ -1456,8 +1456,8 @@ fn plan_of(island: Option<((f32, f32), (f32, f32))>) -> String {
     let mut steps = vec!["settle".to_string()];
     if let Some(((cx, cz), (tx, tz))) = island {
         let play = crate::shots::PLAY_DIST;
-        // (a family game opens on its card, which Space closes; a game with no card up has its
-        // clock started by Space, and stopped again: the views are of the year the game is in)
+        // (a game has its clock started by Space, and stopped again: the views are of the year
+        // the game is in)
         steps.insert(0, "key:Space;wait:0.5;pause".into());
         steps.push(view("The island from afar", &format!("look:{cx},{cz},{far}")));
         steps.push(view("The first town, as a game opens", &format!("look:{tx},{tz},{play}")));

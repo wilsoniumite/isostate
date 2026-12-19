@@ -18,8 +18,7 @@
 //! - [`run`]: the whole history, to the end year the parameters give (2050 for the
 //!   whole run); [`sim::start`],
 //!   [`sim::run_year`] and [`sim::finish`] step through it.
-//! - [`families`]: the player's and rival families (off unless `n_families` > 0), and
-//!   [`live`]: a running simulation's data, year by year, for the viewer (see FAMILIES.md).
+//! - [`live`]: a running simulation's data, year by year, for the viewer.
 //! - [`chronicle`]: news that reads like a history: why each item is news, the few a decade
 //!   would keep, and stories of towns and districts (`docs/rules/chronicle.md`).
 //! - [`report`]: many histories played side by side and read in a short table each
@@ -38,6 +37,7 @@ pub mod chronicle;
 pub mod city;
 pub mod cli;
 pub mod commons;
+pub mod basket;
 pub mod courses;
 pub mod content;
 pub mod crossings;
@@ -46,7 +46,6 @@ pub mod edits;
 pub mod entry;
 pub mod engel;
 pub mod preview_meals;
-pub mod families;
 pub mod far;
 pub mod finder;
 pub mod firms;
@@ -93,6 +92,7 @@ pub mod owners;
 pub mod pace;
 pub mod params;
 pub mod pay;
+pub mod plans;
 pub mod people;
 pub mod peopling;
 pub mod ports;
@@ -101,6 +101,7 @@ pub mod prospect;
 pub mod purse;
 pub mod rail_course;
 pub mod railways;
+pub mod reckoning;
 pub mod record;
 pub mod routes;
 pub mod report;
@@ -116,6 +117,7 @@ pub mod tech;
 pub mod towns;
 pub mod transport;
 pub mod traffic;
+pub mod trades;
 pub mod tree;
 pub mod turn_times;
 pub mod university;
@@ -128,10 +130,8 @@ pub mod world;
 
 pub use accounts::{IslandYear, TownBooks, WorksBooks, island_year, town_books, works_books};
 pub use content::{Content, default_content, load_content};
-pub use families::{
-    BranchReport, Choice, Decision, DecisionOption, FamilyReport, Group, MemberReport, Path, Post, Posting, Prospect, SiteOption, SiteSums, Stance, buy_land,
-    decide, family_report, found_works, may_buy_land, move_seat, pending, post_member, set_stance, site_options,
-};
+pub use edits::{SiteOption, SiteSums};
+pub use trades::Trade;
 pub use live::{LiveCursor, LiveMonth, LiveStatic, LiveYear, live_month, live_static, live_year};
 pub use econ::step_month;
 pub use params::{Params, RentRegime, Rules, default_params, test_params};

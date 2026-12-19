@@ -6,7 +6,7 @@
 //!
 //! Forgetting is cutting, because everything a year or a month brings is
 //! added on: the years filled, the works, towns and news in the header, the
-//! months' figures, the families' histories, the works' ground. `forget` cuts
+//! months' figures, the works' ground. `forget` cuts
 //! the run; `taken_back` cuts the rest (the scenery built or on its way for
 //! years now gone, the clock, the panels' answers) and puts the clock at the
 //! moment the copy stands at, stopped. The rows of the yearly tables past the
@@ -103,6 +103,7 @@ pub fn forget(r: &mut Replay, to: &TakenBack) {
     }
     // every way over water, as the year before the copy sent them
     r.header.crossings = to.crossings.clone();
+    r.header.canals.links = to.canals.clone();
     r.header.ports = to.ports.clone();
 
     // the months: every figure from the year in progress on is forgotten, and the months played of that
@@ -148,10 +149,6 @@ fn cut_years(r: &mut Replay, kept: usize) {
     cut(&mut b.know, know, 0);
     // (squares: the log of the years forgotten)
     b.squares.forget(kept);
-    // (each year sends all of them; owner is -1 where no family owns a square)
-    if r.owner.len() > kept * n {
-        r.owner[kept * n..].fill(-1);
-    }
     if r.rent_scale.len() > kept {
         r.rent_scale[kept..].fill(1.0);
     }
@@ -169,6 +166,13 @@ fn cut_years(r: &mut Replay, kept: usize) {
         if v.len() > kept * made {
             v[kept * made..].fill(0.0);
         }
+    }
+    if h.reckoned.len() > kept * made {
+        h.reckoned[kept * made..].fill(0.0);
+    }
+    if h.reckoned_parts.len() > kept * made * 4 {
+        h.reckoned_parts[kept * made * 4..].fill(0);
+        h.reckoned_from[kept * made..].fill(0);
     }
     cut(&mut h.cover, n, 0);
     cut(&mut h.hands, n, 0);
@@ -382,7 +386,7 @@ pub(crate) fn differ(a: &Replay, b: &Replay) -> Vec<&'static str> {
     macro_rules! same {
         ($($f:ident),*) => { $( if a.$f != b.$f { out.push(stringify!($f)); } )* };
     }
-    same!(w, h, n, ny, y0, n_towns, use_, inten, trans, catch, rent, dist, mix_a, mix_b, mix_s, town_active, firm_first, firm_len, firm_off, series_names, series_len, filled, owner, built, res, works);
+    same!(w, h, n, ny, y0, n_towns, use_, inten, trans, catch, rent, dist, mix_a, mix_b, mix_s, town_active, firm_first, firm_len, firm_off, series_names, series_len, filled, built, res, works);
     macro_rules! same_bits {
         ($($f:ident),*) => { $( if bits(&a.$f) != bits(&b.$f) { out.push(stringify!($f)); } )* };
     }
@@ -401,7 +405,7 @@ mod tests {
 
     /// Forgetting three years played after a copy gives the copy back, field
     /// for field: from the turn into 1795, and from five months into it.
-    /// Island 7 under the game's rules with six families, played as a game
+    /// Island 7 under the game's rules, played as a game
     /// is gone on with (`Board`), to 2050.
     #[test]
     fn forgetting_three_years_gives_the_run_as_it_was() {

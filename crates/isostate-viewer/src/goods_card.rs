@@ -331,7 +331,6 @@ impl Fixture {
             c.parts.transport += a.parts.transport * m;
             c.parts.wages += a.parts.wages * m;
             c.parts.rent += a.parts.rent * m;
-            c.parts.managers += a.parts.managers * m;
             c.parts.profit += a.parts.profit * m;
             c.parts.merchants += a.parts.merchants * m;
         }
@@ -347,6 +346,10 @@ impl Fixture {
 // ---------------------------------------------------------------- navigation
 
 pub fn lookup(book: &Book, name: &str) -> Option<Set> {
+    // (`good:NAME` is the good alone, where a goods group has its name too: grain)
+    if let Some(name) = name.strip_prefix("good:") {
+        return book.names.iter().zip(&book.labels).position(|(id, label)| id.eq_ignore_ascii_case(name) || label.eq_ignore_ascii_case(name)).map(Set::Good);
+    }
     let matches = |s: &str| s.eq_ignore_ascii_case(name);
     book.key
         .groups
@@ -747,6 +750,26 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                 _ => None,
             };
             item(info, "Price", amount.as_deref().unwrap_or(if price.is_some() { "" } else { "–" }), price, "", tips.0, Some(crate::overlay::M::PRICE));
+            // the reckoning: what it cost to make or bring, the region's from each town's by what the
+            // town made and brought in, and its four parts
+            // (its four parts as a bar in the inks of the Value of output's bar: hours as wages,
+            // ground as rent, waiting as profit, carriage as transport; the shares in the tooltip)
+            if let Some(g) = good {
+                if let Some((cost, parts, tip)) = cost_row(cx, g) {
+                    info.spawn((line(), Interaction::default(), Tip::new("Cost", tip), crate::overlay::MarkRow)).with_children(|r| {
+                        r.spawn((text(f, "Cost", 14.0, MUTED), Node { width: Val::Px(54.0), ..default() }));
+                        r.spawn(text(f, &crate::overlay::coin(cost), 15.0, INK));
+                        r.spawn(Node { width: Val::Px(84.0), height: Val::Px(9.0), margin: UiRect::left(Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(4.5)), overflow: Overflow::clip(), ..default() }).with_children(|bar| {
+                            for (s, [red, green, blue]) in parts.into_iter().zip(COST_INKS) {
+                                if s > 0.0 {
+                                    bar.spawn((Node { width: Val::Percent(100.0 * s), ..default() }, BackgroundColor(Color::srgb_u8(red, green, blue))));
+                                }
+                            }
+                        });
+                        crate::overlay::map_mark(r, f, crate::overlay::Sends::Measure(crate::overlay::M::COST, Some(g)));
+                    });
+                }
+            }
             item(info, "Output", &money_short(c.head.output), growth, if growth.is_some() { "at constant prices" } else { "" }, tips.1, Some(crate::overlay::M::MADE));
             let detail = worst.filter(|_| c.goods.len() > 1).map_or(String::new(), |(&g, row)| format!("{}  {}", cx.book.labels[g], unmet_head(row)));
             item(info, "Unmet", &unmet_head(&c.head), None, &detail, tips.2, None);
@@ -844,6 +867,44 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
     sources(p, cx, c);
 }
 
+/// What good `g` cost to make or bring in the card's year, for the region: each town's cost
+/// (the core's reckoning), weighted by what the town made and brought in of it (alike where none
+/// did); its four parts as shares of it; and a tooltip with each town's, the largest first.
+/// The inks of a cost's four parts (`overlay::measure::PARTS`), the Value of output's for
+/// wages, rent, profit and transport.
+const COST_INKS: [[u8; 3]; 4] = [[92, 146, 115], [140, 111, 158], [204, 148, 66], [162, 119, 87]];
+
+fn cost_row(cx: &goods_list::Ctx, g: usize) -> Option<(f32, [f32; 4], TipBody)> {
+    let (r, k) = (cx.r, cx.k);
+    let (h, ng) = (&r.holds, r.header.goods.len());
+    let towns: Vec<(usize, f32, [f32; 4], i32)> = (0..h.made_towns)
+        .filter_map(|t| {
+            let (parts, from) = h.reckoned_parts(k, t, g, ng)?;
+            Some((t, h.reckoned(k, t, g, ng)?, parts, from))
+        })
+        .collect();
+    if towns.is_empty() {
+        return None;
+    }
+    let mut w: Vec<f32> = towns.iter().map(|x| (h.made(k, x.0, g, ng).unwrap_or(0.0) + h.sent(k, x.0, g, ng).map_or(0.0, |s| s.1)).max(0.0)).collect();
+    if !(w.iter().sum::<f32>() > 0.0) {
+        w.fill(1.0);
+    }
+    let sw: f32 = w.iter().sum();
+    let worth: f32 = towns.iter().zip(&w).map(|(x, w)| w * x.1).sum();
+    let cost = worth / sw;
+    let parts = [0, 1, 2, 3].map(|j| towns.iter().zip(&w).map(|(x, w)| w * x.1 * x.2[j]).sum::<f32>() / worth);
+    let mut rows: Vec<_> = crate::overlay::measure::PARTS.iter().zip(parts).map(|(n, s)| row(format!("Of it, {n}"), format!("{:.0}%", 100.0 * s))).collect();
+    let mut order: Vec<usize> = (0..towns.len()).collect();
+    order.sort_by(|&a, &b| w[b].total_cmp(&w[a]).then(a.cmp(&b)));
+    for &i in order.iter().take(8) {
+        let (t, c, _, from) = towns[i];
+        let name = r.header.towns.get(t).map_or("a town", |x| x.name.as_str());
+        rows.push(row(name, format!("{}, {}", crate::overlay::coin(c), crate::overlay::measure::cost_from(r, from))));
+    }
+    Some((cost, parts, TipBody::term(words::glossary(), "cost_to_make", Some(crate::overlay::coin(cost)), rows)))
+}
+
 const SHOWN: usize = 6;
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Who {
@@ -881,7 +942,7 @@ fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, gro
             (cx.book.key.groups[gr].label.clone(), tip, Some(Set::Group(gr)))
         }
         Who::Buyer(Buyer::Households) => {
-            let rows = ["Households", "Landlords", "Families"].iter().zip(c.households).map(|(&name, v)| row(name, money(v))).collect();
+            let rows = ["Households", "Landlords"].iter().zip(c.households).map(|(&name, v)| row(name, money(v))).collect();
             ("Households".into(), Some(TipBody { term: "Households".into(), value: Some(money(value)), rows, small: true, ..default() }), None)
         }
         Who::Buyer(Buyer::Land) => ("Farms and pits".into(), None, None),
@@ -976,7 +1037,6 @@ fn breakdown(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card) {
         ("Transport", a.transport, [162, 119, 87]),
         ("Wages", a.wages, [92, 146, 115]),
         ("Rent", a.rent, [140, 111, 158]),
-        ("Managers", a.managers, [165, 135, 164]),
         ("Profit", a.profit, [204, 148, 66]),
         ("Merchants' cut", a.merchants, [167, 88, 65]),
         ("Timber cleared", c.cleared, [130, 102, 79]),

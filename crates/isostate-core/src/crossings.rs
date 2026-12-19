@@ -188,7 +188,12 @@ pub struct Link {
     pub charge: f32,
     /// How much further the way goes, in cells, going round the meanders its
     /// straight line cuts; it costs that much more to pass, bridge or none.
+    /// None on a link read from its course: no other road pays for its course's length.
     pub detour: f32,
+    /// A course of it has crossed water (`read_course`): it stays in the
+    /// record, so the years drawn on that course keep their fords, after a
+    /// course found later crosses none.
+    pub wet: bool,
 }
 
 /// The crossings of an island: static once made.
@@ -1098,29 +1103,8 @@ pub fn links_for<L: Fine + ?Sized>(l: &L, land: &[bool], middles: Vec<(f32, f32)
                 found = kept;
             }
             let first = crossings.len() as u32;
-            let (mut span, mut ferry, mut charge) = (0.0f64, false, 0.0f64);
-            for &(t, r, i, u) in &found {
-                let (r_, i_) = (r as usize, i as usize);
-                let (width, flow) = (l.width(r_), l.flow(r_));
-                let q = (flow[i_] + (flow[i_ + 1] - flow[i_]) * u).max(0.0) as f64;
-                let true_w = WIDTH_PER_ROOT_FLOW * q.sqrt();
-                span += true_w;
-                if true_w > C.ford_width {
-                    ferry = true;
-                    charge += C.ferry;
-                } else {
-                    charge += C.ford_base + C.ford * true_w;
-                }
-                crossings.push(Crossing {
-                    x: middles[a].0 + (middles[b].0 - middles[a].0) * t,
-                    y: middles[a].1 + (middles[b].1 - middles[a].1) * t,
-                    river: r,
-                    seg: i,
-                    t,
-                    drawn: width[i_] + (width[i_ + 1] - width[i_]) * u,
-                    width: true_w as f32,
-                });
-            }
+            let on: Vec<(f32, u32, u32, f32, (f32, f32))> = found.iter().map(|&(t, r, i, u)| (t, r, i, u, (middles[a].0 + (middles[b].0 - middles[a].0) * t, middles[a].1 + (middles[b].1 - middles[a].1) * t))).collect();
+            let (mut span, mut ferry, mut charge) = rivers_crossed(l, C, &on, &mut crossings);
             // (standing water: one ferry, never a ford, and the extra length of the way it takes)
             let mut n = found.len() as u32;
             let mut still_m = 0.0f32;
@@ -1136,12 +1120,140 @@ pub fn links_for<L: Fine + ?Sized>(l: &L, land: &[bool], middles: Vec<(f32, f32)
                 }
             }
             let li = links.len() as u32;
-            links.push(Link { a: a as u32, b: b as u32, first, n, span: span as f32, still: still_m, ferry, charge: charge as f32, detour });
+            links.push(Link { a: a as u32, b: b as u32, first, n, span: span as f32, still: still_m, ferry, charge: charge as f32, detour, wet: false });
             at[a * 8 + dir(dx, dy)] = li;
             at[b * 8 + dir(-dx, -dy)] = li;
         }
     }
     Table { middles, links, crossings, at }
+}
+
+/// The crossings of rivers at `found` (how far along the way, the river, its
+/// length, how far along that, and the point), put on `crossings` in order:
+/// the metres of water crossed, whether any is too wide to ford, and what
+/// crossing them costs while there is no bridge.
+fn rivers_crossed<L: Fine + ?Sized>(l: &L, C: &CrossingParams, found: &[(f32, u32, u32, f32, (f32, f32))], crossings: &mut Vec<Crossing>) -> (f64, bool, f64) {
+    let (mut span, mut ferry, mut charge) = (0.0f64, false, 0.0f64);
+    for &(t, r, i, u, at) in found {
+        let (r_, i_) = (r as usize, i as usize);
+        let (width, flow) = (l.width(r_), l.flow(r_));
+        let q = (flow[i_] + (flow[i_ + 1] - flow[i_]) * u).max(0.0) as f64;
+        let true_w = WIDTH_PER_ROOT_FLOW * q.sqrt();
+        span += true_w;
+        if true_w > C.ford_width {
+            ferry = true;
+            charge += C.ferry;
+        } else {
+            charge += C.ford_base + C.ford * true_w;
+        }
+        crossings.push(Crossing { x: at.0, y: at.1, river: r, seg: i, t, drawn: width[i_] + (width[i_ + 1] - width[i_]) * u, width: true_w as f32 });
+    }
+    (span, ferry, charge)
+}
+
+/// A link's water read on its course (`courses::eased`, the line as it runs
+/// and as the viewer draws it), from cell `a`'s place to its neighbour `b`'s:
+/// every point where that line meets a drawn river is a crossing, a ford or
+/// a ferry by the river's width there, as on the straight line; and where
+/// it runs over standing water (a course crosses it only where it finds no
+/// way round, `courses::FERRY`), a ferry for the metres it runs over it. No
+/// meander is gone round: the course is the way. The link is the table's
+/// from then on, its bridge, if it has one, standing; a link whose straight
+/// line crossed nothing joins the table. `index` is `river_index`'s.
+pub fn read_course(st: &mut State, P: &Params, index: &[Vec<(u32, u32)>], a: usize, b: usize, line: &[(f32, f32)]) {
+    if !active(st, P) || line.len() < 2 {
+        return;
+    }
+    ensure(st, P);
+    let (W, H) = (st.world.W, st.world.H);
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let l = OnLand { lf, w: W, h: H };
+    let C = &P.crossings;
+    let lens: Vec<f32> = line.windows(2).map(|w| m::hypotf(w[1].0 - w[0].0, w[1].1 - w[0].1)).collect();
+    let total = lens.iter().sum::<f32>().max(1e-9);
+    // the rivers met, in order along the line
+    let mut found: Vec<(f32, u32, u32, f32, (f32, f32))> = Vec::new();
+    let mut s0 = 0.0f32;
+    for (w, &len) in line.windows(2).zip(&lens) {
+        for (t, r, i, u) in cross_line(&l, index, w[0], w[1]) {
+            found.push(((s0 + t * len) / total, r, i, u, (w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t)));
+        }
+        s0 += len;
+    }
+    // standing water under the line, read every sixty-fourth of a cell on the squares of
+    // 125 m `still_water` reads (the two places' own squares are dry: a place stands where
+    // it was chosen)
+    use crate::courses::FINE;
+    let f = FINE as f32;
+    let (fw, fh) = ((W * FINE) as isize, (H * FINE) as isize);
+    let sq = |p: (f32, f32)| (((p.0 * f).floor() as isize).clamp(0, fw - 1), ((p.1 * f).floor() as isize).clamp(0, fh - 1));
+    let node = |s: (isize, isize)| node_at(&l, (s.0 as f32 + 0.5) / f, (s.1 as f32 + 0.5) / f);
+    let (sa, sb) = (sq(line[0]), sq(line[line.len() - 1]));
+    let (mut wet_len, mut first_wet, mut last_wet, mut lake) = (0.0f32, None, 0.0f32, 0u32);
+    let mut s0 = 0.0f32;
+    for (w, &len) in line.windows(2).zip(&lens) {
+        let k = ((len * 64.0).ceil() as usize).max(1);
+        for j in 0..k {
+            let t = (j as f32 + 0.5) / k as f32;
+            let q = sq((w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t));
+            if q != sa && q != sb && standing_at(&l, node(q)) {
+                wet_len += len / k as f32;
+                let along = (s0 + t * len) / total;
+                if first_wet.is_none() {
+                    first_wet = Some(along);
+                    lake = l.lake(node(q)) as u32;
+                }
+                last_wet = along;
+            }
+        }
+        s0 += len;
+    }
+    let xs = &mut st.xs;
+    let table = &mut xs.table;
+    let first = table.crossings.len() as u32;
+    let (mut span, mut ferry, mut charge) = rivers_crossed(&l, C, &found, &mut table.crossings);
+    let mut n = found.len() as u32;
+    let mut still_m = 0.0f32;
+    if let Some(t0) = first_wet {
+        let water = wet_len * CELL_M;
+        let t = 0.5 * (t0 + last_wet);
+        // (the point on the line that far along it)
+        let (mut acc, mut at) = (0.0f32, line[0]);
+        for (w, &len) in line.windows(2).zip(&lens) {
+            if acc + len >= t * total {
+                let u = ((t * total - acc) / len.max(1e-9)).clamp(0.0, 1.0);
+                at = (w[0].0 + (w[1].0 - w[0].0) * u, w[0].1 + (w[1].1 - w[0].1) * u);
+                break;
+            }
+            acc += len;
+        }
+        still_m = water;
+        span += water as f64;
+        ferry = true;
+        charge += C.ferry;
+        table.crossings.push(Crossing { x: at.0, y: at.1, river: STILL, seg: lake, t, drawn: water, width: water });
+        n += 1;
+    }
+    let (lo, hi) = (a.min(b), a.max(b));
+    let (dx, dy) = ((hi % W) as isize - (lo % W) as isize, (hi / W) as isize - (lo / W) as isize);
+    let k = lo * 8 + dir(dx, dy);
+    let link = Link { a: lo as u32, b: hi as u32, first, n, span: span as f32, still: still_m, ferry, charge: charge as f32, detour: 0.0, wet: n > 0 };
+    match table.at[k] {
+        u32::MAX if n == 0 => {}
+        u32::MAX => {
+            let li = table.links.len() as u32;
+            table.links.push(link);
+            table.at[k] = li;
+            table.at[hi * 8 + dir(-dx, -dy)] = li;
+            xs.built.push(NOT_BUILT);
+            xs.traffic.push(0.0);
+        }
+        li => {
+            let was = &mut table.links[li as usize];
+            let wet = was.wet || link.wet;
+            *was = Link { wet, ..link };
+        }
+    }
 }
 
 impl Table {
@@ -1518,14 +1630,18 @@ pub struct LinkOut {
 /// The crossings as they stand (empty while the rule does not act).
 pub fn links_out(st: &State) -> Vec<LinkOut> {
     let xs = &st.xs;
-    xs.table
+    let mut out = xs.table
         .links
         .iter()
         .enumerate()
-        // (a way that only goes round a meander crosses no water)
-        .filter(|(_, l)| l.n > 0)
+        // (a way that only goes round a meander crosses no water; one whose course once
+        // crossed water keeps it, for the years drawn on that course)
+        .filter(|(_, l)| l.n > 0 || l.wet)
         .map(|(li, l)| LinkOut { a: l.a as usize, b: l.b as usize, bridged: (xs.built[li] != NOT_BUILT).then_some(xs.built[li] as i64), ferry: l.ferry })
-        .collect()
+        .collect::<Vec<_>>();
+    // (by cell, as the viewer looks a link up: a link its course brought into the table stands last in it)
+    out.sort_by_key(|l| (l.a, l.b));
+    out
 }
 
 #[cfg(test)]
@@ -1705,4 +1821,4 @@ crate::state_file::keep!(Table { middles, links, crossings, at });
 crate::state_file::keep!(Built { link, year, town, lords, cost, span, inherited });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Link { a, b, first, n, span, still, ferry, charge, detour });
+crate::state_file::keep!(Link { a, b, first, n, span, still, ferry, charge, detour, wet });

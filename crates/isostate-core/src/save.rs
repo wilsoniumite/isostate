@@ -13,7 +13,7 @@
 //! ```no_run
 //! use isostate_core::save::{self, Game, Order};
 //! use isostate_core::edits::Edit;
-//! let mut g = Game::new(7, 0, 0);
+//! let mut g = Game::new(7, 0);
 //! g.year().unwrap();
 //! let _ = g.give(Order::ByHand { edit: Edit::People { town: 0, factor: 1.1 } });
 //! let path = std::path::Path::new("game.isosave");
@@ -26,14 +26,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::params::{Params, Rules};
 use crate::sim::{self, Sim};
-
-/// The most great families a game may have. A game the viewer begins has
-/// none (the family game waits until after 1.0); the core's families stay
-/// for the tests until incomes and ownership are rebuilt. Every family has a
-/// surname of its own (`names::FAMILY_SURNAMES`), and since each begins with
-/// three hundredths of the island's rent, thirty begin with nine tenths of
-/// it and no more could be given their share.
-pub const MAX_FAMILIES: usize = crate::names::FAMILY_SURNAMES.len();
 
 /// The last year a game may be played to (docs/rules/longrun.md, "A game past
 /// 1900"). A game's last year is chosen when it is begun and kept in its save.
@@ -57,9 +49,7 @@ pub fn last_year_allowed(rules: Rules, to: i64) -> Result<(), String> {
 }
 
 /// Something the player did to the island. Everything that changes the
-/// simulation from outside is one of these. The family's orders of layouts 8
-/// and earlier (build, buy land, decide, post, stance, seat) went with the
-/// family game.
+/// simulation from outside is one of these.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Order {
@@ -135,20 +125,17 @@ pub fn rules_fingerprint(rules: Rules) -> String {
     h.hex()
 }
 
-/// The parameters of a game on island `seed` with `families` great families.
-/// A game the viewer begins has none: its land and works belong to landlords
-/// and households.
-pub fn params(rules: Rules, seed: u64, families: usize) -> Params {
+/// The parameters of a game on island `seed`.
+pub fn params(rules: Rules, seed: u64) -> Params {
     let mut P = rules.params();
     P.seed = seed;
-    P.n_families = families;
     P
 }
 
 /// FOR THE TESTS: `params` under the game's rules, for the small content
 /// (`params::test_params`, `tree::test_content`).
-pub fn small_params(seed: u64, families: usize) -> Params {
-    let mut P = params(Rules::Game, seed, families);
+pub fn small_params(seed: u64) -> Params {
+    let mut P = params(Rules::Game, seed);
     crate::params::small(&mut P);
     P
 }
@@ -156,9 +143,9 @@ pub fn small_params(seed: u64, families: usize) -> Params {
 /// The parameters of a game played to the year `to` (`last_year_allowed`).
 /// The last year is set in `end_year` only when it is not the content's, so a
 /// game to 1900 begun this way has the very parameters `params` gives.
-pub fn params_to(rules: Rules, seed: u64, families: usize, to: i64) -> Result<Params, String> {
+pub fn params_to(rules: Rules, seed: u64, to: i64) -> Result<Params, String> {
     last_year_allowed(rules, to)?;
-    let mut P = params(rules, seed, families);
+    let mut P = params(rules, seed);
     if to != content_last_year(rules) {
         P.end_year = Some(to);
     }
@@ -169,8 +156,8 @@ pub fn params_to(rules: Rules, seed: u64, families: usize, to: i64) -> Result<Pa
 /// switches as it was begun with them: the rules to the year `to`, the start,
 /// its switches and the island's settings.
 #[allow(clippy::too_many_arguments)]
-fn params_on(rules: Rules, seed: u64, families: usize, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<(Params, Switches), String> {
-    let mut P = params_to(rules, seed, families, to)?;
+fn params_on(rules: Rules, seed: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<(Params, Switches), String> {
+    let mut P = params_to(rules, seed, to)?;
     if landfall {
         crate::landfall::landfall(&mut P);
     }
@@ -231,28 +218,28 @@ impl Switches {
 
 impl Game {
     /// A new game under the game's rules, before its first year.
-    pub fn new(seed: u64, families: usize, started: u64) -> Game {
-        Game::under(Rules::Game, seed, families, started)
+    pub fn new(seed: u64, started: u64) -> Game {
+        Game::under(Rules::Game, seed, started)
     }
 
     /// A new game under these rules.
-    pub fn under(rules: Rules, seed: u64, families: usize, started: u64) -> Game {
-        Game { sim: sim::start(&params(rules, seed, families), rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() }
+    pub fn under(rules: Rules, seed: u64, started: u64) -> Game {
+        Game { sim: sim::start(&params(rules, seed), rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() }
     }
 
     /// A new game under these rules, played to the year `to` (1900 to 2050;
     /// past 1900 only under rules with the long run on: `last_year_allowed`).
     /// Its save's head says the year (`Head::to`).
-    pub fn under_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
-        let P = params_to(rules, seed, families, to)?;
+    pub fn under_to(rules: Rules, seed: u64, started: u64, to: i64) -> Result<Game, String> {
+        let P = params_to(rules, seed, to)?;
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
     /// A new game begun at landfall, one town in a corner with the rules that
     /// come with it (docs/rules/landfall.md), played to the year `to` (as
     /// `under_to`). The viewer's `--landfall`.
-    pub fn landfall_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
-        Game::begin(rules, seed, families, started, to, true, Switches::default())
+    pub fn landfall_to(rules: Rules, seed: u64, started: u64, to: i64) -> Result<Game, String> {
+        Game::begin(rules, seed, started, to, true, Switches::default())
     }
 
     /// A new game played to the year `to`, from landfall or the settled
@@ -260,8 +247,8 @@ impl Game {
     /// (`Switches::set`). With both the start's own it is `under_to` or
     /// `landfall_to`, to the bit; the viewer begins every new game with it. The land is a piece of a globe:
     /// there is no other to ask for.
-    pub fn begin(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches) -> Result<Game, String> {
-        Game::begin_with(rules, seed, families, started, to, landfall, switches, &crate::island::Island::default())
+    pub fn begin(rules: Rules, seed: u64, started: u64, to: i64, landfall: bool, switches: Switches) -> Result<Game, String> {
+        Game::begin_with(rules, seed, started, to, landfall, switches, &crate::island::Island::default())
     }
 
     /// `begin`, on an island made with the island's settings `island`
@@ -272,8 +259,8 @@ impl Game {
     /// not apply (the island maker's own on a piece of a globe, the towns at
     /// landfall, settings that say another land).
     #[allow(clippy::too_many_arguments)]
-    pub fn begin_with(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
-        let (P, begun) = params_on(rules, seed, families, to, landfall, switches, island)?;
+    pub fn begin_with(rules: Rules, seed: u64, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+        let (P, begun) = params_on(rules, seed, to, landfall, switches, island)?;
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
@@ -284,8 +271,8 @@ impl Game {
     /// here. Nothing a player runs calls it. Its save is written and opened as
     /// any other (`write_file`, `open_file`).
     #[allow(clippy::too_many_arguments)]
-    pub fn on_test_land(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
-        let mut P = params_to(rules, seed, families, to)?;
+    pub fn on_test_land(rules: Rules, seed: u64, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+        let mut P = params_to(rules, seed, to)?;
         crate::params::small(&mut P);
         crate::params::test_land_on(&mut P);
         if landfall {
@@ -299,13 +286,13 @@ impl Game {
     /// FOR THE TESTS: a new game under the game's rules on the tests' land
     /// and the small content (`on_test_land`), to 1900: what a test of one
     /// mechanism plays where a player's game would be `Game::new`.
-    pub fn small(seed: u64, families: usize, started: u64) -> Game {
-        Game::small_to(seed, families, started, 1900).expect("a game on the tests' land begins")
+    pub fn small(seed: u64, started: u64) -> Game {
+        Game::small_to(seed, started, 1900).expect("a game on the tests' land begins")
     }
 
     /// FOR THE TESTS: `small`, played to the year `to`.
-    pub fn small_to(seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
-        Game::on_test_land(Rules::Game, seed, families, started, to, false, Switches::default(), &crate::island::Island::default())
+    pub fn small_to(seed: u64, started: u64, to: i64) -> Result<Game, String> {
+        Game::on_test_land(Rules::Game, seed, started, to, false, Switches::default(), &crate::island::Island::default())
     }
 
     /// The island's settings the game was made with (island.rs): None where a
@@ -438,8 +425,7 @@ impl Game {
     }
 }
 
-/// A fingerprint of a run so far: every month of every series, every family's
-/// cash and seat, and who owns each cell and each works. Two runs with the
+/// A fingerprint of a run so far: every month of every series. Two runs with the
 /// same fingerprint have had the same history, to the last digit. (The books'
 /// own series are left out, `accounts::own_series`: they are worked out from
 /// the history and are no part of it, so a run with the books and the same
@@ -456,18 +442,6 @@ pub fn check(sim: &Sim) -> String {
             // every NaN counts as the same one
             h.word(if v.is_nan() { u64::MAX } else { v.to_bits() });
         }
-    }
-    for f in &st.families {
-        h.word(f.cash.to_bits());
-        h.word(f.seat as u64);
-        h.word(f.members.len() as u64);
-        h.word(f.decisions.len() as u64);
-    }
-    for &o in &st.cell_owner {
-        h.word(o as u64);
-    }
-    for &o in &st.f_owner[..st.F_count.min(st.f_owner.len())] {
-        h.word(o as u64);
     }
     h.hex()
 }
@@ -606,7 +580,7 @@ pub fn file_of(game: &Game, name: &str, auto: bool, png: Option<&[u8]>, now: u64
 /// the Load page asks to know whether the planet it stands on is kept yet
 /// (`globeland::cached` of the seed and `land.globe`).
 pub fn head_params(head: &crate::state_file::Head) -> Result<Params, String> {
-    let mut P = params_to(Rules::Game, head.planet, 0, head.to)?;
+    let mut P = params_to(Rules::Game, head.planet, head.to)?;
     if head.start == "landfall" {
         crate::landfall::landfall(&mut P);
     }

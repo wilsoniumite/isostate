@@ -22,7 +22,7 @@
 //! marked "tree" where it stands: decay and opening stock from the content
 //! (`decay`, `stock0`), a width of the logit for each need (`widths`), goods that
 //! are not carried between towns (`Content::traded`), the 1750 trades of the new
-//! goods (`seed_plan`), a family trade for each new method (`group` in the file),
+//! goods (`seed_plan`), a trade for each new method (`group` in the file),
 //! and the observer's shares taken from the content (`share_groups`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -754,8 +754,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.story = v.clone();
             }
             if let Some(g) = r.group.as_deref() {
-                if crate::families::Group::from_name(g).is_none() {
-                    return Err(format!("{who}: {what} is of the family trade {g:?}, which is not one of the six"));
+                if crate::trades::Trade::from_name(g).is_none() {
+                    return Err(format!("{who}: {what} is of the trade {g:?}, which is not one of the six"));
                 }
             }
         }

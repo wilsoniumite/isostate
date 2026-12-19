@@ -114,7 +114,7 @@ pub struct Standard {
 /// What the sheet says about the whole set.
 #[derive(Clone, Default)]
 pub struct About {
-    /// one line on what was shot: the seed, the families, the size
+    /// one line on what was shot: the seed, the size
     pub what: String,
     /// a note from the command line (`--shots-note`), such as the commit
     pub note: String,
@@ -138,8 +138,8 @@ pub fn clear_pictures(shots: &[Standard]) {
     }
 }
 
-/// The standard views, in the order the sheet shows them. `home` is the town
-/// the player's family sits in (the biggest town, in a replay); `island` is the
+/// The standard views, in the order the sheet shows them. `home` is the
+/// biggest town; `island` is the
 /// point and distance the whole island is seen from.
 pub fn standard_views(r: &Replay, cen: &[(f32, f32)], slots: &scatter::Slots, home: Option<usize>, island: ((f32, f32), f32), dir: &str) -> Vec<Standard> {
     let last = r.filled.clamp(1, r.ny) - 1;

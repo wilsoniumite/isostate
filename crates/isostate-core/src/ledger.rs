@@ -41,7 +41,7 @@
 //! | Buyer | Day's trade | Plant | Rows |
 //! |---|---|---|---|
 //! | households | what they buy | | a town |
-//! | landlords (and families, through them) | what they buy | | a town |
+//! | landlords | what they buy | | a town |
 //! | works | inputs and fuel, their machines' run goods among them | | a works at work |
 //! | the land's machinery and rails | two goods | | a unit of the land |
 //! | the land's chemicals | nitrogen's and breeding's goods | | a town and sector |

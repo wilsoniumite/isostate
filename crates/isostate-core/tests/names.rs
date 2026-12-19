@@ -9,7 +9,7 @@ use isostate_core::edits::{name_ok, Edit};
 use isostate_core::save::{self, Game, Order};
 
 fn played(years: usize) -> Game {
-    let mut g = Game::small(7, 6, 1_000);
+    let mut g = Game::small(7, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -81,10 +81,9 @@ fn a_town_renamed_and_a_town_named_as_ordered_keep_their_names_given_again() {
     for what in ["rename_town", "name_ordered_town"] {
         assert!(text.contains(&format!(r#""what":"{what}""#)), "{what} in the list of orders");
     }
-    let b = crate::again::given(Game::small(7, 6, 1_000), &a);
+    let b = crate::again::given(Game::small(7, 1_000), &a);
     assert_eq!(b.orders, a.orders);
     assert_eq!(b.sim.st.town_name, a.sim.st.town_name);
-    assert_eq!(b.sim.st.families.iter().map(|f| f.surname.clone()).collect::<Vec<_>>(), a.sim.st.families.iter().map(|f| f.surname.clone()).collect::<Vec<_>>());
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
 }
 

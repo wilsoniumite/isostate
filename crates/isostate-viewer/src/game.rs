@@ -451,8 +451,8 @@ fn now(tl: &Timeline, data: &Data, live: &Live) -> Now {
 /// there, and that is where orders can be given. (The player who steps back a
 /// year on purpose is in the past and stays there.) And a clock that has just
 /// stopped has the months played so far saved, and the panels drawn again
-/// with what the family has in hand now (its cash came month by month while
-/// the clock ran, and only the top bar followed it).
+/// with what the island has now (its figures came month by month while the
+/// clock ran, and only the top bar followed them).
 fn settle(mut live: ResMut<Live>, mut tl: ResMut<Timeline>, data: Res<Data>, mut game: ResMut<Game>, mut ui: ResMut<UiState>, mut was_playing: Local<bool>) {
     if !tl.playing && now(&tl, &data, &live) == Now::Turning {
         tl.t = data.latest() as f32;

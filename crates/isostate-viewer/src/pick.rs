@@ -10,9 +10,8 @@
 //! A spot in open country (`Pick::Place`) keeps the point clicked and the
 //! simulation's 2 km cell under it. The card is the country's ("The country
 //! round Oakbury") and ends with lines for the spot, "Round here", which carry
-//! everything the card of a square told; the tools of the hand and the family
-//! game's land agent are given the cell, so the orders and edits sent are
-//! those a click on the square sent.
+//! everything the card of a square told; the tools of the hand are given the
+//! cell, so the edits sent are those a click on the square sent.
 //!
 //! None of this is the simulation's: nothing here moves a figure of a run.
 

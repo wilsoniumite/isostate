@@ -430,6 +430,9 @@ fn write_kept(kept: &[Kept]) {
 pub struct Marks {
     /// each town with a disc, and its radius in pixels
     pub discs: Vec<(usize, f32)>,
+    /// the same of the year compared across the swipe, drawn left of its line (swipe.rs), on one
+    /// scale with `discs`; empty while nothing is compared
+    pub discs_then: Vec<(usize, f32)>,
     /// each town with a figure under its name
     pub figures: Vec<(usize, String)>,
     /// the contours' labels: where each stands, in the map's cells, and its words
@@ -2386,19 +2389,29 @@ pub(crate) fn paint(
             }
             Row::Towns | Row::Labels => {
                 let Some(town) = m.row().town else { continue };
-                let values: Vec<(usize, f32)> = (0..r.n_towns.min(r.header.towns.len())).filter(|&t| r.town_active.get(k * r.n_towns + t).is_some_and(|&a| a > 0)).filter_map(|t| town(r, k, which, t).map(|v| (t, v))).filter(|v| v.1.is_finite() && v.1 > 0.0).collect();
+                let values_in = |k: usize| -> Vec<(usize, f32)> { (0..r.n_towns.min(r.header.towns.len())).filter(|&t| r.town_active.get(k * r.n_towns + t).is_some_and(|&a| a > 0)).filter_map(|t| town(r, k, which, t).map(|v| (t, v))).filter(|v| v.1.is_finite() && v.1 > 0.0).collect() };
+                let values = values_in(k);
+                // the year compared across the swipe, where the Colour row is compared (its wash is laid)
+                let then = ov.compare.filter(|_| other.is_some() && row == Row::Towns);
+                let then_values = then.map(values_in).unwrap_or_default();
                 let label = r.header.goods.get(which).map_or(String::new(), |g| g.label.to_lowercase());
                 let term = match m.row().takes {
                     Takes::Good => format!("{} \u{00b7} {label}", m.row().term),
                     _ => m.row().term.to_string(),
                 };
                 if row == Row::Towns {
-                    // a disc's area is its figure: the greatest this year is the widest
-                    let top = values.iter().map(|v| v.1).fold(0.0f32, f32::max);
+                    // a disc's area is its figure: the greatest this year is the widest, or of
+                    // either year where two are compared, so a disc's size is one figure on both sides
+                    let top = values.iter().chain(&then_values).map(|v| v.1).fold(0.0f32, f32::max);
                     let hi = round_up(top);
-                    marks.discs = values.iter().map(|&(t, v)| (t, (DISC_MAX * (v / hi.max(1e-9)).sqrt()).max(3.0))).collect();
+                    let disc = |&(t, v): &(usize, f32)| (t, (DISC_MAX * (v / hi.max(1e-9)).sqrt()).max(3.0));
+                    marks.discs = values.iter().map(disc).collect();
+                    marks.discs_then = then_values.iter().map(disc).collect();
                     let tick = m.row().tick;
-                    let note = format!("{term} at each town, as a disc whose area is the figure. The widest stands for {}.", tick(hi));
+                    let mut note = format!("{term} at each town, as a disc whose area is the figure. The widest stands for {}.", tick(hi));
+                    if let Some(j) = then {
+                        note = format!("{note} Left of the line, {}; right of it, {}.", r.y0 + j as i32, r.y0 + k as i32);
+                    }
                     let sizes = vec![(DISC_MAX * 0.5, tick(hi / 4.0)), (DISC_MAX, tick(hi))];
                     legends[row as usize] = Some(Legend { ticks: sizes.iter().map(|s| (s.0, s.1.clone())).collect(), ends: format!("{} to {}", tick(hi / 4.0), tick(hi)), ..measure::no_scale(term, note) });
                 } else {
@@ -2431,6 +2444,11 @@ pub(crate) fn paint(
                 if row == Row::Flows && m == M::MIGRATION {
                     marks.rings = crate::arcs::rings(r, k);
                 }
+                // (the flows are laid on the ground as meshes of the year on the clock, and are
+                // not cut at the swipe's line as the ground's tints and the towns' discs are)
+                if row == Row::Flows && other.is_some() {
+                    l.note = format!("{} The flows are {}'s on both sides of the line.", l.note, r.y0 + k as i32);
+                }
                 if row == Row::Borders && m == M::AREAS {
                     l = measure::no_scale(format!("{} in {}", m.row().term, r.y0 + k as i32), "Lines where one town's market area meets the next.".into());
                 }
@@ -2445,17 +2463,11 @@ pub(crate) fn paint(
     // the Borders row: each square's market is its region, and the regions are ruled round; with
     // nothing under them the lines alone are drawn over the ground as it is
     let tint = if w.is_some() { 1.0 } else { 0.0 };
-    // (or each square's great family, nought where none holds it: owners.rs's land ruled round)
-    let ruled = stack.get(Row::Borders);
-    let borders = ruled == Some(M::AREAS) || ruled == Some(M::OWNERS);
+    let borders = stack.get(Row::Borders) == Some(M::AREAS);
     if borders {
         let w = w.get_or_insert_with(|| Wash { cells: vec![0u8; r.n * 4], under: Vec::new(), legend: measure::no_scale(String::new(), String::new()), soft: 0.06, lines: true });
         for c in (0..r.n).filter(|&c| land(r, c)) {
-            w.cells[c * 4 + 3] = if ruled == Some(M::OWNERS) {
-                r.owner.get(k * r.n + c).map_or(0, |&o| if o >= 0 { (o as u8).saturating_add(1).min(254) } else { 0 })
-            } else {
-                market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8)
-            };
+            w.cells[c * 4 + 3] = market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
         }
         w.lines = true;
     }

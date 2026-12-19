@@ -2105,7 +2105,7 @@ mod tests {
     #[ignore]
     fn measure_the_towns_in_1900() {
         use isostate_core::{making::town_making, save::Game};
-        let mut game = Game::small_to(7, 0, 0, 2050).unwrap();
+        let mut game = Game::small_to(7, 0, 2050).unwrap();
         while game.sim.year < 1901 {
             if game.month().unwrap() {
                 game.turn();

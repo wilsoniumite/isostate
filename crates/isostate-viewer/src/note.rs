@@ -55,7 +55,7 @@ const PICTURE_PATIENCE: u32 = 90;
 /// played: set once, in `main`.
 #[derive(Resource, Clone, Debug, PartialEq)]
 pub struct About {
-    /// "Planet 7 with 6 families, under the game's rules, on the new land"
+    /// "Planet 7, under the game's rules, on the new land"
     pub island: String,
     /// how the island was made, in words: "from landfall, no settlers, rain=600, played to 1950"
     pub settings: String,
@@ -83,7 +83,7 @@ pub const COMMIT: &str = env!("ISOSTATE_COMMIT");
 /// and the time it was kept.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
-    /// "a sandbox", "the family game", "a recorded run"
+    /// "a sandbox", "a recorded run"
     pub game: String,
     /// the date on the clock, "March 1791", and the year the map is of
     pub date: String,
@@ -341,6 +341,47 @@ pub struct NoteLine {
     pub last: Option<PathBuf>,
     /// what the card says once Enter is pressed, when, and the words it was said of
     told: Option<(String, f32, String)>,
+    /// the words as they stood before each edit, the last at the end (Ctrl+Z takes it back),
+    /// and those taken back (Ctrl+Y, or Ctrl+Shift+Z, puts them again)
+    undo: Vec<String>,
+    redo: Vec<String>,
+    /// the kind of the last edit and when: letters typed one after another are one edit to take
+    /// back, as are letters taken back one after another, until a pause of `UNDO_PAUSE`
+    last_edit: Option<(EditKind, f32)>,
+}
+
+/// What an edit of the note's words was, for what one Ctrl+Z takes back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditKind {
+    /// a letter typed (a space ends a word: the next letter begins a new edit)
+    Typed,
+    /// a letter taken back, either way
+    Erased,
+    /// a paste, a word taken back, or what replaced a selection: an edit of its own
+    Other,
+}
+
+/// How long a pause ends one edit for Ctrl+Z and begins the next, in seconds.
+pub const UNDO_PAUSE: f32 = 1.0;
+
+/// The kind of an edit that changes the words, or None for one that only moves the caret or
+/// the selection.
+pub fn edit_kind(e: &TextEdit) -> Option<EditKind> {
+    match e {
+        TextEdit::Insert(t) if t.chars().count() == 1 && !t.contains(' ') => Some(EditKind::Typed),
+        TextEdit::Backspace | TextEdit::Delete => Some(EditKind::Erased),
+        TextEdit::Insert(_) | TextEdit::BackspaceWord | TextEdit::DeleteWord => Some(EditKind::Other),
+        _ => None,
+    }
+}
+
+/// Whether an edit of `kind` at `now` begins a new step to take back, after the last edit
+/// (`last`, its kind and when).
+pub fn new_step(last: Option<(EditKind, f32)>, kind: EditKind, now: f32) -> bool {
+    match last {
+        Some((k, at)) => k != kind || kind == EditKind::Other || now - at > UNDO_PAUSE,
+        None => true,
+    }
 }
 
 /// The text box's edit for a key (Lexi 94: "Make the notes a proper textbox"), with Ctrl (or
@@ -798,6 +839,7 @@ pub fn keys(
     cams: Query<&RenderTarget, With<MainCam>>,
     mut boxes: Query<(Entity, &mut EditableText), With<LineWords>>,
     mut focus: ResMut<InputFocus>,
+    time: Res<Time>,
 ) {
     let line = &mut *line;
     if line.stage == Stage::Shut {
@@ -812,6 +854,7 @@ pub fn keys(
         line.words.clear();
         line.told = None;
         line.finish = None;
+        (line.undo, line.redo, line.last_edit) = (Vec::new(), Vec::new(), None);
         // the text box emptied, and the keyboard's
         for (e, mut text) in &mut boxes {
             text.clear();
@@ -855,9 +898,16 @@ pub fn keys(
     let (mut enter, mut escape) = (false, false);
     let (mut enter_msg, mut escape_msg, mut back_msg) = (false, false, false);
     let mut paste = false;
+    // Ctrl+Z takes the last edit back, Ctrl+Y or Ctrl+Shift+Z puts it again (false and true)
+    let mut back: Option<bool> = None;
     let mut edits: Vec<TextEdit> = Vec::new();
+    // the keys a message came for, so that a script's press of the same is not taken twice
+    let mut came: Vec<KeyCode> = Vec::new();
     for ev in typed.read() {
         let down = ev.state == ButtonState::Pressed;
+        if down {
+            came.push(ev.key_code);
+        }
         match ev.key_code {
             KeyCode::ControlLeft | KeyCode::ControlRight => line.ctrl = down,
             // on a Mac, Command does what Control does elsewhere: Command-V pastes
@@ -879,6 +929,8 @@ pub fn keys(
             }
             Key::Insert if line.shift => paste = true,
             Key::Character(c) if line.ctrl && c.eq_ignore_ascii_case("v") => paste = true,
+            Key::Character(c) if line.ctrl && c.eq_ignore_ascii_case("z") => back = Some(line.shift),
+            Key::Character(c) if line.ctrl && c.eq_ignore_ascii_case("y") => back = Some(true),
             k => match edit_for(k, line.ctrl, line.shift) {
                 Some(edit) => {
                     back_msg |= matches!(k, Key::Backspace);
@@ -902,6 +954,19 @@ pub fn keys(
     if !back_msg && keys.just_pressed(KeyCode::Backspace) {
         edits.push(TextEdit::Backspace);
     }
+    // and the caret's keys, Delete and Ctrl+Z, which a script presses as keys alone too
+    let (ctrl, shift) = (line.ctrl || keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight]), line.shift || keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]));
+    for (code, key) in [(KeyCode::ArrowLeft, Key::ArrowLeft), (KeyCode::ArrowRight, Key::ArrowRight), (KeyCode::Home, Key::Home), (KeyCode::End, Key::End), (KeyCode::Delete, Key::Delete)] {
+        if keys.just_pressed(code) && !came.contains(&code) {
+            edits.extend(edit_for(&key, ctrl, shift));
+        }
+    }
+    if ctrl && back.is_none() && keys.just_pressed(KeyCode::KeyZ) && !came.contains(&KeyCode::KeyZ) {
+        back = Some(shift);
+    }
+    if ctrl && back.is_none() && keys.just_pressed(KeyCode::KeyY) && !came.contains(&KeyCode::KeyY) {
+        back = Some(true);
+    }
     if paste {
         line.paste = Some(ask_clipboard());
     }
@@ -910,7 +975,31 @@ pub fn keys(
         edits.push(TextEdit::Insert(one_line(&text).into()));
         line.paste = None;
     }
+    let now = time.elapsed_secs();
     for (_, mut text) in &mut boxes {
+        let words = text.value().to_string();
+        // Ctrl+Z: the words as they stood before the last edit, the caret at their end; the keys
+        // typed with it in the same frame go with it
+        if let Some(again) = back {
+            let (from, to) = if again { (&mut line.redo, &mut line.undo) } else { (&mut line.undo, &mut line.redo) };
+            if let Some(was) = from.pop() {
+                to.push(words);
+                text.clear();
+                text.queue_edit(TextEdit::Insert(was.into()));
+                text.queue_edit(TextEdit::TextEnd(false));
+            }
+            line.last_edit = None;
+            edits.clear();
+            continue;
+        }
+        // an edit that changes the words begins a step to take back, or carries on the last
+        if let Some(kind) = edits.iter().find_map(edit_kind) {
+            if new_step(line.last_edit, kind, now) && line.undo.last() != Some(&words) {
+                line.undo.push(words);
+                line.redo.clear();
+            }
+            line.last_edit = Some((kind, now));
+        }
         for e in edits.drain(..) {
             text.queue_edit(e);
         }
@@ -1140,6 +1229,23 @@ mod tests {
         assert_eq!(edit_for(&Key::Alt, false, false), None);
     }
 
+    #[test]
+    fn ctrl_z_takes_back_a_word_typed_or_erased_at_a_time() {
+        let typed = TextEdit::Insert("a".into());
+        assert_eq!(edit_kind(&typed), Some(EditKind::Typed));
+        assert_eq!(edit_kind(&TextEdit::Insert(" ".into())), Some(EditKind::Other));
+        assert_eq!(edit_kind(&TextEdit::Insert("pasted words".into())), Some(EditKind::Other));
+        assert_eq!(edit_kind(&TextEdit::Backspace), Some(EditKind::Erased));
+        assert_eq!(edit_kind(&TextEdit::Left(false)), None);
+        // the first edit begins a step; letters typed one after another go on with it
+        assert!(new_step(None, EditKind::Typed, 0.0));
+        assert!(!new_step(Some((EditKind::Typed, 0.0)), EditKind::Typed, 0.5));
+        // until a pause, a letter taken back, or a space or a paste, which is a step of its own
+        assert!(new_step(Some((EditKind::Typed, 0.0)), EditKind::Typed, UNDO_PAUSE + 0.1));
+        assert!(new_step(Some((EditKind::Typed, 0.0)), EditKind::Erased, 0.1));
+        assert!(new_step(Some((EditKind::Other, 0.0)), EditKind::Other, 0.1));
+    }
+
     use super::*;
 
     fn a_place() -> Place {
@@ -1170,10 +1276,10 @@ mod tests {
 
     fn a_note(words: &str) -> Note {
         let about = About {
-            island: "Planet 7 with 6 families, under the game's rules, on the new land".into(),
+            island: "Planet 7, under the game's rules, on the new land".into(),
             settings: "from landfall, no settlers, rain=600,lakes=0, played to 1950".into(),
-            anew: Some(("--new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950".into(), 1750)),
-            kept_in: "kept in sandbox/island-7-families-6.json".into(),
+            anew: Some(("--new --sandbox --seed 7 --landfall --settlers off --island rain=600,lakes=0 --to 1950".into(), 1750)),
+            kept_in: "kept in sandbox/island-7.json".into(),
             folder: Ok(PathBuf::from("notes")),
         };
         Note { words: words.into(), place: a_place(), about, name: "2026-11-26-03".into(), number: 3, when: "2026-11-26 05:41 UTC".into(), picture: true, asked: true }
@@ -1187,8 +1293,8 @@ mod tests {
         assert_eq!(text.lines().next(), Some(format!("words: {words}").as_str()));
         for field in [
             "kept: 2026-11-26 05:41 UTC, the third note of the day",
-            "island: Planet 7 with 6 families",
-            "game: a sandbox, kept in sandbox/island-7-families-6.json",
+            "island: Planet 7",
+            "game: a sandbox, kept in sandbox/island-7.json",
             "clock: March 1791 (the map is of 1790), running at Brisk",
             "season: 0.215, spring: the clock's date's",
             "camera: looking at 31.500, 29.250",
@@ -1206,7 +1312,7 @@ mod tests {
             "stand here again: --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
             "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,0.215,price:coal",
             "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950",
-            "the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
+            "the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --season 0.215 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal",
         ] {
             assert!(text.lines().any(|l| l.starts_with(field)), "no line starting {field:?} in\n{text}");
         }

@@ -9,8 +9,8 @@
 //! Their figures are a whole year's, written when the year closes, so in the
 //! months of a year still open the pyramid is the last year's.
 //!
-//! Beneath them, "Who works" (docs/rules/hands.md): the share of the
-//! people in work, of all and of each age, from `work_share` and the four
+//! Beneath them, "Who works" (docs/rules/hands.md): workers per person, in
+//! men's years of work, of all and of each age, from `work_share` and the four
 //! series by age, which are counted by age from 1750; a run without them
 //! draws nothing.
 
@@ -128,7 +128,7 @@ pub fn said(r: &Replay, k: usize) -> Option<String> {
 /// What the headings' tooltips say: how a town's people are counted by age (docs/rules/people.md),
 /// and who of them works (docs/rules/hands.md).
 pub const AGES_SAYS: &str = "Each town's people by single years of age. Births come from its women aged 15 to 44. Deaths come from each age's death rate.";
-pub const WORK_SAYS: &str = "The share of each age group available for work, year by year. Children at school, university students and pensioners do not work.";
+pub const WORK_SAYS: &str = "Workers in each age group, year by year, counted in full years of a man's work. A woman's or a child's year counts at their pay against a man's. Children at school, university students and pensioners do not work.";
 
 /// A heading's tooltip.
 pub fn heading_tip(term: &str, says: &str) -> crate::tips::Tip {
@@ -225,7 +225,7 @@ fn spawn_work(col: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Ass
     let Some(w) = work(r) else { return };
     col.spawn(Node { margin: UiRect::top(Val::Px(10.0)), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
         row.spawn((text(f, "Who works", 15.0, INK), heading_tip("Who works", WORK_SAYS)));
-        row.spawn(text(f, "Available for work", 13.0, MUTED));
+        row.spawn(text(f, "Workers per person", 13.0, MUTED));
     });
     col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
         for (i, words) in WORK_LINES.iter().enumerate() {

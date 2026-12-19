@@ -57,7 +57,7 @@ fn money_below_nothing_stops_the_run_and_says_so() {
     assert!(money_total(&s.st) < 0.0);
     let mut off = s.clone();
     let e = sim::run_month(&mut s, 1).expect_err("a run with its money below nothing goes no further");
-    assert!(e.starts_with("the island's money went below nothing in 1750-02 ("), "{e}");
+    assert!(e.starts_with("the region's money went below nothing in 1750-02 ("), "{e}");
     // the check for leaks is as it was, and with the check off (examples/purses.rs)
     // the month is played so that the purses can be read
     off.check_money = false;
@@ -239,7 +239,7 @@ fn params_round_trip_and_overrides() {
     // the fields params.json leaves out while they are at their defaults come through an
     // override whether they are at their defaults or not
     let mut f = g.clone();
-    (f.n_families, f.family_bonus, f.end_year) = (6, 0.5, Some(1800));
+    (f.years_purchase, f.end_year) = (30.0, Some(1800));
     let t = f.with_toml_overrides("hurdle = 0.2\n").unwrap();
     f.hurdle = 0.2;
     assert_eq!(t, f);

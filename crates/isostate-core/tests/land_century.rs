@@ -14,7 +14,6 @@ use isostate_core::*;
 fn game(stage: u32, seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     P.tree.stage = stage;
     P

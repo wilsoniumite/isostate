@@ -8,34 +8,28 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
-| Who earns | Economy | `earners` | being built: each purse gets what its group earned or owns; earners by age and sex, the 0.70 goes ([opening.md](designs/opening.md), "Piece 1, measured") |
-| The reckoning watches | World | `reckoning-1` | being built, [design](designs/reckoning.md) piece 1 |
-| No switch born off | World | `switches` | being built: the six switches RULES.md lists as off, each turned on or taken off main; `machines.rungs` and `lorry.from_motor` first, the causes that replace 1901 and 1909 |
-| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for who earns and the land's season ([goods.md](designs/goods.md), "Crops, parked") |
-| Who knows how | World | `who-knows-how` | parked: waits for who earns ([goods.md](designs/goods.md), "Who knows how, parked") |
+| No switch born off | World | `switches` | parked: the ring of ideas is on main; without the calendar a settled island never finds the motor, because it shrinks after 1900 (Mend first). Sums of output scaled per head were tried and made both starts worse: larger peoples find more, not fewer |
+| Why the living grows too fast; meat's price | World | `growth` | being built: the living a head runs to 16 by 1900 against Britain's 11, so schooling runs ahead and births fall; meat sells 13 to 20 times its cost |
+| The map's small faults | Viewer | `map-small` | being built: fences twice, shallow water, fields in marsh, roads over rivers, canals in every view |
+| Plans read the reckoning | Economy | `plans-reckon` | being built: reckoning.md piece 2, first part. A plan reckons its return at the reckoned price, not at a price far from where it settles |
+| The rate, R1 | Economy | `rate-season` | parked: built, but the rate sits at the floor (1.75%) in every town, and taken from the plans' own returns (100% to 9,000%) it drowned the merchants. Comes back with R2 once plans read the reckoning (`rate-season-state.md`) |
+| Crops from the climate; land by its rent | World | `crops-climate` | parked: waits for the land's season; its A at the rows' own hands a square came to main with the farm ([goods.md](designs/goods.md), "Crops, parked") |
+| Who knows how | World | `who-knows-how` | parked: who earns has landed; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
 
 The next pieces, in the order they should start. Four builders at most, one for each line of the road.
 
-### 1. Who earns
+### 1. The farm and the opening
 
-The living of 1750 was measured (opening.md, "Piece 1, measured"): at England's density a worker earns 4.1 bare livings a head, against history's 1 to 2.5, and the farm is not the cause. Two causes are left. The hands' purse takes the owners' leavings, the merchants' dividends and the new money by head, so their budget is 1.4 times their wages. And `who_works.rs` puts 0.70 of those aged 15 to 64 on a full wage, where history's families had one main earner in three to four mouths and women at half a man's pay. Fixing both should bring it to about 1.6 to 1.8. Finishes [incomes.md](designs/incomes.md) piece 1 and most of [hours.md](designs/hours.md) piece 4.
+The farm's two faults are mended on main (the devlog, 19 December): A at the row's own hands a square, and 1750's hours a tonne. The wage in grain is in history's band now. The floors were priced against Allen's bare-bones basket on `floors` (the devlog, 19 December): they are not cheap for a head, so they stay, and the living is now read Allen's way beside the per-head reading. What keeps a labourer's 1750 below history is dear meat and milk (Mend first), traced on `growth` to tools and the opening's empty plant loop. The living's growth is in history's band at England's density by 1900 since the same piece (husbandry's lift gone, farm machinery's read). Then opening.md piece 2, 1750 peopled as the land feeds.
 
-### 2. The great families leave the core
+### 2. Plans read the reckoning, then the rate (R1 with R2), then the land's season
 
-No game the viewer begins has any, and the family game is after 1.0 and will be designed again. `families.rs` is 2,219 lines, named 105 times in 17 other files, the month among them (`econ.rs`: the landlords' budgets, the works' inputs). [incomes.md](designs/incomes.md) piece 1 says it leaves; `save.rs` says it stays "for the tests until incomes and ownership are rebuilt", which who earns does. So the piece is mostly tests: `tests/families.rs` and whatever plays with families on. Map views' great families' land goes with it. Starts when who earns lands, in the same files.
+R1 alone was built and parked on `rate-season` (19 December): with nothing to say what a loan is worth the rate stands at the floor, and the plans that could say it reckon 100% to 9,000%. So first the plans read the reckoned price (reckoning.md piece 2, on `plans-reckon`); then R1 comes back with R2, saving with a reason, as one piece, as rate.md's warning foresaw; then market.md piece 5, the harvest at harvest. Then prices that ration comes back from its branch.
 
-### 3. The farm and the opening
-
-The farm's A was fitted at the empty start's density, and its hours a tonne are 1850's in 1750: two faults that nearly cancel, mended together with crops' land by its rent. Then opening.md piece 2, 1750 peopled as the land feeds, once who earns holds.
-
-### 4. The land plans on its season, and the rate (R1)
-
-market.md piece 5 (the harvest at harvest) and [rate.md](designs/rate.md) R1, with the reckoning's piece 2. Then prices that ration comes back from its branch.
-
-### 5. Who knows how comes back
+### 3. Who knows how comes back
 
 When who earns lands: merge it into `who-knows-how`, re-export, replay the report and `fit-ideas --rounds 2`. Map views are all on main; what is left of them is in [map-views.md](designs/map-views.md).
 
@@ -44,9 +38,10 @@ When who earns lands: merge it into `who-knows-how`, re-export, replay the repor
 Taken up when somebody is in the same files, or between large pieces. A fault is filed here only with its cause or the line of code.
 
 **Mend first**
-- The welfare ratio: a labourer's family in the game lives on about six bare livings a head (the report's living, 1750 to 1800), where history has about one to one and a half (Allen's bare-bones basket; Humphries and Weisdorf 2016). Traced on planet 1 settled, 1750 (`.claude/night/briefs/road/one-budget-state.md`): a month's wage buys 12 rations of the cheapest food (the report's wage/grain, 11.4 in 1750 on main, is above its remembered 8 to 10); workers are 0.49 a head, where a family of one earner and three to four mouths has about 0.3; and the hands' budget is 1.4 times their wages. Those multiply to the six. The first is the farms: a farm hand makes about 20 rations a month and the farms are 13% of the work, where one hand on the land fed four or five (the report's own ag_share ruler). So food is cheap against the wage because the land yields too much a hand. The wage rule is not the cause: a farm hand is paid about 0.6 of what he makes. The next piece; hours.md answers the second part.
+- Meat and milk sell at about 16 and 4 loads of grain a load from 1750 to 1800, 13 to 20 times their cost, because their works are always building: their plant holds tools (matter's export gives a row with no bill "its hands' tools, a month of their wages"), capacity comes in only with the last part of the plant (`works::plant_ready`), and tools sell at 45 to 100 loads of grain against 1.7 on their card. Tools are dear because their plant loop starts empty: smithies wait on bricks and wrought iron, bloomeries on lumber and iron ore, saw pits on tools, with opening stocks of a few thousandths a head or less (`stock0`). The iron ore is not dug because a works short of an input asks only for what the hands it hired on its smoothed fill can work up (`econ.rs`, `firm_demand` and `q_des`), so the bloomeries' asks fade with their fill and ore stays under its cost. Lumber sells at 78 to 185 of grain, wrought iron at 40 to 52. With tools out of the herds' plant (a trial), meat fell to 7 of grain by 1800; the rest is the year's room (works.md, D). The mend is the opening's plant loop and a works' asks when short; it moves every works (the growth piece, 19 December; DEVLOG.md).
 - One budget: only food and drink have ends, so a richer household spends on warmth, clothes and room without end; the old richer set sent that money to comfort. Ends for warmth, clothes and room need matter's measures of them mapped first (the game's unit of warmth and of shelter against heat a year and floor a head), and then a source that calls a level an end. Allen's baskets give floors and a respectable level, not ends.
-- Families have 1.8 children by 1900 against England's about 3.5, because schooling reaches ten years (the births rule; main's own report shows it). Who knows how found it: when the germ theory comes on time rather than decades early, people in 1900 fall by a third.
+- Families had 1.8 children by 1900 against England's about 3.5, because schooling reached ten years (the births rule; main's own report shows it). Since the growth piece (19 December) planets 1 to 3 settled give 3.0 at today's start and 3.9 at England's density, with 6.5 and 4.4 years of school. Who knows how found it: when the germ theory comes on time rather than decades early, people in 1900 fall by a third.
+- A settled island shrinks after 1900, from about 460k to 120k–250k by 2050 (on main too), so it never makes the million loads of electricity that oil from coal waits for, and finds no motor once the calendar is off (the switches builder, 19 December; `switches-state.md`). Likely the same cause as the line above: schooling is read off baskets a head (`births::school_line`). The floors piece measured it (opening.md, "Since: the floors"): not the floors. The living a head is the unit the line wants, an income a head over about 400 dollars of 1990, and 1750's 4.0 at England's density is about Britain's (remembered); history's 1 to 2.5 is Allen's family reading, a different question. What runs ahead is the living's growth: 13.6 in 1850 and 41 in 1900 at today's start (7.2 and 16 at England's density) against Britain's about 5.8 and 11 (remembered). Planet 1 settled, with the ring: 332,000 people in 1900 and 111,000 in 2050; at England's density 4.15 million and 3.68 million. The growth piece (19 December) took husbandry's free lift away and read farm machinery's: the living a head at England's density is now 5.25 in 1850 and 10.7 in 1900, about Britain's, and planet 1's settled start still shrinks, to 99,000 by 2050 (at England's density from 5.2 million in 1950 to 2.38 million). So the shrinking is births' and schooling's at the level the living reaches after 1900, not the living's pace before.
 - `tasks::tests::a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too` fails on `who-knows-how` from its first round, likely through what is known at the start. Not traced; it comes back with the branch.
 - Memory over ten rounds of menu and game was measured only in script runs without a window; a windowed run is not measured (`tests/one_window.rs`).
 - The colony's slowest year is 2.9 s, just under the 3 s aim, and the landfalls of planets 3 and 7 move more under counting than under a nudge of one part in a million million; the six islands' mean holds (`tests/works_counted.rs`). Counting per town and step would be faster and lose where shops stand.
@@ -57,8 +52,6 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Quitting while a planet is made leaves its lock, and the next start waits up to ten minutes (`globeland/planet.rs`, `Turn`). The mend is written and tested (window-small, reverted in its own commit: the system's lock on the file, `File::try_lock`, which goes with the program), but `planet.rs`'s code is the key of every kept planet (`maker.rs`), so it makes every planet again. Take it with the next change that does.
 - `globeland::made_anew` is no longer used since one window.
 - Gas, electricity, building work and care never leave their town (`traded = false` in `data/content.toml`).
-- What's new's chip never shows in a game, nor its count: the devlog's reading never arrives (`whats_new::begin` puts in `Reading` at the program's start, and `arrive` finds no answer in it; 600 frames on the page and in a game begun from it, and in a game opened by `--load`). Seen on window-small, 18 December, after the layout put the chip at the map's top left, clear of the news.
-- The planet view run by itself keeps its planets in another folder than the game (`isostate-planet`, `saves_folder`).
 - A survey proves a deposit only down to 150 m, and pits reach 300 m, so what lies between is never found, nor a well's oil or gas (`market_news.rs`).
 - Planet 2's colony, with its ores from the planet, is hungry 82 months to 1900 where main's was 18, its real wage is 0.48 against 0.93, and it lays no rail. Its region holds no copper, and it first digs iron ore in 1788 while it finds tin, tungsten and antimony in the 1750s: a survey's hit now counts any of the region's grounds, so its towns test the rock that yields many ores and not the iron they want (`market_news.rs`, `survey`). Not proved: a survey that counts its finds ore by ore would show it.
 - A cheap, heavy ore other than salt is worked only in a town: its works stands there, the ore is carted to it, and its price may rise to 40 times its pit's cost and no further, which cannot carry the carting (`mines.rs`, the prospect's `npr`; `longrun::ceiling`). So nitrate, bauxite and gypsum are never dug on planet 7. The saltern stands on its ground by its card; the rule, that a works on a cheap, heavy ore stands at the pit as salt was boiled at the spring and iron smelted by its mine, goes with where works stand (works.md).
@@ -72,25 +65,16 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - Trade with a world outside the region: parked past 1.0. The region is an isolated state; an outside price would be a number nobody made.
 
 **On the map**
-- Roads cross rivers where the simulation has no ford or bridge.
-- Canals are dug and drawn only in the Traffic view.
-- On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for the road above, each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
-- A link is drawn across a river its course in the core never met, so the run holds no crossing for it and the map draws a ford by the river's width (`Crossed::Unbuilt`). Seen on the first-money branch: island 6 of the tests' land in 1800, link 892–939 at 28.32,18.41.
-- Fences are drawn twice along some fields, and shallow water looks like a swimming pool (Stella, 12 December).
-- Fields and farmsteads stand in marsh.
+- On a planet's land the drawn shore strays 0.022 of a square from its smooth line (the test allows 0.002), and 95 of 36,830 dry points are cut too deep. Three viewer tests are ignored for this and for a straight way of the tests' land drawn over water the table does not hold (a run that keeps no courses), each with its reason (`newland/shore.rs`, `one_ground_tests.rs`, `on_islands.rs`).
 - A town is drawn as dark squares of roofs, one for each 2 km square it fills.
 - A university is one small building with no street. It wants a campus.
 - Churches moved by a railway.
-- Carts and boats start over at each new year.
 - A works that outgrows its plot is laid out afresh, and its buildings jump.
 - Woods are a few kilometres across at most.
+- Trees are drawn on a canal, and where a canal ends in a town the viewer's streets may run over its end (`network::canals`).
+- A canal climbs about four locks a kilometre, where England's averaged under one: the route's lock price (`canals.lock_cells`, some 107 m of cut a metre of rise) is cheap. A lock stands where most links of canal meet, since each link's water ends at its far point's ground ([canals.md](rules/canals.md)).
+- No aqueduct carries a canal over a river, and no bridge carries a road over a canal.
 - Stray bands on walls from the kit's `Side::with`.
-
-**On the screen**
-- The note line (N) has no cursor and no undo.
-- "Island" where the game means region.
-- The game running behind the main menu.
-- The start page still offers "Add bends" for rivers. Only true rivers stay.
 
 **In the box**
 - The licences of every crate the download carries.

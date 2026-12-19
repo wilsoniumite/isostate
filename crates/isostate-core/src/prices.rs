@@ -118,7 +118,7 @@ impl TryFrom<PriceSettings> for PriceParams {
             }
         }
         if markup < 0.0 {
-            return Err(format!("prices.markup is {markup}, and a negative markup asks more as the shelves fill, which wrecks the island: give 0 (the port's rule) or more, 0.3 to 0.8 being where it steadies prices"));
+            return Err(format!("prices.markup is {markup}, and a negative markup asks more as the shelves fill, which wrecks the region's prices: give 0 (the port's rule) or more, 0.3 to 0.8 being where it steadies prices"));
         }
         if glut_months < 0.0 {
             return Err(format!("prices.glut_months is {glut_months}, and it has to be a number of months of stock, or 0 for merchants who always take all"));
@@ -219,9 +219,9 @@ pub fn unkept(decay: f64) -> bool {
 /// 1888, on an island where the machines have made grain three times cheaper,
 /// expected 1750's grain price, asked for thirty-five times the hands it had
 /// and paid them out of the landlords' purse: the wage doubled month after
-/// month and the island's prices quadrupled in five years (seed 6 with six
-/// families, found when the machines were merged; docs/rules/prices.md, "A
-/// new town's prices").
+/// month and the island's prices quadrupled in five years (seed 6, found
+/// when the machines were merged; docs/rules/prices.md, "A new town's
+/// prices").
 pub fn found_town(st: &mut State, C: &Content, P: &Params, n: usize, donor: usize, site: usize) {
     ensure_anchor(st);
     let far = if st.dcatch[site].is_finite() { st.dcatch[site] } else { 0.0 };

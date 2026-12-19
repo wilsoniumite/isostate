@@ -15,7 +15,7 @@
 //! - A drop offers nothing that does nothing, and says why nothing can be done
 //!   to a find.
 //!
-//! Played under the game's rules with six families, as `atlas ideas` plays
+//! Played under the game's rules, as `atlas ideas` plays
 //! them. The second case leans on nothing of the island's history; the third
 //! leans on when island 7 finds the railway untouched under today's rules
 //! (it asserts it), and plays with `woods.enabled` as the game's rules have
@@ -30,7 +30,6 @@ use isostate_core::sim::Sim;
 
 fn game(end: i64) -> (Params, isostate_core::content::Content) {
     let mut P = test_params();
-    P.n_families = 6;
     P.seed = 7;
     P.end_year = Some(end);
     (P, test_content())

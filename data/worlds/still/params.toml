@@ -6,7 +6,7 @@
 # the base the agrarian world is to be built on (docs/worlds/README.md). Laid over the game's rules with
 # --params, from the repository's root:
 #
-#   isostate-core sweep --seeds gate --rules game --families 6 --end-year 2750 \
+#   isostate-core sweep --seeds gate --rules game --end-year 2750 \
 #       --params data/worlds/still/params.toml --out runs/worlds/still
 
 # the hazard by which the region finds an idea or a method (tech::discovery): nothing is ever found
