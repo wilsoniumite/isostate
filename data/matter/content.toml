@@ -4540,3 +4540,39 @@ group = "engineering"
 fixed_inputs = true
 needs = ["make_el_al", "make_induction_motor", "make_industrial_robot", "make_lithium_battery", "make_mat_glass", "make_mat_ndfeb", "make_mat_polyethylene", "make_mat_synthetic_rubber", "make_mat_wire_copper", "make_microprocessor"]
 discover = { machinery = 88000 }
+
+# Medicine's ideas (data/content.toml, docs/rules/people.md), found as the world's own ideas are: after the ideas
+# each waited on, its parents, and on no total of goods (crates/isostate-matter/data/choices.toml, [[medicine]]).
+
+# The germ theory waited on the laboratory's glass and on coal tar. Koch stained anthrax (1876) and the
+# tubercle bacillus (1882) on glass slides with coal-tar dyes (methylene blue, Bismarck brown), was the first to
+# use an oil-immersion lens and a condenser, and grew his germs on agar in glass dishes (Wikipedia, "Robert
+# Koch", read 19 December 2026). Lister's antiseptic of 1865 was carbolic acid, distilled from coal tar, and Perkin's first
+# aniline dye (1856) came from it too (from memory). Coal tar was the gasworks' leavings: the parents are the
+# gasworks and the soda glass works.
+[[tech]]
+name = "germ_theory"
+needs = ["gasworks", "make_mat_glass"]
+discover = {}
+
+# Antibiotics waited on the germ theory and on an electrified chemical trade. The first sulfonamide, Prontosil,
+# was an azo dye of IG Farben's Bayer, found by screening dyes against streptococci in mice from 1931 and
+# published in 1935 (Wikipedia, "Prontosil", read 19 December 2026); penicillin was made in quantity from 1943
+# in deep steel tanks, stirred and aired by motors, and dried frozen (inventions.toml's penicillin, which takes
+# electricity; from memory). The parents are the germ theory and the central station, the island's power. The
+# electrical works, the trade of dynamos and lamps, was tried in its place: a settled planet 1 then found
+# antibiotics in 1889, half a century early, where the island had no power to make them with.
+[[tech]]
+name = "antibiotics"
+needs = ["germ_theory", "coal_power_station"]
+discover = {}
+
+# Modern medicine, the fall in deaths of the heart and of the newborn from the 1960s, waited on electronics:
+# the first coronary care units (Toronto and Kansas City, 1962) watched every patient's heart day and night on a
+# monitor (data/abroad_history.toml's sources), its trace drawn on a cathode-ray tube and raised by amplifiers,
+# and the electrocardiograph, the X-ray set and the incubator were the hospital's electrical goods before it
+# (from memory). The parents are antibiotics and the vacuum tube works.
+[[tech]]
+name = "modern_medicine"
+needs = ["antibiotics", "make_vacuum_tube"]
+discover = {}
