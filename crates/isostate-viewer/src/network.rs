@@ -2065,26 +2065,7 @@ fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &m
             continue;
         }
         let line = canal_way(cen, l);
-        // (its dry lengths: a canal ends where it meets the sea, a lake or a river it is let into)
-        let mut run: Vec<(f32, f32)> = Vec::new();
-        let mut runs = Vec::new();
-        let mut dense = vec![line[0]];
-        for w in line.windows(2) {
-            let n = ((w[0].distance(w[1]) / 0.02).ceil() as usize).max(1);
-            dense.extend((1..=n).map(|i| w[0].lerp(w[1], i as f32 / n as f32)));
-        }
-        for at in dense {
-            if world::height_at(g, at.x, at.y) > 0.02 && world::water_dist(g, at.x, at.y) > 0.0 {
-                run.push((at.x, at.y));
-            } else if run.len() > 1 {
-                runs.push(std::mem::take(&mut run));
-            } else {
-                run.clear();
-            }
-        }
-        if run.len() > 1 {
-            runs.push(run);
-        }
+        let (runs, aqueducts) = canal_runs(g, &line);
         for pts in runs {
             let cut = drape(g, &pts, ROAD_LIFT - 2.0 * CANAL_UNDER);
             match stands {
@@ -2094,6 +2075,9 @@ fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &m
                 }
                 _ => b.ribbon(&cut, CANAL_CUT, *lk.ground.spoil_clay),
             }
+        }
+        for (p, q) in aqueducts {
+            canal_aqueduct(g, lk, b, p, q, stands == CanalStands::Open);
         }
         if stands != CanalStands::Open {
             continue;
@@ -2111,6 +2095,127 @@ fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &m
     }
 }
 
+/// The longest a canal is carried over a river on an aqueduct, in cells (some 600 m): a gap in its
+/// dry ground any longer is water it is let into, the sea, a lake or a river's mouth.
+const AQUEDUCT_MAX: f32 = 0.3;
+
+/// A canal's line cut into its dry lengths, where it is drawn on the ground, and the stretches
+/// between two of them where it crosses a river (`AQUEDUCT_MAX`), each from the last dry spot
+/// to the next. A canal ends where it meets the sea, a lake or a river it is let into.
+pub fn canal_runs(g: &Ground, line: &[Vec2]) -> (Vec<Vec<(f32, f32)>>, Vec<(Vec2, Vec2)>) {
+    let mut dense = vec![line[0]];
+    for w in line.windows(2) {
+        let n = ((w[0].distance(w[1]) / 0.02).ceil() as usize).max(1);
+        dense.extend((1..=n).map(|i| w[0].lerp(w[1], i as f32 / n as f32)));
+    }
+    let land = |at: Vec2| world::height_at(g, at.x, at.y) > 0.02;
+    let dry: Vec<bool> = dense.iter().map(|&at| land(at) && world::water_dist(g, at.x, at.y) > 0.0).collect();
+    let (mut runs, mut aqueducts) = (Vec::new(), Vec::new());
+    let mut i = 0;
+    while i < dense.len() {
+        let mut j = i;
+        while j < dense.len() && dry[j] == dry[i] {
+            j += 1;
+        }
+        if dry[i] {
+            if j - i > 1 {
+                runs.push(dense[i..j].iter().map(|p| (p.x, p.y)).collect());
+            }
+        } else if i > 0 && j < dense.len() && dense[i - 1].distance(dense[j]) <= AQUEDUCT_MAX && dense[i..j].iter().all(|&p| land(p)) {
+            aqueducts.push((dense[i - 1], dense[j]));
+        }
+        i = j;
+    }
+    (runs, aqueducts)
+}
+
+/// The canals of year `k`, each link's line as it is drawn (`canal_way`), and whether it is open:
+/// for what keeps off them (the trees and houses) and the roads' bridges over them.
+pub fn canal_lines(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<(Vec<Vec2>, bool)> {
+    use crate::replay::CanalStands;
+    let year = r.y0 + k as i32;
+    r.header
+        .canals
+        .links
+        .iter()
+        .filter(|l| l.a < cen.len() && l.b < cen.len())
+        .filter_map(|l| match l.stands(year) {
+            CanalStands::No => None,
+            s => Some((canal_way(cen, l), s == CanalStands::Open)),
+        })
+        .collect()
+}
+
+/// The bridges that carry a road's way over the open canals of `lines` (`canal_lines`): one
+/// wherever the two cross on dry ground, a hump of stone over the cut, as a road's over a river.
+pub fn canal_bridges(g: &Ground, way: &Way, lines: &[(Vec<Vec2>, bool)], main: bool, detail: impl Fn(Vec2) -> Detail) -> Vec<RoadBridge> {
+    let mut out = Vec::new();
+    for w in way.pts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let (lo, hi) = (a.min(b), a.max(b));
+        for (line, open) in lines {
+            if !open {
+                continue;
+            }
+            for c in line.windows(2) {
+                let (p, q) = (c[0], c[1]);
+                if p.min(q).cmpgt(hi).any() || p.max(q).cmplt(lo).any() {
+                    continue;
+                }
+                let (r_, s_) = (b - a, q - p);
+                let den = r_.perp_dot(s_);
+                if den.abs() < 1e-9 {
+                    continue;
+                }
+                let (t, u) = ((p - a).perp_dot(s_) / den, (p - a).perp_dot(r_) / den);
+                if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
+                    continue;
+                }
+                let at = a + r_ * t;
+                if world::height_at(g, at.x, at.y) <= 0.02 || world::water_dist(g, at.x, at.y) <= 0.0 {
+                    continue;
+                }
+                let along = r_.normalize_or(Vec2::X);
+                // (a road that crosses aslant has further to go from side to side, up to three times as far)
+                let half = 0.5 * CANAL_CUT / along.perp_dot(s_.normalize_or(Vec2::X)).abs().max(0.34);
+                let level = world::height_at(g, at.x, at.y).max(0.0) + ROAD_LIFT - CANAL_UNDER;
+                out.push(RoadBridge { at, along, half, level, main, detail: detail(at) });
+            }
+        }
+    }
+    out
+}
+
+/// An aqueduct carrying a canal over a river from `p` to `q`, its last dry spots on either bank:
+/// a stone trough on piers at the higher bank's level, its water in it once the canal is open.
+fn canal_aqueduct(g: &Ground, lk: &Look, b: &mut Builder, p: Vec2, q: Vec2, open: bool) {
+    let along = (q - p).normalize_or(Vec2::X);
+    let (p, q) = (p - along * 0.01, q + along * 0.01);
+    let deck = world::height_at(g, p.x, p.y).max(world::height_at(g, q.x, q.y)).max(0.0) + ROAD_LIFT - CANAL_UNDER;
+    let side = Vec2::new(-along.y, along.x) * (0.5 * CANAL_WATER + 0.5 * LOCK_WALL);
+    let stone = *lk.rail.stone;
+    let (len, yaw) = (p.distance(q), along.y.atan2(along.x));
+    let mid = p.lerp(q, 0.5);
+    let wide = CANAL_WATER + 2.0 * LOCK_WALL;
+    // the trough's floor and its two walls
+    b.block(Vec3::new(mid.x, deck - 0.004, mid.y), len, wide, 0.004, -yaw, stone, Some(stone), 0.0);
+    for s in [side, -side] {
+        b.beam(Vec3::new(p.x + s.x, deck + 0.5 * LOCK_WALL, p.y + s.y), Vec3::new(q.x + s.x, deck + 0.5 * LOCK_WALL, q.y + s.y), LOCK_WALL, stone);
+    }
+    if open {
+        b.ribbon(&[Vec3::new(p.x, deck, p.y), Vec3::new(q.x, deck, q.y)], CANAL_WATER, *lk.water.river);
+    }
+    // its piers, standing in the river and on its banks
+    let n = ((len / 0.05).ceil() as usize).max(1);
+    for i in 0..=n {
+        let at = p.lerp(q, i as f32 / n as f32);
+        let foot = world::height_at(g, at.x, at.y).max(0.0) - 0.002;
+        if deck - 0.004 > foot {
+            b.block(Vec3::new(at.x, foot, at.y), 0.01, wide, deck - 0.004 - foot, -yaw, stone, Some(stone), 0.002);
+        }
+    }
+}
+
 /// The line a link of canal is drawn on: its course as the run dug it, eased as a road's is
 /// (the core's `courses::eased`), or, where it has none, straight beside the roads (`canal_line`).
 pub fn canal_way(cen: &[(f32, f32)], l: &crate::replay::CanalLink) -> Vec<Vec2> {
@@ -2124,7 +2229,8 @@ pub fn canal_way(cen: &[(f32, f32)], l: &crate::replay::CanalLink) -> Vec<Vec2> 
 }
 
 /// The locks of a link of canal: where its water steps (`CanalLink::levels`, one a point of
-/// the core's `courses::spaced` of its course), the spot and the way the canal runs there.
+/// the core's `courses::spaced` of its course), the spot and the way the canal runs there, as
+/// many as the step takes locks (`canals::lock_count`), in a flight.
 pub fn canal_locks(l: &crate::replay::CanalLink) -> Vec<(Vec2, Vec2)> {
     let at: Vec<(f32, f32)> = l.pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect();
     if at.len() < 2 {
@@ -2134,10 +2240,18 @@ pub fn canal_locks(l: &crate::replay::CanalLink) -> Vec<(Vec2, Vec2)> {
     if sp.len() != l.levels.len() {
         return Vec::new();
     }
-    (1..sp.len())
-        .filter(|&j| l.levels[j] != l.levels[j - 1])
-        .map(|j| (sp[j], (sp[(j + 1).min(sp.len() - 1)] - sp[j - 1]).normalize_or(Vec2::X)))
-        .collect()
+    // (a step of more than a lock's rise is a flight, its locks a little apart along the canal,
+    // centred on the step's spot; a part of a lock is a whole one)
+    let rise = (isostate_core::canals::LOCK_RISE_M * 10.0).round() as i32;
+    let mut out = Vec::new();
+    for j in (1..sp.len()).filter(|&j| l.levels[j] != l.levels[j - 1]) {
+        let along = (sp[(j + 1).min(sp.len() - 1)] - sp[j - 1]).normalize_or(Vec2::X);
+        let n = ((l.levels[j] as i32 - l.levels[j - 1] as i32).abs() + rise - 1) / rise;
+        for i in 0..n.max(1) {
+            out.push((sp[j] + along * (LOCK_PITCH * (i as f32 - 0.5 * (n - 1) as f32)), along));
+        }
+    }
+    out
 }
 
 /// A lock's chamber, in cells: its length along the canal and its stone walls' height and
@@ -2145,6 +2259,9 @@ pub fn canal_locks(l: &crate::replay::CanalLink) -> Vec<(Vec2, Vec2)> {
 /// as wide as a lane).
 const LOCK_LEN: f32 = 0.03;
 const LOCK_WALL: f32 = 0.004;
+/// How far apart the locks of a flight stand, in cells: a short pound between each two, as at
+/// Caen Hill.
+const LOCK_PITCH: f32 = 0.045;
 
 /// A lock at `at` on a canal running along `along`: two stone walls either side of the water,
 /// a pair of timber gates at each end, and the beams across them.

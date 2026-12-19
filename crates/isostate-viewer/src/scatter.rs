@@ -1885,6 +1885,8 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     works_b.append(crate::rails::structures(&rail_year, g, lk));
     crate::rails::standing(&rail_year, lod, lk, &mut works_b, &mut smoke);
     // (both found in network.rs, where a cart on the road reads them too)
+    let canal_lines = crate::network::canal_lines(r, cen, k);
+    let canals = RoadIndex::of_lines(r.w, r.h, canal_lines.iter().map(|(line, _)| line.as_slice()));
     for (c, m, lv) in crate::network::drawn_links(r, &g.worn, k) {
         // crossings (the core's docs/rules/crossings.md): a bridge only where the run built one, else a
         // ford or a ferry, on the road's course where it crosses the water (`network::course`)
@@ -1892,6 +1894,10 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let way = crate::network::course(r, g, cen, c, m, k);
         crate::network::ferry_landings(&mut works_b, lk, g, &way, lv == 3);
         for bridge in crate::network::bridges_of(&way, lv == 3, crossed, |at| lod.at(at.x, at.y)) {
+            road_bridge(&mut works_b, &bridge, &height, lk);
+        }
+        // a bridge wherever the road crosses an open canal
+        for bridge in crate::network::canal_bridges(g, &way, &canal_lines, lv == 3, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
         for ford in crate::network::fords_of(&way, lv == 3, crossed) {
@@ -1906,6 +1912,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         plots.get(&c).map(|v| v.iter().any(|&(px, pz, hx, hz)| (px - x).abs() < hx && (pz - z).abs() < hz)).unwrap_or(false)
             || parishes.iter().any(|p| p.holds(bevy::math::Vec2::new(x, z), 0.03))
             || rail_year.near(x, z, 0.016)
+            || canals.nearest(x, z, CANAL_CLEAR).is_some()
     };
     // the town houses are placed afresh each year, so they also keep out of the rivers
     let near_plot_or_water = |x: f32, z: f32| -> bool { near_plot(x, z) || world::water_dist(g, x, z) < 0.03 };
@@ -2210,7 +2217,28 @@ struct RoadIndex {
     cells: std::collections::HashMap<usize, Vec<((f32, f32), (f32, f32))>>,
 }
 
+/// How far a tree, a bush or a house keeps from a canal's middle, in cells: its cut and
+/// towpaths (`network::CANAL_CUT`) and a little over.
+const CANAL_CLEAR: f32 = 0.024;
+
 impl RoadIndex {
+    /// The straight lengths of `lines` (the canals', `network::canal_lines`), bucketed so.
+    fn of_lines<'a>(w: usize, h: usize, lines: impl Iterator<Item = &'a [bevy::math::Vec2]>) -> RoadIndex {
+        let mut cells: std::collections::HashMap<usize, Vec<((f32, f32), (f32, f32))>> = Default::default();
+        let cell = |p: bevy::math::Vec2| (p.y.floor().clamp(0.0, h as f32 - 1.0) as usize) * w + p.x.floor().clamp(0.0, w as f32 - 1.0) as usize;
+        for line in lines {
+            for s in line.windows(2) {
+                let seg = ((s[0].x, s[0].y), (s[1].x, s[1].y));
+                let (ca, cb) = (cell(s[0]), cell(s[1]));
+                cells.entry(ca).or_default().push(seg);
+                if cb != ca {
+                    cells.entry(cb).or_default().push(seg);
+                }
+            }
+        }
+        RoadIndex { w, h, cells }
+    }
+
     fn new(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadIndex {
         let mut cells: std::collections::HashMap<usize, Vec<((f32, f32), (f32, f32))>> = Default::default();
         let cell = |p: bevy::math::Vec2| (p.y.floor().clamp(0.0, r.h as f32 - 1.0) as usize) * r.w + p.x.floor().clamp(0.0, r.w as f32 - 1.0) as usize;
