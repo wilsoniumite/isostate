@@ -57,8 +57,10 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// `StapleMarket` and `ShortMeal` and the content's `weights`: incomes.md, pieces 1 and 2;
 /// 18 the reckoning, `State::reckoning`: docs/rules/reckoning.md;
 /// 19 without the great owners of works and land, their records, books and
-/// random stream, and the hired managers of their works: incomes.md, piece 1.)
-pub const LAYOUT: u32 = 19;
+/// random stream, and the hired managers of their works: incomes.md, piece 1;
+/// 20 a crossing read on its road's course, `crossings::Link::wet`, and the
+/// canals' points and courses, `CanalState::points` and `courses`: rules/canals.md.)
+pub const LAYOUT: u32 = 20;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -67,7 +69,7 @@ pub const LAYOUT: u32 = 19;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x12bd_86d8_f9e6_f28d;
+pub const SHAPE: u64 = 0x2192_890e_2d86_cdfc;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1318,7 +1320,7 @@ keep!(Rngs { world, names, firms, tech, people, harvest });
 use crate::by_month::ByMonth;
 keep!(ByMonth { month, f_month, f_held, price_ring, wage_ring, closed, room });
 use crate::canals::CanalState;
-keep!(CanalState { book, links, traffic, pair_cells, trade_acc, years, navvies, navvy_acc, know, found, rng });
+keep!(CanalState { book, links, traffic, pair_cells, trade_acc, years, navvies, navvy_acc, know, found, rng, points, courses });
 use crate::care::CareState;
 keep!(CareState { acc_hands, acc_spend, acc_goods, acc_care_paid, acc_care_got, acc_goods_paid, acc_goods_base, acc_wage, months, basket, basket_p, first_care_p, first_bought, years });
 use crate::chronicle::ChronicleState;

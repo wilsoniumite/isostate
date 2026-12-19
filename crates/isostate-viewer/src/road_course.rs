@@ -69,12 +69,6 @@ const MOST_OFF: f32 = 0.0;
 /// An end within this of its straight line (about 1.8 degrees, as a sine)
 /// counts as straight: a link both of whose ends are is drawn as before.
 const STRAIGHT: f32 = 0.03;
-/// How far apart the points of a kept course that its curve is drawn
-/// through are, along each of its straight lengths, in cells (300 m).
-const SPACING: f32 = 0.15;
-/// How near either side of a course's corner its curve is drawn through a
-/// point, in cells (80 m): the curve turns within this of the corner.
-const CORNER: f32 = 0.04;
 
 /// How a link leaves its two meeting places, fixed in the year it was first
 /// drawn: the direction it leaves its lower-numbered cell's place in and the
@@ -252,73 +246,17 @@ impl Courses {
 }
 
 /// A course the simulation keeps (its places first and last and its taut
-/// corners between), as it is drawn: with points put in along each straight
-/// length longer than twice `SPACING`, every `SPACING` or closer, and a chain
-/// of the railways' curves (`course::Ends`) through every point, running
-/// there from the one before toward the one after (Catmull-Rom's way), and
-/// leaving and reaching each place along the course's own first and last
-/// lengths. So it keeps to the long straight lengths, flows through the
-/// corners of the short ones, and passes through every point the simulation
-/// keeps; every 0.04 of a cell or closer. With `ISOSTATE_CURVES=off`, the
-/// course's own points, taut.
+/// corners between), as it is drawn: the core's `courses::eased`, the line
+/// the run reads the course's water on (its crossings), so a road is drawn
+/// over no water the run holds no crossing for. It passes through every
+/// point the simulation keeps, every 0.04 of a cell or closer. With
+/// `ISOSTATE_CURVES=off`, the course's own points, taut.
 pub fn eased(pts: &[Vec2]) -> Vec<Vec2> {
-    let n = pts.len();
-    if n <= 2 || !on() {
+    if pts.len() <= 2 || !on() {
         return pts.to_vec();
     }
-    let all = along(pts);
-    let last = all.len() - 1;
-    let (a, b) = (all[0], all[last]);
-    let da = (pts[1] - pts[0]).normalize_or(Vec2::X);
-    let db = (pts[n - 1] - pts[n - 2]).normalize_or(Vec2::X);
-    let mut stops: Vec<(Vec2, Vec2)> = vec![(a, da)];
-    for i in 1..last {
-        stops.push((all[i], (all[i + 1] - all[i - 1]).normalize_or(da)));
-    }
-    stops.push((b, db));
-    let mut out = vec![a];
-    for w in stops.windows(2) {
-        let ends = crate::course::Ends { a: w[0].0, da: w[0].1, b: w[1].0, db: w[1].1 };
-        let k = ((w[0].0.distance(w[1].0) / 0.04).ceil() as usize).max(2);
-        out.extend((1..=k).map(|i| ends.point(i as f32 / k as f32, 0.0)));
-    }
-    // (the last point is the place itself, to the bit)
-    if let Some(p) = out.last_mut() {
-        *p = b;
-    }
-    out
-}
-
-/// A line of points, with points put in along each straight length of it
-/// longer than twice `SPACING`, every `SPACING` or closer, and `CORNER` either
-/// side of each corner where the length has room, its corners kept: so the
-/// curve through them turns within `CORNER` of each corner and runs straight
-/// between.
-fn along(taut: &[Vec2]) -> Vec<Vec2> {
-    let n = taut.len();
-    let mut out = vec![taut[0]];
-    for (i, w) in taut.windows(2).enumerate() {
-        let len = w[0].distance(w[1]);
-        let k = if len > 2.0 * SPACING { (len / SPACING).ceil() as usize } else { 1 };
-        let mut at: Vec<f32> = (1..=k).map(|j| len * j as f32 / k as f32).collect();
-        // (a corner at either end of the length: a point CORNER from it, where there is room)
-        if len > 3.0 * CORNER {
-            if i > 0 {
-                at.push(CORNER);
-            }
-            if i + 2 < n {
-                at.push(len - CORNER);
-            }
-        }
-        at.sort_by(f32::total_cmp);
-        at.dedup_by(|x, y| (*x - *y).abs() < 0.5 * CORNER);
-        // (the end itself is last, to the bit)
-        if let Some(t) = at.last_mut() {
-            *t = len;
-        }
-        out.extend(at.into_iter().map(|t| if t >= len { w[1] } else { w[0].lerp(w[1], t / len) }));
-    }
-    out
+    let taut: Vec<(f32, f32)> = pts.iter().map(|p| (p.x, p.y)).collect();
+    isostate_core::courses::eased(&taut).into_iter().map(|(x, y)| Vec2::new(x, y)).collect()
 }
 
 fn key(c: usize, m: usize) -> (u32, u32) {
@@ -905,6 +843,46 @@ mod tests {
         assert!((straight.turns[0] + straight.turns[1]) * 4 < through, "{:?}", straight.turns);
         assert_eq!(curved.extra_crossings, 0, "{curved:?}");
         assert!(curved.run_mean_by_length < straight.run_mean_by_length, "{curved:?}");
+    }
+
+    /// Every road drawn over a river crosses it where the run holds a crossing
+    /// (the core's docs/rules/crossings.md): the run reads a link's water on the
+    /// line its road is drawn on (`courses::eased`), so no ford or ferry is drawn
+    /// that nobody's carting pays for (`Crossed::Unbuilt`), and the run holds no
+    /// water a drawn road does not cross.
+    #[test]
+    fn every_road_drawn_over_water_crosses_where_the_run_holds_a_crossing() {
+        use crate::replay::Crossed;
+        let (game, r) = island_7();
+        let s = &game.sim;
+        let cen = network::centres(&r);
+        let last = (game.last_year() - s.content.start_year) as usize;
+        let g = crate::world::build_ground(&r);
+        let (mut links, mut over, mut dry_held) = (0usize, 0usize, 0usize);
+        for k in [0, 10, 25, last] {
+            for (c, m, _) in network::drawn_links(&r, &g.worn, k) {
+                let way = network::course(&r, &g, &cen, c, m, k);
+                links += 1;
+                let crossed = r.crossed(c, m, k);
+                if way.crossings.is_empty() {
+                    dry_held += (k == last && crossed != Crossed::Unbuilt && !way.straight()) as usize;
+                    continue;
+                }
+                over += 1;
+                assert_ne!(crossed, Crossed::Unbuilt, "year {k}: the link {c}-{m} is drawn crossing water {} times where the run holds no crossing", way.crossings.len());
+            }
+        }
+        // and in the run's own table, as many rivers crossed as the drawn way crosses
+        let xs = &s.st.xs;
+        let mut same = 0usize;
+        for (c, m, _) in network::drawn_links(&r, &g.worn, last) {
+            let way = network::course(&r, &g, &cen, c, m, last);
+            let held = xs.table.between(r.w, c, m).map_or(0, |li| xs.table.of(li).iter().filter(|x| x.river != isostate_core::crossings::STILL).count());
+            assert_eq!(held, way.crossings.len(), "the link {c}-{m}: the run holds {held} crossings of rivers, the drawn way crosses {}", way.crossings.len());
+            same += 1;
+        }
+        eprintln!("{links} links drawn in four years, {over} over water; {same} links of the last year as the run holds them; {dry_held} dry ones listed for an earlier course");
+        assert!(over > 10 && same > 300, "{over} over water, {same} links");
     }
 
     /// A course with corners is drawn through every one of its points, from
