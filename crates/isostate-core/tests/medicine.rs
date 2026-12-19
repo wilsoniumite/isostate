@@ -1,7 +1,8 @@
 //! Medicine as three ideas (docs/rules/people.md): a town's hazards read
 //! what it knows of them and its food, and nothing of the year, so the same
 //! knowledge and food give the same hazards in any year and any town; and
-//! `R0` and so the births are read with nothing known.
+//! `R0`, the old way's births, is read with nothing known (the schooled way's
+//! answer to the town's deaths, `births::low`).
 //!
 //! The island is island 7 under the game's rules, played to
 //! 1760 with the people played and medicine as ideas. No test leans on its
@@ -93,7 +94,7 @@ fn the_same_knowledge_and_food_give_the_same_hazards() {
 }
 
 #[test]
-fn the_played_year_reads_what_each_town_knows_and_births_read_nothing_of_it() {
+fn the_played_year_reads_what_each_town_knows_and_the_old_ways_births_read_nothing_of_it() {
     // the year's step on two copies of the island, at four times its incomes so that
     // food is near full: on one every town knows the three ideas whole, on the other none
     let sim = island();
@@ -111,7 +112,11 @@ fn the_played_year_reads_what_each_town_knows_and_births_read_nothing_of_it() {
     let (k, n) = (known.ages.now.clone().unwrap(), none.ages.now.clone().unwrap());
     let dead = |s: &ages::YearSums| s.deaths.iter().sum::<f64>();
     assert!(dead(&k) < 0.9 * dead(&n), "known {} dead, none {}", dead(&k), dead(&n));
-    // R0, and so the births, are read with nothing known (docs/rules/births.md)
+    // R0, the old way's births, is read with nothing known (docs/rules/births.md): in 1760
+    // no woman has gone down the ramp, so the births are the same. (The schooled way's
+    // answer to the town's deaths, `births::low`; its own tests are in births.rs.)
+    let schooled = (0..sim.st.T_max).filter_map(|t| sim.st.ages.cohorts(t)).flat_map(|c| c.each().filter(|&(a, _, n, x)| (15..45).contains(&a) && n > 0.0 && x.school > ages::births::RAMP.0).collect::<Vec<_>>()).count();
+    assert_eq!(schooled, 0, "women down the ramp in 1760");
     assert_eq!(k.births, n.births);
 }
 
