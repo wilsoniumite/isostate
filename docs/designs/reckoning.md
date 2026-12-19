@@ -94,6 +94,8 @@ Each ends in something to look at.
 
 Piece 1 is built (18 December 2026). It is a new module that reads the state and writes records, with a row on the goods screen and two measures for the map, so it meets nobody's files in the month. Piece 2 goes with the land's season and R1. Piece 3 goes with saving and hours.
 
+**Piece 2, tried on 19 December and not landed.** The report now prints what every plan reckons it earns, and at what prices (`plans.rs`). On main, a new works' plan reckons 250% to 1,050% a year at the median, and up to 800,000%; growth 25% to 450%. These are true readings of market prices that stand forty times above cost for decades; the plant they buy is near its cost. The trial read the reckoned price instead, for what a plan sells and buys and for the machines. It played far worse: by 1900 the real wage was near nothing, half the goods were unmade and no rail was laid, on all six histories. Claude's reading, traced: at the reckoned price the town's cheapest way earns about the rate and every other way less, so a gap never calls a builder (iron at Oakwick sold at 56 against a reckoned 0.29 in 1850, and no furnace came). And where a good has no reckoned price (a way whose input has none drops out), the plan still read the market, so what little was built went there. The reckoned price is where a price ends, not what a builder plans on. The plan should earn the gap while it lasts and the rate after; how long a gap lasts is measured next, on main, with what holds builders back. `expect_rate` stays: the land's hiring reads it until the land's season.
+
 ## Rulers
 
 To read beside a run, never to steer by. Each source is to be opened before its number is written down.
