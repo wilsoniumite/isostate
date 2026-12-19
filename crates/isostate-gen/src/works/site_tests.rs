@@ -712,3 +712,34 @@ fn oil_is_kept_in_tanks_and_electricity_nowhere() {
     assert!(!q.yards.iter().any(|y| y.hold == Hold::Out) && !q.parts.iter().any(|x| x.role == Role::Warehouse), "electricity is kept nowhere");
     assert!(q.yards.iter().any(|y| matches!(y.hold, Hold::In(i) if q.held[i].0.name == "coal")), "the station has no coal yard");
 }
+
+#[test]
+fn a_works_that_takes_in_more_ground_keeps_what_it_built_where_it_stands() {
+    let pal = Palette::standard();
+    for kind in [Kind::TextileMill, Kind::Smithy, Kind::CokeFurnace] {
+        let st = [Stage { year: 1800, size: 1.0 }, Stage { year: 1830, size: 3.0 }, Stage { year: 1860, size: 8.0 }];
+        let ((w0, d0), (w, d)) = (ground(kind, 3.0), ground(kind, 8.0));
+        let old = Plot::rect(w0, d0).facing(1, Edge::Water { navigable: false });
+        // the old plot's middle in the new one's frame: behind, and to one side, the fronts in one line
+        let at = (-(w - w0) * 0.25, (d - d0) * 0.5);
+        let grown = Plot::rect(w, d).facing_from(2, Edge::Rail, 1850).grown_from(old.clone(), at, 1845);
+        let before = plan(kind, &Process::of(kind), &st[..2], &old, 1840, Seed::of(5), &pal);
+        let after = plan(kind, &Process::of(kind), &st, &grown, 1870, Seed::of(5), &pal);
+        let moved = |p: (f32, f32)| (p.0 + at.0, p.1 + at.1);
+        let same = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 1e-5 && (a.1 - b.1).abs() < 1e-5;
+        for p in &before.parts {
+            assert!(after.parts.iter().any(|q| q.role == p.role && q.stage == p.stage && same((q.x, q.z), moved((p.x, p.z))) && q.w == p.w && q.d == p.d), "{kind:?}: {p:?} did not stay where it stood");
+        }
+        // (the gate is where it is along the front, and how wide)
+        assert!((after.gate.0 - (before.gate.0 + at.0)).abs() < 1e-5 && after.gate.1 == before.gate.1 && same((after.cart_yard.0, after.cart_yard.1), moved((before.cart_yard.0, before.cart_yard.1))), "{kind:?}: the gate moved");
+        assert!(after.parts.iter().any(|q| q.stage == 2), "{kind:?}: the stage built on the new ground");
+        // what it built since stands on its plot, clear of what stood before
+        let field = Field::new(&grown);
+        for q in after.parts.iter().filter(|q| q.stage == 2) {
+            assert!(field.room(q.x - q.w * 0.5, q.z - q.d * 0.5, q.x + q.w * 0.5, q.z + q.d * 0.5) >= -1e-4, "{kind:?}: {q:?} is off its plot");
+            for p in after.parts.iter().filter(|p| p.stage < 2) {
+                assert!((p.x - q.x).abs() >= (p.w + q.w) * 0.5 - 1e-4 || (p.z - q.z).abs() >= (p.d + q.d) * 0.5 - 1e-4, "{kind:?}: {q:?} stands on {p:?}");
+            }
+        }
+    }
+}

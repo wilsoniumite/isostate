@@ -929,7 +929,9 @@ fn streets(st: &State, bx: &mut crate::finder::LandBox) {
 /// The canal's point in cell c: as the railway's is chosen
 /// (`rail_course::best_spot`), on the canal's card and no nearer the roads'
 /// meeting place than `APART`, off the town's blocks and the streets about them
-/// (`streets`) where the cell has such a spot, and off its blocks where it has not.
+/// (`streets`) where the cell has such a spot. A town's cell built up whole
+/// has none: there it is a basin at the built ground's edge (`basin`), and
+/// only where none is in reach a spot off its blocks, though in a street.
 fn canal_point(st: &mut State, P: &Params, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
     let w = st.world.W;
     let (cx, cy) = ((c % w) as f32, (c / w) as f32);
@@ -942,10 +944,88 @@ fn canal_point(st: &mut State, P: &Params, c: usize, far: &[(f32, f32)]) -> (f32
     if p != crate::courses::meeting(st, c) {
         return p;
     }
-    // (a cell built up whole has no spot off its streets: one off its blocks, though in a
-    // street, and not the roads' meeting place, which is all `best_spot` has left)
+    if let Some(p) = basin(st, P, c, far) {
+        return p;
+    }
+    // (no edge in reach: a spot off its blocks, though in a street, and not the roads'
+    // meeting place, which is all `best_spot` has left)
     let fd = town_field(st, P, lo, hi, [usize::MAX; 2], true, false);
     crate::rail_course::best_spot(st, c, far, &fd, APART)
+}
+
+/// How far past its own cell a town's canal point may lie, in cells (1 km):
+/// half a cell, so that a basin at the edge of a town that fills its cell
+/// stands by the town's last street on one of the cell's four sides.
+pub const BASIN_REACH: f32 = 0.5;
+
+/// The canal's point of a town's cell built up whole, where no spot of the
+/// cell lies off its blocks and the streets about them: a basin at the built
+/// ground's edge, on a square of open ground beside the town's last street
+/// (a square the canal's card counts the town's, `streets`), in the cell or
+/// within `BASIN_REACH` of it; of those, as `best_spot` chooses, the one
+/// where the straight lengths to `far` cost least on the canal's card, so
+/// the basin faces the way the canal comes. A cut on into the town from it
+/// is billed as the houses it takes (`course_houses`). None where no such
+/// square is in reach.
+fn basin(st: &mut State, P: &Params, c: usize, far: &[(f32, f32)]) -> Option<(f32, f32)> {
+    use crate::courses::FINE;
+    let w = st.world.W;
+    let (cx, cy) = ((c % w) as f32, (c / w) as f32);
+    let (mut lo, mut hi) = ((cx - BASIN_REACH, cy - BASIN_REACH), (cx + 1.0 + BASIN_REACH, cy + 1.0 + BASIN_REACH));
+    for o in far {
+        (lo, hi) = ((lo.0.min(o.0), lo.1.min(o.1)), (hi.0.max(o.0), hi.1.max(o.1)));
+    }
+    let fd = canal_field(st, P, lo, hi, [usize::MAX; 2], true);
+    let f = FINE as f32;
+    let span = |a: f32, b: f32, lo: isize, hi: isize| (((a * f).floor() as isize).max(lo), (((b * f).ceil() as isize) - 1).min(hi));
+    let (x0, x1) = span(cx - BASIN_REACH, cx + 1.0 + BASIN_REACH, fd.x0, fd.x1);
+    let (y0, y1) = span(cy - BASIN_REACH, cy + 1.0 + BASIN_REACH, fd.y0, fd.y1);
+    let town = |sx: isize, sy: isize| sx >= fd.x0 && sx <= fd.x1 && sy >= fd.y0 && sy <= fd.y1 && fd.carter.town[(sy - fd.y0) as usize * fd.nx + (sx - fd.x0) as usize] > 0.0;
+    let mut spots = Vec::new();
+    for sy in y0..=y1 {
+        for sx in x0..=x1 {
+            if !town(sx, sy) && (-1..=1).any(|dy| (-1..=1).any(|dx| town(sx + dx, sy + dy))) {
+                spots.push(((sx as f32 + 0.5) / f, (sy as f32 + 0.5) / f));
+            }
+        }
+    }
+    crate::rail_course::cheapest_spot(st, crate::courses::meeting(st, c), &spots, far, &fd, 0.0)
+}
+
+/// The length of a course over a town's house blocks, in cells: the houses
+/// its cut takes. A square is a house block's where the squares are kept
+/// (`Tenant::Houses`) and its houses stood in the course's year (a town that
+/// grows on to a canal's banks later is no part of its bill), and every
+/// square of a town's cell where they are not, as the railway reads a town
+/// (`rail_course::rail_town`).
+pub fn course_houses(st: &State, c: &crate::courses::Course) -> f64 {
+    use crate::courses::{CourseBook, FINE};
+    use crate::squares::Tenant;
+    let (w, h, f) = (st.world.W, st.world.H, FINE as f32);
+    let house = |p: (f32, f32)| {
+        let (sx, sy) = ((p.0 * f).floor(), (p.1 * f).floor());
+        if sx < 0.0 || sy < 0.0 || sx as usize >= w * FINE || sy as usize >= h * FINE {
+            return false;
+        }
+        let (sx, sy) = (sx as usize, sy as usize);
+        let cell = (sy / FINE) * w + sx / FINE;
+        st.urban.get(cell).copied().unwrap_or(false)
+            && (!st.sq.kept() || matches!(st.sq.at(cell, (sy % FINE) * FINE + sx % FINE), (Tenant::Houses(_), y) if y <= c.year))
+    };
+    let mut on = 0.0f64;
+    for pair in c.pts.windows(2) {
+        let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
+        let len = m::hypotf(q.0 - p.0, q.1 - p.1);
+        // (read four times a square)
+        let n = ((len * f * 4.0).ceil() as usize).max(1);
+        for i in 0..n {
+            let t = (i as f32 + 0.5) / n as f32;
+            if house((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t)) {
+                on += (len / n as f32) as f64;
+            }
+        }
+    }
+    on
 }
 
 /// What a mile of level cut cost against a lock and against earth moved, read
@@ -1184,7 +1264,7 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way_id: u8, year: i64) 
         }
         if new.contains(&pair[0]) || new.contains(&pair[1]) {
             let (len, lk) = course_size(&st.cn.courses[&l]);
-            length += len + course_earth(st, &st.cn.courses[&l]);
+            length += len + course_earth(st, &st.cn.courses[&l]) + TOWN as f64 * course_houses(st, &st.cn.courses[&l]);
             locks += lk;
             any = true;
         }

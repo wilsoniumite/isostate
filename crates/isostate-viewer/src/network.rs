@@ -2130,20 +2130,35 @@ pub fn canal_runs(g: &Ground, line: &[Vec2]) -> (Vec<Vec<(f32, f32)>>, Vec<(Vec2
 }
 
 /// The canals of year `k`, each link's line as it is drawn (`canal_way`), and whether it is open:
-/// for what keeps off them (the trees and houses) and the roads' bridges over them.
+/// for what keeps off them (the trees and houses) and the roads' bridges over them. An open
+/// link's end on a town's ground has its basin (`canal_wharf`), as two lines more along its sides,
+/// which the trees and houses keep off and the roads are not bridged over.
 pub fn canal_lines(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<(Vec<Vec2>, bool)> {
     use crate::replay::CanalStands;
     let year = r.y0 + k as i32;
-    r.header
-        .canals
-        .links
-        .iter()
-        .filter(|l| l.a < cen.len() && l.b < cen.len())
-        .filter_map(|l| match l.stands(year) {
-            CanalStands::No => None,
-            s => Some((canal_way(cen, l), s == CanalStands::Open)),
-        })
-        .collect()
+    let mut out = Vec::new();
+    for l in r.header.canals.links.iter().filter(|l| l.a < cen.len() && l.b < cen.len()) {
+        let stands = l.stands(year);
+        if stands == CanalStands::No {
+            continue;
+        }
+        let line = canal_way(cen, l);
+        if stands == CanalStands::Open && line.len() >= 2 {
+            let n = line.len();
+            for (c, at, along) in [(l.a, line[0], line[1] - line[0]), (l.b, line[n - 1], line[n - 2] - line[n - 1])] {
+                if town_ground(r, k, c) {
+                    let along = along.normalize_or(Vec2::X);
+                    let side = Vec2::new(-along.y, along.x) * 0.5 * (BASIN_WATER - CANAL_WATER);
+                    for s in [side, -side] {
+                        // (not open, so that no road is bridged over a basin's side)
+                        out.push((vec![at + s, at + s + along * BASIN_LONG], false));
+                    }
+                }
+            }
+        }
+        out.push((line, stands == CanalStands::Open));
+    }
+    out
 }
 
 /// The bridges that carry a road's way over the open canals of `lines` (`canal_lines`): one
@@ -2282,11 +2297,23 @@ fn canal_lock(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, along: Vec2) {
     }
 }
 
-/// A wharf where a canal ends on a town's ground: a stone quay beside the water at its end,
-/// reaching back along it, and a heap of what it landed.
+/// A town's basin, where a canal ends on a town's ground (the core puts it at the built ground's
+/// edge, `canals::basin`): the canal's water widened to this, in cells (some 70 m, as the
+/// Birmingham Canal's Old Wharf and Gas Street basins, from memory), for this length back along it
+/// (some 160 m), so that boats lay beside the quay and turned.
+const BASIN_WATER: f32 = 0.035;
+const BASIN_LONG: f32 = 0.08;
+
+/// A town's basin and its wharf where a canal ends on a town's ground: its water widened
+/// (`BASIN_WATER`) for a length back along the canal, in a cut as the canal's; a stone quay
+/// beside it along its length, and a heap of what it landed.
 fn canal_wharf(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, along: Vec2) {
     let side = Vec2::new(-along.y, along.x);
-    let quay = at + along * 0.02 + side * (0.5 * CANAL_WATER + 0.008);
+    let end = at + along * BASIN_LONG;
+    let pts = [(at.x, at.y), (end.x, end.y)];
+    b.ribbon(&drape(g, &pts, ROAD_LIFT - 2.0 * CANAL_UNDER), BASIN_WATER + CANAL_CUT - CANAL_WATER, *lk.ground.lane_dust);
+    b.ribbon(&drape(g, &pts, ROAD_LIFT - CANAL_UNDER), BASIN_WATER, *lk.water.river);
+    let quay = at + along * (0.5 * BASIN_LONG) + side * (0.5 * BASIN_WATER + 0.008);
     let base = Vec3::new(quay.x, world::height_at(g, quay.x, quay.y).max(0.0) + ROAD_LIFT - 0.001, quay.y);
     let yaw = along.y.atan2(along.x);
     b.block(base, 0.04, 0.014, 0.003, -yaw, *lk.stone.yard_wall, Some(*lk.stone.yard_wall), 0.002);

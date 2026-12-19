@@ -1048,7 +1048,28 @@ impl Field {
 
     /// What the length of the straight piece from `p` to `q` costs a built
     /// way, its earth aside (`Piece::price`); None where it leaves the box.
+    /// For a way with no builder's step (a canal's card, `canals::canal_card`),
+    /// its length at the squares' resistance and the town's price, read every
+    /// half square as `Piece::price` is, without end where it is refused.
     pub(crate) fn length_price(&self, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
+        if self.card.build.is_none() {
+            // (until 19 December 2026 this was None for a canal, so that every canal point
+            // was its cell's meeting place, in a town's streets)
+            let cw = &self.carter;
+            let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
+            let n = ((dist * FINE as f32 / half_step() - 1e-3).ceil() as usize).max(2);
+            let len = dist / n as f32;
+            let mut prev = self.square(p)?;
+            let mut price = 0.0f32;
+            for s in 1..=n {
+                let t = s as f32 / n as f32;
+                let v = self.square(if s == n { q } else { (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t) })?;
+                let r = 0.5 * (cw.open[prev] + cw.open[v]);
+                price += if r.is_finite() { len * self.per_length(r, 0.5 * (cw.town[prev] + cw.town[v])) } else { f32::INFINITY };
+                prev = v;
+            }
+            return Some(price);
+        }
         // (the ground is not read: the price of length does not need it)
         self.piece_by(p, q, |_, _| 0.0).map(|pc| pc.price)
     }

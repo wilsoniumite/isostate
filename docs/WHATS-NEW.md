@@ -4,7 +4,21 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
+
+**Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
+
+**Universities with quads.** A university is now a campus of quads round lawns, along its own street. It gains a quad for every 500 students. The first are stone with a gate tower, later ones brick, then concrete. Old quads stay put, so the dons can find their rooms.
+
+**Churches stay put.** A railway now bends round a churchyard instead of moving the church. Factories keep off canals, and a growing factory keeps the buildings it has. The vicar has stopped packing.
+
+**Lines buy their stone where it is.** A railway buys each material in the towns along its way that have it. It no longer waits for years on one town's empty shelf. A line opens its own track while the line it joins is still building. The navvies had suspected the quarry next door all along.
+
+**Families count the children who live.** Where children still die young, schooled parents have more of them. A settled region has three and a half children a family in 1900, as England did. It grows until 1950, then loses two people in five by 2050, not two in three. The germ theory is late, so the storks work overtime.
+
 **Locks priced as Jessop paid.** A lock now costs what a canal's builders paid for one, so canals keep to the contour. A pound holds its level through a junction and cuts through a hillock. Roads cross canals on stone bridges, and canals cross rivers on aqueducts. The trees now keep to the bank, grumbling.
+
+**Prices follow what is made and kept.** Smiths open with bloomeries, and a works short of ore keeps asking for it. Ore, clay and bricks fetch at least what it costs to bring them. A full shelf no longer raises a price: it falls until the shelf clears. The merchants now know that hoarding is not a shortage.
 
 **Canals follow the ground.** A canal winds along the hillside where cutting straight would climb. It rises by locks and ends at a wharf in town. Its builders pay for every bend and every lock. The straight canal was a surveyor's dream, and the navvies' nightmare.
 

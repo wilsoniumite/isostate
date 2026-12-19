@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: canal-mend: locks priced from history (lock_cells 218), pounds the
-# cheapest of locks and earth holding their level through joins, a canal's
-# point off a town's streets
-1750-1775 economy  0x1bd0d03d90b5a865
-1750-1775 books    0x378b51dae0a3e91e
-1750-1775 news     0x1d3319f1994a49db
-1750-1775 run.bin  0xdd1862d21f1f5ee1
+# Taken: merged with lines that buy along the way; canal points priced on the
+# canal's own card, a basin at a town's edge, a cut through houses billed, a
+# university against its town's built edge
+1750-1775 economy  0xec55a507d7d02648
+1750-1775 books    0xd1685301ad9b692e
+1750-1775 news     0x9964079c522421bc
+1750-1775 run.bin  0x1e04ff961c1cdb9c
