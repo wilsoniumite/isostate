@@ -1633,6 +1633,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
                 heat: Some(content.m_heat[m] as f32),
                 labor: Some(content.m_labor[m] as f32),
                 capital: Some((0..content.G).map(|g| content.base_price[g] * content.m_cap[(m, g)]).sum::<f64>() as f32),
+                hands: Some(iso::works::least_hands(content, m) as f32),
             })
             .collect(),
         towns: Vec::new(),

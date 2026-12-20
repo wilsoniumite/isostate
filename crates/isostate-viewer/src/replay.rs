@@ -93,6 +93,14 @@ pub struct Method {
     pub labor: Option<f32>,
     #[serde(default)]
     pub capital: Option<f32>,
+    /// The hands a works of it has at its least size
+    /// (`isostate_core::works::least_hands`): a works, or a town's counted
+    /// shops of it on one cell, is drawn once its hands at its capacity reach
+    /// twenty, and till then works in its makers' houses (`scatter::built_from`).
+    /// A record made before 20 December 2026 does not say, and every works in
+    /// it is drawn.
+    #[serde(default)]
+    pub hands: Option<f32>,
 }
 
 #[derive(Deserialize, Clone, Debug)]

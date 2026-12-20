@@ -111,6 +111,7 @@ pub mod rulebook;
 pub mod save;
 pub mod sim;
 pub mod squares;
+pub mod supply;
 pub mod state;
 pub mod state_file;
 pub mod tasks;
