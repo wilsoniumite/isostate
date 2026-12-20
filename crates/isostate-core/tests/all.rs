@@ -104,6 +104,7 @@ mod squares;
 mod start_switches;
 mod state;
 mod state_file;
+mod supply;
 mod tasks;
 mod test_land;
 mod town_hand;
