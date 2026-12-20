@@ -7,6 +7,8 @@
 //! it and no other part of the game sees one (as the naming card's does,
 //! naming.rs). Escape empties it and lets the keyboard go; Enter lets it go
 //! and keeps the words, for whoever reads them to take the first answer.
+//! The goods list has one too (goods_list.rs), which finds a good among the
+//! run's by its name or its group's.
 
 // see the note at the top of ui.rs
 #![allow(deprecated)]
@@ -29,6 +31,8 @@ pub struct Words(pub u8);
 pub const MAP: u8 = 1;
 /// The field the map's column names a stack in, to keep it.
 pub const NAME: u8 = 2;
+/// The field over the goods list, which finds a good among the run's (goods_list.rs).
+pub const GOODS: u8 = 3;
 
 /// The longest a search may be.
 const LONGEST: usize = 40;

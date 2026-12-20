@@ -629,7 +629,7 @@ fn draw(
         match held {
             Some((_, k, Ok(card))) => {
                 let prices = goods_list::prices(book, r);
-                let cx = goods_list::Ctx { f, icons: icons.as_deref(), r, book, k: *k, by_month: None, prices: &prices };
+                let cx = goods_list::Ctx { f, icons: icons.as_deref(), r, book, k: *k, by_month: None, prices: &prices, accent: ui::accent(live.is_some()) };
                 ui::scroll_list(p, entity, Node::default(), Node { padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), row_gap: Val::Px(3.0), ..default() }, Rows, |rows| {
                     let list = rows.target_entity();
                     rows.commands().entity(list).insert(position);
@@ -700,7 +700,11 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
         Set::Good(g) => &cx.prices.ix.goods[g],
     };
     let y = cx.book.years[cx.k].as_ref();
-    let tips = goods_list::tips_of(cx, title(cx.book, set), Some(chain), &c.goods, Some((&c.head, &c.unmet_towns)), y, cx.k);
+    let spot = match set {
+        Set::Group(gr) => crate::spark::Line::Group(gr),
+        Set::Good(g) => crate::spark::Line::Good(g),
+    };
+    let tips = goods_list::tips_of(cx, title(cx.book, set), Some(spot), Some(chain), &c.goods, Some((&c.head, &c.unmet_towns)), y, cx.k);
     let from = cx.k.saturating_sub(10).max(chain.begins().unwrap_or(cx.k));
     let years = cx.k.saturating_sub(from);
     let at = |k: usize| chain.constant(k, |g| cx.prices.out[g].get(k).copied().unwrap_or(f64::NAN));
@@ -711,17 +715,19 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
     p.spawn((Node { column_gap: Val::Px(12.0), ..line() }, BackgroundColor(PAPER_2))).with_children(|h| {
         h.spawn(Node { width: Val::Px(4.0), align_self: AlignSelf::Stretch, ..default() }).insert(BackgroundColor(colour));
         h.spawn(column()).with_children(|info| {
-            // (a good's price and output are each town's too: their map marks send them to the map)
+            // (a good's price and output are each town's too: their map marks send them to the map,
+            // with the run's good, which a made-up good's list place is not)
             let good = match set {
                 Set::Good(g) => Some(g),
                 Set::Group(_) => None,
             };
+            let real = good.and_then(|g| cx.book.real.get(g).copied().flatten());
             let item = |p: &mut ChildSpawnerCommands, name: &str, value: &str, change: Option<f64>, more: &str, tip: Option<TipBody>, sends: Option<crate::overlay::M>| {
                 let mut e = p.spawn((line(), Interaction::default()));
                 if let Some(tip) = tip {
                     e.insert(Tip::new(name, tip));
                 }
-                let sends = sends.zip(good);
+                let sends = sends.zip(real);
                 if sends.is_some() {
                     e.insert(crate::overlay::MarkRow);
                 }
@@ -766,7 +772,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                                 }
                             }
                         });
-                        crate::overlay::map_mark(r, f, crate::overlay::Sends::Measure(crate::overlay::M::COST, Some(g)));
+                        crate::overlay::map_mark(r, f, crate::overlay::Sends::Measure(crate::overlay::M::COST, real));
                     });
                 }
             }
@@ -798,11 +804,12 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
             });
         }
     });
-    if let Set::Good(_) = set {
+    if let Set::Good(g) = set {
         p.spawn(line()).with_children(|r| {
             r.spawn(text(f, "Goods group", SIZE, MUTED));
             tips::spawn_pieces(r, f, &goods_list::group_link(cx.book, group), SIZE, INK, None, default());
         });
+        chain_links(p, cx, g);
     } else if let Some(y) = y {
         p.spawn(line()).with_children(|r| {
             r.spawn(text(f, "Goods", 15.5, INK));
@@ -817,7 +824,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
             let label = &cx.book.labels[g];
             let fig = Some((&y.goods[g], &y.good_towns[g]));
             let chain = Some(&cx.prices.ix.goods[g]);
-            let tips = goods_list::tips_of(cx, label, chain, &[g], fig, Some(y), cx.k);
+            let tips = goods_list::tips_of(cx, label, Some(crate::spark::Line::Good(g)), chain, &[g], fig, Some(y), cx.k);
             p.spawn((line(), Interaction::default(), Action::Open(Set::Good(g)))).with_children(|r| {
                 r.spawn((text(f, label, SIZE, THING_BROWN), Underline));
                 fill(r);
@@ -858,13 +865,45 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                     transaction(p, cx, c, group, Who::Stock, -c.store);
                 }
                 if side == 1 {
-                    between(p, f, c);
+                    between(p, f, c, match set {
+                        Set::Good(g) => cx.book.real.get(g).copied().flatten(),
+                        Set::Group(_) => None,
+                    });
                 }
             });
         }
     });
     breakdown(p, f, c);
     sources(p, cx, c);
+}
+
+/// The chain through a good's card (Stella, 20 December 2026: walk it from card to card): the
+/// goods its methods are made from and the goods it goes into, by the run's methods whether or
+/// not anyone made them that year, each a link to its own card; the goods not yet known in the
+/// run are left out, and those not made that year are grey.
+fn chain_links(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, g: usize) {
+    let f = cx.f;
+    let (from, into) = goods_list::chain_of(cx.book, cx.r, g);
+    let listed = goods_list::listed(cx.book, cx.r, cx.k * 12 + 11);
+    let y = cx.book.years.get(cx.k).and_then(|y| y.as_ref());
+    for (name, goods) in [("Made from", from), ("Goes into", into)] {
+        let goods: Vec<usize> = goods.into_iter().filter(|&x| listed.get(x).is_some_and(|l| *l != goods_list::Listed::No)).collect();
+        p.spawn(Node { align_items: AlignItems::Start, ..line() }).with_children(|r| {
+            r.spawn((text(f, name, SIZE, MUTED), Node { width: Val::Px(84.0), flex_shrink: 0.0, ..default() }));
+            r.spawn(Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(10.0), row_gap: Val::Px(1.0), ..column() }).with_children(|items| {
+                if goods.is_empty() {
+                    let none = if name == "Made from" { "the land: no firm makes it" } else { "nothing the run makes" };
+                    items.spawn(text(f, none, SIZE, MUTED));
+                }
+                for x in goods {
+                    let made = listed[x] == goods_list::Listed::Yes && y.is_none_or(|y| y.goods.get(x).is_none_or(|fg| fg.output > 0.0));
+                    items.spawn((Node { flex_shrink: 0.0, ..default() }, Interaction::default(), Action::Open(Set::Good(x)))).with_children(|t| {
+                        t.spawn((text(f, &cx.book.labels[x], SIZE, if made { THING_BROWN } else { MUTED }), Underline, TextLayout::default().with_no_wrap()));
+                    });
+                }
+            });
+        });
+    }
 }
 
 /// What good `g` cost to make or bring in the card's year, for the region: each town's cost
@@ -985,7 +1024,8 @@ fn signed_full(v: f64) -> String {
     if v >= 0.005 { format!("+{}", money(v)) } else { money(v) }
 }
 
-fn between(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card) {
+/// Between towns: the trade's gain; for a good, its map mark sends the good's flows to the map.
+fn between(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card, good: Option<usize>) {
     let b = &c.between;
     let mut parts = vec![row("Sent", money(b.sent)), row("Received", money(b.received)), row("Transport", money(b.transport)), row("Merchants' margin", signed_full(b.margin()))];
     if !b.below.is_empty() {
@@ -993,8 +1033,15 @@ fn between(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card) {
     }
     let mut tip = TipBody::term(words::glossary(), "trade_between_towns", Some(signed_full(b.gain())), parts);
     tip.says.extend(words::plain(" These figures use each town's average price for the year."));
-    p.spawn((rule(), Interaction::default(), Tip::new("Between towns", tip))).with_children(|r| {
+    let mut e = p.spawn((rule(), Interaction::default(), Tip::new("Between towns", tip)));
+    if good.is_some() {
+        e.insert(crate::overlay::MarkRow);
+    }
+    e.with_children(|r| {
         r.spawn(text(f, "Between towns", 14.0, INK));
+        if let Some(g) = good {
+            crate::overlay::map_mark(r, f, crate::overlay::Sends::Measure(crate::overlay::M::TRADE, Some(g)));
+        }
         fill(r);
         r.spawn(text(f, &signed(b.gain()), 14.0, INK));
     });

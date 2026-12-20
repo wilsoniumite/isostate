@@ -146,8 +146,8 @@
 //!     search:WORDS    type WORDS in the column's search (search.rs), which
 //!                     lists its answers in place of the stacks; search:enter
 //!                     takes the first, as Enter does
-//!     good:next       the legend's steps through the goods whose price or
-//!     good:back       making is mapped, or the kinds of ground
+//!     good:next       the next good, or kind of ground, on the map, as G
+//!     good:back       and Shift and G
 //!     range:year      the legend's chip for how the colours' ends are taken:
 //!     range:30        this year, thirty years gliding, the whole run
 //!     range:all
@@ -186,6 +186,19 @@
 //!                     years and one for the year on the clock)
 //!     map[:NOTE]      let the panels catch up, then print in one line what
 //!                     the map and the Markets panel show
+//!     rows[:NOTE]     let the panels catch up, then print how many of the goods
+//!                     list's rows are on screen and, against the last rows,
+//!                     how many moved, came and went, and whether the panel
+//!                     kept its height: a list that holds still while a run
+//!                     goes on says 0 moved
+//!     find:WORDS      type WORDS in the goods list's search; find:enter opens
+//!                     the first good found, as Enter does; find: alone empties it
+//!     by:kind         lay the goods list out by the key's sections, or by
+//!     by:chain        the steps of making between a good and the land
+//!     index:NAME      press a chip of the list's index: a section's or a
+//!                     step's name, or all
+//!     findgood        press the good's name in the map's column, which opens
+//!                     its card over the goods list
 //!
 //! The lines it prints start with "script:" and go to standard output.
 
@@ -293,6 +306,16 @@ enum Step {
     Row(String),
     Half(MarketsShow),
     Map(String),
+    /// the goods list's rows where they stand on screen, set against the last `rows` (goods_list.rs)
+    Rows(String),
+    /// words typed in the goods list's search, or None for Enter
+    Find(Option<String>),
+    /// the goods list by the key or by the chain
+    By(crate::goods_list::By),
+    /// a chip of the goods list's index, by its words ("all" for none)
+    Index(String),
+    /// the good's button on the map's legend, which opens the goods list to find one
+    FindGood,
     /// the Rules tab's chip: a name and the word on its chip
     Rule(String, String),
     /// take the last edit by hand back
@@ -391,6 +414,9 @@ pub struct Script {
     eye_was: Option<(Vec3, Vec3)>,
     /// the rounds to the menu and back: how far through each (`rounds`), and the memory taken after each
     round: Round,
+    /// the goods list's rows as the last `rows` found them: each row's name and its top on screen,
+    /// and the panels' heights
+    rows: Option<(Vec<(String, f32)>, Vec<f32>)>,
 }
 
 /// Where a round to the menu and back has got (`menu`, `again`, `rounds`).
@@ -633,6 +659,16 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 _ => return Err(format!("{part}: half:island, half:goods or half:work")),
             },
             "map" => Step::Map(arg.to_string()),
+            "rows" => Step::Rows(arg.to_string()),
+            "find" if arg.eq_ignore_ascii_case("enter") => Step::Find(None),
+            "find" => Step::Find(Some(arg.to_string())),
+            "by" => match arg.to_ascii_lowercase().as_str() {
+                "kind" => Step::By(crate::goods_list::By::Kind),
+                "chain" => Step::By(crate::goods_list::By::Chain),
+                _ => return Err(format!("{part}: by:kind or by:chain")),
+            },
+            "index" if !arg.is_empty() => Step::Index(arg.to_string()),
+            "findgood" => Step::FindGood,
             // GROUND-BRUSH: the brush drawn from spot to spot (ground.rs)
             "stroke" => match nums()?.as_slice() {
                 v if !v.is_empty() && v.len() % 2 == 0 => Step::Stroke(v.chunks(2).map(|p| (p[0], p[1])).collect()),
@@ -683,7 +719,7 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
         render.add_systems(bevy::render::Render, render_held.in_set(bevy::render::RenderSystems::Cleanup));
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default() })
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default(), rows: None })
         .add_systems(PostStartup, move |mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
@@ -1097,6 +1133,73 @@ fn print_map(world: &World, note: &str) {
             .collect();
         println!("script: graph: {} lines ({}), painted {} times, the last in {:.1} ms and the longest in {:.1} ms, {} pins", lines.len(), lines.join(", "), g.painted, g.paint_ms.0, g.paint_ms.1, g.pins.len());
     }
+}
+
+/// The goods list's rows on screen, each by what it is ("good coal", "group 3") and its top in
+/// logical pixels, in the list's order.
+fn goods_rows(world: &mut World) -> Vec<(String, f32)> {
+    let mut out = Vec::new();
+    let mut q = world.query::<(Entity, &bevy::ui::UiGlobalTransform, &bevy::ui::ComputedNode, Option<&GoodRow>, Option<&crate::goods_list::GroupRow>, Option<&crate::goods_list::SectionRow>, Option<&crate::goods_list::StepRow>)>();
+    let book = &world.resource::<Data>().r.goods;
+    let found: Vec<(Entity, String, f32)> = q
+        .iter(world)
+        .filter_map(|(e, gt, node, good, group, section, step)| {
+            let name = match (good, group, section, step) {
+                (Some(g), ..) => format!("good {}", book.names.get(g.0).map_or("?", |n| n.as_str())),
+                (_, Some(g), ..) => format!("group {}", book.key.groups.get(g.0).map_or("?", |x| x.name.as_str())),
+                (_, _, Some(s), _) => format!("section {}", book.key.sections.get(s.0).map_or("?", |x| x.name.as_str())),
+                (_, _, _, Some(s)) => format!("step {}", s.0),
+                _ => return None,
+            };
+            let top = (gt.translation.y - node.size.y / 2.0) * node.inverse_scale_factor;
+            Some((e, name, top))
+        })
+        .collect();
+    for (e, name, top) in found {
+        if shown(world, e) {
+            out.push((name, top));
+        }
+    }
+    out.sort_by(|a, b| a.1.total_cmp(&b.1));
+    out
+}
+
+/// The heights of the side panel's body and of the good's card, in logical pixels, where shown.
+fn panel_heights(world: &mut World) -> Vec<f32> {
+    let mut q = world.query_filtered::<(Entity, &bevy::ui::ComputedNode), With<ui::PanelBody>>();
+    let all: Vec<(Entity, f32)> = q.iter(world).map(|(e, n)| (e, n.size.y * n.inverse_scale_factor)).collect();
+    all.into_iter().filter(|(e, _)| shown(world, *e)).map(|(_, h)| h).collect()
+}
+
+/// The rows now against the last: how many there are, how many moved and by how much at most,
+/// how many came and went, and whether the panel kept its height.
+fn rows_said(was: Option<&(Vec<(String, f32)>, Vec<f32>)>, now: &[(String, f32)], heights: &[f32]) -> String {
+    let mut s = format!("{} rows on screen", now.len());
+    let Some((before, h0)) = was else { return s };
+    let mut moved = Vec::new();
+    for (name, top) in now {
+        if let Some((_, t0)) = before.iter().find(|(n, _)| n == name) {
+            if (top - t0).abs() > 0.5 {
+                moved.push((name.clone(), top - t0));
+            }
+        }
+    }
+    let new: Vec<&str> = now.iter().filter(|(n, _)| !before.iter().any(|(b, _)| b == n)).map(|(n, _)| n.as_str()).collect();
+    let gone: Vec<&str> = before.iter().filter(|(n, _)| !now.iter().any(|(b, _)| b == n)).map(|(n, _)| n.as_str()).collect();
+    let most = moved.iter().map(|m| m.1.abs()).fold(0.0f32, f32::max);
+    s.push_str(&format!("; since the last: {} moved (by {most:.0} px at most), {} new, {} gone", moved.len(), new.len(), gone.len()));
+    if !moved.is_empty() {
+        s.push_str(&format!(" [moved: {}]", moved.iter().take(6).map(|m| format!("{} {:+.0}", m.0, m.1)).collect::<Vec<_>>().join(", ")));
+    }
+    if !new.is_empty() {
+        s.push_str(&format!(" [new: {}]", new.iter().take(6).copied().collect::<Vec<_>>().join(", ")));
+    }
+    if !gone.is_empty() {
+        s.push_str(&format!(" [gone: {}]", gone.iter().take(6).copied().collect::<Vec<_>>().join(", ")));
+    }
+    let same = h0.len() == heights.len() && h0.iter().zip(heights).all(|(a, b)| (a - b).abs() <= 0.5);
+    s.push_str(&if same { "; the panel kept its height".to_string() } else { format!("; the panel's height went from {h0:.0?} to {heights:.0?}") });
+    s
 }
 
 /// The thing of one kind that the pointer could reach, chosen by `want`: on
@@ -2059,6 +2162,67 @@ fn step(world: &mut World, sc: &mut Script) {
                     MarketsShow::Work => "half:work",
                 };
                 match find_marked::<MarketsChip>(world, what, |c| c.0 == half) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::Rows(note) => {
+                if !sc.begun {
+                    sc.begun = true;
+                    sc.frames = CATCH_UP;
+                }
+                done = sc.frames == 0;
+                sc.frames = sc.frames.saturating_sub(1);
+                if done {
+                    let now = goods_rows(world);
+                    let heights = panel_heights(world);
+                    let said = rows_said(sc.rows.as_ref(), &now, &heights);
+                    println!("script: rows{}: {said}", if note.is_empty() { String::new() } else { format!(" [{note}]") });
+                    sc.rows = Some((now, heights));
+                }
+            }
+            Step::Find(words) => {
+                let mut s = world.resource_mut::<crate::search::Search>();
+                match words {
+                    // (words typed take the keyboard; none, as find: alone, empty the field and let it go)
+                    Some(w) => {
+                        s.set(crate::search::GOODS, &w);
+                        s.focus = (!w.is_empty()).then_some(crate::search::GOODS);
+                    }
+                    None => {
+                        s.focus = None;
+                        s.enter = Some(crate::search::GOODS);
+                    }
+                }
+                frame = true;
+            }
+            Step::By(by) => {
+                match find_marked::<crate::goods_list::ByChip>(world, &format!("by:{by:?}").to_lowercase(), |c| c.0 == by) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
+            Step::Index(words) => {
+                let book = &world.resource::<Data>().r.goods;
+                let w = words.to_ascii_lowercase();
+                let to: Option<Option<usize>> = if w == "all" {
+                    Some(None)
+                } else {
+                    book.key.sections.iter().position(|s| s.label.eq_ignore_ascii_case(&w) || s.name.eq_ignore_ascii_case(&w)).or_else(|| crate::goods_list::STEPS.iter().position(|s| s.eq_ignore_ascii_case(&w))).map(Some)
+                };
+                match to {
+                    Some(to) => match find_marked::<crate::goods_list::IndexChip>(world, &format!("index:{words}"), |c| c.0 == to) {
+                        Ok(e) => press(world, sc, e),
+                        Err(why) => println!("script: no click: {why}"),
+                    },
+                    None => println!("script: no click: index:{words}: no section or step of that name"),
+                }
+                frame = true;
+            }
+            Step::FindGood => {
+                match find_marked::<crate::overlay::FindGood>(world, "findgood", |_| true) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
                 }

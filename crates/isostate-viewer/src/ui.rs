@@ -102,8 +102,8 @@ pub fn accent(sandbox: bool) -> Color {
     }
 }
 
-/// A rounded chip button.
-pub fn chip_button<C: Component>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, on: bool, accent: Color, marker: C) {
+/// A rounded chip button (its marker may bring its tooltip with it).
+pub fn chip_button<B: Bundle>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, on: bool, accent: Color, marker: B) {
     let mut e = p.spawn((
         Node { padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
         BackgroundColor(if on { accent } else { BTN }),
@@ -782,7 +782,10 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                 // the region's people and its works standing, for the year on the clock
                 row.spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::End, row_gap: Val::Px(2.0), padding: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|col| {
                     let slot = |col: &mut ChildSpawnerCommands, i: usize, ic: &Handle<Image>| {
-                        col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(4.0), ..default() }).with_children(|r| {
+                        // each with its history in its tooltip (spark.rs)
+                        let (term, series, says) = if i == 0 { ("People", "pop", "Everyone in the region.") } else { ("Firms", "firms", "The firms and shops at work.") };
+                        let tip = crate::tips::Tip::new(term, crate::tips::TipBody { term: term.into(), says: crate::words::plain(says), small: true, spark: Some(crate::spark::Spark::one(crate::spark::Src::Series(series.into(), crate::spark::Fig::Count))), ..default() });
+                        col.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(4.0), ..default() }, Interaction::default(), tip)).with_children(|r| {
                             r.spawn(crate::icons::icon(ic, 14.0, MUTED));
                             r.spawn((text(f, "", 13.5, INK), TextLayout::default().with_no_wrap(), FortuneSlot(i)));
                         });
@@ -895,7 +898,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                         ]);
                         group(left, "Read the map", &[
                             ("M", "Next map view. Shift+M goes back"),
-                            ("G", "Next good or deposit. Shift+G goes back"),
+                            ("G", "Next good, or kind of ground, on the map. Shift+G goes back"),
+                            ("C", "Cut the land away to see the mines. C again puts it back"),
                             ("T", "Toggle miniature focus"),
                         ]);
                     });
@@ -1168,11 +1172,17 @@ pub fn row_colours(mut q: Query<(&Interaction, &RowHover, &mut BackgroundColor),
 #[allow(clippy::too_many_arguments)]
 fn markets_clicks(
     mut ui: ResMut<UiState>,
+    data: Res<Data>,
+    tl: Res<Timeline>,
+    mut search: ResMut<crate::search::Search>,
     rows: Query<(&Interaction, &GoodRow), Changed<Interaction>>,
     sections: Query<(&Interaction, &crate::goods_list::SectionRow), Changed<Interaction>>,
     groups: Query<(&Interaction, &crate::goods_list::GroupRow), Changed<Interaction>>,
+    steps: Query<(&Interaction, &crate::goods_list::StepRow), Changed<Interaction>>,
+    browse: Query<(&Interaction, Option<&crate::goods_list::ByChip>, Option<&crate::goods_list::IndexChip>), (Changed<Interaction>, Or<(With<crate::goods_list::ByChip>, With<crate::goods_list::IndexChip>)>)>,
     chips: Query<(&Interaction, &MarketsChip), Changed<Interaction>>,
     months: Query<(&Interaction, &MonthsChip), Changed<Interaction>>,
+    mut seen: Local<u64>,
 ) {
     for (i, c) in &months {
         if *i == Interaction::Pressed && ui.by_month != c.0 {
@@ -1180,19 +1190,26 @@ fn markets_clicks(
             ui.dirty += 1;
         }
     }
+    // a good's row opens its card, and only that (Stella, 20 December 2026: "Opening the card
+    // both expands the tab and opens the card"); its history is in its tooltips (spark.rs)
     for (i, g) in &rows {
         if *i == Interaction::Pressed {
             ui.card.open(isostate_core::goods_groups::Set::Good(g.0));
-            ui.good = if ui.good == Some(g.0) { None } else { Some(g.0) };
+            ui.good = Some(g.0);
             // (the map follows the good opened: overlay.rs, `follow_trail`)
             ui.dirty += 1;
         }
     }
+    let key = &data.r.goods.key;
     for (i, s) in &sections {
         if *i == Interaction::Pressed {
-            // (whether the list is past the fold, as it was last drawn: `goods_list::lines`)
-            let long = ui.goods_long;
-            ui.goods_folds.section(s.0, long);
+            ui.goods_folds.section(s.0, crate::goods_list::long_by_kind(key));
+            ui.dirty += 1;
+        }
+    }
+    for (i, s) in &steps {
+        if *i == Interaction::Pressed {
+            ui.goods_folds.step(s.0, crate::goods_list::long_by_chain(key));
             ui.dirty += 1;
         }
     }
@@ -1202,9 +1219,44 @@ fn markets_clicks(
             ui.dirty += 1;
         }
     }
+    for (i, by, index) in &browse {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        if let Some(by) = by {
+            ui.goods_folds.by = by.0;
+            search.clear(crate::search::GOODS);
+        }
+        if let Some(to) = index {
+            let (long, all) = match ui.goods_folds.by {
+                crate::goods_list::By::Kind => (crate::goods_list::long_by_kind(key), key.sections.len()),
+                crate::goods_list::By::Chain => (crate::goods_list::long_by_chain(key), crate::goods_list::STEPS.len()),
+            };
+            ui.goods_folds.jump(to.0, long, all);
+        }
+        ui.dirty += 1;
+    }
     for (i, c) in &chips {
         if *i == Interaction::Pressed && ui.markets != c.0 {
             ui.markets = c.0;
+            ui.dirty += 1;
+        }
+    }
+    // the search over the goods: the list is drawn again as the words change, and Enter opens
+    // the first good found
+    if search.version != *seen {
+        *seen = search.version;
+        ui.dirty += 1;
+    }
+    if search.enter == Some(crate::search::GOODS) {
+        search.enter = None;
+        let r = &data.r;
+        let k = (tl.t.floor() as usize).min(r.ny.saturating_sub(1));
+        let listed = crate::goods_list::listed(&r.goods, r, k * 12 + 11);
+        let first = crate::goods_list::found_lines(&r.goods, &listed, search.of(crate::search::GOODS)).into_iter().find_map(|l| if let crate::goods_list::Line::Good(g, _) = l { Some(g) } else { None });
+        if let Some(g) = first {
+            ui.card.open(isostate_core::goods_groups::Set::Good(g));
+            ui.good = Some(g);
             ui.dirty += 1;
         }
     }
@@ -1797,6 +1849,7 @@ fn panel_rebuild(
     // what the Hand and Rules tabs read, in their own files (stages 5 and 6 add to them there)
     hand: crate::hand_tab::HandParams,
     rules: crate::rulebook::RulesParams,
+    search: Res<crate::search::Search>,
 ) {
     let _frames = crate::frames::span(crate::frames::Sys::Panel);
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
@@ -1809,7 +1862,12 @@ fn panel_rebuild(
         Some(Tab::News) | Some(Tab::Hand) => data.r.header.events.len(),
         _ => 0,
     };
-    let key = (ui.tab, k, ui.news, ui.dirty, month);
+    // (the card open is part of what the goods list shows: its good's row is lit)
+    let card = match ui.card.here() {
+        Some(isostate_core::goods_groups::Set::Good(g)) => g as u64 + 1,
+        _ => 0,
+    };
+    let key = (ui.tab, k, ui.news, ui.dirty.wrapping_add(card << 40), month);
     if ui.built == Some(key) {
         return;
     }
@@ -1859,7 +1917,12 @@ fn panel_rebuild(
         Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows),
         Tab::Markets => {
             let meals = region_meals(hand.told.as_deref(), live.is_some() && k >= data.latest());
-            goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, meals));
+            // the good whose card is open is lit in the list
+            let open = match ui.card.here() {
+                Some(isostate_core::goods_groups::Set::Good(g)) => Some(g),
+                _ => ui.good.filter(|_| !ui.card.is_open()),
+            };
+            goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, open, &ui.goods_folds, &search), by_month, accent, meals));
         }
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
@@ -1938,7 +2001,7 @@ fn chip(p: &mut ChildSpawnerCommands, c: Color) {
     p.spawn((Node { width: Val::Px(9.0), height: Val::Px(9.0), margin: UiRect::top(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(5.0)), flex_shrink: 0.0, ..default() }, BackgroundColor(c)));
 }
 
-pub fn small_button<C: Component>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, marker: C) {
+pub fn small_button<B: Bundle>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, marker: B) {
     p.spawn((button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, marker)).with_children(|b| {
         b.spawn(text(f, label, 13.0, INK));
     });
@@ -2021,7 +2084,8 @@ fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: us
                     l.spawn(text(f, &format!("since {}", town.founded), 12.0, MUTED));
                 }
             });
-            row.spawn(text(f, &format!("{} people", short_count(people)), 13.0, MUTED));
+            let tip = crate::tips::Tip::new(format!("{} people", town.name), crate::tips::TipBody { term: town.name.clone(), value: Some(format!("{} people", thousands(people))), says: crate::words::plain("Everyone who buys and sells at its market."), small: true, spark: Some(crate::spark::Spark::one(crate::spark::Src::Town(t, crate::spark::TownOf::People))), ..default() });
+            row.spawn((text(f, &format!("{} people", short_count(people)), 13.0, MUTED), tip));
         });
     }
 }
@@ -2141,18 +2205,8 @@ fn short_count(v: f32) -> String {
     if v >= 999_500.0 { format!("{:.1}m", v / 1e6) } else if v >= 9_999.5 { format!("{:.0}k", v / 1e3) } else { thousands(v) }
 }
 
-/// A quantity that may be small: 0.42, 3.6, 1,204, 412k.
-fn short_qty(v: f32) -> String {
-    if v >= 99.95 { short_count(v) } else if v >= 9.995 { format!("{v:.1}") } else { format!("{v:.2}") }
-}
-
 /// Room for a chart inside the side panel.
 const CHART_W: f32 = 342.0;
-
-/// A small round dot of a line's colour, for the key above a chart.
-fn key_dot(p: &mut ChildSpawnerCommands, c: Color) {
-    p.spawn((Node { width: Val::Px(8.0), height: Val::Px(8.0), border_radius: BorderRadius::all(Val::Px(4.0)), flex_shrink: 0.0, ..default() }, BackgroundColor(c)));
-}
 
 /// The inspector has the latest month only. An earlier year or a
 /// recording can still show the charts, but has no such reading.
@@ -2289,40 +2343,10 @@ impl MonthSpan {
     }
 }
 
-/// A good's history, under its row: its price in ink and how much of it is
-/// made in the accent's colour, each with a scale of its own.
-#[allow(clippy::too_many_arguments)]
-fn good_chart(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, by_month: Option<usize>, name: &str, accent: Color) {
-    let span = by_month.map(|m| MonthSpan::of(r, m));
-    let (mut price, made, k, first_year) = match &span {
-        Some(sp) => (sp.values(r, &format!("price_{name}")), sp.values(r, &format!("out_{name}")), sp.mark, sp.first_year),
-        None => (replay::yearly(r, &format!("price_{name}")), replay::yearly(r, &format!("out_{name}")), k, r.y0),
-    };
-    // the years before anyone made it have a price in the record that nothing was sold at (town gas
-    // before the first gasworks): the line begins where the making does
-    if span.is_none() {
-        unsold_until_made(&mut price, &made);
-    }
-    let acc = accent.to_srgba().to_u8_array();
-    let money = |v: f32| crate::overlay::coin(v);
-    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), padding: UiRect::new(Val::Px(0.0), Val::Px(0.0), Val::Px(2.0), Val::Px(8.0)), margin: UiRect::bottom(Val::Px(4.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }, BorderColor::all(RULE))).with_children(|col| {
-        col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), padding: UiRect::left(Val::Px(6.0)), ..default() }).with_children(|row| {
-            key_dot(row, INK);
-            let now = price.get(k).filter(|v| v.is_finite()).map(|&v| money(v)).unwrap_or_else(|| "none sold".into());
-            row.spawn((text(f, &format!("Price {now}"), 13.0, INK), Node { margin: UiRect::right(Val::Px(12.0)), ..default() }));
-            key_dot(row, accent);
-            let now = made.get(k).filter(|v| v.is_finite()).map(|&v| format!("{} a month", short_qty(v))).unwrap_or_else(|| "none".into());
-            row.spawn(text(f, &format!("Made {now}"), 13.0, accent));
-        });
-        let c = crate::chart::Chart { width: CHART_W, height: 88.0, line: &price, second: Some(&made), accent: [acc[0], acc[1], acc[2]], mark: k, years: price.len(), first_year, months: span.is_some() };
-        crate::chart::spawn(col, f, images, &c, &money, &short_qty);
-    });
-}
-
 /// Leave out the prices of the years before any of a good was made, year by
 /// year from the first: they are prices nothing was sold at. A run that does
 /// not hold what was made (`made` empty) keeps them all.
-fn unsold_until_made(price: &mut [f32], made: &[f32]) {
+pub(crate) fn unsold_until_made(price: &mut [f32], made: &[f32]) {
     if made.is_empty() {
         return;
     }
@@ -2337,7 +2361,7 @@ fn unsold_until_made(price: &mut [f32], made: &[f32]) {
 /// is open and the goods list's sections and groups opened. Whether the goods
 /// list is past its fold, as drawn (`goods_list::FOLD_AT`).
 #[allow(clippy::too_many_arguments)]
-fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, meals: Option<&isostate_core::inspect::Group>) -> bool {
+fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds, search): (MarketsShow, Option<usize>, &crate::goods_list::Folds, &crate::search::Search), by_month: Option<usize>, accent: Color, meals: Option<&isostate_core::inspect::Group>) -> bool {
     // three pages, each a button on the rail: the goods, the region's people, its money and work;
     // the first two either by the year or by the month (the Work half's figures are whole years')
     if show != MarketsShow::Work {
@@ -2362,15 +2386,12 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
         }
         MarketsShow::Prices => {}
     }
-    // the goods by goods group (goods_list.rs), a good's history under its row when it is open
+    // the goods by goods group or by the chain, or as a search finds them (goods_list.rs); a
+    // good's history is in its row's tooltips (spark.rs)
     let book = &r.goods;
     let prices = crate::goods_list::prices(book, r);
-    let cx = crate::goods_list::Ctx { f, icons, r, book, k, by_month, prices: &prices };
-    let long = crate::goods_list::draw(p, &cx, folds, open, &mut |p, gd| {
-        if let Some(i) = book.real.get(gd).copied().flatten() {
-            good_chart(p, f, images, r, k, by_month, &r.header.goods[i].name, accent);
-        }
-    });
+    let cx = crate::goods_list::Ctx { f, icons, r, book, k, by_month, prices: &prices, accent };
+    let long = crate::goods_list::draw(p, &cx, folds, open, search);
     // what investors are building now
     let year = r.y0 + k as i32;
     let mut by_method: std::collections::BTreeMap<usize, (usize, f32)> = Default::default();
@@ -2621,8 +2642,8 @@ mod tests {
         assert!(line_width("No output yet", FIGURE_SIZE) <= PRICE_W + OUTPUT_W + UNMET_W + 2.0 * GAP);
     }
 
-    /// The list of goods at today's 30 and at the made-up 300: every good is
-    /// reached, in three clicks at most from the panel, and the fold rule
+    /// The list of goods at today's 30 and at the made-up 300: every good known
+    /// is reached, in three clicks at most from the panel, and the fold rule
     /// holds on both sides of its count.
     #[test]
     fn every_good_is_reached_at_thirty_goods_and_at_three_hundred() {
@@ -2639,15 +2660,11 @@ mod tests {
             let (lines0, long) = lines(key, &listed, &Folds::default());
             assert_eq!(long, want_long, "{} goods", key.group_of.len());
             if long {
-                // shut, it is a line a section and the foot
-                assert!(lines0.iter().all(|l| matches!(l, Line::Section(_) | Line::Foot)));
+                // shut, it is a line a section
+                assert!(lines0.iter().all(|l| matches!(l, Line::Section(_))));
             }
+            // every good known, made or not, is reached
             for g in 0..key.group_of.len() {
-                if listed[g] != Listed::Yes {
-                    // in the foot, which is on the list from the start
-                    assert!(lines0.contains(&Line::Foot));
-                    continue;
-                }
                 // click what stands between the panel and the good, then the good
                 let mut folds = Folds::default();
                 let mut clicks = 0;

@@ -9,7 +9,7 @@ Stella, 18 December 2026, in a talk: "I think I've realized the map view for me,
 ![The map today, January 1795: the price of grain, one view of ten, and the region one colour](img/map-views-today.jpg)
 
 - **One view at a time.** The column is ten round buttons (`overlay.rs`, `Overlay::ALL`). Prices with traffic, or rent with reach, cannot be seen together. Traffic is a view of its own, so no wash lies under its ribbons.
-- **A good is stepped to.** Back and Next walk 300 goods one by one. The goods list sets the good too, but the map does not say so until the legend is read.
+- **A good is stepped to.** Back and Next walk 300 goods one by one. The goods list sets the good too, but the map does not say so until the legend is read. (Since 20 December the column names its good on a button over its three questions, which opens the good's card over the goods list, with the list's search, index and chain one step back; the column's search finds a good by its name, G and Shift and G step, and Back and Next stay for the kinds of ground: "The column made easier", below.)
 - **Totals painted over areas.** Output paints a town's whole output over its ground, so a large thin area looks important.
 - **No graph.** A square's figure is one row in the panel. To see how it moved you scrub the years and remember.
 - **Little time.** Five views have a Trend of 5, 10 or 30 years. Nothing counts change since a year you choose, plays the years on the map, or sets two years side by side.
@@ -178,6 +178,7 @@ Stella played on 20 December and found the map views "really hard to use". Read 
 - **Three questions of the good first.** Who makes it (a new stack: output by market area, the towns as discs sized by what they made, the figure under each name), Where it goes (the trade's arcs over the price) and What it costs (a new stack: the price, with the figure under each town's name). The good is the trail's, set by the goods list or the search.
 - **Groups, and the rest folded.** The land (six views) and the people (five), then More views for the other eleven. A view of the folded part chosen unfolds them.
 - **The key over the list.** A view chosen shows its name and the key of its main row above the list, so the next view is one click. The rows, the base and the legend's chips (range, scale, change, compare, unit) wait behind Layers; Done puts them away.
-- **No Back and Next.** They cannot reach three hundred goods. G still steps on and Shift and G back.
+- **No Back and Next for a good.** They cannot reach three hundred goods. The good's name heads its three questions as a button that opens its card over the goods list (the goods window's, merged here): Made from and Goes into walk the chain with the map following, and the card's trail goes back to the list, its search, index and chain. The column's search finds a good by its name as it finds a view. G still steps on and Shift and G back. The kinds of ground keep Back and Next: there are 67 of them against 300 goods, and a step passes over those the region lacks.
+- **The keys in the tooltips.** The head is Map, Cut and, with a view on, Plain map; M and C are told when the pointer rests on them.
 
 Nothing of the stacks themselves changed, so every view of the list paints what it painted.
