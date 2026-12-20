@@ -698,13 +698,13 @@ pub fn default_params() -> Params {
         pump_boost: 2.0,
         wagon_input: 0.002,
         wagon_boost: 0.6,
-        // farm machinery's lift on the farm, a unit of the machines' quality q: at
-        // the ceiling q = 4 a farm takes a quarter of the hand's hours an acre (56 hours an
-        // acre of wheat in 1800 and 15 in 1900, Historical Statistics of the United States,
-        // series K 445, as the ceiling reads it, data/content.toml), and the same harvest on a
-        // quarter of the hours is 4^(1 - alpha) times the farm's make, the farm's alpha 0.2221
-        // (matter's rent): (4^0.7779 - 1) / 4 = 0.485
-        farm_mach_boost: 0.485,
+        // farm machinery's lift on the farm, a unit of the machines' quality q above 1 (its
+        // line rides q - 1): at q = 1 a farm takes the hand's hours an acre and at the
+        // ceiling q = 4 a quarter of them (56 hours an acre of wheat in 1800 and 15 in 1900,
+        // Historical Statistics of the United States, series K 445, as the ceiling reads it,
+        // data/content.toml), and the same harvest on a quarter of the hours is 4^(1 - alpha)
+        // times the farm's make, the farm's alpha 0.2221 (matter's rent): (4^0.7779 - 1) / 3 = 0.6467
+        farm_mach_boost: 0.6467,
         farm_mach_input: 0.0004,
         // land market
         land_theta: 3.0,
