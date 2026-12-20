@@ -1005,3 +1005,20 @@ the first coronary care units (Toronto and Kansas City, 1962) watched every pati
 monitor (data/abroad_history.toml's sources), its trace drawn on a cathode-ray tube and raised by amplifiers,
 and the electrocardiograph, the X-ray set and the incubator were the hospital's electrical goods before it
 (from memory). The parents are antibiotics and the vacuum tube works."""
+
+# ------------------------------------------------------------------------------------------------ the hand's way
+# What a person has to make a thing with at home: hand tools and a hearth (docs/designs/supply.md, piece 2;
+# src/hand_way.rs). A row of matter that asks for no more is a hand's way of its good, with no plant bill and no
+# least size.
+[hand]
+# The hottest a hearth works at: matter's own bloomery, which reduces iron at 1200 C in a clay shaft blown by bellows
+# ("wrought iron by bloomery"), the hottest work a smith's or a bloomer's hearth did by hand. A crucible's steel
+# (1600 C) and a blast furnace's iron want a furnace blown by a wheel or an engine.
+hearth_c = 1200
+# The crafts of a hearth or a home among matter's keys (src/capability.rs, KEYS): the bellows and the oldest crafts
+# of fire (refining by fire, the cupel, mercury), which matter's own `Capability::ancient` names as what came before
+# any works; and the home's own hearths (data/warmth.toml). Every other key stands for a machine, an engine or a
+# works' process.
+keys = ["bellows", "fire_refining", "cupellation", "amalgamation", "hearth_grate", "hearth_rumford", "hearth_range", "hearth_stove"]
+# The work of a wheel, a windmill, a horse or an engine is done by hand at matter's row for a person's work.
+work_row = "a man's work"

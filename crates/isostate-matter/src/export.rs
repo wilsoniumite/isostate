@@ -54,6 +54,7 @@ pub struct Choices {
     pub buyer: Vec<Buyer>,
     #[serde(default)]
     pub idea: Vec<Idea>,
+    pub hand: crate::hand_way::Rule,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -209,7 +210,7 @@ pub struct Export {
     pub notes: Vec<String>,
 }
 
-pub const WRITTEN: [&str; 5] = ["content.toml", "tasks.toml", "market_tasks.toml", "groups.toml", "markets.csv"];
+pub const WRITTEN: [&str; 6] = ["content.toml", "tasks.toml", "market_tasks.toml", "groups.toml", "markets.csv", "by_hand.toml"];
 
 /// The repository's root: the folder above `crates/` from this crate.
 pub fn root() -> PathBuf {
@@ -766,7 +767,13 @@ pub fn export(root: &Path) -> Result<Export, String> {
     notes.push(format!("ores, broken ores and concentrates left as goods (each has two buyers or more): {}{}", steps.len(), if steps.is_empty() { String::new() } else { format!(": {}", steps.join(", ")) }));
 
     // ---- the files
-    let files = write(&mx, &ch, &base, &cards, &prices, &by, &sectors, &need)?;
+    let mut files = write(&mx, &ch, &base, &cards, &prices, &by, &sectors, &need)?;
+
+    // ---- the hand's way of every good a works makes (docs/designs/supply.md, piece 2)
+    let map = world_map(&mx, &base_map, &market, &loads)?;
+    let (by_hand, hand_notes) = hand_ways(&mx, &ch, &world, &map, tools_h, &cache)?;
+    files.push(("by_hand.toml".into(), by_hand));
+    notes.extend(hand_notes);
     Ok(Export { files, notes })
 }
 
@@ -1558,4 +1565,179 @@ pub fn kind_of(mx: &Matter, g: usize) -> &'static str {
 /// The export's files against those in `data/matter/`: the names of those that differ.
 pub fn differ(root: &Path, files: &[(String, String)]) -> Vec<String> {
     files.iter().filter(|(n, text)| read(&root.join("data").join("matter").join(n)).ok().as_deref() != Some(text.as_str())).map(|(n, _)| n.clone()).collect()
+}
+
+// ------------------------------------------------------------------------------------------------ the hand's ways
+
+/// One good's hand's way, as `by_hand.toml` writes it.
+struct HandWay {
+    good: String,
+    year: i32,
+    row: String,
+    /// hours a load by hand: this step and the steps folded into it, matter's own, with the rents of their ground
+    hours: f64,
+    inputs: BTreeMap<String, f64>,
+    heat: f64,
+    tools: f64,
+    ground: BTreeMap<String, f64>,
+    /// hours a load made wholly by hand from what the ground gives, every step by hand (`hand_way::prices`)
+    whole: f64,
+    /// hours a load by matter's cheapest way in the same decade, by hand or not
+    cheapest: f64,
+    folds: Vec<String>,
+}
+
+/// The hand's way of every good a works of the world makes (docs/designs/supply.md, piece 2), and the file that
+/// writes them, `by_hand.toml`. For each such good: the first decade, from its own first year, in which a person with
+/// hand tools and a hearth could make it (`hand_way`); of matter's goods that stand for it, the one cheapest by hand
+/// then; its cheapest hand's way, and every good of matter it takes that is none of the world's folded through that
+/// good's own cheapest hand's way, as a card folds (`card`). What is a good of the world is bought. A good with no
+/// hand's way in any decade, or whose fold would need a step that is none, has none, and is listed.
+fn hand_ways(mx: &Matter, ch: &Choices, world: &Game, map: &Map, tools_h: f64, cache: &std::cell::RefCell<BTreeMap<i32, crate::solve::Prices>>)
+    -> Result<(String, Vec<String>), String> {
+    let marks = crate::hand_way::marks(&mx.hm, &ch.hand)?;
+    let hand_menu = crate::hand_way::menu(&mx.hm);
+    let n = mx.hm.rows.len();
+    // each decade: the rows it allows, its prices with the world's goods bought at matter's cheapest way of the
+    // decade and the rest made by hand, and the prices with everything made by hand
+    let decade: std::cell::RefCell<BTreeMap<i32, (Vec<bool>, crate::solve::Prices, crate::solve::Prices)>> = std::cell::RefCell::new(BTreeMap::new());
+    let at = |y: i32| -> std::cell::Ref<'_, (Vec<bool>, crate::solve::Prices, crate::solve::Prices)> {
+        if !decade.borrow().contains_key(&y) {
+            let cap = crate::history::capability(y, &mx.e.top);
+            let allowed = mx.hm.allowed(&cap);
+            let bought: Vec<(usize, f64)> = {
+                let p = mx.prices_at(cache, y);
+                map.of.keys().filter(|&&g| p.p[g].is_finite()).map(|&g| (g, p.p[g])).collect()
+            };
+            let mixed = crate::hand_way::prices(&hand_menu, &marks, &allowed, &mx.rents, &bought);
+            let whole = crate::hand_way::prices(&hand_menu, &marks, &allowed, &mx.rents, &[]);
+            decade.borrow_mut().insert(y, (allowed, mixed, whole));
+        }
+        std::cell::Ref::map(decade.borrow(), |c| &c[&y])
+    };
+    // the goods a works makes, each with the first year one of its works is known
+    let land: BTreeSet<&str> = world.sectors.iter().map(|s| s.good.as_str()).collect();
+    let mut made: BTreeMap<String, i32> = BTreeMap::new();
+    for m in world.methods.iter().filter(|m| !m.output.is_empty() && !land.contains(m.output.as_str())) {
+        let y = if m.known { 1750 } else { m.target.unwrap_or(1751) as i32 };
+        let e = made.entry(m.output.clone()).or_insert(y);
+        *e = (*e).min(y);
+    }
+    let mut stands: BTreeMap<&str, Vec<(usize, f64)>> = BTreeMap::new();
+    for (&g, (w, per)) in &map.of {
+        stands.entry(w.as_str()).or_default().push((g, *per));
+    }
+    let soil: BTreeSet<usize> = ["nat:N", "nat:K", "nat:P"].iter().filter_map(|k| mx.good(k)).collect();
+    let (mut ways, mut none) = (Vec::new(), Vec::new());
+    'good: for (w, &first) in &made {
+        let Some(gs) = stands.get(w.as_str()) else {
+            none.push(format!("{w} (no good of matter's stands for it)"));
+            continue;
+        };
+        let from = (first.max(1750) + 9) / 10 * 10;
+        for year in (from..=2050).step_by(10) {
+            let d = at(year);
+            let (allowed, mixed, whole_p) = (&d.0, &d.1, &d.2);
+            // of matter's goods that stand for it, the one cheapest a load by its best hand's way
+            let Some((g, per, r)) = gs.iter().filter(|(_, per)| *per > 0.0)
+                .filter_map(|&(g, per)| crate::hand_way::best_row(&mx.hm, &marks, allowed, &mixed.p, &mx.rents, g).map(|(r, c)| (g, per, r, c * per)))
+                .min_by(|a, b| a.3.total_cmp(&b.3)).map(|(g, per, r, _)| (g, per, r)) else { continue };
+            let fold: BTreeMap<usize, usize> = mixed.best.iter().enumerate().filter_map(|(i, b)| b.filter(|&b| b < n).map(|b| (i, b))).collect();
+            let whole = whole_p.p[g] * per;
+            let ph = mixed.p.clone();
+            drop(d);
+            let row = &mx.hm.rows[r];
+            let q = row.out_of(g) - row.in_of(g);
+            let s = per / q;
+            let f = Folder { mx, map, fold, count: BTreeMap::new(), depth: ch.load.fold_depth, year, best: cache, fold_inv: true, soil: soil.clone() };
+            let mut acc = Acc::default();
+            acc.add_row(mx, r, s);
+            for &(i, a) in &row.ins {
+                if i != g {
+                    f.take(&mut acc, i, a * s, false, 1);
+                }
+            }
+            // every step folded must be a hand's way: a good with none at the year fell back on matter's best
+            for (key, (rname, _)) in &acc.folds {
+                let ok = mx.good(key).and_then(|fg| f.fold.get(&fg)).is_some_and(|&fr| mx.hm.rows[fr].name == *rname);
+                if !ok {
+                    none.push(format!("{w} (its hand's way of {year} takes {key}, which no hand's way makes)"));
+                    continue 'good;
+                }
+            }
+            if !acc.dropped.is_empty() {
+                none.push(format!("{w} (its hand's way of {year} drops {})", acc.dropped.keys().cloned().collect::<Vec<_>>().join(", ")));
+                continue 'good;
+            }
+            // the row's other outputs take their share of its cost by their worth made by hand
+            let v_main = per * ph[g];
+            let v_other: f64 = row.outs.iter().filter(|o| o.0 != g && ph[o.0].is_finite()).map(|o| o.1 * s * ph[o.0]).sum();
+            let share = if v_other > 0.0 && v_main > 0.0 { v_main / (v_main + v_other) } else { 1.0 };
+            let hours = (acc.labour_h() + acc.rent) * share;
+            let inputs: BTreeMap<String, f64> = acc.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * share)).collect();
+            let mut ground = BTreeMap::new();
+            for (site, amount) in &acc.sites {
+                *ground.entry(field_of(ch, site).unwrap_or_else(|| format!("?{site}"))).or_insert(0.0) += amount * share;
+            }
+            let cheapest = mx.prices_at(cache, year).p[g] * per;
+            ways.push(HandWay {
+                good: w.clone(), year, row: row.name.clone(), hours, inputs, heat: acc.heat * share, tools: hours * ch.load.tool_months / tools_h, ground, whole, cheapest,
+                folds: acc.folds.iter().map(|(k, (rn, a))| format!("{k} {} by {rn:?}", sig(*a, 5))).collect(),
+            });
+            continue 'good;
+        }
+        none.push(format!("{w} (no hand's way in any decade from {from})"));
+    }
+
+    // ---- the file
+    let in_1750: Vec<&String> = made.iter().filter(|(_, y)| **y <= 1750).map(|(w, _)| w).collect();
+    let by_hand_1750 = ways.iter().filter(|h| h.year == 1750 && in_1750.contains(&&h.good)).count();
+    let fmt = |x: f64| format!("{}", sig(x, 9));
+    let table = |m: &BTreeMap<String, f64>| format!("{{ {} }}", m.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| format!("{k} = {}", fmt(*v))).collect::<Vec<_>>().join(", "));
+    let mut t = String::new();
+    let _ = writeln!(t, "# MADE AT HOME: each good a works makes, made by hand (docs/designs/supply.md, piece 2). Written by the export; do not");
+    let _ = writeln!(t, "# edit it by hand:\n#\n#   cargo run -p isostate-matter -- compile\n#");
+    let _ = writeln!(t, "# A hand's way is a row of matter a person can work with hand tools and a hearth: no engine, no current, no heat over");
+    let _ = writeln!(t, "# {} C, no key but the hearth's crafts, no shaft or well, and the work of a wheel or a horse done by hand at {:?}", ch.hand.hearth_c, ch.hand.work_row);
+    let _ = writeln!(t, "# (crates/isostate-matter/src/hand_way.rs; the choices in data/choices.toml, [hand]). It has no plant bill and no least");
+    let _ = writeln!(t, "# size: a works' card is written for a works at its usual size, and this is not one. Each entry is a load of the good,");
+    let _ = writeln!(t, "# made in the first decade a hand could, from the good's first year:");
+    let _ = writeln!(t, "#   hours    matter's hours by hand, this step and every step of a good that is none of the world's, folded in");
+    let _ = writeln!(t, "#   labor    the same in worker-months ({HOURS_A_MONTH} hours a month)");
+    let _ = writeln!(t, "#   inputs   the world's goods it takes, bought; heat, the core's units of heat (timber's 1.0), at a hearth");
+    let _ = writeln!(t, "#   tools    the hands' tools it holds a load of monthly making: {} of their wages, as every works holds", if ch.load.tool_months == 1.0 { "a month".to_string() } else { format!("{} months", ch.load.tool_months) });
+    let _ = writeln!(t, "#   ground   what it digs or tills itself, by field");
+    let _ = writeln!(t, "#   whole    hours a load with every step from the ground by hand, rents in (matter's recursion over the hand's ways);");
+    let _ = writeln!(t, "#            none where some step down the chain has no hand's way (a crop ploughed by a beast)");
+    let _ = writeln!(t, "#   cheapest hours a load by matter's cheapest way in that decade, by hand or not, its plant charged as matter charges it");
+    let _ = writeln!(t, "#\n# Goods a works makes: {}; with a hand's way: {}. Known in 1750: {}; with a hand's way in 1750: {}.", made.len(), ways.len(), in_1750.len(), by_hand_1750);
+    let _ = writeln!(t, "# With none ({}):", none.len());
+    for n in &none {
+        let _ = writeln!(t, "#   {n}");
+    }
+    for h in &ways {
+        let _ = writeln!(t, "\n# {}: matter's {:?} ({}); by hand {:.4} hours a load, wholly by hand {:.4}, by the cheapest way {:.4}", h.good, h.row, h.year, h.hours, h.whole, h.cheapest);
+        if !h.folds.is_empty() {
+            let _ = writeln!(t, "# folded: {}", h.folds.join("; "));
+        }
+        let _ = writeln!(t, "[[hand]]\ngood = \"{}\"\nyear = {}\nhours = {}\nlabor = {}", h.good, h.year, fmt(h.hours), fmt(h.hours / HOURS_A_MONTH));
+        if h.inputs.values().any(|v| *v > 0.0) {
+            let _ = writeln!(t, "inputs = {}", table(&h.inputs));
+        }
+        if h.heat > 0.0 {
+            let _ = writeln!(t, "heat = {}", fmt(h.heat));
+        }
+        if h.tools > 0.0 && h.tools.is_finite() {
+            let _ = writeln!(t, "tools = {}", fmt(h.tools));
+        }
+        if !h.ground.is_empty() {
+            let _ = writeln!(t, "ground = {}", table(&h.ground));
+        }
+        if h.whole.is_finite() {
+            let _ = writeln!(t, "whole = {}", fmt(h.whole));
+        }
+        let _ = writeln!(t, "cheapest = {}", fmt(h.cheapest));
+    }
+    let notes = vec![format!("hand's ways: {} of the {} goods a works makes; {} of the {} known in 1750 ({} with none)", ways.len(), made.len(), by_hand_1750, in_1750.len(), none.len())];
+    Ok((t, notes))
 }
