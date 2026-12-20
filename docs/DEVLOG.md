@@ -309,7 +309,20 @@ In the game: News, A dearth of grain and The real wage doubles.
 
 Planet 1's half start now grows with England, 168,051 in 1750 to 200,469 by 1770 (England: 5.7 to 6.4 million) and, on a run a little older, 257,329 by 1810; and then it falls, to 95,052 in 1850 and 38,902 in 1880. What falls is bar iron made at home. The works and the plans ask it as they asked it last month, whatever it costs, no works makes enough, and the hands at home take it up at 277 hours a load: 16,094 hands on it in 1819, a month at home at seven times its floor, and 106 times by 1839, so that the milk, meat and preserved meat made at home grow dear with it and the towns go hungry. Claude's reading: the works' inputs must be asked in the line's passes from the runs it gives them, as the hands' now are, so that a works whose input grows dear runs less and stops asking; that is the next step, not built.
 
-RULERS_TABLE
+The rulers, on the line as it stood at 169b74ef (the half start's 1750: 96,000 to 211,000 people; the settled 270,000; the landing 5,000), to 1900, all 24 histories at once (people; England's grew about five times from 1750 to 1900):
+
+| planet | half 1800 | 1850 | 1900 | settled 1800 | 1850 | 1900 | landfall 1800 | 1850 | 1900 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 166,661 | 51,623 | 9,188 | 283,123 | 71,031 | 11,221 | 47,708 | 126,864 | 76,205 |
+| 2 | 343,720 | 355,487 | 144,431 | 432,333 | 205,522 | 63,307 | 68,530 | 215,364 | 415,735 |
+| 3 | 286,415 | 182,693 | 40,485 | 386,793 | 178,274 | 28,836 | 63,701 | 247,167 | 536,061 |
+| 4 | 158,480 | 51,747 | 6,132 | 332,070 | 109,888 | 12,285 | 46,127 | 132,886 | 122,494 |
+| 5 | 151,749 | 80,367 | 16,816 | 311,955 | 127,954 | 26,266 | 56,482 | 125,242 | 84,687 |
+| 6 | 228,787 | 92,315 | 24,706 | 358,197 | 130,098 | 22,511 | 62,466 | 200,981 | 127,805 |
+| 7 | 248,984 | 99,044 | 26,419 | 398,628 | 135,619 | 26,697 | 56,929 | 159,744 | 74,683 |
+| 8 | 134,767 | 21,897 | 4,760 (1884) | 295,392 | 88,282 | 11,514 | 31,592 | 20,027 | 7,924 (1899) |
+
+Every half and settled start falls after 1800 to a tenth or less by 1900; the landings grow to 1850 and most fall after. Money balanced every month on 22 histories and drifted on planet 8's half start in 1885 and its landing in 1900, where the real wage runs to 10^18: not traced. The slowest years took 14 to 54 s of processor, 24 histories at once. Not for the gate.
 
 ## 2026-12-19: why a settled region got rich too fast, made at home, iron that waits on itself, the map's third round of faults, ideas on history's schedule, the tree's ideas on their causes, plans read the price's path, the year's room stays until W3, the map's second five faults, medicine waits on what it waited on, lines buy along the way, schooled families count the children who live, locks priced as Jessop paid, prices together, crossings where the road runs, canals that take a course, the map's small faults, the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself, the floors, the living's growth
 
