@@ -35,7 +35,10 @@
 //! Where a place's waters rise over its land in a season (`living::Place::rises`: the Rio Negro's
 //! and the Solimões' at Manaus, some ten metres from November to June; Lexi, 8 December 2026),
 //! the land lower than they stand at their highest is under them for weeks or months of the year:
-//! wet ground, the flooded forest's, but for its shores, the banks along the low water.
+//! wet ground, the flooded forest's, but for its shores, the banks along the low water. On a game's
+//! land each river rises in its own months, as the core works out from its basin's rain and snow
+//! (`isostate_core::waters`), and the land its floods stand over at their highest is so too
+//! (`flooded`).
 //!
 //! Where a place's level ground lies on a hardpan over some height (`living::Place::hardpan`: the
 //! Serengeti's south-eastern plains, on the volcanic ash of the Crater Highlands set into a crust
@@ -51,7 +54,7 @@
 //! ground, and the slopes the sun is lowest on keep the frozen ground that thaws through the
 //! summer and waters their trees.
 
-use crate::living::{Shade, Site, Waters};
+use crate::living::{Band, Shade, Site, Waters};
 use crate::world::{self, grid_at, Ground};
 
 /// How near the water a spot is the shore, in cells (100 m).
@@ -81,6 +84,12 @@ pub const TIDE_REACH: f32 = 3.0;
 /// are of it.
 pub const FLOODED: f32 = 0.2;
 
+/// How far from the sea's shore its land is the sea's, salt, in cells (500 m): its shore, its
+/// marsh and its low ground the spring tides reach (`TIDE_REACH`), as far as the ground's shader
+/// paints a marsh as saltmarsh (terrain.wesl `sp.salt`: all salt to a tenth of a cell, none past
+/// four tenths).
+pub const SALT: f32 = 0.25;
+
 /// The metres of a cell's side.
 const CELL_M: f32 = 2000.0;
 
@@ -97,6 +106,14 @@ pub fn on_ground(g: &Ground, x: f32, z: f32) -> Option<(f32, f32)> {
     (sea > 0.0 && water > 0.01).then_some((sea, water))
 }
 
+/// Whether a spot of the map (in cells) lies by the sea, its ground salt: ground (`on_ground`)
+/// within `SALT` of the sea's shore, where the water its place's land meets is the sea's
+/// (`Waters::sea`: the showcase's sea stands for an inland place's river or lake). A plant of the
+/// salt stands only there (`living::Plant::salt`): a lake's shores and a river's are fresh.
+pub fn by_the_sea(g: &Ground, x: f32, z: f32, waters: Waters) -> bool {
+    waters.sea && on_ground(g, x, z).is_some_and(|(sea, _)| sea < SALT)
+}
+
 /// The kind of ground at a spot of the map (in cells), or none where there is no ground (under
 /// the sea or a lake, in a river) or the land keeps no metres (the old island's); `waters`, what
 /// the waters of the place the spot is of do to its land (`living::Place::waters`): in a desert,
@@ -109,7 +126,7 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
     if grid_at(&laid.marsh, g.gw, g.gh, x, z) > 0.5 {
         return Some(Site::Wet);
     }
-    if waters.rises > 0.0 && grid_at(&laid.metres, g.gw, g.gh, x, z) < waters.rises {
+    if (waters.rises > 0.0 && grid_at(&laid.metres, g.gw, g.gh, x, z) < waters.rises) || flooded(g, x, z) {
         return Some(if sea < SHORE || water < SHORE { Site::Shore } else { Site::Wet });
     }
     if waters.desert {
@@ -143,13 +160,25 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
         Site::Dry
     } else if rise < -MOIST_FALL || water < MOIST_WATER || world::flood_at(g, x, z) > 0.4 || tidal {
         Site::Moist
-    } else if pan_of(waters.hardpan, metres, grade, rise) > 0.5 || waters.shaded.is_some() {
+    } else if pan_of(waters.hardpan, metres, grade, rise) > 0.5 || waters.shaded.is_some_and(|s| s.band.share > 0.5) {
         // the thin soil over a hardpan, which the dry months dry through (`pan_at`); or the
-        // forest-steppe's open ground off its shaded slopes, the steppe's
+        // forest-steppe's open ground off its shaded slopes, the steppe's, where it is more
+        // steppe than not (`living::Band`)
         Site::Dry
     } else {
         Site::Fresh
     })
+}
+
+/// Whether a spot of a game's land goes under its river's floods in the year: the river whose
+/// floods reach its cell (`conditions::Field::stages_at`) stands over its ground at its highest
+/// month's stage (`newland::one_ground::OneGround::flood_over`). None on the showcase's lands,
+/// whose places' waters rise by their own months (`living::Place::rises`), or where the one ground
+/// is not drawn.
+pub fn flooded(g: &Ground, x: f32, z: f32) -> bool {
+    let (Some(one), Some(stages)) = (&g.one, g.conditions.stages_at(x, z)) else { return false };
+    let high = stages.iter().cloned().fold(f32::MIN, f32::max);
+    high > 0.0 && one.flood_over(x, z, high) > 0.0
 }
 
 /// Of a place whose slopes that face from the afternoon's sun hold a forest over some heights
@@ -172,11 +201,13 @@ pub const SHADE_ROCK_GRADE: f32 = 0.4;
 /// height and more below it. The afternoon's sun, in the south-west (the north-west), is the
 /// hotter, so of the faces turned from the sun the eastern keep the cooler: Hustai's West forest
 /// stands on north- and east-facing slopes, its East forest on east-facing ones (Verhoeven et al.
-/// 2018). None where the place has none.
+/// 2018). On a planet, whose cells say how far they are forest-steppe and not where its heights
+/// are (`living::Band`), a slope must fall the more steeply the less they are, twice as steeply at
+/// half. None where the place has none.
 pub fn shade_of(waters: Waters, metres: f32, slope: [f32; 2]) -> bool {
-    let Some(Shade { heights: [lo, hi], toward }) = waters.shaded else { return false };
+    let Some(Shade { band, toward }) = waters.shaded else { return false };
     let fall = -(slope[0] * toward[0] + slope[1] * toward[1]);
-    fall * crate::living::smoothstep(lo, hi, metres) > SHADE_FALL
+    fall * band.at(metres) > SHADE_FALL
 }
 
 /// How level the ground must be for a hardpan to lie under it (`pan_at`): steeper than the first
@@ -189,7 +220,8 @@ pub const PAN_RISE: [f32; 2] = [1.0, 3.0];
 
 /// How far a spot of a place's land lies on its hardpan (`living::Place::hardpan`, in `waters`
 /// over the showcase's sea), 0 to 1: as far as its metres are from the hardpan's lower height to
-/// its upper, on level ground (`PAN_GRADE`, `PAN_RISE`); none where the place has none. Its trees
+/// its upper, or on a planet as far as its cells have one (`living::Band`), on level ground
+/// (`PAN_GRADE`, `PAN_RISE`); none where the place has none. Its trees
 /// thin out as far (showcase/wilds.rs `plants`), and fresh ground over halfway is dry
 /// (`site_at`).
 pub fn pan_at(g: &Ground, x: f32, z: f32, waters: Waters) -> f32 {
@@ -201,10 +233,10 @@ pub fn pan_at(g: &Ground, x: f32, z: f32, waters: Waters) -> f32 {
 }
 
 /// The same from a spot's metres and its lie (`shape`).
-fn pan_of(hardpan: Option<[f32; 2]>, metres: f32, grade: f32, rise: f32) -> f32 {
-    let Some([lo, hi]) = hardpan else { return 0.0 };
+fn pan_of(hardpan: Option<Band>, metres: f32, grade: f32, rise: f32) -> f32 {
+    let Some(band) = hardpan else { return 0.0 };
     let level = (1.0 - crate::living::smoothstep(PAN_GRADE[0], PAN_GRADE[1], grade)) * (1.0 - crate::living::smoothstep(PAN_RISE[0], PAN_RISE[1], rise.abs()));
-    crate::living::smoothstep(lo, hi, metres) * level
+    band.at(metres) * level
 }
 
 /// How many metres a spot of the map (in cells) stands over the sea, as the land keeps them
@@ -267,16 +299,30 @@ pub fn cold_at(g: &Ground, x: f32, z: f32, site: Option<Site>, station: f32) -> 
 
 /// Texels of a `SiteGrid` to a cell's side (250 m each).
 pub const PER_CELL: usize = 8;
+
+/// How the kinds of ground of a spot of land with conditions are worked out (`SiteGrid::over_map`):
+/// from the lie of its land, as a place's whose waters do what they do to it (a game's land and the
+/// showcase's real places'); or not at all, its ground fresh and level at a height, metres (the
+/// showcase's land of biomes, each district at the height its place's months were kept at).
+#[derive(Clone, Copy, Debug)]
+pub enum Lie {
+    Sited(Waters),
+    Level(f32),
+}
+
 /// The kinds of ground over the map, as the ground's shader reads them (terrain.wesl
 /// `conditions_ground`, conditions.rs): a texel to every eighth of a cell, each of four numbers: how
 /// dry the ground is (fresh 0, dry a half, rock 1), how much of it is moist, how much is the
-/// shore, and how many degrees colder than its place's months it is (`cold_at`). Each is the mean
-/// of four spots inside the texel, softened over its neighbours, and the shader reads between
-/// texels, so one kind goes into the next over a texel or two. They are kept as half floats and
-/// not bytes: read between texels, a byte's steps of a sixteenth of a degree drew the snow's edge
-/// in the texels' squares. The wet ground is the marsh's, which the ground's mesh carries itself.
-/// Worked out only over the land that asks (the showcase's real places'); fresh, and as cold as
-/// the months, elsewhere. Empty where there is no such land.
+/// shore, and how many degrees colder it is than its place's months would be at the sea
+/// (`cold_at`, from nought: the field's months are brought down to the sea, conditions.rs `layers`,
+/// so that a spot is as warm by its own height whatever place's months it has, and the land
+/// changes from one place's to the next with no step where their months were kept at heights
+/// apart). Each is the mean of four spots inside the texel, softened over its neighbours, and the
+/// shader reads between texels, so one kind goes into the next over a texel or two. They are kept
+/// as half floats and not bytes: read between texels, a byte's steps of a sixteenth of a degree drew
+/// the snow's edge in the texels' squares. The wet ground is the marsh's, which the ground's mesh
+/// carries itself. Worked out only over the land that asks (`Lie`); fresh, and as cold as the sea's
+/// level, elsewhere. Empty where there is no such land.
 #[derive(Clone, Debug, Default)]
 pub struct SiteGrid {
     pub w: usize,
@@ -284,38 +330,48 @@ pub struct SiteGrid {
     pub texels: Vec<[f32; 4]>,
     /// and texel by texel, where the plants stand, how far it is the woods' floor and how far the
     /// open ground's grass, each over its mean on its kind of ground at its place (1 is as much as
-    /// the mean), so that the woods' flowers are drawn under the trees and the open ground's in the
-    /// gaps (showcase wilds.rs `floors`); empty where none is worked out, which is the mean
+    /// the mean), so that the woods' flowers and floor are drawn under the trees and the open
+    /// ground's in the gaps (showcase wilds.rs `floors`; a game's, which go with its years, scatter.rs
+    /// `YearMeshes::floors`); empty where none is worked out, which is the mean
     pub floors: Vec<[f32; 2]>,
 }
 
 impl SiteGrid {
-    /// The kinds of ground over a map of `w` by `h` cells, worked out over each box of it (in
-    /// cells, from the first corner to the far one) as the land of a place whose months were kept
-    /// so many metres up and whose waters do what they do to its land (`site_at`; the first box a
-    /// texel is in), and fresh where no box is. The wet ground under the waters that rise over the
-    /// land in a season (`living::Place::rises`), which is no marsh's, is counted moist: the
-    /// ground they leave, damp and dark with their silt.
-    pub fn over_map(g: &Ground, w: usize, h: usize, boxes: &[([f32; 2], [f32; 2], f32, Waters)]) -> SiteGrid {
+    /// The kinds of ground over a map of `w` by `h` cells, worked out over each texel as `lie`
+    /// says for its square (from its first corner to its far one, in cells): as the land of a place
+    /// whose waters do what they do to it (`site_at`), or as level ground (`Lie`), and fresh where it
+    /// says nothing. The wet ground under the waters that rise over the land in a season
+    /// (`living::Place::rises`), which is no marsh's, is counted moist: the ground they leave, damp
+    /// and dark with their silt.
+    pub fn over_map(g: &Ground, w: usize, h: usize, lie: &(dyn Fn([f32; 2], [f32; 2]) -> Option<Lie> + Sync)) -> SiteGrid {
         use rayon::prelude::*;
-        if boxes.is_empty() {
-            return SiteGrid::default();
-        }
         let (w, h) = (w * PER_CELL, h * PER_CELL);
         let step = 1.0 / PER_CELL as f32;
+        let lies: Vec<Option<Lie>> = (0..w * h)
+            .into_par_iter()
+            .map(|k| {
+                let (x0, z0) = ((k % w) as f32 * step, (k / w) as f32 * step);
+                lie([x0, z0], [x0 + step, z0 + step])
+            })
+            .collect();
+        if lies.iter().all(Option::is_none) {
+            return SiteGrid::default();
+        }
         let raw: Vec<[f32; 4]> = (0..w * h)
             .into_par_iter()
             .map(|k| {
                 let (i, j) = (k % w, k / w);
                 let (x0, z0) = (i as f32 * step, j as f32 * step);
-                let Some(&(_, _, station, waters)) = boxes.iter().find(|(lo, hi, _, _)| x0 + step > lo[0] && z0 + step > lo[1] && x0 < hi[0] && z0 < hi[1]) else {
-                    return [0.0; 4];
+                let waters = match lies[k] {
+                    None => return [0.0; 4],
+                    Some(Lie::Level(m)) => return [0.0, 0.0, 0.0, LAPSE * m],
+                    Some(Lie::Sited(waters)) => waters,
                 };
                 let (mut dry, mut moist, mut shore, mut cold, mut n) = (0.0, 0.0, 0.0, 0.0, 0.0);
                 for (a, b) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
                     let (x, z) = (x0 + a * step, z0 + b * step);
                     let site = site_at(g, x, z, waters);
-                    cold += cold_at(g, x, z, site, station);
+                    cold += cold_at(g, x, z, site, 0.0);
                     n += 1.0;
                     match site {
                         Some(Site::Rock) => dry += 1.0,
@@ -330,9 +386,28 @@ impl SiteGrid {
             })
             .collect();
         // each kind softened over its neighbours, and the cold over more of them, so that where
-        // the snow ends follows the land and not the texels' squares
-        let texels = blur(&blur(&raw, w, h, [1, 1, 1, 2]), w, h, [0, 0, 0, 2]);
+        // the snow ends follows the land and not the texels' squares; but level ground's, which is
+        // its place's height's through and through, not
+        let mut texels = blur(&blur(&raw, w, h, [1, 1, 1, 2]), w, h, [0, 0, 0, 2]);
+        for (t, (r, l)) in texels.iter_mut().zip(raw.iter().zip(&lies)) {
+            if matches!(l, Some(Lie::Level(_))) {
+                t[3] = r[3];
+            }
+        }
         SiteGrid { w, h, texels, floors: Vec::new() }
+    }
+
+    /// The kinds of ground over every cell of the map with conditions (`Ground::conditions`), each
+    /// worked out as its place's land (a game's: conditions.rs `of_land`).
+    pub fn over_field(g: &Ground) -> SiteGrid {
+        let f = &g.conditions;
+        let waters: Vec<Waters> = f.places.iter().map(|p| p.waters()).collect();
+        let lie = |lo: [f32; 2], hi: [f32; 2]| {
+            let (x, z) = ((0.5 * (lo[0] + hi[0])) as usize, (0.5 * (lo[1] + hi[1])) as usize);
+            let (k, _) = (*f.cells.get(z * f.w + x)?)?;
+            Some(Lie::Sited(waters[k]))
+        };
+        SiteGrid::over_map(g, g.w, g.h, &lie)
     }
 
     /// The four numbers at a spot of the map (in cells), read between texels as the shader reads
@@ -347,8 +422,44 @@ impl SiteGrid {
     /// where they are not worked out.
     #[allow(dead_code)]
     pub fn floor_at(&self, x: f32, z: f32) -> [f32; 2] {
-        between(&self.floors, self.w, self.h, x, z).unwrap_or([1.0; 2])
+        floor_on(&self.floors, self.w, self.h, x, z)
     }
+}
+
+/// Each kind of ground's share of a spot, in `Site`'s order (rock, dry, fresh, moist, wet, shore),
+/// as the ground's shader lays them (terrain.wesl `site_shares`, held to it by shader_twin.rs),
+/// each over those before it: fresh into dry into rock by how dry the ground is, the rock coming
+/// through in slabs; the moist hollows; the shore; and the marsh's wet ground. From the kinds of
+/// ground's four numbers there (`SiteGrid::at`), the marsh's, and two noises of the spot's own.
+pub fn shares(k: [f32; 4], marsh: f32, n: f32, fine: f32) -> [f32; 6] {
+    use crate::fields::smoothstep;
+    let laid = |w: [f32; 6], k: usize, a: f32| {
+        let mut v = w.map(|s| s * (1.0 - a));
+        v[k] += a;
+        v
+    };
+    let slabs = k[0] + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
+    let w = laid([0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 1, smoothstep(0.1, 0.45, k[0] + 0.2 * (n - 0.5)));
+    let w = laid(w, 0, smoothstep(0.62, 0.8, slabs));
+    let w = laid(w, 3, smoothstep(0.2, 0.7, k[1]));
+    let w = laid(w, 5, smoothstep(0.3, 0.8, k[2]));
+    laid(w, 4, smoothstep(0.25, 0.6, marsh))
+}
+
+/// Each kind of ground's share of a spot of the map (in cells), as the ground's shader lays them
+/// (`shares`): by the kinds of ground's numbers there, the new land's marsh (`Laid::marsh`, which
+/// the ground's mesh carries) and the shader's noises.
+pub fn shares_at(g: &Ground, x: f32, z: f32) -> [f32; 6] {
+    let marsh = g.laid.as_ref().map_or(0.0, |l| grid_at(&l.marsh, g.gw, g.gh, x, z));
+    shares(g.sites.at(x, z), marsh, world::vnoise(x * 2.3, z * 2.3, 181), world::vnoise(x * 9.0, z * 9.0, 183))
+}
+
+/// How far a spot of the map (in cells) is the woods' floor and how far the open ground's grass on
+/// a game's year's woods' floor (scatter.rs `YearMeshes::floors`, laid on a grid as wide and high
+/// as the kinds of ground's: `lay_floors`), read between texels as the shader reads them
+/// (`SiteGrid::floor_at`); the mean where they are not worked out.
+pub fn floor_on(floors: &[[f32; 2]], w: usize, h: usize, x: f32, z: f32) -> [f32; 2] {
+    between(floors, w, h, x, z).unwrap_or([1.0; 2])
 }
 
 /// The numbers of a grid of `w` by `h` texels, `PER_CELL` to a cell, at a spot of the map (in
@@ -363,6 +474,34 @@ fn between<const N: usize>(texels: &[[f32; N]], w: usize, h: usize, x: f32, z: f
     let t = |a: f32, b: f32| texels[(b.clamp(0.0, h as f32 - 1.0) as usize) * w + a.clamp(0.0, w as f32 - 1.0) as usize];
     let (p, q, r, s) = (t(i, j), t(i + 1.0, j), t(i, j + 1.0), t(i + 1.0, j + 1.0));
     Some(std::array::from_fn(|c| (p[c] * (1.0 - fu) + q[c] * fu) * (1.0 - fv) + (r[c] * (1.0 - fu) + s[c] * fu) * fv))
+}
+
+/// How far each texel of a grid of `w` by `h` (`PER_CELL` to a cell) is the woods' floor and how
+/// far the open ground's grass, over their means (`SiteGrid::floors`), from the plants' slots of a
+/// land (each where it stands, in cells, and what it is: the showcase's real places', wilds.rs
+/// `floors`, and a game's, scatter.rs `build_year_inner`): a texel is what the slot nearest it is,
+/// within `reach` cells of it, and the mean, one of each, where none is; the shader reads between
+/// texels.
+pub fn lay_floors(slots: &[(bevy::math::Vec2, [f32; 2])], w: usize, h: usize, reach: f32) -> Vec<[f32; 2]> {
+    let per = PER_CELL as f32;
+    let reach = reach * per;
+    let mut laid = vec![(reach * reach, [1.0f32; 2]); w * h];
+    for &(at, floor) in slots {
+        // (a texel's middle is half a texel in from its corner)
+        let q = at * per - 0.5;
+        let (i0, i1) = ((q.x - reach).ceil().max(0.0) as usize, ((q.x + reach).floor().max(0.0) as usize).min(w.saturating_sub(1)));
+        let (j0, j1) = ((q.y - reach).ceil().max(0.0) as usize, ((q.y + reach).floor().max(0.0) as usize).min(h.saturating_sub(1)));
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                let d = bevy::math::Vec2::new(i as f32, j as f32).distance_squared(q);
+                let t = &mut laid[j * w + i];
+                if d < t.0 {
+                    *t = (d, floor);
+                }
+            }
+        }
+    }
+    laid.into_iter().map(|(_, floor)| floor).collect()
 }
 
 /// Numbers as half floats' bytes one after another (`half_bits`): a texture's data.
@@ -439,7 +578,7 @@ mod tests {
     /// hollow, nor where the place has none.
     #[test]
     fn a_hardpan_lies_under_the_level_ground_over_its_heights() {
-        let pan = Some([30.0, 60.0]);
+        let pan = Some(Band { heights: Some([30.0, 60.0]), share: 1.0 });
         assert_eq!((pan_of(pan, 70.0, 0.0, 0.0), pan_of(pan, 20.0, 0.0, 0.0)), (1.0, 0.0));
         assert!((pan_of(pan, 45.0, 0.0, 0.0) - 0.5).abs() < 1e-6);
         // a slope of one in twenty, a crest and a hollow five metres over and under the land
@@ -447,6 +586,8 @@ mod tests {
         assert_eq!((pan_of(pan, 70.0, 0.05, 0.0), pan_of(pan, 70.0, 0.0, 5.0), pan_of(pan, 70.0, 0.0, -5.0)), (0.0, 0.0, 0.0));
         assert_eq!(pan_of(pan, 70.0, 0.005, 0.5), 1.0);
         assert_eq!(pan_of(None, 70.0, 0.0, 0.0), 0.0);
+        // a planet's cell three quarters hardpan has it so far everywhere on its level ground
+        assert_eq!(pan_of(Some(Band { heights: None, share: 0.75 }), 5.0, 0.0, 0.0), 0.75);
     }
 
     /// A place's shaded slopes (`shade_of`) are those that fall toward the north-east, or the
@@ -455,7 +596,7 @@ mod tests {
     /// nor any where the place has none.
     #[test]
     fn the_shaded_slopes_face_from_the_afternoon_s_sun() {
-        let north = Waters { shaded: Some(Shade::new([300.0, 450.0], 47.7)), ..Waters::default() };
+        let north = Waters { shaded: Some(Shade::new(Band { heights: Some([300.0, 450.0]), share: 1.0 }, 47.7)), ..Waters::default() };
         // a fall of one in eight to the north (the land rising to the south, the map's z), to the
         // east, to the north-east, and to the south-west, over the upper height
         let (to_north, to_east, to_north_east, to_south_west) = ([0.0, 0.125], [-0.125, 0.0], [-0.0884, 0.0884], [0.0884, -0.0884]);
@@ -470,8 +611,11 @@ mod tests {
         assert!(!shade_of(north, 375.0, [-0.08, 0.08]) && shade_of(north, 375.0, [-0.1, 0.1]));
         assert!(!shade_of(north, 250.0, [-0.2, 0.2]));
         // south of the equator the south-east's
-        let south = Waters { shaded: Some(Shade::new([300.0, 450.0], -47.7)), ..north };
+        let south = Waters { shaded: Some(Shade::new(Band { heights: Some([300.0, 450.0]), share: 1.0 }, -47.7)), ..north };
         assert!(shade_of(south, 500.0, [-0.0884, -0.0884]) && !shade_of(south, 500.0, to_north_east));
         assert!(!shade_of(Waters::default(), 500.0, to_north_east));
+        // a planet's cell half forest-steppe has them at any height, falling twice as steeply
+        let half = Waters { shaded: Some(Shade::new(Band { heights: None, share: 0.5 }, 47.7)), ..north };
+        assert!(!shade_of(half, 0.0, [-0.08, 0.08]) && shade_of(half, 0.0, [-0.1, 0.1]));
     }
 }

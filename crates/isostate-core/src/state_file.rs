@@ -66,8 +66,12 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// and without the year's room, `works_added` and `ByMonth::room`: reckoning.md, piece 2;
 /// 24 the year's room again, `works_added` and `ByMonth::room`, until W3;
 /// 25 a field for each crop and the fish the water holds, `World::crops`, `World::fish`
-/// and `fish_stock`: goods.md, piece 5.)
-pub const LAYOUT: u32 = 25;
+/// and `fish_stock`: goods.md, piece 5;
+/// 26 what the land's living things read besides (Lexi's `contrib/lexperimental`): the
+/// planet's history and each cell's node of it, the planet's rock and what the waters do,
+/// `Landform::history`, `node`, `lith` and `waters`: docs/rules/land.md, "What the living
+/// things read".)
+pub const LAYOUT: u32 = 26;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -76,7 +80,7 @@ pub const LAYOUT: u32 = 25;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x2cfb_2fd0_884b_19ff;
+pub const SHAPE: u64 = 0xa758_4dee_4335_4c6b;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1446,7 +1450,14 @@ keep!(IslandYear { year, pay_works, pay_land, pay_projects, carting, div_househo
 use crate::joint::JointYear;
 keep!(JointYear { year, thrown, offered });
 use crate::landcells::Landform;
-keep!(Landform { fine, fw, fh, height, rock, lake_id, flow, wet, rivers, oxbows, lakes, outlets, wind, drowned, h_ref, metres, lake, shore, lake_share, rain, runoff, estuary, discharge, basin, stream, power, floodplain, marsh, wetness, slope, relief, site_kind, site, wild, climate, deposits });
+keep!(Landform { fine, fw, fh, height, rock, lake_id, flow, wet, rivers, oxbows, lakes, outlets, wind, drowned, h_ref, metres, lake, shore, lake_share, rain, runoff, estuary, discharge, basin, stream, power, floodplain, marsh, wetness, slope, relief, site_kind, site, wild, climate, history, node, lith, waters, deposits });
+// what the land's living things read, since layout 26 (docs/rules/land.md, "What the
+// living things read"): the history and each cell's node of it, and what the waters do
+use crate::globeland::lineage::{History, Sample};
+keep!(History { n, radius_km, eras, era_myr, cell, area_km2, climate, piece, way_at, way_to, way_rad, way_sea });
+keep!(Sample { lat_deg, temp_c, rain_mm });
+use crate::waters::Waters;
+keep!(Waters { stage, tide_m, tidal, hardpan, shade });
 use crate::owners::OwnersYear;
 keep!(OwnersYear { year, book, div, lords_income });
 use crate::courses::Planned;

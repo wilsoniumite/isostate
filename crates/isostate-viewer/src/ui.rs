@@ -901,6 +901,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                             ("G", "Next good, or kind of ground, on the map. Shift+G goes back"),
                             ("C", "Cut the land away to see the mines. C again puts it back"),
                             ("T", "Toggle miniature focus"),
+                            // old_ground.rs: hers of 12 December, to set the two side by side
+                            ("O", "Hold to see the ground painted the old way, from each kind of land's own colours"),
                         ]);
                     });
                     both.spawn(column()).with_children(|right| {

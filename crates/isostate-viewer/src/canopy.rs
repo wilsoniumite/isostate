@@ -302,7 +302,7 @@ impl Years {
 pub fn leaves_now(years: &Years, phase: f32, look: &crate::look::Look, region: &crate::region_year::RegionYear) -> [Vec4; SLOTS] {
     let mut out = [Vec4::ZERO; SLOTS];
     for (o, &(group, year)) in out.iter_mut().zip(&years.0) {
-        let ph = year.map_or(region.leaves(phase), |y| y.island_phase(phase));
+        let ph = year.map_or(region.leaves(phase), |y| y.island_phase(crate::living::phase_of(phase)));
         let lin = crate::leaf_tint(look, ph).to_linear();
         *o = Vec4::new(lin.red, lin.green, lin.blue, if isostate_gen::trees::in_leaf(ph, group) { 1.0 } else { 0.0 });
     }

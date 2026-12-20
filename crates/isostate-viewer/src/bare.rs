@@ -69,7 +69,7 @@ pub fn toggle(
     mut card_was: Local<bool>,
     mut hidden: ResMut<Hidden>,
 ) {
-    let typing = note.is_some_and(|n| n.open()) || naming.is_some_and(|n| n.typing()) || focus.is_some_and(|f| f.get().is_some());
+    let typing = typing(note, naming, focus);
     let card = cards.is_some_and(|c| c.0);
     let card_opened = card && !*card_was;
     *card_was = card;
@@ -83,6 +83,11 @@ pub fn toggle(
         hidden.0
     };
     hidden.set_if_neq(Hidden(next));
+}
+
+/// Whether the keyboard is a note's or a name's, being typed, or a text box's.
+pub fn typing(note: Option<Res<crate::note::NoteLine>>, naming: Option<Res<crate::naming::Naming>>, focus: Option<Res<InputFocus>>) -> bool {
+    note.is_some_and(|n| n.open()) || naming.is_some_and(|n| n.typing()) || focus.is_some_and(|f| f.get().is_some())
 }
 
 /// Hidden, the pointer is over nothing of the interface: no button is pressed or lit, no row, no

@@ -1618,7 +1618,6 @@ fn done(game: &Game, begun: &[usize], back: Option<&Back>, r: Result<String, Str
     }
 }
 
-/// A replay with the island and nothing else, every year still to come.
 /// The region's own year (region_year.rs), from the game's land and its planet's tilt, laid on the
 /// board's land, where the seasons' looks find it.
 fn lay_year(r: &mut Replay, sim: &iso::Sim) {
@@ -1628,6 +1627,7 @@ fn lay_year(r: &mut Replay, sim: &iso::Sim) {
     land.year = crate::region_year::RegionYear::of_land(lf, &sim.st.world.terrain, tilt);
 }
 
+/// A replay with the island and nothing else, every year still to come.
 fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Replay {
     let (w, h) = (stat.W, stat.H);
     let n = w * h;

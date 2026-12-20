@@ -57,6 +57,11 @@ pub fn hash3(a: u32, b: u32, c: u32) -> f32 {
     h as f32 / 4_294_967_295.0
 }
 
+/// A spot's own number, 0..1, the `k`th of many: `hash3` of its two coordinates' bits.
+pub fn hash_at(x: f32, z: f32, k: u32) -> f32 {
+    hash3(x.to_bits(), z.to_bits(), k)
+}
+
 /// Map position (cells) to block space.
 pub fn to_block(p: Vec2) -> Vec2 {
     let q = Vec2::new(TURN_C * p.x + TURN_S * p.y, -TURN_S * p.x + TURN_C * p.y) / BLOCK;

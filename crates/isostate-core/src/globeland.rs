@@ -45,9 +45,10 @@ use serde::{Deserialize, Serialize};
 
 use isostate_globe::flat;
 use isostate_globe::{Settings, m};
-/// The globe's knobs, what a knob is, and the planet's progress line, for the
-/// viewer, which reads the globe through the core.
-pub use isostate_globe::{KNOBS, knobs::Knob, progress};
+/// The globe's knobs, what a knob is, the living things' history
+/// (`lineage`), the planet's progress line, its grid and its pictures, for
+/// the viewer, which reads the globe through the core.
+pub use isostate_globe::{KNOBS, grid, knobs::Knob, lineage, picture, progress, rock};
 
 use crate::landform::{CELL_M, Design, Grid, LandParams, ROCK_SOFT, Relief, Routing, seed_of};
 use crate::landwater::{Lake, Water, draw_water};
@@ -939,6 +940,10 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
     }
     lf.deposits = ds;
     lf.climate = Some(Box::new(a.months.clone()));
+    lf.history = Some(Box::new(a.history.clone()));
+    lf.node = a.node.clone();
+    lf.lith = a.cell_lith();
+    lf.waters = Some(Box::new(crate::waters::of_area(a, &m, lf, P.globe.settings().map_or(EARTH_TILT_DEG, |s| s.climate.tilt_deg))));
     if let Ok(mut p) = PLACE.lock() {
         *p = Some(Place { lat_deg: a.lat_deg, lon_deg: a.lon_deg, radius_km: a.radius_km });
     }
