@@ -875,9 +875,11 @@ fn clock_year(world: &World) -> (usize, usize) {
     ((tl.t.floor() as usize).min(data.r.ny - 1), data.latest())
 }
 
+/// The season drawn, of the region's own year, as `season:` takes it (region_year.rs).
 fn season(world: &World) -> f32 {
     let forced = world.get_resource::<crate::SeasonMats>().and_then(|m| m.forced);
-    crate::season_phase(world.resource::<crate::SeasonClock>(), forced)
+    let date = crate::season_phase(world.resource::<crate::SeasonClock>(), forced);
+    crate::region_year::of(&world.resource::<Data>().r).season_of(date)
 }
 
 fn date_text(world: &mut World) -> String {

@@ -85,6 +85,8 @@ mod rulebook;
 mod sandbox;
 mod saves;
 mod season_hold;
+// the region's own year, which the seasons' looks read (region_year.rs)
+mod region_year;
 mod scatter;
 mod sea_lanes;
 mod script;
@@ -369,7 +371,8 @@ again).
   --pitch D            the camera's tilt, in degrees (52)
   --dist N             the camera's distance
   --no-tilt            no miniature focus
-  --season F           hold the season: 0 midwinter, 0.25 spring, 0.5 summer, 0.75 autumn
+  --season F           hold the season, the region's own: 0 midwinter, 0.25 spring, 0.5 summer,
+                       0.75 autumn (south of the equator 0 is about July)
   --pick X,Z           start with this spot clicked
   --overlay NAME       start with a map view: rent, areas, reach, price, price:GOOD, wages, growth, residents
                        or plain
@@ -2381,6 +2384,14 @@ fn setup_world(
     let (r, g) = (&data.r, &data.g);
     let lk: &Look = &look;
     let k = tl.t.floor() as usize;
+    // the region's own year (region_year.rs), and a season held on the command line, a season of it,
+    // drawn at the date it falls on
+    let year = region_year::of(r);
+    if r.land.as_ref().is_some_and(|l| l.year.is_some()) {
+        eprintln!("{}", year.said());
+    }
+    let forced = ForcedSeason(forced.0.map(|s| year.date_of(s)));
+    let phase = season_phase(&SeasonClock::default(), forced.0);
     // ground: one heightfield, its patchwork painted per pixel from the year's land mix
     // (task C, the land) the year's land is worked out once, for its parcels and for its wood and heath
     let land = world::year_land(r, g, k);
@@ -2392,7 +2403,7 @@ fn setup_world(
     let terrain_mat = ground_mats.add(terrain::GroundMaterial {
         base: StandardMaterial { perceptual_roughness: lk.surfaces.ground, reflectance: lk.surfaces.ground_reflectance, ..default() },
         extension: terrain::Patchwork {
-            params: terrain::patchwork_params(r, g, season_phase(&SeasonClock::default(), forced.0), debug.0),
+            params: terrain::patchwork_params(r, g, phase, debug.0),
             year: year_cells.clone(),
             fixed: fixed_cells,
             paint: lk.land.uniform(),
@@ -2443,15 +2454,14 @@ fn setup_world(
     commands.insert_resource(tree_fade::TreeMats(vec![evergreen_mat.clone(), tree_mat.clone(), bare_mat.clone()]));
     // houses and works (churches, farm buildings and bridges among them) are drawn in a
     // material that winter lies on; the trains keep the plain one, an engine being warm
-    let phase = season_phase(&SeasonClock::default(), forced.0);
-    let built_mat = built_mats.add(built::material(lk, phase, lk.surfaces.buildings));
+    let built_mat = built_mats.add(built::material_at(lk, year.snow_and_frost(phase), lk.surfaces.buildings));
     // and so is what lies flat on the ground (the yards of the works, their ponds, the farm
     // lanes, the roads and the railway's track): frost on the yards, ice on a mill pond.
     // The roads and the track are marked as trodden clear, so winter leaves them as easy
     // to follow as summer does; they are in this material all the same, because where a
     // lane meets a road the two lie at one height, and which of two materials is drawn
     // over the other there is not the same from one run of the program to the next
-    let yards_mat = built_mats.add(built::material(lk, phase, lk.surfaces.paths));
+    let yards_mat = built_mats.add(built::material_at(lk, year.snow_and_frost(phase), lk.surfaces.paths));
     let smoke_mat = cut_mats.add(cut::standard(smoke_material(lk)));
     // the year's entities go in three runs, with the season's materials and the train's queued
     // between them where they always were: the trees (made first), then the houses and the
@@ -2521,7 +2531,12 @@ fn sun_cascades(lk: &Look, near: f32) -> bevy::light::CascadeShadowConfig {
 /// The sun at a phase of the year (0 midwinter, 0.5 midsummer): its strength, its colour and where it stands.
 fn sun_at(lk: &Look, phase: f32) -> (f32, Color, Transform) {
     // the sun rides higher and warmer in summer
-    let summer = 0.5 - 0.5 * (phase * std::f32::consts::TAU).cos();
+    sun_of(lk, 0.5 - 0.5 * (phase * std::f32::consts::TAU).cos())
+}
+
+/// The sun's strength, colour and place as high as `summer` puts it (0 the island's midwinter
+/// noon, 1 its midsummer's: `look::Sun`; a region's own, region_year.rs `sun_summer`).
+fn sun_of(lk: &Look, summer: f32) -> (f32, Color, Transform) {
     (lk.sun.strength(summer), lk.sun.colour(summer), Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, lk.sun.turn, -lk.sun.height(summer), 0.0)))
 }
 
@@ -2851,6 +2866,7 @@ pub fn season_step(phase: f32) -> i32 {
 fn seasons(
     clock: Res<SeasonClock>,
     sm: Res<SeasonMats>,
+    data: Res<Data>,
     look: Res<TheLook>,
     mut materials: ResMut<Assets<cut::CutStandard>>,
     mut ground_mats: ResMut<Assets<terrain::GroundMaterial>>,
@@ -2868,15 +2884,22 @@ fn seasons(
         return;
     }
     *last = Some(step);
-    // the ground shader draws the crops, grass, heather and frost of the season
+    // every look below goes by the region's own year (region_year.rs): what grows, the cold and
+    // the sun each as its months and its latitude say
+    let year = region_year::of(&data.r);
+    // the ground shader draws the crops, grass, heather and frost of the season: the date, at which
+    // a place's own months are read (the ground from its conditions), and the island's looks at
+    // the region's own year
     if let Some(mut m) = ground_mats.get_mut(&sm.terrain) {
         m.extension.params.season = ph;
+        m.extension.params.isle = year.isle(ph);
+        m.extension.params.cold = year.cold(ph);
     }
     // snow lies on what is built in the depth of winter, frost on the ground round it, and
     // its gardens are bare: the buildings' material is told the season and does the rest
     // per pixel (built.wesl), so winter rebuilds no mesh. Outside the winter (seven months
     // in twelve) its numbers do not change and it is left alone
-    let winter = built::params(&look, ph);
+    let winter = built::params_at(&look, year.snow_and_frost(ph));
     for h in &sm.built {
         if built_mats.get(h).is_some_and(|m| m.extension.params.amounts != winter.amounts) {
             if let Some(mut m) = built_mats.get_mut(h) {
@@ -2886,7 +2909,7 @@ fn seasons(
         }
     }
     // and smoke stands a little fuller in the cold
-    let full = built::smoke_fullness(&look, ph);
+    let full = built::smoke_fullness_at(&look, year.snow_and_frost(ph).1);
     if materials.get(&sm.smoke).is_some_and(|m| m.base.base_color.alpha() != full) {
         if let Some(mut m) = materials.get_mut(&sm.smoke) {
             m.base.base_color = Color::WHITE.with_alpha(full);
@@ -2898,19 +2921,19 @@ fn seasons(
     // a wood is gold, bare and green again once a round at any speed of the years, and holds
     // while paused
     if let Some(mut m) = tree_mats.get_mut(&sm.trees) {
-        m.base.base_color = leaf_tint(&look, ph);
+        m.base.base_color = leaf_tint(&look, year.leaves(ph));
     }
     // the rivers go to steel in the depth of winter
     if let Some(mut m) = materials.get_mut(&sm.rivers) {
-        let t = look.water.river_tint(ph);
+        let t = year.river_tint(&look, ph);
         m.base.base_color = Color::srgb(t[0], t[1], t[2]);
     }
     // and the lakes with them, drawn in the sea's water
     if let Some(mut m) = lakes.and_then(|l| seas.get_mut(&l.0)) {
-        let t = look.water.river_tint(ph);
+        let t = year.river_tint(&look, ph);
         m.extension.params.tint = Vec4::new(t[0], t[1], t[2], 1.0);
     }
-    let (strength, colour, stands) = sun_at(&look, ph);
+    let (strength, colour, stands) = sun_of(&look, year.sun_summer(ph));
     for (mut light, mut tf) in &mut sun {
         light.illuminance = strength;
         light.color = colour;
@@ -2952,12 +2975,15 @@ fn tree_part_shown(part: TreePart, phase: f32, aside: bool) -> bool {
 fn show_trees(
     clock: Res<SeasonClock>,
     sm: Option<Res<SeasonMats>>,
+    data: Option<Res<Data>>,
     ov: Res<overlay::MapOverlay>,
     debug: Res<GroundDebug>,
     cams: Query<(&GlobalTransform, &Projection, &Camera), With<MainCam>>,
     mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, Option<&OwnYear>, Option<&bevy::camera::primitives::Aabb>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
 ) {
     let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
+    // (the broadleaves by the region's own year, region_year.rs: a real place's by its own, below)
+    let leaf_ph = data.map_or(ph, |d| region_year::of(&d.r).leaves(ph));
     // `--ground-debug` shows the ground alone (and `ISOSTATE_TREES_AS_CANOPY` the canopy in the trees' place)
     let aside = canopy::trees_aside(&ov, &debug);
     // where the main camera is, and how far from it the trees have all gone
@@ -2971,8 +2997,8 @@ fn show_trees(
             (None, Some(b)) => TreePart::BareLimbs(b.0),
             (None, None) => TreePart::Evergreen,
         };
-        // (a real place's trees by its own year)
-        let ph = own.map_or(ph, |o| o.0.island_phase(ph));
+        // (a real place's trees by its own year, read at the date)
+        let ph = own.map_or(leaf_ph, |o| o.0.island_phase(ph));
         let far = matches!((reach, aabb), (Some((at, gone)), Some(b)) if tree_fade::out_of_reach(at, b, gone));
         vis.set_if_neq(if tree_part_shown(part, ph, aside) && !far { Visibility::Inherited } else { Visibility::Hidden });
     }
@@ -3833,7 +3859,8 @@ fn take_shot(
     } else if ui.card.is_open() {
         ui.card = default();
     }
-    let season = v.season.or(plan.default_season);
+    // (a season of the region's own year, drawn at the date it falls on: region_year.rs)
+    let season = v.season.or(plan.default_season).map(|s| region_year::of(&data.r).date_of(s));
     if sm.forced != season {
         sm.forced = season;
     }

@@ -29,6 +29,10 @@
 //! lacks, and the goods it can ever make (`mines::makeable`) out of those a
 //! region holding every ground could: how much a region's size buys of the
 //! goods (the big-region piece, 20 December 2026).
+//!
+//! `--months` prints, beside each planet's line, the land's mean temperature and rain month by
+//! month and its mean latitude: the region's year the view's seasons read (the hemisphere piece,
+//! 20 December 2026).
 #![allow(non_snake_case)]
 use isostate_core::globeland;
 use isostate_core::params::default_params;
@@ -65,6 +69,7 @@ fn main() {
     let list = seeds(a.first().map_or("1-8", String::as_str));
     let coal = a.iter().any(|s| s == "--coal");
     let grounds = a.iter().any(|s| s == "--grounds");
+    let months = a.iter().any(|s| s == "--months");
     // the content a game is played on (`tree::content`: the Matter world's goods laid on the game's)
     let content = isostate_core::tree::content(&default_params(), isostate_core::params::Rules::Game.content()).expect("the game's content");
     println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %\tlakes km2\tlargest lake km2\tkey grounds lacking");
@@ -148,6 +153,17 @@ fn main() {
             // the grounds a start cannot well do without that the region lacks (`globeland::KEY_GROUNDS`)
             Some(globeland::key_grounds_lacking(&w).join(", ")).filter(|s| !s.is_empty()).unwrap_or_else(|| "none".into()),
         );
+        if months {
+            // the land's months, as the view reads the region's year (the viewer's `region_year`): the
+            // mean of each month over the dry cells, January first
+            let mean = |of: &Vec<[f32; 12]>| -> [f64; 12] { std::array::from_fn(|m| land.iter().map(|&c| of[c][m] as f64).sum::<f64>() / land.len().max(1) as f64) };
+            let (t, r) = (mean(&area.months.temp_c), mean(&area.months.rain_mm));
+            let line = |v: &[f64; 12]| v.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" ");
+            println!("    land's mean °C, January first: {}", line(&t));
+            println!("    land's mean rain mm: {}", line(&r));
+            let lat = land.iter().map(|&c| area.months.lat_deg[c] as f64).sum::<f64>() / land.len().max(1) as f64;
+            println!("    land's mean latitude {lat:.1}°; the area's middle {:.1}°", area.lat_deg);
+        }
         if grounds {
             let all = isostate_matter::crust::grounds();
             let held = globeland::grounds_held(&w);

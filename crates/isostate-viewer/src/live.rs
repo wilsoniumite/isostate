@@ -735,7 +735,8 @@ impl Board {
     fn new(sim: &iso::Sim) -> Board {
         let stat = iso::live_static(&sim.st, &sim.content);
         // what the content says of its goods, for the Markets panel
-        let r = shell(&stat, &sim.content, sim.params.seed);
+        let mut r = shell(&stat, &sim.content, sim.params.seed);
+        lay_year(&mut r, sim);
         Board { cursor: LiveCursor::new(&sim.content), r, learnt: Default::default() }
     }
 
@@ -752,6 +753,8 @@ impl Board {
         if let (Some(land), Some(lf)) = (r.land.as_mut().and_then(std::sync::Arc::get_mut), sim.st.world.landform.as_deref()) {
             land.deposits = std::sync::Arc::new(lf.deposits.clone());
         }
+        // and the region's own year, which a record keeps no months for
+        lay_year(&mut r, sim);
         // the books' years are the game's own, which the Markets panel asks the game's thread for
         // as it asks in any game played (`goods_card`): the record's index of them, which reads a
         // recorded run's file, is not wanted
@@ -1616,6 +1619,15 @@ fn done(game: &Game, begun: &[usize], back: Option<&Back>, r: Result<String, Str
 }
 
 /// A replay with the island and nothing else, every year still to come.
+/// The region's own year (region_year.rs), from the game's land and its planet's tilt, laid on the
+/// board's land, where the seasons' looks find it.
+fn lay_year(r: &mut Replay, sim: &iso::Sim) {
+    let Some(land) = r.land.as_mut().and_then(std::sync::Arc::get_mut) else { return };
+    let Some(lf) = sim.st.world.landform.as_deref() else { return };
+    let tilt = sim.params.land.globe.settings().map_or(iso::globeland::EARTH_TILT_DEG, |s| s.climate.tilt_deg) as f32;
+    land.year = crate::region_year::RegionYear::of_land(lf, &sim.st.world.terrain, tilt);
+}
+
 fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Replay {
     let (w, h) = (stat.W, stat.H);
     let n = w * h;
