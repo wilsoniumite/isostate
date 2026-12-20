@@ -54,7 +54,7 @@ Ordered again on 19 December 2026, around given.md and supply.md. Stella, that d
 - [ ] W5 and W6: several steps under one roof, make or buy, as ways on the line
 
 **Front door** · [design](designs/front-door.md)
-- [ ] The plates move while the planet is made
+- [x] The plates move while the planet is made (Lexi's round 171, 20 December 2026)
 - [ ] The planet page, the flat map, planets with names
 
 ### The big play

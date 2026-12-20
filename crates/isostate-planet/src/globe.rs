@@ -10,11 +10,13 @@
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use isostate_globe::grid::{V3, unit};
 use isostate_globe::rock::{NEAR_M, Rich};
 use isostate_globe::wear::NONE;
-use isostate_globe::{Grid, Planet, Worn};
+use isostate_globe::progress::Shot;
+use isostate_globe::{Grid, Planet, Turn, Worn};
 use rayon::prelude::*;
 
 /// Squares along a face's side of the globe's grid: 512, a point about every
@@ -70,27 +72,80 @@ pub struct Frame {
     pub plate: Vec<u16>,
 }
 
-/// The plates' film, kept as the planet was made: the start, then the end of
-/// each era, on a grid of `n` cells a side.
+impl Frame {
+    fn of(f: &isostate_globe::plates::Frame) -> Frame {
+        Frame { height_m: f.height_m.clone(), plate: f.plate.clone() }
+    }
+}
+
+impl From<isostate_globe::plates::Frame> for Frame {
+    fn from(f: isostate_globe::plates::Frame) -> Frame {
+        Frame { height_m: f.height_m, plate: f.plate }
+    }
+}
+
+/// The plates' film on a grid of `n` cells a side: the start, then the end of
+/// each era, as the planet keeps it; or, where the view watched the planet
+/// form (`isostate_globe::progress::watch`), after every step of every era
+/// (Stella's note to Lexi of 17 December 2026, "The planet seen forming, era by
+/// era, while it is being made"); with how the crust moved from each picture to
+/// the next (`turns`), so that the view moves it between them as the plates
+/// moved it (`between`). Each picture is held once however many films hold it,
+/// so that one being watched grows while the view draws from it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Film {
     pub n: usize,
     pub era_myr: f64,
-    pub frames: Vec<Frame>,
+    /// pictures to an era: 1 for the eras' ends alone, the era's steps where it was watched
+    pub per_era: usize,
+    /// the pictures the whole film has: more than `frames` while the plates are still moving
+    pub total: usize,
+    pub frames: Vec<Arc<Frame>>,
+    pub turns: Vec<Turn>,
 }
 
 impl Film {
     pub fn of(p: &Planet) -> Film {
-        Film {
-            n: p.frame_grid.n,
-            era_myr: p.settings.era_myr,
-            frames: p.frames.iter().map(|f| Frame { height_m: f.height_m.clone(), plate: f.plate.clone() }).collect(),
+        Film { n: p.frame_grid.n, era_myr: p.settings.era_myr, per_era: 1, total: p.frames.len(), frames: p.frames.iter().map(|f| Arc::new(Frame::of(f))).collect(), turns: p.turns.clone() }
+    }
+
+    /// The film of a planet watched as it forms, from its first picture (the
+    /// planet's start).
+    pub fn watching(first: Shot) -> Film {
+        let n = ((first.frame.height_m.len() / 6) as f64).sqrt().round() as usize;
+        let per_era = first.steps.max(1);
+        Film { n, era_myr: first.era_myr, per_era, total: first.eras * per_era + 1, frames: vec![Arc::new(first.frame.into())], turns: Vec::new() }
+    }
+
+    /// The next picture of a planet being watched, and how the crust moved to it.
+    pub fn push(&mut self, shot: Shot) {
+        if let Some(turn) = shot.turn {
+            self.frames.push(Arc::new(shot.frame.into()));
+            self.turns.push(turn);
         }
+    }
+
+    /// Whether every picture is in: the plates done.
+    pub fn done(&self) -> bool {
+        self.frames.len() >= self.total
     }
 
     /// How long ago a frame shows, Myr: the first is the planet's start.
     pub fn myr_ago(&self, frame: usize) -> f64 {
-        (self.frames.len().saturating_sub(1) - frame.min(self.frames.len().saturating_sub(1))) as f64 * self.era_myr
+        let last = self.total.saturating_sub(1);
+        (last - frame.min(last)) as f64 * self.era_myr / self.per_era as f64
+    }
+
+    /// The land on the film's grid (`grid`) a share `f` of the way from
+    /// picture `k` to the next, its crust moved as the plates moved it
+    /// (`isostate_globe::Turn::part`, by the rule a step of theirs moves it
+    /// by): its heights and its plates. Picture `k` where there is no next yet.
+    pub fn between(&self, grid: &Grid, k: usize, f: f32) -> (Vec<i16>, Vec<u16>) {
+        let a = &self.frames[k];
+        match (self.frames.get(k + 1), self.turns.get(k)) {
+            (Some(b), Some(turn)) if f > 0.0 => turn.part(grid, f as f64, (&a.height_m, &a.plate), (&b.height_m, &b.plate)),
+            _ => (a.height_m.clone(), a.plate.clone()),
+        }
     }
 }
 
@@ -372,8 +427,9 @@ impl Globe {
 const MAGIC: &[u8; 8] = b"ISGLOBE\0";
 
 /// The version of what a kept globe holds: raised by hand whenever `Globe`
-/// changes, so that one kept by an older view is made again.
-pub const FORMAT: u32 = 2;
+/// changes, so that one kept by an older view is made again (3: the film
+/// keeps how the crust moved in each era, `Film::turns`).
+pub const FORMAT: u32 = 3;
 
 /// How many globes the folder keeps: the four last seen, as the game keeps
 /// four planets' regions (`globeland::PLANETS_KEPT`). Each is some 15 MB.
@@ -496,6 +552,13 @@ pub fn to_bytes(g: &Globe) -> Vec<u8> {
         o.i16s(&f.height_m);
         o.u16s(&f.plate);
     }
+    o.u64(g.film.turns.len() as u64);
+    for t in &g.film.turns {
+        o.u8s(&t.spin.iter().map(|s| s.is_some() as u8).collect::<Vec<_>>());
+        o.f32s(&t.spin.iter().flatten().flatten().copied().collect::<Vec<_>>());
+        o.u16s(&t.from.iter().flat_map(|&(a, b)| [a, b]).collect::<Vec<_>>());
+        o.u16s(&t.to.iter().flat_map(|&(a, b)| [a, b]).collect::<Vec<_>>());
+    }
     o.u64(g.land.n as u64);
     o.u8s(&g.land.bits.iter().flat_map(|b| b.to_le_bytes()).collect::<Vec<_>>());
     match g.home {
@@ -563,7 +626,21 @@ pub fn from_bytes(bytes: &[u8]) -> Option<Globe> {
     let frames_k = i.u64()? as usize;
     let mut frames = Vec::new();
     for _ in 0..frames_k.min(1000) {
-        frames.push(Frame { height_m: i.i16s()?, plate: i.u16s()? });
+        frames.push(Arc::new(Frame { height_m: i.i16s()?, plate: i.u16s()? }));
+    }
+    let turns_k = i.u64()? as usize;
+    let mut turns = Vec::new();
+    for _ in 0..turns_k.min(1000) {
+        let alive = i.u8s()?;
+        let spins = i.f32s()?;
+        let pairs = |v: Vec<u16>| v.chunks_exact(2).map(|c| (c[0], c[1])).collect::<Vec<_>>();
+        let (from, to) = (pairs(i.u16s()?), pairs(i.u16s()?));
+        if spins.len() != 3 * alive.iter().filter(|&&a| a == 1).count() {
+            return None;
+        }
+        let mut each = spins.chunks_exact(3);
+        let spin = alive.iter().map(|&a| if a == 1 { each.next().map(|c| [c[0], c[1], c[2]]) } else { None }).collect();
+        turns.push(Turn { spin, from, to });
     }
     let ln = i.u64()? as usize;
     let bits = i.u8s()?.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap_or([0; 8]))).collect();
@@ -579,6 +656,8 @@ pub fn from_bytes(bytes: &[u8]) -> Option<Globe> {
         && [plate.len(), age_myr.len(), kind.len(), boundary.len()].iter().all(|&l| l == 6 * pn * pn)
         && climate.len() == 6 * climate_n * climate_n
         && frames.len() == frames_k
+        && turns.len() == turns_k
+        && turns_k == frames_k.saturating_sub(1)
         && frames.iter().all(|f| f.height_m.len() == 6 * fnn * fnn && f.plate.len() == 6 * fnn * fnn);
     if !ok {
         return None;
@@ -599,7 +678,7 @@ pub fn from_bytes(bytes: &[u8]) -> Option<Globe> {
         riches,
         rivers,
         plates: Plates { n: pn, plate, age_myr, kind, boundary, hotspots },
-        film: Film { n: fnn, era_myr: era_myr_film, frames },
+        film: Film { n: fnn, era_myr: era_myr_film, per_era: 1, total: frames_k, frames, turns },
         land: LandBits { n: ln, bits },
         home,
         eras,
@@ -706,7 +785,14 @@ mod tests {
             riches: vec![[1, 2, 3, 4, 5, 6, 7, 8, 9]; k],
             rivers: vec![River { a: [1.0, 0.0, 0.0], b: [0.0, 1.0, 0.0], q: 12.5 }],
             plates: Plates { n: 2, plate: vec![1; 24], age_myr: vec![30; 24], kind: vec![0; 24], boundary: vec![0; 24], hotspots: vec![[0.0, 0.0, 1.0]] },
-            film: Film { n: 2, era_myr: 50.0, frames: vec![Frame { height_m: vec![-3; 24], plate: vec![2; 24] }; 3] },
+            film: Film {
+                n: 2,
+                era_myr: 50.0,
+                per_era: 1,
+                total: 3,
+                frames: vec![Arc::new(Frame { height_m: vec![-3; 24], plate: vec![2; 24] }); 3],
+                turns: vec![Turn { spin: vec![Some([0.1, 0.0, -0.2]), None, Some([0.0, 0.3, 0.0])], from: vec![(0, 2)], to: vec![(2, 1)] }; 2],
+            },
             land: LandBits { n: 3, bits: vec![0b1011; 1] },
             home: Some((12.5, -40.0)),
             eras: 2,

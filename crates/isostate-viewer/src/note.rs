@@ -557,9 +557,13 @@ impl Where<'_, '_> {
         };
         let chosen = self.picked.what.map(say);
         let pointer = self.seen.hovered.as_ref().and_then(|h| h.0).map(say);
-        // what was clicked at the showcase's fair, by its label
+        // what was clicked at the showcase's fair, by its label, or the plant or the animal of a
+        // real place, by its name
         let chosen = chosen.or_else(|| {
             let show = self.showcase.as_ref()?;
+            if let Some((_, w)) = &show.named {
+                return Some(format!("the {} (at the showcase)", w.name.to_lowercase()));
+            }
             let (b, i) = show.selected?;
             Some(format!("{} (at the showcase)", show.fair.blocks.get(b)?.slots.get(i)?.label))
         });
@@ -593,24 +597,18 @@ impl Where<'_, '_> {
                 None => (0.55, "high summer, as a run opens"),
             },
         };
-        let speed = if tl.playing { format!("running at {}", clock::SPEEDS.iter().find(|s| s.rate == tl.speed).map_or(format!("{} years a second", tl.speed), |s| s.name.to_string())) } else { "stopped".to_string() };
+        let speed = if tl.playing { format!("running at {}", clock::speed_said(tl.speed)) } else { "stopped".to_string() };
         let following = seen.following.as_ref().and_then(|f| f.what()).map(|k| format!("{} {}", if k == crate::follow::Kind::Animal { "an" } else { "a" }, k.word()));
         let tilt = seen.tilt.as_ref().is_some_and(|t| t.0);
-        let cap = seen.pace.as_ref().map_or("not held", |p| p.cap.word());
-        let cap = match cap {
-            "screen" => "as many frames as the screen takes".to_string(),
-            "not held" => "frames not held".to_string(),
-            n => format!("at most {n} frames a second"),
+        let cap = match seen.pace.as_ref().map(|p| p.cap) {
+            Some(crate::pace::Cap::Screen) => "as many frames as the screen takes".to_string(),
+            None => "frames not held".to_string(),
+            Some(c) => format!("at most {} frames a second", c.word()),
         };
+        let focus = if tilt { "on" } else { "off" };
         let window = match seen.window.single() {
-            Ok(w) => format!(
-                "{} by {}, {}, miniature focus {}, {cap}",
-                w.physical_width(),
-                w.physical_height(),
-                if w.mode == bevy::window::WindowMode::Windowed { "in a window" } else { "full screen" },
-                if tilt { "on" } else { "off" }
-            ),
-            Err(_) => format!("none (a run with no window), miniature focus {}, {cap}", if tilt { "on" } else { "off" }),
+            Ok(w) => format!("{}, miniature focus {focus}, {cap}", crate::diagnostics::window_said(w)),
+            Err(_) => format!("none (a run with no window), miniature focus {focus}, {cap}"),
         };
         Place {
             game: game.to_string(),
