@@ -4,6 +4,12 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Graphs in the tooltips.** Rest on a price, a town's people or a wage to see its past. A click on a good opens its card alone, with no drawer under its row.
+
+**Find a good among hundreds.** The goods list has a search and an index of its sections. By chain sets each good at its step of making from the land. A good's card links what it is made from and what it goes into. The map's good is found there too: Back and Next have retired after 299 clicks.
+
+**The goods list holds still.** A good keeps its row as it comes into use and falls out of use. A good not made this year is grey, not gone. The list has stopped rearranging the furniture while you sit on it.
+
 **Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
 
 **Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.

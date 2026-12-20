@@ -27,6 +27,7 @@ use serde::Deserialize;
 use crate::replay::{self, Good, Replay};
 use crate::tips::{row, Tip, TipBody};
 use crate::ui::{text, RowHover, INK, MUTED, PAPER_2, RULE};
+use crate::spark::{Line as Spot, Of, Spark, Src};
 use crate::words::{self, Link, Piece};
 
 // ------------------------------------------------------------------ what the list reads
@@ -432,7 +433,7 @@ pub fn prices(book: &Book, r: &Replay) -> Arc<Prices> {
 pub enum Listed {
     /// not begun: not listed (docs/rules/tree.md)
     No,
-    /// begun, and never made: in the foot
+    /// begun, and never made: listed, greyed
     NoOutput,
     /// Has had output by this date, even if idle in the year shown.
     Yes,
@@ -455,7 +456,16 @@ pub fn listed(book: &Book, r: &Replay, t: usize) -> Vec<Listed> {
 /// (counted, never measured against the window).
 pub const FOLD_AT: usize = 40;
 
-/// Which sections and groups the player has opened and shut.
+/// How the list is laid out: by the key's sections and groups, or by how many steps of making
+/// stand between a good and the land (`stages`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum By {
+    #[default]
+    Kind,
+    Chain,
+}
+
+/// Which sections and groups the player has opened and shut, and how the list is laid out.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Folds {
     /// sections shut by a click, while the list is short enough to start open
@@ -464,17 +474,49 @@ pub struct Folds {
     pub last: Option<usize>,
     /// groups opened to their goods
     pub groups: Vec<usize>,
+    /// by the key, or by the chain of making
+    pub by: By,
+    /// the same as `shut` and `last`, for the chain's steps
+    pub steps_shut: Vec<usize>,
+    pub step_last: Option<usize>,
 }
 
 impl Folds {
     /// A click on a section's line.
     pub fn section(&mut self, s: usize, long: bool) {
+        fold(&mut self.shut, &mut self.last, s, long);
+    }
+
+    /// A click on a step's line, in the list by the chain.
+    pub fn step(&mut self, s: usize, long: bool) {
+        fold(&mut self.steps_shut, &mut self.step_last, s, long);
+    }
+
+    /// A click on the index: that section (or step) alone open, or with none, as the list began.
+    pub fn jump(&mut self, to: Option<usize>, long: bool, all: usize) {
+        let (shut, last) = match self.by {
+            By::Kind => (&mut self.shut, &mut self.last),
+            By::Chain => (&mut self.steps_shut, &mut self.step_last),
+        };
+        *last = to;
+        shut.clear();
+        if let (Some(s), false) = (to, long) {
+            shut.extend((0..all).filter(|&x| x != s));
+        }
+    }
+
+    /// The section (or step) the index shows as chosen: the one open alone.
+    pub fn jumped(&self, long: bool, all: usize) -> Option<usize> {
+        let (shut, last) = match self.by {
+            By::Kind => (&self.shut, self.last),
+            By::Chain => (&self.steps_shut, self.step_last),
+        };
         if long {
-            self.last = if self.last == Some(s) { None } else { Some(s) };
-        } else if let Some(i) = self.shut.iter().position(|&x| x == s) {
-            self.shut.remove(i);
+            last
+        } else if shut.len() + 1 == all {
+            (0..all).find(|x| !shut.contains(x))
         } else {
-            self.shut.push(s);
+            None
         }
     }
 
@@ -491,6 +533,7 @@ impl Folds {
     /// Open a group and its section, as a link to it does.
     pub fn show(&mut self, key: &Key, gr: usize) {
         let s = key.groups[gr].section;
+        self.by = By::Kind;
         self.shut.retain(|&x| x != s);
         self.last = Some(s);
         if !self.groups.contains(&gr) {
@@ -499,29 +542,57 @@ impl Folds {
     }
 }
 
+fn fold(shut: &mut Vec<usize>, last: &mut Option<usize>, s: usize, long: bool) {
+    if long {
+        *last = if *last == Some(s) { None } else { Some(s) };
+    } else if let Some(i) = shut.iter().position(|&x| x == s) {
+        shut.remove(i);
+    } else {
+        shut.push(s);
+    }
+}
+
 /// A line of the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line {
     Section(usize),
-    /// a group of more than one good and the number of good rows it opens to
+    /// a group of more than one good and the number of its goods known in the run
     Group(usize, usize),
-    /// a good: of a group of one (depth 1), or inside an open group (depth 2)
+    /// a good: of a group of one, of a step or of a search (depth 1), or inside an open group (depth 2)
     Good(usize, u8),
-    /// under an open group, the count of its goods with no output yet
-    Rest(usize, usize),
-    Foot,
+    /// a step of the chain (`stages`)
+    Step(usize),
+    /// the head of a search's answers, and how many
+    Found(usize),
 }
 
-/// The list's lines, and whether it is long (more than `FOLD_AT` lines with
-/// every section open, its groups shut), from each good's place (`listed`).
+/// Whether the list by the key is long: more than `FOLD_AT` lines with every section open and
+/// its groups shut, counted over the whole key and not the goods known so far, so that the list
+/// does not fold of itself while a run goes on.
+pub fn long_by_kind(key: &Key) -> bool {
+    let groups = |s: &gg::Section| s.groups.iter().filter(|&&gr| !key.groups[gr].goods.is_empty()).count();
+    key.sections.iter().map(groups).filter(|&n| n > 0).map(|n| 1 + n).sum::<usize>() > FOLD_AT
+}
+
+/// Whether the list by the chain is long: every good and its step's line.
+pub fn long_by_chain(key: &Key) -> bool {
+    key.group_of.len() + STEPS.len() > FOLD_AT
+}
+
+/// The list's lines, and whether it is long (`long_by_kind`), from each good's place
+/// (`listed`). Every good the run knows of has its line, greyed while it is not made
+/// (`draw`), so that a line keeps its place while goods come into use and go out of it: only a
+/// good newly known (its idea found and its first made) adds a line.
 pub fn lines(key: &Key, listed: &[Listed], folds: &Folds) -> (Vec<Line>, bool) {
-    let has = |gr: usize| key.groups[gr].goods.iter().any(|&g| listed[g] == Listed::Yes);
-    let foot = listed.contains(&Listed::NoOutput);
-    let shown: Vec<(usize, Vec<usize>)> = (0..key.sections.len()).map(|s| (s, key.sections[s].groups.iter().copied().filter(|&gr| has(gr)).collect::<Vec<_>>())).filter(|(_, g)| !g.is_empty()).collect();
-    let whole = shown.iter().map(|(_, g)| 1 + g.len()).sum::<usize>() + foot as usize;
-    let long = whole > FOLD_AT;
+    let known = |g: usize| listed[g] != Listed::No;
+    let has = |gr: usize| key.groups[gr].goods.iter().any(|&g| known(g));
+    let long = long_by_kind(key);
     let mut out = Vec::new();
-    for (s, groups) in shown {
+    for (s, sec) in key.sections.iter().enumerate() {
+        let groups: Vec<usize> = sec.groups.iter().copied().filter(|&gr| has(gr)).collect();
+        if groups.is_empty() {
+            continue;
+        }
         out.push(Line::Section(s));
         let open = if long { folds.last == Some(s) } else { !folds.shut.contains(&s) };
         if !open {
@@ -533,21 +604,117 @@ pub fn lines(key: &Key, listed: &[Listed], folds: &Folds) -> (Vec<Line>, bool) {
                 out.push(Line::Good(goods[0], 1));
                 continue;
             }
-            let rows = goods.iter().copied().filter(|&g| listed[g] == Listed::Yes);
+            let rows = goods.iter().copied().filter(|&g| known(g));
             out.push(Line::Group(gr, rows.clone().count()));
             if folds.groups.contains(&gr) {
                 out.extend(rows.map(|g| Line::Good(g, 2)));
-                let rest = goods.iter().filter(|&&g| listed[g] == Listed::NoOutput).count();
-                if rest > 0 {
-                    out.push(Line::Rest(gr, rest));
-                }
             }
         }
     }
-    if foot {
-        out.push(Line::Foot);
+    (out, long)
+}
+
+/// The goods in the key's order: by section, by group, as the list shows them.
+pub fn key_order(key: &Key) -> Vec<usize> {
+    key.sections.iter().flat_map(|s| s.groups.iter().flat_map(|&gr| key.groups[gr].goods.iter().copied())).collect()
+}
+
+/// The steps of the chain, as the list by the chain names them: a good no works makes (the
+/// farms', the woods', the pits'), one made from those, and so on.
+pub const STEPS: [&str; 4] = ["From the land", "One step made", "Two steps made", "Three or more"];
+
+/// The list's lines by the chain: each step that has a good known, and under an open one its
+/// goods in the key's order.
+pub fn chain_lines(key: &Key, listed: &[Listed], steps: &[u8], folds: &Folds) -> (Vec<Line>, bool) {
+    let long = long_by_chain(key);
+    let order = key_order(key);
+    let mut out = Vec::new();
+    for s in 0..STEPS.len() {
+        let goods: Vec<usize> = order.iter().copied().filter(|&g| listed[g] != Listed::No && steps.get(g).map_or(0, |&x| (x as usize).min(STEPS.len() - 1)) == s).collect();
+        if goods.is_empty() {
+            continue;
+        }
+        out.push(Line::Step(s));
+        let open = if long { folds.step_last == Some(s) } else { !folds.steps_shut.contains(&s) };
+        if open {
+            out.extend(goods.into_iter().map(|g| Line::Good(g, 1)));
+        }
     }
     (out, long)
+}
+
+/// The list's lines for a search: the goods known in the run whose name or group the words
+/// begin (`search::matches`), in the key's order, under a line that counts them.
+pub fn found_lines(book: &Book, listed: &[Listed], words: &str) -> Vec<Line> {
+    let key = &book.key;
+    let hits: Vec<usize> = key_order(key).into_iter().filter(|&g| listed[g] != Listed::No && (crate::search::matches(words, &book.labels[g]) || crate::search::matches(words, &book.names[g]) || crate::search::matches(words, &key.groups[key.group_of[g]].label))).collect();
+    std::iter::once(Line::Found(hits.len())).chain(hits.into_iter().map(|g| Line::Good(g, 1))).collect()
+}
+
+/// Each good of the list's book by its step of the chain: 0 for a good no method of the run
+/// makes, else one more than the deepest input of the shallowest method that makes it (a good
+/// made from nothing but hands and heat is the land's). A made-up good stands at its stand-in's.
+pub fn stages(book: &Book, r: &Replay) -> Vec<u8> {
+    let real = real_stages(r);
+    (0..book.names.len()).map(|g| book.real[g].or(book.fake[g].as_ref().map(|f| f.like)).and_then(|i| real.get(i).copied()).unwrap_or(0)).collect()
+}
+
+/// `stages` over the run's own goods.
+pub fn real_stages(r: &Replay) -> Vec<u8> {
+    let n = r.header.goods.len();
+    let mut st = vec![u8::MAX; n];
+    for (g, s) in st.iter_mut().enumerate() {
+        if !r.header.methods.iter().any(|m| m.out == g) {
+            *s = 0;
+        }
+    }
+    // the shallowest way to each, settled by passes (a loop of goods, each made from another, ends at the cap)
+    for _ in 0..n.max(1) {
+        let mut moved = false;
+        for m in &r.header.methods {
+            let ins = m.inputs.as_deref().unwrap_or(&[]);
+            let deepest = ins.iter().map(|&(g, _)| st.get(g).copied().unwrap_or(0)).max();
+            let v = match deepest {
+                None => 0,
+                Some(u8::MAX) => continue,
+                Some(d) => d.saturating_add(1).min(9),
+            };
+            if m.out < n && v < st[m.out] {
+                st[m.out] = v;
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    st.iter().map(|&s| if s == u8::MAX { 1 } else { s }).collect()
+}
+
+/// What good `g` of the list's book is made from and what it goes into, by the run's methods: the
+/// goods of the book, each once, in the key's order. A made-up good's are its stand-in's, as far
+/// as the book has them.
+pub fn chain_of(book: &Book, r: &Replay, g: usize) -> (Vec<usize>, Vec<usize>) {
+    let Some(i) = book.real[g].or(book.fake[g].as_ref().map(|f| f.like)) else { return (Vec::new(), Vec::new()) };
+    let mut from = Vec::new();
+    let mut into = Vec::new();
+    for m in &r.header.methods {
+        let ins = m.inputs.as_deref().unwrap_or(&[]);
+        if m.out == i {
+            from.extend(ins.iter().map(|x| x.0));
+        }
+        if ins.iter().any(|x| x.0 == i) {
+            into.push(m.out);
+        }
+    }
+    let order = key_order(&book.key);
+    let place = |v: Vec<usize>| -> Vec<usize> {
+        let mut out: Vec<usize> = v.into_iter().filter(|&x| x != i).filter_map(|x| book.of_real(x)).collect();
+        out.sort_by_key(|b| order.iter().position(|o| o == b));
+        out.dedup();
+        out
+    };
+    (place(from), place(into))
 }
 
 // ------------------------------------------------------------------ words and figures
@@ -662,6 +829,8 @@ pub struct Ctx<'a> {
     /// the marked month, going by the month
     pub by_month: Option<usize>,
     pub prices: &'a Prices,
+    /// the interface's accent, for the chips over the list (`ui::accent`)
+    pub accent: Color,
 }
 
 /// The Price of a chain: the change over ten years in year `k` (or over twelve
@@ -736,7 +905,7 @@ fn row_node(depth: u8) -> Node {
 /// A name in its column, indented by its depth, with a mark before it (none,
 /// or the open or shut triangle) and a count after it.
 #[allow(clippy::too_many_arguments)]
-fn name(p: &mut ChildSpawnerCommands, cx: &Ctx, label: &str, depth: u8, opened: Option<bool>, count: Option<usize>, swatch: Option<Color>, tip: Option<TipBody>) {
+fn name(p: &mut ChildSpawnerCommands, cx: &Ctx, label: &str, depth: u8, opened: Option<bool>, count: Option<usize>, swatch: Option<Color>, tip: Option<TipBody>, ink: Color) {
     let size = if depth >= 2 { DEEP_SIZE } else { NAME_SIZE };
     let mut e = p.spawn((Node { width: Val::Px(NAME_W), flex_shrink: 0.0, overflow: Overflow::clip_x(), align_items: AlignItems::Center, column_gap: Val::Px(4.0), padding: UiRect::left(Val::Px(INDENT * depth as f32)), ..default() }, Interaction::default()));
     if let Some(t) = tip {
@@ -749,7 +918,7 @@ fn name(p: &mut ChildSpawnerCommands, cx: &Ctx, label: &str, depth: u8, opened: 
         if let Some(open) = opened {
             mark(col, cx, if open { Some(false) } else { None }, MARK, MUTED);
         }
-        col.spawn((text(cx.f, label, size, INK), TextLayout::default().with_no_wrap()));
+        col.spawn((text(cx.f, label, size, ink), TextLayout::default().with_no_wrap()));
         if let Some(n) = count {
             col.spawn(Node { flex_grow: 1.0, ..default() });
             col.spawn((text(cx.f, &n.to_string(), 12.0, MUTED), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
@@ -764,7 +933,21 @@ fn year_label(cx: &Ctx, kf: usize) -> i32 {
 /// The tooltips of a line's figures: Price (the basket), Output (own use,
 /// net, the change at constant prices) and Unmet (demand, not filled, the
 /// most unmet good and towns).
-pub(crate) fn tips_of(cx: &Ctx, label: &str, chain: Option<&gg::Chain>, goods: &[usize], fig: Option<(&Figures, &Towns)>, y: Option<&Year>, kf: usize) -> (Option<TipBody>, Option<TipBody>, Option<TipBody>) {
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn tips_of(cx: &Ctx, label: &str, line: Option<Spot>, chain: Option<&gg::Chain>, goods: &[usize], fig: Option<(&Figures, &Towns)>, y: Option<&Year>, kf: usize) -> (Option<TipBody>, Option<TipBody>, Option<TipBody>) {
+    let (price, output, unmet) = tips_bare(cx, label, chain, goods, fig, y, kf);
+    // each figure with its history (spark.rs): the good's price in £ (month by month where the
+    // list goes so), a group's or a section's index, the books' output and unmet share by year
+    let spark = |of: Of| line.map(|l| Spark::one(Src::Goods(l, of)).by_month(if matches!(l, Spot::Good(_)) { cx.by_month } else { None }));
+    let with = |t: Option<TipBody>, of: Of| t.map(|t| match spark(of) {
+        Some(sp) => t.with_spark(sp),
+        None => t,
+    });
+    (with(price, Of::Price), with(output, Of::Output), with(unmet, Of::Unmet))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tips_bare(cx: &Ctx, label: &str, chain: Option<&gg::Chain>, goods: &[usize], fig: Option<(&Figures, &Towns)>, y: Option<&Year>, kf: usize) -> (Option<TipBody>, Option<TipBody>, Option<TipBody>) {
     let g = words::glossary();
     let span = if cx.by_month.is_some() { "in 12 months" } else { "in 10 yr" };
     let ch = chain.and_then(|c| price_change(cx, c));
@@ -834,9 +1017,26 @@ pub(crate) fn tips_of(cx: &Ctx, label: &str, chain: Option<&gg::Chain>, goods: &
     (price, output, unmet)
 }
 
-/// The Goods half's list: its head, its lines and its foot. Whether the list
-/// is past its fold (`lines`).
-pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<usize>, chart: &mut dyn FnMut(&mut ChildSpawnerCommands, usize)) -> bool {
+/// A step's line of the list by the chain: click to fold or open it.
+#[derive(Component)]
+pub struct StepRow(pub usize);
+/// The chips over the list: by the key or by the chain.
+#[derive(Component, Clone, Copy)]
+pub struct ByChip(pub By);
+/// The index over the list: a section (or a step) alone, or None for every one.
+#[derive(Component, Clone, Copy)]
+pub struct IndexChip(pub Option<usize>);
+
+/// Whether a good is made in the year shown: listed, and with output where the run kept books.
+fn made_now(listed: &[Listed], y: Option<&Year>, gd: usize) -> bool {
+    listed[gd] == Listed::Yes && y.is_none_or(|y| y.goods.get(gd).is_none_or(|f| f.output > 0.0))
+}
+
+/// The Goods half's list: its head, its search and index, and its lines. Whether the list is past
+/// its fold (`lines`, `chain_lines`). Every good known in the run has its line from the year it
+/// is known, greyed in a year it is not made; the head and the index are each one line or a few
+/// that do not change while the clock runs, so nothing below them jumps.
+pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<usize>, search: &crate::search::Search) -> bool {
     let book = cx.book;
     let key = &book.key;
     let month_now = cx.by_month.unwrap_or(cx.k * 12 + 11);
@@ -845,13 +1045,14 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
     let kf = figs.map_or(cx.k, |f| f.0);
     let sums = figs.map(|f| listed_sums(key, f.1, &listed));
     let y = sums.as_ref();
+    let words = search.of(crate::search::GOODS).trim().to_string();
     // the head: what the list is, and of when
     let when = match cx.by_month {
         Some(m) => crate::ui::MonthSpan::of(cx.r, m).marked(),
         None => year_label(cx, cx.k).to_string(),
     };
     p.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, ..default() }).with_children(|row| {
-        row.spawn(text(cx.f, &format!("Goods groups in {when}"), 15.0, INK));
+        row.spawn(text(cx.f, &format!("Goods in {when}"), 15.0, INK));
         if book.made_up {
             // (so that no picture of it can pass for the game)
             row.spawn((Node { padding: UiRect::axes(Val::Px(6.0), Val::Px(1.0)), margin: UiRect::left(Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() }, BackgroundColor(PAPER_2))).with_children(|c| {
@@ -859,14 +1060,43 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
             });
         }
     });
-    let note = match cx.by_month {
-        Some(_) => format!("Price is the change over 12 months. Output and unmet are {}'s.", year_label(cx, kf)),
-        None if kf != cx.k => format!("Price is the change over 10 yr. Output and unmet are {}'s.", year_label(cx, kf)),
-        None => "Price is the change over 10 yr.".to_string(),
+    // one line under the head, whatever the year: it never pushes the list down as the books come
+    let note = match (cx.by_month, y.is_some()) {
+        (_, false) => "Price is the change over 10 yr. No books have closed yet.".to_string(),
+        (Some(_), true) => format!("Price is the change over 12 months. Output and unmet are {}'s.", year_label(cx, kf)),
+        (None, true) if kf != cx.k => format!("Price is the change over 10 yr. Output and unmet are {}'s.", year_label(cx, kf)),
+        (None, true) => "Price is the change over 10 yr. Grey: not made this year.".to_string(),
     };
-    p.spawn(text(cx.f, &note, 12.5, MUTED));
-    if y.is_none() {
-        p.spawn(text(cx.f, "This run kept no books: no output or unmet.", 12.5, MUTED));
+    p.spawn((text(cx.f, &note, 12.5, MUTED), TextLayout::default().with_no_wrap()));
+    // the search, and the chips for how the list is laid out
+    let accent = cx.accent;
+    p.spawn(Node { column_gap: Val::Px(5.0), align_items: AlignItems::Center, margin: UiRect::top(Val::Px(4.0)), ..default() }).with_children(|row| {
+        crate::search::field(row, cx.f, crate::search::GOODS, 190.0, "Find a good", search);
+        crate::ui::chip_button(row, cx.f, "By kind", folds.by == By::Kind && words.is_empty(), accent, ByChip(By::Kind));
+        crate::ui::chip_button(row, cx.f, "By chain", folds.by == By::Chain && words.is_empty(), accent, ByChip(By::Chain));
+    });
+    let stages = (folds.by == By::Chain).then(|| stages(book, cx.r));
+    let (lines, long) = if !words.is_empty() {
+        (found_lines(book, &listed, &words), false)
+    } else {
+        match &stages {
+            Some(st) => chain_lines(key, &listed, st, folds),
+            None => lines(key, &listed, folds),
+        }
+    };
+    // the index: every section (or step) with a good known, each a chip that opens it alone
+    if words.is_empty() {
+        let (all, names): (usize, Vec<(usize, String, Option<Color>)>) = match &stages {
+            Some(_) => (STEPS.len(), lines.iter().filter_map(|l| if let Line::Step(s) = l { Some((*s, STEPS[*s].to_string(), None)) } else { None }).collect()),
+            None => (key.sections.len(), lines.iter().filter_map(|l| if let Line::Section(s) = l { Some((*s, key.sections[*s].label.clone(), Some(section_colour(key, *s)))) } else { None }).collect()),
+        };
+        let chosen = folds.jumped(long, all);
+        p.spawn(Node { column_gap: Val::Px(4.0), row_gap: Val::Px(3.0), flex_wrap: FlexWrap::Wrap, width: Val::Px(crate::ui::GOODS_W), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
+            crate::ui::chip_button(row, cx.f, "All", chosen.is_none(), accent, IndexChip(None));
+            for (s, label, _) in names {
+                crate::ui::chip_button(row, cx.f, &label, chosen == Some(s), accent, IndexChip(Some(s)));
+            }
+        });
     }
     // the columns' heads
     p.spawn(Node { column_gap: Val::Px(GAP), padding: UiRect::new(Val::Px(PAD), Val::Px(PAD), Val::Px(4.0), Val::Px(0.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }).insert(BorderColor::all(RULE)).with_children(|row| {
@@ -876,7 +1106,6 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
             });
         }
     });
-    let (lines, long) = lines(key, &listed, folds);
     let g = words::glossary();
     p.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, row_gap: Val::Px(1.0), ..default() }).with_children(|p| {
         for line in lines {
@@ -889,12 +1118,36 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                     let sums = groups.len() >= 2;
                     let fig = y.filter(|_| sums).map(|y| (&y.sections[s], &y.section_towns[s]));
                     let chain = sums.then(|| &cx.prices.ix.sections[s]);
-                    let tips = tips_of(cx, &sec.label, chain, &goods, fig, y, kf);
+                    let tips = tips_of(cx, &sec.label, Some(Spot::Section(s)), chain, &goods, fig, y, kf);
                     let mut tip = TipBody::term(g, "section", Some(sec.label.clone()), vec![row("Goods groups", groups.iter().map(|gr| gr.label.as_str()).collect::<Vec<_>>().join(" \u{b7} "))]);
                     tip.term = sec.label.clone();
+                    let ink = if goods.is_empty() { MUTED } else { INK };
                     p.spawn((row_node(0), Interaction::default(), FocusPolicy::Block, RowHover { open: false }, SectionRow(s))).with_children(|r| {
-                        name(r, cx, &sec.label, 0, Some(open), None, Some(section_colour(key, s)), Some(tip));
-                        figures(r, cx, &sec.label, chain, fig, tips, INK);
+                        name(r, cx, &sec.label, 0, Some(open), None, Some(section_colour(key, s)), Some(tip), ink);
+                        figures(r, cx, &sec.label, chain, fig, tips, ink);
+                    });
+                }
+                Line::Step(s) => {
+                    let open = if long { folds.step_last == Some(s) } else { !folds.steps_shut.contains(&s) };
+                    let st = stages.as_deref().unwrap_or(&[]);
+                    let n = (0..book.names.len()).filter(|&gd| listed[gd] != Listed::No && st.get(gd).map_or(0, |&x| (x as usize).min(STEPS.len() - 1)) == s).count();
+                    let tip = TipBody {
+                        term: STEPS[s].into(),
+                        says: words::plain("A good no firm makes is the land's: the farms', the woods' and the pits'. One step made is made from those, and so on, by the shortest way the run knows."),
+                        ..default()
+                    };
+                    p.spawn((row_node(0), Interaction::default(), FocusPolicy::Block, RowHover { open: false }, StepRow(s))).with_children(|r| {
+                        name(r, cx, STEPS[s], 0, Some(open), Some(n), None, Some(tip), INK);
+                    });
+                }
+                Line::Found(n) => {
+                    let says = match n {
+                        0 => "No good known by those words.".to_string(),
+                        1 => "1 good. Enter opens its card.".to_string(),
+                        n => format!("{n} goods. Enter opens the first's card."),
+                    };
+                    p.spawn(Node { padding: UiRect::new(Val::Px(PAD), Val::Px(PAD), Val::Px(4.0), Val::Px(2.0)), ..default() }).with_children(|r| {
+                        r.spawn(text(cx.f, &says, 12.5, MUTED));
                     });
                 }
                 Line::Group(gr, n) => {
@@ -902,10 +1155,11 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                     let opened = folds.groups.contains(&gr);
                     let fig = y.map(|y| (&y.groups[gr], &y.group_towns[gr]));
                     let chain = Some(&cx.prices.ix.groups[gr]);
-                    let tips = tips_of(cx, &group.label, chain, &group.goods, fig, y, kf);
+                    let tips = tips_of(cx, &group.label, Some(Spot::Group(gr)), chain, &group.goods, fig, y, kf);
+                    let ink = if group.goods.iter().any(|&gd| made_now(&listed, y, gd)) { INK } else { MUTED };
                     p.spawn((row_node(1), BackgroundColor(if opened { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, RowHover { open: opened }, GroupRow(gr))).with_children(|r| {
-                        name(r, cx, &group.label, 1, Some(opened), Some(n), None, Some(group_tip(book, gr, &listed)));
-                        figures(r, cx, &group.label, chain, fig, tips, INK);
+                        name(r, cx, &group.label, 1, Some(opened), Some(n), None, Some(group_tip(book, gr, &listed)), ink);
+                        figures(r, cx, &group.label, chain, fig, tips, ink);
                     });
                     if opened {
                         p.spawn(Node { justify_content: JustifyContent::FlexEnd, ..default() }).with_children(|row| {
@@ -915,37 +1169,19 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                 }
                 Line::Good(gd, depth) => {
                     let gr = key.group_of[gd];
-                    // a group of one shows as its good, by the group's label
-                    let label = if depth == 1 { key.groups[gr].label.clone() } else { book.labels[gd].clone() };
+                    // a group of one shows as its good, by the group's label (a step's or a search's goods by their own)
+                    let alone = depth == 1 && key.groups[gr].goods.len() == 1 && stages.is_none() && words.is_empty();
+                    let label = if alone { key.groups[gr].label.clone() } else { book.labels[gd].clone() };
                     let is_open = open == Some(gd);
-                    let fig = y.map(|y| (&y.goods[gd], &y.good_towns[gd]));
+                    let made = made_now(&listed, y, gd);
+                    let fig = y.filter(|_| listed[gd] == Listed::Yes).map(|y| (&y.goods[gd], &y.good_towns[gd]));
                     let chain = Some(&cx.prices.ix.goods[gd]);
-                    let tips = tips_of(cx, &label, chain, &[gd], fig, y, kf);
-                    let tip = if depth == 1 { Some(group_tip(book, gr, &listed)) } else { None };
+                    let tips = tips_of(cx, &label, Some(Spot::Good(gd)), chain, &[gd], fig, y, kf);
+                    let ink = if made { INK } else { MUTED };
+                    let tip = good_tip(cx, gd, &label, &listed, made);
                     p.spawn((row_node(depth), BackgroundColor(if is_open { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, RowHover { open: is_open }, crate::ui::GoodRow(gd))).with_children(|r| {
-                        name(r, cx, &label, depth, None, None, None, tip);
-                        figures(r, cx, &label, chain, fig, tips, INK);
-                    });
-                    if is_open {
-                        good_line(p, cx, gd, depth);
-                        chart(p, gd);
-                    }
-                }
-                Line::Rest(gr, n) => {
-                    let message = if n == 1 {
-                        format!("{} \u{b7} no output yet", member_labels(book, gr, &listed, Listed::NoOutput))
-                    } else {
-                        format!("{n} with no output yet")
-                    };
-                    p.spawn(Node { padding: UiRect::new(Val::Px(PAD + INDENT * 2.0), Val::Px(PAD), Val::Px(2.0), Val::Px(2.0)), ..row_node(2) }).with_children(|r| {
-                        r.spawn(text(cx.f, &message, 12.5, MUTED));
-                    });
-                }
-                Line::Foot => {
-                    let (words, tip) = foot(book, &listed);
-                    p.spawn((Node { column_gap: Val::Px(10.0), padding: UiRect::new(Val::Px(PAD), Val::Px(PAD), Val::Px(6.0), Val::Px(2.0)), border: UiRect::top(Val::Px(1.0)), margin: UiRect::top(Val::Px(4.0)), ..default() }, BorderColor::all(RULE), Interaction::default(), Tip::new("No output yet", tip))).with_children(|r| {
-                        r.spawn((text(cx.f, "No output yet", 13.0, MUTED), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
-                        r.spawn(text(cx.f, &words, 13.0, MUTED));
+                        name(r, cx, &label, depth, None, None, None, Some(tip), ink);
+                        figures(r, cx, &label, chain, fig, tips, ink);
                     });
                 }
             }
@@ -958,44 +1194,7 @@ fn member_labels(book: &Book, gr: usize, listed: &[Listed], which: Listed) -> St
     book.key.groups[gr].goods.iter().filter(|&&gd| listed[gd] == which).map(|&gd| book.labels[gd].as_str()).collect::<Vec<_>>().join(" \u{b7} ")
 }
 
-/// When the names would fill the screen, account for the whole foot
-/// with counts by group, gathered under the same sections as the list.
-fn foot(book: &Book, listed: &[Listed]) -> (String, TipBody) {
-    let key = &book.key;
-    let n = listed.iter().filter(|&&l| l == Listed::NoOutput).count();
-    let mut tip = TipBody::term(words::glossary(), "no_output_yet", None, Vec::new());
-    if n > 14 {
-        for sec in &key.sections {
-            let mut counts = Vec::new();
-            for &gr in &sec.groups {
-                let group = &key.groups[gr];
-                let rest = group.goods.iter().filter(|&&gd| listed[gd] == Listed::NoOutput).count();
-                if rest > 0 {
-                    // Wrap between groups so a count stays beside its name.
-                    counts.push(format!("{} {rest}", group.label).replace(' ', "\u{a0}"));
-                }
-            }
-            if !counts.is_empty() {
-                tip.rows.push(row(&sec.label, counts.join(" \u{b7} ")));
-            }
-        }
-    } else {
-        for (gr, group) in key.groups.iter().enumerate() {
-            let names = member_labels(book, gr, listed, Listed::NoOutput);
-            if !names.is_empty() {
-                tip.rows.push(row(&group.label, names));
-            }
-        }
-    }
-    let label = if n <= 5 {
-        key.groups.iter().flat_map(|gr| &gr.goods).filter(|&&gd| listed[gd] == Listed::NoOutput).map(|&gd| book.labels[gd].as_str()).collect::<Vec<_>>().join(" \u{b7} ")
-    } else {
-        format!("{n} goods")
-    };
-    (label, tip)
-}
-
-/// Name the listed goods separately from those in the foot. A good
+/// Name the goods with output by now apart from those with none yet. A good
 /// waiting for its idea belongs in neither place, even in a tooltip.
 fn group_tip(book: &Book, gr: usize, listed: &[Listed]) -> TipBody {
     let key = &book.key;
@@ -1012,27 +1211,26 @@ fn group_tip(book: &Book, gr: usize, listed: &[Listed]) -> TipBody {
     t
 }
 
-/// A good's line under its open row: its price in £, its unit's mass, and the
+/// A good's tooltip on its name in the list, where its line once opened under it: its price in
+/// £ with the history of its price and of how much was made (spark.rs), its unit's mass, and the
 /// cheapest and dearest towns in the year (as `firm_card::good_tip`).
-fn good_line(p: &mut ChildSpawnerCommands, cx: &Ctx, gd: usize, depth: u8) {
+fn good_tip(cx: &Ctx, gd: usize, label: &str, listed: &[Listed], made: bool) -> TipBody {
     let r = cx.r;
-    let t = cx.by_month.unwrap_or(cx.k * 12 + 11);
-    let mut parts = Vec::new();
+    let mut rows = Vec::new();
     let price = match cx.by_month {
         Some(m) => price_month(cx.book, r, gd, m),
-        None => {
-            cx.prices.price[gd].get(cx.k).copied().filter(|v| v.is_finite()).map(|v| v as f32)
-        }
+        None => cx.prices.price[gd].get(cx.k).copied().filter(|v| v.is_finite()).map(|v| v as f32),
     };
-    if let Some(p) = price {
-        parts.push(format!("Price {}", crate::overlay::coin(p)));
+    let key = &cx.book.key;
+    let gr = key.group_of[gd];
+    if key.groups[gr].goods.len() > 1 || key.groups[gr].label != label {
+        rows.push(row("Goods group", key.groups[gr].label.clone()));
     }
-    let _ = t;
     match &cx.book.real[gd] {
         Some(i) => {
             let name = &r.header.goods[*i].name;
             if let Some(kg) = unit_kg(name) {
-                parts.push(format!("unit {kg:.0} kg"));
+                rows.push(row("Unit", format!("{kg:.0} kg")));
             }
             let ng = r.header.goods.len();
             let mut seen: Vec<(f32, usize)> = (0..r.n_towns).filter_map(|t| r.holds.price(cx.k, t, *i, ng).map(|p| (p, t))).collect();
@@ -1040,19 +1238,29 @@ fn good_line(p: &mut ChildSpawnerCommands, cx: &Ctx, gd: usize, depth: u8) {
             let town = |t: usize| r.header.towns.get(t).map_or(String::new(), |x| x.name.clone());
             if let (Some(lo), Some(hi)) = (seen.first(), seen.last()) {
                 if lo.1 != hi.1 {
-                    parts.push(format!("lowest {}, highest {}", town(lo.1), town(hi.1)));
+                    rows.push(row("Lowest", format!("{} \u{b7} {}", crate::overlay::coin(lo.0), town(lo.1))));
+                    rows.push(row("Highest", format!("{} \u{b7} {}", crate::overlay::coin(hi.0), town(hi.1))));
                 }
             }
         }
         None => {
             if let Some(fk) = &cx.book.fake[gd] {
-                parts.push(format!("made up, like {}", r.header.goods[fk.like].label.to_lowercase()));
+                rows.push(row("Made up", format!("like {}", r.header.goods[fk.like].label.to_lowercase())));
             }
         }
     }
-    p.spawn(Node { padding: UiRect::new(Val::Px(PAD + INDENT * (depth as f32 + 1.0)), Val::Px(PAD), Val::Px(1.0), Val::Px(2.0)), ..default() }).with_children(|r| {
-        r.spawn(text(cx.f, &parts.join(" \u{b7} "), 12.5, MUTED));
-    });
+    if !made {
+        let year = cx.r.y0 + cx.k as i32;
+        rows.push(row("This year", if listed[gd] == Listed::Yes { format!("none made in {year}") } else { "no output yet".into() }));
+    }
+    TipBody {
+        term: label.to_string(),
+        value: price.map(crate::overlay::coin),
+        says: words::plain("Its price in ink, how much was made a month in brown. A click opens its card."),
+        rows,
+        spark: Some(Spark::two(Src::Goods(Spot::Good(gd), Of::Price), Src::Made(gd)).by_month(cx.by_month)),
+        ..default()
+    }
 }
 
 /// The pieces of a link to a group, as a card writes it.
@@ -1079,7 +1287,7 @@ mod tests {
     }
 
     #[test]
-    fn a_group_counts_idle_goods_but_keeps_never_made_and_future_goods_apart() {
+    fn a_good_known_keeps_its_line_whether_made_or_not_and_a_future_good_has_none() {
         let mut r = replay::made_up(1, 2, 2, vec![0; 4], vec![0; 4], vec![0; 4], vec![-1; 4], &[0], None);
         r.ny = 2;
         r.header.meta.n_years = r.ny;
@@ -1098,22 +1306,28 @@ mod tests {
         let mut folds = Folds::default();
         let feb = listed(&book, &r, 13);
         assert_eq!(feb, [Listed::Yes, Listed::Yes, Listed::NoOutput, Listed::No]);
-        assert!(lines(key, &feb, &folds).0.contains(&Line::Group(gr, 2)));
+        // steel, begun and never made, has its line (greyed when drawn); rails, not begun, none
+        assert!(lines(key, &feb, &folds).0.contains(&Line::Group(gr, 3)));
         folds.show(key, gr);
-        assert_eq!(lines(key, &feb, &folds).0, [
-            Line::Section(key.section_of(0)), Line::Group(gr, 2), Line::Good(0, 2), Line::Good(1, 2), Line::Rest(gr, 1), Line::Foot,
-        ]);
+        let shown = lines(key, &feb, &folds).0;
+        assert_eq!(shown, [Line::Section(key.section_of(0)), Line::Group(gr, 3), Line::Good(0, 2), Line::Good(1, 2), Line::Good(2, 2)]);
         let tip = group_tip(&book, gr, &feb);
         assert_eq!(tip.rows[1], row("Listed", "iron_ore \u{b7} iron"));
         assert_eq!(tip.rows[2], row("No output yet", "steel"));
-        let (names, foot_tip) = foot(&book, &feb);
-        assert_eq!(names, "steel");
-        assert_eq!(foot_tip.rows, [row("Iron and steel", "steel")]);
-        let march = lines(key, &listed(&book, &r, 14), &folds).0;
-        assert!(march.contains(&Line::Group(gr, 3)));
-        assert!(!march.contains(&Line::Foot));
-        assert!(!march.contains(&Line::Good(3, 2)));
-        assert!(lines(key, &listed(&book, &r, 15), &folds).0.contains(&Line::Group(gr, 4)));
+        // March: steel made, and every line where it was
+        assert_eq!(lines(key, &listed(&book, &r, 14), &folds).0, shown);
+        // April: rails come, after the others, which keep their places
+        let april = lines(key, &listed(&book, &r, 15), &folds).0;
+        assert_eq!(&april[..2], &[Line::Section(key.section_of(0)), Line::Group(gr, 4)]);
+        assert_eq!(&april[2..], &[Line::Good(0, 2), Line::Good(1, 2), Line::Good(2, 2), Line::Good(3, 2)]);
+        // by the chain, with no methods: every good is the land's
+        let st = vec![0; 4];
+        let (by_chain, _) = chain_lines(key, &feb, &st, &Folds { by: By::Chain, ..default() });
+        assert_eq!(by_chain, [Line::Step(0), Line::Good(0, 1), Line::Good(1, 1), Line::Good(2, 1)]);
+        // a search: by the good's name or its group's, never a good not begun
+        assert_eq!(found_lines(&book, &feb, "ore"), [Line::Found(1), Line::Good(0, 1)]);
+        assert_eq!(found_lines(&book, &feb, "iron and"), [Line::Found(3), Line::Good(0, 1), Line::Good(1, 1), Line::Good(2, 1)]);
+        assert_eq!(found_lines(&book, &feb, "rails"), [Line::Found(0)]);
     }
 
     #[test]
@@ -1124,21 +1338,41 @@ mod tests {
         let listed: Vec<_> = from.iter().map(|f| if f.is_some_and(|y| y <= 1760) { Listed::Yes } else { Listed::NoOutput }).collect();
         let mut folds = Folds::default();
         folds.show(&key, gr);
-        let (rows, _) = lines(&key, &listed, &folds);
-        assert!(rows.contains(&Line::Group(gr, 3)));
-        assert!(rows.contains(&Line::Rest(gr, 9)));
-        assert_eq!(rows.iter().filter(|l| matches!(l, Line::Good(g, 2) if key.group_of[*g] == gr)).count(), 3);
+        let (rows, long) = lines(&key, &listed, &folds);
+        assert!(long);
+        // every grain known has its row, made or not
+        assert!(rows.contains(&Line::Group(gr, 12)));
+        assert_eq!(rows.iter().filter(|l| matches!(l, Line::Good(g, 2) if key.group_of[*g] == gr)).count(), 12);
+    }
 
-        // The large foot still accounts for every group, including those
-        // with no listed goods at all. The fixture supplies the dates here.
-        let book = Book { key, ..default() };
-        let (label, tip) = foot(&book, &listed);
-        let total = listed.iter().filter(|&&l| l == Listed::NoOutput).count();
-        assert_eq!(label, format!("{total} goods"));
-        assert_eq!(tip.rows.len(), book.key.sections.len());
-        let counts: usize = tip.rows.iter().flat_map(|(_, text)| text[0].text().split(" \u{b7} "))
-            .map(|pair| pair.rsplit_once('\u{a0}').unwrap().1.parse::<usize>().unwrap()).sum();
-        assert_eq!(counts, total);
+    #[test]
+    fn the_index_opens_one_section_alone_and_all_shuts_it_again() {
+        let mut f = Folds::default();
+        f.jump(Some(2), false, 5);
+        assert_eq!((f.shut.clone(), f.jumped(false, 5)), (vec![0, 1, 3, 4], Some(2)));
+        f.jump(None, false, 5);
+        assert!(f.shut.is_empty() && f.jumped(false, 5).is_none());
+        f.jump(Some(3), true, 5);
+        assert_eq!((f.last, f.jumped(true, 5)), (Some(3), Some(3)));
+        f.by = By::Chain;
+        f.jump(Some(1), true, 4);
+        assert_eq!((f.step_last, f.last), (Some(1), Some(3)));
+    }
+
+    #[test]
+    fn a_goods_step_is_one_more_than_its_deepest_input_by_its_shallowest_method() {
+        let mut r = replay::made_up(1, 2, 2, vec![0; 4], vec![0; 4], vec![0; 4], vec![-1; 4], &[0], None);
+        r.header.goods = goods(&["ore", "coal", "iron", "steel", "rails", "tool"]);
+        let m = |out: usize, inputs: Vec<(usize, f32)>| replay::Method { name: String::new(), label: String::new(), out, k0: 1.0, inputs: Some(inputs), heat: None, labor: None, capital: None };
+        // iron from ore and coal; steel from iron; rails from steel, or (a short way) from iron;
+        // tools from rails and from tools (a loop of their own)
+        r.header.methods = vec![m(2, vec![(0, 1.0), (1, 1.0)]), m(3, vec![(2, 1.0)]), m(4, vec![(3, 1.0)]), m(4, vec![(2, 1.0)]), m(5, vec![(5, 1.0)])];
+        assert_eq!(real_stages(&r), [0, 0, 1, 2, 2, 1]);
+        let book = Book::of_goods(&r.header.goods, &[], &[], 1);
+        let (mut from, mut into) = chain_of(&book, &r, 2);
+        from.sort();
+        into.sort();
+        assert_eq!((from, into), (vec![0, 1], vec![3, 4]));
     }
 
     #[test]
@@ -1180,17 +1414,21 @@ mod tests {
         for book in [&r.goods, &three_hundred] {
             let prices = prices(book, &r);
             let f = Handle::<Font>::default();
-            let cx = Ctx { f: &f, icons: None, r: &r, book, k: 0, by_month: None, prices: &prices };
+            let cx = Ctx { f: &f, icons: None, r: &r, book, k: 0, by_month: None, prices: &prices, accent: Color::BLACK };
             let key = &book.key;
             for s in 0..key.sections.len() {
-                let folds = Folds { shut: vec![], last: Some(s), groups: (0..key.groups.len()).collect() };
-                for open in std::iter::once(None).chain((0..book.names.len()).filter(|&g| key.section_of(g) == s).map(Some)) {
+                for by in [By::Kind, By::Chain] {
+                let folds = Folds { last: Some(s), step_last: Some(s.min(STEPS.len() - 1)), groups: (0..key.groups.len()).collect(), by, ..default() };
+                for (open, words) in std::iter::once((None, "")).chain((0..book.names.len()).filter(|&g| key.section_of(g) == s).map(|g| (Some(g), ""))).chain([(None, "c")]) {
+                    let mut search = crate::search::Search::default();
+                    search.set(crate::search::GOODS, words);
                     let mut world = World::new();
                     world.commands().spawn(Node::default()).with_children(|p| {
-                        draw(p, &cx, &folds, open, &mut |_, _| {});
+                        draw(p, &cx, &folds, open, &search);
                     });
                     world.flush();
                     assert!(world.entities().len() > 10, "{} goods, section {s}: nothing drawn", book.names.len());
+                }
                 }
             }
         }

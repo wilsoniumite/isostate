@@ -1703,9 +1703,38 @@ pub struct KeepButton;
 #[derive(Component, Clone, Copy)]
 pub struct KeptChip(pub usize);
 
-/// The good before or after the one whose price is mapped (or the kind of ground).
+/// The kind of ground before or after the one mapped.
 #[derive(Component, Clone, Copy)]
 pub struct GoodStep(pub i32);
+
+/// The good mapped, as a button: it opens the goods list with its search ready, where a good is
+/// found by its name, its kind or its chain (goods_list.rs). The list opens the good's card, and
+/// the map follows the card (`follow_trail`). In place of a step back and a step on through 300
+/// goods (Stella, 20 December 2026: "back and next when we have 300 goods ain't gonna work").
+#[derive(Component, Clone, Copy)]
+pub struct FindGood;
+
+/// G, or the good's button on the legend: the goods list, its search taking the keyboard.
+fn open_goods_list(
+    keys: Res<ButtonInput<KeyCode>>,
+    ov: Res<MapOverlay>,
+    cards: Res<crate::game::CardOpen>,
+    buttons: Query<&Interaction, (Changed<Interaction>, With<FindGood>)>,
+    mut ui: ResMut<crate::ui::UiState>,
+    mut search: ResMut<crate::search::Search>,
+) {
+    let takes = ov.stack.main().map_or(Takes::Nothing, |m| m.row().takes);
+    let key = keys.just_pressed(KeyCode::KeyG) && takes == Takes::Good && !cards.0;
+    if key || buttons.iter().any(|i| *i == Interaction::Pressed) {
+        ui.tab = Some(crate::ui::Tab::Markets);
+        ui.markets = crate::ui::MarketsShow::Prices;
+        // (the card stands over the list: it closes, and a good chosen opens it again)
+        ui.card = default();
+        ui.dirty += 1;
+        search.focus = Some(crate::search::GOODS);
+        search.version += 1;
+    }
+}
 
 /// Choose how a measure's colours are spread.
 #[derive(Component, Clone, Copy)]
@@ -1812,7 +1841,7 @@ pub struct MoverRow(pub usize);
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, map_marks.before(paint));
-    app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, column_input, input, paint, base_scenery, legend_card, reveal).chain());
+    app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, column_input, input, open_goods_list, paint, base_scenery, legend_card, reveal).chain());
 }
 
 /// The good follows the trail (docs/designs/map-views.md, "One state"): a
@@ -2078,7 +2107,8 @@ fn input(
     let main = ov.stack.main();
     let takes = main.map_or(Takes::Nothing, |m| m.row().takes);
     let mut turn = 0;
-    if keys.just_pressed(KeyCode::KeyG) && takes != Takes::Nothing && !cards.0 {
+    // (G steps through the kinds of ground; for a good it opens the goods list: `open_goods_list`)
+    if keys.just_pressed(KeyCode::KeyG) && takes == Takes::Ground && !cards.0 {
         turn = if shift { -1 } else { 1 };
     }
     for (i, chip) in &chips {
@@ -2110,16 +2140,6 @@ fn input(
             for _ in 0..n {
                 ov.deposit = (ov.deposit as i32 + turn).rem_euclid(n) as usize;
                 if kind_held(&data.r, ov.deposit) {
-                    break;
-                }
-            }
-        } else {
-            let n = data.r.header.goods.len() as i32;
-            // a good that has not begun by the year on the clock is stepped over (docs/rules/tree.md)
-            let month = (tl.t.max(0.0).floor() as usize).min(data.r.ny.saturating_sub(1)) * 12 + 11;
-            for _ in 0..n {
-                ov.good = (ov.good as i32 + turn).rem_euclid(n) as usize;
-                if replay::begun(&data.r, ov.good, month) {
                     break;
                 }
             }
@@ -2938,8 +2958,16 @@ fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f:
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
 fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool) {
-    if kind.row().takes != Takes::Nothing {
-        // which good: one step back or on (the goods' page chooses it too)
+    if kind.row().takes == Takes::Good {
+        // which good: its name, a button that opens the goods list to find another
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
+            row.spawn(text(f, "Good", 12.0, MUTED));
+            ui::small_button(row, f, chosen, FindGood);
+            ui::small_button(row, f, "Find", FindGood);
+            ui::keycap(row, f, "G");
+        });
+    } else if kind.row().takes == Takes::Ground {
+        // which kind of ground: one step back or on
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
             ui::small_button(row, f, "Back", GoodStep(-1));
             row.spawn(Node { width: Val::Px((card_w - 150.0).clamp(90.0, GOOD_BOX_W)), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
