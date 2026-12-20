@@ -568,8 +568,22 @@ pub fn island_words(island: &isostate_core::island::Island) -> Vec<String> {
     // (the globe's knobs by their names, then the island's settings)
     let knobs = isostate_core::globeland::KNOBS.iter().filter_map(|k| island.knobs.get(k.key).map(|v| format!("{} {v}", k.name.to_lowercase())));
     knobs
-        .chain((0..isostate_core::island::SETTINGS.len()).filter_map(|i| island.get(i).map(|v| format!("{} {}", crate::start_page::ON_PAGE[i].label.to_lowercase(), crate::start_page::setting_words(i, v)))))
+        .chain((0..isostate_core::island::SETTINGS.len()).filter_map(|i| island.get(i).map(|v| format!("{} {}", SETTING_LABELS.get(i).copied().unwrap_or(isostate_core::island::SETTINGS[i].name), setting_words(i, v)))))
         .collect()
+}
+
+/// The island's settings by the names the start page gave them while it offered them (until 20
+/// December 2026), in the order of `isostate_core::island::SETTINGS`: a game made with them says them so.
+const SETTING_LABELS: [&str; 7] = ["coal", "ore", "stone", "clay", "woodland", "population", "market towns"];
+
+/// A setting's value as the page showed it: "×1.5", "135,000", "6".
+fn setting_words(i: usize, v: f64) -> String {
+    match isostate_core::island::SETTINGS[i].unit {
+        "m" => format!("{} m", crate::ui::thousands(v as f32)),
+        "mm a year" => format!("{} mm/yr", crate::ui::thousands(v as f32)),
+        "times" => format!("\u{00d7}{v}"),
+        _ => crate::ui::thousands(v as f32),
+    }
 }
 
 // ------------------------------------------------------------------ the saved games, listed

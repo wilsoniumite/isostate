@@ -155,6 +155,8 @@ fn main() {
             let can = isostate_core::mines::makeable(Some(&w), &content).iter().filter(|&&b| b).count();
             let could = isostate_core::mines::makeable(None, &content).iter().filter(|&&b| b).count();
             println!("    grounds {} of {} ({:.0}%), goods makeable {} of {} ({:.0}%); lacking: {}", held.len(), all.len(), 100.0 * held.len() as f64 / all.len() as f64, can, could, 100.0 * can as f64 / could.max(1) as f64, lacking.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "));
+            // the lakes, which the crossings number in 8 bits (`crossings::Fine::lake`, 255 at most)
+            println!("    lakes {} (the crossings tell 255 apart)", mended.lakes.len());
         }
         if coal {
             coal_line("the field", &w);

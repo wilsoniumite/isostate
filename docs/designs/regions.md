@@ -4,6 +4,8 @@ Stella, 17 December 2026: "just having bigger regions, because I want to make su
 
 ## Today
 
+(Since 20 December 2026 a region is twice the area, 240 by 336 km, 120 by 168 squares, its settled start twelve towns and 270,000 people, and a game begins half settled: [land.md](../rules/land.md), "The region's size", and [landfall.md](../rules/landfall.md). Below is the page as written on 17 December.)
+
 A region is 168 by 240 km, 84 by 120 squares of 2 km. It ends 1850 with 18 towns on either start. A bigger map would not get more of them:
 
 - At most one town is founded a year, from six candidates, two of them tried. Towns that gave people away rest for eight years. There are 48 places for towns at most (`peopling.rs`, `params.rs`, `sim.rs`).

@@ -25,6 +25,7 @@
 // `Pressed`; the game's cards are read by it still, and so are these.
 #![allow(deprecated)]
 
+pub mod flat;
 pub mod globe;
 pub mod layers;
 pub mod mesh;
@@ -85,11 +86,16 @@ pub struct Ask {
     /// turned by the pointer, and nothing is picked. The host takes it away
     /// (`take_away`); no `PlanetDone` is written.
     pub watch: bool,
+    /// A guest's starts, by their names, offered beside the region picked (the
+    /// host's: Settled, Landfall), and the one chosen; none, and Start here
+    /// stands alone.
+    pub starts: Vec<String>,
+    pub start: usize,
 }
 
 impl Ask {
     pub fn new(seed: u64) -> Ask {
-        Ask { seed, globe: GlobeParams::game(), fresh: false, guest: false, watch: false }
+        Ask { seed, globe: GlobeParams::game(), fresh: false, guest: false, watch: false, starts: Vec::new(), start: 0 }
     }
 
     /// The planet's name, as the game keeps its regions under it.
@@ -123,11 +129,19 @@ fn round_to(x: f64, places: i32) -> f64 {
 pub type Whole = Arc<(Planet, Worn)>;
 
 /// The view left: the region chosen, its middle rounded to a thousandth of a
-/// degree as the command line carries it (`ready_to_play`), or None for Back.
-/// Written by a guest (`Ask::guest`) as it leaves, for its host to read.
-#[derive(Message, Clone, Copy, Debug, PartialEq)]
+/// degree as the command line carries it (`ready_to_play`), or None for Back;
+/// the planet it was on, which the view's own number and settings may have
+/// changed; the start chosen beside the region; and whether Start here was
+/// pressed, which asks the host to begin the game there. Written by a guest
+/// (`Ask::guest`) as it leaves, for its host to read.
+#[derive(Message, Clone, Debug, PartialEq)]
 pub struct PlanetDone {
     pub picked: Option<(f64, f64)>,
+    pub seed: u64,
+    /// the knobs the planet was made with (the region's place is in `picked`)
+    pub globe: GlobeParams,
+    pub start: usize,
+    pub begin: bool,
 }
 
 /// Whether the view is busy, for a host that draws fewer frames while nobody
@@ -150,6 +164,8 @@ enum Made {
     /// Everything the view draws; the planet itself where it was made here
     /// or is in hand.
     Globe(Box<Globe>, Option<Whole>),
+    /// The planet itself, made behind a globe read from its file (`start_making`).
+    Whole(Whole),
     Failed(String),
 }
 
@@ -171,6 +187,15 @@ struct Making {
     began: Instant,
     done: bool,
     from: Source,
+    /// Whether the view still wants what is being made: let go when the view is (`Drop`), so that a
+    /// planet behind a kept globe is not made for a view already gone.
+    wanted: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Drop for Making {
+    fn drop(&mut self) {
+        self.wanted.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// The globe of a planet made and worn: the game's own region found on it
@@ -193,6 +218,13 @@ fn globe_of(p: &Planet, w: &Worn, file: &Result<PathBuf, String>) -> Globe {
 /// seconds; or made, and given to the hand. A planet left before it is made
 /// is made all the same, given to the hand and kept, and what it sends falls
 /// on a closed channel.
+///
+/// A globe read from its file has no planet behind it, and a region picked on
+/// it can neither say the key grounds it lacks (`globeland::grounds_of_region`)
+/// nor be laid flat for the game without one. So the planet itself is then made
+/// behind it while the view is open, as the game would make it when a region
+/// is chosen, and given to the hand: the grounds are said once it is in, and
+/// Start here finds it made. A view left before its turn comes makes nothing.
 fn start_making(ask: &Ask) -> Making {
     let (tx, rx) = mpsc::channel();
     let ask = ask.clone();
@@ -206,10 +238,35 @@ fn start_making(ask: &Ask) -> Making {
     } else {
         Source::Made
     };
+    let wanted = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let still = wanted.clone();
     let _ = std::thread::Builder::new().name("the planet".into()).spawn(move || {
         let hand = || if ask.fresh { None } else { globeland::whole_in_hand(ask.seed, &ask.globe) };
         if kept && let Ok(f) = &file && let Some(g) = globe::read(f) {
-            let _ = tx.send(Made::Globe(Box::new(g), hand()));
+            let whole = hand();
+            let behind = whole.is_none() && !ask.watch;
+            let _ = tx.send(Made::Globe(Box::new(g), whole));
+            if !behind {
+                return;
+            }
+            // the planet behind the globe, made in its turn while the view still wants it
+            let Ok(s) = ask.globe.settings() else { return };
+            let _turn = globeland::making_turn();
+            if !still.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
+            let whole = match hand() {
+                Some(w) => w,
+                None => {
+                    MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let p = isostate_globe::make(ask.seed, &s);
+                    let w = isostate_globe::wear(&p);
+                    let whole: Whole = Arc::new((p, w));
+                    globeland::give_to_hand(ask.seed, &ask.globe, whole.clone());
+                    whole
+                }
+            };
+            let _ = tx.send(Made::Whole(whole));
             return;
         }
         let from_hand = |w: Whole| {
@@ -245,7 +302,7 @@ fn start_making(ask: &Ask) -> Making {
         let g = globe_of(&whole.0, &whole.1, &file);
         let _ = tx.send(Made::Globe(Box::new(g), Some(whole)));
     });
-    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from }
+    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from, wanted }
 }
 
 /// What has to be laid again.
@@ -311,6 +368,16 @@ pub struct View {
     played_once: bool,
     /// A guest leaving, and what it chose: `leave` takes the view away at the frame's end.
     leaving: Option<PlanetDone>,
+    /// The start chosen beside the region (`Ask::starts`).
+    pub start: usize,
+    /// The knobs as the settings card has them, made only when Make planet is pressed.
+    pub knobs: std::collections::BTreeMap<String, f64>,
+    /// Whether the settings card is open, in place of the layers.
+    pub settings_open: bool,
+    /// Another planet asked for (its number, or Make planet): `remake` lays the view again for it.
+    remake: Option<Ask>,
+    /// The planet drawn flat, by latitude and longitude, in place of the globe (flat.rs).
+    pub flat: bool,
 }
 
 impl View {
@@ -334,6 +401,11 @@ impl View {
             redo: Redo::default(),
             played_once: false,
             leaving: None,
+            start: 0,
+            knobs: Default::default(),
+            settings_open: false,
+            remake: None,
+            flat: false,
         }
     }
 
@@ -457,7 +529,9 @@ impl Plugin for PlanetPlugin {
             .init_resource::<OverUi>()
             .init_resource::<Busy>()
             .add_message::<PlanetDone>()
-            .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>));
+            .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
+            // (the flat map after the globe's own drawing; another planet asked for is laid last)
+            .add_systems(Update, (flat::draw, flat::click, ui::settings, remake).chain().after(leave).run_if(resource_exists::<Ask>));
     }
 }
 
@@ -470,7 +544,7 @@ pub const SPACE: Color = Color::srgb(0.035, 0.04, 0.06);
 /// `ClearColor` and `GlobalAmbientLight` are never touched. A `Making` put in
 /// the world before the `Ask` is read in place of the planet's (the tests').
 #[allow(clippy::too_many_arguments)]
-fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, host_font: Option<Res<HostFont>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>) {
+fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, host_font: Option<Res<HostFont>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>, reopen: Option<Res<Reopen>>, mut images: ResMut<Assets<Image>>) {
     if view.is_some() {
         return;
     }
@@ -503,9 +577,16 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     commands.insert_resource(orbit);
     handles.ground = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.92, reflectance: 0.15, ..default() });
     handles.lines = mats.add(StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() });
-    ui::spawn(&mut commands, &font, cam, ask.guest, ask.watch);
+    let flat_image = flat::blank(&mut images);
+    ui::spawn(&mut commands, &font, cam, ask.guest, ask.watch, &ask.starts, flat_image);
     let mut v = View::new();
     v.said = "the planet: looking for it".into();
+    v.start = ask.start.min(ask.starts.len().saturating_sub(1));
+    v.knobs = ask.globe.knobs.clone();
+    if let Some(r) = reopen {
+        (v.flat, v.settings_open) = (r.flat, r.settings_open);
+        commands.remove_resource::<Reopen>();
+    }
     commands.insert_resource(v);
     if making.is_none() {
         commands.insert_resource(start_making(&ask));
@@ -526,9 +607,53 @@ fn busy(view: Option<Res<View>>, making: Option<Res<Making>>, mut busy: ResMut<B
 /// given to the hand and kept (`start_making`).
 #[allow(clippy::too_many_arguments)]
 fn leave(world: &mut World) {
-    let Some(d) = world.get_resource::<View>().and_then(|v| v.leaving) else { return };
+    let Some(mut d) = world.get_resource::<View>().and_then(|v| v.leaving.clone()) else { return };
+    if let Some(ask) = world.get_resource::<Ask>() {
+        (d.seed, d.globe) = (ask.seed, ask.globe.clone());
+    }
     world.write_message(d);
     take_away(world);
+}
+
+/// Another planet asked for in the view (its number stepped, or Make planet
+/// with the settings turned): the view taken away and laid again for it, as
+/// if it had been asked for so, the picture it draws into kept.
+fn remake(world: &mut World) {
+    let Some(ask) = world.get_resource_mut::<View>().and_then(|mut v| v.remake.take()) else { return };
+    let target = world.remove_resource::<shots::Target>();
+    let reopen = world.get_resource::<View>().map_or(Reopen { flat: false, settings_open: false }, |v| Reopen { flat: v.flat, settings_open: v.settings_open });
+    take_away(world);
+    if let Some(t) = target {
+        world.insert_resource(t);
+    }
+    world.insert_resource(ask);
+    world.insert_resource(reopen);
+}
+
+/// What a view laid again keeps of the one before it.
+#[derive(Resource)]
+struct Reopen {
+    flat: bool,
+    settings_open: bool,
+}
+
+/// Another planet's number, from the clock, not this one (as the start page's Randomise draws one).
+pub fn another_planet(this: u64) -> u64 {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos() as u64);
+    let seed = 1 + (nanos / 7 + this * 7_919) % 999;
+    if seed == this { seed % 999 + 1 } else { seed }
+}
+
+/// The planet `seed` with the knobs `knobs` asked for in place of this one (`remake`).
+pub fn ask_again(view: &mut View, ask: &Ask, seed: u64, knobs: std::collections::BTreeMap<String, f64>) {
+    let mut a = ask.clone();
+    a.seed = seed;
+    a.globe.knobs = knobs;
+    // (a region chosen on another planet means nothing on this one)
+    (a.globe.lat, a.globe.lon) = (None, None);
+    a.start = view.start;
+    a.fresh = false;
+    view.remake = Some(a);
 }
 
 /// Everything the view made taken away, so that its host's world is as it was
@@ -583,16 +708,13 @@ pub fn picked_at(view: &View) -> Option<(f64, f64)> {
 
 /// A guest leaves with the region picked (Choose this region), or with none
 /// (Back, and Escape with nothing picked).
-pub fn leave_with(view: &mut View, picked: Option<(f64, f64)>) {
-    view.leaving = Some(PlanetDone { picked });
+pub fn leave_with(view: &mut View, picked: Option<(f64, f64)>, begin: bool) {
+    view.leaving = Some(PlanetDone { picked, seed: 0, globe: GlobeParams::default(), start: view.start, begin });
 }
 
 /// What the planet's making has sent: the film first, then the globe.
 fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut orbit: ResMut<Orbit>) {
     let (Some(mut making), Some(mut view)) = (making, view) else { return };
-    if making.done {
-        return;
-    }
     let got: Vec<Made> = making.rx.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
     for m in got {
         match m {
@@ -630,6 +752,13 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                     Source::Hand => format!("Opened planet in {secs:.1} s"),
                     Source::Kept => format!("Loaded planet in {secs:.1} s"),
                 };
+            }
+            Made::Whole(w) => {
+                view.whole = Some(w);
+                // a region picked before the planet was in has its grounds read now
+                if let Some(at) = view.region.as_ref().filter(|r| r.area.is_some()).map(|r| r.asked) {
+                    pick(&mut view, at.0, at.1);
+                }
             }
             Made::Failed(e) => {
                 view.said = format!("Could not create planet. {e}");
@@ -710,9 +839,11 @@ fn input(
 ) {
     let Some(mut view) = view else { return };
     let cursor = windows.single().ok().and_then(|w| w.cursor_position());
+    // (the flat map takes its own click: flat.rs)
+    let flat = view.flat;
     // turning: a drag of the left or right button
     if buttons.just_pressed(MouseButton::Left) || buttons.just_pressed(MouseButton::Right) {
-        press.down = if over.0 { None } else { cursor };
+        press.down = if over.0 || flat { None } else { cursor };
         press.turned = false;
     }
     let held = buttons.pressed(MouseButton::Left) || buttons.pressed(MouseButton::Right);
@@ -816,7 +947,7 @@ fn input(
             view.region = None;
             view.redo.lines = true;
         } else if ask.guest {
-            leave_with(&mut view, None);
+            leave_with(&mut view, None, false);
         }
     }
 }
@@ -1150,7 +1281,7 @@ pub fn pick(view: &mut View, la: f64, lo: f64) {
     let lg = g.land_grid();
     let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
     let area = globeland::chosen_by(&land, g.radius_km, (la, lo));
-    let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec!["a region is 240 by 168 km, at least half land, with some sea".into()]);
+    let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec![format!("a region is {} by {} km, at least half land, with some sea", isostate_globe::flat::AREA_NS_KM, isostate_globe::flat::AREA_EW_KM)]);
     // the key grounds, read on a thread from the planet in hand: a region laid flat takes a second or two
     let grounds: Arc<Mutex<Option<String>>> = Arc::default();
     if let (Some(a), Some(whole)) = (area.clone(), view.whole.clone()) {
@@ -1430,7 +1561,7 @@ mod tests {
     /// The planet's making, as the tests give it: a channel whose sender the test holds.
     fn given(app: &mut App) -> mpsc::Sender<Made> {
         let (tx, rx) = mpsc::channel();
-        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept });
+        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept, wanted: Arc::default() });
         tx
     }
 
@@ -1475,11 +1606,11 @@ mod tests {
         let cam = app.world_mut().query_filtered::<Entity, With<PlanetCam>>().single(app.world()).unwrap();
         let roots: Vec<Entity> = app.world_mut().query_filtered::<Entity, (With<Node>, Without<ChildOf>)>().iter(app.world()).collect();
         assert!(!roots.is_empty() && roots.iter().all(|&r| app.world().get::<UiTargetCamera>(r) == Some(&UiTargetCamera(cam))), "a card of the view's is not on its own camera");
-        // Choose this region: the message, and nothing of the view's left
+        // Start here: the message, with the planet and the start, and nothing of the view's left
         let at = (12.345, -40.0);
-        leave_with(&mut app.world_mut().resource_mut::<View>(), Some(at));
+        leave_with(&mut app.world_mut().resource_mut::<View>(), Some(at), true);
         app.update();
-        assert_eq!(done(&mut app), vec![PlanetDone { picked: Some(at) }]);
+        assert_eq!(done(&mut app), vec![PlanetDone { picked: Some(at), seed: 7, globe: GlobeParams::game(), start: 0, begin: true }]);
         assert_eq!(left(&mut app), before, "parts, cameras, lights, cards or meshes left behind");
         for (gone, what) in [(app.world().get_resource::<Ask>().is_none(), "Ask"), (app.world().get_resource::<View>().is_none(), "View"), (app.world().get_resource::<Making>().is_none(), "Making"), (app.world().get_resource::<Orbit>().is_none(), "Orbit"), (app.world().get_resource::<ui::UiFont>().is_none(), "UiFont")] {
             assert!(gone, "{what} was left behind");
@@ -1492,7 +1623,7 @@ mod tests {
         assert_eq!(count::<Part>(&mut app), parts, "opened again, the view is not what it was");
         app.world_mut().write_message(KeyboardInput { key_code: KeyCode::Escape, logical_key: Key::Escape, state: ButtonState::Pressed, text: None, repeat: false, window: Entity::PLACEHOLDER });
         app.update();
-        assert_eq!(done(&mut app), vec![PlanetDone { picked: None }]);
+        assert_eq!(done(&mut app), vec![PlanetDone { picked: None, seed: 7, globe: GlobeParams::game(), start: 0, begin: false }]);
         assert_eq!(left(&mut app), before);
         // a planet still being made when the view was left: what it sends falls on a closed channel
         assert!(tx.send(Made::Failed("late".into())).is_err(), "the view still listens after it was left");
@@ -1503,11 +1634,50 @@ mod tests {
         app.insert_resource(ask);
         app.update();
         assert!(app.world().resource::<Busy>().0, "a planet on its way is busy");
-        leave_with(&mut app.world_mut().resource_mut::<View>(), None);
+        leave_with(&mut app.world_mut().resource_mut::<View>(), None, false);
         app.update();
         assert_eq!(left(&mut app), before);
         assert!(!app.world().resource::<Busy>().0);
         drop(tx);
+    }
+
+    /// The planet's number stepped in the view, or Make planet with a setting turned, lays the
+    /// view again for that planet: the same guest, the start and the flat map kept, the region
+    /// gone with the planet it was on, and as many parts as before; leaving says the new planet.
+    #[test]
+    fn another_planet_asked_for_in_the_view_is_laid_in_its_place() {
+        let mut app = host();
+        app.update();
+        let before = left(&mut app);
+        let _tx = open(&mut app);
+        let parts = count::<Part>(&mut app);
+        {
+            let mut v = app.world_mut().resource_mut::<View>();
+            (v.start, v.flat) = (1, true);
+            v.knobs.insert("rain".into(), 1.5);
+        }
+        let mut ask = app.world().resource::<Ask>().clone();
+        ask.starts = vec!["Settled".into(), "Landfall".into()];
+        let knobs = app.world().resource::<View>().knobs.clone();
+        ask_again(&mut app.world_mut().resource_mut::<View>(), &ask, 8, knobs);
+        // (the planet is looked for again: given here, as the first was)
+        app.update();
+        let tx = given(&mut app);
+        app.update();
+        let _ = tx.send(Made::Globe(Box::new(tiny_globe()), None));
+        for _ in 0..3 {
+            app.update();
+        }
+        let a = app.world().resource::<Ask>();
+        assert!(a.guest && a.seed == 8 && a.globe.knobs.get("rain") == Some(&1.5) && a.globe.lat.is_none(), "{a:?}");
+        let v = app.world().resource::<View>();
+        assert!(v.flat && v.start == 1 && v.region.is_none() && v.globe.is_some());
+        assert_eq!(count::<Part>(&mut app), parts, "laid again, the view is not what it was");
+        leave_with(&mut app.world_mut().resource_mut::<View>(), None, false);
+        app.update();
+        let d = done(&mut app);
+        assert_eq!((d[0].seed, d[0].globe.knobs.get("rain"), d[0].start), (8, Some(&1.5), 1));
+        assert_eq!(left(&mut app), before);
     }
 
     #[test]

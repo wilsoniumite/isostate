@@ -17,8 +17,8 @@
 #            none where some step down the chain has no hand's way (a crop ploughed by a beast)
 #   cheapest hours a load by matter's cheapest way in that decade, by hand or not, its plant charged as matter charges it
 #
-# Goods a works makes: 209; with a hand's way: 82. Known in 1750: 83; with a hand's way in 1750: 65.
-# With none (127):
+# Goods a works makes: 207; with a hand's way: 83. Known in 1750: 81; with a hand's way in 1750: 66.
+# With none (124):
 #   air_conditioner (no hand's way in any decade from 1940)
 #   arithmometer (no hand's way in any decade from 1860)
 #   beer (no good of matter's stands for it)
@@ -26,7 +26,6 @@
 #   care (no good of matter's stands for it)
 #   chainsaw (no hand's way in any decade from 1950)
 #   cinema (no hand's way in any decade from 1910)
-#   cloth_flax (no hand's way in any decade from 1750)
 #   cloth_nylon (no hand's way in any decade from 1940)
 #   coke (no hand's way in any decade from 1750)
 #   colour_television (no hand's way in any decade from 1970)
@@ -80,11 +79,9 @@
 #   machine_tractor (no hand's way in any decade from 1880)
 #   mass_car (no hand's way in any decade from 1930)
 #   mat_carbide (no hand's way in any decade from 1930)
-#   mat_cotton (no hand's way in any decade from 1750)
 #   mat_ferrite_magnet (no hand's way in any decade from 1960)
 #   mat_glass (no hand's way in any decade from 1860)
 #   mat_glass_wool (no hand's way in any decade from 1940)
-#   mat_hemp (no hand's way in any decade from 1750)
 #   mat_hss (no hand's way in any decade from 1900)
 #   mat_natural_rubber (no hand's way in any decade from 1860)
 #   mat_ndfeb (no hand's way in any decade from 1990)
@@ -292,13 +289,13 @@ tools = 0.0787665991
 whole = 3.04997309
 cheapest = 2.59853557
 
-# canvas: matter's "canvas of cotton" (1750); by hand 5.9854 hours a load, wholly by hand inf, by the cheapest way 493.4670
+# canvas: matter's "canvas of flax" (1750); by hand 5.9854 hours a load, wholly by hand inf, by the cheapest way 493.4670
 [[hand]]
 good = "canvas"
 year = 1750
 hours = 5.98544974
 labor = 0.0287762007
-inputs = { cloth_cotton = 0.833333333 }
+inputs = { cloth_flax = 1 }
 tools = 0.286159513
 cheapest = 493.466969
 
@@ -343,6 +340,16 @@ labor = 2.25144994
 inputs = { dye = 0.517142857, mat_cotton = 1 }
 tools = 22.3891203
 cheapest = 593.032342
+
+# cloth_flax: matter's "flax spun and woven by hand" (1750); by hand 384.2180 hours a load, wholly by hand inf, by the cheapest way 486.2844
+[[hand]]
+good = "cloth_flax"
+year = 1750
+hours = 384.217989
+labor = 1.84720187
+inputs = { dye = 0.517142857, mat_flax = 1 }
+tools = 18.3691515
+cheapest = 486.284429
 
 # cloth_hemp: matter's "hemp spun and woven by hand" (1750); by hand 252.2508 hours a load, wholly by hand inf, by the cheapest way 322.2658
 [[hand]]
@@ -990,14 +997,14 @@ tools = 0.0499489902
 whole = 1.10606189
 cheapest = 0.677605303
 
-# paper: matter's "paper from rags" (1750); by hand 17.2872 hours a load, wholly by hand inf, by the cheapest way 30.1574
+# paper: matter's "paper from linen rags" (1750); by hand 17.2872 hours a load, wholly by hand inf, by the cheapest way 30.1574
 # folded: heat:200 18.14 by "burn wood (air-dry) with cold blast in fireclay at 200 C"
 [[hand]]
 good = "paper"
 year = 1750
 hours = 17.2871811
 labor = 0.0831114477
-inputs = { mat_cotton = 0.501104972 }
+inputs = { mat_flax = 0.501104972 }
 heat = 0.0977446755
 tools = 0.826486155
 cheapest = 30.1573514

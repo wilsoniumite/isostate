@@ -209,7 +209,7 @@ pub fn method_tip(r: &Replay, m: usize) -> Option<TipBody> {
     }
     rows.push(row("Standard size", format!("{} {good}/mo", qty(me.k0 as f64))));
     let links = ["method", "technology"].iter().filter_map(|k| g.get(k).map(|t| (Link::Term(k.to_string()), t.name.clone()))).collect();
-    Some(TipBody { term: me.label.clone(), value: Some(format!("Per unit of {good}")), says, rows, links, small: false })
+    Some(TipBody { term: me.label.clone(), value: Some(format!("Per unit of {good}")), says, rows, links, small: false, spark: None })
 }
 
 /// A town's small tooltip, from the record: its people that year, and when it was founded.
@@ -223,7 +223,9 @@ pub fn town_tip(r: &Replay, t: usize, k: usize) -> Option<TipBody> {
         rows.push(row("Town", people(urban)));
     }
     rows.push(row("Founded", if town.founded < r.y0 { format!("before {}", r.y0) } else { town.founded.to_string() }));
-    Some(TipBody { term: town.name.clone(), value: Some((r.y0 + k as i32).to_string()), rows, small: true, ..default() })
+    // the market area's people over the years (spark.rs)
+    let spark = Some(crate::spark::Spark::one(crate::spark::Src::Town(t, crate::spark::TownOf::People)));
+    Some(TipBody { term: town.name.clone(), value: Some((r.y0 + k as i32).to_string()), rows, small: true, spark, ..default() })
 }
 
 /// A good's small tooltip, from the record: its lowest and highest price among the towns that year.
