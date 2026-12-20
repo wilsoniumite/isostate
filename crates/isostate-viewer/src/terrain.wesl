@@ -3072,12 +3072,24 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             }
             // (a wood's, under its trees, its floor as its conditions say, near
             // and far: far off the canopy drawn from its trees is over it, below)
+            // (a farmed land's pasture is a field the game farms, grazed: its grass
+            // its place's, without the drifts of flowers of the wild ground; and the
+            // walls and hedges of a parcel walled stand over that ground whole, as
+            // an arable field's do, and not under it; living-mend)
+            let farmed = ground_field.size.w >= 0.5;
+            let fenced = toned > 0.0 && farmed && sp.walled;
+            var unfenced = sp;
+            unfenced.walled = sp.walled && !fenced;
             var lc = vec3<f32>(0.0);
             if (toned < 1.0) {
-                lc = class_colour(cls, sp);
+                lc = class_colour(cls, unfenced);
             }
             if (toned > 0.0) {
-                lc = conditions_ground(tc, head, lc, sp);
+                let grazed = farmed && cls == PASTURE;
+                lc = conditions_ground(tc, select(head, vec4<f32>(head.xy, 0.0, head.w), grazed), lc, sp);
+            }
+            if (fenced) {
+                lc = hedged(lc, sp);
             }
             // where the trees have gone far off, the canopy they were, drawn from
             // them, as far as they have gone; all of it while they are not drawn
