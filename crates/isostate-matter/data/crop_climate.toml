@@ -1,0 +1,147 @@
+# What each crop asks of a year: the warmth of its months, the rain of its year, and how many months it
+# stands in the field. Read by `crop_climate.rs`, and through it by the region's land (the core's
+# `landcells`), which gives every square a field for each crop from the planet's own twelve months.
+#
+# Every number below is FAO's EcoCrop database as it is published in the OpenCLIM project's copy,
+# https://github.com/OpenCLIM/ecocrop, file EcoCrop_DB.csv (read 18 December 2026), the crop's row by its
+# EcoPort code. Its columns:
+#   t = [TMIN, TOPMN, TOPMX, TMAX]   the mean temperature of the growing season, °C: none at or below the
+#                                    first and at or above the last, the best between the middle two
+#   rain = [RMIN, ROPMN, ROPMX, RMAX] the year's rain, mm, the same way
+#   kill = KTMP                       the killing temperature, °C, where the database gives one
+#   days = [GMIN, GMAX]               the length of the growing season, days, from the quickest variety to
+#                                     the slowest; the crop stands for their mean
+# How the land reads them is `crop_climate::fit` (docs/rules/land.md, "Crops from the climate").
+#
+# `good` is the game's good the crop yields. Every cereal yields grain, the staple ("grain is cereal
+# alone", choices.toml): a square grows whichever cereal brings most, its fit times `price`. Matter's grain
+# is wheat's, and no source opened gave the yields of the other cereals before 1900 beside wheat's, so each
+# yields as much grain as wheat where its year fits it as well (a choice, goods-choices.md, "Crops").
+#
+# `price` is the cereal's price a bushel against wheat's: Gregory Clark's English prices, the means of
+# 1750 to 1769 in shillings a bushel (Clark 2004, "The price history of English agriculture, 1209-1914",
+# Research in Economic History 22, as the Global Price and Income History Group publishes it, file
+# England_1209-1914_(Clark).xls, series 75 wheat 4.459, 1 barley 2.333, 45 oats 1.680, 56 rye 3.069).
+# England sold no maize, rice, sorghum or millet: theirs is taken as wheat's (none written).
+
+[[crop]]
+key = "wheat"
+name = "wheat"
+latin = "Triticum aestivum"
+ecoport = 2114
+good = "grain"
+t = [5.0, 15.0, 23.0, 27.0]
+rain = [300.0, 750.0, 900.0, 1600.0]
+kill = 0.0
+days = [90.0, 250.0]
+price = 1.0
+
+[[crop]]
+key = "barley"
+name = "barley"
+latin = "Hordeum vulgare"
+ecoport = 1232
+good = "grain"
+t = [2.0, 15.0, 20.0, 40.0]
+rain = [200.0, 500.0, 1000.0, 2000.0]
+kill = 0.0
+days = [90.0, 240.0]
+price = 0.523
+
+[[crop]]
+key = "oats"
+name = "oats"
+latin = "Avena sativa"
+ecoport = 481
+good = "grain"
+t = [5.0, 16.0, 20.0, 30.0]
+rain = [250.0, 600.0, 1000.0, 1500.0]
+kill = -1.0
+days = [110.0, 270.0]
+price = 0.377
+
+[[crop]]
+key = "rye"
+name = "rye"
+latin = "Secale cereale"
+ecoport = 1929
+good = "grain"
+t = [3.0, 15.0, 20.0, 31.0]
+rain = [400.0, 600.0, 1000.0, 2000.0]
+kill = -1.0
+days = [110.0, 270.0]
+price = 0.688
+
+[[crop]]
+key = "maize"
+name = "maize"
+latin = "Zea mays"
+ecoport = 2175
+good = "grain"
+t = [10.0, 18.0, 33.0, 47.0]
+rain = [400.0, 600.0, 1200.0, 1800.0]
+days = [65.0, 365.0]
+
+[[crop]]
+key = "rice"
+name = "rice"
+latin = "Oryza sativa"
+ecoport = 1574
+good = "grain"
+t = [10.0, 20.0, 30.0, 36.0]
+rain = [1000.0, 1500.0, 2000.0, 4000.0]
+days = [80.0, 180.0]
+
+[[crop]]
+key = "sorghum"
+name = "sorghum"
+latin = "Sorghum bicolor"
+ecoport = 48747
+good = "grain"
+t = [8.0, 22.0, 35.0, 40.0]
+rain = [300.0, 400.0, 600.0, 700.0]
+days = [90.0, 300.0]
+
+[[crop]]
+key = "millet"
+name = "pearl millet"
+latin = "Pennisetum glaucum"
+ecoport = 8418
+good = "grain"
+t = [12.0, 25.0, 35.0, 40.0]
+rain = [200.0, 400.0, 900.0, 1700.0]
+kill = 0.0
+days = [60.0, 120.0]
+
+[[crop]]
+key = "cotton"
+name = "cotton"
+latin = "Gossypium hirsutum"
+ecoport = 1160
+good = "mat_cotton"
+t = [15.0, 22.0, 36.0, 42.0]
+rain = [450.0, 750.0, 1200.0, 1500.0]
+days = [150.0, 200.0]
+
+[[crop]]
+key = "flax"
+name = "flax"
+latin = "Linum usitatissimum"
+ecoport = 7336
+good = "mat_flax"
+t = [5.0, 16.0, 24.0, 30.0]
+rain = [250.0, 500.0, 800.0, 1300.0]
+kill = -1.0
+days = [80.0, 180.0]
+
+# The database has hemp only as Cannabis sativa ssp. indica; fibre hemp is the same species, and its row is
+# taken for it (a choice).
+[[crop]]
+key = "hemp"
+name = "hemp"
+latin = "Cannabis sativa ssp. indica"
+ecoport = 4127
+good = "mat_hemp"
+t = [6.0, 15.0, 28.0, 32.0]
+rain = [350.0, 600.0, 1200.0, 4000.0]
+days = [90.0, 170.0]

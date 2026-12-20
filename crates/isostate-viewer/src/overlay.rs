@@ -83,7 +83,7 @@ pub struct Kind {
 /// and hard to tell from the clay beside it), clay in terracotta, stone in slate
 /// grey, timber in pine (a blue-green, not the fields' green), the soil in umber
 /// and the grazing in straw.
-pub const KINDS: [Kind; 55] = [
+pub const KINDS: [Kind; 67] = [
     Kind { word: "coal", label: "Coal", field: "coal", stops: [0xf0eee9, 0xcfc9c0, 0x9d958c, 0x64605c, 0x2e2c2c] },
     Kind { word: "ore", label: "Iron ore", field: "ore", stops: [0xf3e6ea, 0xdcb2c0, 0xb5758d, 0x864462, 0x522540] },
     Kind { word: "clay", label: "Clay", field: "clay", stops: [0xf6ebe3, 0xecc7b0, 0xd99c7c, 0xb86f50, 0x834633] },
@@ -142,6 +142,21 @@ pub const KINDS: [Kind; 55] = [
     Kind { word: "celestine", label: "Celestine", field: "celestine", stops: [0xf2f0ea, 0xe0d8c6, 0xcebfa1, 0xbeaa82, 0x5f5541] },
     Kind { word: "beryllium", label: "Beryllium", field: "beryllium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
     Kind { word: "scandium", label: "Scandium", field: "scandium", stops: [0xf2f0ea, 0xeaa6e5, 0xe35de0, 0xdc1edc, 0x6e0f6e] },
+    // the crops (goods.md, piece 5): how well each square's year fits each crop of the table, times its
+    // soil, slope and silt, each from paper to the colour of its field in flower or in ear; and the fish
+    // the water by each square holds unfished (docs/rules/fish.md), in the sea's blue
+    Kind { word: "wheat", label: "Wheat", field: "wheat", stops: [0xf2f0ea, 0xead7a8, 0xe1be63, 0xd9a521, 0x6c5210] },
+    Kind { word: "barley", label: "Barley", field: "barley", stops: [0xf2f0ea, 0xe4dcba, 0xd7c888, 0xc9b458, 0x645a2c] },
+    Kind { word: "oats", label: "Oats", field: "oats", stops: [0xf2f0ea, 0xdfdbc5, 0xcbc59f, 0xb8b07a, 0x5c583d] },
+    Kind { word: "rye", label: "Rye", field: "rye", stops: [0xf2f0ea, 0xd6cebc, 0xb8ac8c, 0x9c8a5e, 0x4e452f] },
+    Kind { word: "maize", label: "Maize", field: "maize", stops: [0xf2f0ea, 0xefdea1, 0xebca55, 0xe8b80c, 0x745c06] },
+    Kind { word: "rice", label: "Rice", field: "rice", stops: [0xf2f0ea, 0xc7d8b5, 0x9ac07f, 0x6fa84a, 0x385425] },
+    Kind { word: "sorghum", label: "Sorghum", field: "sorghum", stops: [0xf2f0ea, 0xdebdac, 0xc9896c, 0xb5562e, 0x5a2b17] },
+    Kind { word: "pearl millet", label: "Pearl millet", field: "millet", stops: [0xf2f0ea, 0xdcceb5, 0xc6ac7f, 0xb08a4a, 0x584525] },
+    Kind { word: "cotton", label: "Cotton", field: "cotton", stops: [0xf2f0ea, 0xd0d0da, 0xacafc8, 0x8a8fb8, 0x45485c] },
+    Kind { word: "flax", label: "Flax", field: "flax", stops: [0xf2f0ea, 0xc0cbdf, 0x8da4d4, 0x5b7fc9, 0x2e4064] },
+    Kind { word: "hemp", label: "Hemp", field: "hemp", stops: [0xf2f0ea, 0xbcceb1, 0x85ac75, 0x4f8a3c, 0x28451e] },
+    Kind { word: "fish", label: "Fish", field: "fish", stops: [0xf2f0ea, 0xb2cbd4, 0x6fa4bc, 0x2f7fa6, 0x184053] },
 ];
 
 /// Whether the record holds kind `i` of the ground: the first seven always (the land's own fields, and
@@ -1703,9 +1718,41 @@ pub struct KeepButton;
 #[derive(Component, Clone, Copy)]
 pub struct KeptChip(pub usize);
 
-/// The good before or after the one whose price is mapped (or the kind of ground).
+/// The kind of ground before or after the one mapped.
 #[derive(Component, Clone, Copy)]
 pub struct GoodStep(pub i32);
+
+/// The good mapped, as a button: it opens the goods list with its search ready, where a good is
+/// found by its name, its kind or its chain (goods_list.rs). The list opens the good's card, and
+/// the map follows the card (`follow_trail`). In place of a step back and a step on through 300
+/// goods (Stella, 20 December 2026: "back and next when we have 300 goods ain't gonna work").
+#[derive(Component, Clone, Copy)]
+pub struct FindGood;
+
+/// G, or the good's button on the legend: the goods list, its search taking the keyboard.
+fn open_goods_list(
+    keys: Res<ButtonInput<KeyCode>>,
+    ov: Res<MapOverlay>,
+    cards: Res<crate::game::CardOpen>,
+    buttons: Query<&Interaction, (Changed<Interaction>, With<FindGood>)>,
+    mut ui: ResMut<crate::ui::UiState>,
+    mut search: ResMut<crate::search::Search>,
+    mut picked: ResMut<crate::Picked>,
+) {
+    let takes = ov.stack.main().map_or(Takes::Nothing, |m| m.row().takes);
+    let key = keys.just_pressed(KeyCode::KeyG) && takes == Takes::Good && !cards.0;
+    if key || buttons.iter().any(|i| *i == Interaction::Pressed) {
+        ui.tab = Some(crate::ui::Tab::Markets);
+        ui.markets = crate::ui::MarketsShow::Prices;
+        // (the card and the page of what was clicked stand over the list, as a press on the rail
+        // has them: they close, and a good chosen opens its card again)
+        ui.card = default();
+        (picked.what, picked.at) = (None, None);
+        ui.dirty += 1;
+        search.focus = Some(crate::search::GOODS);
+        search.version += 1;
+    }
+}
 
 /// Choose how a measure's colours are spread.
 #[derive(Component, Clone, Copy)]
@@ -1812,7 +1859,7 @@ pub struct MoverRow(pub usize);
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, map_marks.before(paint));
-    app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, column_input, input, paint, base_scenery, legend_card, reveal).chain());
+    app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, column_input, input, open_goods_list, paint, base_scenery, legend_card, reveal).chain());
 }
 
 /// The good follows the trail (docs/designs/map-views.md, "One state"): a
@@ -2078,7 +2125,8 @@ fn input(
     let main = ov.stack.main();
     let takes = main.map_or(Takes::Nothing, |m| m.row().takes);
     let mut turn = 0;
-    if keys.just_pressed(KeyCode::KeyG) && takes != Takes::Nothing && !cards.0 {
+    // (G steps through the kinds of ground; for a good it opens the goods list: `open_goods_list`)
+    if keys.just_pressed(KeyCode::KeyG) && takes == Takes::Ground && !cards.0 {
         turn = if shift { -1 } else { 1 };
     }
     for (i, chip) in &chips {
@@ -2110,16 +2158,6 @@ fn input(
             for _ in 0..n {
                 ov.deposit = (ov.deposit as i32 + turn).rem_euclid(n) as usize;
                 if kind_held(&data.r, ov.deposit) {
-                    break;
-                }
-            }
-        } else {
-            let n = data.r.header.goods.len() as i32;
-            // a good that has not begun by the year on the clock is stepped over (docs/rules/tree.md)
-            let month = (tl.t.max(0.0).floor() as usize).min(data.r.ny.saturating_sub(1)) * 12 + 11;
-            for _ in 0..n {
-                ov.good = (ov.good as i32 + turn).rem_euclid(n) as usize;
-                if replay::begun(&data.r, ov.good, month) {
                     break;
                 }
             }
@@ -2938,8 +2976,16 @@ fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f:
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
 fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool) {
-    if kind.row().takes != Takes::Nothing {
-        // which good: one step back or on (the goods' page chooses it too)
+    if kind.row().takes == Takes::Good {
+        // which good: its name, a button that opens the goods list to find another
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
+            row.spawn(text(f, "Good", 12.0, MUTED));
+            ui::small_button(row, f, chosen, FindGood);
+            ui::small_button(row, f, "Find", FindGood);
+            ui::keycap(row, f, "G");
+        });
+    } else if kind.row().takes == Takes::Ground {
+        // which kind of ground: one step back or on
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
             ui::small_button(row, f, "Back", GoodStep(-1));
             row.spawn(Node { width: Val::Px((card_w - 150.0).clamp(90.0, GOOD_BOX_W)), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
