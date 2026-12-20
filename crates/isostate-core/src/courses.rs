@@ -1023,7 +1023,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             }
         }
     }
-    find(st, P, &new, year.clamp(i16::MIN as i64, i16::MAX as i64) as i16);
+    crate::turn_times::time(crate::turn_times::Step::CoursesFind, || find(st, P, &new, year.clamp(i16::MIN as i64, i16::MAX as i64) as i16));
     lay_near(st);
     tell(st);
 }
@@ -1217,7 +1217,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     let t0 = std::time::Instant::now();
     let at = |p: &[[u16; 2]]| p.iter().map(|&q| CourseBook::at(q)).collect::<Vec<(f32, f32)>>();
     let old = st.wc.courses.get(&(l as u32)).map(|old| at(&old.pts));
-    let mut fd = priced(st, a, b, kind, [c, m], town, 0, weight);
+    let mut fd = crate::turn_times::time(crate::turn_times::Step::CoursesBox, || priced(st, a, b, kind, [c, m], town, 0, weight));
     // a trunk road's link priced again with nothing its search reads changed is laid on
     // the course it was found before (`Memo`)
     let key = (kind == TRUNK && !st.wc.plain).then(|| memo_key(&fd, a, b, old.as_deref(), weight));
@@ -1254,7 +1254,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
             st.wc.searched[TRUNK as usize].bracketed += 1;
             (pull(&fd, &land, a, b, &path, fd.card.build.expect("a built way's box").g, false, 0), fd)
         }
-        None => seek(st, fd, a, b, old.as_deref()),
+        None => crate::turn_times::time(crate::turn_times::Step::CoursesSeek, || seek(st, fd, a, b, old.as_deref())),
     };
     if key.is_some() {
         let way = (got.found && !got.steep && !got.path.is_empty()).then(|| got.path.clone());
@@ -1300,7 +1300,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
         for i in 0..3 {
             if let Some(p) = &cands[i] {
                 let pins = (i == 0 && got.ks.len() == p.len()).then_some(&got.ks[..]);
-                graded[i] = grade(&fd, &land, p, got.g, pins);
+                graded[i] = crate::turn_times::time(crate::turn_times::Step::CoursesGrade, || grade(&fd, &land, p, got.g, pins));
                 bill[i] = graded[i].as_ref().map_or(f32::NAN, |g| g.bill);
             }
         }

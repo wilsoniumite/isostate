@@ -8,6 +8,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
 
+**Years on the bigger map run faster.** Most years on the bigger map take about a tenth less time. Harbours and the prices of goods at each place are worked out with less waste. Every game plays out exactly as before. The slowest years are still the turnpikes, which have always been slow.
+
 ## 0.7.0
 
 **Watch a planet form.** A new planet on the globe shows its plates moving while they are made. In the showcase, a click on a tree, a flower or an animal names it. Lexi made them. The continents agreed to move a little faster for the camera.
