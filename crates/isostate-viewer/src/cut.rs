@@ -721,6 +721,7 @@ mod tests {
             estuary: vec![false],
             middles: Default::default(),
             deposits: Default::default(),
+            living: None,
             year: None,
         };
         let mut d = isostate_core::prospect::Deposit::none("coal", 0.18);

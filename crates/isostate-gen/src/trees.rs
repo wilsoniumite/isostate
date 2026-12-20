@@ -139,7 +139,7 @@ const BOUGHS: usize = 4;
 /// crown does in leaf; a lesser limb forks upward from each of the lower
 /// ones, so that they cross as they are seen and the tree keeps the outline
 /// of its crown. A blade is one triangle, drawn from both sides.
-pub(crate) fn limbs(bare: &mut MeshBuf, p: Vec3, s: f32, turn: f32, col: Rgba) {
+pub fn limbs(bare: &mut MeshBuf, p: Vec3, s: f32, turn: f32, col: Rgba) {
     let place = placed(p, s, turn);
     for l in shape_of(turn) {
         bare.tri(place(l.corners[0]), place(l.corners[1]), place(l.corners[2]), shade(col, l.shade));

@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use isostate_globe::flat::{self, Flat, Frame};
+use isostate_globe::lineage::History;
 use isostate_globe::{Settings, Worn, m};
 pub use isostate_matter::crust::NodeDeposit;
 
@@ -48,7 +49,21 @@ use super::GlobeParams;
 /// read from the planet as the region is handed over. The planet and its
 /// ground are as they were: every kept region is made once more from its
 /// planet, which the new number in its name asks for.
-pub const FORMAT: u32 = 4;
+///
+/// 5 (Lexi's `contrib/lexperimental`, 18 December 2026, taken in with the
+/// biota on 20 December): an `Area` carries the planet's own rock at the
+/// surface (`lith`), each river's months as it comes in (`inflow_year`), each
+/// cell's station height (`Months::station_m`), the living things' history
+/// and each cell's node of it (`history`, `node`). The planet and its ground
+/// are as 4's. A region in 4's layout is read too (`FORMAT_4`).
+pub const FORMAT: u32 = 5;
+
+/// The layout before 5, which `from_bytes` reads as well, so that the tests'
+/// frozen land (`tests/data/test_land.bin`) reads: with no rock of the
+/// planet's own (255, as under the sea), each river's months its mean flow,
+/// each cell's months reckoned at the sea's level, and no history (every
+/// cell's node `isostate_globe::lineage::NONE`).
+pub const FORMAT_4: u32 = 4;
 
 // ------------------------------------------------------------------ what is kept
 
@@ -91,6 +106,10 @@ pub struct Months {
     pub koppen: Vec<u8>,
     /// The cell's middle's latitude, degrees north.
     pub lat_deg: Vec<f32>,
+    /// The height its months are reckoned at, m: its dry ground's mean
+    /// (`isostate_globe::flat::Flat::station_m`), above which the ground is
+    /// colder than they say by the planet's lapse, and below it warmer.
+    pub station_m: Vec<f32>,
 }
 
 /// What the core keeps of the played area of a planet, and builds the land
@@ -110,6 +129,10 @@ pub struct Area {
     pub ice_m: Vec<f32>,
     /// The core's seven rocks (`landform::ROCK_*`), 255 under the sea.
     pub rock: Vec<u8>,
+    /// The planet's own rock at the surface, of its twenty-one
+    /// (`isostate_globe::rock::Rock as u8`), 255 under the sea: what the
+    /// living things grow on (`Landform::lith`).
+    pub lith: Vec<u8>,
     /// The deposit types matter's crust lays (`isostate_matter::crust::deposit_types`),
     /// by name and with the ground the game digs each as, in the order `deposits`
     /// numbers them when the region was made.
@@ -137,6 +160,9 @@ pub struct Area {
     pub lakes: Vec<AreaLake>,
     /// Water running in across the frontier: the node it comes in at and m³/s.
     pub inflow: Vec<(u32, f32)>,
+    /// And each one's months: its flow in each as a share of its mean,
+    /// January first (`isostate_globe::flat::Crossing::year`).
+    pub inflow_year: Vec<[f32; 12]>,
     // cells
     pub months: Months,
     /// The area's middle, degrees, and the planet's radius, km.
@@ -154,6 +180,17 @@ pub struct Area {
     pub outline: Vec<(f32, f32)>,
     /// What the water faults the hand-over found, if any (`Flat::faults`).
     pub faults: Vec<String>,
+    /// The living things' history (`isostate_globe::lineage::History`): the
+    /// planet's land on a coarse grid, which land each cell lay with in each
+    /// era, its climate and its ways. The viewer's catalogue spreads its
+    /// lineages over it; the game does not read it.
+    pub history: History,
+    /// Each cell's node of the history: the coarse grid's cell it lies in, or
+    /// one beside it, where that is land; where neither is and the cell has
+    /// dry ground (a coast finer than the coarse grid's, an island too small
+    /// for it), the nearest cell's (`reach_nodes`); `isostate_globe::lineage::NONE` under the
+    /// sea.
+    pub node: Vec<u32>,
 }
 
 /// The planet's small map's size, pixels.
@@ -202,7 +239,21 @@ impl Area {
         // the deposits, laid from the planet in hand (goods.md, piece 4)
         let crust = isostate_matter::crust::region(p, w, f);
         let kinds = isostate_matter::crust::deposit_types().iter().map(|t| (t.name.clone(), t.ground.clone())).collect();
-        Area {
+        // the living things' history, and each cell's node of it: the coarse
+        // grid's cell at the cell's middle, or one beside it, where the
+        // history's coast and the area's differ (and where neither is land,
+        // the nearest cell's: `reach_nodes`)
+        let history = History::of(p);
+        let (hg, node_of) = (history.grid(), history.node_of_cell());
+        let mut node = Vec::with_capacity(cw * ch);
+        for y in 0..ch {
+            for x in 0..cw {
+                let q = hg.cell_of(f.point((x as f64 + 0.5) * cell_km, (y as f64 + 0.5) * cell_km));
+                let at = std::iter::once(q as u32).chain(hg.neighbours(q).sides().iter().copied()).map(|d| node_of[d as usize]).find(|&a| a != isostate_globe::lineage::NONE);
+                node.push(at.unwrap_or(isostate_globe::lineage::NONE));
+            }
+        }
+        let mut a = Area {
             w: cw,
             h: ch,
             fine: f.frame.fine,
@@ -211,6 +262,7 @@ impl Area {
             laid_m: f.laid_m.clone(),
             ice_m: f.ice_m.clone(),
             rock: f.core_rock.clone(),
+            lith: f.rock.clone(),
             kinds,
             dep_first: crust.first,
             deposits: crust.list,
@@ -227,6 +279,7 @@ impl Area {
                 .map(|l| AreaLake { level_m: l.level_m, area_km2: l.area_km2, depth_m: l.depth_m, x: l.x, y: l.y, outlet: l.outlet, outflow: l.outflow, salt: l.salt })
                 .collect(),
             inflow: f.frontier.inflow.iter().map(|c| (c.node, c.q)).collect(),
+            inflow_year: f.frontier.inflow.iter().map(|c| c.year).collect(),
             months: Months {
                 w: cw,
                 h: ch,
@@ -235,6 +288,7 @@ impl Area {
                 runoff_mm: f.runoff_mm.clone(),
                 koppen: f.koppen.iter().map(|&k| k as u8).collect(),
                 lat_deg,
+                station_m: f.station_m.clone(),
             },
             lat_deg: f.area.lat.to_degrees(),
             lon_deg: f.area.lon.to_degrees(),
@@ -245,11 +299,72 @@ impl Area {
             map_rgb,
             outline,
             faults: f.faults(),
+            history,
+            node,
+        };
+        a.reach_nodes();
+        a
+    }
+
+    /// Gives each cell with dry ground that the history has sea under, and
+    /// round it (a coast of the area's finer than the history's, an island
+    /// too small for its cells), the node of the nearest cell that has one,
+    /// by steps across and down, over the sea as over the land; the first met
+    /// where two are as near. Cells under the sea keep none.
+    fn reach_nodes(&mut self) {
+        let (w, h) = (self.w, self.h);
+        let dry: Vec<bool> = self.cell_lith().iter().map(|&r| r != 255).collect();
+        let node = &mut self.node;
+        let mut from: Vec<usize> = (0..w * h).map(|c| if node[c] != isostate_globe::lineage::NONE { c } else { usize::MAX }).collect();
+        let mut queue: Vec<usize> = (0..w * h).filter(|&c| from[c] == c).collect();
+        let mut head = 0;
+        while head < queue.len() {
+            let c = queue[head];
+            head += 1;
+            let (x, y) = (c % w, c / w);
+            for (nx, ny) in [(x.wrapping_sub(1), y), (x + 1, y), (x, y.wrapping_sub(1)), (x, y + 1)] {
+                if nx < w && ny < h && from[ny * w + nx] == usize::MAX {
+                    from[ny * w + nx] = from[c];
+                    queue.push(ny * w + nx);
+                }
+            }
+        }
+        for c in 0..w * h {
+            if dry[c] && node[c] == isostate_globe::lineage::NONE && from[c] != usize::MAX {
+                node[c] = node[from[c]];
+            }
+        }
+        for c in 0..w * h {
+            if !dry[c] {
+                node[c] = isostate_globe::lineage::NONE;
+            }
         }
     }
 
     pub fn fw(&self) -> usize {
         self.w * self.fine
+    }
+    /// Each cell's rock of the planet's own that most of its dry ground is
+    /// (`lith`; the first of the most, by the planet's order), 255 where it
+    /// has no dry ground.
+    pub fn cell_lith(&self) -> Vec<u8> {
+        let (fw, k) = (self.fw(), self.fine);
+        (0..self.w * self.h)
+            .map(|c| {
+                let (x, y) = (c % self.w, c / self.w);
+                let mut n = [0u32; 256];
+                for j in 0..k {
+                    for i in 0..k {
+                        let node = (y * k + j) * fw + x * k + i;
+                        if !self.sea[node] && self.lith[node] != 255 {
+                            n[self.lith[node] as usize] += 1;
+                        }
+                    }
+                }
+                let most = n.iter().copied().max().unwrap_or(0);
+                if most == 0 { 255 } else { n.iter().position(|&v| v == most).unwrap_or(255) as u8 }
+            })
+            .collect()
     }
     pub fn fh(&self) -> usize {
         self.h * self.fine
@@ -992,6 +1107,7 @@ pub fn to_bytes(a: &Area) -> Vec<u8> {
     o.f32s(&a.laid_m);
     o.f32s(&a.ice_m);
     o.bytes(&a.rock);
+    o.bytes(&a.lith);
     o.u64(a.kinds.len() as u64);
     for (name, ground) in &a.kinds {
         o.text(name);
@@ -1019,17 +1135,37 @@ pub fn to_bytes(a: &Area) -> Vec<u8> {
     }
     o.u32s(&a.inflow.iter().map(|i| i.0).collect::<Vec<u32>>());
     o.f32s(&a.inflow.iter().map(|i| i.1).collect::<Vec<f32>>());
+    o.months(&a.inflow_year);
     o.months(&a.months.temp_c);
     o.months(&a.months.rain_mm);
     o.months(&a.months.runoff_mm);
     o.bytes(&a.months.koppen);
     o.f32s(&a.months.lat_deg);
+    o.f32s(&a.months.station_m);
     o.bytes(&a.map_rgb);
     o.f32s(&a.outline.iter().flat_map(|p| [p.0, p.1]).collect::<Vec<f32>>());
     o.u64(a.faults.len() as u64);
     for f in &a.faults {
         o.text(f);
     }
+    let r = &a.history;
+    for v in [r.n as u64, r.eras as u64] {
+        o.u64(v);
+    }
+    for v in [r.radius_km, r.era_myr] {
+        o.f64(v);
+    }
+    o.u32s(&r.cell);
+    o.f32s(&r.area_km2);
+    o.f32s(&r.climate.iter().map(|s| s.lat_deg).collect::<Vec<f32>>());
+    o.months(&r.climate.iter().map(|s| s.temp_c).collect::<Vec<[f32; 12]>>());
+    o.months(&r.climate.iter().map(|s| s.rain_mm).collect::<Vec<[f32; 12]>>());
+    o.u32s(&r.piece);
+    o.u32s(&r.way_at);
+    o.u32s(&r.way_to);
+    o.f32s(&r.way_rad);
+    o.f32s(&r.way_sea);
+    o.u32s(&a.node);
     let sum = fnv(&o.0, FNV0);
     o.u64(sum);
     o.0
@@ -1046,14 +1182,17 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         return None;
     }
     let mut i = In(&body[8..]);
-    if i.u64()? != FORMAT as u64 {
-        return None;
-    }
+    let main = match i.u64()? {
+        v if v == FORMAT as u64 => false,
+        v if v == FORMAT_4 as u64 => true,
+        _ => return None,
+    };
     let (w, h, fine, map_w, map_h) = (i.u64()? as usize, i.u64()? as usize, i.u64()? as usize, i.u64()? as usize, i.u64()? as usize);
     let (lat_deg, lon_deg, radius_km, wx, wy) = (i.f64()?, i.f64()?, i.f64()?, i.f64()?, i.f64()?);
     let sea = i.bytes()?.into_iter().map(|b| b != 0).collect();
     let (ground_m, laid_m, ice_m) = (i.f32s()?, i.f32s()?, i.f32s()?);
     let rock = i.bytes()?;
+    let lith = if main { vec![255; rock.len()] } else { i.bytes()? };
     let nk = i.u64()? as usize;
     let mut kinds = Vec::new();
     for _ in 0..nk.min(10_000) {
@@ -1087,7 +1226,10 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         lakes.push(AreaLake { level_m, area_km2, depth_m, x: xy[0], y: xy[1], outlet: os[0], outflow, salt: os[1] != 0 });
     }
     let (inn, inq) = (i.u32s()?, i.f32s()?);
-    let months = Months { w, h, temp_c: i.months()?, rain_mm: i.months()?, runoff_mm: i.months()?, koppen: i.bytes()?, lat_deg: i.f32s()? };
+    // (4's layout has no months of a river coming in: each month its mean, a share of 1, as
+    // `inflow_year` holds shares of the mean flow and not the flow)
+    let inflow_year = if main { vec![[1.0; 12]; inq.len()] } else { i.months()? };
+    let months = Months { w, h, temp_c: i.months()?, rain_mm: i.months()?, runoff_mm: i.months()?, koppen: i.bytes()?, lat_deg: i.f32s()?, station_m: if main { vec![0.0; w * h] } else { i.f32s()? } };
     let map_rgb = i.bytes()?;
     let ol = i.f32s()?;
     let nf = i.u64()? as usize;
@@ -1095,6 +1237,22 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     for _ in 0..nf.min(10_000) {
         faults.push(i.text()?);
     }
+    let (hn, eras, hr, era_myr) = if main { (0, 0, 0.0, 0.0) } else { (i.u64()? as usize, i.u64()? as usize, i.f64()?, i.f64()?) };
+    let (cell, area, lats, temps, rains, piece) = if main { Default::default() } else { (i.u32s()?, i.f32s()?, i.f32s()?, i.months()?, i.months()?, i.u32s()?) };
+    let (way_at, way_to, way_rad, way_sea, node) = if main { (vec![0], Vec::new(), Vec::new(), Vec::new(), vec![isostate_globe::lineage::NONE; w * h]) } else { (i.u32s()?, i.u32s()?, i.f32s()?, i.f32s()?, i.u32s()?) };
+    let nodes = cell.len();
+    let ways = way_to.len();
+    if [area.len(), lats.len(), temps.len(), rains.len(), way_at.len().saturating_sub(1)] != [nodes; 5]
+        || piece.len() != nodes * eras
+        || [way_rad.len(), way_sea.len()] != [ways; 2]
+        || way_at.last().is_none_or(|&e| e as usize != ways)
+        || way_to.iter().chain(node.iter().filter(|&&x| x != isostate_globe::lineage::NONE)).any(|&x| x as usize >= nodes)
+        || node.len() != w * h
+    {
+        return None;
+    }
+    let climate = (0..nodes).map(|s| isostate_globe::lineage::Sample { lat_deg: lats[s], temp_c: temps[s], rain_mm: rains[s] }).collect();
+    let history = History { n: hn, radius_km: hr, eras, era_myr, cell, area_km2: area, climate, piece, way_at, way_to, way_rad, way_sea };
     let a = Area {
         w,
         h,
@@ -1104,6 +1262,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         laid_m,
         ice_m,
         rock,
+        lith,
         kinds,
         dep_first,
         deposits,
@@ -1116,6 +1275,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         lake,
         lakes,
         inflow: inn.into_iter().zip(inq).collect(),
+        inflow_year,
         months,
         lat_deg,
         lon_deg,
@@ -1126,12 +1286,14 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         map_rgb,
         outline: ol.chunks_exact(2).map(|p| (p[0], p[1])).collect(),
         faults,
+        history,
+        node,
     };
     // every array the length its grid says
     let (n, cells) = (a.fw() * a.fh(), w * h);
-    let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.dep_first.len() - 1, a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
-    let cells_ok = [a.months.temp_c.len(), a.months.rain_mm.len(), a.months.runoff_mm.len(), a.months.koppen.len(), a.months.lat_deg.len()].iter().all(|&l| l == cells);
-    (nodes_ok && cells_ok && a.map_rgb.len() == map_w * map_h * 3).then_some(a)
+    let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.lith.len(), a.dep_first.len() - 1, a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
+    let cells_ok = [a.months.temp_c.len(), a.months.rain_mm.len(), a.months.runoff_mm.len(), a.months.koppen.len(), a.months.lat_deg.len(), a.months.station_m.len()].iter().all(|&l| l == cells);
+    (nodes_ok && cells_ok && a.inflow_year.len() == a.inflow.len() && a.map_rgb.len() == map_w * map_h * 3).then_some(a)
 }
 
 fn read(path: &Path) -> Option<Area> {
@@ -1232,4 +1394,4 @@ mod tests {
 }
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Months { w, h, temp_c, rain_mm, runoff_mm, koppen, lat_deg });
+crate::state_file::keep!(Months { w, h, temp_c, rain_mm, runoff_mm, koppen, lat_deg, station_m });

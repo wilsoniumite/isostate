@@ -242,9 +242,6 @@ fn shore(r: &Replay, g: &Ground) -> String {
 
 /// How much of a vertex is marsh for it to count as on one (`Laid::marsh`, 0 to 1).
 const ON_MARSH: f32 = 0.5;
-/// How near the sea's shore marsh is painted as saltmarsh, in cells (terrain.wesl `sp.salt`, which
-/// is all salt to 0.1 and none past 0.4).
-const SALT_REACH: f32 = 0.25;
 
 fn marsh(r: &Replay, g: &Ground) -> String {
     let Some(laid) = g.laid.as_ref() else {
@@ -269,7 +266,7 @@ fn marsh(r: &Replay, g: &Ground) -> String {
             n += 1;
             sx += x;
             sz += z;
-            if laid.sea_shore.w > 0 && laid.sea_shore.at(x, z) < SALT_REACH {
+            if laid.sea_shore.w > 0 && laid.sea_shore.at(x, z) < crate::sites::SALT {
                 salt += 1;
             }
             for (a, b) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {

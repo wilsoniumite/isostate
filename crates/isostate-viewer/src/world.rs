@@ -125,10 +125,11 @@ pub struct Ground {
     /// swatches); none in a game.
     pub squares: Squares,
     /// The land whose ground is worked out from its conditions (`conditions::Field`): the showcase's
-    /// land of biomes and its real places' lands; none in a game.
+    /// land of biomes and its real places' lands, a game's land on a planet (`conditions::of_land`);
+    /// none on the old island or in a recorded run.
     pub conditions: crate::conditions::Field,
     /// the kinds of ground over the map where they are worked out (`sites::SiteGrid`: the
-    /// showcase's real places'), none elsewhere
+    /// showcase's lands', a game's land's), none elsewhere
     pub sites: crate::sites::SiteGrid,
     /// The one ground (`newland::one_ground`, on unless `ISOSTATE_ONE_GROUND=0`): when
     /// it is there, the ground drawn and the ground asked are its mesh, and the water its own.
@@ -2069,6 +2070,17 @@ pub fn water_dist(g: &Ground, x: f32, z: f32) -> f32 {
         Some(laid) => d.min(laid.lake_dist_at(x, z)),
         None => d,
     }
+}
+
+/// How far a spot is from any water's edge (negative in it): the sea's as well as a river's or a
+/// lake's (`water_dist`), as the one ground draws them, or else as the sea's shore is kept
+/// (`newland::Laid::sea_shore`); half a cell or more means nowhere near.
+pub fn wet_dist(g: &Ground, x: f32, z: f32) -> f32 {
+    if let Some(one) = &g.one {
+        return one.water.at(x, z).w;
+    }
+    let sea = g.laid.as_ref().map_or(f32::MAX, |laid| laid.sea_shore.at(x, z));
+    water_dist(g, x, z).min(sea)
 }
 
 /// The game the answers `class_point` keeps are for (`forget_kept`).

@@ -1376,8 +1376,9 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                 shore: cell_flag("land_shore")?,
                 estuary: cell_flag("land_estuary")?,
                 middles: Default::default(),
-        deposits: Default::default(),
-        year: None,
+                living: None,
+                deposits: Default::default(),
+                year: None,
             }))
         }
         Some(_) => {
