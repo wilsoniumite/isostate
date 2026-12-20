@@ -2,7 +2,7 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
-## 0.7.0-dev
+## 0.7.0
 
 **Watch a planet form.** A new planet on the globe shows its plates moving while they are made. In the showcase, a click on a tree, a flower or an animal names it. Lexi made them. The continents agreed to move a little faster for the camera.
 

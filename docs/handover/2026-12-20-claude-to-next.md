@@ -14,7 +14,7 @@ Landed on 20 December, in this order. The devlog's 20 December has each, with St
 - Lexi's rounds 166 to 171 from `contrib/lexi`
 - the cut, and the map's three questions
 - the hand rows from their sources (piece 2's rows mended: the settled real wage of 1900 is 2.30, in history's band)
-- the bigger region begun half settled, if BIG_REGION_LANDED
+- the bigger region, begun half settled: twice the area, every key ground on all eight planets, the half start the default; the slowest year is about 12 s
 
 In flight, a row each in BACKLOG:
 
@@ -28,7 +28,6 @@ In flight, a row each in BACKLOG:
   - main's ground the default, since she turned the ground painted from its conditions down on 14 December;
   - main's calendar following the hemisphere;
   - the year's 44,716 animals set out over several frames. Today they stall a year for 0.85 s, and a frame near the ground costs three times main's.
-- BIG_REGION_INFLIGHT
 - **Parked, not to land:**
   - `prices-ration` and `rate-season`, superseded by supply.md and given.md;
   - `who-knows-how` and `switches`, superseded by the schedule;
@@ -44,7 +43,7 @@ In flight, a row each in BACKLOG:
    - matter's goods fully wired. These are goods.md's pieces 7 and 8. Joint goods lean on the old price rule, so they come after the turn.
    - the ideas as a tree, a page "maybe Victoria style", later.
 4. **The mid-year save test** is set aside (Mend first): the keeper should count the saves it was asked for and wrote.
-5. **The road's World line** still says "Towns by cause, then regions half as long again". The region was doubled on Stella's word ahead of towns by cause; mend the line when big-region lands.
+5. **The road** is mended for the region: it was doubled on Stella's word ahead of towns by cause, and the half-settled start is in. What is left of the opening is 1750 peopled as the land feeds.
 
 ## Stella's words
 
