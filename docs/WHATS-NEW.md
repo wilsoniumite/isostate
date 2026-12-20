@@ -18,6 +18,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The globe is the planet screen.** On the globe opens the planet as a globe or a flat map. Click a region, choose a start, and Start here begins the game. Its Settings card replaces the planet settings screen. The button had been doing nothing for a while, very calmly.
 
+**Small trades work from home.** A town no longer sprouts a factory for every smith and cobbler. Trades of fewer than twenty workers work in their makers' houses. Towns read as streets again, with the factories that matter. The smiths report that the commute has never been shorter.
+
 **Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
 
 **Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
