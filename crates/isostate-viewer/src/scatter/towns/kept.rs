@@ -193,7 +193,8 @@ impl<'a> Yards<'a> {
     pub(in crate::scatter) fn new(r: &'a Replay, slots: &'a Slots, k: usize) -> Yards<'a> {
         let mut firms: HashMap<u32, Vec<u32>> = HashMap::default();
         for (f, firm) in r.header.firms.iter().enumerate() {
-            if firm.born <= r.y0 + k as i32 && f < slots.firm_pos.len() {
+            // (the works built by now: a shop in a house has no yard, `scatter::built_from`)
+            if firm.born <= r.y0 + k as i32 && f < slots.firm_pos.len() && crate::scatter::built_from(r, f).is_some_and(|from| from <= k) {
                 firms.entry(firm.cell as u32).or_default().push(f as u32);
             }
         }
@@ -209,7 +210,7 @@ impl<'a> Yards<'a> {
             let (x, z, yaw) = self.slots.firm_pos[f as usize];
             let (sin, cos) = yaw.sin_cos();
             let mut spans: Vec<(u32, u32, f32, f32)> = Vec::new();
-            let first = (self.r.header.firms[f as usize].born - self.r.y0).max(0) as usize;
+            let first = crate::scatter::built_from(self.r, f as usize).unwrap_or(usize::MAX);
             for y in first..=self.k {
                 let Some(w) = crate::scatter::firm_works(self.r, self.slots, f as usize, y) else { continue };
                 let (fw, fd) = isostate_gen::works::footprint(w.kind, w.size);

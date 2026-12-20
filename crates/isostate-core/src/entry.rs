@@ -301,7 +301,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
                 continue;
             }
             n.proposed += 1;
-            crate::plans::note(st, C, P, crate::plans::Kind::New, year, i, m, roi[j], pbar);
+            crate::plans::note(st, C, P, crate::plans::Kind::New, year, i, m, K, roi[j], pbar);
             // the sums kept for the works' record: where its sites are weighed
             // each on its own (no machines of the tasks, whose plant is priced
             // at the sites' mean hands), those on the best site alone
