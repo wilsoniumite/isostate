@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the pits' pump and wagonway ride no quality, farm machinery rides q -
-# 1 (rich-too-fast), merged with main
+# Taken: run.bin only: the record's methods say each step's hands at its least
+# size, for the viewer's line of twenty hands (works-hidden); the game is the
+# same
 1750-1775 economy  0x049081dafa53729e
 1750-1775 books    0xcb8ef51c90d22cca
 1750-1775 news     0xb5c058c92409f04a
-1750-1775 run.bin  0xea389de650fa2b7a
+1750-1775 run.bin  0xfbeaefb42264cb3a
