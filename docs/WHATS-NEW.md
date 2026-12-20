@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
+
 **Cut the land to see the mines.** C cuts the land away along a line through the middle of the view. The face shows each deposit at its depth, and what the pits have taken. Headframes, shafts and galleries are drawn where pits are at work. The moles were not consulted.
 
 **The map asks three questions first.** Pick a good, then Who makes it, Where it goes or What it costs. The other views are grouped, and the rarer ones fold under More views. Layers opens the rows and the chips. Back and Next have gone, since the search finds any of 300 goods.

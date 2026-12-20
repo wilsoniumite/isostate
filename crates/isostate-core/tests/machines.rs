@@ -42,6 +42,33 @@ fn prices_with_machinery(s: &Sim, town: usize, p: f64) -> Mat {
     price
 }
 
+/// Steel poured so that the machines' quality stands above 1, and farm
+/// machinery's lift at it: its line rides q - 1, nothing with the engines of
+/// 1750 (K 445's hand hours) and 1.94 at the ceiling.
+fn steel_for_farm_machines(s: &mut Sim) -> f64 {
+    let (C, P) = (s.content.clone(), s.params.clone());
+    s.st.method_Q.iter_mut().for_each(|q| *q = 0.0);
+    s.st.method_Q[method_index(&C, "crucible_steel")] = 3.0 * P.machines.quality_Q0;
+    let q = machines::quality(&s.st, &C, &P, 0);
+    assert!(q > 1.5 && q < P.machines.quality_cap, "quality {q}");
+    P.farm_mach_boost * (q - 1.0)
+}
+
+#[test]
+fn farm_machinery_lifts_nothing_with_the_engines_of_1750() {
+    let (mut s, town) = at_start();
+    let (C, P) = (s.content.clone(), s.params.clone());
+    let farm = sector(&C, "farm");
+    s.st.know[(town, s.st.t_fmach)] = 1.0;
+    s.st.method_Q.iter_mut().for_each(|q| *q = 0.0);
+    let cheap = prices_with_machinery(&s, town, 1e-6);
+    assert!(machines::uses(&s.st, &C, &P, farm, town, &cheap).is_empty());
+    // and at the ceiling, K 445's quarter of the hours: 4^(1 - 0.2221) - 1
+    s.st.method_Q[method_index(&C, "crucible_steel")] = 1e15;
+    let u = machines::uses(&s.st, &C, &P, farm, town, &cheap);
+    assert!((u[0].boost - (4f64.powf(1.0 - 0.2221) - 1.0)).abs() < 1e-3, "lift {}", u[0].boost);
+}
+
 #[test]
 fn a_farm_buys_machinery_only_where_it_pays() {
     let (mut s, town) = at_start();
@@ -49,11 +76,11 @@ fn a_farm_buys_machinery_only_where_it_pays() {
     let farm = sector(&C, "farm");
     let gm = C.gi("machinery");
     s.st.know[(town, s.st.t_fmach)] = 1.0;
-    s.st.method_Q.iter_mut().for_each(|q| *q = 0.0); // the machines of 1750
+    let boost = steel_for_farm_machines(&mut s);
     s.st.machine_stock = Mat::default(); // no month counted yet: the machines standing are those kept up
     let grain = s.st.price[(town, C.sector_good[farm])];
     // the machine's gain on a unit of grain, with no other machine on the farm
-    let gain = grain * P.farm_mach_boost / (1.0 + P.farm_mach_boost);
+    let gain = grain * boost / (1.0 + boost);
     let at = |cost_over_gain: f64| {
         let price = prices_with_machinery(&s, town, cost_over_gain * gain / P.farm_mach_input);
         let u = machines::uses(&s.st, &C, &P, farm, town, &price);
@@ -74,7 +101,7 @@ fn a_farm_buys_machinery_only_where_it_pays() {
     // makes 1 + boost / 2: so much machinery for each unit the town grows
     let (u, (mult, mach, _, _)) = at(1.0 / (1.0 + 0.5 * span));
     assert!((u.share - 0.5).abs() < 1e-9, "share {}", u.share);
-    let (equipped, average) = (1.0 + P.farm_mach_boost, 1.0 + 0.5 * P.farm_mach_boost);
+    let (equipped, average) = (1.0 + boost, 1.0 + 0.5 * boost);
     assert!((mach - 0.5 * P.farm_mach_input * equipped / average).abs() < 1e-12);
     // which is the same machinery whether it is counted on the half that buys or on the whole town
     let (_, (mult_all, mach_all, _, _)) = at(1.0 / (1.0 + span));
@@ -93,12 +120,12 @@ fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
     let (C, P) = (s.content.clone(), s.params.clone());
     let next = (0..s.st.T_max).find(|&t| !s.st.town_active[t]).expect("a spare town");
     let node = s.st.town_node[town];
+    let boost = steel_for_farm_machines(&mut s);
     let st = &mut s.st;
     let farm = sector(&C, "farm");
     let column = farm * machines::SLOTS;
     let mine = sector(&C, "coalmine") * machines::SLOTS;
     let gm = C.gi("machinery");
-    st.method_Q.fill(0.0);
     st.town_node[next] = node;
     st.catch[node] = town as i64;
     st.town_active[next] = true;
@@ -121,7 +148,7 @@ fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
     let (first, ..) = tfp(st, &C, &P, farm, next, &st.pexp);
     st.machine_stock[(next, column)] = 0.0;
     let (bare, ..) = tfp(st, &C, &P, farm, next, &st.pexp);
-    assert!((first / bare - (1.0 + P.farm_mach_boost * 0.25)).abs() < 1e-12);
+    assert!((first / bare - (1.0 + boost * 0.25)).abs() < 1e-12);
     st.machine_stock[(next, column)] = 0.25;
     machines::end_month(st, &C, &P);
     assert!((st.machine_stock[(next, column)] - 0.25 * (1.0 - 1.0 / P.machines.life_months)).abs() < 1e-12);
@@ -134,7 +161,7 @@ fn machines_stand_for_years() {
     let farm = sector(&C, "farm");
     let gm = C.gi("machinery");
     let column = farm * machines::SLOTS;
-    s.st.method_Q.iter_mut().for_each(|q| *q = 0.0); // the machines of 1750
+    let boost = steel_for_farm_machines(&mut s);
     s.st.know[(town, s.st.t_fmach)] = 1.0;
     s.st.pexp[(town, gm)] = 1e-6; // so cheap that every farm keeps one up
     s.st.machine_stock = Mat::default();
@@ -152,9 +179,9 @@ fn machines_stand_for_years() {
     let (with, mach, _, _) = tfp(&s.st, &C, &P, farm, town, &price);
     s.st.machine_stock[(town, column)] = 0.0;
     let (without, ..) = tfp(&s.st, &C, &P, farm, town, &price);
-    assert!((with / without - (1.0 + P.farm_mach_boost * standing)).abs() < 1e-12);
+    assert!((with / without - (1.0 + boost * standing)).abs() < 1e-12);
     // while every farm buys for a farm fully equipped
-    assert!((mach - P.farm_mach_input * (1.0 + P.farm_mach_boost) / (1.0 + P.farm_mach_boost * standing)).abs() < 1e-12);
+    assert!((mach - P.farm_mach_input * (1.0 + boost) / (1.0 + boost * standing)).abs() < 1e-12);
     // a month with nothing delivered lets them run down as slowly
     s.st.machine_stock[(town, column)] = standing;
     s.st.fill[(town, gm)] = 0.0;
@@ -213,10 +240,10 @@ fn machines_improve_with_the_steel_poured_and_reach_the_quarries() {
     assert_eq!(u[0].kind, "quarry machinery");
     assert!((u[0].boost - M.quarry_reach * (q - 1.0)).abs() < 1e-12);
     assert!((u[0].share - 1.0).abs() < 1e-12);
-    // the mine's pump is better by as much
+    // the mine's pump is no better: a hewer's make does not ride the steel poured (coal at the
+    // pithead cost a labourer about as many days in the 1850s as in the 1750s, machines.md)
     let (mult_later, ..) = tfp(&s.st, &C, &P, coal, town, &cheap);
-    let want = (1.0 + P.pump_boost * q) / (1.0 + P.pump_boost);
-    assert!((mult_later / mult_1750 - want).abs() < 1e-9, "{} against {want}", mult_later / mult_1750);
+    assert!((mult_later / mult_1750 - 1.0).abs() < 1e-12, "{}", mult_later / mult_1750);
     // and it stops at the cap
     s.st.method_Q[bessemer] = 1e15;
     assert_eq!(machines::quality(&s.st, &C, &P, town), M.quality_cap);
@@ -265,6 +292,8 @@ fn a_content_whose_farm_machinery_buys_tools_runs_with_no_change_of_code() {
     let mut s = sim::start(&game(3, 1752), C);
     let C = s.content.clone();
     assert_eq!(C.land_goods, [machinery, rails, tools], "the content as the run laid it");
+    // steel poured, so that farm machinery lifts a farm (its line rides q - 1)
+    steel_for_farm_machines(&mut s);
     let farm = sector(&C, "farm");
     let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
     for t in 0..s.st.T_max {
