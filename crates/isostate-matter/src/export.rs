@@ -1628,6 +1628,10 @@ fn hand_ways(mx: &Matter, ch: &Choices, world: &Game, map: &Map, tools_h: f64, c
         stands.entry(w.as_str()).or_default().push((g, *per));
     }
     let soil: BTreeSet<usize> = ["nat:N", "nat:K", "nat:P"].iter().filter_map(|k| mx.good(k)).collect();
+    let mut bought = vec![false; mx.hm.goods.len()];
+    for &g in map.of.keys() {
+        bought[g] = true;
+    }
     let (mut ways, mut none) = (Vec::new(), Vec::new());
     'good: for (w, &first) in &made {
         let Some(gs) = stands.get(w.as_str()) else {
@@ -1640,7 +1644,7 @@ fn hand_ways(mx: &Matter, ch: &Choices, world: &Game, map: &Map, tools_h: f64, c
             let (allowed, mixed, whole_p) = (&d.0, &d.1, &d.2);
             // of matter's goods that stand for it, the one cheapest a load by its best hand's way
             let Some((g, per, r)) = gs.iter().filter(|(_, per)| *per > 0.0)
-                .filter_map(|&(g, per)| crate::hand_way::best_row(&mx.hm, &marks, allowed, &mixed.p, &mx.rents, g).map(|(r, c)| (g, per, r, c * per)))
+                .filter_map(|&(g, per)| crate::hand_way::best_row(&mx.hm, &marks, allowed, &mixed.p, &mx.rents, &bought, g).map(|(r, c)| (g, per, r, c * per)))
                 .min_by(|a, b| a.3.total_cmp(&b.3)).map(|(g, per, r, _)| (g, per, r)) else { continue };
             let fold: BTreeMap<usize, usize> = mixed.best.iter().enumerate().filter_map(|(i, b)| b.filter(|&b| b < n).map(|b| (i, b))).collect();
             let whole = whole_p.p[g] * per;

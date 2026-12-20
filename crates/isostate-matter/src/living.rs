@@ -90,6 +90,17 @@ fn h(l: f64) -> (f64, f64) {
     (l, 0.2 * l)
 }
 
+/// Hours a hectare dug by spade, for the fibre crops' row by spade and sickle (20 December 2026): "with which
+/// implement ten or twelve men could only cover 2/3 acre a day" (R. Jirlow and I. Whitaker, "The plough in
+/// Scotland", Scottish Studies 1 (1957), pp. 71-72, after Macdonald's survey of the Hebrides, 1811, p. 151;
+/// read 20 December 2026), the ordinary spade beside the cas-chrom, with which "twelve labourers could dig an
+/// acre a day". Ten to twelve men to two thirds of an acre is 15 to 18 days an acre: 16.5 days of ten hours (the
+/// hand file's day) over 0.4047 ha. Beside it: in Kerry "ten men dig an acre a day, that has been stirred
+/// before" (Young's Tour in Ireland, 1780, as the same page gives it), and "an expert workman will dig from 8 to
+/// 15 rods ... in a day" (J. Weathers, Commercial Gardening, vol. 1, "Digging", read 20 December 2026), 10.7 to
+/// 20 days an acre.
+pub const SPADE_H_HA: f64 = 16.5 * 10.0 / 0.404686;
+
 /// The share of a farm's work that pushes against weight (a plough's friction and the soil it lifts),
 /// the rest cutting the soil (stated: half and half at Earth's gravity).
 fn draft(c: &Ctx) -> f64 {
@@ -185,10 +196,15 @@ pub fn write(c: &mut Ctx) {
     // the field's work moves: the plough and the reaper are drawn (draught, from a man, a horse or a traction
     // engine), the tractor carries its own engine (prod:work:ic): draught.rs
     let (draught, _, work_ic) = crate::draught::write(c);
-    let methods: [(&str, f64, f64, f64, usize, Vec<&str>); 3] = [
+    // the spade and sickle: the plough's row with its draught dug by hand (SPADE_H_HA), the field's other work
+    // (sowing, reaping, the ploughman's hours, which matter does not part from the rest) as the plough's; written
+    // for the fibre crops only (20 December 2026), so that a hand can grow them, as matter's wheat is read
+    // operation by operation elsewhere (crops.rs) and the spade is none of its operations
+    let methods: [(&str, f64, f64, f64, usize, Vec<&str>); 4] = [
         ("plough and sickle", 120.0, 30.0, 300.0, draught, vec![]),
         ("reaper and thresher", 50.0, 6.0, 400.0, draught, vec!["reaper"]),
         ("tractor and combine", 10.0, 1.0, 800.0, work_ic, vec!["tractor"]),
+        ("spade and sickle", 120.0 + SPADE_H_HA, 30.0, 0.0, draught, vec![]),
     ];
     let fibre = |c: &Ctx, s: &str| c.p.mat(s).map(|m| m.good);
     let mut crops: Vec<(&str, usize, Vec<f64>, (f64, f64, f64), f64, f64)> = vec![
@@ -211,6 +227,9 @@ pub fn write(c: &mut Ctx) {
             // science of plant nutrition (stated as the superphosphate key, 1850), above 3.5 the short-strawed wheats
             let old_limit = name == "wheat" && y > 1.5;
             for (mname, h_ha, h_t, w_ha, mover, mkeys) in &methods {
+                if *w_ha <= 0.0 && (name == "wheat" || name == "hay") {
+                    continue;
+                }
                 let mut keys: Vec<&str> = mkeys.clone();
                 if old_limit {
                     keys.push("superphosphate");
@@ -244,7 +263,9 @@ pub fn write(c: &mut Ctx) {
                     }
                 };
                 ins.extend(extra_in);
-                ins.push((*mover, w_ha * df));
+                if *w_ha > 0.0 {
+                    ins.push((*mover, w_ha * df));
+                }
                 // the year's other work on the farm, beyond the field's, which machines cut as they cut the
                 // field's own: see WHEAT_YEAR_H_T
                 let year = if name == "wheat" { year_h_t(*h_t, methods[0].2) } else { 0.0 };
@@ -394,9 +415,47 @@ fn write_food(c: &mut Ctx, grain: usize, meat: usize, milk: usize, ice: usize) {
     c.row("food", kept, vec![(meat, 0.4), (elec, 2.0)], 0.0, h(0.002), vec![], req(&["refrigeration", "electricity"]), None, None, "chilled by machine".into());
 }
 
+/// An ounce avoirdupois, kg.
+const OZ_KG: f64 = 0.028349523125;
+
+/// Hours a hand spun a kilogram of yarn, by fibre (20 December 2026). Jefferson set experienced spinners to
+/// each fibre to learn what may be spun daily: "For linen the average output was 19 oz per day, for short
+/// staple wool 15 oz but for cotton 8 oz (and this is assuming the women spun all daylight hours, so 12-14 hours
+/// from spring to early autumn)", the linen "spun from hemp fibre" (J. Humphries and B. Schneider, "Losing the
+/// thread: a response to Robert Allen", Economic History Review 73 (2020), p. 10 of the accepted version, LSE
+/// Research Online; read 20 December 2026). Taken at 13 hours a day. They are a maximum, closely watched, "hard
+/// to maintain over several days or weeks" (the same page); "most" spinners' own records show "less than half"
+/// of the pound a day commentators claimed (Humphries and Schneider, "Spinning the industrial revolution",
+/// Economic History Review 72 (2019), as the Economic History Society's summary of 29 May 2019 gives it): over
+/// 44 hours a kilogram at ten hours a day. Until this date the rows spun wool and flax at 8, cotton at 10 and
+/// hemp at 6, with no source.
+pub const SPIN_WOOL_H_KG: f64 = 13.0 / (15.0 * OZ_KG);
+/// Linen, spun from hemp in Jefferson's trial: flax and hemp alike.
+pub const SPIN_LINEN_H_KG: f64 = 13.0 / (19.0 * OZ_KG);
+/// Cotton: Jefferson's 8 ounces, and as many hours again for its picking, carding and roving: "spinning costs 9d
+/// per lb and the preparatory processes of picking, carding, and roving 9d per lb" (R. Guest, A Compendious
+/// History of the Cotton-Manufacture, 1823, pp. 10-11, as Humphries and Schneider 2020, p. 8, give it), at a
+/// like day's wage. Wool "was usually already combed when provided to spinners" (the same paper, note 27, after
+/// Styles), and flax came hackled; no source opened gives the hours of either, and they are left out.
+pub const SPIN_COTTON_H_KG: f64 = 2.0 * 13.0 / (8.0 * OZ_KG);
+/// Silk is reeled from the cocoon, not spun: "the labour requirement was 1.33 man days per kg of raw silk"
+/// (Chandra Reddy 1993, as D. Elumalai and others give it, "Evaluation of charka and cottage reeling units in
+/// traditional silk producing district of Tamil Nadu", International Journal of Current Microbiology and Applied
+/// Sciences 9 (2020), p. 499; read 20 December 2026), at ten hours a day. A modern figure for India's hand
+/// reeling; no older one was opened. The throwing that twists it into thread is left out. Until this date the
+/// row reeled silk at 2 hours a kilogram, with no source, and once wool was mended a winter's clothing of silk
+/// came out cheaper by hand than one of wool.
+pub const SPIN_SILK_H_KG: f64 = 1.33 * 10.0;
+
 /// Cloth: each fibre spun and woven by hand, on the mule, by power or by electric frames, dyed with madder
 /// or aniline; cloth of a fibre serves as cloth of any; warm clothing takes more cloth of a fibre that
 /// holds less heat.
+///
+/// Weaving by hand stays at 2.5 hours a square metre, unread until 19 December 2026: "a very good hand weaver"
+/// wove two pieces of 9/8 shirting a week, "each 24 yards long" (E. Baines, History of the Cotton Manufacture,
+/// 1835, p. 240), 1.3 to 1.9 hours a square metre at 60 to 84 hours a week with the fly shuttle, which "roughly
+/// doubled weaving productivity" and spread across England's weaving districts by the 1750s (Wikipedia, "Flying
+/// shuttle", read 20 December 2026). The row is an ordinary weaver's of 1750, slower than Baines's best.
 fn write_cloth(c: &mut Ctx) {
     let work = c.need("work");
     let dye = c.product("cloth", "dye".into(), "dye, a kg".into(), vec![]);
@@ -408,14 +467,21 @@ fn write_cloth(c: &mut Ctx) {
     let cloth = c.product("cloth", "cloth".into(), "cloth, a m2".into(), vec![]);
     let warm = c.product("cloth", "clothing".into(), "warm clothing for a winter (a head)".into(), vec![]);
     let canvas = c.product("cloth", "canvas".into(), "canvas, a m2".into(), vec![]);
-    // (fibre, kg a m2, warmth a m2 against wool's, spinning hours a kg by hand)
-    for (f, kg_m2, warmth, spin_hand) in [("wool", 0.30, 1.0, 8.0), ("flax", 0.18, 0.4, 8.0), ("cotton", 0.15, 0.5, 10.0), ("silk", 0.07, 0.7, 2.0), ("hemp", 0.30, 0.4, 6.0),
-        ("nylon", 0.10, 0.6, 1.0)] {
+    // (fibre, kg a m2, warmth a m2 against wool's, spinning hours a kg by hand, the machines' base)
+    // The machines spin at a tenth, a twenty-fifth and a two-hundred-and-fiftieth of the machines' base, which is
+    // the hand's figure as it stood until 20 December 2026: the hand's was mended from sources and theirs were
+    // not read, so they stand as they were. Beside them: a 1790s mule spun 100 lb of cotton in 300 hours and the
+    // self-acting mule in 135, where a hand wheel took "more than 50,000" (Griffin, A Short History of the
+    // British Industrial Revolution, 2010, p. 91, as Wikipedia's "Textile manufacture during the British
+    // Industrial Revolution" gives it, read 20 December 2026), all of a fine yarn: 6.6 and 3.0 hours a kilogram.
+    // Nylon is no hand's fibre: its hand's figure is not read.
+    for (f, kg_m2, warmth, spin_hand, spin_base) in [("wool", 0.30, 1.0, SPIN_WOOL_H_KG, 8.0), ("flax", 0.18, 0.4, SPIN_LINEN_H_KG, 8.0),
+        ("cotton", 0.15, 0.5, SPIN_COTTON_H_KG, 10.0), ("silk", 0.07, 0.7, SPIN_SILK_H_KG, 2.0), ("hemp", 0.30, 0.4, SPIN_LINEN_H_KG, 6.0), ("nylon", 0.10, 0.6, 1.0, 1.0)] {
         let Some(mi) = c.p.mat_index.get(f).copied() else { continue };
         let fg = c.p.mats[mi].good;
         let fc = c.product("cloth", format!("cloth:{f}"), format!("cloth of {f}, a m2"), vec![]);
-        for (mname, spin, weave, wmj_kg, wmj_m2, keys) in [("hand", spin_hand, 2.5, 0.0, 0.0, vec![]), ("mule and hand loom", spin_hand * 0.1, 2.5, 1.0, 0.0, vec!["mule"]),
-            ("mule and power loom", spin_hand * 0.04, 0.25, 3.0, 1.0, vec!["mule", "power_loom"]), ("electric frames", spin_hand * 0.004, 0.03, 8.0, 2.0, vec!["mule", "power_loom", "electricity"])] {
+        for (mname, spin, weave, wmj_kg, wmj_m2, keys) in [("hand", spin_hand, 2.5, 0.0, 0.0, vec![]), ("mule and hand loom", spin_base * 0.1, 2.5, 1.0, 0.0, vec!["mule"]),
+            ("mule and power loom", spin_base * 0.04, 0.25, 3.0, 1.0, vec!["mule", "power_loom"]), ("electric frames", spin_base * 0.004, 0.03, 8.0, 2.0, vec!["mule", "power_loom", "electricity"])] {
             let mut keys = keys;
             if f == "nylon" {
                 keys.push("nylon");

@@ -10,6 +10,8 @@
 #             family; a key named by one kind wins over a family named by another
 #   layer     "rules" for rows nature's rules write, "templates" for rows the templates and the inventions
 #             write (where one class name is used by both for different work)
+#   rows      rows by their exact names, where one row is worked unlike the rest of its class (the bloomery
+#             among the ironworks): a kind that names a row wins over every kind that holds it by class
 # Each kind names its nearest kind or land sector of the game's own table of tasks (data/tasks.toml at the
 # repository's root), and is flagged:
 #   schedule  machines will take its hours through the copied tasks rule
@@ -140,12 +142,15 @@ name = "charcoal and coke"
 classes = ["charcoal", "coke", "fuel"]
 neighbour = "hand trades"
 flag = "schedule"
-note = "wood burnt to charcoal and coal baked to coke; the game counts charcoal burning a hand trade"
+note = "coal baked to coke; wood burnt to charcoal is the colliers' own kind since 20 December 2026 (below)"
 presence = 0.0
 reads = ["haul", "tend", "clerk"]
-# estimated, because no source opened gives it: a collier minds two heaps at once, living beside them; the
-# colliers "often lived alone in small huts to tend their wood piles" (Wikipedia, "Charcoal",
-# https://en.wikipedia.org/wiki/Charcoal, read 11 December 2026)
+# The three numbers of the minding were the collier's heap's, written for charcoal and coke together on
+# 11 December 2026; since 20 December 2026 they hold for coke alone and are kept as they stood, unread
+# against a coke oven (Overman 1851's oven, on the bill of data/plant.toml, gives its charge and its hours
+# but no crew). Estimated, because no source opened gives it: a collier minds two heaps at once, living
+# beside them; the colliers "often lived alone in small huts to tend their wood piles" (Wikipedia,
+# "Charcoal", https://en.wikipedia.org/wiki/Charcoal, read 11 December 2026)
 tend_crew = 0.5
 # estimated, because no source opened gives a heap's size: twenty tonnes of wood, about forty cubic metres
 # of stacked billets (the 1911 Britannica's "Charcoal" describes the conical pile and gives no size,
@@ -156,6 +161,22 @@ tend_charge_kg = 20000.0
 tend_hold_h = 120.0
 # estimated, because: building and breaking the heap is haul, minding the burn is tend; judging the draught
 # is the collier's own skill, counted as judge
+fallback = { haul = 0.45, tend = 0.45, clerk = 0.02, judge = 0.08 }
+
+[[kind]]
+name = "charcoal burning"
+classes = ["charcoal", "fuel"]
+rows = ["burn charcoal", "burn wood to lump charcoal"]
+neighbour = "hand trades"
+flag = "schedule"
+note = "wood burnt to charcoal in the colliers' heaps; the game counts charcoal burning a hand trade"
+presence = 0.0
+# The colliers' hours are a source's whole, written on the two rows (src/rules.rs, CHARCOAL_H_KG_WOOD): what
+# a heap takes in all, built, minded and drawn, not its minding alone, so the hand total is the written one
+# (20 December 2026). Read on 11 December, the minding alone came to 0.021 hours a kilogram of charcoal.
+total = "written"
+reads = ["haul", "clerk"]
+# estimated, because: as charcoal and coke, above
 fallback = { haul = 0.45, tend = 0.45, clerk = 0.02, judge = 0.08 }
 
 # ------------------------------------------------------------------------------- the land and the woods
@@ -531,6 +552,23 @@ tend_of = "main"
 fallback = { haul = 0.5, tend = 0.35, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
+name = "the bloomery"
+classes = ["material"]
+rows = ["wrought iron by bloomery"]
+neighbour = "furnaces, forges and rolling mills"
+flag = "schedule"
+note = "a bloom smelted in a clay shaft blown by bellows and hammered into bar: a crew at one smelt, not a furnace kept in blast"
+presence = 0.0
+# The smelt's and the bloom's smithing hours are written on the route from their sources (data/materials.toml,
+# wrought iron's bloomery), so the hand total is the written one (20 December 2026). Read as the ironworks
+# are, the bloomery was minded as a charcoal blast furnace is, 2 keepers to 1,918 kg a day, and came to
+# 0.032 hours a kilogram.
+total = "written"
+reads = ["haul", "clerk", "judge"]
+# estimated, because: as the ironworks, above
+fallback = { haul = 0.5, tend = 0.35, clerk = 0.03, judge = 0.12 }
+
+[[kind]]
 name = "steelmaking"
 classes = ["material"]
 makes = ["steel_010", "steel_025", "steel_045", "steel_080", "steel_120"]
@@ -828,10 +866,10 @@ fallback = { haul = 0.45, tend = 0.4, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
 name = "tools and dies"
-classes = ["tool", "die"]
+classes = ["tool", "die", "pin"]
 neighbour = "hand trades"
 flag = "schedule"
-note = "edges, implements, drill bits, a lathe's tools and dies, made and worn"
+note = "edges, implements, drill bits, a lathe's tools and dies, made and worn; and pins, from Smith's lone hand and his small works (20 December 2026)"
 presence = 0.0
 # The row gives the workshop hours, including forging or cutting. Apportion them among the tasks.
 total = "written"

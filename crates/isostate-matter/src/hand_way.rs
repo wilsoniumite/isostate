@@ -7,8 +7,11 @@
 //! - **A hearth's heat.** It works at no more than the hearth's heat (`hearth_c`), and the heat it takes is made by
 //!   a row that is itself a hand's way: fuel burnt with a natural draught or blown by a bellows.
 //! - **The hearth's crafts.** Every key it needs is one of the crafts of a hearth or a home (`keys`): the bellows,
-//!   refining by fire, the cupel, mercury, and the home's own hearths. A key that stands for a machine (the mule,
-//!   the power loom, the converter) or for a works' process (coking, the acids, the alkali) is none of them.
+//!   refining by fire, the cupel, mercury, and the home's own hearths; and, since 20 December 2026, the ideas of
+//!   five things of wood and iron a carpenter or a smith built by hand (the hand press, the slide rule, the seed
+//!   drill, the stage coach and the spinning jenny). A key that stands for a machine (the mule, the power loom,
+//!   the converter) or for a works' process (coking, the acids, the alkali, the manufactory's division of a
+//!   trade) is none of them.
 //! - **No shaft and no well.** It is worked at the surface or dug open, never sunk or drilled.
 //! - **Work by hand.** The work a mill, a wheel or a horse did is done by a person, at matter's own row for a
 //!   person's work (`work_row`): the only row that makes work which is a hand's way. A wheel, a windmill, a horse
@@ -91,12 +94,16 @@ pub fn prices(hand_menu: &Menu, marks: &[bool], allowed: &[bool], rents: &[f64],
 
 /// The cheapest hand's way of good `g` at prices `p` (`prices`): of the rows that are hand's ways the year allows and
 /// give more of `g` than they take, the one whose cost a unit of `g` is least, with that cost; its other outputs
-/// carry none of it. None where no such row has a price.
-pub fn best_row(m: &Menu, marks: &[bool], allowed: &[bool], p: &[f64], rents: &[f64], g: usize) -> Option<(usize, f64)> {
+/// carry none of it. None where no such row has a price. A row of no hours whose every input is a good the world
+/// buys (`bought`) is passed over (20 December 2026): it names one bought good as another (linen as cloth) and
+/// makes nothing by hand. Until then such a row never won; once spinning was mended a load of the game's cloth
+/// came out cheapest as linen bought and called cloth, at no hours.
+pub fn best_row(m: &Menu, marks: &[bool], allowed: &[bool], p: &[f64], rents: &[f64], bought: &[bool], g: usize) -> Option<(usize, f64)> {
     let mut best: Option<(usize, f64)> = None;
     for (r, row) in m.rows.iter().enumerate() {
         let q = row.out_of(g) - row.in_of(g);
-        if !marks[r] || !allowed[r] || q <= 0.0 {
+        let naming = row.labour <= 0.0 && row.ins.iter().all(|&(i, _)| i == g || bought.get(i).copied().unwrap_or(false));
+        if !marks[r] || !allowed[r] || q <= 0.0 || naming {
             continue;
         }
         let mut c = row.labour;

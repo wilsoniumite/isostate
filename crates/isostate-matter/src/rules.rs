@@ -511,8 +511,21 @@ pub fn energy_rows(b: &mut Builder) {
     }
 }
 
+/// Hours of the colliers' work a kilogram of air-dry wood charred, the heap built, minded and drawn (20 December
+/// 2026). "A skilled wood-cutter can cut about a cord of wood in a day", most woods "mass around 4,000lbs
+/// (1,814kg) per cord", and "a larger operation with both dedicated wood-cutters and colliers" might "cut the
+/// man-days-per-cord down to something like 3 or 4" (B. Devereaux, "Iron, How Did They Make It? Part II, Trees
+/// for Blooms", A Collection of Unmitigated Pedantry, 25 September 2020, after Sim and Ridge, Iron for the
+/// Eagles, 2002; read 20 December 2026). The cutting is the wood's own row (`cut wood`), so 2 to 3 man-days a
+/// cord are the colliers': 2.5 days of ten hours (the hand file's day, Rankine 1858) over 1,814 kg. A collier
+/// alone with his heap, which burns six to eight days, needed 8 to 10 days a cord (the same page): three to four
+/// times this. Until this date the hand pass read a heap's minding alone, 0.0053 hours a kilogram of wood.
+pub const CHARCOAL_H_KG_WOOD: f64 = 2.5 * 10.0 / 1814.0;
+
 /// Wood from a forest's land: 5 t a hectare a year, a day's cutting a tonne. Charcoal from wood: a
-/// quarter of the wood's weight, the rest gone up in smoke (stated; the kilns of the colliers).
+/// quarter of the wood's weight, the rest gone up in smoke (stated; the kilns of the colliers: the best of
+/// the 4:1 to 12:1 of the old heaps, 7:1 their usual, as Devereaux 2020 gives Sim and Ridge's), at the
+/// colliers' hours (`CHARCOAL_H_KG_WOOD`).
 pub fn fuel_rows(b: &mut Builder) {
     let d = b.d;
     let wood = b.mineral(d.mins.idx("wood (air-dry)"));
@@ -520,8 +533,8 @@ pub fn fuel_rows(b: &mut Builder) {
     b.add(Row { class: "forest", name: "cut wood".into(), ins: vec![], outs: vec![(wood, 1.0)], waste: vec![], labour: 0.008, plant: 0.001,
         sites: vec![(forest, 1.0 / 5000.0)], req: Req::default(), main: wood });
     let c = b.el_sym("C");
-    let (l, p) = Builder::hours(8.0, 1.0);
-    b.row_rest_to_waste("charcoal", "burn charcoal".into(), vec![(wood, 4.0)], vec![(c, 1.0)], "smoke and water", l * 4.0, p, vec![], Req::new(400.0, &[]));
+    let (_, p) = Builder::hours(8.0, 1.0);
+    b.row_rest_to_waste("charcoal", "burn charcoal".into(), vec![(wood, 4.0)], vec![(c, 1.0)], "smoke and water", 4.0 * CHARCOAL_H_KG_WOOD, p, vec![], Req::new(400.0, &[]));
 }
 
 /// Furnaces: each fuel good burnt with each blast heats each band below its reach. Air (or oxygen)
