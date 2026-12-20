@@ -7,16 +7,26 @@
 //!
 //! Each pixel takes the colour of the globe's nearest point (`Globe::nearest`),
 //! so the flat map is the globe's own colours and not a second drawing of
-//! them. The ground is shaded by its slope with the light from the north-west,
+//! them. The land is lit by its slope with the light from the north-west,
 //! the heights drawn `SHADE` times steeper than they are, as the globe draws
-//! them taller (the core true, the view exaggerates). It shows today's land:
-//! the plates' film plays on the globe.
+//! them taller (the core true, the view exaggerates). The slope is read on the
+//! planet a grid square each way from each point of the globe, and not from
+//! pixel to pixel, so that the map is lit the same where it is stretched: by
+//! the poles a pixel is a few hundred metres across and a grid square spans
+//! many of them. It shows today's land: the plates' film plays on the globe.
+//!
+//! The map is painted on a thread of its own (`draw`), so that no frame waits
+//! for it: what it is painted from is read once for each globe (`Painter`),
+//! and a region picked is drawn again on the map as last painted.
+
+use std::sync::{Arc, Mutex, Weak, mpsc};
+use std::time::Instant;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::ui::RelativeCursorPosition;
-use isostate_globe::grid::from_lat_lon;
+use isostate_globe::grid::{from_lat_lon, unit};
 use rayon::prelude::*;
 
 use crate::globe::{self, Globe};
@@ -62,48 +72,73 @@ pub fn lat_lon_at(n: Vec2) -> (f64, f64) {
     (90.0 - (n.y as f64 + 0.5).clamp(0.0, 1.0) * 180.0, -180.0 + (n.x as f64 + 0.5).clamp(0.0, 1.0) * 360.0)
 }
 
-/// The map of `g` in `layer`, RGBA: the globe's colours, the ground shaded by its slope.
-pub fn paint(g: &Globe, layer: Layer) -> Vec<u8> {
-    let cols = layers::colours(g, layer);
-    // each pixel's point of the globe, read once for its colour and its height
-    let at: Vec<usize> = (0..W * H)
-        .into_par_iter()
-        .map(|i| {
-            let (la, lo) = lat_lon_of((i % W) as f64, (i / W) as f64);
-            g.nearest(from_lat_lon(la.to_radians(), lo.to_radians()))
-        })
-        .collect();
-    // a pixel's size on the ground, m: east to west it narrows with the latitude
-    let ns_m = std::f64::consts::PI * g.radius_km * 1000.0 / H as f64;
-    let mut out = vec![0u8; W * H * 4];
-    out.par_chunks_mut(W * 4).enumerate().for_each(|(y, row)| {
-        let (la, _) = lat_lon_of(0.0, y as f64);
-        let ew_m = (ns_m * la.to_radians().cos()).max(ns_m * 0.05);
-        let h = |x: usize, y: usize| {
-            let v = at[y * W + x];
-            if g.water[v] == globe::LAND { g.top_m[v].max(0) as f32 } else { 0.0 }
-        };
-        for x in 0..W {
-            let v = at[y * W + x];
-            let c = cols[v];
-            let shade = if g.water[v] == globe::LAND {
-                let (xw, xe) = ((x + W - 1) % W, (x + 1) % W);
-                let (yn, ys) = (y.saturating_sub(1), (y + 1).min(H - 1));
-                // the slope towards the light from the north-west: a face that turns to it is lit
-                let dx = (h(xe, y) - h(xw, y)) / (2.0 * ew_m as f32);
-                let dy = (h(x, ys) - h(x, yn)) / (2.0 * ns_m as f32);
-                (1.0 + SHADE * (dx + dy) * -0.5).clamp(0.55, 1.35)
-            } else {
-                1.0
-            };
-            let px = &mut row[x * 4..x * 4 + 4];
-            for k in 0..3 {
-                px[k] = (c[k] as f32 * shade).round().clamp(0.0, 255.0) as u8;
+/// What the map is painted from, read once from a globe: the globe's point
+/// under each pixel, and each point's light by the slope of its land.
+pub struct Painter {
+    at: Vec<u32>,
+    light: Vec<f32>,
+}
+
+impl Painter {
+    /// Some tens of milliseconds on all threads, once for a globe.
+    pub fn of(g: &Globe) -> Painter {
+        let at = (0..W * H)
+            .into_par_iter()
+            .map(|i| {
+                let (la, lo) = lat_lon_of((i % W) as f64, (i / W) as f64);
+                g.nearest(from_lat_lon(la.to_radians(), lo.to_radians())) as u32
+            })
+            .collect();
+        let light = (0..g.water.len()).into_par_iter().map(|v| light_at(g, v)).collect();
+        Painter { at, light }
+    }
+
+    /// The map of `g` in `layer`, RGBA: the globe's colours, the land lit by its slope.
+    pub fn paint(&self, g: &Globe, layer: Layer) -> Vec<u8> {
+        let cols = layers::colours(g, layer);
+        let mut out = vec![0u8; W * H * 4];
+        // (row by row: a pixel a piece is more work for the threads than the pixels are)
+        out.par_chunks_mut(W * 4).zip(self.at.par_chunks(W)).for_each(|(row, at)| {
+            for (px, &v) in row.chunks_exact_mut(4).zip(at) {
+                let (c, l) = (cols[v as usize], self.light[v as usize]);
+                for k in 0..3 {
+                    px[k] = (c[k] as f32 * l).round().clamp(0.0, 255.0) as u8;
+                }
+                px[3] = 255;
             }
-            px[3] = 255;
-        }
-    });
-    out
+        });
+        out
+    }
+}
+
+/// The map of `g` in `layer` (`Painter::paint`, its painter read for it alone).
+pub fn paint(g: &Globe, layer: Layer) -> Vec<u8> {
+    Painter::of(g).paint(g, layer)
+}
+
+/// A point's light on the map: 1 on water and flat land, more on land that
+/// faces the light from the north-west and less on land turned from it. The
+/// slope is the height (`Globe::top_at`, read between the grid's points) a
+/// grid square east and west of the point and a grid square north and south,
+/// on the planet.
+fn light_at(g: &Globe, v: usize) -> f32 {
+    if g.water[v] != globe::LAND {
+        return 1.0;
+    }
+    let s = globe::side(g.n);
+    let (f, rem) = (v / (s * s), v % (s * s));
+    let q = globe::vertex(g.n, f, rem % s, rem / s);
+    let (lat, lon) = (q[2].clamp(-1.0, 1.0).asin(), q[1].atan2(q[0]));
+    let east = [-lon.sin(), lon.cos(), 0.0];
+    let north = [-lat.sin() * lon.cos(), -lat.sin() * lon.sin(), lat.cos()];
+    // a grid square, as an angle and on the ground
+    let step = std::f64::consts::FRAC_PI_2 / g.n as f64;
+    let step_m = (step * g.radius_km * 1000.0) as f32;
+    let h = |d: [f64; 3], k: f64| g.top_at(unit([q[0] + d[0] * step * k, q[1] + d[1] * step * k, q[2] + d[2] * step * k])).max(0.0);
+    // rising to the east, and to the south: lit where the land falls away towards both
+    let dx = (h(east, 1.0) - h(east, -1.0)) / (2.0 * step_m);
+    let dy = (h(north, -1.0) - h(north, 1.0)) / (2.0 * step_m);
+    (1.0 + SHADE * (dx + dy) * -0.5).clamp(0.55, 1.35)
 }
 
 /// A line of `rgb` on the map from `a` to `b`, in pixels, `wide` across; one
@@ -134,36 +169,11 @@ fn outline(img: &mut [u8], a: &crate::Frame, rgb: [u8; 3]) {
     }
 }
 
-/// What the map was last drawn from: the planet, the layer, the rivers shown,
-/// and the region picked.
-#[derive(Clone, PartialEq)]
-pub(crate) struct Drawn {
-    globe: usize,
-    layer: Layer,
-    rivers: bool,
-    picked: Option<(i64, i64)>,
-}
-
-/// The flat map shown while it is chosen and the land is today's, and drawn
-/// again when what it shows has changed.
-#[allow(clippy::type_complexity)]
-pub(crate) fn draw(view: Option<Res<View>>, mut images: ResMut<Assets<Image>>, maps: Query<&ImageNode, With<FlatMap>>, mut frames: Query<&mut Node, With<FlatFrame>>, mut drawn: Local<Option<Drawn>>) {
-    let Some(view) = view else { return };
-    let shown = view.flat && view.at_today();
-    for mut n in &mut frames {
-        let d = if shown { Display::Flex } else { Display::None };
-        if n.display != d {
-            n.display = d;
-        }
-    }
-    let Some(g) = view.globe.as_ref().filter(|_| shown) else { return };
-    let picked = view.region.as_ref().and_then(|r| r.area.as_ref()).map(|a| ((a.lat.to_degrees() * 1000.0) as i64, (a.lon.to_degrees() * 1000.0) as i64));
-    let now = Drawn { globe: std::sync::Arc::as_ptr(g) as usize, layer: view.layer, rivers: view.rivers, picked };
-    if drawn.as_ref() == Some(&now) {
-        return;
-    }
-    let mut img = paint(g, view.layer);
-    if view.rivers {
+/// The map of `g` in `layer` with its rivers (where they are shown) and the
+/// game's own region, before the region picked is drawn on it.
+fn base_map(g: &Globe, painter: &Painter, layer: Layer, rivers: bool) -> Vec<u8> {
+    let mut img = painter.paint(g, layer);
+    if rivers {
         for r in g.rivers.iter().filter(|r| r.q >= crate::RIVER_SHOWN_Q) {
             let t = ((r.q / crate::RIVER_SHOWN_Q).ln() / 5.0).clamp(0.0, 1.0);
             let c = [(120.0 - 90.0 * t) as u8, (170.0 - 90.0 * t) as u8, (225.0 - 40.0 * t) as u8];
@@ -174,15 +184,117 @@ pub(crate) fn draw(view: Option<Res<View>>, mut images: ResMut<Assets<Image>>, m
     if let Some((la, lo)) = g.home {
         outline(&mut img, &crate::region_frame(g, la, lo), [245, 245, 245]);
     }
-    if let Some(a) = view.region.as_ref().and_then(|r| r.area.as_ref()) {
-        outline(&mut img, a, [255, 200, 40]);
-    }
-    for node in &maps {
-        if let Some(mut image) = images.get_mut(&node.image) {
-            image.data = Some(img.clone());
+    img
+}
+
+/// What the map shows: the picture it is painted into, the layer, the rivers
+/// shown, and the region picked (to a thousandth of a degree).
+#[derive(Clone, PartialEq)]
+pub(crate) struct Drawn {
+    image: AssetId<Image>,
+    layer: Layer,
+    rivers: bool,
+    picked: Option<(i64, i64)>,
+}
+
+/// The map's painting: what was last laid on the screen, and of which globe;
+/// the painting under way and what it paints; the painter read for the last
+/// globe; and the map as last painted before the region picked was drawn on it.
+#[derive(Default)]
+pub(crate) struct Painting {
+    shown: Option<(Weak<Globe>, Drawn)>,
+    job: Option<(Weak<Globe>, Drawn, Mutex<mpsc::Receiver<Painted>>)>,
+    painter: Option<(Weak<Globe>, Arc<Painter>)>,
+    base: Option<(Weak<Globe>, Drawn, Arc<Vec<u8>>)>,
+}
+
+/// A painting done on its thread.
+struct Painted {
+    painter: Arc<Painter>,
+    base: Arc<Vec<u8>>,
+    img: Vec<u8>,
+    ms: f64,
+}
+
+/// Whether `w` is the globe `g`, and not one gone or another.
+fn is(w: &Weak<Globe>, g: &Arc<Globe>) -> bool {
+    w.upgrade().is_some_and(|x| Arc::ptr_eq(&x, g))
+}
+
+/// The flat map shown while it is chosen and the land is today's, and painted
+/// again on a thread of its own when what it shows has changed: the map shown
+/// stays until the new one is ready, so that no frame waits for it, and the
+/// globe stays in its place until the first map of it is ready
+/// (`View::flat_drawn` says when the map shows all it should). With
+/// `ISOSTATE_TIMING` set, each painting's time is said.
+#[allow(clippy::type_complexity)]
+pub(crate) fn draw(view: Option<ResMut<View>>, mut images: ResMut<Assets<Image>>, maps: Query<&ImageNode, With<FlatMap>>, mut frames: Query<&mut Node, With<FlatFrame>>, mut p: Local<Painting>) {
+    let Some(mut view) = view else {
+        // the view left: what the map was painted from goes with it (some 30 MB)
+        if p.shown.is_some() || p.job.is_some() || p.painter.is_some() || p.base.is_some() {
+            *p = Painting::default();
+        }
+        return;
+    };
+    let wanted = view.flat && view.at_today();
+    let (globe, map) = (view.globe.clone().filter(|_| wanted), maps.iter().next());
+    let mut ready = false;
+    if let (Some(g), Some(map)) = (&globe, map) {
+        let picked = view.region.as_ref().and_then(|r| r.area.clone());
+        let now = Drawn { image: map.image.id(), layer: view.layer, rivers: view.rivers, picked: picked.as_ref().map(|a| ((a.lat.to_degrees() * 1000.0) as i64, (a.lon.to_degrees() * 1000.0) as i64)) };
+        // a painting done is laid on the screen
+        let done = p.job.as_ref().and_then(|(_, _, rx)| rx.lock().ok().and_then(|r| r.try_recv().ok()));
+        if let Some(done) = done
+            && let Some((of, what, _)) = p.job.take()
+        {
+            if what.image == map.image.id()
+                && let Some(mut image) = images.get_mut(&map.image)
+            {
+                image.data = Some(done.img);
+            }
+            if std::env::var_os("ISOSTATE_TIMING").is_some() {
+                eprintln!("the flat map painted in {:.0} ms on its own thread", done.ms);
+            }
+            p.painter = Some((of.clone(), done.painter));
+            p.base = Some((of.clone(), Drawn { picked: None, ..what.clone() }, done.base));
+            p.shown = Some((of, what));
+        }
+        let shown = p.shown.as_ref().filter(|(w, d)| is(w, g) && d.image == map.image.id()).map(|(_, d)| d.clone());
+        ready = shown.as_ref() == Some(&now);
+        if !ready && p.job.is_none() {
+            let painter = p.painter.as_ref().filter(|(w, _)| is(w, g)).map(|(_, pa)| pa.clone());
+            let base = p.base.as_ref().filter(|(w, d, _)| is(w, g) && *d == Drawn { picked: None, ..now.clone() }).map(|(_, _, b)| b.clone());
+            let (tx, rx) = mpsc::channel();
+            let (globe, layer, rivers) = (g.clone(), view.layer, view.rivers);
+            let _ = std::thread::Builder::new().name("the flat map".into()).spawn(move || {
+                let t = Instant::now();
+                let painter = painter.unwrap_or_else(|| Arc::new(Painter::of(&globe)));
+                let base = base.unwrap_or_else(|| Arc::new(base_map(&globe, &painter, layer, rivers)));
+                let mut img = (*base).clone();
+                if let Some(a) = &picked {
+                    outline(&mut img, a, [255, 200, 40]);
+                }
+                let _ = tx.send(Painted { painter, base, img, ms: t.elapsed().as_secs_f64() * 1000.0 });
+            });
+            p.job = Some((Arc::downgrade(g), now, Mutex::new(rx)));
+        }
+        // the map hangs in its frame once a map of this globe is in it; the globe shows till then
+        let d = if shown.is_some() { Display::Flex } else { Display::None };
+        for mut n in &mut frames {
+            if n.display != d {
+                n.display = d;
+            }
+        }
+    } else {
+        for mut n in &mut frames {
+            if n.display != Display::None {
+                n.display = Display::None;
+            }
         }
     }
-    *drawn = Some(now);
+    if view.flat_drawn != ready {
+        view.flat_drawn = ready;
+    }
 }
 
 /// A click on the flat map picks the region there, as a click on today's globe does.

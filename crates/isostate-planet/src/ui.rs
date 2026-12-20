@@ -20,6 +20,8 @@ pub const BTN_HOVER: Color = Color::srgb(0.915, 0.86, 0.75);
 pub const BTN_ON: Color = Color::srgb(0.80, 0.70, 0.52);
 /// A setting turned but not yet made, as the start page marks what has the focus.
 pub const FOCUS: Color = Color::srgb(0.76, 0.40, 0.17);
+/// A region's warning: a key ground it lacks.
+pub const WARN: Color = Color::srgb(0.66, 0.18, 0.10);
 /// The one button that begins a game (Start here, Play here), in the start page's ink for what is chosen.
 pub const PRIMARY: Color = Color::srgb(0.13, 0.24, 0.45);
 pub const PRIMARY_HOVER: Color = Color::srgb(0.18, 0.31, 0.56);
@@ -162,6 +164,25 @@ pub(crate) struct LegendTitle;
 pub(crate) struct RegionCard;
 #[derive(Component)]
 pub(crate) struct RegionText;
+/// The region's key grounds, under its facts: a warning where it lacks one.
+#[derive(Component)]
+pub(crate) struct GroundsText;
+/// The keys' line at the foot, which says the globe's keys or the flat map's.
+#[derive(Component)]
+pub(crate) struct KeysText;
+
+/// The keys' line for the globe, or for the flat map, with what Escape does.
+pub fn keys_words(flat: bool, guest: bool) -> String {
+    let escape = if guest { "Esc clear or back" } else { "Esc clear" };
+    if flat {
+        format!("Click the map to pick a region · {escape}\n1–9 layers · R rivers · Globe at the top to turn the planet")
+    } else {
+        format!(
+            "Drag or WASD to turn · Wheel or + − to zoom · Click today's planet to pick a region · {escape}\n\
+             1–9 layers · [ ] heights drawn · R rivers · Space play/pause · Left/Right era · Home start · End today"
+        )
+    }
+}
 
 pub fn text(font: &Handle<Font>, s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
     (Text::new(s), TextFont { font: font.clone().into(), font_size: FontSize::Px(size), ..default() }, TextColor(color))
@@ -304,6 +325,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
     // the region picked
     commands.spawn((card(Node { display: Display::None, width: Val::Px(360.0), ..at(Some(190.0), None, Some(16.0), None) }), RegionCard, on.clone())).with_children(|c| {
         c.spawn((text(f, "", 15.0, INK), RegionText));
+        c.spawn((text(f, "", 15.0, INK), GroundsText, Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
         // the host's starts, one chosen (a guest's: Half settled, Settled, Landfall)
         if !starts.is_empty() {
             c.spawn(Node { column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(8.0)), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|r| {
@@ -359,12 +381,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
         Part,
         on,
     )).with_children(|c| {
-        let escape = if guest { "Esc clear or back" } else { "Esc clear" };
-        let help = format!(
-            "Drag or WASD to turn · Wheel or + − to zoom · Click today's planet to pick a region · {escape}\n\
-             1–9 layers · [ ] heights drawn · R rivers · Space play/pause · Left/Right era · Home start · End today"
-        );
-        c.spawn(text(f, &help, 14.0, Color::WHITE));
+        c.spawn((text(f, &keys_words(false, guest), 14.0, Color::WHITE), KeysText));
     });
 }
 
@@ -538,6 +555,38 @@ pub(crate) fn settings(
     }
 }
 
+/// The region's key grounds under its facts, in the warning's red where it lacks one and in orange
+/// where it holds little of one; and the keys' line for the globe or the flat map.
+#[allow(clippy::type_complexity)]
+pub(crate) fn grounds_and_keys(view: Option<Res<View>>, ask: Res<Ask>, mut grounds: Query<(&mut Text, &mut TextColor, &mut Node), (With<GroundsText>, Without<KeysText>)>, mut keys: Query<&mut Text, (With<KeysText>, Without<GroundsText>)>) {
+    let Some(view) = view else { return };
+    let line = view.region.as_ref().and_then(|r| r.grounds.clone());
+    let ink = match line.as_deref() {
+        Some(l) if l.starts_with("lacks") => WARN,
+        Some(l) if l.starts_with("little") => FOCUS,
+        _ => INK,
+    };
+    for (mut t, mut c, mut n) in &mut grounds {
+        let words = line.clone().unwrap_or_default();
+        if t.0 != words {
+            t.0 = words;
+        }
+        if c.0 != ink {
+            c.0 = ink;
+        }
+        let d = if line.is_some() { Display::Flex } else { Display::None };
+        if n.display != d {
+            n.display = d;
+        }
+    }
+    let words = keys_words(view.flat, ask.guest);
+    for mut t in &mut keys {
+        if t.0 != words {
+            t.0 = words.clone();
+        }
+    }
+}
+
 /// A click or drag on the timeline's bar puts the film there.
 pub(crate) fn timeline_click(view: Option<ResMut<View>>, q: Query<(&Interaction, &RelativeCursorPosition), With<TimeBar>>) {
     let Some(mut view) = view else { return };
@@ -617,13 +666,6 @@ pub(crate) fn texts(
         for f in &r.facts {
             s.push('\n');
             s.push_str(f);
-        }
-        if r.area.is_some() && view.has_whole() {
-            s.push('\n');
-            s.push_str(&r.grounds.lock().ok().and_then(|g| g.clone()).unwrap_or_else(|| "reading its grounds\u{2026}".to_string()));
-        } else if r.area.is_some() && !ask.watch {
-            // (the planet behind a globe read from its file is being made: `start_making`)
-            s.push_str("\nits key grounds are read once the planet is made\u{2026}");
         }
         s
     });

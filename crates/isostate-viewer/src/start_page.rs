@@ -84,6 +84,12 @@ pub struct PictureAsk {
     pub globe: bool,
     pub globe_pick: bool,
     pub flat: bool,
+    /// with `globe-pick`, the region picked there (`pick:LAT/LON`, degrees north and east), and not
+    /// beside the game's own
+    pub pick: Option<(f64, f64)>,
+    /// with `globe-pick`, `stay`: the program closes after the region's picture, and Start here is
+    /// not pressed (a game away from a kept region waits for its planet to be made)
+    pub stay: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -127,14 +133,21 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "time" => pic.time = true,
                         "still" => pic.still = true,
                         "flat" => pic.flat = true,
+                        "stay" => pic.stay = true,
                         "globe" | "planet" | "globe-pick" => {
                             pic.globe = true;
                             pic.globe_pick |= w.trim() == "globe-pick";
                         }
+                        w if w.starts_with("pick:") => {
+                            let place = w["pick:".len()..].split_once('/').and_then(|(a, b)| Some((a.parse::<f64>().ok()?, b.parse::<f64>().ok()?)));
+                            pic.pick = Some(place.filter(|(la, lo)| la.abs() <= 90.0 && lo.abs() <= 180.0).ok_or_else(|| format!("--page-shot: {w} needs a place after pick:, degrees north and east (pick:12.5/-40)"))?);
+                            pic.globe = true;
+                            pic.globe_pick = true;
+                        }
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, globe (or planet), globe-pick, flat, time, still, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, globe (or planet), globe-pick, pick:LAT/LON, stay, flat, time, still, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -2100,6 +2113,8 @@ mod tests {
         // the globe in a picture: opened on a planet, picked on, flat, with its settings, timed
         let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,seed:11,globe-pick,flat,settings,time"), &[]) else { panic!("a picture") };
         assert!(p.globe && p.globe_pick && p.flat && p.time && p.seed == Some(11) && p.screen == Screen::Settings);
+        let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,pick:-49.4/-107.4,stay"), &[]) else { panic!("a picture") };
+        assert!(p.globe && p.globe_pick && p.stay && p.pick == Some((-49.4, -107.4)), "a place picked, and the page stays");
         let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,planet"), &[]) else { panic!("a picture") };
         assert!(p.globe && !p.globe_pick, "the planet's picture is the globe's");
         // (the settings screen's words went with it)
