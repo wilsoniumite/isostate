@@ -628,6 +628,10 @@ pub struct Line {
     pub moved: f64,
     /// the prices that moved most in the last pass: (town, good, before, after)
     pub movers: Vec<(usize, usize, f64, f64)>,
+    /// (T * G, for the probes): what the line took each town's buyers to ask at
+    /// its price: the households' along their choice, the fixed asks (the makers'
+    /// among them) and the stock it read
+    pub took: Vec<(f64, f64, f64)>,
     /// for a probe: what the town of each of the first movers asked of its good
     pub why: Vec<String>,
     /// (T): the hours at home each town has this month, in working months
@@ -1585,17 +1589,17 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 let t = way.town;
                 // what a unit of the good costs this way, the way's runs that give `q`, and
                 // the goods and heat a run takes
-                let (x, per, inputs, heat, cell): (f64, f64, &[(usize, f64)], f64, Option<usize>) = match (way.from, h) {
+                let (x, per, inputs, heat): (f64, f64, &[(usize, f64)], f64) = match (way.from, h) {
                     (From::Works(f), _) => {
                         // a works asks for its run's goods and heat for the runs that give what
                         // the line gave of it, as the month's hiring will ask them (econ's
-                        // `q_des`), its heat in the mix its fuels' prices at its cell make
+                        // `q_des`)
                         let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) else { continue };
-                        (q / (r.yld * r.fill.max(0.05)), r.yld * (1.0 - spread), &r.inputs, r.heat, Some(r.cell))
+                        (q / (r.yld * r.fill.max(0.05)), r.yld * (1.0 - spread), &r.inputs, r.heat)
                     }
                     (From::Hand, Some(h)) => {
                         home_asked[t] += q * h.labor;
-                        (q, 1.0 - spread, &h.inputs, h.heat, None)
+                        (q, 1.0 - spread, &h.inputs, h.heat)
                     }
                     _ => continue,
                 };
@@ -1641,8 +1645,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 }
                 // (the heat in the mix the fuels' prices at the town's market make, read once a
                 // town and pass: a works' own cell moves its mix a little, and the month's asks
-                // follow it)
-                let _ = cell;
+                // follow its cell's)
                 if heat > 0.0 && !fuels_made.is_empty() {
                     let n = fuels_made.len();
                     if !mixed[t] {
@@ -1737,6 +1740,8 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     line.moved = moved;
     // what the line asks of every way, as the last pass found it
     if let Some(all) = last {
+        let row = offered_of(&p);
+        line.took = vec![(0.0, 0.0, 0.0); T * G];
         for (j, (solved, ways)) in all.into_iter().enumerate() {
             let g = order[j];
             for &t in &active {
@@ -1744,6 +1749,12 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 line.price[k] = solved.price[t];
                 line.need[k] = solved.need[t];
                 line.set_by[k] = solved.set_by[t];
+                let x = solved.price[t];
+                let theirs = match chosen.get(t).and_then(|c| c.as_ref()) {
+                    Some(c) if !serving[g].is_empty() && t < hh.towns.len() && x.is_finite() && x > 0.0 => hh.one(t, c, &serving[g], &row[t * G..(t + 1) * G], g, x),
+                    _ => 0.0,
+                };
+                line.took[k] = (theirs, asks[k].fixed + made_in[k], asks[k].stock);
             }
             for (w, way) in ways.iter().enumerate() {
                 match way.from {
