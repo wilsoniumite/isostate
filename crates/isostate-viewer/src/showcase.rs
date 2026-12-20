@@ -59,6 +59,7 @@ pub mod find;
 pub mod report;
 pub mod roam;
 pub mod stage;
+pub mod what;
 pub mod wilds;
 
 /// A part of the game's own interface that the showcase has no use for (the

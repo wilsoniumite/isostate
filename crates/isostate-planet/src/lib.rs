@@ -17,7 +17,8 @@
 //!
 //! The planet is made on a thread, as the game makes it (`isostate_globe::make`
 //! and `wear`, the same settings, so the same planet to the bit): about a
-//! minute, the plates' film shown as soon as the plates are done, while the
+//! minute, the plates' film shown as they move, a picture after every step of
+//! every era (`isostate_globe::progress::watch`), and shown again while the
 //! rivers wear the land. What the view draws is then kept beside the game's
 //! planets (`globe::keep`), so a planet seen before opens at once.
 
@@ -55,6 +56,7 @@ use bevy::winit::WinitPlugin;
 use isostate_core::globeland::{self, GlobeParams};
 use isostate_globe::area::Area as Frame;
 use isostate_globe::grid::from_lat_lon;
+use isostate_globe::progress::Shot;
 use isostate_globe::{Grid, Planet, Worn};
 use rayon::prelude::*;
 
@@ -159,6 +161,8 @@ pub fn planets_made() -> usize {
 }
 
 enum Made {
+    /// The plates after a step of an era, as they are being made.
+    Shot(Box<Shot>),
     /// The plates are done: their film, while the rivers wear the land.
     Film(Film),
     /// Everything the view draws; the planet itself where it was made here
@@ -293,7 +297,13 @@ fn start_making(ask: &Ask) -> Making {
         }
         isostate_globe::progress::say("the plates");
         MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // the plates watched as they move: a picture after every step, the planet the same to the bit
+        let shots = tx.clone();
+        isostate_globe::progress::watch(move |shot| {
+            let _ = shots.send(Made::Shot(Box::new(shot)));
+        });
         let p = isostate_globe::make(ask.seed, &s);
+        isostate_globe::progress::unwatch();
         let _ = tx.send(Made::Film(Film::of(&p)));
         isostate_globe::progress::say("the rivers' wear");
         let w = isostate_globe::wear(&p);
@@ -354,9 +364,11 @@ pub struct View {
     whole: Option<Whole>,
     pub layer: Layer,
     pub factor: f32,
-    /// Where on the timeline: 0 the planet's start, each whole number the
-    /// end of an era, the film's last frame the plates' today; one past it,
-    /// the land as the rivers and the ice wore it (`today`).
+    /// Where on the timeline, in the film's pictures: 0 the planet's start,
+    /// each whole number a picture (the end of an era, or of a step of one
+    /// where the plates were watched as they moved), the film's last the
+    /// plates' today; an era past it, the land as the rivers and the ice wore
+    /// it (`today`).
     pub time: f32,
     pub playing: bool,
     pub rivers: bool,
@@ -409,9 +421,9 @@ impl View {
         }
     }
 
-    /// The timeline's end: the land as worn today.
+    /// The timeline's end: the land as worn today, an era past the plates' today.
     pub fn today(&self) -> f32 {
-        self.film.as_ref().map_or(0.0, |f| f.frames.len() as f32)
+        self.film.as_ref().map_or(0.0, |f| (f.total + f.per_era).saturating_sub(1) as f32)
     }
 
     /// Whether the worn land is shown, and not a frame of the film.
@@ -425,16 +437,19 @@ impl View {
         if self.time >= self.today() - 0.001 {
             return "Today, worn by the rivers and the ice".into();
         }
-        // the frame on screen: each is held through the middle of its stretch (`draw_film`)
-        let shown = (self.time + 0.5).floor().min(f.frames.len() as f32 - 1.0);
-        let ago = (f.frames.len() as f32 - 1.0 - shown).max(0.0) as f64 * f.era_myr;
-        let era = shown as usize;
-        if ago < 0.5 {
+        // the picture nearest: between two the crust is on its way from one to the next (`draw_film`)
+        let last = f.total.saturating_sub(1);
+        let shown = (self.time.max(0.0).round() as usize).min(last);
+        let ago = f.myr_ago(shown).round() as i64;
+        let (era, step, eras) = (shown / f.per_era, shown % f.per_era, last / f.per_era);
+        if shown == last {
             "Today, as the plates left it, before the rivers and the ice".into()
-        } else if era == 0 {
-            format!("{} million years ago: the planet's start", ago.round() as i64)
+        } else if shown == 0 {
+            format!("{ago} million years ago: the planet's start")
+        } else if step == 0 {
+            format!("{ago} million years ago: the end of era {era} of {eras}")
         } else {
-            format!("{} million years ago: the end of era {era} of {}", ago.round() as i64, f.frames.len() - 1)
+            format!("{ago} million years ago: era {} of {eras}, step {step} of {}", era + 1, f.per_era)
         }
     }
 }
@@ -469,6 +484,8 @@ struct Handles {
     today: Vec<Handle<Mesh>>,
     film: Vec<Handle<Mesh>>,
     film_stencils: Arc<Vec<([u32; 4], [f32; 4])>>,
+    /// The film's grid, that its crust is moved on (`Film::between`).
+    film_grid: Option<Arc<Grid>>,
     /// Each film point's way out from the middle, in Bevy's axes.
     film_dirs: Arc<Vec<Vec3>>,
     /// The film's frame being laid on a thread (`draw_film`), and the one last laid.
@@ -718,6 +735,23 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
     let got: Vec<Made> = making.rx.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
     for m in got {
         match m {
+            Made::Shot(shot) => match view.film.as_mut() {
+                Some(f) if !f.done() => {
+                    Arc::make_mut(f).push(*shot);
+                    view.redo.film = true;
+                }
+                Some(_) => {}
+                None => {
+                    let f = Arc::new(Film::watching(*shot));
+                    spawn_film(&mut commands, &mut handles, &mut meshes, &f);
+                    view.film = Some(f);
+                    view.time = 0.0;
+                    view.playing = true;
+                    view.redo.film = true;
+                }
+            },
+            // the film watched as the plates moved has every step: kept
+            Made::Film(_) if view.film.as_ref().is_some_and(|f| f.done()) => {}
             Made::Film(f) => {
                 let f = Arc::new(f);
                 spawn_film(&mut commands, &mut handles, &mut meshes, &f);
@@ -808,6 +842,7 @@ fn spawn_film(commands: &mut Commands, handles: &mut Handles, meshes: &mut Asset
         })
         .unzip();
     handles.film_stencils = Arc::new(stencils);
+    handles.film_grid = Some(Arc::new(grid));
     handles.film_dirs = Arc::new(dirs);
     handles.film_job = None;
     handles.film_laid = None;
@@ -925,12 +960,14 @@ fn input(
     if keys.just_pressed(KeyCode::Space) {
         play(&mut view);
     }
+    // an era at a time, however many steps of it the film has
+    let per_era = view.film.as_ref().map_or(1.0, |f| f.per_era as f32);
     if keys.just_pressed(KeyCode::ArrowRight) {
-        let t = (view.time.floor() + 1.0).min(view.today());
+        let t = (((view.time / per_era).floor() + 1.0) * per_era).min(view.today());
         set_time(&mut view, t);
     }
     if keys.just_pressed(KeyCode::ArrowLeft) {
-        let t = (view.time.ceil() - 1.0).max(0.0);
+        let t = (((view.time / per_era).ceil() - 1.0) * per_era).max(0.0);
         set_time(&mut view, t);
     }
     if keys.just_pressed(KeyCode::End) || keys.just_pressed(KeyCode::KeyT) {
@@ -1015,26 +1052,39 @@ pub fn set_time(view: &mut View, t: f32) {
     view.playing = false;
 }
 
-/// The film plays at an era every this many seconds.
+/// The film plays at an era every this many seconds, its steps shared out
+/// over it.
 const ERA_S: f32 = 1.1;
 
+/// The film played on: while the plates still move, as far as their newest
+/// picture, slowing as it nears it; then to the plates' today, held there a
+/// beat an era long, and again from the start while the rivers wear the land.
 fn advance(time: Res<Time>, view: Option<ResMut<View>>, making: Option<Res<Making>>) {
     let Some(mut view) = view else { return };
-    if !view.playing || view.film.is_none() {
+    if !view.playing {
         return;
     }
-    let last = view.today() - 1.0;
-    let t = view.time + time.delta_secs() / ERA_S;
+    let Some(film) = view.film.clone() else { return };
+    let per_era = film.per_era as f32;
+    if !film.done() {
+        let newest = film.frames.len() as f32 - 1.0;
+        let pace = ((newest - view.time) / 2.0).clamp(0.0, 1.0);
+        view.time = (view.time + time.delta_secs() / ERA_S * per_era * pace).min(newest);
+        view.redo.film = true;
+        return;
+    }
+    let (last, today) = (film.total.saturating_sub(1) as f32, view.today());
+    let t = view.time + time.delta_secs() / ERA_S * per_era;
     if t >= last {
         if view.globe.is_some() {
-            view.time = view.today();
+            view.time = today;
             view.playing = false;
             view.played_once = true;
             view.redo.lines = true;
         } else {
             // still being worn: the film again, from the start, after a beat on today
             let wrap = making.is_some_and(|m| !m.done);
-            view.time = if wrap && t > last + 1.0 { 0.0 } else { t.min(last + 1.0 - 1e-3) };
+            view.time = if wrap && t > today { 0.0 } else { t.min(today - 1e-3) };
             view.played_once = true;
         }
     } else {
@@ -1076,23 +1126,24 @@ fn draw_today(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes:
 /// A face of the film laid: its points, their normals and colours.
 type FaceLaid = (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<[f32; 4]>);
 
-/// What a frame of the film is laid from: the two eras, the ease between
-/// them in 256ths, the plates' colours or the height's, and the factor.
+/// What a frame of the film is laid from: the picture, the share of the way
+/// to the next in 256ths, the plates' colours or the height's, and the factor.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct FilmKey {
-    k0: usize,
-    k1: usize,
+    k: usize,
     s: u16,
     plates: bool,
     factor: u32,
 }
 
-/// The film's frame for the timeline's place, laid on the film's faces. The
-/// laying, some twenty milliseconds for the film's 396,000 points, is done on
-/// the pool's threads and put on the faces in the frame after it is done, so
-/// that the view never waits for it (her rule of the view that never waits):
-/// while one is being laid the film shows the last, and a frame that shows
-/// what is already laid (each era is held for half its time) lays nothing.
+/// The film's frame for the timeline's place, laid on the film's faces:
+/// between two pictures, the crust of the first moved that share of the way
+/// as the plates moved it to the second (`Film::between`, by the rule a step
+/// of theirs moves it by), and not the two pictures' heights blended. The
+/// laying is done on the pool's threads and put on the faces in the frame
+/// after it is done, so that the view never waits for it (her rule of the
+/// view that never waits): while one is being laid the film shows the last,
+/// and a place already laid lays nothing.
 fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>) {
     let Some(view) = view.as_mut() else { return };
     // a frame laid on the threads, put on the faces
@@ -1114,19 +1165,18 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
         view.redo.film = false;
         return;
     };
+    let Some(grid) = handles.film_grid.clone() else {
+        view.redo.film = false;
+        return;
+    };
     if view.at_today() || film.frames.is_empty() || handles.film_stencils.is_empty() {
         view.redo.film = false;
         return;
     }
     let last = film.frames.len() - 1;
     let t = view.time.clamp(0.0, last as f32);
-    let k0 = (t.floor() as usize).min(last);
-    let k1 = (k0 + 1).min(last);
-    // each frame held a while, then eased to the next
-    let x = t - k0 as f32;
-    let e = ((x - 0.25) / 0.5).clamp(0.0, 1.0);
-    let e = e * e * (3.0 - 2.0 * e);
-    let key = FilmKey { k0, k1, s: (e * 256.0).round() as u16, plates: view.layer == Layer::Plates, factor: view.factor.to_bits() };
+    let k = (t.floor() as usize).min(last);
+    let key = FilmKey { k, s: ((t - k as f32) * 256.0).round() as u16, plates: view.layer == Layer::Plates, factor: view.factor.to_bits() };
     if handles.film_laid == Some(key) {
         view.redo.film = false;
         return;
@@ -1142,8 +1192,7 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
     let (st, dirs) = (handles.film_stencils.clone(), handles.film_dirs.clone());
     let radius_km = view.globe.as_ref().map_or(350.0, |g| g.radius_km);
     rayon::spawn(move || {
-        let s = key.s as f32 / 256.0;
-        let (a, b) = (&film.frames[key.k0], &film.frames[key.k1]);
+        let (height, plates) = film.between(&grid, key.k, key.s as f32 / 256.0);
         let (n, sd) = (film.n, globe::side(film.n));
         let fac = f32::from_bits(key.factor);
         let laid: Vec<([f32; 3], [f32; 4])> = st
@@ -1153,10 +1202,10 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
                 let mut h = 0.0;
                 for k in 0..4 {
                     let c = cells[k] as usize;
-                    h += w[k] * (a.height_m[c] as f32 * (1.0 - s) + b.height_m[c] as f32 * s);
+                    h += w[k] * height[c] as f32;
                 }
                 let k = (0..4).max_by(|&i, &j| w[i].total_cmp(&w[j])).unwrap_or(0);
-                let plate = if s < 0.5 { a.plate[cells[k] as usize] } else { b.plate[cells[k] as usize] };
+                let plate = plates[cells[k] as usize];
                 let pos = *dir * (1.0 + h.max(0.0) / (radius_km as f32 * 1000.0) * fac);
                 (pos.to_array(), mesh::linear(layers::film_colour(h, plate, key.plates)))
             })
@@ -1539,7 +1588,7 @@ mod tests {
             riches: vec![[1, 2, 3, 4, 5, 6, 7, 8, 9]; k],
             rivers: vec![globe::River { a: [1.0, 0.0, 0.0], b: [0.0, 1.0, 0.0], q: 12.5 }],
             plates: globe::Plates { n: 2, plate: vec![1; 24], age_myr: vec![30; 24], kind: vec![0; 24], boundary: vec![0; 24], hotspots: vec![[0.0, 0.0, 1.0]] },
-            film: Film { n: 2, era_myr: 50.0, frames: vec![globe::Frame { height_m: vec![-3; 24], plate: vec![2; 24] }; 3] },
+            film: Film { n: 2, era_myr: 50.0, per_era: 1, total: 3, frames: vec![Arc::new(globe::Frame { height_m: vec![-3; 24], plate: vec![2; 24] }); 3], turns: Vec::new() },
             land: globe::LandBits { n: 3, bits: vec![u64::MAX; 1] },
             home: Some((12.5, -40.0)),
             eras: 2,
