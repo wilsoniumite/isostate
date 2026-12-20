@@ -20,6 +20,7 @@
 | [supply.md](supply.md) | Every way of getting a good, cheapest first: the price as the cost of the last unit needed, and a plan read at the price it leaves. Written 19 December |
 | [regions.md](regions.md) | Bigger regions, more towns |
 | [schedule.md](schedule.md) | Ideas on history's schedule: no idea before history's year, then found where its precursors are in use. Written 19 December |
+| [politics.md](politics.md) | The book of laws, and who wants what: every law a cause the rules read, a group's stand reckoned from the books, laws that come by voice and not by date. Written 21 December |
 
 **What they lean on.** Older, shorter now, still right in what they decide. Where one of them and a page above disagree, the page above is right.
 
