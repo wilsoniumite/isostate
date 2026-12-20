@@ -105,7 +105,6 @@ pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
     // the lorry (docs/rules/tasks.md, "The lorry"): a land square cheaper where lorries run
     let mult = crate::lorry::road_mult(st, _P);
     // haulage (docs/rules/haulage.md): from 1901 the railway a layer of its own, with a station's charge
-    let graph = crate::turn_times::scratch("transport: graph", || {
     let mut graph = crate::haulage::build_graph(st, _P, &port, &mult);
     // ports (docs/rules/ports.md): each shore edge costs its berth's charge of the year
     crate::ports::charges(st, &mut graph);
@@ -113,12 +112,10 @@ pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
     crate::canals::float(st, _P, &mut graph);
     // crossings (docs/rules/crossings.md): a way over water with no bridge costs a ford or a ferry
     crate::crossings::charges(st, _P, &mut graph);
-    graph
-    });
     let first = (0..T).find(|&i| st.town_active[i]).expect("no active town");
     let nodes: Vec<usize> = (0..T).map(|i| if st.town_active[i] { st.town_node[i] } else { st.town_node[first] }).collect();
-    let (dist, pred, settle, by) = crate::turn_times::scratch("transport: paths", || tr::town_paths_by(&graph, &nodes, &st.town_active));
-    let (catch, dmin) = crate::turn_times::scratch("transport: catch", || tr::catchments(&dist, &st.town_active, &st.world.land));
+    let (dist, pred, settle, by) = tr::town_paths_by(&graph, &nodes, &st.town_active);
+    let (catch, dmin) = tr::catchments(&dist, &st.town_active, &st.world.land);
     let mut tc = Mat::filled(T, T, f64::INFINITY);
     for i in 0..T {
         for j in 0..T {

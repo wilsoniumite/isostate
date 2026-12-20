@@ -633,7 +633,7 @@ pub struct Month<'a> {
     /// Material quantities for this month's output, before furnace fuel.
     /// This includes only the drive inputs bought.
     pub materials: &'a Mat,
-    pub pin: &'a Mat,
+    pub pin: &'a crate::econ::Pin<'a>,
     // buyers
     pub lord_budget: &'a [f64],
     pub hh_spend: &'a [f64],
@@ -1012,13 +1012,13 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             let used = use_f[(i, g)];
             if used > 0.0 {
                 let mat = m.materials[(i, g)];
-                let at_town = m.pin[(i, g)].min(p[(t, g)]);
+                let at_town = m.pin.at(i, g, &st.delta).min(p[(t, g)]);
                 mat_cost += mat * at_town;
                 all_cost += used * at_town;
                 let k = (t * G + g) * KG;
                 a.goods[k + G_INPUTS] += mat;
                 a.goods[k + G_FUEL] += used - mat;
-                let amounts = [mat, used - mat, used * m.pin[(i, g)]];
+                let amounts = [mat, used - mat, used * m.pin.at(i, g, &st.delta)];
                 record(&mut a.uses[t * M + me], g, amounts);
                 if keep_works {
                     record(&mut a.works_in[f], g, amounts);

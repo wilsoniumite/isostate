@@ -125,14 +125,14 @@ pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar
     st.far.need_acc = Mat::zeros(T, S);
     st.far.prices = pbar.clone();
     st.far.journey = (0..T).map(|t| journey_rate(P, wbar.get(t).copied().unwrap_or(0.0))).collect();
-    let (go, walk) = crate::turn_times::scratch("far: paths", || journey_paths(st, P));
+    let (go, walk) = journey_paths(st, P);
     st.far.go = go;
     st.far.walk = walk;
     st.far.by_journey = C.good_name.iter().map(|n| JOURNEYS.contains(&n.as_str())).collect();
     st.far.journey_weight = (0..C.G).map(|g| journey_weight(C, g)).collect();
     st.far.farm_alpha = C.sector_name.iter().position(|n| n == "farm").map_or(C.sector_alpha[0], |s| C.sector_alpha[s]);
-    st.far.unit = crate::turn_times::scratch("far: units", || town_units(st, C, P, pbar));
-    st.far.c = crate::turn_times::scratch("far: reckon", || reckon(st, C, P));
+    st.far.unit = town_units(st, C, P, pbar);
+    st.far.c = reckon(st, C, P);
     st.far.year = year;
 }
 

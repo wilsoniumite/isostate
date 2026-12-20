@@ -452,7 +452,7 @@ fn cost_of(st: &State, kind: u8, t: usize) -> f64 {
 /// town's harbour trust puts the best berth that would pay for itself in hand.
 pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     ensure(st);
-    st.ports.traffic = crate::turn_times::scratch("ports: shore", || shore_traffic(st));
+    st.ports.traffic = shore_traffic(st);
     if warm {
         return;
     }
@@ -523,34 +523,23 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     // again here, a search for every town: speed-2x)
     let year_paths = !layered && st.dist.rows == T && st.dist.cols == st.N;
     let made: Vec<Vec<f64>> = if year_paths { Vec::new() } else { act.iter().map(|&t| tr::distances(&g, &[(st.town_node[t], 0.0)])).collect() };
-    let (d0, from): (Vec<f64>, Vec<(usize, &[f64])>) = crate::turn_times::scratch("ports: from", || {
-        if year_paths {
-            let from: Vec<(usize, &[f64])> = act.iter().map(|&t| (t, st.dist.row(t))).collect();
-            let mut d0 = vec![f64::INFINITY; st.N];
-            for (_, row) in &from {
-                for (d, &x) in d0.iter_mut().zip(row.iter()) {
-                    if x < *d {
-                        *d = x;
-                    }
+    let (d0, from): (Vec<f64>, Vec<(usize, &[f64])>) = if year_paths {
+        // the cheapest from any town is the least of the towns' rows: the costs are
+        // sums along paths, the same sums whichever search finds them
+        let from: Vec<(usize, &[f64])> = act.iter().map(|&t| (t, st.dist.row(t))).collect();
+        let mut d0 = vec![f64::INFINITY; st.N];
+        for (_, row) in &from {
+            for (d, &x) in d0.iter_mut().zip(row.iter()) {
+                if x < *d {
+                    *d = x;
                 }
             }
-            (d0, from)
-        } else {
-            let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
-            (tr::distances(&g, &nodes), act.iter().zip(&made).map(|(&t, row)| (t, &row[..])).collect())
         }
-    });
-    // SCRATCH: the year's paths against a search afresh, to the bit
-    if year_paths && std::env::var_os("SPEED_CHECK").is_some() {
+        (d0, from)
+    } else {
         let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
-        let fresh = tr::distances(&g, &nodes);
-        assert!(fresh.iter().zip(&d0).all(|(x, y)| x.to_bits() == y.to_bits()), "ports d0 differs in {year}");
-        for &(t, row) in &from {
-            let f = tr::distances(&g, &[(st.town_node[t], 0.0)]);
-            assert!(f.iter().zip(row.iter()).all(|(x, y)| x.to_bits() == y.to_bits()), "ports from town {t} differs in {year}");
-        }
-        eprintln!("SPEED_CHECK ports {year}: {} towns the same", from.len());
-    }
+        (tr::distances(&g, &nodes), act.iter().zip(&made).map(|(&t, row)| (t, &row[..])).collect())
+    };
     // the cells with a canal, and room for the searches that better the costs (`ways::improve_into`)
     let boats = crate::ways::boat_cells(&g);
     let mut room = crate::ways::Better::default();
@@ -572,7 +561,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
                 cells_priced.push(c);
             }
             let cost = cost_of(st, kind, t);
-            let saves = crate::turn_times::scratch("ports: saving", || saving(st, &mut g, &d0, &from, &boats, &mut room, c, kind, year, freight));
+            let saves = saving(st, &mut g, &d0, &from, &boats, &mut room, c, kind, year, freight);
             if std::env::var_os("ISOSTATE_PORTS_DEBUG").is_some() {
                 eprintln!("ports {year} town {t} cell {c} kind {kind}: weight {:.0}, own {:.1}, saves {:.1}, cost {:.1}, hurdle {:.1}, lords {:.1}", st.ports.traffic[c], freight * st.ports.traffic[c] * (charge(st.ports.berth[c], year) - charge(kind, year)), saves, cost, X.hurdle * cost, st.lord_cash[t]);
             }

@@ -33,6 +33,13 @@
 //! review and entry by month are `review` and `entry`, inside `month: by
 //! month`, as before.
 //!
+//! Since the region was doubled (speed-2x, 20 December 2026) the yearly step
+//! is split system by system too (`yearly: people` to `yearly: harvest`), the
+//! land's use into its bids, towns, mines and delivered prices (`land: bids`
+//! to `land: delta`), and the courses of the year's roads into the search for
+//! places and courses (`courses: find`) and, inside it, each link's box, search
+//! and grading (`courses: box`, `courses: seek`, `courses: grade`).
+//!
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -270,28 +277,6 @@ thread_local! {
     // thread keeps its own year and run
     static YEAR: RefCell<Sums> = RefCell::new(Sums::default());
     static RUN: RefCell<Sums> = RefCell::new(Sums::default());
-    static SCRATCH: RefCell<Vec<(&'static str, f64, u32)>> = const { RefCell::new(Vec::new()) };
-}
-
-/// SCRATCH: `f`, timed under `name` when the turn is timed.
-pub fn scratch<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
-    if !on() {
-        return f();
-    }
-    let t0 = Instant::now();
-    let r = f();
-    let dt = t0.elapsed().as_secs_f64();
-    SCRATCH.with(|v| {
-        let mut v = v.borrow_mut();
-        match v.iter_mut().find(|x| x.0 == name) {
-            Some(x) => {
-                x.1 += dt;
-                x.2 += 1;
-            }
-            None => v.push((name, dt, 1)),
-        }
-    });
-    r
 }
 
 fn add(step: Step, secs: f64) {
@@ -382,15 +367,7 @@ pub fn year_done(year: i64) {
         return;
     }
     let y = YEAR.with(|y| std::mem::take(&mut *y.borrow_mut()));
-    let mut out = line(&format!("turn {year}"), &y);
-    let total = y.secs[Step::Months as usize] + y.secs[Step::YearEnd as usize];
-    SCRATCH.with(|v| {
-        for (name, secs, calls) in v.borrow_mut().drain(..) {
-            let share = if total > 0.0 { 100.0 * secs / total } else { 0.0 };
-            out.push_str(&format!(" {name} {secs:.4} ({share:.1}%, {calls} calls)"));
-        }
-    });
-    eprintln!("{out}");
+    eprintln!("{}", line(&format!("turn {year}"), &y));
     RUN.with(|r| {
         let mut r = r.borrow_mut();
         for k in 0..N {

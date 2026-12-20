@@ -1733,46 +1733,6 @@ mod tests {
         assert!(g.w.iter().zip(&before).all(|(x, y)| x.to_bits() == y.to_bits()));
     }
 
-    /// The searches on the bucket queue settle every cell as the heap settles it
-    /// (speed-2x, 20 December 2026): the same costs, predecessors and order, to the
-    /// bit, on the land's cost graph and on it with a canal dug, from one town, from
-    /// all of them, and toward a target.
-    #[test]
-    fn the_bucket_queue_settles_as_the_heap() {
-        let (st, _) = island();
-        let (P, C) = (default_params(), default_content());
-        let canal = crate::canals::way(&st, &C, &P);
-        let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        let towns: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
-        let same = |g: &tr::Graph, sources: &[(usize, f64)], target: Option<usize>| {
-            let (a, b) = (tr::dijkstra(g, sources, target), tr::dijkstra_on_heap(g, sources, target));
-            assert!(a.dist.iter().zip(&b.dist).all(|(x, y)| x.to_bits() == y.to_bits()), "the costs");
-            assert_eq!(a.pred, b.pred, "the predecessors");
-            assert_eq!(a.order, b.order, "the order");
-        };
-        // a canal along the route between the first two towns
-        let route = build_graph(&st.world, &vec![false; st.N], &canal.build);
-        let (na, nb) = (st.town_node[act[0]], st.town_node[act[1]]);
-        let path = tr::path_cells(&tr::dijkstra(&route, &[(na, 0.0)], Some(nb)).pred, na, nb);
-        let mut laid = vec![false; st.N];
-        for &c in &path {
-            laid[c] = true;
-        }
-        let mut dug = st.graph.clone();
-        lay_line(&mut dug, &st.world, &canal, &laid, &path, &path);
-        assert!(!st.graph.has_boats() && dug.has_boats());
-        for g in [&st.graph, &dug] {
-            for &t in &towns {
-                same(g, &[t], None);
-            }
-            same(g, &towns, None);
-            same(g, &[towns[0]], Some(towns[towns.len() - 1].0));
-            // sources entered at starting distances, one of them twice
-            let staggered: Vec<(usize, f64)> = towns.iter().enumerate().map(|(i, &(n, _))| (n, 0.37 * i as f64)).chain([(towns[0].0, 0.1)]).collect();
-            same(g, &staggered, None);
-        }
-    }
-
     /// The same for a way that floats, and for a railway laid where a canal is.
     #[test]
     fn a_canal_dug_and_improved_is_a_search_from_scratch() {

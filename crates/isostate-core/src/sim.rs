@@ -572,9 +572,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     time(Step::YearlyHighways, || crate::highways::yearly(st, C, P, year, warm));
     // canals (docs/rules/canals.md): what the year's goods put on the water, on the
     // paths they took (before the paths are worked out again)
-    time(Step::YearlyCanals, || crate::turn_times::scratch("canals: traffic", || crate::canals::year_traffic(st, C, P, year, warm)));
+    time(Step::YearlyCanals, || crate::canals::year_traffic(st, C, P, year, warm));
     if !warm {
-        founded = time(Step::YearlyFounding, || crate::turn_times::scratch("founding: found", || crate::peopling::found_towns(st, C, P, year, events)));
+        founded = time(Step::YearlyFounding, || crate::peopling::found_towns(st, C, P, year, events));
         // people: what each cell paid to reach its market, before the paths are worked out again
         st.pp_dcatch_was = st.dcatch.clone();
     }
@@ -631,7 +631,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     if !warm {
         crate::turn_times::time(crate::turn_times::Step::RailPlan, || crate::railways::plan(st, C, P, year, &pbar, events));
         // canals (docs/rules/canals.md): their promoters look round too
-        time(Step::YearlyCanals, || crate::turn_times::scratch("canals: plan", || crate::canals::plan(st, C, P, year, &pbar, events)));
+        time(Step::YearlyCanals, || crate::canals::plan(st, C, P, year, &pbar, events));
         notable_closures(st, C, P, &closed, year, events);
     }
 }
