@@ -30,7 +30,11 @@ After 0.8.0: the same game on any number of threads, held by a test and by a che
 
 In flight, a row in BACKLOG:
 
-- **`supply-turn`**, round three, is running (brief `supply-turn-3.md`). Round two (583eb392) gave the hands at home the hours the market does not buy, women's, children's and the old's (Sheng 2023), and planet 1's half start grew with England to about 1780. Then every half and settled start fell: works asked for their inputs whatever they cost, so bar iron was made by hand at 277 hours a load, and a month at home grew 7 to 106 times dearer. Round three: a works runs only while its price covers its run's cost and asks for inputs from those runs, inside the line's passes; each way's cost rises with use; prices are carried from month to month in the save, a few passes a month. It lands when people grow roughly as history did (England about 1.5 times by 1800, 3 by 1850, 5 by 1900) and nothing falls. If it stopped early, read `supply-turn-state.md`.
+- **`supply-turn`** stopped after round three (6c3b2cda, not on origin), with round four's brief written: `supply-turn-4.md`.
+  - *Round three:* works and hands ask for their inputs inside each input's line, along its price, and the line is carried in the save. That ended round two's bar iron made at home, and saved games reopen the same.
+  - *Rulers:* every half and settled start grows 1.35 to 1.69 times by 1800, against England's 1.5. Then they fall, to 0.38 to 1.39 times their 1750 by 1900. The years take 6 to 70 s, the line 68% to 79% of them.
+  - *The trace* (planet 1, 1790 to 1840, against main): the fall is hunger in some towns, and the emigration it drives. The dearth toll exceeds 2 a thousand in 38 of 40 years. Yet food is 3% to 6% of the household budget, and under 4% of people are under the food line in any month: the food is cheap and does not reach those towns. My guess, that births fell early with a fast wage, was refuted.
+  - *Round four:* find which towns starve and why, then the speed, with a hard bar of 6 s. Read `supply-turn-state.md` first.
 - **Parked, not to land:**
   - `prices-ration` and `rate-season`, superseded by supply.md and given.md;
   - `who-knows-how` and `switches`, superseded by the schedule;
@@ -40,7 +44,7 @@ In flight, a row in BACKLOG:
 
 ## Next
 
-1. **The turn, round three** (above). Joint goods and matter's goods fully wired wait on it.
+1. **The turn, round four** (above, brief `supply-turn-4.md`). Joint goods and matter's goods fully wired wait on it.
 2. **The courses' next lever** (BACKLOG, Mend first): a quick search whose band is centred on the ground, clamped into the grade's reach, its way used only as a bound. The slowest years are now the heaviest single course and the months, about a second on one thread.
 3. **Supply piece 4**, the land's season: yields, the fibres' land, the rent rule. Then **W3**, plant at its real size. The plans' thousands of per cent are thin plant bills, as the watch showed.
 4. **Stella's order of 20 December** (BACKLOG Notes, quoted):
