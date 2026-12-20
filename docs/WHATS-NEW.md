@@ -10,9 +10,11 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Years on the bigger map run faster.** Most years on the bigger map take about a tenth less time. Harbours and the prices of goods at each place are worked out with less waste. Every game plays out exactly as before. The slowest years are still the turnpikes, which have always been slow.
 
-## 0.7.0
+**Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The merchants' guesswork retires on a modest pension.
 
-**Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. Families make at home what no factory makes, in hours nobody hired. The merchants' guesswork retires on a modest pension.
+**Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.
+
+## 0.7.0
 
 **Watch a planet form.** A new planet on the globe shows its plates moving while they are made. In the showcase, a click on a tree, a flower or an animal names it. Lexi made them. The continents agreed to move a little faster for the camera.
 

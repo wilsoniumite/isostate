@@ -1494,11 +1494,13 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                 match way.from {
                     From::Works(f) => {
                         // the share of its capacity it aims at so that the hands that come
-                        // to it at the hiring's pace work up what the line gives it
+                        // to it at the hiring's pace work up what the line gives it; one with
+                        // more hands than that aims at what it gives, and sheds them at the
+                        // hiring's pace
                         if let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) {
                             let (K, kf) = (st.f_K[f], P.labor_adjust_firm);
                             let x = solved.gives[w] / (r.yld * r.fill);
-                            let u = if r.hours > 0.0 && r.fill > 0.0 && kf > 0.0 && K > 0.0 {
+                            let u = if r.hours > 0.0 && r.fill > 0.0 && kf > 0.0 && K > 0.0 && x * r.hours * r.fill > r.had {
                                 (r.had + (x * r.hours * r.fill - r.had) / kf) / (K * r.hours * r.fill)
                             } else {
                                 x / K

@@ -121,8 +121,9 @@ fn a_works_keeps_its_first_square_while_it_stands() {
     // 175 with the earners of 18 December 2026, when the works' pool became the owners' alone
     // and the hands stopped putting their cash into works; 149 with the glut brake's
     // refusal no longer read as a shortage, 19 December 2026: one history's count;
-    // 134 with the plans' path the same day, the year's room gone)
-    assert!(first.len() > 120, "{} works with squares", first.len());
+    // 134 with the plans' path the same day, the year's room gone; 99 with the month's line and
+    // the hours at home, 20 December 2026: a works runs only at what its hands can make)
+    assert!(first.len() > 90, "{} works with squares", first.len());
 }
 
 #[test]

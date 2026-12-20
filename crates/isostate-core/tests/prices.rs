@@ -174,7 +174,7 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let (hands_long, made_long, wage_long) = step(&P, 7.5);
     let (hands_glut, made_glut, _) = step(&P, 30.0);
     assert!(hands_short > 0.0 && made_short > 0.0);
-    assert!(hands_long < hands_short && made_long < made_short, "seven and a half months of stock should mean short time");
+    assert!(hands_long < hands_short && made_long < made_short, "seven and a half months of stock should mean short time: hands {hands_long} against {hands_short}, made {made_long} against {made_short}");
     assert!(hands_glut <= hands_long && made_glut <= made_long);
     assert!(wage_long <= wage_short, "works on short time do not bid the wage up");
     // (one month of the worst glut cut the hands by a tenth to a half under the brake; the
