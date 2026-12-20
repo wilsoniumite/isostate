@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
+
 **Graphs in the tooltips.** Rest on a price, a town's people or a wage to see its past. A click on a good opens its card alone, with no drawer under its row.
 
 **Find a good among hundreds.** The goods list has a search and an index of its sections. By chain sets each good at its step of making from the land. A good's card links what it is made from and what it goes into. The map's good is found there too: Back and Next have retired after 299 clicks.

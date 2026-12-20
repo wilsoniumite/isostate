@@ -859,13 +859,17 @@ rungs = [
 #   buys      by good, what a farm or pit that keeps it up buys a unit of its output: a number, or a setting.
 # The four machines' numbers stay settings, since sweeps set them (`--set pump_boost=...`) and params.json
 # carries them.
+# The pits' pump and wagonway ride on no quality: q's one reading is an acre of wheat's hours (K 445, above),
+# and nothing ties a hewer's make to the steel poured. Coal at the pithead cost a building labourer 0.88 of
+# the 1750s' days' wages in the 1850s (Clark's prices and wages, 1209-1914, series "Coal pithead" and "Wage,
+# bldg laborer", as Lindert gives them, 2006), where riding q lifted a pit seventeen times by 1860 (the
+# devlog, 19 December 2026, "Why a settled region got rich too fast").
 [[improvement]]
 name = "pump"
 known_by = "steam_pumping"
 lift = { ironmine = "pump_boost", coalmine = "pump_boost" }
 buys = { machinery = "pump_input" }
 adds = true
-rides = "q"
 priced = false
 
 [[improvement]]
@@ -874,16 +878,17 @@ known_by = "wagonway"
 lift = { ironmine = "wagon_boost", coalmine = "wagon_boost" }
 buys = { rails = "wagon_input" }
 adds = true
-rides = "q"
 priced = false
 
+# Farm machinery rides q - 1: K 445's hours are the hand's at q = 1 (56 hours an acre in 1800) and a quarter of
+# them at the ceiling, so the lift is nothing at the first and 1.94 at the second (docs/rules/machines.md).
 [[improvement]]
 name = "farm machinery"
 known_by = "farm_machinery"
 lift = { farm = "farm_mach_boost" }
 buys = { machinery = "farm_mach_input" }
 adds = true
-rides = "q"
+rides = "q - 1"
 
 # the steam engine is what a quarry's cranes and a pit's pug mills run on
 [[improvement]]
