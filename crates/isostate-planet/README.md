@@ -1,6 +1,6 @@
 # isostate-planet
 
-The planet's own view: a globe turned in the hand, its layers, the plates' film from the planet's start to today, and a region picked on it for a game. The start page opens it in its own window (**On the globe**, on the menu and on the new game's card; the viewer's `src/start_page/globe.rs`), where it is the only place a planet and its region are chosen. It also runs alone.
+The planet's own view: a globe turned in the hand, its layers, the plates' film from the planet's start to today (seen as the planet forms, where it is made here), and a region picked on it for a game. The start page opens it in its own window (**On the globe**, on the menu and on the new game's card; the viewer's `src/start_page/globe.rs`), where it is the only place a planet and its region are chosen. It also runs alone.
 
 ```bash
 cargo run -p isostate-planet --release -- 7
@@ -54,7 +54,7 @@ Run alone, it looks for planets in `saves/planets` under the system's folder for
 
 ## Not done
 
-- The film eases each era's heights and plates from one era to the next. The plates do not slide, and only height and plates are kept era by era.
+- The film moves the crust between its pictures as the plates moved it (`Film::between`), a picture after every step where the planet was made in the view and seen forming, and the eras' ends alone where it was kept or in hand, moved by each era's turn. Only height and plates are kept in its pictures; what the rivers and the ice did after the plates is shown at its end alone, since the wear hands back nothing of its steps.
 - Nine knobs of 25 are on its Settings card; the rest come on the command line.
 - The flat map has no zoom: it is the whole planet at about a kilometre a pixel.
 - It reads the game's font from the viewer's assets.
