@@ -549,6 +549,11 @@ impl<'a> Pin<'a> {
         (price[(t, g)] + delta[(g, c)]).max(0.25 * price[(t, g)])
     }
 
+    /// Works `i`'s delivered prices of its own goods, in their order.
+    pub fn row(&self, i: usize) -> &[f64] {
+        &self.at[self.first[i]..self.first[i + 1]]
+    }
+
     /// Works `i`'s delivered price of good `g`; `delta` is the year's delivered
     /// prices (`State::delta`), which no month changes.
     pub fn at(&self, i: usize, g: usize, delta: &Mat) -> f64 {
@@ -781,6 +786,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // read a works at a time every good was a cell of memory of its own, 300 of them for
     // each of thousands of works every month at 300 goods
     let pin = Pin::new(&goods_of, p, &st.delta, &ft, &fc);
+    // a works' sum over its own goods of a term in the good and its delivered price,
+    // taken in order as `sum_of` takes it
+    let sum_priced = |i: usize, f: &dyn Fn(usize, f64) -> f64| -> f64 {
+        let mut s = 0.0;
+        for (&g, &pg) in goods_of[i].iter().zip(pin.row(i)) {
+            s += f(g, pg);
+        }
+        s
+    };
     let mut hshare = Mat::zeros(NFI, NF);
     let mut hunit = vec![0.0; NFI];
     let mut fuel_price = vec![0.0; NF];
@@ -802,7 +816,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         pout[i] = crate::joint::works_revenue(&C.method_outputs[fm[i]], tk, |g| p[(ft[i], g)] - crate::carriage::freight_at(st, P, ft[i]) * C.weight[g] * st.dcatch[fc[i]]);
     }
     let nonlabor: Vec<f64> =
-        (0..NFI).map(|i| sum_of(i, &|g| a[(i, g)] * pin.at(i, g, &st.delta)) + h[i] * hunit[i]).collect();
+        (0..NFI).map(|i| sum_priced(i, &|g, pg| a[(i, g)] * pg) + h[i] * hunit[i]).collect();
     let phi_prev: Vec<f64> = fi.iter().map(|&i| st.f_fill[i]).collect();
 
     lap(&mut laps, Step::MonthFirms);
@@ -1490,8 +1504,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // firms
     let p = &st.price;
-    let pay_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * pin.at(i, g, &st.delta))).collect();
-    let cart_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * (pin.at(i, g, &st.delta) - p[(ft[i], g)]).max(0.0))).collect();
+    let pay_in: Vec<f64> = (0..NFI).map(|i| sum_priced(i, &|g, pg| use_f[(i, g)] * pg)).collect();
+    let cart_in: Vec<f64> = (0..NFI).map(|i| sum_priced(i, &|g, pg| use_f[(i, g)] * (pg - p[(ft[i], g)]).max(0.0))).collect();
     let spread = P.merchant_spread;
     // a run's revenue at the town's price, of which the merchant keeps the spread
     let mut at_price: Vec<f64> = (0..NFI).map(|i| crate::content::revenue(&C.method_outputs[fm[i]], |g| p[(ft[i], g)])).collect();
