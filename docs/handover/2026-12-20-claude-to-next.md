@@ -20,14 +20,9 @@ In flight, a row each in BACKLOG:
 
 - **`supply-turn`**, round two, is running. Round one (64419d5e) built the line, but the settled starts lost their people. Round two's brief is `supply-turn-2.md`: hands at home work the farm year's slack months, from sources, and it is judged on the bigger region. Stella, 20 December: "so long as it's true to reality, that's the main thing I want in." It lands when the settled and half starts grow roughly as history did and nothing collapses. If the builder stopped early, read `supply-turn-state.md`. One builder alone on the Economy line.
 - **Landed after 0.7.0: the report's real wage was misread.** `colony-explodes` found that the report's real wage priced a basket fixed in 1750, which later people no longer buy (timber was 84% of planet 2's basket by 1960). The report and the news now read the linked wage. By it, the settled starts stand at **6.5 to 15 in 1900, against history's 2.3 to 2.6**, so "rich too fast" is open again. The in-band readings of the hand rows and of rich-too-fast were the basket's doing. Planet 2's colony never lived on a twentieth of a living: it grew fed, on a yield with no ceiling (piece 4), with births that ignore hunger (births.md), and on the bigger region it stalls poor instead.
-- **Also landed after 0.7.0:** the seasons follow each region's own year (d0137d64), and the year at twice the area is faster with the same game (1fa231ca). The 12 s year was sixteen histories at once on a crowded machine: measured properly, its slowest years are 4.5 to 5.0 s, and those are the turnpikes upgrading many roads at once (BACKLOG).
-- **`biota`**, Lexi's land, has Stella's yes (20 December, quoted below) and is being finished on its branch:
-  - every living thing true to the generated planet's climate and history: no row without its limits, so no emus in the cold north;
-  - her ground kept as the default;
-  - the year's animals set out over several frames, so a frame near the ground costs well under 14 ms;
-  - its seasons agreeing with main's new region year.
-
-  It lands when those hold. The pictures are in `.claude/night/pictures/biota/`.
+- **Also landed after 0.7.0:** the seasons follow each region's own year (d0137d64), and the year at twice the area is faster with the same game (1fa231ca), and Lexi's living land came in true to the planet (36a8e6e2): every plant and animal within its real limits, checked on four regions, her ground the default, the year's animals set out over frames. The 12 s year was sixteen histories at once on a crowded machine: measured properly, its slowest years are 4.5 to 5.0 s, and those are the turnpikes upgrading many roads at once (BACKLOG).
+- **`courses-speed`** is being built: the roads' courses, the slowest years, toward 3 s with the same game (brief `courses-speed.md`).
+- **`keeper-count`** is being built: the save keeper counts its saves, and the mid-year test comes back (brief `keeper-count.md`).
 - **Parked, not to land:**
   - `prices-ration` and `rate-season`, superseded by supply.md and given.md;
   - `who-knows-how` and `switches`, superseded by the schedule;
@@ -37,12 +32,12 @@ In flight, a row each in BACKLOG:
 
 ## Next
 
-1. **The slowest years are the turnpikes' courses** (`courses: seek`): the bigger region upgrades two to three times as many roads in a year. The year's-end searches could run on several threads with the same results (BACKLOG).
+1. **The roads' courses** are in flight (`courses-speed`). If it stops short of 3 s, its report says what is left.
 2. **Supply piece 4**, the land's season: yields, the fibres' land, the rent rule. Then **W3**, plant at its real size. The plans' thousands of per cent are thin plant bills, as the watch showed.
 3. **Stella's order of 20 December** (BACKLOG Notes, quoted):
    - matter's goods fully wired. These are goods.md's pieces 7 and 8. Joint goods lean on the old price rule, so they come after the turn.
    - the ideas as a tree, a page "maybe Victoria style", later.
-4. **The mid-year save test** is set aside (Mend first): the keeper should count the saves it was asked for and wrote.
+4. **The mid-year save test** is in flight (`keeper-count`).
 5. **The road** is mended for the region: it was doubled on Stella's word ahead of towns by cause, and the half-settled start is in. What is left of the opening is 1750 peopled as the land feeds.
 
 ## Stella's words
@@ -58,6 +53,7 @@ These bind, and are not yet in a design:
 
 ## Doubts
 
+- **The living land:** in places Lexi's ground draws farmed fields as meadow, and at the year's turn the 99th frame in a hundred is 14.4 ms. Both are under BACKLOG's On the map.
 - **Rulers worse since big-region:** the half start is hungrier than main's settled island, and two landings of eight stall at twice the area (planets 2 and 3: no iron, no rail).
 - **Prices:** bar iron sells at 1.04 times pig iron against history's 2 to 3. The settled real wage climbs too soon (1.21 in 1800) since cloth was mended.
 - **The supply line** leaves out plant and rent, so "market above the line" overstates the gap.
@@ -68,5 +64,5 @@ These bind, and are not yet in a design:
 
 - **Briefs** are in `.claude/night/briefs/road/`. `_playtest-common.md` holds the builders' environment and done-when.
 - **Pictures** are in `.claude/night/pictures/<piece>/`.
-- **Branches not on origin:** `supply-turn` and `biota`, with their worktrees under `.claude/worktrees/`, and the parked ones.
+- **Branches not on origin:** `supply-turn`, `courses-speed` and `keeper-count`, with their worktrees under `.claude/worktrees/`, and the parked ones.
 - **The gate's planets** are in `.git/gate/planets`. Every planet and globe was made again once on 20 December (Lexi's round 171, the globe's format 4).
