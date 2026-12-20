@@ -60,7 +60,7 @@ fn main() {
     let mut left0 = 0.0;
     let mut slowest = (0.0f64, 0i64);
     while sim.year <= end {
-        let cpu0 = report::thread_cpu_seconds();
+        let t0 = std::time::Instant::now();
         for month in 0..12 {
             while next < edits.len() && edits[next].before <= (sim.year, month + 1) {
                 isostate_core::edits::carry_out(&mut sim, &edits[next].edit).expect("an edit carried out");
@@ -71,7 +71,8 @@ fn main() {
         }
         let year = sim.year;
         sim::end_year(&mut sim);
-        let secs = report::thread_cpu_seconds().zip(cpu0).map_or(f64::NAN, |(b, a)| b - a);
+        // (by the clock: the core works part of a year on threads of its own, `threads`)
+        let secs = t0.elapsed().as_secs_f64();
         if secs > slowest.0 {
             slowest = (secs, year);
         }
@@ -144,7 +145,7 @@ fn main() {
         );
         hungry = 0;
     }
-    println!("slowest year {:.2} s ({})", slowest.0, slowest.1);
+    println!("slowest year {:.2} s by the clock ({})", slowest.0, slowest.1);
     // medicine's ideas and oil from coal (the switches' question): when found, and how far
     // the island came to what each waits on
     let st = &sim.st;

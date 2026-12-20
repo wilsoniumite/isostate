@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.8.0-dev
 
+**Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
+
 **The turnpike years catch up.** The years when the trusts rebuild many roads at once were the slowest. Those roads, the harbours and each place's prices now use all of the computer's cores. The slowest years take about a quarter less time, and every game plays out exactly as before. The surveyors have agreed to work side by side.
 
 **The land is alive.** Trees, flowers and animals of real kinds grow where the planet's weather suits them. A click on one names it. Hold O to see the ground as it was. Lexi made them, and thousands of animals now roam the land paying no rent.
