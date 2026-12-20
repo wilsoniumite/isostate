@@ -217,25 +217,42 @@ pub struct Arriving(pub YearAnimals);
 #[derive(Resource, Default)]
 pub(crate) struct OnLand(Option<usize>);
 
-/// How long a frame may spend setting out a year's animals, ms (`arrive`); the rest wait for the
-/// next. All of a year's at once, tens of thousands on a planet's land, held the picture still at
-/// each year's turn: planet 7's 44,716 for 0.86 s.
-pub const SETTING_OUT_MS: f64 = 2.0;
+/// How many of a year's animals a frame sets out (`arrive`) near the spot the camera looks at
+/// (`NEAR`), the nearest first; the rest wait for the next. All of a year's at once, tens of
+/// thousands on a planet's land, held the picture still at each year's turn: planet 7's 44,716 for
+/// 0.86 s. Each costs the frame some 5 µs: half a µs in `arrive`, and some 2 µs more after it on the
+/// main thread and as many on the render thread, where it is spawned, placed, seen and drawn. So
+/// 2 ms of `arrive`'s own clock set out some 4,000 a frame, and the frame's main schedules took
+/// 16 ms and the render thread 17 (planet 7, 1751; living-mend, 20 December 2026).
+pub const SETTING_OUT: usize = 256;
+
+/// How many a frame sets out once those near the camera are out: those further off trickle in,
+/// some 0.13 ms a frame on the render thread. At 256 a frame they cost each frame half a millisecond
+/// for the second or so planet 7's took, on top of the year's scenery going to the card
+/// (`handover.rs`), and on a screen of 120 Hz more frames went over 16.7 ms than with all of them
+/// set out in ten; at 64, planet 7's are out in some 5 s at 120 frames a second (living-mend,
+/// 20 December 2026).
+pub const SETTING_OUT_FAR: usize = 64;
+
+/// How far round the spot the camera looks at its year's animals are near (`SETTING_OUT`), in the
+/// camera's distances from it. At the tilt the game opens at (`shots::PLAY_PITCH`, 52°) the view
+/// reaches 0.8 of them from that spot, and 3 at a tilt of some 20°; lower, it reaches the horizon.
+pub const NEAR: f32 = 3.0;
 
 /// The most animals of a set spawned under one parent (`pieces`): a frame's share of the setting
-/// out ends between two pieces, so that a frame's setting out is `SETTING_OUT_MS` and a piece at
-/// most (at 256, a frame at a year's turn took 12 ms).
+/// out ends between two pieces, so that a frame sets out `SETTING_OUT` (or `SETTING_OUT_FAR`) and a
+/// piece at most (at 256, a frame at a year's turn took 12 ms).
 pub const PIECE: usize = 64;
 
 /// How many of last year's pieces are despawned a frame (`Roaming::put_away`).
 pub const PUT_AWAY: usize = 8;
 
-/// A year's animals still to be set out (`arrive`): each set cut into pieces, and how far through
-/// them the setting out is; and for `ISOSTATE_TIMING`, what it says of them and how it went.
+/// A year's animals still to be set out (`arrive`): each set cut into pieces, each with the middle
+/// of where its animals stand, those not yet set out; and for `ISOSTATE_TIMING`, what it says of
+/// them and how it went.
 #[derive(Resource, Default)]
 pub(crate) struct Coming {
-    pieces: Vec<(Shown, Vec<Beast>)>,
-    next: usize,
+    pieces: Vec<(Shown, Vec<Beast>, Vec2)>,
     range: usize,
     began: Option<std::time::Instant>,
     frames: usize,
@@ -298,12 +315,14 @@ pub fn along(at: Vec2) -> u64 {
 }
 
 /// A year's animals put on screen: last year's taken off at once and despawned a few a frame
-/// (`Roaming::put_away`), and this year's set out a few pieces a frame (`SETTING_OUT_MS`; the year
-/// cuts its sets into them as it is built, `YearAnimals::in_pieces`), each spawned under one of its
-/// own, shown while it is out (`roam::animals_by_season`) and walking about (`roam::roam`), in a
-/// matt paint of their own.
+/// (`Roaming::put_away`), and this year's set out a piece at a time, the piece nearest the spot the
+/// camera looks at first (the year cuts its sets into them as it is built,
+/// `YearAnimals::in_pieces`): `SETTING_OUT` a frame of those near it, so that those in sight come in
+/// the first frames, and `SETTING_OUT_FAR` of those beyond; each spawned under one of its own, shown
+/// while it is out (`roam::animals_by_season`) and walking about (`roam::roam`), in a matt paint of
+/// their own.
 #[allow(clippy::too_many_arguments)]
-fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming: ResMut<Coming>, mut on: ResMut<OnLand>, mut roaming: ResMut<Roaming>, data: Res<crate::Data>, look: Res<crate::TheLook>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut coat: Local<Option<Handle<StandardMaterial>>>) {
+fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming: ResMut<Coming>, mut on: ResMut<OnLand>, mut roaming: ResMut<Roaming>, data: Res<crate::Data>, look: Res<crate::TheLook>, orbit: Option<Res<crate::Orbit>>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut coat: Local<Option<Handle<StandardMaterial>>>) {
     let _t = crate::frames::span(crate::frames::Sys::Animals);
     let began = std::time::Instant::now();
     if let Some(mut arriving) = arriving {
@@ -315,33 +334,44 @@ fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming
         let said = std::env::var_os("ISOSTATE_TIMING").is_some().then(|| format!("{} animals in {} sets on {:.0} cells of wild land; {}", year.beasts(), year.sets.len(), year.land.cells(), year.kinds()));
         let range = roaming.land(Bounds::Land(year.land), year.thicket);
         on.0 = Some(range);
-        *coming = Coming { pieces: year.sets, next: 0, range, began: Some(began), frames: 0, longest_ms: 0.0, said };
+        let pieces = year
+            .sets
+            .into_iter()
+            .map(|(shown, herd)| {
+                let mid = herd.iter().map(|b| b.at).sum::<Vec2>() / herd.len().max(1) as f32;
+                (shown, herd, mid)
+            })
+            .collect();
+        *coming = Coming { pieces, range, began: Some(began), frames: 0, longest_ms: 0.0, said };
     }
     roaming.put_away(&mut commands, PUT_AWAY);
-    if coming.next >= coming.pieces.len() {
+    if coming.pieces.is_empty() {
         return;
     }
     let coat = coat.get_or_insert_with(|| crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage)).clone();
     let g = &data.g;
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
     let range = coming.range;
-    while coming.next < coming.pieces.len() {
-        let (shown, herd) = &coming.pieces[coming.next];
-        let parent = commands.spawn((Transform::default(), Visibility::Hidden, AnimalSet(*shown))).id();
-        roaming.add(&mut commands, parent, range, *shown, None, herd, &ground, &coat, &mut meshes, &look.0.palette);
-        coming.next += 1;
-        if began.elapsed().as_secs_f64() * 1e3 >= SETTING_OUT_MS {
+    // (the spot the camera looks at, for the nearest first, and how far round it they are near)
+    let seen = orbit.map(|o| (Vec2::new(o.target.x, o.target.z), NEAR * o.dist));
+    let mut sent = 0;
+    while !coming.pieces.is_empty() {
+        let k = seen.map_or(0, |(c, _)| (0..coming.pieces.len()).min_by(|&a, &b| coming.pieces[a].2.distance_squared(c).total_cmp(&coming.pieces[b].2.distance_squared(c))).unwrap_or(0));
+        let near = seen.is_none_or(|(c, reach)| coming.pieces[k].2.distance(c) <= reach);
+        if sent >= if near { SETTING_OUT } else { SETTING_OUT_FAR } {
             break;
         }
+        let (shown, herd, _) = coming.pieces.swap_remove(k);
+        let parent = commands.spawn((Transform::default(), Visibility::Hidden, AnimalSet(shown))).id();
+        roaming.add(&mut commands, parent, range, shown, None, &herd, &ground, &coat, &mut meshes, &look.0.palette);
+        sent += herd.len();
     }
     coming.frames += 1;
     coming.longest_ms = coming.longest_ms.max(began.elapsed().as_secs_f64() * 1e3);
-    if coming.next == coming.pieces.len() {
+    if coming.pieces.is_empty() {
         if let Some(said) = coming.said.take() {
             eprintln!("timing year animals: {said}; set out over {} frames, the longest {:.1} ms, {:.0} ms from first to last", coming.frames, coming.longest_ms, coming.began.map_or(0.0, |b| b.elapsed().as_secs_f64() * 1e3));
         }
-        coming.pieces = Vec::new();
-        coming.next = 0;
     }
 }
 

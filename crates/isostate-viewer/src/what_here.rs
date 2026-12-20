@@ -70,13 +70,14 @@ impl Year {
     }
 
     /// The flower whose drift a click at a spot (in cells) falls in at a phase of the year
-    /// (`what::bed_on`), where the ground is drawn from its conditions with its flowers: on a wood,
-    /// a heath or a pasture of a farmed land (`world::class_at`, the shader's class), as far as it
-    /// is its place's own by half or more (`Field::drawn_at`'s second), of the place the ground
-    /// shows there, on the year's woods' floor.
+    /// (`what::bed_on`), where the ground is drawn from its conditions with its flowers: on a wood
+    /// or a heath of a farmed land (`world::class_at`, the shader's class; a pasture's grass is
+    /// drawn grazed, without them), as far as it is its place's own by half or more
+    /// (`Field::drawn_at`'s second), of the place the ground shows there, on the year's woods'
+    /// floor.
     pub fn bed_at(&self, g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32) -> Option<Bed> {
         let (_, toned) = g.conditions.drawn_at(x, z)?;
-        if toned < 0.5 || (g.conditions.farmed && !matches!(world::class_at(g, &self.land, x, z), world::WOOD | world::HEATH | world::PASTURE)) {
+        if toned < 0.5 || (g.conditions.farmed && !matches!(world::class_at(g, &self.land, x, z), world::WOOD | world::HEATH)) {
             return None;
         }
         what::bed_on(g, cat, x, z, phase, |x, z| crate::sites::floor_on(&self.floors, g.sites.w, g.sites.h, x, z))
