@@ -12,6 +12,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
 
+**Twice the land, and half settled.** The region is twice as large, 336 by 240 km, so it holds more ores. A game now begins with an old country of towns on one half. The other half is empty land its people spread into. The surveyors wanted a bigger map and, for once, got one.
+
 **Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
 
 **Graphs in the tooltips.** Rest on a price, a town's people or a wage to see its past. A click on a good opens its card alone, with no drawer under its row.

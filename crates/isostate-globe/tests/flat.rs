@@ -30,8 +30,8 @@ fn the_area_handed_over_keeps_the_planet() {
         let w = wear(&p);
         let (a, promised) = flat::played(&p, &w).expect("a played area");
         let f = hand_over(&p, &w, &a, &Frame::CORE_GLOBE);
-        assert_eq!((f.fw, f.fh), (336, 480), "the core's nodes, the frame stood on its side");
-        // north up: the area's 240 km north to south run down the frame
+        assert_eq!((f.fw, f.fh), (4 * flat::AREA_W, 4 * flat::AREA_H), "the core's nodes, the frame stood on its side");
+        // north up: the area's `AREA_NS_KM` north to south run down the frame
         assert_eq!(f.north, (0.0, -1.0));
         let bad = f.faults();
         assert!(bad.is_empty(), "seed {seed}: {}", bad.join("; "));
@@ -51,7 +51,10 @@ fn the_area_handed_over_keeps_the_planet() {
             }
         }
         assert!((k.land.0 - k.land.1).abs() < 0.02, "seed {seed}: land {} flat against {} on the planet", k.land.0, k.land.1);
-        assert!((k.coast_km.0 / k.coast_km.1 - 1.0).abs() < 0.25, "seed {seed}: coast {} km flat against {} km", k.coast_km.0, k.coast_km.1);
+        // (within 25 per cent until 20 December 2026: on the region of twice the area planet 3's coast
+        // reads 788 km on the flat grid's 500 m nodes against 623 km on the planet's 5.7 km cells, a
+        // coast's length growing as it is read finer)
+        assert!((k.coast_km.0 / k.coast_km.1 - 1.0).abs() < 0.30, "seed {seed}: coast {} km flat against {} km", k.coast_km.0, k.coast_km.1);
         // the climates: lowland A, B and lowland C as the search promised them, within a point
         let (pa, pb, pc) = abc(&promised);
         let (fa, fb, fc) = abc(k.holds.as_ref().unwrap());
@@ -114,7 +117,7 @@ fn the_area_handed_over_keeps_the_planet() {
         // the core's own frame, landscape, takes the area turned a quarter
         if seed == 1 {
             let c = hand_over(&p, &w, &a, &Frame::CORE);
-            assert_eq!((c.fw, c.fh, c.north), (480, 336, (-1.0, 0.0)));
+            assert_eq!((c.fw, c.fh, c.north), (4 * flat::AREA_H, 4 * flat::AREA_W, (-1.0, 0.0)));
             assert!(c.faults().is_empty(), "seed {seed}, the core's frame: {}", c.faults().join("; "));
         }
     }

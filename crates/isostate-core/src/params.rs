@@ -620,6 +620,11 @@ pub fn test_land_on(P: &mut Params) {
     let a = crate::globeland::frozen(name).unwrap_or_else(|e| panic!("the tests' land: {e}"));
     P.land.globe.frozen = Some(name.to_string());
     (P.W, P.H) = (a.w, a.h);
+    // the settled start's numbers as they were set, on the map of 84 by 120 cells the frozen piece
+    // was cut from, so that the tests' land plays as it did before the region was made larger
+    (P.n_towns, P.pop0, P.T_max) = (6, 135_000, 48);
+    // and the start the tests' land was made for: the whole piece settled
+    crate::landfall::settled(P);
 }
 
 /// The rules the game is played under: every rule of the game with its
@@ -633,9 +638,11 @@ pub fn default_params() -> Params {
         // the land is a piece of a globe since stage 5c2 (`land`, below), laid north up
         W: crate::globeland::GLOBE_W,
         H: crate::globeland::GLOBE_H,
-        n_towns: 6,
-        pop0: 135_000,
-        T_max: 48,
+        // the settled start's six towns, 135,000 people and room for 48 towns were set on a map of
+        // 84 by 120 cells; on a larger map as many to the cell (`globeland::AREA_OVER_OLD`)
+        n_towns: (6.0 * crate::globeland::AREA_OVER_OLD).round() as usize,
+        pop0: (135_000.0 * crate::globeland::AREA_OVER_OLD).round() as i64,
+        T_max: (48.0 * crate::globeland::AREA_OVER_OLD).round() as usize,
         // Grow the register with the economy. A positive F_max can still
         // reproduce a run with a fixed limit on the number of firms founded.
         F_max: 0,
@@ -761,8 +768,10 @@ pub fn default_params() -> Params {
         pace: crate::pace::PaceParams::default(),
         haulage: crate::haulage::HaulageParams::game(),
         highways: crate::highways::HighwayParams::game(),
-        start: crate::landfall::StartParams::default(),
-        frontier: crate::frontier::FrontierParams::default(),
+        // half settled, the game's start since 20 December 2026, and the frontier's rules that come
+        // with it (`landfall::half`; docs/rules/landfall.md)
+        start: crate::landfall::StartParams { half: true, ..crate::landfall::StartParams::default() },
+        frontier: crate::frontier::FrontierParams::game(),
         immigration: crate::immigration::ImmigrationParams::default(),
         care: crate::care::CareParams::game(),
         squares: crate::squares::SquaresParams::game(),

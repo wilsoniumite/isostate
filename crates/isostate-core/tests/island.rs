@@ -23,7 +23,7 @@ use isostate_core::save::{Game, Switches};
 #[test]
 fn a_game_refuses_a_setting_that_does_not_apply() {
     let said = |words: &str| Island::parse(words).unwrap();
-    let ask = |words: &str, landfall: bool| Game::begin_with(Rules::Game, 7, 0, 1900, landfall, Switches::default(), &said(words)).err().unwrap_or_default();
+    let ask = |words: &str, landfall: bool| Game::begin_with(Rules::Game, 7, 0, 1900, if landfall { "landfall" } else { "half" }, Switches::default(), &said(words)).err().unwrap_or_default();
     let on_test = |words: &str| Game::on_test_land(Rules::Game, 7, 0, 1900, false, Switches::default(), &said(words)).err().unwrap_or_default();
     assert!(ask("towns=3", true).contains("landfall begins with one town"));
     assert!(ask("radius=5000", false).contains("outside its range"));

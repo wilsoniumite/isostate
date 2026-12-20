@@ -1367,7 +1367,7 @@ pub fn pick(view: &mut View, la: f64, lo: f64) {
     let lg = g.land_grid();
     let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
     let area = globeland::chosen_by(&land, g.radius_km, (la, lo));
-    let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec!["a region is 240 by 168 km, at least half land, with some sea".into()]);
+    let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec![format!("a region is {} by {} km, at least half land, with some sea", isostate_globe::flat::AREA_NS_KM, isostate_globe::flat::AREA_EW_KM)]);
     // the key grounds, read from the globe as the game's mines will find them: some milliseconds
     let grounds = area.as_ref().map(|a| {
         let (lacks, little) = grounds_words(&key_grounds_of(&g, a));

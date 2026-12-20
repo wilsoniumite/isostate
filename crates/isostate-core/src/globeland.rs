@@ -5,10 +5,10 @@
 //! With `land.globe.enabled` the land is not drawn from an island's plan and
 //! worn by the core's eroder: a small planet is made from the island's number
 //! (`isostate_globe::make`), its plates moved through the eras and its land
-//! worn by the rain (`isostate_globe::wear`); the area of 240 km north to south
-//! by 168 east to west that crosses the most climates is found on it
-//! (`flat::played`) and laid flat on the core's cells and nodes, north up, 84
-//! cells across by 120 down (`flat::hand_over`, `Frame::CORE_GLOBE`). This file
+//! worn by the rain (`isostate_globe::wear`); the area of 336 km north to south
+//! by 240 east to west that crosses the most climates is found on it
+//! (`flat::played`) and laid flat on the core's cells and nodes, north up, 120
+//! cells across by 168 down (`flat::hand_over`, `Frame::CORE_GLOBE`). This file
 //! keeps what the core reads of that (`Area`), on disk as well as in hand, and
 //! builds the `World` from it:
 //!
@@ -62,10 +62,18 @@ pub use planet::*;
 /// The key of the code that makes a planet, taken when the game is built.
 pub mod maker;
 
-/// The map the globe's land is laid on: 84 cells across by 120 down, north
-/// up (`Frame::CORE_GLOBE`). The switch asks for it (`check`).
-pub const GLOBE_W: usize = 84;
-pub const GLOBE_H: usize = 120;
+/// The map the globe's land is laid on: 120 cells across by 168 down, north
+/// up (`Frame::CORE_GLOBE`, `flat::AREA_W` and `AREA_H`). The switch asks for
+/// it (`check`).
+pub const GLOBE_W: usize = flat::AREA_W;
+pub const GLOBE_H: usize = flat::AREA_H;
+
+/// The map's area over the 84 by 120 cells the settled start's numbers were
+/// set on (135,000 people in six towns, room for 48): 2 since 20 December
+/// 2026. The settled start's people, towns and room for towns are those
+/// numbers times this, so that a settled region is as thickly peopled as it
+/// was (docs/rules/land.md, "The region's size").
+pub const AREA_OVER_OLD: f64 = (GLOBE_W * GLOBE_H) as f64 / (84 * 120) as f64;
 
 /// The frontier's width, cells: the map's outermost ring.
 pub const WILD: usize = 1;
@@ -228,7 +236,7 @@ pub fn knob_names() -> String {
 }
 
 /// What the land asks of the rest of the parameters: the map the planet's
-/// region is laid on, 84 by 120 cells, or the frozen region's own size.
+/// region is laid on, `GLOBE_W` by `GLOBE_H` cells, or the frozen region's own size.
 pub fn check(P: &Params) -> Result<(), String> {
     let g = &P.land.globe;
     if let Some(name) = &g.frozen {
