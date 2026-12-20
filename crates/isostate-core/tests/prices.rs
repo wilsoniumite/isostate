@@ -164,7 +164,10 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
         assert!(drift.abs() < 1e-6 * before, "money drifted by {drift}");
         (iron_works.iter().map(|&f| st.f_labor[f]).sum(), st.town_prod[(t, iron)] - s.st.town_prod[(t, iron)], st.wage[t])
     };
-    let (hands_short, made_short, wage_short) = step(&P, 3.0);
+    // (three months of stock was short of a glut under the brake; the line needs nothing of a
+    // works whose town holds more than a month past what is asked, so the short stock is half
+    // a month since 20 December 2026)
+    let (hands_short, made_short, wage_short) = step(&P, 0.5);
     // (seven and a half months: read again on the tests' land of the ores, goods.md, piece 4, where the
     // town's iron works are held as much by their ore and fuel as by their merchants, and seven months'
     // stock moved their hands by a part in three thousand and their make not at all)

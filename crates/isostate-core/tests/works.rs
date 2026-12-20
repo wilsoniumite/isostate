@@ -200,9 +200,12 @@ fn whole_plant_is_paid_once_and_the_unfinished_bill_can_be_abandoned() {
         st.inv[(t, stone)] = 1e6;
         st.inv[(t, iron)] = if mo <= 4 { 0.0 } else { 1e6 };
         let cash = st.f_cash[f];
-        let payment = if mo <= 4 { 75.0 * st.price[(t, stone)] } else { 25.0 * st.price[(t, iron)] };
+        // (stone at the month's opening price, as the land's goods are; iron, a made good, at
+        // the month's line, set as the month begins: 20 December 2026)
+        let stone_price = st.price[(t, stone)];
         step_month(&mut st, &C, &P);
-        assert!((st.f_cash[f] - (cash - payment)).abs() < 1e-8);
+        let payment = if mo <= 4 { 75.0 * stone_price } else { 25.0 * st.price[(t, iron)] };
+        assert!((st.f_cash[f] - (cash - payment)).abs() < 1e-8, "{} against {}", st.f_cash[f], cash - payment);
         if mo < 8 {
             assert_eq!((st.f_K[f], st.f_order_K[f]), (0.0, 100.0));
         }
