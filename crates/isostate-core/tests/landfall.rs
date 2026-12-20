@@ -290,3 +290,21 @@ fn the_living_abroad_stands_still_and_then_grows() {
     let young: f64 = immigration::AGES[ages::MOVERS].iter().sum();
     assert!(young > 0.6 && young < 0.7, "{young}");
 }
+
+/// Each of the three starts is begun by its word (`save::Game::begin_with`, which the viewer's
+/// new-game card calls, 20 December 2026), and its save's head says it; a word that is no start
+/// is refused before anything is made.
+#[test]
+fn every_start_is_begun_by_its_word() {
+    use isostate_core::save::{self, Game, Switches};
+    let plain = isostate_core::island::Island::default();
+    assert!(Game::begin_with(params::Rules::Game, 7, 0, 1900, "colony", Switches::default(), &plain).err().unwrap_or_default().contains("the starts are half, settled, landfall"));
+    let g = Game::begin_with(params::Rules::Game, 7, 0, 1900, "settled", Switches::default(), &plain).unwrap();
+    assert!(!g.sim.params.start.half && !g.sim.params.start.landfall && !g.sim.params.frontier.enabled);
+    assert_eq!(save::head(&g, "", false, 0).start, "settled");
+    assert_eq!(save::head_params(&save::head(&g, "", false, 0)).unwrap().start, g.sim.params.start);
+    // and `begin` without landfall is the game's own start, half settled
+    let mut P = params::Rules::Game.params();
+    landfall::set_start(&mut P, "half").unwrap();
+    assert_eq!(P.start, params::Rules::Game.params().start);
+}

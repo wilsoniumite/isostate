@@ -4,6 +4,38 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
+## 2026-12-20: a bigger region and the half-settled start
+
+**A bigger region and the half-settled start.** Stella played main on 20 December and asked, among other things, that "there should be a 50 percent settled game (and arguably this should be the default)", and of the region: "I think increasing the region size to increase the chance we'll get deposits in of all the different materials, I think needs to come really early." Both are in. The map is 120 by 168 cells of 2 km, 336 by 240 km, twice the area of the 84 by 120 before it (`flat::AREA_W`, `AREA_H`), and the game begins half settled: the settled island's towns on the half of the land reached by land from the end nearer the best town's site, each with its settled people, the old country's land counted as taken, and the other half empty land the people spread into by the frontier's rules (births that answer to free land, hamlets). No settlers come by sea. The settled start's people, towns and room for towns go with the area (270,000 in twelve towns, room for 96), so a settled region is as thickly peopled as before. Rules: [land.md](rules/land.md), "The region's size"; [landfall.md](rules/landfall.md), "Half settled".
+
+Measured first, planets 1 to 8, at the old size, twice and four times the area (`examples/globe_areas.rs --grounds`; the area search places a region afresh at each size):
+
+| | 84 by 120 | 120 by 168 | 168 by 240 |
+|---|---|---|---|
+| the crust's 49 grounds held, mean (least) | 29.4 (18) | 34.4 (23) | 39.2 (32) |
+| goods the region can make, of 244, mean (least) | 158 (123) | 169 (133) | 189 (159) |
+| regions lacking a key ground | 2 (copper) | none | none |
+| slowest year to 1900, settled; landfall | 5.7 s; 4.4 s | 12.5 s; 10.6 s | 25.8 s; 14.5 s |
+| median year, settled | 2.4 s | 7.6 s | 13.7 s |
+
+(Sixteen histories at once on a machine shared with three other builds: every second is longer than alone.) Twice is taken: every key ground on all eight planets, and a year that four times would double again. The year is over the 6 s bar at twice the area; what in it grows with the area is filed in BACKLOG.md (likely the work town by town over every square: twice the towns on twice the squares). Squeezing more geography into the old box was not tried: carting, towns' reach and the land market all read true distances, and a planet drawn smaller would make every one of them wrong.
+
+The rulers, planets 1 to 3 to 1900, the merged tree against main (both run at once):
+
+| 1900 | people | real wage | hungry months to 1900 | goods made | first iron ore, coke furnace | rail km | slowest year |
+|---|---|---|---|---|---|---|---|
+| main settled 1, 2, 3 | 482k, 497k, 472k | 3.73, 2.07, 2.50 | 31, 27, 17 | 122, 120, 125 | 1750, 1753 to 1757 | 2,588, 2,278, 2,536 | 4.3, 5.5, 4.3 s |
+| half settled 1, 2, 3 | 690k, 681k, 700k | 3.13, 2.58, 2.17 | 73, 100, 65 | 123, 130, 125 | 1750, 1754 to 1757 | 4,444, 3,834, 4,100 | 6.3, 12.2, 10.2 s |
+| settled, twice the area | 908k, 699k, 807k | 3.48, 2.41, 2.04 | 114, 111, 79 | 132, 132, 125 | 1750, 1753 to 1757 | 4,826, 3,880, 5,052 | 12.5, 12.6, 10.3 s |
+| main landfall 1, 2, 3 | 797k, 1,241k, 747k | 1.52, 0.58, 0.88 | 137, 41, 71 | 136, 135, 133 | 1750, 1774, 1750; 1753, 1794, 1754 | 2,618, 2,384, 1,706 | 3.7, 3.8, 3.7 s |
+| landfall, twice the area | 524k, 726k, 565k | 1.57, 0.50, 0.28 | 143, 116, 477 | 134, 77, 80 | 1785, none, 1750; 1792, none, none | 3,546, 0, 0 | 6.0, 4.4, 4.1 s |
+
+The half-settled start begins with 6, 9 and 8 of the twelve towns (148,000, 221,000 and 200,000 people), because the makers' towns stand thickest at the better end. It ends 1900 with half as many people again as main's settled island on twice the land, more railway, as many goods and the same years of iron; more hungry months, as the settled start has on the larger map. Two landings of three stall on the larger map: planet 2's digs no iron ore and planet 3's no coal by 1900, and neither lays a railway, though both regions hold both grounds; filed, not traced. Goldens taken again. Pictures: `.claude/night/pictures/big-region/` (planet 1, main's settled island in 1750 against the half-settled start on the larger map in 1750 and 1800, and the start page).
+
+A new game is begun by its start's word (`save::Game::begin_with`), so each of the three can be begun: the start page offers Half settled, Settled (the viewer's new `--settled`) and Landfall.
+
+In the game: New game, Start, Half settled.
+
 ## 2026-12-19: why a settled region got rich too fast, made at home, iron that waits on itself, the map's third round of faults, ideas on history's schedule, the tree's ideas on their causes, plans read the price's path, the year's room stays until W3, the map's second five faults, medicine waits on what it waited on, lines buy along the way, schooled families count the children who live, locks priced as Jessop paid, prices together, crossings where the road runs, canals that take a course, the map's small faults, the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself, the floors, the living's growth
 
 **Made at home.** Piece 2 of supply.md, matter's part of Stella's workshop: "just a dude in their house" who might "pick up some rocks from the nearby field and then turn them in their little workshop into just like things" (her words of 19 December and her three phases of vertical integration are in docs/designs/works.md, "Made at home"). Matter now marks every row a person can work with hand tools and a hearth (`hand_way.rs`): no engine or current, no heat over 1,200 C (matter's own bloomery under bellows), no key but the hearth's crafts, no shaft or well, and a wheel's or a horse's work done at matter's row for a man's. The export writes each good's cheapest hand's way to `data/matter/by_hand.toml`, with its hours, the world's goods it buys, its heat and its tools, and no plant bill or least size; the steps between that are none of the world's goods are folded through their own hand's ways. 82 of the 209 goods a works makes have one, 65 of the 83 known in 1750. Of the 18 of 1750 with none, five have no good of matter's behind them (beer, building, services, care, rails), five want more heat or a works' process (cast iron, porcelain, coke, zinc, a lining for 1,400 C), three are crops matter ploughs only with a beast (flax cloth, cotton, hemp), and five need the key of their own idea (the hand press, the slide rule, the seed drill, the stage coach, the coal cutter). Read against sources opened that day at ten hours a day: matter spins 2 to 5 times quicker than the spinners' records (Humphries and Schneider 2019, a pound a day at the most), weaves 1.3 to 1.9 times slower than Baines's "very good hand weaver" (1835, p. 240), forges iron at 4.0 hours a kg, between Smith's common smith and his nailer (10.5 to 15.7 and 3.1 to 3.9 hours a kg of sixpenny nails at Jefferson's 7 lb a thousand), has no steps for a pin (Smith's ten men, 18 hours a kg), and makes bar iron wholly by hand at 0.54 hours a kg, 4 to 12 times under what its charcoal alone took (Sim and Ridge's 14.6 kg a kg of iron, as Devereaux 2020 gives them). So by hand, bar iron costs only twice matter's cheapest way, where Smith's lone hands stood 3 to 240 times from the trade's. Those rows are to be mended in matter before piece 3 reads them. Nothing in the game reads the file yet, so every run is the same to the byte.

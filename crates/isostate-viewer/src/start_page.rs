@@ -200,25 +200,33 @@ pub struct StartKind {
     pub name: &'static str,
     /// a line under it, of twelve words at most
     pub line: &'static str,
-    /// the viewer's argument that asks for it; None for the settled island, every game's start
+    /// the viewer's argument that asks for it; None for the game's own start, half settled
     pub arg: Option<&'static str>,
 }
 
 /// The starts there are, as the simulation lists them
-/// (`isostate_core::landfall::STARTS`): half settled, the game's own since 20
-/// December 2026, and landfall, one town in a corner (docs/rules/landfall.md,
-/// new on 26 November 2026). A start the page has no words or argument for is
-/// not offered: the island settled whole has no argument of the command line
-/// yet (a new game without `--landfall` is the game's start, half settled).
+/// (`isostate_core::landfall::STARTS`), the game's own first: half settled,
+/// the settled island's towns on half the land and the rest open to them
+/// (Stella, 20 December 2026: "there should be a 50 percent settled game (and
+/// arguably this should be the default)"); the island settled whole
+/// (`--settled`); and landfall, one town in a corner (`--landfall`;
+/// docs/rules/landfall.md, new on 26 November 2026). The first is begun with
+/// no argument. A start the page has no words or argument for is not offered.
 pub fn starts() -> Vec<StartKind> {
     isostate_core::landfall::STARTS
         .iter()
         .filter_map(|w| match *w {
-            "half" => Some(StartKind { word: "half", name: "Half settled", line: "Towns and farms on half the region in 1750; the rest is empty land.", arg: None }),
+            "half" => Some(StartKind { word: "half", name: "Half settled", line: "Towns on half the land, the rest open to them.", arg: None }),
+            "settled" => Some(StartKind { word: "settled", name: "Settled", line: "Towns and farms across the region in 1750.", arg: Some("--settled") }),
             "landfall" => Some(StartKind { word: "landfall", name: "Landfall", line: "A single harbour town in 1750.", arg: Some("--landfall") }),
             _ => None,
         })
         .collect()
+}
+
+/// The place of the start `word` among the page's starts (0, the game's own, where it is not offered).
+pub fn start_at(word: &str) -> usize {
+    starts().iter().position(|s| s.word == word).unwrap_or(0)
 }
 
 /// The last years a new game can be played to, on the page.
@@ -283,8 +291,8 @@ pub const ON_PAGE: [OnPage; 7] = [
     OnPage { label: "Stone", term: "stone", steps: RICHES },
     OnPage { label: "Clay", term: "clay", steps: RICHES },
     OnPage { label: "Woodland", term: "woodland", steps: &[0.25, 0.5, 0.75, 1.0, 1.5, 2.0] },
-    OnPage { label: "Population", term: "population", steps: &[30_000.0, 45_000.0, 60_000.0, 90_000.0, 135_000.0, 200_000.0, 270_000.0, 400_000.0, 540_000.0] },
-    OnPage { label: "Market towns", term: "market_town", steps: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0] },
+    OnPage { label: "Population", term: "population", steps: &[60_000.0, 90_000.0, 135_000.0, 200_000.0, 270_000.0, 400_000.0, 540_000.0, 800_000.0, 1_080_000.0] },
+    OnPage { label: "Market towns", term: "market_town", steps: &[1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 24.0] },
 ];
 /// Landfall's people, in place of the settled island's.
 pub const LANDFALL_STEPS: &[f64] = &[2_000.0, 3_000.0, 4_000.0, 5_000.0, 7_000.0, 10_000.0, 14_000.0, 20_000.0];
@@ -463,7 +471,7 @@ impl Field {
     /// (docs/designs/words.md: three sentences at most, 18 words each).
     pub fn says(self) -> &'static str {
         match self {
-            Field::Start => "Settled begins with farms and towns across the region. Landfall begins with one harbour town. Planet settings control the starting population.",
+            Field::Start => "Half settled begins with towns on half the region. Settled fills it, and Landfall begins with one harbour town. Planet settings control the starting population.",
             Field::Seed => "The planet number and its settings determine the landscape. Use Planet settings to choose a region on the map.",
             Field::To => "The game ends after this year. Resuming a saved game preserves its original end year.",
             Field::Advance => "The region develops from 1750 until you take control in January of the selected year.",
@@ -509,7 +517,12 @@ fn at_or_below<T: PartialOrd>(list: &[T], x: &T) -> usize {
 impl Choices {
     /// Whether the start chosen is landfall.
     pub fn landfall(&self) -> bool {
-        starts().get(self.start).is_some_and(|s| s.word == "landfall")
+        self.start_word() == "landfall"
+    }
+
+    /// The start chosen, by its word (`isostate_core::landfall::STARTS`).
+    pub fn start_word(&self) -> &'static str {
+        starts().get(self.start).map_or(isostate_core::landfall::STARTS[0], |s| s.word)
     }
 
     /// The opening years the page offers under the last year chosen: a game
@@ -601,7 +614,7 @@ impl Choices {
 
     /// The island the small map is of (its planet not to be made, drawn by height).
     pub fn map_ask(&self) -> MapAsk {
-        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height }
+        MapAsk { seed: self.seed, start: self.start_word(), island: self.island_said(), make: false, view: island_map::PlanetView::Height }
     }
 
     /// Put the region's middle at `lat`, `lon` (degrees), as a click on the planet does.
@@ -826,7 +839,7 @@ impl Choices {
             let Some((key, value)) = line.split_once(": ") else { continue };
             let value = value.trim();
             match key {
-                "start" => c.start = starts().iter().position(|s| s.word == value).unwrap_or(0),
+                "start" => c.start = start_at(value),
                 "seed" => c.seed = value.parse().ok().filter(|s| (1..=MOST_SEED).contains(s)).unwrap_or(SEED),
                 "to" => c.to = value.parse().ok().filter(|y| LAST_YEARS.contains(y)).unwrap_or(c.to),
                 "advance" => c.advance = value.parse().ok().filter(|a| ADVANCES.contains(a)).unwrap_or(0),
@@ -2862,7 +2875,8 @@ mod tests {
         type Check = fn(&crate::Args) -> bool;
         let rows: Vec<(&str, Box<dyn Fn(&mut Choices)>, &str, Check)> = vec![
             ("as it opens: a new game on island 7", Box::new(|_| {}), "--new", |a| a.sandbox && a.new && a.fresh && a.seed == 7 && a.to.is_none() && a.advance == 0),
-            ("Start: Settled", Box::new(|c| c.set(Field::Start, 0)), "--new", |a| a.sandbox && !a.landfall),
+            ("Start: Half settled", Box::new(|c| c.set(Field::Start, 0)), "--new", |a| a.sandbox && !a.landfall && !a.settled),
+            ("Start: Settled", Box::new(|c| c.set(Field::Start, start_at("settled"))), "--new --settled", |a| a.settled && !a.landfall && a.sandbox && a.fresh),
             ("Planet: 8", Box::new(|c| c.step(Field::Seed, 1)), "--new --seed 8", |a| a.seed == 8),
             ("Planet: drawn, 412", Box::new(|c| c.seed = 412), "--new --seed 412", |a| a.seed == 412),
             ("Last year: 2025", Box::new(|c| c.step(Field::To, -1)), "--new --to 2025", |a| a.to == Some(2025)),
@@ -2875,7 +2889,7 @@ mod tests {
             ("Relief: 1×, as the game comes", Box::new(|c| { c.set(Field::Relief, 2); c.set(Field::Relief, 0); }), "--new", |a| a.relief == 1.0),
             ("Window: 1920 x 1080", Box::new(|c| { c.step(Field::Size, 1); }), "--new --size 1920x1080", |a| a.size == (1920, 1080)),
             ("Map view: Rent", Box::new(|c| c.step(Field::View, 1)), "--new --overlay rent", |a| a.overlay.as_deref() == Some("rent")),
-            ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--new --landfall", |a| a.landfall && a.sandbox && a.fresh),
+            ("Start: Landfall", Box::new(|c| c.set(Field::Start, start_at("landfall"))), "--new --landfall", |a| a.landfall && a.sandbox && a.fresh),
             // the island's settings, a row each (and every step of each below)
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
             // the rivers as the planet ran them, said only when chosen, and off again says nothing
@@ -2883,11 +2897,11 @@ mod tests {
             ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(2), 1)), "--new --island stone=1.5", |a| a.island.stone == Some(1.5)),
             ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(3), -1)), "--new --island clay=0.75", |a| a.island.clay == Some(0.75)),
             ("Woodland: ×2", Box::new(|c| c.island.woods = Some(2.0)), "--new --island woods=2", |a| a.island.woods == Some(2.0)),
-            ("Population: 200,000", Box::new(|c| c.step(Field::Isle(5), 1)), "--new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
-            ("Market towns: 12", Box::new(|c| c.island.towns = Some(12.0)), "--new --island towns=12", |a| a.island.towns == Some(12.0)),
-            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(5), 1); }), "--new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
+            ("Population: 400,000", Box::new(|c| c.step(Field::Isle(5), 1)), "--new --island people=400000", |a| a.island.people == Some(400_000.0) && !a.landfall),
+            ("Market towns: 16", Box::new(|c| c.island.towns = Some(16.0)), "--new --island towns=16", |a| a.island.towns == Some(16.0)),
+            ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, start_at("landfall")); c.step(Field::Isle(5), 1); }), "--new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
             // (landfall has one town; another start begins with its own people)
-            ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, 1); }), "--new --landfall", |a| a.landfall && a.island.plain()),
+            ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, start_at("landfall")); }), "--new --landfall", |a| a.landfall && a.island.plain()),
         ];
         for (name, choose, want, check) in rows {
             let mut c = Choices::default();
@@ -2926,9 +2940,9 @@ mod tests {
         }
         assert!(tried > 60, "{tried}");
         // the starts on the page are the simulation's, the game's own first, each with an argument the
-        // command line knows (the island settled whole is not offered: it has none yet, 20 December 2026)
+        // command line knows (the island settled whole by `--settled`, 20 December 2026)
         let words: Vec<&str> = starts().iter().map(|s| s.word).collect();
-        assert_eq!(words, ["half", "landfall"]);
+        assert_eq!(words, isostate_core::landfall::STARTS);
         assert!(words.iter().all(|w| isostate_core::landfall::STARTS.contains(w)));
         for s in starts() {
             assert!(s.arg.is_none() || crate::USAGE.contains(s.arg.unwrap()), "{}", s.word);
@@ -2993,7 +3007,7 @@ mod tests {
         }
         // The start chips and the first small change to a knob.
         let before = shown_in(Field::Start, &c, None);
-        c.set(Field::Start, 1);
+        c.set(Field::Start, start_at("landfall"));
         assert_ne!(shown_in(Field::Start, &c, None), before, "the Start row's chip");
         c.set(Field::Start, 0);
         let land = (0..GLOBE_ON_PAGE.len()).find(|&k| GLOBE_ON_PAGE[k].key == "land").unwrap();
@@ -3015,8 +3029,11 @@ mod tests {
         c.set(Field::Relief, 2);
         c.step(Field::Size, -2);
         c.step(Field::View, 3);
-        c.set(Field::Start, 1);
+        c.set(Field::Start, start_at("landfall"));
         assert_eq!(Choices::from_text(&c.to_text()), c);
+        c.set(Field::Start, start_at("settled"));
+        assert_eq!(Choices::from_text(&c.to_text()), c);
+        c.set(Field::Start, start_at("landfall"));
         // the island's settings, those the start says and those it does not (the towns at landfall)
         c.island = Island::parse("land=0.4,ore=0.5,people=7000,towns=9").unwrap();
         assert_eq!(Choices::from_text(&c.to_text()), c);
@@ -3048,11 +3065,11 @@ mod tests {
     fn every_choice_is_reached_without_the_mouse() {
         let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1790, month: 0, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
         let mut page = page_of(Choices::default(), vec![listed.clone(), listed]);
-        for (screen, start) in [(Screen::Home, 0), (Screen::NewGame, 0), (Screen::Planet, 0), (Screen::Planet, 1), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
+        for (screen, start) in [(Screen::Home, 0), (Screen::NewGame, 0), (Screen::Planet, 0), (Screen::Planet, start_at("settled")), (Screen::Planet, start_at("landfall")), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
             page.show(screen);
             page.choices = Choices { start, ..Choices::default() };
             assert_eq!(page.order().contains(&Focus::Reset), screen == Screen::Planet);
-            assert_eq!(page.order().contains(&Focus::Field(Field::Isle(6))), screen == Screen::Planet && start == 0);
+            assert_eq!(page.order().contains(&Focus::Field(Field::Isle(6))), screen == Screen::Planet && start != start_at("landfall"));
             let order = page.order();
             let mut seen = Vec::new();
             page.focus = order[0];

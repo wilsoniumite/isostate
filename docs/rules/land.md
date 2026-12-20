@@ -25,13 +25,15 @@ Measured on planets 1 to 8, at the old size, at twice its area and at four times
 | the crust's 49 grounds held, mean (least) | 29.4 (18), 60% | 34.4 (23), 70% | 39.2 (32), 80% |
 | goods the region can make, of 244, mean (least) | 158 (123), 65% | 169 (133), 69% | 189 (159), 77% |
 | regions lacking a key ground (iron, coal, copper, salt, fireclay, limestone) | 2 of 8 (copper) | none | none |
-| the slowest year to 1900, settled | SLOW1S | SLOW2S | SLOW4S |
-| the slowest year to 1900, landfall | SLOW1L | SLOW2L | SLOW4L |
-| the median year, settled | MED1S | MED2S | MED4S |
+| the slowest year to 1900, settled | 5.7 s | 12.5 s | 25.8 s |
+| the slowest year to 1900, landfall | 4.4 s | 10.6 s | 14.5 s |
+| the median year, settled | 2.4 s | 7.6 s | 13.7 s |
 
-(Processor seconds, all sixteen histories played at once on a machine shared with other builds, so each is longer than on a quiet machine: main's slowest is about 3 s alone.)
+(Processor seconds, all sixteen histories played at once on a machine shared with other builds, so each is longer than on a quiet machine: main's slowest is about 3 s alone. Peak memory of the sixteen: 10, 16 and 28 GB.)
 
-Twice the area is taken. It holds every key ground on all eight planets where the old size lacked copper on two, and ten more points of the crust's grounds. Four times holds ten points more again, but SPEED4. The settled start's people, towns and room for towns go with the area (`globeland::AREA_OVER_OLD`: 270,000 people in twelve towns, room for 96), so a settled region is as thickly peopled as it was; the half-settled start, the game's own ([landfall.md](landfall.md)), has about the old numbers on the half it settles.
+The game's own start, half settled, on planets 1 to 3 to 1900, played beside main at once: its slowest year 12.2 s and its median year 3.5 s, where the whole island settled on the larger region takes 12.6 s and 4.1 s and main's settled island 5.5 s and 1.8 s.
+
+Twice the area is taken. It holds every key ground on all eight planets where the old size lacked copper on two, and ten more points of the crust's grounds. Four times holds ten points more again, but its settled year is twice the larger again (the slowest 25.8 s) and its sixteen histories took 28 GB. The settled start's people, towns and room for towns go with the area (`globeland::AREA_OVER_OLD`: 270,000 people in twelve towns, room for 96), so a settled region is as thickly peopled as it was; the half-settled start, the game's own ([landfall.md](landfall.md)), has about the old numbers on the half it settles.
 
 **What grows with the area in a year.** A settled region of twice the area has twice the people, towns and works, and the settled year costs about three times as much (the median year 3.2 times main's). Not profiled; the likely cause is the work that goes town by town over every square, which grows as the towns times the squares, four times: each town's distance to every square (`st.dist`, `transport::distances`) and the market areas read from them (`transport::catchments`), the journeys (`far::journey_paths`), and the land market's bids on every square for every land sector (`land::sector_bids`). Filed in BACKLOG.md.
 

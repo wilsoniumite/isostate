@@ -44,7 +44,8 @@ pub const CELL_KM2: f64 = 4.0;
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapAsk {
     pub seed: u64,
-    pub landfall: bool,
+    /// the start, by its word (`isostate_core::landfall::STARTS`)
+    pub start: &'static str,
     /// the settings as the command line will say them (`Choices::island_said`)
     pub island: Island,
     /// whether the planet may be made for this map, if it is not kept (Make
@@ -108,20 +109,24 @@ impl MapPicture {
 /// The rules a new game with these choices begins on, as `Game::begin_with` lays them.
 pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
     let mut p = isostate_core::save::params(Rules::Game, ask.seed);
-    if ask.landfall {
-        isostate_core::landfall::landfall(&mut p);
-    }
+    isostate_core::landfall::set_start(&mut p, ask.start)?;
     ask.island.set(&mut p)?;
     Ok(p)
 }
 
-/// The land with the towns of the start: landfall's one harbour, or the first towns.
-fn sited(p: &Params, mut world: World) -> (World, Vec<usize>) {
+/// The land with the towns of the start: landfall's one harbour, the first
+/// towns on the old country's half (half settled, `landfall::halve`), or the
+/// first towns; and the share of the settled start's people the start begins
+/// with (`sim::init_state`).
+fn sited(p: &Params, mut world: World) -> (World, Vec<usize>, f64) {
+    let mut share = 1.0;
     if p.start.landfall {
         world.town_sites = isostate_core::landfall::site(&world).into_iter().collect();
+    } else if p.start.half {
+        share = isostate_core::landfall::halve(&mut world).1;
     }
     let sites = world.town_sites.clone();
-    (world, sites)
+    (world, sites, share)
 }
 
 /// Make the map for `ask`, on whatever thread calls it. A piece of a globe is
@@ -153,12 +158,12 @@ pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
         Ok(a) => a,
         Err(e) => return empty(e),
     };
-    let (world, sites) = sited(&p, isostate_core::globeland::build(&area, p.seed, p.W, p.H, p.n_towns, &p.land));
+    let (world, sites, share) = sited(&p, isostate_core::globeland::build(&area, p.seed, p.W, p.H, p.n_towns, &p.land));
     let views = if ask.view == PlanetView::Height { None } else { isostate_core::globeland::planet_views(p.seed, g) };
     let rgba = draw_globe(&world, &sites, &area, ask.view, views.as_ref());
     let land = world.land.iter().filter(|&&l| l).count() as f64 * CELL_KM2;
     let (held, lacks) = (isostate_core::globeland::grounds_held(&world), isostate_core::globeland::key_grounds_lacking(&world));
-    MapPicture { turn, whole: true, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place: Some(place_words(&area)), made: true, held, lacks }
+    MapPicture { turn, whole: true, rgba, land_km2: land, people: isostate_core::landfall::people(&p) * share, towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place: Some(place_words(&area)), made: true, held, lacks }
 }
 
 /// Whether the map of `ask` waits for its planet to be made: a piece of a
@@ -606,14 +611,20 @@ mod tests {
 
     #[test]
     fn a_map_is_drawn_for_each_start_and_says_its_land() {
-        let ask = MapAsk { seed: 7, landfall: false, island: Island::default(), make: true, view: PlanetView::Height };
+        let ask = MapAsk { seed: 7, start: "half", island: Island::default(), make: true, view: PlanetView::Height };
         let m = make(&ask, 1, false);
         assert!(m.fault.is_none(), "{:?}", m.fault);
         assert_eq!(m.rgba.len(), MAP_W * MAP_H * 4);
-        assert_eq!(m.towns, 6);
-        // island 7: about 23,000 km² of land, 135,000 people, near six a km²
-        assert!((15_000.0..35_000.0).contains(&m.land_km2), "{}", m.land_km2);
-        assert!((3.0..10.0).contains(&m.density()), "{}", m.density());
+        // the island settled whole: twelve towns, 270,000 people; and the game's own start, half
+        // settled (20 December 2026): the towns on its half, with their share of the people
+        let whole = make(&MapAsk { start: "settled", ..ask.clone() }, 6, false);
+        assert_eq!((whole.towns, whole.people), (12, 270_000.0));
+        assert!((1..whole.towns).contains(&m.towns), "{} towns of {}", m.towns, whole.towns);
+        assert!(m.people > 0.0 && m.people < whole.people, "{}", m.people);
+        assert_eq!(m.land_km2, whole.land_km2);
+        // island 7 on the larger region: twice the 23,000 km² of land it had, near six a km² settled whole
+        assert!((30_000.0..70_000.0).contains(&m.land_km2), "{}", m.land_km2);
+        assert!((3.0..10.0).contains(&whole.density()), "{}", whole.density());
         // the game's own start holds the six key grounds, and says which it holds
         // (planets 2 and 3 lack copper where the game puts their regions: `examples/globe_areas.rs`)
         assert!(m.lacks.is_empty(), "the default start lacks {:?}", m.lacks);
@@ -623,13 +634,13 @@ mod tests {
         assert!(px.iter().any(|p| p[2] > p[1] && p[2] > p[0]));
         assert!(px.iter().any(|p| p[1] > p[2]));
         // landfall: one town, 5,000 people
-        let lf = make(&MapAsk { landfall: true, ..ask.clone() }, 2, false);
+        let lf = make(&MapAsk { start: "landfall", ..ask.clone() }, 2, false);
         assert_eq!((lf.towns, lf.people), (1, 5_000.0));
         // more people, the same land
-        let crowded = make(&MapAsk { island: Island::parse("people=540000,towns=12").unwrap(), ..ask.clone() }, 3, false);
-        assert_eq!(crowded.towns, 12);
+        let crowded = make(&MapAsk { start: "settled", island: Island::parse("people=1080000,towns=24").unwrap(), ..ask.clone() }, 3, false);
+        assert_eq!(crowded.towns, 24);
         assert_eq!(crowded.land_km2, m.land_km2);
-        assert!((crowded.density() / m.density() - 4.0).abs() < 1e-9);
+        assert!((crowded.density() / whole.density() - 4.0).abs() < 1e-9);
         // a setting no game can have is said, not drawn: out of its range, or of another land
         let other = make(&MapAsk { island: Island { globe: Some(false), ..Island::default() }, ..ask.clone() }, 4, false);
         assert!(other.fault.unwrap().contains(isostate_core::island::ONE_LAND));
@@ -667,7 +678,7 @@ mod tests {
     fn globe_maps() {
         let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
         for &(seed, knobs, _) in isostate_core::globeland::GATE_AREAS.iter() {
-            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap(), make: true, view: PlanetView::Height };
+            let ask = MapAsk { seed, start: "half", island: Island::parse(knobs).unwrap(), make: true, view: PlanetView::Height };
             let m = make(&ask, 1, true);
             println!("globe {seed}: {:.2} s; {} km² of land, {} towns; {}", m.took, m.land_km2, m.towns, m.place.as_deref().or(m.fault.as_deref()).unwrap_or(""));
             if let Some(dir) = &out {
@@ -684,7 +695,7 @@ mod tests {
     fn a_piece_of_a_globe_is_drawn_with_its_planet() {
         let dir = std::env::temp_dir().join(format!("isostate-viewer-globe-{}", std::process::id()));
         isostate_core::globeland::set_cache_dir(dir.clone());
-        let ask = MapAsk { seed: 1, landfall: false, island: Island::default(), make: false, view: PlanetView::Height };
+        let ask = MapAsk { seed: 1, start: "half", island: Island::default(), make: false, view: PlanetView::Height };
         let p = params_for(&ask).unwrap();
         assert!(waits(&ask), "no planet is kept in a new folder");
         // (0.3.1) no planet is made until somebody asks: the map comes back at once, the region
@@ -708,7 +719,7 @@ mod tests {
         assert_ne!(px(100, 100), bare);
         assert_ne!(px(MAP_W - 10, 20), bare, "the planet");
         // landfall's harbour on it
-        let lf = make(&MapAsk { landfall: true, ..ask.clone() }, 2, true);
+        let lf = make(&MapAsk { start: "landfall", ..ask.clone() }, 2, true);
         assert_eq!((lf.towns, lf.people), (1, 5_000.0));
         // the region moved: until it is made, the planet alone, the region asked for outlined on it
         let moved = MapAsk { island: Island::parse("lat=20,lon=-30").unwrap(), ..ask.clone() };

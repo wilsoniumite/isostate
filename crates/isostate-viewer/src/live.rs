@@ -520,6 +520,10 @@ pub struct Opening {
     /// docs/rules/landfall.md). Kept where any new game would be: its save says
     /// its start, and is played from it again
     pub landfall: bool,
+    /// a new game begun on the island settled whole (`--settled`,
+    /// docs/rules/landfall.md); with neither this nor `landfall`, the game's
+    /// own start, half settled. Its save says its start
+    pub settled: bool,
     /// the new game's settlers by ship and ideas by sea, where asked for
     /// otherwise than its start has them (`--settlers`, `--ideas-by-sea`;
     /// docs/rules/landfall.md, "The start's switches"). Its save says them
@@ -551,7 +555,7 @@ impl Opening {
     /// with if there is one. Screenshots, and the switches that ask for a
     /// game of a certain shape or kept in a certain place, get a new one.
     pub fn plain(&self) -> bool {
-        !self.fresh && !self.landfall && self.switches.plain() && self.island.plain() && !self.shots && self.advance == 0 && self.load.is_none() && self.save.is_none()
+        !self.fresh && !self.landfall && !self.settled && self.switches.plain() && self.island.plain() && !self.shots && self.advance == 0 && self.load.is_none() && self.save.is_none()
     }
 
     /// Where the game is kept. Only play writes where a played game is kept:
@@ -1107,7 +1111,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
             let to = o.to.unwrap_or_else(|| iso::save::content_last_year(rules));
             let switches: String = saves::switch_words(o.switches).iter().map(|w| format!(", {w}")).collect();
             let island = if o.island.plain() { String::new() } else { format!(", {}", o.island.words()) };
-            eprintln!("a new game on planet {}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, if o.landfall { ", from landfall" } else { "" });
+            eprintln!("a new game on planet {}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, if o.landfall { ", from landfall" } else if o.settled { ", settled whole" } else { "" });
             // (a piece of a globe whose planet is not kept yet: about a minute before the window opens)
             if let Some(line) = planet_wait(o) {
                 eprintln!("  {line}");
@@ -1116,7 +1120,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
             // is one town in a corner of it; the start's two switches are as asked (`Game::begin`);
             // and the island's settings are as asked (`--island`)
             crate::loading::say("Beginning the game: the land and its first families", 0.08);
-            let mut game = Game::begin_with(rules, o.seed, saves::now(), to, o.landfall, o.switches, &o.island)?;
+            let mut game = Game::begin_with(rules, o.seed, saves::now(), to, crate::start_word(o.landfall, o.settled), o.switches, &o.island)?;
             // For measuring what the books of account cost a game (docs/rules/accounts.md):
             // the same game without them. They only watch, so it is the same island
             // month for month, and a save of it is one the game with books goes on with.

@@ -153,15 +153,14 @@ pub fn params_to(rules: Rules, seed: u64, to: i64) -> Result<Params, String> {
 }
 
 /// The parameters a game is begun on (`Game::begin_with`), and the start's
-/// switches as it was begun with them: the rules to the year `to`, the start,
-/// its switches and the island's settings.
+/// switches as it was begun with them: the rules to the year `to`, the start
+/// by its word (`landfall::set_start`: "half", "settled" or "landfall"), its
+/// switches and the island's settings.
 #[allow(clippy::too_many_arguments)]
-fn params_on(rules: Rules, seed: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<(Params, Switches), String> {
+fn params_on(rules: Rules, seed: u64, to: i64, start: &str, switches: Switches, island: &crate::island::Island) -> Result<(Params, Switches), String> {
     let mut P = params_to(rules, seed, to)?;
-    if landfall {
-        crate::landfall::landfall(&mut P);
-    }
-    let begun = switches.for_start(landfall)?;
+    crate::landfall::set_start(&mut P, start)?;
+    let begun = switches.for_start(P.start.landfall)?;
     island.set(&mut P)?;
     Ok((P, begun))
 }
@@ -242,25 +241,29 @@ impl Game {
         Game::begin(rules, seed, started, to, true, Switches::default())
     }
 
-    /// A new game played to the year `to`, from landfall or the settled
-    /// island (`landfall`), with the start's two switches as `switches` asks
-    /// (`Switches::set`). With both the start's own it is `under_to` or
-    /// `landfall_to`, to the bit; the viewer begins every new game with it. The land is a piece of a globe:
-    /// there is no other to ask for.
+    /// A new game played to the year `to`, from landfall or the game's own
+    /// start, half settled (`landfall`), with the start's two switches as
+    /// `switches` asks (`Switches::set`). With both the start's own it is
+    /// `under_to` or `landfall_to`, to the bit. The land is a piece of a
+    /// globe: there is no other to ask for. `begin_with` begins any of the
+    /// three starts by its word.
     pub fn begin(rules: Rules, seed: u64, started: u64, to: i64, landfall: bool, switches: Switches) -> Result<Game, String> {
-        Game::begin_with(rules, seed, started, to, landfall, switches, &crate::island::Island::default())
+        Game::begin_with(rules, seed, started, to, if landfall { "landfall" } else { "half" }, switches, &crate::island::Island::default())
     }
 
-    /// `begin`, on an island made with the island's settings `island`
+    /// A new game begun from the start `start` names (`landfall::STARTS`:
+    /// "half", the game's own, "settled" or "landfall"; another word is
+    /// refused), on an island made with the island's settings `island`
     /// (island.rs), laid on the rules after the start and its switches; with
-    /// none set it is `begin` to the bit. A save's head says the settings
-    /// (`Head::settings`). Refused, in
-    /// the settings' own words, where a setting is out of its range or does
-    /// not apply (the island maker's own on a piece of a globe, the towns at
-    /// landfall, settings that say another land).
+    /// none set it is `begin` to the bit. The viewer begins every new game
+    /// with it. A save's head says the start and the settings
+    /// (`Head::start`, `Head::settings`). Refused, in the settings' own
+    /// words, where a setting is out of its range or does not apply (the
+    /// island maker's own on a piece of a globe, the towns at landfall,
+    /// settings that say another land).
     #[allow(clippy::too_many_arguments)]
-    pub fn begin_with(rules: Rules, seed: u64, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
-        let (P, begun) = params_on(rules, seed, to, landfall, switches, island)?;
+    pub fn begin_with(rules: Rules, seed: u64, started: u64, to: i64, start: &str, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+        let (P, begun) = params_on(rules, seed, to, start, switches, island)?;
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
