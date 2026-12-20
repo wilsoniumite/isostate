@@ -1,7 +1,8 @@
 //! The game's checksum: planet 7 under the game's rules (`default_params()`
 //! and `default_content()`, the 300 goods), from 1750 to
-//! the end of `END`, from each of the two starts: the settled island's hashes
-//! in `golden_game.txt`, landfall's in `golden_landfall.txt`. The two starts
+//! the end of `END`, from each of two starts: the game's own, half settled
+//! (the whole island settled until 20 December 2026), in `golden_game.txt`,
+//! landfall's in `golden_landfall.txt`. The two starts
 //! are two tests of one program, each with its own file.
 //!
 //! **What these hashes are for.** They say whether two machines play the same
@@ -73,10 +74,11 @@ struct Start {
 }
 
 const SETTLED: Start = Start {
-    word: "settled",
+    // the game's start, half settled since 20 December 2026 (the whole island settled before)
+    word: "half",
     file: "golden_game.txt",
     stored: include_str!("golden_game.txt"),
-    what: "planet 7 under default_params()",
+    what: "planet 7 half settled under default_params()",
     dump: "game6",
 };
 

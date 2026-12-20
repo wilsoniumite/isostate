@@ -13,6 +13,12 @@
 //! not found, and the planet is made as ever. The name says nothing
 //! of the machine, and the file is numbers written the same way everywhere,
 //! so a planet made on one system is read on another.
+//!
+//! Beside each region a release carries the planet's globe, what the
+//! planet's own view draws (`isostate_planet::globe`), under the name the
+//! view gives it (the planet's, then the key of the view's code), so that the
+//! first visit to the globe opens it at once and does not make the planet: a
+//! minute on a fast desktop, four on a busy one.
 
 use std::path::{Path, PathBuf};
 
@@ -224,8 +230,10 @@ pub const READY: [Ready; 5] = [
 ];
 
 /// Every planet a release carries, with its knobs: the first game's, then the
-/// ready ones. Each adds some 14 MB to the folder (4.5 MB to the download) and
-/// a minute or two to the making of a version.
+/// ready ones. Each adds its region (about 20 MB since the region is twice the
+/// area, 20 December 2026) and its globe (12.5 MB, already deflated) to the
+/// folder, the archipelago's globe being planet 3's own, and a minute or two to
+/// the making of a version.
 pub fn planets() -> Vec<(u64, &'static str)> {
     std::iter::once((FIRST, "")).chain(READY.iter().map(|r| (r.seed, r.knobs))).collect()
 }
@@ -262,38 +270,42 @@ pub fn asked(argv: &[String]) -> Result<Option<PathBuf>, String> {
     }
 }
 
-/// Make each of a release's planets into `dir`, and print its file's name on
-/// a line of its own: what `tools/release.py` packs. A planet whose file is
-/// there already and reads whole is left. Nothing is read from the planets
-/// kept beside the saved games, which an older build of the same version may
-/// have made by another rule. A planet's file in `dir` that is none of these
-/// (made by other code, or of a planet no longer carried) is removed once
+/// Make each of a release's planets into `dir`, and print the names of its
+/// two files, its region and its globe, each on a line of its own: what
+/// `tools/release.py` packs. A planet whose two files are there already and
+/// read whole is left. Nothing is read from the planets kept beside the saved
+/// games, which an older build of the same version may have made by another
+/// rule. The planet is made once for both (`isostate_planet::make_carried`),
+/// its region where its knobs put it. The planet's views, which the start
+/// page's map was drawn from until 20 December 2026, are no longer carried:
+/// the globe draws the planet now. A planet's file in `dir` that is none of
+/// these (made by other code, or of a planet no longer carried) is removed once
 /// they are made (`clear_others`), so that a folder kept from build to build,
 /// as the one beside Lexi's program is (Lexi, 16 December 2026: "Yeah, have
 /// [Local Claude] make them each time"; CONTRIBUTING.md), holds this
 /// program's planets and no more.
 pub fn carry(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    // (two regions of one planet share its views: each file is named once)
+    // (two regions of one planet share its globe: each file is named once)
     let mut named = std::collections::BTreeSet::new();
     for (seed, knobs) in planets() {
         let land = land_of(knobs)?;
-        let name = globeland::cache_path(seed, &land)?.file_name().map(|n| n.to_os_string()).ok_or("a planet's file has no name")?;
-        let path = dir.join(&name);
-        // (the planet's views beside it, for the start page's map of the whole planet: since 0.3.1;
-        // under the planet's own name, which a region put by hand has with its place's key after it)
-        let views = dir.join(format!("{}.views", globeland::planet_name(seed, &land)?));
-        let there = std::fs::read(&path).ok().is_some_and(|b| globeland::from_bytes(&b).is_some()) && std::fs::read(&views).ok().is_some_and(|b| globeland::views_from_bytes(&b).is_some());
+        let file = globeland::cache_path(seed, &land)?.file_name().map(|n| n.to_os_string()).ok_or("a planet's file has no name")?;
+        let path = dir.join(&file);
+        // (its globe under the planet's own name, which a region put by hand shares)
+        let globe = isostate_planet::globe::path(dir, &globeland::planet_name(seed, &land)?);
+        let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or("a planet's file has no name");
+        let there = std::fs::read(&path).ok().is_some_and(|b| globeland::from_bytes(&b).is_some()) && std::fs::read(&globe).ok().is_some_and(|b| isostate_planet::globe::from_bytes(&b).is_some());
         if there {
             eprintln!("planet {seed} is kept already");
         } else {
             eprintln!("making planet {seed}: about a minute on a fast desktop");
             let t = std::time::Instant::now();
-            let made = if land.at().is_some() { globeland::make_carried_at(seed, &land)? } else { globeland::make_carried(seed, &land)? };
-            for (file, bytes) in made {
-                std::fs::write(dir.join(&file), &bytes).map_err(|e| format!("{}: {e}", dir.join(&file).display()))?;
-            }
-            eprintln!("planet {seed} made in {:.0} s: {:.1} MB", t.elapsed().as_secs_f64(), std::fs::metadata(&path).map_or(0, |m| m.len()) as f64 / 1e6);
+            let (region, g) = isostate_planet::make_carried(seed, &land)?;
+            std::fs::write(&path, &region).map_err(|e| format!("{}: {e}", path.display()))?;
+            std::fs::write(&globe, isostate_planet::globe::to_bytes(&g)).map_err(|e| format!("{}: {e}", globe.display()))?;
+            let mb = |p: &Path| std::fs::metadata(p).map_or(0, |m| m.len()) as f64 / 1e6;
+            eprintln!("planet {seed} made in {:.0} s: its region {:.1} MB, its globe {:.1} MB", t.elapsed().as_secs_f64(), mb(&path), mb(&globe));
         }
         // a ready planet measured again: whether it still has what it is named for (`Trait`)
         if let Some(r) = READY.iter().find(|r| (r.seed, r.knobs) == (seed, knobs)) {
@@ -301,7 +313,7 @@ pub fn carry(dir: &Path) -> Result<(), String> {
             let (holds, line) = r.chosen_for.holds(&Measures::of(seed, knobs, &area)?);
             eprintln!("planet {seed}, {}: {line}: {}", r.name, if holds { "still so" } else { "NO LONGER SO: choose another planet for it, or drop its name (carried.rs READY)" });
         }
-        for file in [name.to_string_lossy().into_owned(), views.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()] {
+        for file in [name(&path)?, name(&globe)?] {
             if named.insert(file.clone()) {
                 println!("{file}");
             }
@@ -314,12 +326,13 @@ pub fn carry(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Remove each planet's file in `dir` (`planet-*.bin` and `planet-*.views`)
-/// whose name is not in `keep`, and nothing else; how many went.
+/// Remove each planet's file in `dir` (`planet-*.bin`, `planet-*.globe` and the
+/// `planet-*.views` carried before) whose name is not in `keep`, and nothing
+/// else; how many went.
 fn clear_others(dir: &Path, keep: &std::collections::BTreeSet<String>) -> usize {
     let Ok(list) = std::fs::read_dir(dir) else { return 0 };
     list.filter_map(|e| e.ok())
-        .filter(|e| e.file_name().to_str().is_some_and(|f| f.starts_with("planet-") && (f.ends_with(".bin") || f.ends_with(".views")) && !keep.contains(f)))
+        .filter(|e| e.file_name().to_str().is_some_and(|f| f.starts_with("planet-") && (f.ends_with(".bin") || f.ends_with(".globe") || f.ends_with(".views")) && !keep.contains(f)))
         .filter(|e| std::fs::remove_file(e.path()).is_ok())
         .count()
 }
@@ -363,12 +376,12 @@ mod tests {
     fn a_kept_folder_holds_this_programs_planets_alone() {
         let dir = crate::saves::test_dir("carried-clear");
         std::fs::create_dir_all(&dir).unwrap();
-        let files = ["planet-7-aaaa.bin", "planet-7-aaaa.views", "planet-7-bbbb.bin", "planet-7-bbbb.views", "planet-3-cccc-dddd.bin", "notes.txt", "planet-7-aaaa.making"];
+        let files = ["planet-7-aaaa.bin", "planet-7-aaaa.views", "planet-7-bbbb.bin", "planet-7-bbbb.views", "planet-7-bbbb-eeee.globe", "planet-3-cccc-dddd.bin", "notes.txt", "planet-7-aaaa.making"];
         for f in files {
             std::fs::write(dir.join(f), b"x").unwrap();
         }
         let keep: std::collections::BTreeSet<String> = ["planet-7-aaaa.bin", "planet-7-aaaa.views"].map(String::from).into();
-        assert_eq!(clear_others(&dir, &keep), 3);
+        assert_eq!(clear_others(&dir, &keep), 4);
         let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         left.sort();
         assert_eq!(left, ["notes.txt", "planet-7-aaaa.bin", "planet-7-aaaa.making", "planet-7-aaaa.views"]);

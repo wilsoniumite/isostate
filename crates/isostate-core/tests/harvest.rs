@@ -8,7 +8,7 @@ use isostate_core::harvest::HarvestParams;
 use isostate_core::mat::Mat;
 use isostate_core::prices::PriceParams;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Params, test_content, test_params, econ, record};
+use isostate_core::{Params, test_content, test_params, econ, landfall, record};
 
 #[allow(non_snake_case)]
 fn params(seed: u64, end_year: i64, harvest: Option<HarvestParams>) -> Params {
@@ -17,6 +17,9 @@ fn params(seed: u64, end_year: i64, harvest: Option<HarvestParams>) -> Params {
     P.end_year = Some(end_year);
     // None is the harvest switched off (until 3 December 2026, the port's run)
     P.harvest = harvest.unwrap_or_default();
+    // the island settled whole, as these were measured on before the half-settled start became
+    // the game's (20 December 2026)
+    landfall::set_start(&mut P, "settled").unwrap();
     P
 }
 

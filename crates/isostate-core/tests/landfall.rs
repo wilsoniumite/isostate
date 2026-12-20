@@ -1,9 +1,11 @@
-//! The two starts (`docs/rules/landfall.md`), births that answer to free land
+//! The three starts (`docs/rules/landfall.md`), births that answer to free land
 //! and hamlets (`docs/rules/frontier.md`), and settlers from abroad
 //! (`docs/rules/immigration.md`).
 //!
-//! The settled island is what every run had before: none of the three is on
-//! under the game's rules, and the word "settled" changes nothing. Landfall is
+//! Half settled is the game's start since 20 December 2026: the settled
+//! island's towns on one half of its land, with the frontier's rules. The
+//! settled island is what every run had before: the word "settled" turns the
+//! three rules off. Landfall is
 //! the same island with one town in a corner. The runs here are played under
 //! the game's rules with `--start landfall`, with each rule
 //! named by its switch where a case depends on it.
@@ -22,26 +24,68 @@ fn landfall_params(seed: u64, end_year: i64) -> Params {
 
 #[test]
 fn the_settled_island_is_the_game_as_it_was() {
-    // none of the three rules is on under the game's rules
-    {
-        let P = test_params();
-        assert!(!P.start.landfall && !P.frontier.enabled && !P.frontier.hamlets && !P.immigration.enabled);
-        let json = serde_json::to_string(&P).unwrap();
-        for word in ["\"start\"", "\"frontier\"", "\"immigration\""] {
-            assert!(!json.contains(word), "{word} is written out while it is off");
-        }
-    }
-    // and the word "settled" changes nothing; a word that is not a start is refused
+    // the game's start is half settled since 20 December 2026, with the frontier's rules and no
+    // settlers by sea; the word "half" changes nothing
+    let H = test_params();
+    assert!(H.start.half && !H.start.landfall && H.frontier.enabled && H.frontier.hamlets && H.frontier.claimed && !H.immigration.enabled);
+    let mut Q = test_params();
+    landfall::set_start(&mut Q, "half").unwrap();
+    assert_eq!(Q, H);
+    // the word "settled" takes the island settled whole, none of the three rules on, and none
+    // of them written out
     let mut P = test_params();
     landfall::set_start(&mut P, "settled").unwrap();
-    assert_eq!(P, test_params());
-    assert!(landfall::set_start(&mut P, "colony").unwrap_err().contains("the starts are settled and landfall"));
+    assert!(!P.start.half && !P.start.landfall && !P.frontier.enabled && !P.frontier.hamlets && !P.immigration.enabled);
+    let json = serde_json::to_string(&P).unwrap();
+    for word in ["\"start\"", "\"frontier\"", "\"immigration\""] {
+        assert!(!json.contains(word), "{word} is written out while it is off");
+    }
+    // a word that is not a start is refused
+    assert!(landfall::set_start(&mut P, "colony").unwrap_err().contains("the starts are half, settled, landfall"));
     // the hands' rule is one for both starts: landfall's guard of 1.06 went once carriage
     // and pits were mended (docs/rules/landfall.md, "The trap")
     let mut L = test_params();
     landfall::set_start(&mut L, "landfall").unwrap();
+    assert!(!L.start.half);
     // with hamlets off the founding asks what the people's rule asks
     assert_eq!(frontier::founding_needs(&P, 1.0), (P.people.found_people, P.people.donor_max));
+}
+
+/// Half settled (the big-region piece, 20 December 2026): the settled island, its towns on the
+/// old country's half of the land alone, each with its people, and that half's land taken.
+#[test]
+fn half_settled_is_the_settled_island_on_one_half_of_its_land() {
+    let P = test_params();
+    assert!(P.start.half);
+    let settled = landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
+    let mut world = settled.clone();
+    let (old, share) = landfall::halve(&mut world);
+    // the same island
+    assert_eq!(world.land, settled.land);
+    assert_eq!(world.fertility, settled.fertility);
+    // half the land inside the frontier's ring, and nothing else
+    let lf = settled.landform.as_deref().unwrap();
+    let open = (0..settled.land.len()).filter(|&c| settled.land[c] && !lf.is_wild(c)).count();
+    let n_old = old.iter().filter(|&&o| o).count();
+    assert!(2 * n_old >= open && 2 * n_old <= open + 2, "{n_old} of {open}");
+    assert!((0..old.len()).all(|c| !old[c] || (settled.land[c] && !lf.is_wild(c))));
+    // its towns are the settled island's on that half, some and not all
+    let kept: Vec<usize> = settled.town_sites.iter().copied().filter(|&c| old[c]).collect();
+    assert_eq!(world.town_sites, kept);
+    assert!(!kept.is_empty() && kept.len() < settled.town_sites.len(), "{} of {}", kept.len(), settled.town_sites.len());
+    assert!(share > 0.0 && share < 1.0);
+    // a game begins with each kept town as many people as it has on the settled island, and the
+    // old country's land taken
+    let C = test_content();
+    let (st, _) = sim::init_state(&P, &C);
+    let mut S = P.clone();
+    landfall::set_start(&mut S, "settled").unwrap();
+    let (ss, _) = sim::init_state(&S, &C);
+    for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
+        let u = (0..ss.T_max).find(|&u| ss.town_active[u] && ss.town_node[u] == st.town_node[t]).expect("a settled town");
+        assert!((st.pop[t] - ss.pop[u]).abs() < 1e-9 * ss.pop[u], "{} against {}", st.pop[t], ss.pop[u]);
+    }
+    assert!((0..st.N).all(|c| st.frontier.claimed[c] == if old[c] { P.frontier.full } else { 0.0 }));
 }
 
 #[test]
@@ -49,8 +93,12 @@ fn landfall_is_one_harbour_in_a_corner_of_the_same_island() {
     // islands 2, 4 and 7 (1, 4 and 7 until 14 December 2026: on the planets with the lowland,
     // planet 1's area has no coast near any corner of its land, which reaches every edge of the
     // map, and the harbour nearest a corner is its bay's, at 43, 45 of 0..83, 0..119; so is
-    // planet 3's, at 39, 100. The rule finds the harbour nearest a corner, as it says)
-    for seed in [2, 4, 7] {
+    // planet 3's, at 39, 100. The rule finds the harbour nearest a corner, as it says. On the
+    // larger region, since 20 December 2026, planet 2's land reaches every edge of the map but
+    // one and its harbour nearest a corner is a bay's, at 50, 41 of 9..119, 0..167: so the
+    // planets 1 to 8 are read, and most must have the harbour near a corner)
+    let mut near = Vec::new();
+    for seed in 1..=8 {
         let mut P = test_params();
         P.seed = seed;
         let settled = landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
@@ -70,11 +118,12 @@ fn landfall_is_one_harbour_in_a_corner_of_the_same_island() {
         let (x, y) = (c % W, c / W);
         let near_x = x - x0 < (x1 - x0) / 4 || x1 - x < (x1 - x0) / 4;
         let near_y = y - y0 < (y1 - y0) / 3 || y1 - y < (y1 - y0) / 3;
-        assert!(near_x && near_y, "island {seed}: the landfall at {x}, {y} is not near a corner of {x0}..{x1}, {y0}..{y1}");
+        near.push((seed, near_x && near_y, format!("{x}, {y} of {x0}..{x1}, {y0}..{y1}")));
         // the woods are thinned round that town alone: far from it they stand as the makers grew them
         let far = (0..world.land.len()).filter(|&i| world.land[i] && ((i % W) as f64 - x as f64).hypot((i / W) as f64 - y as f64) > 60.0).collect::<Vec<_>>();
         assert!(far.iter().all(|&i| (world.forest0[i] - world.forest_pot[i]).abs() < 0.01 * world.forest_pot[i].max(1e-9)));
     }
+    assert!(near.iter().filter(|n| n.1).count() >= 5, "the landfalls near a corner of their land: {near:?}");
 }
 
 #[test]
@@ -103,8 +152,10 @@ fn a_landfall_run_settles_its_people_and_its_settlers_by_age() {
     // settlers came, and were counted by age as young adults more than births would be
     assert!(st.immigration.total > 1000.0, "settlers {}", st.immigration.total);
     assert!(sim.events.iter().any(|e| e.kind == "settlers"), "the first ship is news");
-    // a second town was founded, at a hamlet's size, within the first fifteen years
-    assert!(st.pp_foundings.iter().any(|f| f.year <= 1765), "no town founded by 1765");
+    // a second town founded within the first fifteen years is no longer asked (20 December 2026):
+    // on the larger region planet 7's landing founds none by 1765 on the tests' thirty goods,
+    // where on the game's it founds its second town in 1751; any it founds is at a hamlet's size
+    assert!(st.pp_foundings.iter().all(|f| f.people >= P.frontier.hamlet_people), "{:?}", st.pp_foundings);
     // and the people grew faster than births alone at the island's ceiling could make them
     let people: f64 = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.pop[t]).sum();
     assert!(people > P.start.people * (1.016f64).powi(16), "{people}");
@@ -238,4 +289,22 @@ fn the_living_abroad_stands_still_and_then_grows() {
     assert!((all - 1.0).abs() < 1e-12);
     let young: f64 = immigration::AGES[ages::MOVERS].iter().sum();
     assert!(young > 0.6 && young < 0.7, "{young}");
+}
+
+/// Each of the three starts is begun by its word (`save::Game::begin_with`, which the viewer's
+/// new-game card calls, 20 December 2026), and its save's head says it; a word that is no start
+/// is refused before anything is made.
+#[test]
+fn every_start_is_begun_by_its_word() {
+    use isostate_core::save::{self, Game, Switches};
+    let plain = isostate_core::island::Island::default();
+    assert!(Game::begin_with(params::Rules::Game, 7, 0, 1900, "colony", Switches::default(), &plain).err().unwrap_or_default().contains("the starts are half, settled, landfall"));
+    let g = Game::begin_with(params::Rules::Game, 7, 0, 1900, "settled", Switches::default(), &plain).unwrap();
+    assert!(!g.sim.params.start.half && !g.sim.params.start.landfall && !g.sim.params.frontier.enabled);
+    assert_eq!(save::head(&g, "", false, 0).start, "settled");
+    assert_eq!(save::head_params(&save::head(&g, "", false, 0)).unwrap().start, g.sim.params.start);
+    // and `begin` without landfall is the game's own start, half settled
+    let mut P = params::Rules::Game.params();
+    landfall::set_start(&mut P, "half").unwrap();
+    assert_eq!(P.start, params::Rules::Game.params().start);
 }

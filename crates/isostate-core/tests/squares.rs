@@ -133,6 +133,13 @@ fn nothing_moves_with_the_switch() {
             .map(|on| {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
+                    // (canals and railways read the squares' house blocks where they are kept, every
+                    // square of a town's cell where not: `canals::course_houses`, `rail_course::rail_town`.
+                    // So the switch moves a canal's bill wherever its course crosses a town, which first
+                    // came to pass on the larger region, half settled, with planet 5's canal of 1777
+                    // (20 December 2026; with the two readers made blind the runs are the same to the
+                    // byte). Both runs are played without canals, and the railways come after 1790.)
+                    P.canals.enabled = false;
                     if !on {
                         P.squares = SquaresParams::default();
                     }

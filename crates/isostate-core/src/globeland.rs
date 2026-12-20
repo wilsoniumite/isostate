@@ -5,10 +5,10 @@
 //! With `land.globe.enabled` the land is not drawn from an island's plan and
 //! worn by the core's eroder: a small planet is made from the island's number
 //! (`isostate_globe::make`), its plates moved through the eras and its land
-//! worn by the rain (`isostate_globe::wear`); the area of 240 km north to south
-//! by 168 east to west that crosses the most climates is found on it
-//! (`flat::played`) and laid flat on the core's cells and nodes, north up, 84
-//! cells across by 120 down (`flat::hand_over`, `Frame::CORE_GLOBE`). This file
+//! worn by the rain (`isostate_globe::wear`); the area of 336 km north to south
+//! by 240 east to west that crosses the most climates is found on it
+//! (`flat::played`) and laid flat on the core's cells and nodes, north up, 120
+//! cells across by 168 down (`flat::hand_over`, `Frame::CORE_GLOBE`). This file
 //! keeps what the core reads of that (`Area`), on disk as well as in hand, and
 //! builds the `World` from it:
 //!
@@ -63,28 +63,18 @@ pub use planet::*;
 /// The key of the code that makes a planet, taken when the game is built.
 pub mod maker;
 
-/// `make_carried` for a region put where the knobs `g` say (`GlobeParams::at`):
-/// the region laid flat there as `area` lays it, under the name `cache_path`
-/// gives it (the planet's, with a key of the place after it), and the whole
-/// planet's views under the planet's own name, where the region's map looks
-/// for them (`planet_views`). A ready planet whose land is a region chosen
-/// by hand is carried so (the viewer's `carried.rs`). It is kept here and not
-/// in `planet.rs`, whose code is in the planet's key (`maker`), so that it
-/// moves no planet's name.
-pub fn make_carried_at(seed: u64, g: &GlobeParams) -> Result<[(String, Vec<u8>); 2], String> {
-    let s = g.settings()?;
-    let p = isostate_globe::make(seed, &s);
-    let w = isostate_globe::wear(&p);
-    let a = chosen(&p, &w, g.at()).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
-    let area = Area::from_flat(&p, &w, &flat::hand_over(&p, &w, &a, &flat::Frame::CORE_GLOBE));
-    let file = cache_path(seed, g)?.file_name().map(|f| f.to_string_lossy().into_owned()).ok_or("a planet's file has no name")?;
-    Ok([(file, to_bytes(&area)), (format!("{}.views", planet_name(seed, g)?), views_to_bytes(&Views::of(&p, &w)))])
-}
+/// The map the globe's land is laid on: 120 cells across by 168 down, north
+/// up (`Frame::CORE_GLOBE`, `flat::AREA_W` and `AREA_H`). The switch asks for
+/// it (`check`).
+pub const GLOBE_W: usize = flat::AREA_W;
+pub const GLOBE_H: usize = flat::AREA_H;
 
-/// The map the globe's land is laid on: 84 cells across by 120 down, north
-/// up (`Frame::CORE_GLOBE`). The switch asks for it (`check`).
-pub const GLOBE_W: usize = 84;
-pub const GLOBE_H: usize = 120;
+/// The map's area over the 84 by 120 cells the settled start's numbers were
+/// set on (135,000 people in six towns, room for 48): 2 since 20 December
+/// 2026. The settled start's people, towns and room for towns are those
+/// numbers times this, so that a settled region is as thickly peopled as it
+/// was (docs/rules/land.md, "The region's size").
+pub const AREA_OVER_OLD: f64 = (GLOBE_W * GLOBE_H) as f64 / (84 * 120) as f64;
 
 /// The frontier's width, cells: the map's outermost ring.
 pub const WILD: usize = 1;
@@ -247,7 +237,7 @@ pub fn knob_names() -> String {
 }
 
 /// What the land asks of the rest of the parameters: the map the planet's
-/// region is laid on, 84 by 120 cells, or the frozen region's own size.
+/// region is laid on, `GLOBE_W` by `GLOBE_H` cells, or the frozen region's own size.
 pub fn check(P: &Params) -> Result<(), String> {
     let g = &P.land.globe;
     if let Some(name) = &g.frozen {
@@ -675,6 +665,119 @@ pub fn grounds_of_region(seed: u64, p: &isostate_globe::Planet, w: &isostate_glo
     let P = crate::params::default_params();
     let world = build(&area, seed, P.W, P.H, P.n_towns, &P.land);
     (grounds_held(&world), key_grounds_lacking(&world))
+}
+
+// ------------------------------------------------------------------ the key grounds without the planet
+
+/// How many key grounds there are (`KEY_GROUNDS`).
+pub const KEY_N: usize = KEY_GROUNDS.len();
+
+/// A node's water, as `KeyNode` gives it.
+pub const NODE_DRY: u8 = 0;
+pub const NODE_SEA: u8 = 1;
+pub const NODE_LAKE: u8 = 2;
+
+/// What a node of a region holds of the key grounds: its water (`NODE_DRY`,
+/// `NODE_SEA`, `NODE_LAKE`) and each key ground's greatest intensity within a
+/// working's reach over the ground's types, 0 to 1, in `KEY_GROUNDS`' order.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct KeyNode {
+    pub water: u8,
+    pub x: [f32; KEY_N],
+}
+
+/// The region's nodes across and down, as the hand-over lays them (`flat::Frame::CORE_GLOBE`).
+pub fn region_nodes() -> (usize, usize) {
+    let fr = flat::Frame::CORE_GLOBE;
+    (fr.nodes_w(), fr.nodes_h())
+}
+
+/// The middle of node `k` of the region `a` on the planet, as the hand-over
+/// lays the core's frame on the region (`flat::Flat::point`): row by row from
+/// the frame's corner, the frame turned a quarter where its long side and the
+/// region's lie across each other.
+pub fn node_point(a: &isostate_globe::area::Area, k: usize) -> isostate_globe::grid::V3 {
+    let fr = flat::Frame::CORE_GLOBE;
+    let (fw, dx_km) = (fr.nodes_w(), fr.dx_m() / 1000.0);
+    let (fx, fy) = ((k % fw) as f64 * dx_km + dx_km / 2.0, (k / fw) as f64 * dx_km + dx_km / 2.0);
+    let (w_km, h_km) = (fr.w_km(), fr.h_km());
+    let turned = (w_km > h_km) != (a.ew_km > a.ns_km) && a.ns_km != a.ew_km;
+    let (ax, ay) = if turned { (h_km / 2.0 - fy, w_km / 2.0 - fx) } else { (fx - w_km / 2.0, h_km / 2.0 - fy) };
+    a.point(ax, ay)
+}
+
+/// Each key ground's greatest field over the region's squares that count, by
+/// the rule `build` lays the mines' fields by, from what each node holds
+/// (`nodes`, `region_nodes` of them, row by row): a square's field the mean of
+/// its dry nodes' grades (a node's intensity times `COAL_SCALE` or
+/// `IRON_SCALE` and the riches as the game comes), the sea's water at every
+/// dry node beside the sea (`isostate_matter::crust::region`, salt), and only
+/// squares of land, half their nodes dry or more, outside the wild ring
+/// (`WILD`). A ground is held where its field passes its floor
+/// (`prospect::floor_of`; `key_lacking`). The fields are not cut at the
+/// floor, so that one near it can be told from one far below.
+pub fn key_fields(nodes: &[KeyNode]) -> [f64; KEY_N] {
+    let fr = flat::Frame::CORE_GLOBE;
+    let (W, H, k) = (fr.w, fr.h, fr.fine);
+    let (fw, fh) = (fr.nodes_w(), fr.nodes_h());
+    assert_eq!(nodes.len(), fw * fh, "a region of {fw} by {fh} nodes");
+    let rich = crate::params::default_params().land.riches;
+    let scale = KEY_GROUNDS.map(|(_, g)| if g == "coal" { COAL_SCALE * rich.coal } else { IRON_SCALE * rich.ore });
+    let salt = KEY_GROUNDS.iter().position(|(_, g)| *g == "salt and potash");
+    let sea = |x: usize, y: usize| nodes[y * fw + x].water == NODE_SEA;
+    let mut dry = vec![0usize; W * H];
+    let mut sums = vec![[0f64; KEY_N]; W * H];
+    for y in 0..fh {
+        for x in 0..fw {
+            let n = &nodes[y * fw + x];
+            if n.water != NODE_DRY {
+                continue;
+            }
+            let c = (y / k) * W + x / k;
+            dry[c] += 1;
+            let shore = (x > 0 && sea(x - 1, y)) || (x + 1 < fw && sea(x + 1, y)) || (y > 0 && sea(x, y - 1)) || (y + 1 < fh && sea(x, y + 1));
+            for g in 0..KEY_N {
+                let v = if shore && salt == Some(g) { (n.x[g] as f64).max(1.0) } else { n.x[g] as f64 };
+                sums[c][g] += v * scale[g];
+            }
+        }
+    }
+    let mut best = [0f64; KEY_N];
+    for c in 0..W * H {
+        let (cx, cy) = (c % W, c / W);
+        let wild = cx < WILD || cy < WILD || cx >= W - WILD || cy >= H - WILD;
+        if wild || dry[c] == 0 || 2 * dry[c] < k * k {
+            continue;
+        }
+        for g in 0..KEY_N {
+            best[g] = best[g].max(sums[c][g] / dry[c] as f64);
+        }
+    }
+    best
+}
+
+/// The key grounds whose fields (`key_fields`) do not pass their floors, by their words.
+pub fn key_lacking(fields: &[f64; KEY_N]) -> Vec<&'static str> {
+    KEY_GROUNDS.iter().zip(fields).filter(|(k, f)| **f <= crate::prospect::floor_of(k.1)).map(|(k, _)| k.0).collect()
+}
+
+/// What each node of a kept area holds of the key grounds (`KeyNode`): its
+/// water by the hand-over's sea and lakes, and each ground's greatest
+/// intensity as matter's crust laid it (`node_x`), the sea's water with it.
+pub fn key_nodes_of(a: &Area) -> Vec<KeyNode> {
+    let none = isostate_globe::wear::NONE;
+    (0..a.fw() * a.fh())
+        .map(|k| KeyNode {
+            water: if a.sea[k] {
+                NODE_SEA
+            } else if a.lake[k] != none {
+                NODE_LAKE
+            } else {
+                NODE_DRY
+            },
+            x: KEY_GROUNDS.map(|(_, g)| node_x(a, g, k)),
+        })
+        .collect()
 }
 
 /// The world from a kept area.

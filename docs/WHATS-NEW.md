@@ -2,15 +2,23 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
-## 0.7.0-dev
+## 0.8.0-dev
 
 **The land is alive.** Trees, flowers and animals of real kinds grow where their weather suits them. A click on one names it. Hold O to see the ground as it was. Lexi made them, and thousands of animals now roam the land paying no rent.
 
+**One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
+
+## 0.7.0
+
 **Watch a planet form.** A new planet on the globe shows its plates moving while they are made. In the showcase, a click on a tree, a flower or an animal names it. Lexi made them. The continents agreed to move a little faster for the camera.
+
+**The globe warns at the click.** Pick a region and its card names the key grounds it lacks, at once. A ground that is barely there is marked as perhaps too little to mine. Planet 7's globe comes with the game, so it opens without a wait. The flat map's poles no longer look like a barcode.
 
 **Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
 
 **Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
+
+**Twice the land, and half settled.** The region is twice as large, 336 by 240 km, so it holds more ores. A game now begins with an old country of towns on one half. The other half is empty land its people spread into. The surveyors wanted a bigger map and, for once, got one.
 
 **Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
 
@@ -94,7 +102,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
 
-**Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.
+**Grounds before you choose.** On the globe, a region's card names which of six key grounds it lacks. Planet 7's start has all six. Nobody can say the planet didn't warn them.
 
 **Migration you can read.** Each pair of towns shows one arc, who left minus who came back. Only the largest are drawn. Each town wears a ring, green where it gained and rust where it lost. The map no longer looks like a plate of spaghetti.
 
