@@ -80,18 +80,11 @@ Then the lift goes on the line with each item's cost a unit of the farm's output
 
 ## Crops by climate
 
-[goods.md](goods.md), piece 5: each crop has the months, warmth and water it needs, and grows on land; cotton in the hot south and wheat in the cool north is a reason to trade. This is what exists toward it.
+Built 18 December 2026 ([goods.md](goods.md), piece 5; [rules/land.md](../rules/land.md), "Crops from the climate"; [rules/fish.md](../rules/fish.md)).
 
-**The climate is in the region.** Every cell of a region carries its planet's twelve months (`globeland::Months` in `Landform::climate`: `temp_c`, `rain_mm`, `runoff_mm`, `koppen`, `lat_deg`). `globeland::season` reads them into a `Season`: the coldest and warmest month, degree-days over 5 °C, wetness (rain over Thornthwaite's evaporation), and the water plants use. `Months::growing_degree_days` takes any base.
+- **The table** is FAO's EcoCrop, row by row with each crop's EcoPort code (`crates/isostate-matter/data/crop_climate.toml`): wheat, barley, oats, rye, maize, rice, sorghum, pearl millet, cotton, flax and hemp, each with its season's warmth, its year's rain, its killing frost and its varieties' seasons. `crop_climate::Crop::fit` reads a place's twelve months against it as DIVA-GIS's EcoCrop does, on the season's mean warmth (goods-choices.md, "Crops").
+- **Corn's old reading is gone**: Lieth and Box's growth from the water used and the ripening from 600 to 1,100 degree-days (`corn_climate`). The farm's grain is the cereal that brings most on each square, its fit times its English price of the 1750s against wheat's, read against England's own year for wheat (`globeland::grain_climate`), held at `CORN_BEST`.
+- **A field for each crop** (`World::crops`), its fit times the soil, slope and silt every crop asks for. Cotton, flax and hemp are land sectors of their own on their fields, beside the grain, the grazing and the hay; the works that made cotton and hemp from nothing are gone, and flax is a good of its own that the linen weavers and the paper mills buy.
+- **Fish** are caught by boats from a shore or a bank, worked as a mine is, from a stock that the catch draws down and that grows back.
 
-**One crop reads it: corn.** `globeland::corn_climate` is a year's growth from the water used (Lieth and Box's Thornthwaite Memorial model, 1972, `growth`), against England's year (`island_season`, Central England 1961 to 1990), times how far corn ripens (`ripens`: none below 600 degree-days, all from 1,100). Flood plains get the water the warmth would take up. `landcells::make_world_in` cuts it at `CORN_BEST` (England's) and folds it into `World::fertility`, the field the farm sector reads. Grass (`World::pasture`) reads the warmest month and wetness; woods read `trees_grow` (a warmest month of 10 °C, a year not arid). These are the only places climate reaches the economy.
-
-**Matter has no climate for crops.** `crates/isostate-matter/src/crops.rs` and `data/crops.toml` hold wheat's operations (sickle, reaper, tractor) and yield gates by idea, measured on the field, with no month, warmth or water. Flax, hemp and cotton are made by works from inputs and need no land at all (goods.md's census).
-
-**What piece 5 needs, in order:**
-1. **A table of crops, each with what it asks of a year:** degree-days over its own base, the coldest month it survives, the length of season it needs, the water it uses, and its yield where all are met. Each number read from a source and named, in a data file of matter's. None is read yet. Nothing on this page gives them.
-2. **One function, beside `corn_climate`, that reads a crop's needs against a cell's `Season`** and gives the share of the yield that cell can give. Corn's present thresholds become corn's row in the table.
-3. **A field for each crop,** made with the land as `fertility` is, and a farm sector for each crop reading its own field. Cotton, flax and hemp then grow on land, and the compile refuses a crop with no ground under it ([goods.md](goods.md), piece 3).
-4. **Fish** from the sea and the rivers, which nothing holds yet.
-
-The weather from year to year stays `harvest.rs`'s; it multiplies whatever the climate gives.
+What is still to do: the potato and the other goods of the table's crops; yields of the cereals other than wheat from a source; rice's heavier work an acre; and the weather of each crop, which `harvest.rs` gives the farm whole.

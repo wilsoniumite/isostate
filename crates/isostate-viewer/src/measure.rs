@@ -1369,6 +1369,8 @@ fn paint_deposits(x: &Ctx) -> Wash {
         "timber" => format!("Standing timber in {year}"),
         "soil" => format!("The soil in {year}"),
         "grazing" => format!("The grazing in {year}"),
+        "fish" => format!("Fish in the water in {year}"),
+        _ if isostate_core::world::is_crop(kd.field) => format!("Ground for {} in {year}", kd.label.to_lowercase()),
         _ => format!("{} in the ground in {year}", kd.label),
     };
     let Some(g) = ground_map(r, k, i) else {

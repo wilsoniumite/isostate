@@ -62,7 +62,7 @@ members = ["tractor", "combine_harvester", "seed_drill", "threshing_machine", "r
 name = "matter_household_goods"
 label = "Household goods"
 section = "made_goods"
-members = ["high_pressure_engine", "dynamo", "transformer", "diesel_engine", "solar_panel", "heat_pump", "vacuum_tube", "transistor", "incandescent_lamp", "tungsten_lamp", "sewing_machine", "washing_machine", "refrigerator", "vacuum_cleaner", "gas_cooker", "microwave_oven", "air_conditioner", "safety_lamp", "hard_soap"]
+members = ["fish", "high_pressure_engine", "dynamo", "transformer", "diesel_engine", "solar_panel", "heat_pump", "vacuum_tube", "transistor", "incandescent_lamp", "tungsten_lamp", "sewing_machine", "washing_machine", "refrigerator", "vacuum_cleaner", "gas_cooker", "microwave_oven", "air_conditioner", "safety_lamp", "hard_soap"]
 
 [[goods_group]]
 name = "matter_machine_tools"
@@ -146,5 +146,5 @@ members = ["dye", "clothing", "canvas", "cloth_flax", "cloth_cotton", "cloth_sil
 name = "matter_fibres"
 label = "Fibres"
 section = "textiles"
-members = ["mat_hemp", "mat_cotton"]
+members = ["mat_flax", "mat_hemp", "mat_cotton"]
 

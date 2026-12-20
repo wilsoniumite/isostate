@@ -359,6 +359,10 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
 
     // left with the clock in the middle of a year and nothing ordered since the turn: the months are kept all the same
     assert!(!a.month() && !a.month());
+    // (the turn's save is written on a thread of its own, as above: read at once, on a busy
+    // machine it was still June's, 20 December 2026; a month saved as played would be March's)
+    let turned = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1754, 0)));
+    assert!(turned, "{}", saves::gave_up(120.0, "the turn was to be saved"));
     assert_eq!(saves::read(&file).unwrap().month, 0, "a month is not saved as it is played");
     // the clock stops: the interface asks for the months to be kept, and they are
     a.live.send(Cmd::Keep);
