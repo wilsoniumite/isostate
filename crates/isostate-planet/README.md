@@ -1,6 +1,6 @@
 # isostate-planet
 
-The planet's own view: a globe turned in the hand, its layers, the plates' film from the planet's start to today, and a region picked on it for a game. The start page opens it in its own window (Planet settings, **On the globe**; the viewer's `src/start_page/globe.rs`). It also runs alone.
+The planet's own view: a globe turned in the hand, its layers, the plates' film from the planet's start to today, and a region picked on it for a game. The start page opens it in its own window (**On the globe**, on the menu and on the new game's card; the viewer's `src/start_page/globe.rs`), where it is the only place a planet and its region are chosen. It also runs alone.
 
 ```bash
 cargo run -p isostate-planet --release -- 7
@@ -24,7 +24,9 @@ cargo run -p isostate-planet -- 7 --shots DIR      # no window: pictures, then i
 | click on today's globe | pick a region, outlined in yellow |
 | Escape | let the pick go |
 
-The game's own region is outlined in white. A picked region says what it holds: land, height, climates, coal and iron within 300 m. **Play here** begins a game there with the game's program found beside this one (`isostate-viewer`, or `isolated-state` in a release). In the start page the button is **Choose this region**.
+The game's own region is outlined in white. A picked region says what it holds: land, height, climates, coal and iron within 300 m, and, where the planet is in hand, the key grounds it lacks. **Play here** begins a game there with the game's program found beside this one (`isostate-viewer`, or `isolated-state` in a release). In the start page the button is **Start here**, beside the starts the page offers, and the game is begun in the page's window.
+
+**Globe** and **Flat map** at the top: the flat map is the whole planet laid out by latitude and longitude in the layer shown, today's land, with the same click (`flat.rs`). The planet's number is stepped beside its name, or **New planet** draws one; **Settings** opens nine of the planet's knobs in the layers' place, and **Make planet** makes it again with them.
 
 The planet is 350 km to its middle and its highest ground about 4 km, so drawn true it is a smooth ball. The view draws heights taller by a factor it states. The core keeps true heights.
 
@@ -35,8 +37,9 @@ The planet is 350 km to its middle and its highest ground about 4 km, so drawn t
 | `globe.rs` | what the view reads of a planet: its own grid (each cube face 512 by 512), rivers of 2 m³/s or more, plates, the film, the climate. Kept deflated, with a checksum |
 | `layers.rs` | the layers' colours and legends |
 | `mesh.rs` | the six faces as meshes; the height factors (`FACTORS`) |
-| `lib.rs` | the plugin, the making on a thread, the camera, the film, the region, the command line |
-| `ui.rs` | the cards |
+| `lib.rs` | the plugin, the making on a thread, the camera, the film, the region, another planet asked for, the command line |
+| `flat.rs` | the flat map |
+| `ui.rs` | the cards, the settings' knobs and their steps |
 | `shots.rs` | pictures with no window |
 
 ## As a guest
@@ -52,5 +55,6 @@ Run alone, it looks for planets in `saves/planets` under the system's folder for
 ## Not done
 
 - The film eases each era's heights and plates from one era to the next. The plates do not slide, and only height and plates are kept era by era.
-- No settings are turned in it: the knobs come on the command line.
+- Nine knobs of 25 are on its Settings card; the rest come on the command line.
+- The flat map has no zoom: it is the whole planet at about a kilometre a pixel.
 - It reads the game's font from the viewer's assets.

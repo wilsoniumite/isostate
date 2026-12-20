@@ -1,17 +1,21 @@
 //! The planet's own view (`isostate-planet`, crates/isostate-planet/README.md)
-//! opened in the start page's own window: one window from the page to the
-//! planet, the second of its three steps (docs/backlog/for-lexi.md, 6).
+//! opened in the start page's own window: the only place a planet and its
+//! region are seen and chosen (Stella, 20 December 2026: "planet generator
+//! should always be the globe/flat view, the planet settings screen should
+//! go").
 //!
-//! Planet settings' **On the globe** puts an `isostate_planet::Ask` in the
-//! page's world, from the page's choices, as a guest (`Ask::guest`). While it
-//! is there the page sleeps: its root is not shown, its camera is off, and its
-//! keys, pointer, presses, map clicks and drawing do nothing, so that the keys
-//! go to the globe alone. The `Page` itself is not touched. When the view
-//! leaves it writes a `PlanetDone`: a region chosen is put in the page's
-//! choices (`Choices::put_region`), as a click on the small map puts one, and
-//! the page comes back as it was, its settings open. No second program is
-//! started. The program is in its Planet state while the globe is open
-//! (program.rs), and the page's things live on through it.
+//! **On the globe**, on the menu and on the new game's card, puts an
+//! `isostate_planet::Ask` in the page's world, from the page's choices, as a
+//! guest (`Ask::guest`), with the page's starts to choose from beside the
+//! region. While it is there the page sleeps: its root is not shown, its
+//! camera is off, and its keys, pointer, presses and drawing do nothing, so
+//! that the keys go to the globe alone. When the view leaves it writes a
+//! `PlanetDone`: the planet it was on (its number and settings may have been
+//! changed on it), the region picked and the start chosen go into the page's
+//! choices; with **Start here** the game is begun there at once, as Start game
+//! begins it, and with Back the page comes back on the screen it was on. No
+//! second program is started. The program is in its Planet state while the
+//! globe is open (program.rs), and the page's things live on through it.
 //!
 //! The planet is the page's: a planet the page has made is in hand
 //! (`globeland::hold_planets`), and the view lays its globe out from it in
@@ -23,14 +27,17 @@ use bevy::render::view::screenshot::{save_to_disk, Screenshot};
 
 use isostate_planet::{Ask, PlanetDone};
 
-use super::{island_map, MapState, Page, Press, Root, Screen, Shooting, TIME_SECS};
+use super::{island_map, Page, Press, Root, Screen, Shooting};
+
+/// How long the globe's frames are timed for (`--page-shot PATH,globe,time`), seconds.
+const TIME_SECS: f32 = 8.0;
 
 /// On the globe asked for: by its button, by Enter on it, or by the page's picture.
 #[derive(Message, Clone, Copy, Debug)]
 pub(super) struct Open;
 
 /// The tooltip of On the globe.
-pub const GLOBE_SAYS: &str = "The planet shows its terrain, climate and mineral deposits. Click the present-day planet to preview a region. “Choose this region” confirms the selection and “Back” leaves the current region unchanged.";
+pub const GLOBE_SAYS: &str = "The planet as a globe or a flat map, with its climates and deposits. Click it to pick a region. Start here begins the game there.";
 
 pub(super) fn plugin(app: &mut App) {
     // A click also commits a number being typed. Read the choices after the page handles it.
@@ -66,7 +73,8 @@ fn pressed(q: Query<(&Interaction, &Press), Changed<Interaction>>, ask: Option<R
 /// as a guest in the page's window.
 pub(super) fn ask_of(page: &Page) -> Result<Ask, String> {
     let p = island_map::params_for(&page.choices.map_ask())?;
-    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), fresh: false, guest: true, watch: false })
+    let starts = super::starts().iter().map(|s| s.name.to_string()).collect();
+    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), fresh: false, guest: true, watch: false, starts, start: page.choices.start })
 }
 
 /// The globe opened: its ask put in the world, drawing into the page's
@@ -87,22 +95,23 @@ fn open(mut commands: Commands, mut asked: MessageReader<Open>, mut page: ResMut
     }
 }
 
-/// The view gone: a region chosen goes into the page's choices; in every
-/// case the page is as it was, with its settings open.
-fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: ResMut<Page>, mut map: ResMut<MapState>) {
+/// The view gone: the planet it was on, the region picked and the start
+/// chosen go into the page's choices; with Start here the game is begun
+/// there, and with Back the page is as it was but for the planet.
+fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: ResMut<Page>) {
     for d in done.read() {
+        page.choices.put_planet(d.seed, &d.globe.knobs);
         if let Some((la, lo)) = d.picked {
             page.choices.put_region(la, lo);
-            eprintln!("the start page has the region chosen on the globe: {la}, {lo}");
+            eprintln!("the start page has the region chosen on the globe: planet {}, {la}, {lo}", d.seed);
         }
-        if page.screen != Screen::Planet {
-            page.show(Screen::Planet);
+        if d.start < super::starts().len() {
+            page.choices.set(super::Field::Start, d.start);
         }
-        // The globe may have made the planet even when Back leaves the coordinates
-        // unchanged. Let map_ask replace a placeholder, without restarting Make planet.
-        if !map.made && map.asked.as_ref().is_some_and(|a| !a.make) {
-            map.asked = None;
-            page.set_changed();
+        if d.begin && d.picked.is_some() {
+            // (a saved game of the same planet is asked about first, as Start game asks)
+            super::begin(&mut page);
+            page.focus = super::Focus::Begin;
         }
         commands.remove_resource::<isostate_planet::Target>();
     }
@@ -143,34 +152,31 @@ pub(super) struct GlobeShot {
     stage: Stage,
     /// when On the globe was pressed, for its opening time
     opened: Option<std::time::Instant>,
-    /// the frame something was last done at, and the map's turn before Choose
+    /// the frame something was last done at
     at: u32,
-    turn: u64,
     /// the frames' times, s, and when they began, for `time`
     frames: Vec<f32>,
     began: Option<std::time::Instant>,
     last: Option<std::time::Instant>,
-    /// the globe's picture asked for
+    /// the picture being taken asked for
     asked: bool,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
 enum Stage {
-    /// the page up, its map made (and its planet, with `make`)
+    /// the page up
     #[default]
     Page,
     /// the globe opened, waiting for its planet and its pipelines
     Opening,
-    /// a region picked east of the game's own, its outline being drawn
-    Picked,
     /// the frames timed (`time`)
     Timing,
     /// the globe's picture taken
     Shot,
-    /// Choose this region pressed, the page waiting for the region's map
-    Back,
-    /// the page's picture come back asked for
-    BackShot,
+    /// a region picked east of the game's own, its outline being drawn, and its picture taken
+    Picked,
+    /// Start here pressed: the game begun there, with a picture of its own
+    Begun,
     Done,
 }
 
@@ -182,31 +188,32 @@ fn timing_words(frames: &[f32]) -> String {
     format!("{} frames, median {:.2} ms, 90th {:.2} ms, 95th {:.2} ms, 99th {:.2} ms, longest {:.2} ms", ms.len(), at(0.5), at(0.9), at(0.95), at(0.99), ms.last().copied().unwrap_or(0.0))
 }
 
-/// The picture's path with `-back` before its extension: the page come back.
-fn back_path(path: &str) -> String {
+/// The picture's path with `-WORD` before its extension.
+fn beside(path: &str, word: &str) -> String {
     let p = std::path::Path::new(path);
-    p.with_file_name(format!("{}-back.png", p.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default())).to_string_lossy().into_owned()
+    p.with_file_name(format!("{}-{word}.png", p.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default())).to_string_lossy().into_owned()
 }
 
-/// With nobody at the page: the page up and its map made, On the globe
-/// pressed, the planet and the pipelines waited for (up to ten minutes),
-/// with `globe-pick` a region picked 3° east of the game's own, with `time`
-/// the frames timed (`still`: the film paused; else playing), then the
-/// globe's picture; with `globe-pick` Choose this region pressed and a
-/// picture of the page come back with the region on its map (`PATH-back.png`).
+/// With nobody at the page: the page up, On the globe pressed, the planet and
+/// the pipelines waited for (up to ten minutes), with `flat` the planet drawn
+/// flat and with `settings` its settings open, with `time` the frames timed
+/// (`still`: the film paused; else playing), then the globe's picture; with
+/// `globe-pick` a region picked 3° east of the game's own and its picture
+/// (`PATH-pick.png`), then Start here pressed, the game begun there with a
+/// picture of its own (`PATH-game.png`).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn shoot(
     mut commands: Commands,
     mut g: ResMut<GlobeShot>,
     mut s: ResMut<Shooting>,
-    page: Res<Page>,
-    map: Res<MapState>,
+    mut page: ResMut<Page>,
     wn: Res<crate::whats_new::WhatsNew>,
     waiting: Res<crate::PipelinesWaiting>,
-    ask: Option<Res<Ask>>,
     view: Option<ResMut<isostate_planet::View>>,
     mut open: MessageWriter<Open>,
     mut exit: MessageWriter<AppExit>,
+    mut loading: ResMut<crate::loading::Loading>,
+    mut next: ResMut<NextState<crate::program::Program>>,
 ) {
     s.frames += 1;
     let frames = s.frames;
@@ -214,7 +221,6 @@ pub(super) fn shoot(
     let held = *s.held.get_or_insert_with(std::time::Instant::now);
     let secs = page.t0.elapsed().as_secs_f32();
     let pending = waiting.pending();
-    let mapped = map.turn > 0 && map.shown == Some((map.turn, true));
     let shot = |commands: &mut Commands, path: &str| {
         if let Some(parent) = std::path::Path::new(path).parent().filter(|p| !p.as_os_str().is_empty()) {
             let _ = std::fs::create_dir_all(parent);
@@ -222,21 +228,50 @@ pub(super) fn shoot(
         let _ = std::fs::remove_file(path);
         commands.spawn(Screenshot::image(image.clone())).observe(save_to_disk(path.to_string()));
     };
+    // a picture asked for, then waited for on the disk: Some(true) once it is there
+    let taken = |g: &mut GlobeShot, commands: &mut Commands, path: &str, exit: &mut MessageWriter<AppExit>| -> Option<bool> {
+        if !g.asked {
+            if frames < g.at + 12 || pending > 0 && frames < g.at + 600 {
+                return None;
+            }
+            shot(commands, path);
+            g.asked = true;
+            g.at = frames;
+            return None;
+        }
+        let there = std::path::Path::new(path).exists();
+        if !there && frames < g.at + 300 {
+            return None;
+        }
+        if !there {
+            eprintln!("the picture was not written: {path}");
+            exit.write(AppExit::from_code(1));
+            return Some(false);
+        }
+        eprintln!("the globe's picture is in {path} ({secs:.1} s after the program started)");
+        g.asked = false;
+        g.at = frames;
+        Some(true)
+    };
     match g.stage {
         Stage::Page => {
-            let limit = if s.ask.make { 600.0 } else { 45.0 };
-            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && mapped;
-            if frames < 20 || (!ready && held.elapsed().as_secs_f32() < limit) {
+            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0;
+            if frames < 20 || (!ready && held.elapsed().as_secs_f32() < 45.0) {
                 return;
             }
-            eprintln!("the start page at {secs:.1} s: its map made ({}), planets made {} by the page and {} by the globe; On the globe pressed", page.choices.args().join(" "), isostate_core::globeland::planets_made(), isostate_planet::planets_made());
+            eprintln!("the start page at {secs:.1} s ({}), planets made {} by the page and {} by the globe; On the globe pressed", page.choices.args().join(" "), isostate_core::globeland::planets_made(), isostate_planet::planets_made());
             open.write(Open);
             g.opened = Some(std::time::Instant::now());
             g.stage = Stage::Opening;
             g.at = frames;
         }
         Stage::Opening => {
-            let Some(mut view) = view else { return };
+            let Some(mut view) = view else {
+                if g.opened.is_some_and(|t| t.elapsed().as_secs_f32() > 5.0) && frames % 300 == 0 {
+                    eprintln!("the globe at {secs:.1} s: not open");
+                }
+                return;
+            };
             if view.globe.is_none() {
                 if frames % 300 == 0 {
                     eprintln!("the globe at {secs:.1} s: {}", view.said);
@@ -258,19 +293,12 @@ pub(super) fn shoot(
                 isostate_core::globeland::planets_made(),
                 isostate_planet::planets_made()
             );
-            if s.ask.globe_pick {
-                let home = view.globe.as_ref().and_then(|gl| gl.home).unwrap_or((0.0, 0.0));
-                isostate_planet::pick(&mut view, home.0, home.1 + 3.0);
-                g.stage = Stage::Picked;
-            } else {
-                g.stage = if s.ask.time { Stage::Timing } else { Stage::Shot };
+            if s.ask.flat {
+                view.flat = true;
+                let t = view.today();
+                isostate_planet::set_time(&mut view, t);
             }
-            g.at = frames;
-        }
-        Stage::Picked => {
-            if frames < g.at + 12 || pending > 0 && frames < g.at + 600 {
-                return;
-            }
+            view.settings_open = s.ask.screen == Screen::Settings;
             g.stage = if s.ask.time { Stage::Timing } else { Stage::Shot };
             g.at = frames;
         }
@@ -299,75 +327,54 @@ pub(super) fn shoot(
             g.at = frames;
         }
         Stage::Shot => {
-            // (a few frames for what changed to be drawn, then the picture, then its file)
-            if !g.asked {
-                if frames < g.at + 12 || pending > 0 && frames < g.at + 600 {
-                    return;
+            let path = s.ask.path.clone();
+            match taken(&mut g, &mut commands, &path, &mut exit) {
+                None => {}
+                Some(false) => g.stage = Stage::Done,
+                Some(true) if !s.ask.globe_pick => {
+                    g.stage = Stage::Done;
+                    exit.write(AppExit::Success);
                 }
-                shot(&mut commands, &s.ask.path);
-                g.asked = true;
-                g.at = frames;
-                return;
+                Some(true) => {
+                    let Some(mut view) = view else { return };
+                    let home = view.globe.as_ref().and_then(|gl| gl.home).unwrap_or((0.0, 0.0));
+                    isostate_planet::pick(&mut view, home.0, home.1 + 3.0);
+                    g.stage = Stage::Picked;
+                }
             }
-            let there = std::path::Path::new(&s.ask.path).exists();
-            if !there && frames < g.at + 300 {
-                return;
-            }
-            if !there {
-                eprintln!("the picture of the globe was not written: {}", s.ask.path);
-                exit.write(AppExit::from_code(1));
-                return;
-            }
-            eprintln!("the globe's picture is in {} ({secs:.1} s after the program started)", s.ask.path);
-            if !s.ask.globe_pick {
-                g.stage = Stage::Done;
-                exit.write(AppExit::Success);
-                return;
-            }
-            // Choose this region, as a click would press it
-            let Some(mut view) = view else { return };
-            let at = isostate_planet::picked_at(&view);
-            eprintln!("Choose this region pressed: {at:?}");
-            isostate_planet::leave_with(&mut view, at);
-            g.turn = map.turn;
-            g.stage = Stage::Back;
-            g.at = frames;
         }
-        Stage::Back => {
-            // the page back, its map of the region chosen made and shown
-            let made = ask.is_none() && map.turn > g.turn && mapped && map.made;
-            if !(made && pending == 0 && frames >= g.at + 12) && frames < g.at + 1800 {
-                return;
+        Stage::Picked => {
+            let path = beside(&s.ask.path, "pick");
+            match taken(&mut g, &mut commands, &path, &mut exit) {
+                None => {}
+                Some(false) => g.stage = Stage::Done,
+                Some(true) => {
+                    // Start here, as a click would press it
+                    let Some(mut view) = view else { return };
+                    let at = isostate_planet::picked_at(&view);
+                    eprintln!("Start here pressed: {at:?}");
+                    isostate_planet::leave_with(&mut view, at, true);
+                    g.stage = Stage::Begun;
+                    g.at = frames;
+                }
             }
-            if !made {
-                eprintln!("the page's map of the region chosen was not made in time");
-            }
-            eprintln!(
-                "the start page back at {secs:.1} s, its focus {:?}, settings open {}; its command line: {}; planets made {} by the page and {} by the globe",
-                page.focus,
-                page.screen == Screen::Planet,
-                super::command_line(&super::program(), &page.args()),
-                isostate_core::globeland::planets_made(),
-                isostate_planet::planets_made()
-            );
-            shot(&mut commands, &back_path(&s.ask.path));
-            g.stage = Stage::BackShot;
-            g.at = frames;
         }
-        Stage::BackShot => {
-            let path = back_path(&s.ask.path);
-            let there = std::path::Path::new(&path).exists();
-            if !there && frames < g.at + 300 {
+        Stage::Begun => {
+            // the page has the region and has begun the game there (`back`): with a picture of the game
+            let Some(mut args) = page.go.clone() else {
+                if frames > g.at + 60 {
+                    eprintln!("Start here began no game: {}", page.said.clone().unwrap_or_default());
+                    exit.write(AppExit::from_code(1));
+                    g.stage = Stage::Done;
+                }
                 return;
-            }
-            if !there {
-                eprintln!("the picture of the page come back was not written: {path}");
-                exit.write(AppExit::from_code(1));
-                return;
-            }
-            eprintln!("the page come back is in {path} ({secs:.1} s after the program started)");
+            };
+            let game = beside(&s.ask.path, "game");
+            eprintln!("the start page begins: {} (and --shot {game} for the picture)", super::command_line(&super::program(), &args));
+            args.extend(["--shot".to_string(), game]);
+            page.go = Some(args.clone());
             g.stage = Stage::Done;
-            exit.write(AppExit::Success);
+            crate::loading::begin(&mut loading, &mut next, args, false);
         }
         Stage::Done => {}
     }
@@ -380,10 +387,7 @@ mod tests {
 
     /// Every field of the page, as its words: two pages with the same words are the same page.
     fn every_field(p: &Page) -> String {
-        format!(
-            "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
-            p.choices, p.saves, p.focus, p.screen, p.said, p.mode, p.typing, p.naming, p.go, p.confirm, p.t0, p.make, p.view
-        )
+        format!("{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}", p.choices, p.saves, p.focus, p.screen, p.said, p.mode, p.typing, p.naming, p.go, p.confirm, p.t0)
     }
 
     /// The page's side of the globe, with no window and no globe: the view's leaving is played by
@@ -394,14 +398,14 @@ mod tests {
         app.add_message::<Open>().add_message::<PlanetDone>().init_resource::<isostate_planet::Busy>();
         app.add_systems(Update, (pressed, open.after(presses), back, shown, pace).chain());
         app.add_systems(Update, presses.run_if(awake));
-        app.init_resource::<MapState>();
         app.insert_resource(page);
         app
     }
 
-    fn leave(app: &mut App, picked: Option<(f64, f64)>) {
-        app.world_mut().remove_resource::<Ask>();
-        app.world_mut().write_message(PlanetDone { picked });
+    /// The view left, as it leaves: on the planet it was asked for unless `seed` says another.
+    fn leave(app: &mut App, picked: Option<(f64, f64)>, seed: Option<u64>, start: usize, begin: bool) {
+        let ask = app.world_mut().remove_resource::<Ask>().expect("the globe is open");
+        app.world_mut().write_message(PlanetDone { picked, seed: seed.unwrap_or(ask.seed), globe: ask.globe.clone(), start, begin });
         app.update();
     }
 
@@ -427,61 +431,52 @@ mod tests {
     }
 
     #[test]
-    fn back_refreshes_a_placeholder_but_leaves_a_region_or_a_planet_being_made_alone() {
-        for (made, making) in [(false, false), (true, false), (false, true)] {
-            let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
-            if making {
-                page.make = Some(island_map::planet_of(&page.map_ask()));
-            }
-            let ask = page.map_ask();
-            let mut app = page_app(page);
-            app.insert_resource(MapState { made, asked: Some(ask.clone()), ..default() });
-            app.update();
-            leave(&mut app, None);
-            let map = app.world().resource::<MapState>();
-            assert_eq!(map.asked.is_none(), !made && !making);
-            assert_eq!(app.world().resource::<Page>().map_ask(), ask);
-        }
-    }
-
-    #[test]
-    fn the_globe_opened_and_left_leaves_the_page_as_it_was_but_for_the_region_chosen() {
+    fn the_globe_opened_and_left_leaves_the_page_as_it_was_but_for_what_was_chosen_on_it() {
         let choices = Choices { seed: 11, ..Choices::default() };
         let mut page = Page { focus: Focus::Globe, ..crate::start_page::tests::page_of(choices, vec![]) };
-        page.choices.step(Field::Knob(1), 1);
+        page.choices.island.knobs.insert("land".into(), 0.4);
         let before = every_field(&page);
         let mut app = page_app(page);
         app.update();
-        // On the globe: the view's ask from the page's choices, as a guest; the page untouched
+        // On the globe: the view's ask from the page's choices, as a guest, with the page's starts; the page untouched
         app.world_mut().write_message(Open);
         app.update();
         let ask = app.world().get_resource::<Ask>().expect("On the globe puts the view's ask in the world").clone();
         assert!(ask.guest && ask.seed == 11 && !ask.fresh);
-        assert_eq!(ask.globe.knobs.get("land"), Some(&0.4), "the knob turned on the page is the globe's");
+        assert_eq!(ask.globe.knobs.get("land"), Some(&0.4), "the page's knob is the globe's");
         assert!(ask.globe.arcshore, "the globe is the game's land");
+        assert_eq!(ask.starts, crate::start_page::starts().iter().map(|s| s.name.to_string()).collect::<Vec<_>>());
         assert_eq!(every_field(app.world().resource::<Page>()), before, "opening the globe touched the page");
         // a second On the globe while it is open asks nothing more
         app.world_mut().write_message(Open);
         app.update();
         // Back: the page as it was, field for field
-        leave(&mut app, None);
+        leave(&mut app, None, None, 0, false);
         assert!(app.world().get_resource::<Ask>().is_none());
         assert_eq!(every_field(app.world().resource::<Page>()), before, "Back changed the page");
-        // a region chosen: only the region changes, and the command line carries it as the view rounds it
+        // a region and another start chosen, and Back: only they change, and the command line carries them
         app.world_mut().write_message(Open);
         app.update();
-        leave(&mut app, Some((12.346, -40.0)));
+        let last = crate::start_page::starts().len() - 1;
+        leave(&mut app, Some((12.346, -40.0)), None, last, false);
         let after = app.world().resource::<Page>();
-        let mut want = crate::start_page::tests::page_of(after.choices.clone(), vec![]);
-        want.choices.island.lat = None;
-        want.choices.island.lon = None;
-        let mut was = Page { focus: Focus::Globe, ..crate::start_page::tests::page_of(Choices { seed: 11, ..Choices::default() }, vec![]) };
-        was.choices.step(Field::Knob(1), 1);
-        assert_eq!(want.choices, was.choices, "a region chosen changed more than the region");
-        assert_eq!((after.choices.island.lat, after.choices.island.lon), (Some(12.346), Some(-40.0)));
-        let args = after.choices.args().join(" ");
-        assert!(args.contains("--island land=0.4,lat=12.346,lon=-40"), "{args}");
-        assert!(after.screen == Screen::Planet && after.focus == Focus::Globe && after.said.is_none() && after.go.is_none());
+        assert_eq!((after.choices.island.lat, after.choices.island.lon, after.choices.start), (Some(12.346), Some(-40.0), last));
+        assert!(after.choices.args().join(" ").contains("--island land=0.4,lat=12.346,lon=-40"), "{:?}", after.choices.args());
+        assert!(after.focus == Focus::Globe && after.said.is_none() && after.go.is_none());
+        // another planet looked at and left: its number, and no region of the planet before
+        app.world_mut().write_message(Open);
+        app.update();
+        leave(&mut app, None, Some(12), last, false);
+        let after = app.world().resource::<Page>();
+        assert_eq!((after.choices.seed, after.choices.island.lat), (12, None));
+        // Start here: the game begun there at once, on the start chosen
+        app.world_mut().write_message(Open);
+        app.update();
+        leave(&mut app, Some((5.5, 20.0)), None, 0, true);
+        let after = app.world().resource::<Page>();
+        let go = after.go.clone().expect("Start here begins the game").join(" ");
+        assert!(go.starts_with("--new") && go.contains("--seed 12") && go.contains("lat=5.5,lon=20"), "{go}");
+        assert_eq!(after.choices.start, 0);
     }
 
     /// While the globe is busy (its film playing, its planet being made) the page keeps its full
@@ -501,8 +496,8 @@ mod tests {
     }
 
     #[test]
-    fn the_globes_picture_comes_back_beside_the_pages() {
-        assert_eq!(back_path("out/globe.png"), std::path::Path::new("out").join("globe-back.png").to_string_lossy());
+    fn the_globes_pictures_come_beside_the_pages() {
+        assert_eq!(beside("out/globe.png", "pick"), std::path::Path::new("out").join("globe-pick.png").to_string_lossy());
         let w = timing_words(&[0.010, 0.012, 0.011, 0.030]);
         assert!(w.starts_with("4 frames, median 12.00 ms") && w.contains("95th 30.00 ms"), "{w}");
     }
