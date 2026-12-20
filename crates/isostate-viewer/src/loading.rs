@@ -131,7 +131,7 @@ fn enter(mut commands: Commands, mut loading: ResMut<Loading>, begin: Res<Begin>
     loading.waits_for_view = None;
     if let Some((seed, p)) = land {
         title = format!("Planet {seed}");
-        let ask = isostate_planet::Ask { seed, globe: p.land.globe.clone(), fresh: false, guest: true, watch: true };
+        let ask = isostate_planet::Ask { seed, globe: p.land.globe.clone(), fresh: false, guest: true, watch: true, starts: Vec::new(), start: 0 };
         let made = isostate_core::globeland::wait_line(&[(seed, &p)]).is_some();
         if made || isostate_planet::at_hand(&ask) {
             if made {

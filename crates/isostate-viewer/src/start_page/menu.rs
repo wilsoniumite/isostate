@@ -1,13 +1,11 @@
 //! The first screen and the two small screens reached from it.
-//! The planet and save screens use the page's map and saved-game list.
+//! The save screen uses the page's saved-game list; the planet is the globe's (globe.rs).
 
 use super::*;
 
 #[derive(Component)]
 pub(super) struct Back;
 
-#[derive(Component)]
-pub(super) struct ChangePlanet;
 
 /// Lexi's painting of the red house and the thatched cottage is the
 /// largest entry in the game's icon, stored as a 256-pixel PNG.
@@ -51,7 +49,7 @@ pub(super) fn home(root: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Pag
             for (label, item, aside) in [
                 ("Start game", Some(Focus::Start), ""),
                 ("Continue", Some(Focus::Continue), recent.as_deref().unwrap_or(resume)),
-                ("Generate planet", Some(Focus::Generate), ""),
+                ("On the globe", Some(Focus::Globe), "Choose a planet and region"),
                 ("Load game", Some(Focus::Load), ""),
                 ("Edit physics", None, "Coming soon"),
                 ("Settings", Some(Focus::Settings), ""),
@@ -73,7 +71,9 @@ pub(super) fn home(root: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Pag
                     ..default()
                 }, BackgroundColor(fill), BorderColor::all(Color::NONE)));
                 if let Some(item) = active {
-                    button.insert((Interaction::default(), FocusPolicy::Block, Focusable(item), Press::Menu(item)));
+                    // (the globe is opened by globe.rs, from its own press)
+                    let press = if item == Focus::Globe { Press::Globe } else { Press::Menu(item) };
+                    button.insert((Interaction::default(), FocusPolicy::Block, Focusable(item), press));
                     if !primary {
                         button.insert(ui::Hoverable);
                     }
