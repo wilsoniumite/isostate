@@ -2028,7 +2028,8 @@ pub struct YearMeshes {
     /// and there, how far each spot of the year's wild land is the woods' floor and how far the
     /// open ground, over their means, on the kinds of ground's grid (sites.rs `SiteGrid::floors`,
     /// `lay_floors`): the woods' floor and its flowers under the trees, the open ground and its
-    /// flowers in the glades, the pastures and the heaths (terrain.wesl `conditions_ground`)
+    /// flowers in the glades and the heaths, and the pastures' grass, which is grazed and has none
+    /// (terrain.wesl `conditions_ground`)
     pub floors: Option<Vec<[f32; 2]>>,
     /// and each of the catalogue's plants drawn there, by its place among the field's, as it is
     /// drawn (`Clickable`), for a click to say what it is (what_here.rs)
