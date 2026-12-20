@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.8.0-dev
 
-**The land is alive.** Trees, flowers and animals of real kinds grow where their weather suits them. A click on one names it. Hold O to see the ground as it was. Lexi made them, and thousands of animals now roam the land paying no rent.
+**The land is alive.** Trees, flowers and animals of real kinds grow where the planet's weather suits them. A click on one names it. Hold O to see the ground as it was. Lexi made them, and thousands of animals now roam the land paying no rent.
 
 **The seasons keep the region's own calendar.** South of the equator, January is summer: the trees in leaf and the sun high. Snow lies on the roofs only where the winter is cold enough to keep it. Where the winter is mild, the fields follow the wet and dry seasons instead. The roofs had been keeping an English winter out of habit.
 
