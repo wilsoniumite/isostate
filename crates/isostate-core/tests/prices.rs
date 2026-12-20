@@ -238,7 +238,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
                 // (the works the month's line runs short, where the merchants' brake bit until
                 // 20 December 2026)
                 let fi: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_K[f] > 1e-9).collect();
-                biting += fi.iter().filter(|&&f| line::run_share(&s.st, f) < 1.0).count();
+                biting += fi.iter().filter(|&&f| isostate_core::line::run_share(&s.st, f) < 1.0).count();
                 let mut plain = s.st.clone();
                 plain.plain_bisection = true;
                 step_month(&mut plain, &C, &P);

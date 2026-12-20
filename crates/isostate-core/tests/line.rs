@@ -9,11 +9,11 @@ use isostate_core::*;
 
 /// Play `years` with the line checked every month, and give back the worst
 /// month of each measure and how many prices were set.
-fn checked(P: &params::Params, C: content::Content, years: i64) -> (line::Held, usize, i64) {
-    line::set_check(true);
+fn checked(P: &params::Params, C: content::Content, years: i64) -> (isostate_core::line::Held, usize, i64) {
+    isostate_core::line::set_check(true);
     let mut s = sim::start(P, C);
     let end = s.year + years;
-    let mut worst = line::Held::default();
+    let mut worst = isostate_core::line::Held::default();
     let mut months = 0;
     while s.year < end {
         for month in 0..12 {
@@ -28,7 +28,7 @@ fn checked(P: &params::Params, C: content::Content, years: i64) -> (line::Held, 
         }
         sim::end_year(&mut s);
     }
-    line::set_check(false);
+    isostate_core::line::set_check(false);
     (worst, months, s.year)
 }
 

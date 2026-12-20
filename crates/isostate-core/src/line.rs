@@ -1229,10 +1229,10 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                         cost += h.heat * heat_unit(st, C, P, t, None, &p, &priced);
                     }
                     let unit = cost / (1.0 - spread);
-                    // a works that could be built for less than the hand's cost, its plant
-                    // at the rate and wear, caps the price, and no hand works below its cost
-                    let built = next_works(st, C, P, t, g, &p, spread, &priced);
-                    if ok && unit.is_finite() && unit > 0.0 && !(built < unit) {
+                    // (a works that could be built for less capping the hand's price was tried on
+                    // 20 December 2026: with no hand below it, works were asked for without end,
+                    // 76,000 of them on planet 1 by 1775; see the state page)
+                    if ok && unit.is_finite() && unit > 0.0 {
                         lists[t].push(ways.len());
                         ways.push(Way { from: From::Hand, town: t, cost: unit, cap: f64::INFINITY });
                     }
