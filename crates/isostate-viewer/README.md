@@ -15,7 +15,7 @@ cargo run -p isostate-viewer --release -- --help                # every option
 
 ## The start page
 
-With no arguments the start page opens (`src/start_page.rs`, `start_page/menu.rs`): Start game, Continue, Generate planet, Load game, Credits. Start game and Generate planet share one setup screen. Planet settings shows a small map of the region; **On the globe** opens the planet's own view in the same window (`start_page/globe.rs`, the `isostate-planet` crate). Starting a game starts the program again with the chosen arguments and closes the page. `--start-page` opens it from anywhere.
+With no arguments the start page opens (`src/start_page.rs`, `start_page/menu.rs`): Start game, Continue, On the globe, Load game, Settings, Credits. Start game opens the new game's card. **On the globe**, on the menu and on that card, opens the planet's own view in the same window (`start_page/globe.rs`, the `isostate-planet` crate): the only place a planet and its region are seen and chosen, as a globe or a flat map, with the planet's number and settings, and the start. Its **Start here** begins the game on the region picked. A game is begun in the same window (`program.rs`). `--start-page` opens the page from anywhere.
 
 ### Island settings
 
@@ -70,7 +70,7 @@ The small map is made off the main thread (`island_map.rs`). While + and − are
 | `--shots DIR [--shots-compare OLD]` | play the game, take the standard shots (`src/shots.rs`) with a contact sheet; beside an older set |
 | `--compare-shots A B`, `--compare A B [DIFF]` | two sets, or two pictures, compared in numbers |
 | `--land-shots DIR` | the far views of the land |
-| `--page-shot PATH[,planet\|load\|...]` | the start page |
+| `--page-shot PATH[,globe\|globe-pick\|load\|...]` | the start page, and the globe opened from it |
 | `--script "STEPS"` | keys, clicks, waits and pictures, played in order; prints what happened (`src/script.rs` lists the steps) |
 | `--describe X,Z`, `--probe X,Z` | what a click would show; a text map of what is drawn round a spot |
 | `--lab SHEET --out DIR` | contact sheets of the generators ([isostate-gen](../isostate-gen/README.md), "Contact sheets") |

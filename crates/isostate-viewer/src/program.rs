@@ -59,6 +59,11 @@ pub struct AtMenu;
 
 impl ComputedStates for AtMenu {
     type SourceStates = Program;
+    /// Menu to Planet and back is no leaving of the menu. Bevy runs a computed state's OnExit and
+    /// OnEnter when it is computed again to the same value unless told not to, and the menu's
+    /// sweep then took the globe away in the frame it opened and laid the page again: On the
+    /// globe did nothing (Stella's playtest, 20 December 2026).
+    const ALLOW_SAME_STATE_TRANSITIONS: bool = false;
     fn compute(p: Program) -> Option<Self> {
         matches!(p, Program::Menu | Program::Planet).then_some(AtMenu)
     }
@@ -369,5 +374,37 @@ mod tests {
         app.update();
         app.update();
         assert_eq!((app.world().resource::<Ran>().program, app.world().resource::<Ran>().game), (1, 1));
+    }
+
+    #[derive(Resource)]
+    struct OpenedOnThePage;
+
+    /// The globe opened over the page (Menu to Planet) and closed again neither ends nor begins the
+    /// menu: what the menu made stays, and its sweep does not run. It did, and the globe went in
+    /// the frame it came.
+    #[test]
+    fn the_globe_opened_over_the_page_leaves_the_menu_standing() {
+        #[derive(Resource, Default)]
+        struct Menus(u32);
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin));
+        app.init_resource::<Menus>();
+        plugin(&mut app, Program::Menu);
+        app.add_systems(OnEnter(AtMenu), |mut m: ResMut<Menus>| m.0 += 1);
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(app.world().resource::<Menus>().0, 1);
+        app.world_mut().insert_resource(OpenedOnThePage);
+        app.world_mut().resource_mut::<NextState<Program>>().set(Program::Planet);
+        app.update();
+        app.update();
+        assert_eq!(*app.world().resource::<State<Program>>().get(), Program::Planet);
+        assert!(app.world().contains_resource::<OpenedOnThePage>(), "opening the globe swept the menu's things away");
+        app.world_mut().resource_mut::<NextState<Program>>().set(Program::Menu);
+        app.update();
+        app.update();
+        assert!(app.world().contains_resource::<OpenedOnThePage>(), "closing the globe swept the menu's things away");
+        assert_eq!(app.world().resource::<Menus>().0, 1, "the menu was begun again");
     }
 }

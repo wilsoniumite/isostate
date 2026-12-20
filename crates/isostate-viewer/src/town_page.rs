@@ -15,6 +15,7 @@ use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
 
 use crate::replay::Replay;
+use crate::spark::{Spark, Src, TownOf};
 use crate::ui::{self, text, INK, MUTED, RULE};
 use crate::{Data, Pick, Picked, Timeline, UiFont};
 
@@ -62,10 +63,18 @@ fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<
 /// (`measure::sends_term`), resting on the line shows a map mark after the term, which sends it
 /// to the map.
 pub fn term(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, value: &str) {
+    term_tip(p, f, label, value, None);
+}
+
+/// `term`, with a tooltip on the line: its words, and the figure's history where it has one (spark.rs).
+pub fn term_tip(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, value: &str, tip: Option<crate::tips::Tip>) {
     let sends = crate::overlay::measure::sends_term(label);
     let mut line = p.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(10.0), ..default() });
     if sends {
         line.insert((Interaction::default(), crate::overlay::MarkRow));
+    }
+    if let Some(tip) = tip {
+        line.insert((Interaction::default(), tip));
     }
     line.with_children(|row| {
         row.spawn((text(f, label, 14.0, MUTED), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
@@ -100,6 +109,11 @@ fn tip(term: &str, says: &str) -> crate::tips::Tip {
     crate::tips::Tip::new(term, crate::tips::TipBody { term: term.to_string(), says: crate::words::glossary().pieces(says, None), ..default() })
 }
 
+/// A tooltip of words with a figure's history under them.
+fn spark_tip(term: &str, says: &str, spark: Spark) -> crate::tips::Tip {
+    crate::tips::Tip::new(term, crate::tips::TipBody { term: term.to_string(), says: crate::words::glossary().pieces(says, None), spark: Some(spark), ..default() })
+}
+
 /// When the town was founded: its year, or "before" the run's first year for one older than the run.
 pub fn founded(r: &Replay, t: usize) -> String {
     let town = &r.header.towns[t];
@@ -110,10 +124,13 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t:
     let i = k * r.n_towns + t;
     let year = r.y0 + k as i32;
     term(p, f, "Founded", &founded(r, t));
-    p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, tip("People", "Market area: everyone who buys and sells at the town's market, in the town and the country round it. Town: those who live on its built ground."))).with_children(|p| {
-        term(p, f, "Market area", &crate::fmt_pop(r.town_pop.get(i).copied().unwrap_or(0.0)));
-        term(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)));
-    });
+    // each figure with its history in its tooltip (spark.rs)
+    let people = |term: &str, says: &str, of: TownOf| spark_tip(term, says, Spark::one(Src::Town(t, of)));
+    term_tip(p, f, "Market area", &crate::fmt_pop(r.town_pop.get(i).copied().unwrap_or(0.0)), Some(people("Market area", "Everyone who buys and sells at the town's market, in the town and the country round it.", TownOf::People)));
+    term_tip(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)), Some(people("Town", "Those who live on its built ground.", TownOf::Dwellers)));
+    if let Some(w) = r.town_wage.get(i).copied().filter(|w| w.is_finite() && *w > 0.0) {
+        term_tip(p, f, "Wage", &crate::overlay::coin(w), Some(people("Wage", "What a month's work pays in the town and its market area, on the mean.", TownOf::Wage)));
+    }
     if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
         p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."), crate::overlay::MarkRow)).with_children(|row| {
             row.spawn((text(f, "Methods", 14.0, MUTED), TextLayout::default().with_no_wrap()));
