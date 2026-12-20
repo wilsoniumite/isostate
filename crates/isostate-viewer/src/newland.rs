@@ -165,6 +165,10 @@ pub struct NewLand {
     /// what each cell's living things grow from, as the core made it, in a game played on a
     /// planet (none in a recorded run, whose record keeps none, or on the showcase's land)
     pub living: Option<std::sync::Arc<Living>>,
+    /// the region's own year, from the core's months of its land, in a game played on a planet
+    /// (`region_year::RegionYear::of_land`; laid by live.rs, which knows the planet's tilt); none
+    /// in a recorded run, whose record keeps no months, and the island's year is drawn
+    pub year: Option<crate::region_year::RegionYear>,
 }
 
 /// What the core made each cell's living things grow from (conditions.rs `of_land`): its months,
@@ -312,6 +316,7 @@ impl NewLand {
                 _ => None,
             },
             deposits: std::sync::Arc::new(lf.deposits.clone()),
+            year: None,
         }
     }
 

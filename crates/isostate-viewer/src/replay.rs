@@ -1378,6 +1378,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                 middles: Default::default(),
                 living: None,
                 deposits: Default::default(),
+                year: None,
             }))
         }
         Some(_) => {

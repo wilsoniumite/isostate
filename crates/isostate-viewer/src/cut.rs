@@ -722,6 +722,7 @@ mod tests {
             middles: Default::default(),
             deposits: Default::default(),
             living: None,
+            year: None,
         };
         let mut d = isostate_core::prospect::Deposit::none("coal", 0.18);
         d.set(0, 1.0, 100.0, 0.0);

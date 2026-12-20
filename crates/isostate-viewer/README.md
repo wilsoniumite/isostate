@@ -60,7 +60,7 @@ The small map is made off the main thread (`island_map.rs`). While + and − are
 | `--load FILE`, `--save FILE`, `--keep` | which save to go on with or keep in |
 | `--to YEAR`, `--advance N`, `--year Y` | the last year; play N years first; open on year Y |
 | `--town NAME`, `--at X,Z`, `--yaw`, `--pitch`, `--dist` | where the camera starts |
-| `--overlay NAME`, `--pick X,Z`, `--season F` | a map view; a spot clicked; the season held |
+| `--overlay NAME`, `--pick X,Z`, `--season F` | a map view; a spot clicked; the season held, of the region's own year (0 its midwinter, 0.5 its midsummer) |
 | `--relief R` | hills drawn R times taller (1 to 3). Every number shown stays true |
 | `--look FILE` | a look file laid over the standard one |
 | `--fps 30\|60\|screen`, `--size WxH` | frame cap; window or picture size |

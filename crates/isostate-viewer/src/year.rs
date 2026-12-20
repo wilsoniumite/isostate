@@ -900,7 +900,10 @@ pub fn rebuild_year(
         // queued in the hand-over's order (`hand_over`); of each group of trees, what is
         // green all year and whichever of its leaves and its bare limbs the season has out
         // show, and the other is hidden until the season turns
-        let phase = season_phase(&season, forced.0);
+        // (the broadleaves by the region's own year, a season held on the command line a season of
+        // it: region_year.rs)
+        let region = crate::region_year::of(&data.r);
+        let phase = region.leaves(season_phase(&season, forced.0.map(|s| region.date_of(s))));
         let banked = hand.in_pieces();
         let (pieces, rest, corners, kept) = queue(MESHES, sc.pieces, &handles.meshes, sc.prints.as_deref(), &sc.sums, &hand.sums, !for_camera, phase, banked);
         if kept > 0 {

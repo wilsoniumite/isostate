@@ -54,7 +54,9 @@ const CANOPY_SHADOW: f32 = 0.6;
 
 // terrain.rs PatchworkParams
 struct PatchworkParams {
-    // phase of the year: 0 midwinter, 0.25 spring, 0.5 summer, 0.75 autumn
+    // the date, the phase of the calendar's year (0 its turn, midwinter on the island): a place's
+    // own months are read at it (`conditions_ground`); the island's looks read `isle` and `cold`,
+    // the region's own year at it (region_year.rs)
     season: f32,
     // map size in cells
     width: f32,
@@ -114,6 +116,12 @@ struct PatchworkParams {
     // view's wash is the other year's, from the fourth and fifth bands of the overlay's
     // texture; below 0, no swipe
     swipe: f32,
+    // the phase of the island's year whose look of growing things the region has on the date
+    // `season` (region_year.rs `isle`): the fields, the grass, the hedges, the heath, the gardens
+    isle: f32,
+    // how deep in its winter's cold the region is, 0 to 1 (region_year.rs `cold`): the frost on
+    // the ground, the snow line come down the hills, the pools frozen
+    cold: f32,
     // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
     // (0 leaves the shore where the mesh crosses the tide)
     sea_shore: f32,
@@ -894,8 +902,13 @@ struct Spot {
     p: vec2<f32>,
     // cells per pixel
     foot: f32,
-    // phase of the year
+    // the date, the phase of the calendar's year, at which a place's own months are read
+    // (`conditions_ground`); and the phase of the island's year whose look the region's own year
+    // has on it, which the island's looks read (region_year.rs `isle`); and how deep in its
+    // winter's cold the region is (`cold`)
     ph: f32,
+    isle: f32,
+    cold: f32,
     // terrain class of the cell and its town density, 0..1
     terr: u32,
     dense: f32,
@@ -1117,7 +1130,7 @@ fn open_field(sp: Spot, pasture: bool) -> vec3<f32> {
     let sv = det / max(length(ju), 1e-6) * BLOCK;
     var c: vec3<f32>;
     if (pasture) {
-        c = meadow_look(u32(hash3(sp.key, 5u, 0u) * 4.0) % 4u, sp.ph).col;
+        c = meadow_look(u32(hash3(sp.key, 5u, 0u) * 4.0) % 4u, sp.isle).col;
         c *= 1.0 + 0.06 * vnoise(sp.p.x * 11.0, sp.p.y * 11.0, 83) * detail(11.0, sp.foot);
     } else {
         // across the strips, which run the long way of the furlong
@@ -1129,7 +1142,7 @@ fn open_field(sp: Spot, pasture: bool) -> vec3<f32> {
         let strip = 0.026;
         let si = floor(x / strip);
         let skey = sp.key * 31u + bitcast<u32>(i32(si)) * 2654435761u;
-        let look = field_look(skey, false, sp.ph, sp.ley, sp.soil);
+        let look = field_look(skey, false, sp.isle, sp.ley, sp.soil);
         c = look.col;
         let fx = fract(x / strip);
         let ridges = cos(TAU * fx * 3.0) * (1.0 - smoothstep(0.25, 0.5, sp.foot * 3.0 / strip));
@@ -1137,11 +1150,11 @@ fn open_field(sp: Spot, pasture: bool) -> vec3<f32> {
         let balk = band(min(fx, 1.0 - fx) * strip, 0.0018, sp.foot);
         c = mix(c, paint.balk.rgb, 0.8 * balk);
         let lod = smoothstep(1.5, 4.0, strip / max(sp.foot, 1e-5));
-        c = mix(fields_far(false, sp.ph, sp.ley, sp.soil), c, lod);
+        c = mix(fields_far(false, sp.isle, sp.ley, sp.soil), c, lod);
     }
     // the headland round the furlong
     let headland = band(sp.edge, 0.005, sp.foot);
-    c = mix(c, grass_season(paint.headland.rgb, sp.ph), 0.85 * headland);
+    c = mix(c, grass_season(paint.headland.rgb, sp.isle), 0.85 * headland);
     c = mix(c, paint.rock.rgb, sp.rock);
     c = mix(c, paint.snow.rgb, sp.snow);
     return c;
@@ -1152,9 +1165,9 @@ fn open_field(sp: Spot, pasture: bool) -> vec3<f32> {
 // drier ground and rushes in the wet breaking the line between them. `near`
 // is 0 well away from the line and 1 at it.
 fn moor_margin(sp: Spot, near: f32) -> vec3<f32> {
-    var c = grass_season(paint.moor_grass.rgb, sp.ph);
+    var c = grass_season(paint.moor_grass.rgb, sp.isle);
     // bracken in drifts that thicken toward the line: green in summer, rust from October to spring
-    let rust = max(smoothstep(0.72, 0.82, sp.ph), 1.0 - smoothstep(0.2, 0.3, sp.ph));
+    let rust = max(smoothstep(0.72, 0.82, sp.isle), 1.0 - smoothstep(0.2, 0.3, sp.isle));
     let fern = mix(paint.bracken.rgb, paint.bracken_autumn.rgb, rust);
     let drift = 0.5 + 0.5 * (0.6 * vnoise(sp.p.x * 5.3 + 1.7, sp.p.y * 5.3 + 4.9, 471) + 0.4 * vnoise(sp.p.x * 13.0, sp.p.y * 13.0, 473));
     let thr = mix(0.78, 0.56, near);
@@ -1172,7 +1185,7 @@ fn fields(sp: Spot, pasture: bool) -> vec3<f32> {
     if (sp.open) {
         return open_field(sp, pasture);
     }
-    let look = field_look(sp.key, pasture, sp.ph, sp.ley, sp.soil);
+    let look = field_look(sp.key, pasture, sp.isle, sp.ley, sp.soil);
     var c = look.col;
     // rows across the field, along one side, fading before they are finer than a pixel
     let r = hash3(sp.key, 47u, 0u);
@@ -1192,7 +1205,7 @@ fn fields(sp: Spot, pasture: bool) -> vec3<f32> {
     c *= 1.0 + look.rows * wave;
     // far away the fields blend into their average
     let lod = smoothstep(1.5, 4.0, sp.size / max(sp.foot, 1e-5));
-    c = mix(fields_far(pasture, sp.ph, sp.ley, sp.soil), c, lod);
+    c = mix(fields_far(pasture, sp.isle, sp.ley, sp.soil), c, lod);
     if (pasture) {
         // tussocks and wetter hollows
         c *= 1.0 + 0.06 * vnoise(sp.p.x * 11.0, sp.p.y * 11.0, 83) * detail(11.0, sp.foot);
@@ -1242,8 +1255,8 @@ fn hedged(c0: vec3<f32>, sp: Spot) -> vec3<f32> {
     c *= 1.0 - 0.18 * shadow * sp.enclosed * dry;
     let cover = band(sp.edge, hw, sp.foot);
     var hc = paint.hedge.rgb;
-    hc = mix(hc, paint.hedge_autumn.rgb, 0.6 * bell(sp.ph, 0.84, 0.1));
-    hc = mix(hc, paint.hedge_winter.rgb, 0.6 * winter(sp.ph));
+    hc = mix(hc, paint.hedge_autumn.rgb, 0.6 * bell(sp.isle, 0.84, 0.1));
+    hc = mix(hc, paint.hedge_winter.rgb, 0.6 * winter(sp.isle));
     // darker and lighter bushes along the hedge, which shows through snow
     hc *= 1.0 + 0.14 * vnoise(sp.p.x * 60.0, sp.p.y * 60.0, 77) * detail(60.0, sp.foot);
     if (wall) {
@@ -1270,7 +1283,7 @@ fn glade(p: vec2<f32>, deep: f32) -> f32 {
 
 // Rough grass and scrub: a glade, a ride, the margin of a wood or a heath.
 fn rough(sp: Spot) -> vec3<f32> {
-    var c = grass_season(paint.rough_grass.rgb, sp.ph);
+    var c = grass_season(paint.rough_grass.rgb, sp.isle);
     let n = vnoise(sp.p.x * 21.0, sp.p.y * 21.0, 441);
     let scrub = spots(n, 0.3, 21.0 * sp.foot, detail(21.0, sp.foot), 0.2);
     c = mix(c, paint.wood_shade.rgb, 0.45 * scrub);
@@ -1289,14 +1302,14 @@ fn wood_floor(sp: Spot) -> vec3<f32> {
     let n = vnoise(sp.p.x * 12.0, sp.p.y * 12.0, 81);
     let shade = spots(n, 0.125, 12.0 * sp.foot, detail(12.0, sp.foot), 0.4);
     var c = mix(paint.wood.rgb, paint.wood_shade.rgb, shade);
-    c = mix(c, paint.wood_spring.rgb, 0.35 * bell(sp.ph, 0.33, 0.12));
-    c = mix(c, paint.wood_autumn.rgb, 0.45 * bell(sp.ph, 0.83, 0.12));
-    c = mix(c, paint.wood_winter.rgb, 0.5 * winter(sp.ph));
+    c = mix(c, paint.wood_spring.rgb, 0.35 * bell(sp.isle, 0.33, 0.12));
+    c = mix(c, paint.wood_autumn.rgb, 0.45 * bell(sp.isle, 0.83, 0.12));
+    c = mix(c, paint.wood_winter.rgb, 0.5 * winter(sp.isle));
     let deep = clamp(sp.wood * 2.0 - 1.0, 0.0, 1.0);
     // under the thin trees of a wood's edge, and all through a small copse,
     // the floor is half grass: it darkens inward, so the floor has no hard
     // rim and a copse of a dozen trees is not a dark stain on its field
-    c = mix(grass_season(paint.rough_grass.rgb, sp.ph), c, 0.5 + 0.5 * smoothstep(0.0, 0.4, deep));
+    c = mix(grass_season(paint.rough_grass.rgb, sp.isle), c, 0.5 + 0.5 * smoothstep(0.0, 0.4, deep));
     // (from far off, where the trees have gone, the wood reads by the canopy
     // they were, painted over its floor: `canopy_at`)
     // glades and rides, which the trees keep out of
@@ -1385,12 +1398,12 @@ fn heath(sp: Spot) -> vec3<f32> {
     let heather_up = 1.0 - 0.85 * smoothstep(0.6, 1.1, hh);
     let gorse_up = 1.0 - smoothstep(0.45, 0.8, hh);
     // heather flowers in late summer, gorse in spring; brown in autumn and winter
-    let bloom = smoothstep(0.52, 0.6, sp.ph) * (1.0 - smoothstep(0.72, 0.8, sp.ph)) * (1.0 - 0.9 * smoothstep(0.75, 1.2, hh));
-    let flower = bell(sp.ph, 0.34, 0.09);
+    let bloom = smoothstep(0.52, 0.6, sp.isle) * (1.0 - smoothstep(0.72, 0.8, sp.isle)) * (1.0 - 0.9 * smoothstep(0.75, 1.2, hh));
+    let flower = bell(sp.isle, 0.34, 0.09);
     // soft drifts where heather grows thicker, a few hundred metres across
     let drift = smoothstep(-0.2, 0.6, vnoise(sp.p.x * 6.0 + 4.1, sp.p.y * 6.0 + 2.3, 19));
     base = mix(base, mix(paint.heather_drift.rgb, paint.heather_drift_bloom.rgb, bloom), (0.22 + 0.14 * bloom) * drift);
-    base = mix(base, paint.heath_brown.rgb, 0.3 * max(winter(sp.ph), bell(sp.ph, 0.86, 0.1)));
+    base = mix(base, paint.heath_brown.rgb, 0.3 * max(winter(sp.isle), bell(sp.isle, 0.86, 0.1)));
     // toward its edge the moor goes to rough grass and bracken, as the
     // pasture beside it does, so the two meet without a line
     let inside = smoothstep(0.5, 0.66, sp.heath);
@@ -1425,7 +1438,7 @@ fn town(sp: Spot) -> vec3<f32> {
     var c = paint.town_earth.rgb;
     // (task D, winter) a garden is dug over from November to March: its green
     // goes to the winter soil of the fields, and the frost lies on that
-    let bare = winter(sp.ph);
+    let bare = winter(sp.isle);
     let garden = mix(paint.garden.rgb, paint.soil_winter.rgb, 0.72 * bare);
     if (k < garden_share) {
         // a garden: beds of green and dug earth
@@ -1463,11 +1476,11 @@ fn town_edge(sp: Spot) -> vec3<f32> {
     if (hills) {
         turf = paint.close_grass_hills.rgb;
     }
-    let grass = grass_season(turf, sp.ph) * (0.95 + 0.1 * k2);
+    let grass = grass_season(turf, sp.isle) * (0.95 + 0.1 * k2);
     var crown = paint.orchard.rgb;
-    crown = mix(crown, paint.orchard_blossom.rgb, 0.7 * bell(sp.ph, 0.31, 0.045));
-    crown = mix(crown, paint.hedge_autumn.rgb, 0.55 * bell(sp.ph, 0.84, 0.1));
-    crown = mix(crown, grass, 0.7 * winter(sp.ph));
+    crown = mix(crown, paint.orchard_blossom.rgb, 0.7 * bell(sp.isle, 0.31, 0.045));
+    crown = mix(crown, paint.hedge_autumn.rgb, 0.55 * bell(sp.isle, 0.84, 0.1));
+    crown = mix(crown, grass, 0.7 * winter(sp.isle));
     var c = grass;
     var avg = grass;
     var hedged = 1.0;
@@ -1490,11 +1503,11 @@ fn town_edge(sp: Spot) -> vec3<f32> {
         // garden ground: beds of green and dug earth, dull in winter
         let a = TAU * k2;
         let rows = 0.5 + 0.5 * cos(TAU * dot(sp.p, vec2<f32>(cos(a), sin(a))) / 0.011);
-        avg = mix(mix(paint.garden.rgb, paint.garden_dug.rgb, 0.5), paint.soil_winter.rgb, 0.3 * winter(sp.ph));
-        c = mix(avg, mix(paint.garden.rgb, paint.garden_dug.rgb, rows), detail(90.0, sp.foot) * (1.0 - 0.5 * winter(sp.ph)));
+        avg = mix(mix(paint.garden.rgb, paint.garden_dug.rgb, 0.5), paint.soil_winter.rgb, 0.3 * winter(sp.isle));
+        c = mix(avg, mix(paint.garden.rgb, paint.garden_dug.rgb, rows), detail(90.0, sp.foot) * (1.0 - 0.5 * winter(sp.isle)));
     } else {
         // a green, or a drying ground: pale open grass
-        c = grass_season(paint.pasture_pale.rgb, sp.ph);
+        c = grass_season(paint.pasture_pale.rgb, sp.isle);
         avg = c;
         hedged = 0.35;
     }
@@ -1503,8 +1516,8 @@ fn town_edge(sp: Spot) -> vec3<f32> {
     let e = cut_edge(sp.bl, close);
     var hw = HEDGE * 0.7;
     var hc = paint.hedge.rgb;
-    hc = mix(hc, paint.hedge_autumn.rgb, 0.6 * bell(sp.ph, 0.84, 0.1));
-    hc = mix(hc, paint.hedge_winter.rgb, 0.6 * winter(sp.ph));
+    hc = mix(hc, paint.hedge_autumn.rgb, 0.6 * bell(sp.isle, 0.84, 0.1));
+    hc = mix(hc, paint.hedge_winter.rgb, 0.6 * winter(sp.isle));
     hc *= 1.0 + 0.14 * vnoise(sp.p.x * 60.0, sp.p.y * 60.0, 77) * detail(60.0, sp.foot);
     if (hills) {
         // a wall of the hills' stone, narrower than a hedge and the same all year
@@ -1530,9 +1543,9 @@ fn park(sp: Spot) -> vec3<f32> {
     let close = sp.close;
     let key = field_key(sp.bl, close);
     let k = hash3(key, 99u, 0u);
-    let lawn = grass_season(paint.pasture_light.rgb, sp.ph);
+    let lawn = grass_season(paint.pasture_light.rgb, sp.isle);
     let stripes = 0.5 + 0.5 * cos(TAU * dot(sp.p, vec2<f32>(cos(TAU * k), sin(TAU * k))) / 0.008);
-    var c = lawn * (1.0 + 0.05 * (stripes - 0.5) * detail(120.0, sp.foot) * (1.0 - winter(sp.ph)));
+    var c = lawn * (1.0 + 0.05 * (stripes - 0.5) * detail(120.0, sp.foot) * (1.0 - winter(sp.isle)));
     // a pond where the ground is wet: a round of water in the middle of the close
     let mid = 0.5 * (close.lo + close.hi);
     let from_mid = abs(sp.bl.uv - mid) / max(close.hi - close.lo, vec2<f32>(1e-5));
@@ -1576,7 +1589,7 @@ fn works_drift(p: vec2<f32>) -> f32 {
 // own colour, with lanes between, and a town of 2050 read as a board.
 fn works_ground(sp: Spot) -> vec3<f32> {
     let d = works_drift(sp.p);
-    let grass = mix(grass_season(paint.rough_grass.rgb, sp.ph), paint.yard.rgb, 0.5);
+    let grass = mix(grass_season(paint.rough_grass.rgb, sp.isle), paint.yard.rgb, 0.5);
     // close to, the hard ground is cinder in one place and gravel in another
     let t = vec2<f32>(0.6 * sp.p.x + 0.8 * sp.p.y, -0.8 * sp.p.x + 0.6 * sp.p.y);
     let n = vnoise(t.x * 17.0, t.y * 17.0, 199);
@@ -1603,7 +1616,7 @@ fn derelict(sp: Spot) -> vec3<f32> {
 // tone from across the island.
 fn marsh_ground(sp: Spot) -> vec3<f32> {
     let p = sp.p;
-    let ph = sp.ph;
+    let ph = sp.isle;
     let wint = winter(ph);
     // the fen: reed and sedge in beds a few hundred metres across, the reeds' fine grain over them
     let green = smoothstep(0.38, 0.47, ph) * (1.0 - smoothstep(0.68, 0.8, ph));
@@ -1622,7 +1635,7 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
     let fringe = spots(pn, thr - 0.09, 41.0 * sp.foot, dp, 0.16) * deep;
     let pool = spots(pn, thr, 41.0 * sp.foot, dp, 0.08) * deep;
     fen = mix(fen, paint.rushes.rgb, 0.6 * fringe);
-    let water = mix(paint.marsh_pool.rgb, paint.marsh_ice.rgb, smoothstep(0.45, 0.85, wint));
+    let water = mix(paint.marsh_pool.rgb, paint.marsh_ice.rgb, smoothstep(0.45, 0.85, sp.cold));
     fen = mix(fen, water, pool);
     if (sp.salt <= 0.0) {
         return fen;
@@ -2991,11 +3004,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             top = mix(top, paint.mud.rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175)), smoothstep(0.3, 0.75, in.uv.y));
         }
         if (landk > 0.0) {
-            let winter_k = winter(ph);
+            // (the cold the region's own: region_year.rs `cold`, the island's `winter` where it has no
+            // months of its own)
+            let winter_k = ground.cold;
             var sp: Spot;
             sp.p = p;
             sp.foot = foot;
             sp.ph = ph;
+            sp.isle = fract(ground.isle);
+            sp.cold = ground.cold;
             sp.terr = terr;
             sp.dense = yp.z;
             sp.rock = clamp((slope - 1.15 + 0.3 * n2) / 1.1, 0.0, 1.0);
@@ -3082,7 +3099,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let wd = by_inland_water(in);
     if (wd.x < 0.03) {
         let built = select(0.0, 1.0, cls == URBAN || cls == WORKS || cls == DERELICT);
-        col = mix(col, beds_and_banks(col, p, foot, wd, ph, slope, built), 1.0 - sea_side);
+        col = mix(col, beds_and_banks(col, p, foot, wd, fract(ground.isle), slope, built), 1.0 - sea_side);
     }
     // faint contour lines on the open hillsides (heath and moor, rock and
     // snow), as on an engraved map; not across fields, where they would read as

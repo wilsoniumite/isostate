@@ -676,6 +676,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         middles: Default::default(),
         living: None,
         deposits: Default::default(),
+        year: None,
     }
 }
 
