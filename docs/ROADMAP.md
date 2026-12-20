@@ -77,7 +77,7 @@ Stella plays for some hours and writes down everything. It is ready when you can
 
 ## After 1.0
 
-Living things and their genealogy, the family game, politics, trade with other regions, years past 2050, other worlds on the menu, translations.
+Living things and their genealogy, the family game, politics ([design](designs/politics.md); its first four pieces, the book on the screen, can be built for the sandbox before 1.0), trade with other regions, years past 2050, other worlds on the menu, translations.
 
 A rate that is found, saving with a reason, the bank, what ground is worth and what a shilling is worth ([rate.md](designs/rate.md), R1 to R5). Until then the rate is given ([given.md](designs/given.md)).
 
