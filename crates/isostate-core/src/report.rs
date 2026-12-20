@@ -72,10 +72,10 @@ pub const ALLEN: (&str, &str) = ("allen", "Allen ratio");
 /// The wage over the basket the households and owners bought in the warm-up's
 /// last month, priced every month after (`real_wage`, observer.rs), the
 /// table's twentieth column. It was the table's real wage until 20 December
-/// 2026. After 1900 it is mostly a price of timber (docs/rules/gauges.md): on
-/// planet 2's landing, timber was a fifth of that basket's cost in 1750 and
-/// 84% of it in 1960, when nobody bought any, and the column read 0.05 where
-/// the people lived on nine baskets a head (devlog, 20 December 2026).
+/// 2026. By 1900 it prices what nobody buys any more (docs/rules/gauges.md):
+/// on planet 1's settled start, wool and services, 42% of that basket's cost
+/// in 1750 and none of what was bought in 1900, were 69% of it; on planet 2's
+/// landing, timber was 84% of it in 1960 (devlog, 20 December 2026).
 pub const BASKET: (&str, &str) = ("basket_1750", "1750 basket");
 
 /// The table's columns after `FIGURES`, in order.
@@ -330,8 +330,8 @@ pub fn read_year(sim: &Sim, hungry: usize, baskets: &crate::basket::Sums, cpu_se
     let debt: f64 = st.merch_cash.iter().map(|&c| (-c).max(0.0)).sum::<f64>() + crate::money::merchants_owe(st).iter().sum::<f64>();
     let a_head = |name: &str| months(name).iter().sum::<f64>() / pop;
     // what a wage buys, as the game's chart shows it: the linked wage, or the
-    // basket of 1750 in a run that keeps no linked one (`linked.enabled` off)
-    let real = if s.index.contains_key("real_wage_linked") { mean("real_wage_linked") } else { mean("real_wage") };
+    // basket of 1750 in a run that keeps no linked one (`observer::wage_series`)
+    let real = mean(crate::observer::wage_series(&sim.params, s));
     Year {
         year: sim.year - 1,
         v: [

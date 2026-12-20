@@ -287,6 +287,16 @@ pub fn clock_series(P: &Params, s: &Series) -> Option<&'static str> {
     (P.linked.enabled && s.index.contains_key("made_linked")).then_some("made_linked")
 }
 
+/// The series the news and the report read for what a wage buys: the linked
+/// wage under the game's rules, as the game's chart reads it (docs/rules/gauges.md),
+/// and the wage over the basket of 1750 (`real_wage`) in a run that keeps no
+/// linked one. After 1900 the basket of 1750 is mostly a price of timber: on
+/// planet 2's landing it read 0.05 in 1960, when nobody bought timber, where the
+/// linked wage read 0.56 (devlog, 20 December 2026, "Why planet 2's colony explodes").
+pub fn wage_series(P: &Params, s: &Series) -> &'static str {
+    if P.linked.enabled && s.index.contains_key("real_wage_linked") { "real_wage_linked" } else { "real_wage" }
+}
+
 /// Mean of a monthly series over calendar year y.
 pub fn annual(series: &[f64], year0: i64, y: i64) -> f64 {
     let i = (y - year0) * 12;
@@ -405,7 +415,10 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
         ("out_coal", "Coal output", 10),
         ("out_cloth", "Cloth output", 10),
     ] {
-        let v = annual(s.get(name), y0, year);
+        // what a wage buys is read as the game's chart reads it (`wage_series`), under the
+        // milestone's own name
+        let series = if name == "real_wage" { wage_series(P, &s) } else { name };
+        let v = annual(s.get(series), y0, year);
         if !v.is_finite() || v <= 0.0 {
             continue;
         }
@@ -414,7 +427,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
             continue;
         };
         // chronicle: measured from the mean of the first few years, not from the first alone
-        let Some((when, v0)) = crate::chronicle::baseline(P, s.get(name), y0, year, when, v0) else { continue };
+        let Some((when, v0)) = crate::chronicle::baseline(P, s.get(series), y0, year, when, v0) else { continue };
         let ratio = v / v0;
         let lvl = if ratio >= kind as f64 { (m::ln(ratio) / m::ln(kind as f64) + 1e-9).floor() as i64 } else { 0 };
         let key = format!("{name}:{lvl}");
@@ -430,8 +443,8 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
                 format!("{label} {verb} since {when}"),
                 format!("{label} is now {ratio:.1} times its {when} level."),
             );
-            ev.series = Some(name.to_string());
-            ev.why = crate::chronicle::why(P, "a multiple of the starting level", name, v, mult as f64 * v0, Some(v0), format!("the year's mean is {ratio:.2} times the {when} level; a milestone at each power of {kind}"));
+            ev.series = Some(series.to_string());
+            ev.why = crate::chronicle::why(P, "a multiple of the starting level", series, v, mult as f64 * v0, Some(v0), format!("the year's mean is {ratio:.2} times the {when} level; a milestone at each power of {kind}"));
             events.push(ev);
         }
     }
@@ -659,4 +672,23 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     }
     st.series = s;
     st.obs = ob;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_wage_buys_is_read_linked_where_the_game_keeps_it() {
+        let mut s = Series::default();
+        s.add("real_wage", "Real wage", "people", "1750 = 1", 12);
+        let mut P = crate::params::Rules::Game.params();
+        assert!(P.linked.enabled);
+        // a run that keeps no linked wage reads the basket of 1750
+        assert_eq!(wage_series(&P, &s), "real_wage");
+        s.add("real_wage_linked", "Real wage, linked", "people", "1750 = 1", 12);
+        assert_eq!(wage_series(&P, &s), "real_wage_linked");
+        P.linked.enabled = false;
+        assert_eq!(wage_series(&P, &s), "real_wage");
+    }
 }

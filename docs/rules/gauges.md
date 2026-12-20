@@ -80,7 +80,9 @@ paid as presence wages. `presence_today` is the same work at today's prices.
    prices, and joins it to the old over that window, so the series has no
    step where a link begins.
 4. `observer::clock_series` makes the news's slump clock read `made_linked`
-   in place of `gdp_real` while the rule is on. `pay.rs` reads
+   in place of `gdp_real` while the rule is on, and `observer::wage_series`
+   makes the news (the real wage's milestones, what a wage buys in a dearth)
+   and the report read `real_wage_linked` in place of `real_wage`. `pay.rs` reads
    `real_wage_linked` ([pay.md](pay.md)); the viewer's charts read the
    linked wage and what is made a head (`ui.rs`, `work_charts.rs`).
 
@@ -125,12 +127,17 @@ rules default to off and are on in `game()`.
   fast households leave what grew dear.
 - **The basket of 1750 misleads after 1900.** By then it is mostly a price
   of timber, and real output on it reads a depression every dear-timber year.
-  The report's real wage read it until 20 December 2026, and read planet 2's
-  colony at 0.03 in 2050 where its people lived on 3.6 baskets a head and
-  the linked wage read 0.20: timber, a fifth of that basket's cost in 1750,
-  was 84% of it in 1960, when nobody bought any. The report now reads the
-  linked wage, as the game's chart does, and keeps the basket of 1750 as a
-  column of its own (`report::BASKET`).
+  It goes on pricing what nobody buys any more. The report's real wage read
+  it until 20 December 2026. On planet 2's landing
+  it read 0.03 in 2050, where the people lived on 3.6 baskets a head and the
+  linked wage read 0.20: timber, a fifth of that basket's cost in 1750, was
+  84% of it in 1960, when nobody bought any. On planet 1's settled start it
+  read 2.42 in 1900, inside history's band, where the linked wage read 14.8:
+  wool and services, 42% of the basket in 1750 and nothing bought in 1900,
+  were 69% of its cost, the households having turned from wool to cloth at a
+  fifth of its old price. The report and the news now read the linked wage,
+  as the game's chart does (`observer::wage_series`); the report keeps the
+  basket of 1750 as a column of its own (`report::BASKET`).
 - `linked.rs` tests: a new link has the old one's mean over its window;
   links begin every `link` years.
 - The input shares are G by G a year: the run file writes them a row at a
