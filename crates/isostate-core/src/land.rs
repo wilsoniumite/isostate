@@ -146,44 +146,61 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
     let (G, N) = (C.G, st.N);
     let d = &st.dcatch;
     let mut delta = Mat::zeros(G, N);
-    let mut is_src = vec![false; N];
     // tree: with the overlay laid, the pass is run only for the goods some works
     // buys to work with (an input or a fuel). Nothing reads the others' fields,
     // and they are left at the price of carting from the market
     let read = crate::tree::delivered_goods(C);
+    // each good's sources: the cells of the land's units and of the works at work that
+    // make it, found in one pass over the units and the works where it was a pass over
+    // them for every good (speed-2x, 20 December 2026: the same cells)
+    let mut makers: Vec<Vec<usize>> = vec![Vec::new(); G];
+    for (u, &s) in st.ex_sector.iter().enumerate() {
+        for &(g, _) in &C.sector_outputs[s] {
+            makers[g].push(st.ex_cell[u]);
+        }
+    }
+    for f in 0..st.F_count {
+        if st.f_alive[f] && st.f_K[f] > 0.0 {
+            for &(g, _) in &C.method_outputs[st.method(f)] {
+                makers[g].push(st.f_cell[f]);
+            }
+        }
+    }
+    let base0: Vec<f64> = d.iter().map(|&x| if x.is_finite() { x } else { 1e6 }).collect();
+    // the carriage of a unit of weight over a unit of path: at each town's, and the island's
+    // where a cell has no market (each the same number for every good and every cell)
+    let island = crate::longrun::freight(st, P);
+    let at_town: Vec<f64> = (0..st.T_max).map(|t| crate::carriage::freight_at(st, P, t)).collect();
+    let mut base = base0.clone();
     for g in 0..G {
-        is_src.iter_mut().for_each(|x| *x = false);
-        let mut any = false;
-        for (u, &s) in st.ex_sector.iter().enumerate() {
-            if C.sector_makes(s, g) {
-                is_src[st.ex_cell[u]] = true;
-                any = true;
-            }
-        }
-        for f in 0..st.F_count {
-            if st.f_alive[f] && C.method_makes(st.method(f), g) && st.f_K[f] > 0.0 {
-                is_src[st.f_cell[f]] = true;
-                any = true;
-            }
-        }
-        let mut base: Vec<f64> = d.iter().map(|&x| if x.is_finite() { x } else { 1e6 }).collect();
-        if any && read[g] {
+        let searched = if !makers[g].is_empty() && read[g] {
             // np.unique: ascending cells; only cells with a market
-            let s: Vec<usize> = (0..N).filter(|&c| is_src[c] && d[c].is_finite()).collect();
-            if !s.is_empty() {
+            let mut s = std::mem::take(&mut makers[g]);
+            s.sort_unstable();
+            s.dedup();
+            s.retain(|&c| d[c].is_finite());
+            if s.is_empty() {
+                false
+            } else {
                 let offsets: Vec<f64> = s.iter().map(|&c| -d[c]).collect();
                 let E = tr::multi_source_field(&st.graph, &s, &offsets);
                 for c in 0..N {
                     let e = if E[c].is_finite() { E[c] } else { 1e6 };
-                    base[c] = base[c].min(e);
+                    base[c] = base0[c].min(e);
                 }
+                true
             }
-        }
-        let k = crate::longrun::freight(st, P) * C.weight[g];
+        } else {
+            false
+        };
+        let b = if searched { &base } else { &base0 };
+        let w = C.weight[g];
+        let k = island * w;
+        let row = delta.row_mut(g);
         for c in 0..N {
             // carriage (docs/rules/carting.md): the cell's own market's wage under `carriage.wage = "town"`
-            let kc = if st.catch[c] >= 0 { crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[g] } else { k };
-            delta[(g, c)] = kc * base[c];
+            let kc = if st.catch[c] >= 0 { at_town[st.catch[c] as usize] * w } else { k };
+            row[c] = kc * b[c];
         }
     }
     st.delta = delta;

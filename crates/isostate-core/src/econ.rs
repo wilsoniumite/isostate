@@ -696,13 +696,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let fprod: Vec<f64> = fi.iter().map(|&i| st.f_prod[i]).collect();
     // works (L): a counted works' running costs are its shops', each of its size
     let shop_K: Vec<f64> = fi.iter().map(|&i| st.shop_K(i)).collect();
-    let (mut a, h, mut l) = firm_coefficients(C, &fm, &shop_K, &fprod);
-    works::walk_to_work(st, P, &fc, &mut l); // works: hands walk out from the town
+    let (mut a, h, mut l) = crate::turn_times::scratch("firms: coefficients", || firm_coefficients(C, &fm, &shop_K, &fprod));
+    crate::turn_times::scratch("firms: walk", || works::walk_to_work(st, P, &fc, &mut l)); // works: hands walk out from the town
     // tasks (docs/rules/tasks.md): where a works' machines hold part of a class,
     // fewer hands a unit, the machines' run goods among its inputs, and its
     // order for their plant (nothing while no works holds any); and what its
     // machines ask of the month, for the soft run below (empty while none do)
-    let running = crate::tasks::works_month(st, C, P, &fi, &K, &mut a, &mut l);
+    let running = crate::turn_times::scratch("firms: tasks", || crate::tasks::works_month(st, C, P, &fi, &K, &mut a, &mut l));
     // each works' goods, in order: those its coefficients take some of (its recipe's,
     // and its machines' run goods), and the fuels. Every other good's term in the
     // works' sums below is nought, which leaves a sum taken in order as it was
@@ -735,6 +735,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // the delivered prices are read by cell, a good at a time: `delta` is (G, N), and
     // read a works at a time every good was a cell of memory of its own, 300 of them for
     // each of thousands of works every month at 300 goods
+    let pin = crate::turn_times::scratch("firms: pin", || {
     let mut cells: Vec<usize> = fc.clone();
     cells.sort_unstable();
     cells.dedup();
@@ -753,6 +754,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             pin[(i, g)] = (p[(ft[i], g)] + d[g]).max(0.25 * p[(ft[i], g)]);
         }
     }
+    pin
+    });
     let mut hshare = Mat::zeros(NFI, NF);
     let mut hunit = vec![0.0; NFI];
     let mut fuel_price = vec![0.0; NF];
