@@ -59,8 +59,10 @@ pub const PASSES: usize = 60;
 
 /// The line has settled when no price moved by more than this, in logs, and
 /// no town's households' choice moved by more than this, since the goods that
-/// read them were found: the search's tolerance.
-pub const SETTLED: f64 = 1e-9;
+/// read them were found: the search's tolerance. (A floor two goods serve at
+/// a hair's difference in price flips from one to the other, and the two can
+/// swing by a few parts in ten million for ever; a millionth sits above it.)
+pub const SETTLED: f64 = 1e-6;
 
 // ---------------------------------------------------------------- the hand's ways
 
@@ -501,10 +503,28 @@ pub struct AtHome {
     pub fuel: crate::mat::Mat,
 }
 
+impl AtHome {
+    /// Town `t`'s making at home cut to `share` of what the line asked.
+    pub fn cut(&mut self, t: usize, share: f64) {
+        let G = self.asks.cols;
+        if t >= self.hours.len() || share >= 1.0 {
+            return;
+        }
+        let share = share.max(0.0);
+        self.hours[t] *= share;
+        for g in 0..G {
+            self.q[t * G + g] *= share;
+            self.asks[(t, g)] *= share;
+            self.fuel[(t, g)] *= share;
+        }
+    }
+}
+
 /// The hands the line asked to make at home, out of each town's hands for
 /// hire (`supply`): as many as it asked, or where that is more than the town
 /// has, all of them, each good's making cut alike. What they make, and the
-/// goods and fuel they ask of the market for it at the month's prices.
+/// goods and fuel they ask of the market for it at the month's prices. The
+/// month (`econ`) cuts them again to the hours the land and the works leave.
 pub fn take_hands(st: &State, C: &Content, P: &Params, supply: &mut [f64]) -> AtHome {
     let (T, G) = (supply.len(), C.G);
     let mut out = AtHome { q: vec![0.0; T * G], hours: vec![0.0; T], asks: crate::mat::Mat::zeros(T, G), fuel: crate::mat::Mat::zeros(T, G) };
@@ -1153,7 +1173,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                     for k in 0..4 {
                         let (d1, d2) = (h[1][k] - h[0][k], h[2][k] - h[1][k]);
                         let r = d2 / d1;
-                        if d1.is_finite() && d2.is_finite() && d1 != 0.0 && r > 0.0 && r < 0.95 {
+                        if d1.is_finite() && d2.is_finite() && d1 != 0.0 && r.abs() < 0.95 && r != 0.0 {
                             let x = m::exp(h[2][k] + d2 * r / (1.0 - r));
                             match k {
                                 0 | 1 => c.ch[k].lam = x,
@@ -1209,7 +1229,10 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                         cost += h.heat * heat_unit(st, C, P, t, None, &p, &priced);
                     }
                     let unit = cost / (1.0 - spread);
-                    if ok && unit.is_finite() && unit > 0.0 {
+                    // a works that could be built for less than the hand's cost, its plant
+                    // at the rate and wear, caps the price, and no hand works below its cost
+                    let built = next_works(st, C, P, t, g, &p, spread, &priced);
+                    if ok && unit.is_finite() && unit > 0.0 && !(built < unit) {
                         lists[t].push(ways.len());
                         ways.push(Way { from: From::Hand, town: t, cost: unit, cap: f64::INFINITY });
                     }

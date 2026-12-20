@@ -41,7 +41,7 @@ fn the_answer_put_back_in_holds_every_month() {
     assert!(h.prices > 0, "the line set prices");
     assert!(h.used <= 1e-9, "a town took a load dearer than its price, by {} of it", h.used);
     assert!(h.idle <= 1e-9, "a way with some left cost less than a town's price, by {} of it", h.idle);
-    assert!(h.again <= 1e-6, "the line found again from its own prices moved one by {}", h.again);
+    assert!(h.again <= 1e-5, "the line found again from its own prices moved one by {}", h.again);
 }
 
 /// The game's own content, the hand's ways laid, for a few years.
@@ -54,5 +54,5 @@ fn the_answer_put_back_in_holds_with_the_hands() {
     let (h, _, _) = checked(&P, C, 2);
     assert!(h.used <= 1e-9, "a town took a load dearer than its price, by {} of it", h.used);
     assert!(h.idle <= 1e-9, "a way with some left cost less than a town's price, by {} of it", h.idle);
-    assert!(h.again <= 1e-6, "the line found again from its own prices moved one by {}", h.again);
+    assert!(h.again <= 1e-5, "the line found again from its own prices moved one by {}", h.again);
 }

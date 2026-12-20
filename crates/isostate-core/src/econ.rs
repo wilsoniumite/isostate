@@ -826,9 +826,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::purse::take_teachers(st, P, &mut supply);
     // nor are the university's students and staff (docs/rules/state.md, "The university")
     crate::university::take_hands(st, P, &mut supply);
-    // the line (docs/rules/prices.md): nor are the hands making at home what the
-    // month's line asked of them, as far as the town has hands
-    let home = crate::line::take_hands(st, C, P, &mut supply);
+    // the line (docs/rules/prices.md): what the month's line asked of the hands
+    // making at home, as far as the town has hands; they work the hours the land
+    // and the works leave at the month's wage (below, after the hiring)
+    let mut home = crate::line::take_hands(st, C, P, &mut supply.clone());
     let supply = supply;
     // Short-run labour demand moves only part of the way to the long-run optimum,
     // so a price blip does not empty the fields in a month.
@@ -1069,6 +1070,23 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // hands: every employer of a short town gets the same share of what it asked
     // for, and carries into next month what it got
     crate::hands::ration(&short, &supply, &et, &ft, &mut Lex, &mut Lf);
+    // the hands at home have the hours nobody hired: a household makes at home what
+    // the line asked of it only as far as the land and the works leave it the time
+    {
+        let mut hired = vec![0.0; T];
+        for u in 0..NE {
+            hired[et[u]] += Lex[u];
+        }
+        for i in 0..NFI {
+            hired[ft[i]] += Lf[i];
+        }
+        for t in 0..T {
+            if home.hours[t] > 0.0 {
+                let idle = (supply[t] - hired[t]).max(0.0);
+                home.cut(t, idle / home.hours[t]);
+            }
+        }
+    }
     #[cfg(feature = "wage-trace")]
     for line in &mut st.wage_trace {
         line.land[6] = WageTrace::fingerprint(town_units[line.town].iter().map(|&u| Lex[u]));
