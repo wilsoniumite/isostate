@@ -526,11 +526,13 @@ pub fn priced(st: &State, C: &Content) -> Vec<bool> {
     let mut out = vec![false; T * G];
     // what the land gives, it gives in every town; a mine gives only where the
     // region holds its ground (goods.md, piece 4): an ore of a ground the planet
-    // laid none of here has no maker
+    // laid none of here has no maker, nor a crop no square's year fits, nor
+    // fish where no water holds any (piece 5)
     let mut land = vec![false; G];
     for (s, outs) in C.sector_outputs.iter().enumerate() {
         let field = &C.sector_field[s];
-        if crate::world::is_ground(field) && !st.world.ore_field(field).is_some_and(|f| f.iter().any(|&v| v > 0.0)) {
+        let any = |f: Option<&[f64]>| f.is_some_and(|f| f.iter().any(|&v| v > 0.0));
+        if (crate::world::is_ground(field) && !any(st.world.ore_field(field))) || ((crate::world::is_crop(field) || field == crate::world::FISH) && !any(st.world.field(field))) {
             continue;
         }
         for &(g, _) in outs {

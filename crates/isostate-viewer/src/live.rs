@@ -2100,6 +2100,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
                 class: r.holds.sectors.get(w.sector).map_or_else(|| replay::Sector::of_old_record(w.sector, String::new(), 0).class, |s| s.class),
                 opened: w.opened,
                 hands: w.hands,
+                water: r.holds.sectors.get(w.sector).is_some_and(|s| s.field == isostate_core::world::FISH),
                 out: w.out,
                 heap: w.heap,
                 surface: w.surface,

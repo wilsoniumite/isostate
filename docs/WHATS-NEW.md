@@ -4,6 +4,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
+
+**Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
+
 **Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
 
 **Cut the land to see the mines.** C cuts the land away along a line through the middle of the view. The face shows each deposit at its depth, and what the pits have taken. Headframes, shafts and galleries are drawn where pits are at work. The moles were not consulted.

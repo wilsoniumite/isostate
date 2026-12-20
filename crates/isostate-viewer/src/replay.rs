@@ -1035,6 +1035,9 @@ pub struct Working {
     pub opened: i32,
     /// mean hands over the year
     pub hands: f32,
+    /// it works the water, not the ground: a fishing landing, drawn as its boats and not a pit
+    /// (its sector's field is the fish's, the core's docs/rules/fish.md)
+    pub water: bool,
     /// What it raised over the year, everything raised there so far (its spoil
     /// heap), and the share of its cell its pit head, yards and spoil take.
     /// Nothing draws them yet: they are what pits drawn to their size would
@@ -1294,6 +1297,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                         class: sectors.get(sector[i] as usize).map_or_else(|| Sector::of_old_record(sector[i] as usize, String::new(), 0).class, |s| s.class),
                         opened: opened[i],
                         hands: hands[i],
+                        water: sectors.get(sector[i] as usize).is_some_and(|s| s.field == isostate_core::world::FISH),
                         out: out[i],
                         heap: heap[i],
                         surface: surface[i],
@@ -1376,7 +1380,9 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     // what the ground holds and what each town made (`Holds`)
     let mut holds = Holds { sectors, ..Default::default() };
     // (and every other ground the region holds, which a record keeps by its name: goods.md, piece 4)
-    let grounds = isostate_core::world::grounds_kept();
+    let mut grounds = isostate_core::world::grounds_kept();
+    // (and each crop's field and the fish's: goods.md, piece 5)
+    grounds.extend(isostate_core::world::land_fields_kept());
     for name in isostate_core::record::STATIC_FIELDS.iter().copied().chain(grounds.iter().map(|g| g.as_str())) {
         if has(name) {
             let v = u8s(name)?;
