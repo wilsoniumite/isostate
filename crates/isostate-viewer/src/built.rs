@@ -23,6 +23,9 @@ pub type BuiltMaterial = ExtendedMaterial<StandardMaterial, Winter>;
 pub struct Winter {
     #[uniform(100)]
     pub params: WinterParams,
+    /// the cut (cut.rs `Cut::uniform`): nothing is drawn on the side it takes away
+    #[uniform(130)]
+    pub cut: Vec4,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -46,10 +49,16 @@ impl MaterialExtension for Winter {
     fn fragment_shader() -> ShaderRef {
         "embedded://isostate_viewer/built.wesl".into()
     }
+
+    // (the depth, normals and shadows go by the cut, cut.rs)
+    fn prepass_fragment_shader() -> ShaderRef {
+        "embedded://isostate_viewer/cut_prepass.wesl".into()
+    }
 }
 
 pub fn register(app: &mut App) {
     embedded_asset!(app, "built.wesl");
+    embedded_asset!(app, "cut_prepass.wesl");
     app.add_plugins(MaterialPlugin::<BuiltMaterial>::default());
 }
 
@@ -89,7 +98,7 @@ pub fn params(lk: &Look, phase: f32) -> WinterParams {
 pub fn material(lk: &Look, phase: f32, rough: f32) -> BuiltMaterial {
     BuiltMaterial {
         base: StandardMaterial { base_color: Color::WHITE, perceptual_roughness: rough, reflectance: lk.surfaces.painted_reflectance, ..default() },
-        extension: Winter { params: params(lk, phase) },
+        extension: Winter { params: params(lk, phase), cut: Vec4::ZERO },
     }
 }
 

@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Watch a planet form.** A new planet on the globe shows its plates moving while they are made. In the showcase, a click on a tree, a flower or an animal names it. Lexi made them. The continents agreed to move a little faster for the camera.
+
 **Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
 
 **Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
@@ -19,6 +21,12 @@ What changed for a player in each marked version, the newest first. The game sho
 **The globe is the planet screen.** On the globe opens the planet as a globe or a flat map. Click a region, choose a start, and Start here begins the game. Its Settings card replaces the planet settings screen. The button had been doing nothing for a while, very calmly.
 
 **Small trades work from home.** A town no longer sprouts a factory for every smith and cobbler. Trades of fewer than twenty workers work in their makers' houses. Towns read as streets again, with the factories that matter. The smiths report that the commute has never been shorter.
+
+**Cut the land to see the mines.** C cuts the land away along a line through the middle of the view. The face shows each deposit at its depth, and what the pits have taken. Headframes, shafts and galleries are drawn where pits are at work. The moles were not consulted.
+
+**The map asks three questions first.** Pick a good, then Who makes it, Where it goes or What it costs. The good's name opens its card, and the search finds any other. The other views are grouped, and the rarer ones fold under More views. Layers opens the rows and the chips.
+
+**Spinning takes as long as it did.** A spinner now takes a long day over a pound of wool, as Jefferson's did. Cloth costs about twice as much before the mills, and cotton cloth five times the work. A bloomery takes fifteen hours over a kilogram of bar iron, so the finery makes it. The spinners had been remarkably quick for people with one wheel.
 
 **Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
 

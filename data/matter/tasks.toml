@@ -13,16 +13,16 @@ tend = [[0.0, 1.0], [1.0, 1000.0]]
 clerk = [[0.0, 1.0], [1.0, 3000.0]]
 judge = [[0.0, 10.0], [1.0, 30000.0]]
 
-# matter's "burn wood to lump charcoal", 68.2 per cent of its hours on estimates or fallbacks
+# matter's "burn wood to lump charcoal", 87.9 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "charcoal_burning"
-tasks = [0.3184, 0.5720, 0.0296, 0.0800, 0.0000]
+tasks = [0.1212, 0.7366, 0.0113, 0.1309, 0.0000]
 methods = ["charcoal_burning"]
 
-# matter's "wrought iron by bloomery", 80.6 per cent of its hours on estimates or fallbacks
+# matter's "wrought iron by bloomery", 99.8 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "bloomery"
-tasks = [0.1940, 0.7861, 0.0199, 0.0000, 0.0000]
+tasks = [0.0023, 0.9974, 0.0003, 0.0000, 0.0000]
 methods = ["bloomery"]
 
 # matter's "blast furnace 9 m, charcoal, cold blast", 70.8 per cent of its hours on estimates or fallbacks

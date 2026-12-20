@@ -45,6 +45,11 @@ pub fn speed_at(rate: f32) -> Option<&'static Speed> {
     SPEEDS.iter().find(|s| (s.rate - rate).abs() < 1e-4)
 }
 
+/// A speed as the log and a note say it: its button's name, or so many years a second.
+pub fn speed_said(rate: f32) -> String {
+    speed_at(rate).map_or(format!("{rate} years a second"), |s| s.name.to_string())
+}
+
 /// The next of the buttons' speeds above or below `rate`, for the Up and Down
 /// keys: the keys land on a button, so one of them is always lit.
 pub fn step_speed(rate: f32, faster: bool) -> f32 {

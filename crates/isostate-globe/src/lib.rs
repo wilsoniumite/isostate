@@ -48,7 +48,7 @@ pub use grid::Grid;
 pub use ice::Ice;
 pub use knobs::{KNOBS, Knob};
 pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
-pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
+pub use plates::{Boundary, Era, EraClimate, Kind, Planet, Turn, What, make};
 pub use rock::{Columns, Fold, Layer, Rich, Rock, Strata};
 pub use wear::{Lake, Routing, Wear, Worn, wear};
 

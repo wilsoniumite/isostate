@@ -1080,7 +1080,17 @@ hearth_c = 1200
 # The crafts of a hearth or a home among matter's keys (src/capability.rs, KEYS): the bellows and the oldest crafts
 # of fire (refining by fire, the cupel, mercury), which matter's own `Capability::ancient` names as what came before
 # any works; and the home's own hearths (data/warmth.toml). Every other key stands for a machine, an engine or a
-# works' process.
-keys = ["bellows", "fire_refining", "cupellation", "amalgamation", "hearth_grate", "hearth_rumford", "hearth_range", "hearth_stove"]
+# works' process: the manufactory (src/principles.rs), Smith's trade divided into "about eighteen distinct
+# operations" among ten men, is one, so his pin works is no hand's way and his lone hand is (src/machines.rs, pins).
+# The last five, since 20 December 2026, are ideas of things a carpenter or a smith built by hand, each a row of
+# wood, iron, brass, lead and leather whose only key is its own idea (data/inventions.toml), know-how a hand can
+# hold: the first maker of anything is one person in one house (docs/designs/works.md, "Words"). The hand press
+# (1450), the slide rule (1622), the stage coach (1660) and the seed drill (1731) were of 1750's goods with no
+# hand's way; the spinning jenny was a spinner's own machine at home, whose cost Allen set against her earnings
+# (Humphries and Schneider 2020, at its opening: Allen's "model of the returns to a hand spinner's investment in a
+# jenny in the 1780s"). Ideas of later things are not taken: their rows' hours are a works' (a chainsaw's or a
+# solar panel's assembly), and many are built of other inventions, whose ideas they hold too.
+keys = ["bellows", "fire_refining", "cupellation", "amalgamation", "hearth_grate", "hearth_rumford", "hearth_range", "hearth_stove",
+    "inv:hand_press", "inv:slide_rule", "inv:stage_coach", "inv:seed_drill", "inv:spinning_jenny"]
 # The work of a wheel, a windmill, a horse or an engine is done by hand at matter's row for a person's work.
 work_row = "a man's work"

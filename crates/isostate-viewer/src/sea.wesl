@@ -45,6 +45,15 @@ struct SeaParams {
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> sea: SeaParams;
+
+// cut.rs Cut::uniform: the plane's normal across the map in x and y, where it stands in z, 1 in
+// w while the land is cut
+@group(constants::MATERIAL_BIND_GROUP) @binding(130) var<uniform> cut_plane: vec4<f32>;
+
+// Whether a spot is on the side the cut takes away.
+fn cut_away(p: vec3<f32>) -> bool {
+    return cut_plane.w > 0.5 && dot(p.xz, cut_plane.xy) > cut_plane.z;
+}
 // the ground's height at every vertex
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var heights: texture_2d<f32>;
 
@@ -253,6 +262,9 @@ fn by_shore(s: f32) -> f32 {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    if (cut_away(in.world_position.xyz)) {
+        discard;
+    }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
     let foot = max(length(dpdx(p)), length(dpdy(p)));

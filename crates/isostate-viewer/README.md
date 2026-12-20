@@ -34,6 +34,7 @@ The small map is made off the main thread (`island_map.rs`). While + and − are
 | Q / E | turn the view |
 | R / F | nearer / further |
 | drag, right-drag, wheel | pan, turn and tilt, zoom on the pointer (Shift: on the middle) |
+| click, right click | what is there; a click on a train, an animal, a boat or a cart follows it, and a right click lets go. At the showcase a real place's plant or animal, or a flower whose drift the click falls in, is named on the card, with where it is in its year (`showcase/what.rs`) |
 | 1 to 5 | panels: Hand, Rules, Markets, News, Towns (a recorded run: Markets, News, Towns) |
 | M, Shift+M | the map views (ten) |
 | G, Shift+G | the good shown, in Prices, Output and Deposits |
