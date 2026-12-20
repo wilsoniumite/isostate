@@ -783,7 +783,9 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
     // longer again
     let tries = [(3u8, 1.0f32), (2, 1.0), (2, std::f32::consts::SQRT_2), (2, 2.0), (1, 2.0)];
     for at in 0.. {
-        let (steps, coarse) = tries.get(at).copied().unwrap_or((1, 2.0 * std::f32::consts::SQRT_2.powi((at + 1 - tries.len()) as i32)));
+        // (past the tries, each step longer again: worked out only then, as `at + 1` is under their
+        // count before)
+        let (steps, coarse) = tries.get(at).copied().unwrap_or_else(|| (1, 2.0 * std::f32::consts::SQRT_2.powi((at + 1 - tries.len()) as i32)));
         let (step_c, step_m, step_lat, step_rain) = (STEP_C * coarse, STEP_M * coarse, STEP_LAT * coarse, (1.0 + STEP_RAIN).powf(coarse).ln());
         let mut field = Field { ragged: RAGGED, farmed: true, coarse, lineage_steps: steps, ..Field::new(w, h) };
         let mut known: std::collections::HashMap<Vec<i32>, usize> = std::collections::HashMap::new();
