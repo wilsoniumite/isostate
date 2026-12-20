@@ -89,10 +89,13 @@ pub struct Was {
 
 /// The line has settled when no price moved by more than this, in logs, and
 /// no town's households' choice moved by more than this, since the goods that
-/// read them were found: the search's tolerance. (A floor two goods serve at
-/// a hair's difference in price flips from one to the other, and the two can
-/// swing by a few parts in ten million for ever; a millionth sits above it.)
-pub const SETTLED: f64 = 1e-6;
+/// read them were found: the search's tolerance, a hundredth of a per cent. (A
+/// floor two goods serve at a hair's difference in price flips from one to the
+/// other, and the two can swing by a few parts in ten million for ever. Since
+/// round three the month starts from last month's line and its passes leave
+/// prices moving by a hundredth to a quarter; a good is found again only when
+/// what it reads moved by more than this, which is most of the passes' cost.)
+pub const SETTLED: f64 = 1e-4;
 
 /// The hours at home asked of a town are its own when they are within this
 /// share of the hours it has: the search's tolerance for a home hour's price,
@@ -618,6 +621,8 @@ pub struct Line {
     /// the capacity on order: (town, good, cost a unit, load a month), the works'
     /// orders as the month found them and the plans taken since (`Line::order`)
     pending: Vec<(usize, usize, f64, f64)>,
+    /// the same by town and good
+    pending_at: BTreeMap<(usize, usize), Vec<(f64, f64)>>,
     /// how the search went: the passes it took, and the most a price moved in the last
     pub passes: usize,
     pub moved: f64,
@@ -1794,6 +1799,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         let Some(run) = run_of(st, C, P, &made, f, K) else { continue };
         if let Some(c) = unit_cost(st, C, P, &run, &p, &priced, spread) {
             line.pending.push((run.town, run.good, c, st.f_order_K[f] * run.yld));
+            line.pending_at.entry((run.town, run.good)).or_default().push((c, st.f_order_K[f] * run.yld));
         }
     }
     line.home_price = omega;
@@ -1949,7 +1955,7 @@ impl Line {
 
     /// The capacity on order in town `t` for good `g`: (cost a unit, load a month).
     pub fn orders_at(&self, t: usize, g: usize) -> Vec<(f64, f64)> {
-        self.pending.iter().filter(|o| o.0 == t && o.1 == g).map(|o| (o.2, o.3)).collect()
+        self.pending_at.get(&(t, g)).cloned().unwrap_or_default()
     }
 
     /// A plan taken: its works, costing `cost` a unit and giving `cap` a
@@ -1958,6 +1964,7 @@ impl Line {
     pub fn order(&mut self, t: usize, g: usize, cost: f64, cap: f64) {
         if self.on && cost.is_finite() && cost > 0.0 && cap > 0.0 {
             self.pending.push((t, g, cost, cap));
+            self.pending_at.entry((t, g)).or_default().push((cost, cap));
         }
     }
 
