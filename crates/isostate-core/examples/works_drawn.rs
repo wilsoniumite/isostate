@@ -8,7 +8,10 @@
 //! built, which the viewer still draws, is not counted here.
 //!
 //!     cargo run --profile work -p isostate-core --example works_drawn -- [--seed 7]
-//!         [--start settled|landfall] [--years 1800,1850,1900]
+//!         [--start settled|landfall] [--years 1800,1850,1900] [--towns Glenwick,Granbourne]
+//!
+//! `--towns` names towns (by the start of their names) whose works over the
+//! line are listed by step.
 #![allow(non_snake_case)]
 
 use isostate_core::params::Rules;
@@ -23,6 +26,7 @@ fn main() {
     let seed: u64 = arg("--seed").map_or(7, |s| s.parse().expect("a seed"));
     let start = arg("--start").unwrap_or_else(|| "settled".into());
     let years: Vec<i64> = arg("--years").unwrap_or_else(|| "1800,1850,1900".into()).split(',').map(|s| s.parse().expect("a year")).collect();
+    let named: Vec<String> = arg("--towns").map_or(Vec::new(), |t| t.split(',').map(|n| n.trim().to_lowercase()).filter(|n| !n.is_empty()).collect());
     let end = *years.iter().max().unwrap();
     let P = report::params(seed, &start, Some(end)).expect("parameters");
     let mut sim = sim::try_start(&P, Rules::Game.content()).expect("a start");
@@ -60,6 +64,20 @@ fn main() {
             }
             for &t in towns.iter().filter(|&&t| (4000.0..7000.0).contains(&st.pop[t])).take(4) {
                 println!("{} (about 5,000)", line(t));
+            }
+            // the towns named: their works over the line, by step
+            for name in &named {
+                let Some(t) = (0..T).find(|&t| st.town_active[t] && st.town_name[t].to_lowercase().starts_with(name.as_str())) else { continue };
+                let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
+                for f in (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t) {
+                    let m = st.method(f);
+                    if st.f_K[f] / C.m_K0[m] * works::least_hands(C, m) >= BUILT_HANDS {
+                        *by.entry(C.method_name[m].as_str()).or_default() += 1;
+                    }
+                }
+                let mut v: Vec<(&str, usize)> = by.into_iter().collect();
+                v.sort_by(|a, b| b.1.cmp(&a.1));
+                println!("  {} over the line, by step: {}", st.town_name[t], v.iter().map(|(n, c)| format!("{n} {c}")).collect::<Vec<_>>().join(", "));
             }
             let mut big: Vec<(&str, (usize, usize))> = steps.into_iter().filter(|s| s.1 .1 > 0).collect();
             big.sort_by(|a, b| b.1 .1.cmp(&a.1 .1));
