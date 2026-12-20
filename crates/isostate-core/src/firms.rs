@@ -762,7 +762,9 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
             st.f_K[fid] *= 0.85;
         }
         if u > 0.65 && !building && K > 0.0 {
-            crate::plans::note(st, C, P, crate::plans::Kind::Growth, year, i, m, roi, pbar);
+            // (its step, as the growth below would ask it)
+            let step = K * 0.5f64.min(0.2 * roi / crate::plans::hurdle(P, 1.0, 1.0));
+            crate::plans::note(st, C, P, crate::plans::Kind::Growth, year, i, m, step, roi, pbar);
         }
         // (its books are at the use it ran at, so the rate and its wear whole)
         let need = crate::plans::hurdle(P, 1.0, 1.0);
@@ -886,7 +888,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
     }
     let ev = evaluate_sites(st, C, P, i, m, &cand, K, pbar, wbar);
     let j = argmax(&ev.roi);
-    crate::plans::note(st, C, P, crate::plans::Kind::Sister, year, i, m, ev.roi[j], pbar);
+    crate::plans::note(st, C, P, crate::plans::Kind::Sister, year, i, m, K, ev.roi[j], pbar);
     if ev.roi[j] < crate::plans::hurdle(P, crate::plans::SITE_USE, 1.0) {
         return None;
     }

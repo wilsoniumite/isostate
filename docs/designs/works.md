@@ -191,6 +191,35 @@ The rest of this heading is Claude's. The workshop she describes is the last way
 
 What it says, Claude's reading: matter's hand rows are too quick where they are not the main trade's own source (spinning, the bloomery and charcoal), and right for the smith. Against matter's cheapest way of 1750, bar iron wholly by hand costs 2.0 times as much (9.8 hours a load against 4.9), where Smith's nailers and pinmakers stood 3 to 240 times apart from the lone hand. If piece 3 reads these rows as they stand, the hand's way will undercut the bloomeries and the spinners far too often. The rows are to be mended in matter from the sources, before piece 3, and no factor put on them.
 
+## Small works live in houses, 20 December 2026
+
+Stella, 20 December 2026, after a playtest:
+
+> There's just too many small works. I think when the works are small, they shouldn't be visible. They're kind of a workshop in someone's house. And it's only when something really significant is being made in a town that can sort of become its own works, I think.
+
+The rest of this heading is Claude's. The map drew a building for every record the core keeps: every named works however small, and every counted record (a town's shops of one step on one cell) as one works of their whole size. On planet 7's settled start that was 5,039 works standing in 1800 and 8,805 in 1900; Granbourne, a town of 6,000, had 266.
+
+**The line.** A works, counted or named, has a building of its own from the year its hands at its capacity first reach twenty: its step's hands at its least size (`works::least_hands`, written into the record's methods as `hands`) times its capacity over that size. Under that it works in its makers' houses, and the town shows houses. Built, it stands until it closes, cold and then derelict as before, though it shrink under the line: a building is not pulled down for a bad year. The cards, the goods window and the map views read the core and are untouched: hidden from the map, not from the books.
+
+**Why not the counted line itself.** W2's twenty sorts steps by their least size, and that is the computer's number, not a picture's. A coke blast furnace, a pottery, a brickworks and the textile mill are counted steps (a least works of under twenty hands), and in 1900 their records stand at 100 to 300 hands on a cell. Hiding every counted step would hide the furnaces. Make machining soft is named and sits at nought hands in 1,483 records. So the line is read on each record's own hands, with the same twenty. A record of twelve smithies with sixty hands on one cell is drawn as one works: a street of forges is the trade's works there, and that is what a player should see.
+
+**Counted** (`isostate-viewer` `scatter::built_from`; the islands' totals by ISOSTATE_TIMING, the towns' by ISOSTATE_TOWNS; `ISOSTATE_WORKS=all` draws them all again, as before), planet 7 settled, one history, the scenery of January:
+
+| | 1800 | 1850 | 1900 |
+|---|---|---|---|
+| the island, before | 5,039 | 8,028 | 8,805 |
+| the island, after | 341 | 1,188 | 1,583 |
+| Granbourne (6,000 to 8,800 people), before | 266 | 266 | 224 |
+| Granbourne, after | 33 | 47 | 32 |
+| Kelthorpe (13,000 to 22,000), before | 407 | 392 | 305 |
+| Kelthorpe, after | 21 | 84 | 78 |
+| Glenwick (56,000, then 20,000 and 36,000), before | 588 | 336 | 311 |
+| Glenwick, after | 121 | 57 | 89 |
+
+`examples/works_drawn.rs` counts the same in the core, at work in the year.
+
+**Not done.** No sign of a trade on a house: a smith's chimney or a sign board would need the houses to know which trade is theirs, which they do not, and a sign on a house picked at random would say nothing true. The ground the core counts under works (`Replay::works`) is still drawn as yard ground where a works stood: with the shops in houses, some of it lies bare between the town's streets in 1900 (Glenwick's south-east). Either the houses take works ground no works stands on, or the ground follows the yards drawn.
+
 ## What else it touches
 
 - **Honest goods** ([goods.md](goods.md)) supplies the steps. A good that cannot leave the yard has no market, so the count of goods follows from matter.
