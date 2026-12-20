@@ -18,7 +18,11 @@ Landed on 20 December, in this order. The devlog's 20 December has each, with St
 
 In flight, a row each in BACKLOG:
 
-- **`supply-turn`**, supply.md piece 3, the turn. Its builder started on 20 December from the watch's branch. The brief is `.claude/night/briefs/road/supply-turn.md`; if the builder stopped early, `supply-turn-state.md` sits beside it. This is the next large landing. One builder alone on the Economy line. Judge it against history, not main.
+- **`supply-turn`**: supply.md piece 3, the turn, is built on its branch (64419d5e) but not landed, because the rulers say no. Money balances on all sixteen histories, and plans reckon 15% to 30% a year, Allen's range. But the settled starts fall from 135,000 people to 3,000 to 83,000 by 1900, and few goods get a works. The brief and `supply-turn-state.md` are in `.claude/night/briefs/road/`. Two questions are open:
+  - **Whose hours do the hands at home work?** Taken first, they starved the fields; from unhired hours only, there are none. My view: the farm year's slack months, by-employment, which is how spinning and nailing were done in history (Mendels' proto-industry, de Vries' industrious household; from memory). That belongs with the land's season (piece 4) and hours.md, so the turn may need piece 4's calendar first.
+  - **Works whose plant is made of goods nobody makes yet are never built.** The hand's way should start those chains once hands have hours.
+
+  One builder alone on the Economy line. Judge it against history, not main.
 - **`colony-explodes`**: why planet 2's landfall reaches 3.7 to 4.5 million people by 2050 at a real wage of 0.03 to 0.04 since the crops came in. It is a trace first, and its brief is beside the others.
 - **`biota`** holds all of `contrib/lexperimental` on main and waits for Stella's yes on pictures, which were sent on 20 December (`.claude/night/pictures/biota/sheet-*.png`). Whatever she says, three things come before it lands:
   - main's ground the default, since she turned the ground painted from its conditions down on 14 December;
