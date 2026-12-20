@@ -12,6 +12,12 @@
 //! not found, and the planet is made as ever. The name says nothing
 //! of the machine, and the file is numbers written the same way everywhere,
 //! so a planet made on one system is read on another.
+//!
+//! Beside each region a release carries the planet's globe, what the
+//! planet's own view draws (`isostate_planet::globe`), under the name the
+//! view gives it (the planet's, then the key of the view's code), so that the
+//! first visit to the globe opens it at once and does not make the planet: a
+//! minute on a fast desktop, four on a busy one.
 
 use std::path::{Path, PathBuf};
 
@@ -19,8 +25,9 @@ use isostate_core::globeland::{self, GlobeParams};
 
 /// The planets a release carries, each as the land comes with no knob turned:
 /// planet 7, which a game is on when nobody says (`--seed`) and which the
-/// start page offers first. Each adds 9.6 MB to the folder and about a minute
-/// to the making of a version.
+/// start page offers first. Each adds its region (10.3 MB) and its globe
+/// (12.5 MB, already deflated) to the folder, and about a minute to the making
+/// of a version.
 pub const PLANETS: [u64; 1] = [7];
 
 /// Where a release's planets are, if this program has any beside it: the
@@ -46,32 +53,36 @@ pub fn asked(argv: &[String]) -> Result<Option<PathBuf>, String> {
     }
 }
 
-/// Make each of a release's planets into `dir`, and print its file's name on
-/// a line of its own: what `tools/release.py` packs. A planet whose file is
-/// there already and reads whole is left. Nothing is read from the planets
-/// kept beside the saved games, which an older build of the same version may
-/// have made by another rule.
+/// Make each of a release's planets into `dir`, and print the names of its
+/// two files, its region and its globe, each on a line of its own: what
+/// `tools/release.py` packs. A planet whose two files are there already and
+/// read whole is left. Nothing is read from the planets kept beside the saved
+/// games, which an older build of the same version may have made by another
+/// rule. The planet is made once for both (`isostate_planet::make_carried`).
+/// The planet's views, which the start page's map was drawn from until 20
+/// December 2026, are no longer carried: the globe draws the planet now.
 pub fn carry(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let land = GlobeParams::game();
     for seed in PLANETS {
-        let name = globeland::cache_path(seed, &land)?.file_name().map(|n| n.to_os_string()).ok_or("a planet's file has no name")?;
-        let path = dir.join(&name);
-        // (the planet's views beside it, for the start page's map of the whole planet: since 0.3.1)
-        let views = path.with_extension("views");
-        let there = std::fs::read(&path).ok().is_some_and(|b| globeland::from_bytes(&b).is_some()) && std::fs::read(&views).ok().is_some_and(|b| globeland::views_from_bytes(&b).is_some());
+        let file = globeland::cache_path(seed, &land)?.file_name().map(|n| n.to_os_string()).ok_or("a planet's file has no name")?;
+        let path = dir.join(&file);
+        let globe = isostate_planet::globe::path(dir, &globeland::planet_name(seed, &land)?);
+        let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or("a planet's file has no name");
+        let there = std::fs::read(&path).ok().is_some_and(|b| globeland::from_bytes(&b).is_some()) && std::fs::read(&globe).ok().is_some_and(|b| isostate_planet::globe::from_bytes(&b).is_some());
         if there {
             eprintln!("planet {seed} is kept already");
         } else {
             eprintln!("making planet {seed}: about a minute on a fast desktop");
             let t = std::time::Instant::now();
-            for (file, bytes) in globeland::make_carried(seed, &land)? {
-                std::fs::write(dir.join(&file), &bytes).map_err(|e| format!("{}: {e}", dir.join(&file).display()))?;
-            }
-            eprintln!("planet {seed} made in {:.0} s: {:.1} MB", t.elapsed().as_secs_f64(), std::fs::metadata(&path).map_or(0, |m| m.len()) as f64 / 1e6);
+            let (region, g) = isostate_planet::make_carried(seed, &land)?;
+            std::fs::write(&path, &region).map_err(|e| format!("{}: {e}", path.display()))?;
+            std::fs::write(&globe, isostate_planet::globe::to_bytes(&g)).map_err(|e| format!("{}: {e}", globe.display()))?;
+            let mb = |p: &Path| std::fs::metadata(p).map_or(0, |m| m.len()) as f64 / 1e6;
+            eprintln!("planet {seed} made in {:.0} s: its region {:.1} MB, its globe {:.1} MB", t.elapsed().as_secs_f64(), mb(&path), mb(&globe));
         }
-        println!("{}", name.to_string_lossy());
-        println!("{}", views.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        println!("{}", name(&path)?);
+        println!("{}", name(&globe)?);
     }
     Ok(())
 }
