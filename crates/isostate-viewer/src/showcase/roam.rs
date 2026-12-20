@@ -546,7 +546,9 @@ impl Roaming {
     }
 
     /// Every set of animals on a land (`land`) put out of sight, to be despawned a few a frame
-    /// (`put_away`), and the land let go of.
+    /// (`put_away`), and the land let go of on a thread of its own: a game's land's thicket is
+    /// hundreds of thousands of small lists, and letting them go on the main thread held a year's
+    /// turn up 8 to 11 ms (planet 7; living-mend, 20 December 2026).
     pub fn take_off(&mut self, commands: &mut Commands, range: usize) {
         self.herds.retain(|h| {
             if h.range == range {
@@ -555,8 +557,8 @@ impl Roaming {
             }
             h.range != range
         });
-        if let Some(r) = self.ranges.get_mut(range) {
-            *r = None;
+        if let Some(old) = self.ranges.get_mut(range).and_then(Option::take) {
+            std::thread::spawn(move || drop(old));
         }
     }
 
