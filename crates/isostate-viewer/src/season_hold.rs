@@ -22,8 +22,14 @@ use crate::ui::{button_node, text, BTN, BTN_DOWN, BTN_HOVER, INK, MUTED, RULE};
 #[derive(Resource, Default)]
 pub struct SeasonHold {
     pub on: bool,
-    /// the phase of the year held: 0 midwinter, 0.5 midsummer
+    /// the season held, of the region's own year (region_year.rs): 0 its midwinter, 0.5 its
+    /// midsummer, so that the slider's words are its own on either side of the equator
     pub phase: f32,
+}
+
+/// The year of the region on screen (region_year.rs), the island's where there is no run.
+fn region(data: Option<&crate::Data>) -> crate::region_year::RegionYear {
+    data.map_or_else(crate::region_year::RegionYear::island, |d| crate::region_year::of(&d.r))
 }
 
 /// A chip of the help card's row: by the clock (false) or by hand (true).
@@ -104,13 +110,13 @@ fn spawn_card(mut commands: Commands, font: Option<Res<crate::UiFont>>, show: Op
 }
 
 /// A chip pressed holds the season or lets it go; the chosen one is inked.
-fn chips(mut hold: ResMut<SeasonHold>, clock: Res<crate::SeasonClock>, q: Query<(&HoldChip, &Interaction, &Children, Entity)>, mut bgs: Query<&mut BackgroundColor>, mut cols: Query<&mut TextColor>) {
+fn chips(mut hold: ResMut<SeasonHold>, clock: Res<crate::SeasonClock>, data: Option<Res<crate::Data>>, q: Query<(&HoldChip, &Interaction, &Children, Entity)>, mut bgs: Query<&mut BackgroundColor>, mut cols: Query<&mut TextColor>) {
     for (chip, i, _, _) in &q {
         if *i == Interaction::Pressed && hold.on != chip.0 {
             hold.on = chip.0;
-            // held where the clock's season stood
+            // held where the clock's season stood, the region's own season on its date
             if hold.on {
-                hold.phase = crate::season_phase(&clock, None);
+                hold.phase = region(data.as_deref()).season_of(crate::season_phase(&clock, None));
             }
         }
     }
@@ -160,6 +166,7 @@ fn hold(
     hold: Res<SeasonHold>,
     sm: Option<ResMut<crate::SeasonMats>>,
     show: Option<Res<crate::showcase::stage::Showcase>>,
+    data: Option<Res<crate::Data>>,
     mut cards: Query<&mut Node, (With<HoldCard>, Without<HoldKnob>)>,
     mut knob: Query<&mut Node, (With<HoldKnob>, Without<HoldCard>)>,
     mut word: Query<&mut Text, With<HoldWord>>,
@@ -170,7 +177,8 @@ fn hold(
     }
     let Some(mut sm) = sm else { return };
     if hold.on {
-        sm.forced = Some(hold.phase);
+        // (drawn at the date the region's season held falls on)
+        sm.forced = Some(region(data.as_deref()).date_of(hold.phase));
         *held = true;
     } else if *held {
         sm.forced = None;
@@ -192,12 +200,14 @@ fn hold(
 
 /// The island held in a season for a script's `season:` or a frame recorder's plan's (frames.rs):
 /// at the showcase its card holds the season (and sets the materials' by it), in a game the
-/// materials hold it as a picture's plan does (`SeasonMats::forced`).
+/// materials hold it as a picture's plan does (`SeasonMats::forced`), at the date the region's own
+/// season falls on (region_year.rs).
 pub fn pin(world: &mut World, phase: f32) {
+    let date = region(world.get_resource::<crate::Data>()).date_of(phase);
     if let Some(mut show) = world.get_resource_mut::<crate::showcase::stage::Showcase>() {
         show.season = phase;
     } else if let Some(mut sm) = world.get_resource_mut::<crate::SeasonMats>() {
-        sm.forced = Some(phase);
+        sm.forced = Some(date);
     }
 }
 

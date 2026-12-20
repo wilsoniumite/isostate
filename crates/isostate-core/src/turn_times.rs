@@ -33,6 +33,13 @@
 //! review and entry by month are `review` and `entry`, inside `month: by
 //! month`, as before.
 //!
+//! Since the region was doubled (speed-2x, 20 December 2026) the yearly step
+//! is split system by system too (`yearly: people` to `yearly: harvest`), the
+//! land's use into its bids, towns, mines and delivered prices (`land: bids`
+//! to `land: delta`), and the courses of the year's roads into the search for
+//! places and courses (`courses: find`) and, inside it, each link's box, search
+//! and grading (`courses: box`, `courses: seek`, `courses: grade`).
+//!
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -135,9 +142,53 @@ pub enum Step {
     MonthByMonth,
     /// The month's line (`line::month`), inside `month: households`.
     MonthLine,
+    // The yearly step (`sim::yearly`), part by part, so that what is left of
+    // `yearly` beside them is small
+    /// `people::growth` and `people::migration`.
+    YearlyPeople,
+    /// `tech::discovery` and `tech::diffusion`.
+    YearlyTech,
+    /// `sim::update_roads`: the year's carting laid on the ways, and the roads it wears.
+    YearlyRoads,
+    /// `traffic::year`.
+    YearlyTraffic,
+    /// `crossings::yearly`.
+    YearlyCrossings,
+    /// `ports::yearly`.
+    YearlyPorts,
+    /// `highways::yearly`.
+    YearlyHighways,
+    /// `canals::year_traffic` and `canals::plan`.
+    YearlyCanals,
+    /// `peopling::found_towns` and `peopling::move_with_cells`.
+    YearlyFounding,
+    /// `sim::after_transport`, both calls.
+    YearlyAfterTransport,
+    /// `far::year`.
+    YearlyFar,
+    /// `harvest::yearly`.
+    YearlyHarvest,
+    // The land's use, inside `land use`
+    /// `land::sector_bids`: every land sector's bid on every square.
+    LandBids,
+    /// `towns::update_urban`.
+    LandUrban,
+    /// `mines::review`.
+    LandMines,
+    /// `land::delta_fields`: each good's delivered price on every square.
+    LandDelta,
+    // The courses (`end: courses`), inside it
+    /// `courses::find`: places for the year's new links, and a course for each.
+    CoursesFind,
+    /// Inside it: each link's box laid and priced (`courses::priced`).
+    CoursesBox,
+    /// Each link's search (`finder::seek`).
+    CoursesSeek,
+    /// Each built course graded (`finder::grade`, three a link).
+    CoursesGrade,
 }
 
-const N: usize = 44;
+const N: usize = 64;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -183,6 +234,26 @@ const NAMES: [&str; N] = [
     "month: after",
     "month: by month",
     "month: line",
+    "yearly: people",
+    "yearly: tech",
+    "yearly: roads",
+    "yearly: traffic",
+    "yearly: crossings",
+    "yearly: ports",
+    "yearly: highways",
+    "yearly: canals",
+    "yearly: founding",
+    "yearly: after transport",
+    "yearly: far",
+    "yearly: harvest",
+    "land: bids",
+    "land: urban",
+    "land: mines",
+    "land: delta",
+    "courses: find",
+    "courses: box",
+    "courses: seek",
+    "courses: grade",
 ];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).

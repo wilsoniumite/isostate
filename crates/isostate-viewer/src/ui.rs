@@ -1704,10 +1704,11 @@ fn topbar_text(
     // the month and the year, where the clock stands in a month; the year alone
     // where it stands on a year gone by (and in every still). A still of a
     // chosen season names the season, which is the phase the ground, the trees
-    // and the sun are showing.
+    // and the sun are showing: the region's own (region_year.rs), so that
+    // January south of the equator is summer.
     let forced = sm.as_ref().and_then(|m| m.forced);
     let s = match (forced, crate::shown_date(&tl, &data, live.as_deref(), stills.is_some())) {
-        (Some(_), _) => format!("{} {}", season_name(crate::season_phase(&clock, forced)), year),
+        (Some(_), _) => format!("{} {}", season_name(crate::region_year::of(r).season_of(crate::season_phase(&clock, forced))), year),
         (None, Some(d)) => clock::month_year(d),
         (None, None) => format!("{year}"),
     };

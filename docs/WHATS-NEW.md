@@ -4,7 +4,11 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.8.0-dev
 
+**The seasons keep the region's own calendar.** South of the equator, January is summer: the trees in leaf and the sun high. Snow lies on the roofs only where the winter is cold enough to keep it. Where the winter is mild, the fields follow the wet and dry seasons instead. The roofs had been keeping an English winter out of habit.
+
 **One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
+
+**Years on the bigger map run faster.** Most years on the bigger map take about a tenth less time. Harbours and the prices of goods at each place are worked out with less waste. Every game plays out exactly as before. The slowest years are still the turnpikes, which have always been slow.
 
 ## 0.7.0
 

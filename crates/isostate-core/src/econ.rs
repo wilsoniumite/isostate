@@ -514,6 +514,56 @@ impl WageTrace {
     }
 }
 
+/// The works' delivered prices of the month (`month_ledger`'s `pin`): each
+/// works' price for a good at its own cell, the town's price and the carriage
+/// from where the good is made (`State::delta`), and never under a quarter of
+/// the town's. Kept for each works' own goods alone (`goods_of`: those its
+/// coefficients take some of, its machines' run goods and the fuels), which are
+/// the only ones anything reads; any other good is priced when asked, from the
+/// month's prices as they stood, so that every price is the one a row of every
+/// good gave to the bit. (Until 20 December 2026 a row of all 300 goods was
+/// priced for every works every month: speed-2x.)
+pub struct Pin<'a> {
+    goods: &'a [Vec<usize>],
+    /// Where each works' prices begin in `at`, and the prices, in the order of its goods.
+    first: Vec<usize>,
+    at: Vec<f64>,
+    price: Mat,
+    ft: &'a [usize],
+    fc: &'a [usize],
+}
+
+impl<'a> Pin<'a> {
+    fn new(goods: &'a [Vec<usize>], p: &Mat, delta: &Mat, ft: &'a [usize], fc: &'a [usize]) -> Pin<'a> {
+        let mut first = Vec::with_capacity(goods.len() + 1);
+        let mut at = Vec::new();
+        for (i, gs) in goods.iter().enumerate() {
+            first.push(at.len());
+            at.extend(gs.iter().map(|&g| Pin::one(p, delta, ft[i], fc[i], g)));
+        }
+        first.push(at.len());
+        Pin { goods, first, at, price: p.clone(), ft, fc }
+    }
+
+    fn one(price: &Mat, delta: &Mat, t: usize, c: usize, g: usize) -> f64 {
+        (price[(t, g)] + delta[(g, c)]).max(0.25 * price[(t, g)])
+    }
+
+    /// Works `i`'s delivered prices of its own goods, in their order.
+    pub fn row(&self, i: usize) -> &[f64] {
+        &self.at[self.first[i]..self.first[i + 1]]
+    }
+
+    /// Works `i`'s delivered price of good `g`; `delta` is the year's delivered
+    /// prices (`State::delta`), which no month changes.
+    pub fn at(&self, i: usize, g: usize, delta: &Mat) -> f64 {
+        match self.goods[i].binary_search(&g) {
+            Ok(k) => self.at[self.first[i] + k],
+            Err(_) => Pin::one(&self.price, delta, self.ft[i], self.fc[i], g),
+        }
+    }
+}
+
 /// `step_month`, giving back the month's ledger of buyers (ledger.rs): what
 /// each line asked and got, and what each market was asked and sold. For a
 /// test that the ledger agrees with the books (`tests/ledger.rs`).
@@ -764,31 +814,23 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // the delivered prices are read by cell, a good at a time: `delta` is (G, N), and
     // read a works at a time every good was a cell of memory of its own, 300 of them for
     // each of thousands of works every month at 300 goods
-    let mut cells: Vec<usize> = fc.clone();
-    cells.sort_unstable();
-    cells.dedup();
-    let nc = cells.len();
-    let mut at_cell = vec![0.0; nc * G];
-    for g in 0..G {
-        let row = st.delta.row(g);
-        for (j, &c) in cells.iter().enumerate() {
-            at_cell[j * G + g] = row[c];
+    let pin = Pin::new(&goods_of, p, &st.delta, &ft, &fc);
+    // a works' sum over its own goods of a term in the good and its delivered price,
+    // taken in order as `sum_of` takes it
+    let sum_priced = |i: usize, f: &dyn Fn(usize, f64) -> f64| -> f64 {
+        let mut s = 0.0;
+        for (&g, &pg) in goods_of[i].iter().zip(pin.row(i)) {
+            s += f(g, pg);
         }
-    }
-    let mut pin = Mat::zeros(NFI, G);
-    for i in 0..NFI {
-        let d = &at_cell[cells.binary_search(&fc[i]).expect("a works' cell") * G..][..G];
-        for g in 0..G {
-            pin[(i, g)] = (p[(ft[i], g)] + d[g]).max(0.25 * p[(ft[i], g)]);
-        }
-    }
+        s
+    };
     let mut hshare = Mat::zeros(NFI, NF);
     let mut hunit = vec![0.0; NFI];
     let mut fuel_price = vec![0.0; NF];
     for i in 0..NFI {
         for (k, &g) in fuels.iter().enumerate() {
             // (a fuel with no price in the town is none of the works')
-            fuel_price[k] = if prices::has_price(st, ft[i], g) { pin[(i, g)] } else { f64::INFINITY };
+            fuel_price[k] = if prices::has_price(st, ft[i], g) { pin.at(i, g, &st.delta) } else { f64::INFINITY };
         }
         hunit[i] = heat_mix(&fuel_price, &heat_f, P.heat_theta, hshare.row_mut(i));
     }
@@ -804,7 +846,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     #[cfg(feature = "wage-trace")]
     let nonlabor: Vec<f64> =
-        (0..NFI).map(|i| sum_of(i, &|g| a[(i, g)] * pin[(i, g)]) + h[i] * hunit[i]).collect();
+        (0..NFI).map(|i| sum_priced(i, &|g, pg| a[(i, g)] * pg) + h[i] * hunit[i]).collect();
     let phi_prev: Vec<f64> = fi.iter().map(|&i| st.f_fill[i]).collect();
 
     lap(&mut laps, Step::MonthFirms);
@@ -1497,8 +1539,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // firms
     let p = &st.price;
-    let pay_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * pin[(i, g)])).collect();
-    let cart_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * (pin[(i, g)] - p[(ft[i], g)]).max(0.0))).collect();
+    let pay_in: Vec<f64> = (0..NFI).map(|i| sum_priced(i, &|g, pg| use_f[(i, g)] * pg)).collect();
+    let cart_in: Vec<f64> = (0..NFI).map(|i| sum_priced(i, &|g, pg| use_f[(i, g)] * (pg - p[(ft[i], g)]).max(0.0))).collect();
     let spread = P.merchant_spread;
     // the line: what the hands at home made fetches less the spread, and what they paid for their goods
     let hand_rev: Vec<f64> = (0..T).map(|t| (0..G).map(|g| hand_made[t * G + g] * p[(t, g)]).sum::<f64>() * (1.0 - spread)).collect();

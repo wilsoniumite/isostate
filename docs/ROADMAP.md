@@ -33,7 +33,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 - [x] Crops from the climate, and fish (20 December 2026; what a square gives, and to whom, waits on the land's season: [goods.md](designs/goods.md), "Crops")
 - [ ] Who knows how: one number for all ideas (built on its branch; waits for one budget: [goods.md](designs/goods.md), "Who knows how, parked")
 - [ ] The opening: a trial with nine times the people, which can be played now; then 1750 peopled as the land feeds, half of the land settled and half new, on towns by cause and the reckoning's resting state ([opening](designs/opening.md))
-- [x] A region twice the area, begun half settled and half new (20 December 2026, on Stella's word ahead of towns by cause; the year is about 12 s at that size, BACKLOG)
+- [x] A region twice the area, begun half settled and half new (20 December 2026, on Stella's word ahead of towns by cause; the year at that size is 2.3 s at the median and 5.0 s at the slowest with three histories at once, the slowest the roads' courses: BACKLOG)
 - [ ] Towns by cause
 
 **Economy** · [what is given](designs/given.md), [supply](designs/supply.md), [works](designs/works.md), [incomes](designs/incomes.md), [hours](designs/hours.md), [the reckoning](designs/reckoning.md), [prices that ration](designs/market.md)
