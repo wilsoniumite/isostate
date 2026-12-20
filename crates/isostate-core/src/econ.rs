@@ -612,7 +612,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             })
             .collect();
         let hh = crate::line::Households { towns, needs: needs.clone(), servers: servers.clone() };
-        crate::line::month(st, C, P, hh);
+        crate::turn_times::time(Step::MonthLine, || crate::line::month(st, C, P, hh));
     }
     // the households' shops at the line's prices
     let offered = prices::offered(st);

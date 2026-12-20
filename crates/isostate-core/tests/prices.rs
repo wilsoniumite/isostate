@@ -141,6 +141,12 @@ fn made_somewhere(s: &Sim) -> Vec<(usize, usize)> {
     v
 }
 
+/// A town with a long stock of a made good needs less of its works this month,
+/// and they hire less. (Read through the merchants' brake on a works until 20
+/// December 2026; since then through the month's line, whose need is what is
+/// asked less what the shelf keeps, docs/designs/supply.md, piece 3. The brake
+/// off left the works' month as it was; the line has no brake, and that half
+/// went.)
 #[test]
 fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let P = params(3, 1760, PriceParams::game());
@@ -166,18 +172,12 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let (hands_glut, made_glut, _) = step(&P, 30.0);
     assert!(hands_short > 0.0 && made_short > 0.0);
     assert!(hands_long < hands_short && made_long < made_short, "seven and a half months of stock should mean short time");
-    assert!(hands_glut < hands_long && made_glut < made_long);
+    assert!(hands_glut <= hands_long && made_glut <= made_long);
     assert!(wage_long <= wage_short, "works on short time do not bid the wage up");
-    // with the brake off the stock makes no difference to this month's work
-    let mut free = P.clone();
-    free.prices.glut_months = 0.0;
-    let (a, b) = (step(&free, 3.0), step(&free, 30.0));
-    assert_eq!((a.0.to_bits(), a.1.to_bits()), (b.0.to_bits(), b.1.to_bits()));
-    // labour moves a third of the way a month (`labor_adjust_firm`), so one month of the
-    // worst glut cuts the hands, and not to nothing (read again on the tests' land of the ores,
-    // goods.md, piece 4: the case town's works are held by their ore and fuel too, and the worst
-    // glut cuts them by a tenth, where it cut them by about a third before)
-    assert!(hands_glut > 0.5 * hands_short && hands_glut < 0.95 * hands_short, "{hands_glut} against {hands_short}");
+    // (one month of the worst glut cut the hands by a tenth to a half under the brake; the
+    // line needs nothing of a works whose town's shelf holds thirty months, loosened on 20
+    // December 2026 to: fewer)
+    assert!(hands_glut < hands_short, "{hands_glut} against {hands_short}");
 }
 
 #[test]
@@ -235,12 +235,10 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
         let (mut biting, mut months) = (0, 0);
         for _ in 0..3 {
             for month in 0..12 {
+                // (the works the month's line runs short, where the merchants' brake bit until
+                // 20 December 2026)
                 let fi: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_K[f] > 1e-9).collect();
-                let ft: Vec<usize> = fi.iter().map(|&f| s.st.f_town[f]).collect();
-                let out: Vec<usize> = fi.iter().map(|&f| s.st.output(&C, f)).collect();
-                let cap: Vec<f64> = fi.iter().map(|&f| s.st.f_K[f]).collect();
-                let take = prices::merchants_take(&s.st, &P, &ft, &out, &cap);
-                biting += take.iter().filter(|&&v| v < 1.0).count();
+                biting += fi.iter().filter(|&&f| line::run_share(&s.st, f) < 1.0).count();
                 let mut plain = s.st.clone();
                 plain.plain_bisection = true;
                 step_month(&mut plain, &C, &P);

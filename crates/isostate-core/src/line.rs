@@ -53,13 +53,14 @@ use crate::state::State;
 use crate::wants::{Chose, Need};
 
 /// The most times the line is found again in a month before it is taken as it
-/// stands; a search's bound, not a rule (each pass costs about a millisecond
-/// on a region of a hundred works a good).
+/// stands; a search's bound, not a rule. A pass finds again only the goods
+/// whose inputs, substitutes or buyers' choice moved since they were found.
 pub const PASSES: usize = 60;
 
-/// The line has settled when no price moved by more than this, in logs, in a
-/// pass: the search's tolerance.
-pub const SETTLED: f64 = 1e-11;
+/// The line has settled when no price moved by more than this, in logs, and
+/// no town's households' choice moved by more than this, since the goods that
+/// read them were found: the search's tolerance.
+pub const SETTLED: f64 = 1e-9;
 
 // ---------------------------------------------------------------- the hand's ways
 
@@ -165,14 +166,19 @@ pub fn made_goods(C: &Content) -> Vec<bool> {
 /// The made goods in the order their costs pass: a good after the goods its
 /// makers buy, as far as no ring makes that impossible (a ring's goods keep
 /// the goods' order among themselves).
-fn upstream_first(C: &Content, made: &[bool]) -> Vec<usize> {
+fn upstream_first(C: &Content, made: &[bool]) -> (Vec<usize>, Vec<Vec<usize>>) {
     let G = C.G;
     let mut inputs: Vec<Vec<usize>> = vec![Vec::new(); G];
+    // (a good's fuels are among its inputs where its making burns heat)
+    let fuels: Vec<usize> = C.fuel_goods.iter().copied().filter(|&k| made[k]).collect();
     for m in 0..C.M {
         for &(g, y) in &C.method_outputs[m] {
             if y > 0.0 && made[g] {
                 for k in (0..G).filter(|&k| C.m_in[(m, k)] > 0.0 && made[k] && k != g) {
                     inputs[g].push(k);
+                }
+                if C.m_heat[m] > 0.0 {
+                    inputs[g].extend(fuels.iter().copied().filter(|&k| k != g));
                 }
             }
         }
@@ -180,6 +186,9 @@ fn upstream_first(C: &Content, made: &[bool]) -> Vec<usize> {
     for (g, list) in inputs.iter_mut().enumerate() {
         if let Some(h) = hand_of(C, g) {
             list.extend(h.inputs.iter().map(|x| x.0).filter(|&k| made[k] && k != g));
+            if h.heat > 0.0 {
+                list.extend(fuels.iter().copied().filter(|&k| k != g));
+            }
         }
         list.sort_unstable();
         list.dedup();
@@ -201,7 +210,7 @@ fn upstream_first(C: &Content, made: &[bool]) -> Vec<usize> {
     }
     let mut order: Vec<usize> = (0..G).filter(|&g| made[g]).collect();
     order.sort_by_key(|&g| (depth[g], g));
-    order
+    (order, inputs)
 }
 
 // ---------------------------------------------------------------- the ways
@@ -337,6 +346,26 @@ pub struct Households {
 #[derive(Clone, Debug)]
 struct Chosen {
     ch: [Chose; 2],
+}
+
+impl Chosen {
+    /// How far two choices stand apart, in logs of the worth of a shilling and
+    /// in the share of the floors bought: infinite where one was not made.
+    fn apart(a: Option<&Chosen>, b: Option<&Chosen>) -> f64 {
+        match (a, b) {
+            (None, None) => 0.0,
+            (Some(a), Some(b)) => (0..2).fold(0.0f64, |most, k| {
+                let (x, y) = (a.ch[k], b.ch[k]);
+                let lam = match (x.lam.is_finite() && x.lam > 0.0, y.lam.is_finite() && y.lam > 0.0) {
+                    (true, true) => (m::ln(x.lam) - m::ln(y.lam)).abs(),
+                    (false, false) => 0.0,
+                    _ => f64::INFINITY,
+                };
+                most.max(lam).max((x.below - y.below).abs())
+            }),
+            _ => f64::INFINITY,
+        }
+    }
 }
 
 impl Households {
@@ -904,6 +933,10 @@ fn heat_unit(st: &State, C: &Content, P: &Params, t: usize, cell: Option<usize>,
 pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
     let again = checking().then(|| hh.clone());
     let mut line = find(st, C, P, hh, None);
+    if std::env::var_os("ISOSTATE_LINE_SAY").is_some() {
+        let works = line.run.iter().filter(|&&r| r > 0.0).count();
+        eprintln!("line {} passes {} moved {:.2e} works running {}", st.engel.year_now, line.passes, line.moved, works);
+    }
     if let Some(hh) = again {
         line.held = Some(held(st, C, P, &line, hh));
     }
@@ -1015,7 +1048,7 @@ fn held(st: &State, C: &Content, P: &Params, line: &Line, hh: Households) -> Hel
 pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&[f64]>) -> Line {
     let (T, G) = (st.T_max.min(st.price.rows), C.G);
     let made = made_goods(C);
-    let order = upstream_first(C, &made);
+    let (order, mut reads) = upstream_first(C, &made);
     let year = year_of(st, C);
     let spread = P.merchant_spread.clamp(0.0, 0.99);
     let active: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
@@ -1031,9 +1064,18 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
     }
     let loss = crate::tree::month_loss(C, P);
     let serving = crate::wants::serving(&hh.servers, G);
+    // what a good's line reads beside its inputs and fuels: the goods that serve
+    // a need with it
+    for g in (0..G).filter(|&g| made[g]) {
+        for &s in &serving[g] {
+            reads[g].extend(hh.servers[s].iter().map(|x| x.0).filter(|&k| k != g && k < G && made[k]));
+        }
+        reads[g].sort_unstable();
+        reads[g].dedup();
+    }
     // the asks that do not read the price: last month's, less the households'
     let mut asks = vec![Ask { fixed: 0.0, stock: 0.0, keep: 0.0 }; T * G];
-    let has_hh = st.hh_asked.data.len() == st.requests.data.len();
+    let has_hh = st.hh_asked.data.len() == st.price.data.len() && st.requests.data.len() == st.price.data.len();
     for &t in &active {
         for g in (0..G).filter(|&g| made[g]) {
             let k = t * G + g;
@@ -1069,7 +1111,14 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
     let traded: Vec<bool> = (0..G).map(|g| C.traded.get(g).copied().unwrap_or(true)).collect();
     let freight: Vec<f64> = (0..T).map(|s| if st.town_active[s] { crate::carriage::freight_at(st, P, s) } else { 0.0 }).collect();
     let mut chosen: Vec<Option<Chosen>> = vec![None; T];
-    let mut last: Option<Vec<(Solved, Vec<Way>)>> = None;
+    // each good's last finding, kept until something it reads moves; a count
+    // of findings stamps when each good was found and when each price, and
+    // each town's choice, last moved
+    let mut kept: Vec<Option<(Solved, Vec<Way>)>> = (0..order.len()).map(|_| None).collect();
+    let (mut stamp, mut found_at, mut moved_at, mut chose_at) = (0usize, vec![0usize; G], vec![0usize; G], 0usize);
+    let mut chose_was: Vec<Option<Chosen>> = vec![None; T];
+    // each town's worth of a shilling, in logs, as the last plain passes chose it
+    let mut lams: Vec<Vec<[f64; 4]>> = vec![Vec::new(); T];
     let mut moved = f64::INFINITY;
     let mut passes = 0;
     let offered_of = |p: &[f64]| -> Vec<f64> {
@@ -1083,16 +1132,51 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
         }
         o
     };
-    while passes < PASSES && moved > SETTLED {
+    while passes < PASSES {
         passes += 1;
         let before = p.clone();
         // the households' choice at the prices as they stand
-        let offered = offered_of(&p);
+        let mut offered = offered_of(&p);
+        stamp += 1;
         for &t in &active {
             chosen[t] = (t < hh.towns.len()).then(|| hh.choose(t, &offered[t * G..(t + 1) * G]));
+            // A price the households hold up creeps to its place a pass at a time: what they
+            // chose (the worth of a shilling, or the share of the floors their money reaches)
+            // moves the price, and the price what they choose, each by a steady share of the
+            // last move. Where three plain passes show such a creep, the choice is carried to
+            // where it leads (Aitken's), and the passes go on from there.
+            if let Some(c) = chosen[t].as_mut() {
+                let lg = |x: f64| if x.is_finite() && x > 0.0 { m::ln(x) } else { f64::NAN };
+                lams[t].push([lg(c.ch[0].lam), lg(c.ch[1].lam), lg(c.ch[0].below), lg(c.ch[1].below)]);
+                if lams[t].len() == 3 {
+                    let h = std::mem::take(&mut lams[t]);
+                    for k in 0..4 {
+                        let (d1, d2) = (h[1][k] - h[0][k], h[2][k] - h[1][k]);
+                        let r = d2 / d1;
+                        if d1.is_finite() && d2.is_finite() && d1 != 0.0 && r > 0.0 && r < 0.95 {
+                            let x = m::exp(h[2][k] + d2 * r / (1.0 - r));
+                            match k {
+                                0 | 1 => c.ch[k].lam = x,
+                                _ => c.ch[k - 2].below = x.min(1.0),
+                            }
+                        }
+                    }
+                }
+            }
+            if Chosen::apart(chose_was[t].as_ref(), chosen[t].as_ref()) > SETTLED {
+                chose_at = stamp;
+            }
+            chose_was[t] = chosen[t].clone();
         }
-        let mut solved_all: Vec<(Solved, Vec<Way>)> = Vec::with_capacity(order.len());
-        for &g in &order {
+        let mut any = false;
+        for (j, &g) in order.iter().enumerate() {
+            let stale = kept[j].is_none() || reads[g].iter().any(|&k| moved_at[k] > found_at[g]) || (!serving[g].is_empty() && chose_at > found_at[g]);
+            if !stale {
+                continue;
+            }
+            any = true;
+            stamp += 1;
+            found_at[g] = stamp;
             // the ways, at the prices as they stand
             let mut ways: Vec<Way> = Vec::new();
             let mut lists: Vec<Vec<usize>> = vec![Vec::new(); T];
@@ -1147,13 +1231,22 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
             };
             let next = |t: usize| next_works(st, C, P, t, g, &p, spread, &priced);
             let solved = solve(T, &ways, &lists, &active, &ask_of, traded[g], &reach, &mut hh_at, &buys, &next, line.shelf);
+            // (the goods after it, and the households' choice among them, read it at once)
+            let mut most = 0.0f64;
             for &t in &active {
                 let x = solved.price[t];
                 if x.is_finite() && x > 0.0 && priced(t, g) {
+                    let a = p[t * G + g];
+                    most = most.max(if a > 0.0 && a.is_finite() { (m::ln(x) - m::ln(a)).abs() } else { f64::INFINITY });
                     p[t * G + g] = x;
+                    offered[t * G + g] = x;
                 }
             }
-            solved_all.push((solved, ways));
+            if most > SETTLED {
+                moved_at[g] = stamp;
+            }
+
+            kept[j] = Some((solved, ways));
         }
         moved = 0.0f64;
         for &t in &active {
@@ -1164,8 +1257,11 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                 }
             }
         }
-        last = Some(solved_all);
+        if !any {
+            break;
+        }
     }
+    let last: Option<Vec<(Solved, Vec<Way>)>> = kept.into_iter().collect();
     line.passes = passes;
     line.moved = moved;
     // what the line asks of every way, as the last pass found it
@@ -1311,6 +1407,57 @@ impl Line {
             price = if buys && f(top) <= served { root(level, top, served, &mut f) } else { top };
         }
         price.is_finite().then_some(Left { price, sold: mine })
+    }
+
+    /// The load a month a plan is worth building to, in town `t` for good `g`,
+    /// costing `cost` a unit to run and `charge` a unit for its plant at the rate
+    /// and wear and its ground, and holding at most `most`: of the loads that leave
+    /// the price at one of the town's dearer ways (it takes all the need that way
+    /// now meets, and no more) or at the next works to be built (it takes all the
+    /// need above every way), the one that earns most over its costs and charge.
+    /// None where no load earns anything over them.
+    pub fn size(&self, t: usize, g: usize, cost: f64, charge: f64, most: f64, orders: &[(f64, f64)]) -> Option<f64> {
+        let (T, G) = (self.towns, self.goods);
+        if !self.on || t >= T || g >= G || !self.made[g] || !(cost.is_finite() && cost > 0.0 && charge >= 0.0 && most > 0.0) {
+            return None;
+        }
+        let k = t * G + g;
+        let mut ways: Vec<(f64, f64)> = self.ways[g].iter().filter(|w| w.town == t).map(|w| (w.cost, w.cap)).collect();
+        ways.extend(self.brought[k].iter().copied());
+        ways.extend(orders.iter().copied().filter(|&(c, q)| c.is_finite() && c > 0.0 && q > 0.0));
+        ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let a = self.asks[k];
+        let sent = self.sent[k];
+        let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
+        let row = &self.offered[t * G..(t + 1) * G];
+        let need = |x: f64| -> f64 {
+            let hh = if buys { self.hh.one(t, self.chosen[t].as_ref().unwrap(), &self.serving[g], row, g, x) } else { 0.0 };
+            a.need(a.fixed + hh) + sent
+        };
+        let (mut best, mut below) = ((0.0f64, 0.0f64), 0.0);
+        let mut weigh = |w: f64, below: f64| {
+            if w > cost + charge {
+                let load = (need(w) - below).min(most);
+                let worth = (w - cost - charge) * load;
+                if load > 0.0 && worth > best.0 {
+                    best = (worth, load);
+                }
+            }
+        };
+        let mut last = f64::NAN;
+        for &(c, q) in &ways {
+            if c > cost && c != last {
+                weigh(c, below);
+            }
+            below += if q.is_finite() { q } else { f64::INFINITY };
+            last = c;
+        }
+        let top = self.next[k];
+        let top = if top > last || last.is_nan() { top } else { last };
+        if top.is_finite() && below.is_finite() {
+            weigh(top, below);
+        }
+        (best.1 > 0.0).then_some(best.1)
     }
 
     /// The capacity on order in town `t` for good `g`: (cost a unit, load a month).

@@ -131,11 +131,13 @@ pub enum Step {
     /// ways' works, the money counted and checked, the observer.
     MonthAfter,
     /// `by_month::month` whole: the month's review and entry (also timed
-    /// as `review` and `entry`) and the room and the rings they read.
+    /// as `review` and `entry`) and the rings they read.
     MonthByMonth,
+    /// The month's line (`line::month`), inside `month: households`.
+    MonthLine,
 }
 
-const N: usize = 43;
+const N: usize = 44;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -180,6 +182,7 @@ const NAMES: [&str; N] = [
     "month: bookkeeping",
     "month: after",
     "month: by month",
+    "month: line",
 ];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).

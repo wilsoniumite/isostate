@@ -650,15 +650,16 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
             continue;
         }
         let _ = roi;
-        // owners: what each purse paid is what it holds of the new works
-        let (got, paid) = draw_pool_parts(st, P, i, cost);
-        // the line: its works is on order, and the next plan of its good here reads it
-        let on_line = |st: &mut State| {
-            if let Some(&(g, yld)) = C.method_outputs[m].first() {
-                st.line.order(i, g, ev.cost[at], K * yld);
-            }
-        };
+        let pr_K = K;
         if let Some(f) = pools.at(i, m, cell) {
+            // owners: what each purse paid is what it holds of the new works
+            let (got, paid) = draw_pool_parts(st, P, i, cost);
+            // the line: its works is on order, and the next plan of its good here reads it
+            let on_line = |st: &mut State| {
+                if let Some(&(g, yld)) = C.method_outputs[m].first() {
+                    st.line.order(i, g, ev.cost[at], K * yld);
+                }
+            };
             // works (L): a shop of a counted trade joins those on its cell
             works::join(st, C, P, f, K, got, paid);
             used_cells.insert((cell, m));
@@ -671,7 +672,35 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
             requeue(st, C, P, &mut queue, &taken, &used_cells, i, m, &cells, K, pbar, wbar, need);
             continue;
         }
-        let rent_bid_one = ev.rent_bid[at];
+        // the size it is built to (docs/rules/prices.md, "A plan reads the price it
+        // leaves"): the load that earns most over its run, its plant at the rate and
+        // wear and its ground, as far as its cell holds and its town's purses reach;
+        // never less than the smallest works of its trade
+        let (K, cost) = match C.method_outputs[m].first() {
+            Some(&(g, yld)) if yld > 0.0 && ev.cost[at].is_finite() => {
+                let charge = (ev.cap_cost / K * need / 12.0 + ev.rent_bid[at] / K) / yld;
+                let most = works::max_K(C, P, m) * yld;
+                let orders = st.line.orders_at(i, g);
+                match st.line.size(i, g, ev.cost[at], charge, most, &orders) {
+                    Some(load) if load / yld > K => {
+                        let mut big = load / yld;
+                        while big > K && !(works::cell_fits(st, C, P, cell, m, big) && town_pool(st, P, i) >= cost * big / K) {
+                            big = (0.5 * big).max(K);
+                        }
+                        (big, cost * big / K)
+                    }
+                    _ => (K, cost),
+                }
+            }
+            _ => (K, cost),
+        };
+        let (got, paid) = draw_pool_parts(st, P, i, cost);
+        let on_line = |st: &mut State| {
+            if let Some(&(g, yld)) = C.method_outputs[m].first() {
+                st.line.order(i, g, ev.cost[at], K * yld);
+            }
+        };
+        let rent_bid_one = ev.rent_bid[at] * K / pr_K;
         let mut reason = reason_record(st, i, m, cell, &ev, at, K, year, "new");
         reason.n_cand = cells.len();
         let Some(fid) = create_firm(st, C, P, rng, i, m, cell, K, rent_bid_one, reason, year, got, None, None) else {
@@ -687,7 +716,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         if max_new.is_some_and(|mx| made >= mx) {
             break;
         }
-        requeue(st, C, P, &mut queue, &taken, &used_cells, i, m, &cells, K, pbar, wbar, need);
+        requeue(st, C, P, &mut queue, &taken, &used_cells, i, m, &cells, pr_K, pbar, wbar, need);
     }
     made
 }
