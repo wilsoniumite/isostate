@@ -223,8 +223,9 @@ pub(crate) struct OnLand(Option<usize>);
 pub const SETTING_OUT_MS: f64 = 2.0;
 
 /// The most animals of a set spawned under one parent (`pieces`): a frame's share of the setting
-/// out ends between two pieces.
-pub const PIECE: usize = 256;
+/// out ends between two pieces, so that a frame's setting out is `SETTING_OUT_MS` and a piece at
+/// most (at 256, a frame at a year's turn took 12 ms).
+pub const PIECE: usize = 64;
 
 /// How many of last year's pieces are despawned a frame (`Roaming::put_away`).
 pub const PUT_AWAY: usize = 8;
@@ -446,8 +447,8 @@ mod tests {
             assert!(seen.iter().all(|&s| s));
         }
         let set = &sets[0].1;
-        // the strewn set's pieces each over a part of its land, where as many cut in the order it
-        // was set down in would each lie over nearly all of it
+        // the strewn set's pieces each over a small part of its land, where as many cut in the order
+        // it was set down in would each lie over most of it
         let area = |p: &[Beast]| {
             let (lo, hi) = p.iter().fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(lo, hi), b| (lo.min(b.at), hi.max(b.at)));
             (hi - lo).x * (hi - lo).y
@@ -455,7 +456,7 @@ mod tests {
         let strewn: Vec<&Vec<Beast>> = ps.iter().filter(|(s, _)| *s == Shown::Always).map(|(_, p)| p).collect();
         let near = strewn.iter().map(|p| area(p)).sum::<f32>() / strewn.len() as f32;
         let as_set = set.chunks(set.len().div_ceil(strewn.len())).map(area).sum::<f32>() / strewn.len() as f32;
-        assert!(strewn.len() >= 5 && near < 0.5 * as_set && as_set > 0.8 * 100.0 * 100.0, "{near} against {as_set}");
+        assert!(strewn.len() >= 5 && near < 0.3 * as_set && as_set > 0.5 * 100.0 * 100.0, "{near} against {as_set}");
     }
 
     /// A game's animals are out in their own place's part of the year (`Shown`): the High Coast's
