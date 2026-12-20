@@ -227,6 +227,48 @@ fn firm_ratio(r: &Replay, f: usize, kk: f32) -> f32 {
     kk / r.header.methods[r.header.firms[f].method].k0.max(1e-6)
 }
 
+/// The hands a works must have had before it has a building of its own: the
+/// twenty of docs/designs/works.md, under which a step is counted. Under it a
+/// trade is worked in its makers' houses, and the town shows houses.
+pub const BUILT_HANDS: f32 = 20.0;
+
+/// The first year (its index) works `f` stands as a building of its own, if
+/// it has by the last year known: the year its hands at its capacity (its
+/// step's `Method::hands` at its least size, in proportion) first reach
+/// `BUILT_HANDS`. A counted record, a town's shops of one step on one cell,
+/// is one works by the same line: a smith or two work in their houses, a
+/// street of forges with sixty hands is the trade's works. A works once built
+/// stands until it closes, though it shrink: a building is not taken down for
+/// a bad year. A university stands from its first year, as does every works
+/// of a record that does not say its steps' hands (made before 20 December
+/// 2026).
+///
+/// ISOSTATE_WORKS=all draws every works from its first year, shops and all,
+/// as before 20 December 2026: to set the two side by side on one history.
+pub fn built_from(r: &Replay, f: usize) -> Option<usize> {
+    let (Some(firm), Some(&first), Some(&len), Some(&off)) = (r.header.firms.get(f), r.firm_first.get(f), r.firm_len.get(f), r.firm_off.get(f)) else { return None };
+    let method = r.header.methods.get(firm.method)?;
+    // the capacity at which its hands reach the line (none: any)
+    let line = match method.hands {
+        Some(hands) if hands > 0.0 && !replay::is_university(r, f) && !every_works() => BUILT_HANDS * method.k0.max(1e-6) / hands,
+        _ => 0.0,
+    };
+    let (first, len, off) = (first.max(0) as usize, len.max(0) as usize, off.max(0) as usize);
+    r.firm_k.get(off..off + len)?.iter().position(|&kk| kk > 0.0 && kk >= line).map(|i| first + i)
+}
+
+/// ISOSTATE_WORKS=all: every works drawn, shops and all (`built_from`).
+fn every_works() -> bool {
+    static ALL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ALL.get_or_init(|| std::env::var("ISOSTATE_WORKS").is_ok_and(|v| v == "all"))
+}
+
+/// Whether works `f` stands as a building in year `k` (`built_from`), at work
+/// or closed and not yet cleared.
+pub fn stands(r: &Replay, f: usize, k: usize) -> bool {
+    built_from(r, f).is_some_and(|from| from <= k) && (k.saturating_sub(STANDS_CLOSED)..=k).any(|i| replay::firm_k(r, f, i) > 0.0)
+}
+
 /// How long the buildings of a works that has closed are left standing: cold,
 /// with the gate shut, for the first years, then derelict, and then cleared.
 /// (The record says the year a works' capacity went to nothing and no more:
@@ -244,15 +286,17 @@ fn closed_state(years: usize) -> Option<State> {
     }
 }
 
-/// The years a works keeps its ground (the first year index it has capacity,
-/// and one past the last year its buildings stand, which is `STANDS_CLOSED`
+/// The years a works keeps its ground (the first year index it stands as a
+/// building, `built_from`, and one past the last year its buildings stand, which is `STANDS_CLOSED`
 /// years after it last had any; or no end if it is at work in the last year
 /// known), and the most capacity it reaches.
 fn firm_life(r: &Replay, f: usize) -> (usize, usize, f32) {
     let (first, len, off) = (r.firm_first[f].max(0) as usize, r.firm_len[f].max(0) as usize, r.firm_off[f].max(0) as usize);
+    // (its life as a building: from the year it is first built, `built_from`)
+    let built = built_from(r, f).unwrap_or(usize::MAX);
     let (mut from, mut to, mut top) = (None, 0, 0.0f32);
     for (i, &kk) in r.firm_k[off..off + len].iter().enumerate() {
-        if kk > 0.0 {
+        if kk > 0.0 && first + i >= built {
             from.get_or_insert(first + i);
             to = first + i + 1;
             top = top.max(kk);
@@ -1256,7 +1300,8 @@ fn planned(r: &Replay, slots: &Slots, f: usize, k: usize, lk: &Look, facts: &Fac
     }
     let kk = replay::firm_k(r, f, k);
     let before = if k > 0 { replay::firm_k(r, f, k - 1) } else { kk };
-    let state = if history.len() == 1 && firm.born > r.y0 { State::GoingUp } else { State::Working };
+    // (scaffolding the year it is first built, unless it stood when the run began)
+    let state = if history.len() == 1 && history[0].0 > r.y0 { State::GoingUp } else { State::Working };
     let (rose, fell) = (kk > before * 1.02 && history.len() > 1, kk < before * 0.98);
     let busy = if rose { 0.9 } else if fell { 0.45 } else { 0.75 };
     // (a works keeps a little more or less about it than its neighbour, by a number of its own that never changes)
@@ -1280,12 +1325,14 @@ struct Facts {
 /// The facts of a works that is at work in year `k`, or that was within the
 /// last `STANDS_CLOSED` years and still stands.
 fn firm_facts(r: &Replay, slots: &Slots, f: usize, k: usize) -> Option<Facts> {
+    // (a works stands from the year it is built: the shops before that, and a counted
+    // step's always, are in their makers' houses)
+    let first = built_from(r, f).filter(|&from| from <= k)?;
     // the last year it had any capacity
-    let last = (k.saturating_sub(STANDS_CLOSED)..=k).rev().find(|&i| replay::firm_k(r, f, i) > 0.0)?;
+    let last = (k.saturating_sub(STANDS_CLOSED).max(first)..=k).rev().find(|&i| replay::firm_k(r, f, i) > 0.0)?;
     let closed_for = k - last;
     let (phase, cap) = (firm_phase(f), slots.firm_cap.get(f).copied().unwrap_or(f32::MAX));
     let size_of = |kk: f32| works::rung_size(works::rung(firm_ratio(r, f, kk), phase), phase).min(cap);
-    let first = r.firm_first.get(f).copied().unwrap_or(0).max(0) as usize;
     let history: Vec<(i32, f32)> = (first..=last).filter_map(|i| { let kk = replay::firm_k(r, f, i); (kk > 0.0).then(|| (r.y0 + i as i32, size_of(kk))) }).collect();
     let stages = site::stages(&history);
     let year = r.y0 + k as i32;
@@ -1365,6 +1412,19 @@ fn plans_said(r: &Replay, slots: &Slots, k: usize, sites: &[Option<FirmSite>]) -
             out.push_str(&format!("\n  with {n}: {}", p.join("; ")));
         }
     }
+    // the works standing in the towns ISOSTATE_TOWNS names (by the start of their names, with
+    // commas between), against the works and counted shops at work there (`built_from`)
+    if let Ok(names) = std::env::var("ISOSTATE_TOWNS") {
+        let k = (year - r.y0).max(0) as usize;
+        for name in names.split(',').map(|n| n.trim().to_lowercase()).filter(|n| !n.is_empty()) {
+            let Some(t) = r.header.towns.iter().position(|t| t.name.to_lowercase().starts_with(&name)) else { continue };
+            let ours = |f: usize| r.header.firms[f].town == t as i32;
+            let at_work = (0..r.header.firms.len()).filter(|&f| ours(f) && replay::firm_k(r, f, k) > 0.0).count();
+            let standing = sites.iter().enumerate().filter(|(f, s)| s.is_some() && ours(*f)).count();
+            let people = r.town_pop.get(k * r.n_towns + t).copied().unwrap_or(0.0);
+            out.push_str(&format!("\n  {} in {year}: {people:.0} people, {standing} works standing, of {at_work} works and counted shops at work", r.header.towns[t].name));
+        }
+    }
     out
 }
 
@@ -1372,15 +1432,16 @@ fn plans_said(r: &Replay, slots: &Slots, k: usize, sites: &[Option<FirmSite>]) -
 /// size from its ladder, the state from what the year did to it.
 pub fn firm_works(r: &Replay, slots: &Slots, f: usize, k: usize) -> Option<works::Works> {
     let kk = replay::firm_k(r, f, k);
-    if kk <= 0.0 {
+    let built = built_from(r, f)?;
+    if kk <= 0.0 || k < built {
         return None;
     }
     let firm = &r.header.firms[f];
     let phase = firm_phase(f);
     let rung = works::rung(firm_ratio(r, f, kk), phase);
-    let before = if k > 0 { replay::firm_k(r, f, k - 1) } else { kk };
+    let before = if k > built { replay::firm_k(r, f, k - 1) } else if k > 0 { 0.0 } else { kk };
     // scaffolding the first year a works stands, and the year it grows a size
-    let state = if before <= 0.0 && firm.born > r.y0 {
+    let state = if before <= 0.0 && (firm.born > r.y0 || k > 0) {
         State::GoingUp
     } else if before > 0.0 && rung > works::rung(firm_ratio(r, f, before), phase) {
         State::Extending
@@ -1543,9 +1604,12 @@ const UNLAID: i32 = i32::MIN;
 pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
     let n = r.header.firms.len();
     let lives: Vec<(usize, usize, f32)> = (0..n).map(|f| firm_life(r, f)).collect();
-    let rungs: Vec<i32> = (0..n).map(|f| works::rung(firm_ratio(r, f, lives[f].2), firm_phase(f))).collect();
+    // the works that stand as buildings by now (`built_from`): the rest are shops in houses,
+    // and are given no ground, until one grows to be a works
+    let built: Vec<bool> = (0..n).map(|f| built_from(r, f).is_some()).collect();
+    let rungs: Vec<i32> = (0..n).map(|f| if built[f] { works::rung(firm_ratio(r, f, lives[f].2), firm_phase(f)) } else { UNLAID }).collect();
     // which works have no ground yet, which have outgrown theirs, and which keep it
-    let mut held: Vec<Held> = (0..n).map(|f| match slots.firm_rung.get(f) { None | Some(&UNLAID) => Held::New, Some(&set) if rungs[f] > set => Held::Again, Some(_) => Held::Kept }).collect();
+    let mut held: Vec<Held> = (0..n).map(|f| match slots.firm_rung.get(f) { _ if !built[f] => Held::Kept, None | Some(&UNLAID) => Held::New, Some(&set) if rungs[f] > set => Held::Again, Some(_) => Held::Kept }).collect();
     let mut dirty: std::collections::HashSet<usize> = (0..n).filter(|&f| held[f] != Held::Kept).map(|f| r.header.firms[f].cell).collect();
     // the size each works that has ground was drawn at
     let was: Vec<f32> = (0..n).map(|f| match slots.firm_rung.get(f) { Some(&set) if set != UNLAID => works::rung_size(set, firm_phase(f)).min(slots.firm_cap.get(f).copied().unwrap_or(f32::MAX)), _ => 0.4 }).collect();
@@ -1565,7 +1629,7 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
         slots.churchyards = marks;
         for y in &yards {
             let reach = |c: usize| y.meets_box((c % r.w) as f32 + 0.5, (c / r.w) as f32 + 0.5, 0.5, 0.5);
-            for (f, firm) in r.header.firms.iter().enumerate().filter(|(_, firm)| reach(firm.cell)) {
+            for (f, firm) in r.header.firms.iter().enumerate().filter(|&(f, firm)| built[f] && reach(firm.cell)) {
                 dirty.insert(firm.cell);
                 // (every works of such a cell is looked at again, and one that stands where the
                 // church has come to is found other ground)
@@ -1581,7 +1645,7 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
     let ways = world::timed("works' ways", || ways(r, g, &cen, r.filled.clamp(1, r.ny) - 1));
     let tracks = world::timed("works' tracks", || tracks(r, g, &cen, r.filled.clamp(1, r.ny) - 1));
     let mut by_cell: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
-    for f in 0..n {
+    for f in (0..n).filter(|&f| built[f]) {
         if dirty.contains(&r.header.firms[f].cell) {
             by_cell.entry(r.header.firms[f].cell).or_default().push(f);
         }
@@ -1611,6 +1675,7 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
     });    if std::env::var_os("ISOSTATE_TIMING").is_some() {
         // the works whose ground, as it was set aside, meets a churchyard or the way to its gate in a year both stand
         let in_churchyard = (0..n)
+            .filter(|&f| built[f])
             .filter(|&f| {
                 let ((x, z, yaw), (from, to, _)) = (slots.firm_pos[f], lives[f]);
                 let (w, d) = site::ground(firm_kind(r, f), works::rung_size(rungs[f], firm_phase(f)).min(slots.firm_cap[f]));
@@ -1628,10 +1693,10 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
                 eprintln!("{} stands at {x:.2}, {z:.2}, drawn no bigger than {:.1} times the standard size", r.header.firms[f].name, slots.firm_cap.get(f).copied().unwrap_or(f32::MAX));
             }
         }
-        eprintln!("works laid out in {} cells: {} of {} drawn smaller than they are for want of room, {} with no ground of their own, {} on the ground of a church ({} churchyards over the years)", dirty.len(), squeezed, n, homeless, in_churchyard, yards.len());
+        eprintln!("works laid out in {} cells: {} of {} drawn smaller than they are for want of room, {} with no ground of their own, {} on the ground of a church ({} churchyards over the years)", dirty.len(), squeezed, built.iter().filter(|&&b| b).count(), homeless, in_churchyard, yards.len());
         // in those cells: how many were new, how many were found ground again (and stayed where they stood), how many kept theirs
-        let (dirty, held) = (&dirty, &held);
-        let there = |want: Held| (0..n).filter(move |&f| dirty.contains(&r.header.firms[f].cell) && held[f] == want);
+        let (dirty, held, built) = (&dirty, &held, &built);
+        let there = |want: Held| (0..n).filter(move |&f| built[f] && dirty.contains(&r.header.firms[f].cell) && held[f] == want);
         // (a works that took in the ground about it has its middle moved, and what it built stands where it stood)
         let grew = |f: &usize| slots.firm_plot[*f].before.as_ref().is_some_and(|b| b.from == r.y0 + (r.filled.clamp(1, r.ny) - 1) as i32);
         eprintln!("  {} works were new; {} were found ground again, {} of them where they stood and {} on more ground about it; {} kept their ground as it was", there(Held::New).count(), there(Held::Again).count(), there(Held::Again).filter(|&f| (stood[f].0, stood[f].1) == (slots.firm_pos[f].0, slots.firm_pos[f].1)).count(), there(Held::Again).filter(grew).count(), there(Held::Kept).count());
@@ -1643,6 +1708,7 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
         // how much the land rises across each works' plot: a yard is levelled, so this is how
         // high its retaining wall stands at the most
         let mut rises: Vec<(f32, usize)> = (0..n)
+            .filter(|&f| built[f])
             .map(|f| {
                 let (x, z, yaw) = slots.firm_pos[f];
                 let (x0, x1, z0, z1) = slots.firm_plot[f].bounds();
@@ -1666,7 +1732,7 @@ pub fn place_new_firms(r: &Replay, g: &Ground, slots: &mut Slots) {
         // the cells with the most works at the end, and what stands in each, for pointing a camera
         let last = r.filled.clamp(1, r.ny) - 1;
         let mut cells: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
-        for f in (0..n).filter(|&f| replay::firm_k(r, f, last) > 0.0) {
+        for f in (0..n).filter(|&f| replay::firm_k(r, f, last) > 0.0 && stands(r, f, last)) {
             cells.entry(r.header.firms[f].cell).or_default().push(f);
         }
         let mut busiest: Vec<(usize, Vec<usize>)> = cells.into_iter().collect();
@@ -2534,6 +2600,44 @@ mod tests {
         assert!((0..100).all(|f| kept.has((f, 0))));
         // and one made once is found again, the same plan
         assert!(std::sync::Arc::ptr_eq(&kept.get((7, 0)).unwrap(), &plan));
+    }
+
+    #[test]
+    fn small_making_is_done_in_houses_and_a_works_is_built_once_it_has_twenty_hands() {
+        // (docs/designs/works.md: a shop is a step too small to name, and at home it has no building)
+        let mut r = crate::overlay::tests::strip_years(8);
+        // a smithy has 5 hands at its least size, of capacity 1, so twenty hands at a capacity of 4;
+        // a step of a record made before its hands were written draws every works, as before
+        r.header.methods = serde_json::from_value(serde_json::json!([
+            {"name": "smithy", "label": "Smithy", "out": 0, "K0": 1.0, "hands": 5.0},
+            {"name": "brewery", "label": "Brewery", "out": 0, "K0": 1.0}
+        ]))
+        .unwrap();
+        let firm = |method: usize| serde_json::json!({"name": "a works", "method": method, "cell": 1, "born": 1750});
+        r.header.firms = serde_json::from_value(serde_json::json!([firm(0), firm(0), firm(1)])).unwrap();
+        // the first street of forges grows past twenty hands in its fourth year, shrinks, and
+        // closes after its sixth; the second stays a smith or two; the brewery is as before
+        let years: [&[f32]; 3] = [&[1.0, 2.0, 3.0, 5.0, 2.0, 1.0, 0.0, 0.0], &[1.0; 8], &[0.5; 8]];
+        (r.firm_first, r.firm_len, r.firm_off, r.firm_k) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for k in years {
+            r.firm_first.push(0);
+            r.firm_len.push(k.len() as i32);
+            r.firm_off.push(r.firm_k.len() as i32);
+            r.firm_k.extend_from_slice(k);
+        }
+        assert_eq!(built_from(&r, 0), Some(3), "built the year its hands reach twenty");
+        assert_eq!(built_from(&r, 1), None, "a smith or two work in their houses");
+        assert_eq!(built_from(&r, 2), Some(0), "a record that does not say draws every works");
+        // it stands from the year it is built, though it shrinks, and while it is closed and not cleared
+        assert_eq!((0..8).map(|k| stands(&r, 0, k)).collect::<Vec<_>>(), [false, false, false, true, true, true, true, true]);
+        assert!((0..8).all(|k| !stands(&r, 1, k)));
+        // and it has no plan or yard before then, nor ground (`firm_life`)
+        let slots = Slots { trees: Vec::new(), houses: Vec::new(), farms: Vec::new(), mines: Vec::new(), pit_ground: Vec::new(), pits: Default::default(), firm_pos: Vec::new(), firm_cap: Vec::new(), firm_water: Vec::new(), firm_plot: Vec::new(), firm_level: Vec::new(), plans: Default::default(), firm_rung: Vec::new(), firm_room: Vec::new(), churchyards: 0, hedge: Vec::new(), hedge_open: Vec::new(), farm_open: Vec::new() };
+        assert!(firm_works(&r, &slots, 0, 2).is_none() && firm_works(&r, &slots, 1, 5).is_none());
+        let built = firm_works(&r, &slots, 0, 3).expect("it stands");
+        assert_eq!(built.state, State::GoingUp, "scaffolding the year it is built");
+        assert_eq!(firm_works(&r, &slots, 0, 4).unwrap().state, State::Working);
+        assert_eq!(firm_life(&r, 0).0, 3);
     }
 
     #[test]

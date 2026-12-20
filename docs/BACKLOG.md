@@ -8,6 +8,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 
 | Piece | Line | Branch | State |
 |---|---|---|---|
+| Small works live in houses | Window | `works-hidden` | built, for the gate: a works, counted or named, is drawn from the year its hands reach twenty; planet 7 settled stands 341, 1,188 and 1,583 works in 1800, 1850 and 1900 against 5,039, 8,028 and 8,805. Works ground where small works stood lies bare until the ground follows the yards drawn |
 | No switch born off | World | `switches` | parked: since the thresholds piece and the schedule (19 December) the motor waits on its year and the petrol engine, and oil from coal on its year, the nitrogen works and the central station, so every island finds both (the motor 1886 to 1914, oil from coal 1934 to 1963, planets 1 to 3, both starts): the switches can be played again. Sums of output scaled per head were tried and made both starts worse: larger peoples find more, not fewer |
 | Why the living grows too fast; meat's price | World | `growth` | being built: the living a head runs to 16 by 1900 against Britain's 11, so schooling runs ahead and births fall; meat sells 13 to 20 times its cost |
 | Supply watches ([supply.md](designs/supply.md), piece 1) | Economy | `supply-watch` | built, for the gate: every town's ways of getting each good, cheapest first, and every plan read at the price it leaves, in the report; it moves nothing. Of the four ways to fail none of the three read holds (no way left for 3% to 5% of town-goods in 1850; plans at the price left 0% at the median from the 1830s or 1840s on, their top tenth W3's; works of one method 1.02 to 1.20 apart); the quantities were not built. The goods screen's line waits for piece 3 |
@@ -91,6 +92,8 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - A railway is bent round a churchyard by at most 160 m and not near its ends; past that it still runs through the churchyard, counted in ISOSTATE_TIMING (`rails::round_yards`).
 - Canals still climb some 3 to 6 locks a km by 1900 on planets 1–3 and 7, where England's network has about half a lock a km ([canals.md](rules/canals.md), "What is wrong with it"). Their links climb: nine tenths of the water's rise and fall is net from point to point, on hilly ground. Not counted: the boats' time in the locks beyond the half a lock a km that history's 2d a ton-mile already holds, and the summit's water. Tried and left out: the whole of a lock's time, ten minutes or half a mile of level water, on the boats' way cut planet 7's canals from 1,585 to 563 km by 1850 and its locks a km only from 3.1 to 2.4.
 - An aqueduct is drawn where a canal crosses a river, but the core bills only its banks, as earth, and not its arch; no river is too wide for one (`network::canal_aqueduct`).
+- Ground the core counts as works ground lies bare between the streets where small works stood: since works are drawn only from twenty hands (`scatter::built_from`, 20 December), the shops' ground is still in the record's works share of a square (`Replay::works`) and in its land mix's works class, and the terrain draws it as yard ground with no yard on it (planet 7 settled, 1900: west of Granbourne, and Glenwick's south-east). Either the houses take works ground no works stands on (`scatter/towns.rs`), or the terrain draws works ground only under the yards drawn. The terrain's (`cutaway`).
+- `scatter::BUILT_HANDS`, the twenty hands from which a works is drawn, is the viewer's own number: the same as works.md's and the core's `works.counted_hands`, but not read from it, so a game played with another `counted_hands` still draws works from twenty. The record could write the line beside the methods' hands (`record.rs`, `live::shell`).
 
 **In the box**
 - The licences of every crate the download carries.
@@ -101,6 +104,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 
 - **Lexi's looks:** which of the tries on `contrib/lexperimental` to take (stands of trees, fewer animals, flowers in beds), on pictures.
 - **Defender and the builds:** a Windows Defender exclusion for the build folders would speed every build. Only she can set it.
+- **Services over the line:** a town's services (its shops and trades, about 25 hands a record) pass the twenty hands at which a works is drawn since 20 December, and stand as small buildings in the town. On planet 7 settled, Glenwick's works at work over the line were 116 in 1800, 43 of them services (the island's: 102 of 328 services records); 46 in 1850, one of them services; 75 in 1900, none. Hidden too, or kept as the town's shops? (docs/designs/works.md, "Small works live in houses".)
 
 ## Notes
 
