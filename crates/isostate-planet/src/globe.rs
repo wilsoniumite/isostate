@@ -7,20 +7,35 @@
 //! globe crate's `Grid` cuts them, with a point at every corner (`vertex`),
 //! the corners on a face's edge kept on both faces. A point's values are read
 //! from the worn planet at that point, so the globe shows what the game plays.
+//!
+//! Its key grounds (`GROUNDS`) are read as the game's mines find them, by
+//! matter's crust (`isostate_matter::crust`), point by point, so that a region
+//! picked on a globe read from its file says at once which it lacks: the
+//! planet is not needed for it (`grounds_at`, `globeland::key_fields`). The
+//! crust's code is in the planet's own key (`globeland::maker`), and this
+//! file in the view's.
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::path::{Path, PathBuf};
 
 use isostate_globe::grid::{V3, unit};
-use isostate_globe::rock::{NEAR_M, Rich};
-use isostate_globe::wear::NONE;
+use isostate_globe::wear::{NONE, Strat};
 use isostate_globe::{Grid, Planet, Worn};
+use isostate_matter::crust;
 use rayon::prelude::*;
 
 /// Squares along a face's side of the globe's grid: 512, a point about every
 /// kilometre on the planet of 350 km, about what a whole globe on a screen
 /// shows. The worn land under it is held at 500 m.
 pub const FACE_N: usize = 512;
+
+/// The grounds a region cannot well start without, by matter's names, as the
+/// core's key grounds name them (`globeland::KEY_GROUNDS`, which a test holds
+/// to these): iron, coal, copper, salt, fireclay and limestone.
+pub const GROUNDS: [&str; 6] = ["iron", "coal", "copper", "salt and potash", "fireclay", "limestone"];
+/// Iron's and coal's places in `GROUNDS`, which the globe's Iron and Coal layers draw.
+pub const IRON: usize = 0;
+pub const COAL: usize = 1;
 
 /// The smallest river kept for the view, m³/s.
 pub const RIVER_KEPT_Q: f32 = 2.0;
@@ -136,9 +151,10 @@ pub struct Globe {
     pub climate: Vec<u8>,
     /// `ICE_NOW`, `ICE_GLACIAL`, `ICE_EVER`, `DRY_IN_ICE_AGE`.
     pub ice: Vec<u8>,
-    /// Each of `Rich::ALL` within 300 m of the worn ground, graded 0 to 255
-    /// as the game grades it (`Worn::within`).
-    pub riches: Vec<[u8; 9]>,
+    /// Each of `GROUNDS` within a working's reach of the worn ground, its
+    /// greatest intensity over the ground's types, 0 to 255, as the game's
+    /// mines find it (`key_grounds`).
+    pub grounds: Vec<[u8; 6]>,
     pub rivers: Vec<River>,
     pub plates: Plates,
     pub film: Film,
@@ -152,9 +168,14 @@ pub struct Globe {
 
 /// A point of the globe's grid: face `f`, column `i` and row `j`, each 0 to `n`.
 pub fn vertex(n: usize, f: usize, i: usize, j: usize) -> V3 {
+    vertex_at(n, f, i as f64, j as f64)
+}
+
+/// A point of face `f` at column `x` and row `y`, in squares, between the grid's points.
+pub fn vertex_at(n: usize, f: usize, x: f64, y: f64) -> V3 {
     let step = FRAC_PI_2 / n as f64;
-    let a = (-FRAC_PI_4 + i as f64 * step).tan();
-    let b = (-FRAC_PI_4 + j as f64 * step).tan();
+    let a = (-FRAC_PI_4 + x * step).tan();
+    let b = (-FRAC_PI_4 + y * step).tan();
     let (k, s) = (f / 2, if f % 2 == 0 { 1.0 } else { -1.0 });
     let mut p = [0.0; 3];
     p[k] = s;
@@ -198,6 +219,55 @@ fn to_i16(x: f64) -> i16 {
     x.round().clamp(i16::MIN as f64, i16::MAX as f64) as i16
 }
 
+/// Each point's key grounds (`GROUNDS`), each its greatest intensity within a
+/// working's reach over the ground's types, 0 to 255, as matter's crust reads
+/// a place of a played region (`crust::region`: the column of the worn
+/// planet's cell under it, worn to that cell's depth and under its own loose
+/// cover, each type within its working's reach): the mean of four places a
+/// quarter of a square round the point, as a node of the region is the mean
+/// of sixteen. The sea's water a shore has at hand is the region's to add,
+/// node by node (`globeland::key_fields`). A few seconds on all threads.
+fn key_grounds(p: &Planet, w: &Worn, n: usize) -> Vec<[u8; 6]> {
+    let all = crust::deposit_types();
+    let types = crust::Types { by_name: all.iter().enumerate().map(|(i, t)| (t.name.clone(), i)).collect() };
+    let of_ground: Vec<Option<usize>> = all.iter().map(|t| GROUNDS.iter().position(|g| *g == t.ground)).collect();
+    let strat = Strat::new(p);
+    let sea_km = crust::sea_distance(p, w);
+    let read = |q: V3, sum: &mut [f32; 6]| {
+        let wc = w.grid.cell_of(q);
+        if w.sea[wc] {
+            return;
+        }
+        let point = w.grid.centre(wc);
+        let pc = p.grid.cell_of(point);
+        let Some(ctx) = crust::ctx_at(p, w, &strat, pc, point, sea_km[pc], [0.0; 2], 0.0, None) else { return };
+        let mut here = [0f32; 6];
+        for l in crust::lay(&ctx, &types) {
+            let Some(k) = of_ground[l.ty] else { continue };
+            let ty = &all[l.ty];
+            let top = if crust::surface_thick_m(&ty.name).is_some() { 0.0 } else { ctx.laid_m + l.top };
+            if top < crust::reach_m(ty) {
+                here[k] = here[k].max(l.x as f32);
+            }
+        }
+        for k in 0..6 {
+            sum[k] += here[k];
+        }
+    };
+    (0..points(n))
+        .into_par_iter()
+        .map(|v| {
+            let (f, rem) = (v / (side(n) * side(n)), v % (side(n) * side(n)));
+            let (i, j) = ((rem % side(n)) as f64, (rem / side(n)) as f64);
+            let mut sum = [0f32; 6];
+            for (di, dj) in [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)] {
+                read(vertex_at(n, f, i + di, j + dj), &mut sum);
+            }
+            sum.map(|s| (s / 4.0 * 255.0).round().clamp(0.0, 255.0) as u8)
+        })
+        .collect()
+}
+
 impl Globe {
     /// Read everything the view draws from a planet and its wear: a few
     /// seconds on all threads.
@@ -214,7 +284,6 @@ impl Globe {
             era: u8,
             koppen: u8,
             ice: u8,
-            riches: [u8; 9],
         }
         let pts: Vec<Point> = (0..points(n))
             .into_par_iter()
@@ -248,21 +317,15 @@ impl Globe {
                 if w.sea[c] && w.glacial_sea.get(c).is_some_and(|&s| !s) {
                     ice |= DRY_IN_ICE_AGE;
                 }
-                let (mut rock, mut era, mut riches) = (255, 0, [0u8; 9]);
+                let (mut rock, mut era) = (255, 0);
                 if !w.sea[c] {
                     rock = w.rock[c];
                     let (st, d) = w.stack(p, c);
                     if let Some(k) = st.at(d) {
                         era = st.layer[k].era;
                     }
-                    let reach = NEAR_M as f32 - w.laid_m[c].max(0.0);
-                    if reach > 0.0 {
-                        for (k, &r) in Rich::ALL.iter().enumerate() {
-                            riches[k] = st.within(d, r, reach);
-                        }
-                    }
                 }
-                Point { ground: to_i16(ground), top: to_i16(top), water, rock, era, koppen, ice, riches }
+                Point { ground: to_i16(ground), top: to_i16(top), water, rock, era, koppen, ice }
             })
             .collect();
         // the rivers: every land cell's way to the next, where it carries enough water
@@ -299,7 +362,7 @@ impl Globe {
             climate_n: w.climate.grid.n,
             climate: w.climate.koppen.iter().map(|&k| k as u8).collect(),
             ice: pts.iter().map(|x| x.ice).collect(),
-            riches: pts.iter().map(|x| x.riches).collect(),
+            grounds: key_grounds(p, w, n),
             rivers,
             plates: Plates {
                 n: p.grid.n,
@@ -332,6 +395,28 @@ impl Globe {
         let a = at(i0, j0) * (1.0 - tx) + at(i0 + 1, j0) * tx;
         let b = at(i0, j0 + 1) * (1.0 - tx) + at(i0 + 1, j0 + 1) * tx;
         a * (1.0 - ty) + b * ty
+    }
+
+    /// What a region's key grounds are read from at a point of the sphere
+    /// (`globeland::KeyNode`): its water by the nearest grid point, 0 dry land
+    /// (ice on it counted as land), 1 the sea, 2 a lake; and each of
+    /// `GROUNDS`, 0 to 1, read between the four grid points round it.
+    pub fn grounds_at(&self, p: V3, out: &mut [f32; 6]) -> u8 {
+        let n = self.n;
+        let (f, x, y) = face_of(n, p);
+        let (i0, j0) = ((x.floor() as usize).min(n - 1), (y.floor() as usize).min(n - 1));
+        let (tx, ty) = ((x - i0 as f64) as f32, (y - j0 as f64) as f32);
+        let (g00, g10, g01, g11) = (&self.grounds[index(n, f, i0, j0)], &self.grounds[index(n, f, i0 + 1, j0)], &self.grounds[index(n, f, i0, j0 + 1)], &self.grounds[index(n, f, i0 + 1, j0 + 1)]);
+        for k in 0..6 {
+            let a = g00[k] as f32 * (1.0 - tx) + g10[k] as f32 * tx;
+            let b = g01[k] as f32 * (1.0 - tx) + g11[k] as f32 * tx;
+            out[k] = (a * (1.0 - ty) + b * ty) / 255.0;
+        }
+        match self.water[self.nearest(p)] {
+            LAND => 0,
+            SEA => 1,
+            _ => 2,
+        }
     }
 
     /// The nearest grid point to a point of the sphere.
@@ -373,7 +458,7 @@ const MAGIC: &[u8; 8] = b"ISGLOBE\0";
 
 /// The version of what a kept globe holds: raised by hand whenever `Globe`
 /// changes, so that one kept by an older view is made again.
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
 
 /// How many globes the folder keeps: the four last seen, as the game keeps
 /// four planets' regions (`globeland::PLANETS_KEPT`). Each is some 15 MB.
@@ -481,7 +566,7 @@ pub fn to_bytes(g: &Globe) -> Vec<u8> {
     o.u64(g.climate_n as u64);
     o.u8s(&g.climate);
     o.u8s(&g.ice);
-    o.u8s(&g.riches.concat());
+    o.u8s(&g.grounds.concat());
     o.f32s(&g.rivers.iter().flat_map(|r| [r.a[0], r.a[1], r.a[2], r.b[0], r.b[1], r.b[2], r.q]).collect::<Vec<_>>());
     o.u64(g.plates.n as u64);
     o.u16s(&g.plates.plate);
@@ -550,7 +635,7 @@ pub fn from_bytes(bytes: &[u8]) -> Option<Globe> {
     let climate_n = i.u64()? as usize;
     let climate = i.u8s()?;
     let ice = i.u8s()?;
-    let riches = i.u8s()?.chunks_exact(9).map(|c| c.try_into().unwrap_or([0; 9])).collect::<Vec<[u8; 9]>>();
+    let grounds = i.u8s()?.chunks_exact(6).map(|c| c.try_into().unwrap_or([0; 6])).collect::<Vec<[u8; 6]>>();
     let rivers = i.f32s()?.chunks_exact(7).map(|c| River { a: [c[0], c[1], c[2]], b: [c[3], c[4], c[5]], q: c[6] }).collect();
     let pn = i.u64()? as usize;
     let plate = i.u16s()?;
@@ -575,7 +660,7 @@ pub fn from_bytes(bytes: &[u8]) -> Option<Globe> {
     let era_myr = i.f64()?;
     let k = points(n);
     let ok = n >= 2
-        && [ground_m.len(), top_m.len(), water.len(), rock.len(), rock_era.len(), koppen.len(), ice.len(), riches.len()].iter().all(|&l| l == k)
+        && [ground_m.len(), top_m.len(), water.len(), rock.len(), rock_era.len(), koppen.len(), ice.len(), grounds.len()].iter().all(|&l| l == k)
         && [plate.len(), age_myr.len(), kind.len(), boundary.len()].iter().all(|&l| l == 6 * pn * pn)
         && climate.len() == 6 * climate_n * climate_n
         && frames.len() == frames_k
@@ -596,7 +681,7 @@ pub fn from_bytes(bytes: &[u8]) -> Option<Globe> {
         climate_n,
         climate,
         ice,
-        riches,
+        grounds,
         rivers,
         plates: Plates { n: pn, plate, age_myr, kind, boundary, hotspots },
         film: Film { n: fnn, era_myr: era_myr_film, frames },
@@ -649,16 +734,21 @@ pub fn prune(dir: &Path, n: usize) -> usize {
 mod tests {
     use super::*;
 
-    /// A kept globe is made by this file and the globe crate alone, so that
-    /// its name's two keys (`path`) cover all its making: the file reaches
-    /// nothing else of the view (`crate::`), and no method of the view's is
-    /// written on its types elsewhere.
+    /// A kept globe is made by this file, the globe crate and matter's crust
+    /// alone, so that its name's two keys (`path`) cover all its making (the
+    /// planet's key holds the globe crate and the crust, `globeland::maker`):
+    /// the file reaches nothing else of the view (`crate::`) nor of the core,
+    /// and no method of the view's is written on its types elsewhere.
     #[test]
     fn a_kept_globe_is_made_by_this_file_alone() {
         let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/globe.rs")).unwrap();
         let code = text.split("#[cfg(test)]").next().unwrap();
         let code: String = code.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
         assert!(!code.contains("crate::") && !code.contains("super::"), "globe.rs reaches the view outside itself, which the globe's key does not read");
+        assert!(!code.contains("isostate_core"), "globe.rs reaches the core, which neither key reads");
+        for (i, use_line) in code.lines().filter(|l| l.starts_with("use isostate_matter")).enumerate() {
+            assert!(use_line == "use isostate_matter::crust;" && i == 0, "globe.rs reaches matter beyond its crust, which the planet's key holds: {use_line}");
+        }
         for other in ["lib.rs", "layers.rs", "mesh.rs", "shots.rs", "ui.rs", "main.rs"] {
             let t = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(other)).unwrap_or_default();
             for ty in ["Globe", "Film"] {
@@ -703,7 +793,7 @@ mod tests {
             climate_n: 2,
             climate: vec![14; 24],
             ice: vec![0; k],
-            riches: vec![[1, 2, 3, 4, 5, 6, 7, 8, 9]; k],
+            grounds: vec![[1, 2, 3, 4, 5, 6]; k],
             rivers: vec![River { a: [1.0, 0.0, 0.0], b: [0.0, 1.0, 0.0], q: 12.5 }],
             plates: Plates { n: 2, plate: vec![1; 24], age_myr: vec![30; 24], kind: vec![0; 24], boundary: vec![0; 24], hotspots: vec![[0.0, 0.0, 1.0]] },
             film: Film { n: 2, era_myr: 50.0, frames: vec![Frame { height_m: vec![-3; 24], plate: vec![2; 24] }; 3] },

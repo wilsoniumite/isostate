@@ -619,3 +619,31 @@ fn a_region_picked_on_the_planets_own_view_is_the_games() {
     assert!(kept == made, "the region kept from the planet in hand is not the one made there");
     assert!(globeland::planet_name(seed, &g).is_ok_and(|n| path.file_name().unwrap().to_string_lossy().starts_with(&format!("{n}-"))));
 }
+
+/// A region's key grounds read without the planet (`globeland::key_fields`,
+/// as the planet's own view reads them from its globe, `isostate-planet`) are
+/// read on the nodes the hand-over lays: each node's middle where
+/// `Flat::point` puts it. And the square rule on the hand-over's own nodes
+/// (`key_nodes_of`) finds the key grounds the game's world finds
+/// (`grounds_of_region`). On a small planet.
+#[test]
+fn the_key_grounds_are_read_where_the_hand_over_lays_its_nodes() {
+    let seed = 3;
+    let s = globeland::small_planet();
+    let p = isostate_globe::make(seed, &s);
+    let w = isostate_globe::wear(&p);
+    let a = globeland::chosen(&p, &w, None).expect("a region of the small planet");
+    let f = isostate_globe::flat::hand_over(&p, &w, &a, &isostate_globe::flat::Frame::CORE_GLOBE);
+    let (fw, fh) = globeland::region_nodes();
+    assert_eq!((fw, fh), (f.fw, f.fh));
+    let dx_km = f.frame.dx_m() / 1000.0;
+    for k in [0, 1, fw - 1, fw, fw * fh / 2 + 7, fw * fh - fw, fw * fh - 1] {
+        let (q, r) = (globeland::node_point(&a, k), f.point(((k % fw) as f64 + 0.5) * dx_km, ((k / fw) as f64 + 0.5) * dx_km));
+        let d = ((q[0] - r[0]).powi(2) + (q[1] - r[1]).powi(2) + (q[2] - r[2]).powi(2)).sqrt();
+        assert!(d < 1e-12, "node {k} is {:.3} m from where the hand-over lays it", d * a.radius_km * 1000.0);
+    }
+    let area = globeland::Area::from_flat(&p, &w, &f);
+    let fields = globeland::key_fields(&globeland::key_nodes_of(&area));
+    let (_, lacks) = globeland::grounds_of_region(seed, &p, &w, &a);
+    assert_eq!(globeland::key_lacking(&fields), lacks, "the fields read node by node: {fields:?}");
+}

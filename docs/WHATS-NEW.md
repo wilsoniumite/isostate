@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**The globe warns at the click.** Pick a region and its card names the key grounds it lacks, at once. A ground that is barely there is marked as perhaps too little to mine. Planet 7's globe comes with the game, so it opens without a wait. The flat map's poles no longer look like a barcode.
+
 **Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
 
 **Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
@@ -82,7 +84,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
 
-**Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.
+**Grounds before you choose.** On the globe, a region's card names which of six key grounds it lacks. Planet 7's start has all six. Nobody can say the planet didn't warn them.
 
 **Migration you can read.** Each pair of towns shows one arc, who left minus who came back. Only the largest are drawn. Each town wears a ring, green where it gained and rust where it lost. The map no longer looks like a plate of spaghetti.
 

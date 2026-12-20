@@ -410,7 +410,9 @@ Pictures and checks with no window:
                        (PATH-island.png). With globe (or planet), the globe opened from
                        the menu (flat: drawn flat; settings: its settings open); with
                        globe-pick, a region picked on it (PATH-pick.png) and Start here
-                       pressed, the game begun there (PATH-game.png).
+                       pressed, the game begun there (PATH-game.png); pick:LAT/LON picks
+                       the region there, the camera turned to it; stay closes after the
+                       region's picture, with Start here not pressed.
 
 The standard shots (src/shots.rs) and the lab (src/lab.rs):
 
@@ -436,8 +438,9 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
                        paints red the bubble of a thing no game of its census built
                        (assets/census.txt, a copy of DIR/census.txt)
 
-  --carry-planets DIR  make the planets a marked version carries into DIR, print each one's
-                       file name, and stop (tools/release.py; docs/RELEASING.md)
+  --carry-planets DIR  make the planets a marked version carries into DIR, print the names
+                       of each one's region and globe, and stop (tools/release.py;
+                       docs/RELEASING.md)
   --version            the game's version and the commit it was built from
   --help               this";
 
@@ -1244,7 +1247,8 @@ fn main() {
     }
     // a marked version carries the first game's planet beside the program, so that it does not wait
     if let Some(dir) = carried::folder() {
-        isostate_core::globeland::set_carried_dir(dir);
+        isostate_core::globeland::set_carried_dir(dir.clone());
+        isostate_planet::set_carried_dir(dir);
     }
     // the release kit asks for the planets a version carries, and nothing else is done
     match carried::asked(&command_line()).map(|dir| dir.map(|d| carried::carry(&d))) {

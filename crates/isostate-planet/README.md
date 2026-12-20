@@ -16,7 +16,7 @@ cargo run -p isostate-planet -- 7 --shots DIR      # no window: pictures, then i
 |---|---|
 | drag, W A S D | turn the globe |
 | wheel, + and − | zoom |
-| 1 to 9 | layers: ground, height, climate, rock, coal, iron, plates, the crust's age, ice |
+| 1 to 9 | layers: ground, height, climate, rock, coal, iron (as the game's mines find them), plates, the crust's age, ice |
 | [ and ] | heights drawn ×1, 2, 4, 6, 10, 16 or 25 |
 | R | rivers on or off |
 | Space | play or pause the plates' film |
@@ -24,9 +24,9 @@ cargo run -p isostate-planet -- 7 --shots DIR      # no window: pictures, then i
 | click on today's globe | pick a region, outlined in yellow |
 | Escape | let the pick go |
 
-The game's own region is outlined in white. A picked region says what it holds: land, height, climates, coal and iron within 300 m, and, where the planet is in hand, the key grounds it lacks. **Play here** begins a game there with the game's program found beside this one (`isostate-viewer`, or `isolated-state` in a release). In the start page the button is **Start here**, beside the starts the page offers, and the game is begun in the page's window.
+The game's own region is outlined in white. A picked region says what it holds: land, height, climates, coal and iron within a mine's reach, and the key grounds it lacks, in red, the moment it is picked (iron, coal, copper, salt, fireclay and limestone: `globeland::KEY_GROUNDS`). They are read from the globe, which keeps each point's key grounds as the game's mines will find them, so no planet is needed for it. **Play here** begins a game there with the game's program found beside this one (`isostate-viewer`, or `isolated-state` in a release). In the start page the button is **Start here**, beside the starts the page offers, and the game is begun in the page's window.
 
-**Globe** and **Flat map** at the top: the flat map is the whole planet laid out by latitude and longitude in the layer shown, today's land, with the same click (`flat.rs`). The planet's number is stepped beside its name, or **New planet** draws one; **Settings** opens nine of the planet's knobs in the layers' place, and **Make planet** makes it again with them.
+**Globe** and **Flat map** at the top: the flat map is the whole planet laid out by latitude and longitude in the layer shown, today's land, with the same click (`flat.rs`). It is painted on a thread of its own, so no frame waits for it. Another planet laid in the view keeps the camera where it looked. The planet's number is stepped beside its name, or **New planet** draws one; **Settings** opens nine of the planet's knobs in the layers' place, and **Make planet** makes it again with them.
 
 The planet is 350 km to its middle and its highest ground about 4 km, so drawn true it is a smooth ball. The view draws heights taller by a factor it states. The core keeps true heights.
 
@@ -34,11 +34,11 @@ The planet is 350 km to its middle and its highest ground about 4 km, so drawn t
 
 | File | What |
 |---|---|
-| `globe.rs` | what the view reads of a planet: its own grid (each cube face 512 by 512), rivers of 2 m³/s or more, plates, the film, the climate. Kept deflated, with a checksum |
+| `globe.rs` | what the view reads of a planet: its own grid (each cube face 512 by 512), each point's key grounds as matter's crust lays them, rivers of 2 m³/s or more, plates, the film, the climate. Kept deflated, with a checksum |
 | `layers.rs` | the layers' colours and legends |
 | `mesh.rs` | the six faces as meshes; the height factors (`FACTORS`) |
 | `lib.rs` | the plugin, the making on a thread, the camera, the film, the region, another planet asked for, the command line |
-| `flat.rs` | the flat map |
+| `flat.rs` | the flat map, painted on its own thread, the land lit by its slope on the planet |
 | `ui.rs` | the cards, the settings' knobs and their steps |
 | `shots.rs` | pictures with no window |
 
@@ -48,7 +48,11 @@ The planet is 350 km to its middle and its highest ground about 4 km, so drawn t
 
 ## Where a planet comes from
 
-In turn: its kept globe; the planet in hand (`globeland::whole_in_hand`, from the start page); or it is made, about a minute, under the core's one-planet-at-a-time lock, and given to the hand. The view's globe is kept beside the game's planets as `planet-N-KEY-VIEWKEY.globe` (some 15 MB, the last four), the view key a hash of `src/globe.rs` (`build.rs`).
+In turn: its kept globe, beside the game's planets or carried by a release (`set_carried_dir`; planet 7's is carried); the planet in hand (`globeland::whole_in_hand`, from the start page); or it is made, about a minute, under the core's one-planet-at-a-time lock, and given to the hand. The view's globe is kept beside the game's planets as `planet-N-KEY-VIEWKEY.globe` (some 12.5 MB, the last four), the view key a hash of `src/globe.rs` (`build.rs`).
+
+A globe read from its file has no planet behind it, and none is made for it: its key grounds are its own, and **Start here** has the game make the planet on its loading screen, as for any planet not kept. Where the planet is in hand, the region picked is laid flat and kept first, so that the game opens at once.
+
+`examples/grounds_agree.rs` measures how often the globe's key grounds are the game's own, region by region; `examples/flat_time.rs` how long the flat map takes to paint.
 
 Run alone, it looks for planets in `saves/planets` under the system's folder for the game (or `ISOSTATE_SAVES`), where the game now keeps them in `matter-saves/planets`: the two do not share kept planets.
 

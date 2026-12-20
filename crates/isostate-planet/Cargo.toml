@@ -13,6 +13,8 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ] }
 isostate-core = { path = "../isostate-core" }
 isostate-globe = { path = "../isostate-globe" }
+# a kept globe holds the key grounds as matter's crust lays them (globe.rs)
+isostate-matter = { path = "../isostate-matter" }
 # the kept planet's file is deflated: already in the build, under the pictures' png
 miniz_oxide = "0.8.9"
 rayon = "1.12.0"
