@@ -159,6 +159,9 @@ pub struct NewLand {
     pub estuary: Vec<bool>,
     /// where each cell's roads meet (`NewLand::middles`), worked out the first time it is asked for
     pub middles: std::sync::OnceLock<Vec<(f32, f32)>>,
+    /// what the ground holds, node by node, with the depth to its top (the core's
+    /// `prospect::Deposits`), for the cut (cut.rs); none for a recorded run
+    pub deposits: std::sync::Arc<isostate_core::prospect::Deposits>,
     /// what each cell's living things grow from, as the core made it, in a game played on a
     /// planet (none in a recorded run, whose record keeps none, or on the showcase's land)
     pub living: Option<std::sync::Arc<Living>>,
@@ -308,6 +311,7 @@ impl NewLand {
                 }
                 _ => None,
             },
+            deposits: std::sync::Arc::new(lf.deposits.clone()),
         }
     }
 

@@ -109,7 +109,7 @@ pub(crate) fn strip_years(ny: usize) -> Replay {
     r.holds.reckoned_parts = (0..ny).flat_map(|_| [140, 60, 0, 55, 90, 50, 20, 95, 150, 50, 0, 55, 120, 80, 30, 25]).collect();
     r.holds.reckoned_from = (0..ny).flat_map(|_| [1, 4, 1, 2]).collect();
     assert_eq!(crate::overlay::measure::cost_from(&r, 4), "brought from Brill");
-    r.workings = (0..ny).map(|_| vec![replay::Working { cell: 3, class: 8, opened: 1750, hands: 4.0, water: false, out: 5.0, heap: 20.0, surface: 0.01 }]).collect();
+    r.workings = (0..ny).map(|_| vec![replay::Working { cell: 3, sector: 0, class: 8, opened: 1750, hands: 4.0, water: false, out: 5.0, heap: 20.0, surface: 0.01 }]).collect();
     // traffic: carts from the third square to Ashby's, by cart, and from Brill's to the third, by rail
     let mut goods = vec![0u8; 4 * 4];
     goods[4] = isostate_core::traffic::goods_byte(3_000.0);

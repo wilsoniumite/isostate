@@ -21,6 +21,15 @@ struct FadeParams {
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> fade: FadeParams;
 
+// cut.rs Cut::uniform: the plane's normal across the map in x and y, where it stands in z, 1 in
+// w while the land is cut
+@group(constants::MATERIAL_BIND_GROUP) @binding(130) var<uniform> cut_plane: vec4<f32>;
+
+// Whether a spot is on the side the cut takes away.
+fn cut_away(p: vec3<f32>) -> bool {
+    return cut_plane.w > 0.5 && dot(p.xz, cut_plane.xy) > cut_plane.z;
+}
+
 fn hash2(x: i32, y: i32, s: i32) -> f32 {
     var h = (bitcast<u32>(x) * 374761393u) ^ (bitcast<u32>(y) * 668265263u) ^ (bitcast<u32>(s) * 1442695041u);
     h = (h ^ (h >> 13u)) * 1274126177u;
@@ -65,7 +74,7 @@ fn faded(p: vec3<f32>, frag: vec2<f32>) -> bool {
 @if(PREPASS_FRAGMENT)
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-    if (faded(in.world_position.xyz, in.position.xy)) {
+    if (faded(in.world_position.xyz, in.position.xy) || cut_away(in.world_position.xyz)) {
         discard;
     }
     var out: FragmentOutput;
@@ -88,7 +97,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @else
 @fragment
 fn fragment(in: VertexOutput) {
-    if (faded(in.world_position.xyz, in.position.xy)) {
+    if (faded(in.world_position.xyz, in.position.xy) || cut_away(in.world_position.xyz)) {
         discard;
     }
 }

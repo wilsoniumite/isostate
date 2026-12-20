@@ -102,8 +102,8 @@ pub fn accent(sandbox: bool) -> Color {
     }
 }
 
-/// A rounded chip button.
-pub fn chip_button<C: Component>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, on: bool, accent: Color, marker: C) {
+/// A rounded chip button (its marker may bring its tooltip with it).
+pub fn chip_button<B: Bundle>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, on: bool, accent: Color, marker: B) {
     let mut e = p.spawn((
         Node { padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
         BackgroundColor(if on { accent } else { BTN }),
@@ -898,7 +898,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                         ]);
                         group(left, "Read the map", &[
                             ("M", "Next map view. Shift+M goes back"),
-                            ("G", "Find a good, or the next deposit. Shift+G goes back"),
+                            ("G", "Next good, or kind of ground, on the map. Shift+G goes back"),
+                            ("C", "Cut the land away to see the mines. C again puts it back"),
                             ("T", "Toggle miniature focus"),
                             // old_ground.rs: hers of 12 December, to set the two side by side
                             ("O", "Hold to see the ground painted the old way, from each kind of land's own colours"),
@@ -2002,7 +2003,7 @@ fn chip(p: &mut ChildSpawnerCommands, c: Color) {
     p.spawn((Node { width: Val::Px(9.0), height: Val::Px(9.0), margin: UiRect::top(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(5.0)), flex_shrink: 0.0, ..default() }, BackgroundColor(c)));
 }
 
-pub fn small_button<C: Component>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, marker: C) {
+pub fn small_button<B: Bundle>(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, marker: B) {
     p.spawn((button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, marker)).with_children(|b| {
         b.spawn(text(f, label, 13.0, INK));
     });

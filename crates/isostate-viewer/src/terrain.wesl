@@ -124,6 +124,15 @@ struct PatchworkParams {
 var<private> compare_band: i32 = 0;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> ground: PatchworkParams;
+
+// cut.rs Cut::uniform: the plane's normal across the map in x and y, where it stands in z, 1 in
+// w while the land is cut
+@group(constants::MATERIAL_BIND_GROUP) @binding(130) var<uniform> cut_plane: vec4<f32>;
+
+// Whether a spot is on the side the cut takes away.
+fn cut_away(p: vec3<f32>) -> bool {
+    return cut_plane.w > 0.5 && dot(p.xz, cut_plane.xy) > cut_plane.z;
+}
 // per parcel (eight texels in a row for each block of the field system), this
 // year: its class, how many times it is cut into fields (more round a town
 // from the year it is founded: world::YearLand::depth), the town density of
@@ -2769,6 +2778,9 @@ fn one_thread(rv: vec4<f32>, px: f32) -> f32 {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    if (cut_away(in.world_position.xyz)) {
+        discard;
+    }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
     // (the compared year's side of a swipe reads its tints from the texture's fourth band)
