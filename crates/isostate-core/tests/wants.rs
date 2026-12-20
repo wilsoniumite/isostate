@@ -190,7 +190,7 @@ fn a_dear_harvest_cuts_meat_before_bread() {
 }
 
 #[test]
-fn a_loaf_that_is_not_there_leaves_its_shilling_in_the_purse() {
+fn a_loaf_that_is_not_there_is_sought_of_the_other_foods_on_the_shelf() {
     let price = [1.0, 2.5, 1.0];
     let plenty = town(&price, &[1e9; 3]);
     // half the bread the town would buy is on the shelves
@@ -198,14 +198,18 @@ fn a_loaf_that_is_not_there_leaves_its_shilling_in_the_purse() {
     let short = town(&price, &[0.5 * want, 1e9, 1e9]);
     // the shelves are emptied of bread and no more is sold than there was
     assert!((total(&short, BREAD) - 0.5 * want).abs() < 1e-9 * want);
-    // the hands' shilling for the bread not there stays in the purse: no more
-    // meat and no more cloth than with plenty (the second round waits for the
-    // rate, docs/designs/market.md)
-    for g in [MEAT, CLOTH] {
-        assert!((short.got[0][g] - plenty.got[0][g]).abs() < 1e-9 * plenty.got[0][g], "good {g}");
-    }
+    // the hands' shilling for the bread not there buys meat, the food still on
+    // the shelf, as far as it goes and no further than the food left unmet;
+    // cloth, another need, gets no more, and what is left stays in the purse.
+    // (Until 20 December 2026 it all stayed in the purse: no more meat than
+    // with plenty. The supply turn's round four found towns hungry beside
+    // shelves of other foods: rules/wants.md.)
+    let meant = 0.5 * plenty.got[0][BREAD] * price[BREAD];
+    let more_meat = short.got[0][MEAT] - plenty.got[0][MEAT];
+    assert!(more_meat > 0.0 && more_meat * price[MEAT] <= meant * (1.0 + 1e-9), "meat {more_meat}");
+    assert!((short.got[0][CLOTH] - plenty.got[0][CLOTH]).abs() < 1e-9 * plenty.got[0][CLOTH], "cloth");
     let held = 180.0 - short.spend[0].iter().sum::<f64>();
-    assert!((held - 0.5 * plenty.got[0][BREAD] * price[BREAD]).abs() < 1e-9 * 180.0, "held {held}");
+    assert!((held - (meant - more_meat * price[MEAT])).abs() < 1e-9 * 180.0, "held {held}");
     // with no food at all on the shelves, the food money is held, not spent on cloth
     let bare = town(&price, &[0.0, 0.0, 1e9]);
     assert!((bare.got[0][CLOTH] - plenty.got[0][CLOTH]).abs() < 1e-9 * plenty.got[0][CLOTH]);
