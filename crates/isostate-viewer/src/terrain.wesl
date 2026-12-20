@@ -2008,6 +2008,10 @@ fn flower_heads(p: vec2<f32>, o: f32, s: i32, there: f32, foot: f32, lean: vec2<
     return vec4<f32>(mix(there * FLOWER_HEAD_FILL, heads, dt), mix(1.0, bright, dt), stalks * dt, shade * max(1.0 - heads - stalks, 0.0) * dt);
 }
 
+// Midwinter, the 21st of December, as a date of the calendar's year (0 its
+// turn): a phase of the year here is from it (living.rs `MIDWINTER`).
+const MIDWINTER: f32 = 0.976;
+
 // The year's curve through twelve months' values at a phase of the year (0
 // midwinter, the 21st of December), and how fast it rises there, in their unit
 // a month: each month's own value at its middle, and between two middles a
@@ -2015,7 +2019,7 @@ fn flower_heads(p: vec2<f32>, o: f32, s: i32, there: f32, foot: f32, lean: vec2<
 // past either month's value (living.rs `year_curve`: Fritsch and Carlson's).
 fn year_curve(months: array<f32, 12>, ph: f32) -> vec2<f32> {
     var v = months;
-    let u = fract(ph + 0.976) * 12.0 - 0.5;
+    let u = fract(ph + MIDWINTER) * 12.0 - 0.5;
     let f = floor(u);
     let t = u - f;
     let a = (i32(f) + 12) % 12;
@@ -2059,7 +2063,7 @@ fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec4<f32> {
     var c = 0.0;
     var s = 0.0;
     for (var m = 0; m < 12; m++) {
-        let x = 6.2831855 * ((f32(m) + 0.5) / 12.0 - 0.976);
+        let x = 6.2831855 * ((f32(m) + 0.5) / 12.0 - MIDWINTER);
         c += v[m] * cos(x);
         s += v[m] * sin(x);
     }
@@ -2106,7 +2110,7 @@ fn fallen_by(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, m: i32, thaw
 // through the months at `ph` (`year_curve`), which the caller has already.
 fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32, now: vec2<f32>) -> f32 {
     let thaw = smoothstep(0.0, 1.0, now.y);
-    let u = fract(ph + 0.976) * 12.0 - 0.5;
+    let u = fract(ph + MIDWINTER) * 12.0 - 0.5;
     let a = (i32(floor(u)) + 12) % 12;
     let by = fallen_by(temp, rain, cold, a, thaw);
     let fallen = year_curve(rain, ph).x + by + (fallen_by(temp, rain, cold, (a + 1) % 12, thaw) - by) * (u - floor(u));
@@ -2937,7 +2941,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let toward = vec2<f32>(TURN_C * dir.x - TURN_S * dir.y, TURN_S * dir.x + TURN_C * dir.y);
     let size = min((leaf.hi.x - leaf.lo.x) * su, (leaf.hi.y - leaf.lo.y) * sv) * BLOCK;
 
-    let ph = fract(ground.season);
+    // (the phase of the year the living land is read at, from midwinter, the 21st of December: the
+    // clock's date less `MIDWINTER`, living.rs `phase_of`; the island's looks read `ground.isle`)
+    let ph = fract(ground.season - MIDWINTER);
     // a slow swell of lighter and darker, warmer and cooler ground, so wide
     // areas do not look flat
     let swell = 0.6 * vnoise(p.x * 0.35 + 11.3, p.y * 0.35 + 5.9, 61) + 0.4 * vnoise(p.x * 1.3, p.y * 1.3, 67);

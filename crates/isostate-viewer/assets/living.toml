@@ -517,7 +517,8 @@ cover = 0
 sites = { moist = 0.02, wet = 0.15, shore = 0.12 }
 size = [0.75, 1.15]
 realms = ["palearctic", "southern africa", "australia"]
-warmest = [13, 99]
+warmest = [13, 38]  # Basra's marshes, 37 °C
+wetness = [0.02, 99]  # the Nile at Cairo: its river waters it
 blooms = [30, 11]
 
 # The American reed (Phragmites australis americanus, and the European reed
@@ -535,7 +536,8 @@ cover = 0
 sites = { moist = 0.01, wet = 0.1, shore = 0.08 }
 size = [0.75, 1.15]
 realms = ["eastern north america", "western north america"]
-warmest = [13, 99]
+warmest = [13, 39]  # Death Valley's springs
+wetness = [0.02, 99]  # Death Valley's springs
 blooms = [30, 11]
 
 # The cattails (Typha latifolia and angustifolia, the reedmace or bulrush of
@@ -575,7 +577,8 @@ cover = 0
 sites = { wet = 0.1 }
 size = [0.75, 1.15]
 realms = ["europe", "mediterranean", "siberia", "central asia", "china and japan", "eastern north america", "western north america", "north american arctic"]
-warmest = [14.5, 99]
+warmest = [14.5, 38]  # Mesopotamia's marshes
+wetness = [0.03, 99]  # the Tarim's rivers
 blooms = { warm = 17, cool = 10 }
 
 # The south's bulrushes (Typha capensis of southern Africa, domingensis and
@@ -596,6 +599,7 @@ size = [0.75, 1.15]
 realms = ["southern africa", "australia", "new zealand", "patagonia"]
 coldest = [-10, 16]
 warmest = [14.5, 99]
+wetness = [0.05, 99]  # central Australia's waterholes
 blooms = { warm = 17, cool = 10 }
 
 # The tussock sedges (Carex elata, paniculata and stricta of the fens and the
@@ -644,6 +648,7 @@ sites = { moist = 0.12, wet = 0.25, shore = 0.12 }
 size = [0.55, 0.8]
 realms = ["palearctic", "nearctic"]
 warmest = [3, 10]
+wetness = [0.2, 99]  # the polar desert's wet hollows, Ellesmere's
 blooms = [0, 6]
 
 # The papyrus (Cyperus papyrus), 3 to 5 m: a clump of bare green stems from a
@@ -668,6 +673,7 @@ realms = ["afrotropic"]
 coldest = [13, 99]
 wetness = [1.0, 99]
 dry_months = [0, 5]
+warmest = [-99, 34]  # Lake Chad's, 33 °C
 
 # The flatsedges (Cyperus: the nutsedges, C. esculentus and C. rotundus, the
 # giant flatsedges of Africa's rivers, C. dives and its kin, Australia's and
@@ -705,6 +711,8 @@ sites = { moist = 0.04, wet = 0.1, shore = 0.06 }
 size = [0.75, 1.2]
 coldest = [5.5, 99]
 growing = [2500, 99999]
+warmest = [-99, 39]  # Mesopotamia's fields
+wetness = [0.02, 99]  # the Nile's banks at Cairo
 
 # ---------------------------------------------------------------------------
 # The glassworts (round 131; Lexi, 13 December 2026, "1, 2, and 4", the
@@ -762,8 +770,8 @@ sites = { wet = 0.05, shore = 0.2 }
 size = [0.8, 1.2]
 realms = ["europe", "mediterranean", "western north america", "southern africa", "patagonia"]
 coldest = [3, 99]
-warmest = [14, 99]
-wetness = [0, 0.8]
+warmest = [14, 38]  # the Gulf's coasts
+wetness = [0.01, 0.8]  # the Red Sea's salt flats
 
 # The salt flats' glassworts of central Asia (Kalidium, Halocnemum and
 # Halostachys, the glassworts' kin, shrubs of jointed shoots to the knee, and
@@ -788,8 +796,9 @@ cover = 0
 sites = { moist = 0.02, wet = 0.08, shore = 0.1 }
 size = [0.9, 1.3]
 realms = ["central asia"]
-warmest = [20, 99]
+warmest = [20, 33]  # the Karakum's, 32 °C
 dry_months = [6, 12]
+wetness = [0.02, 99]  # Lop Nur's flats
 
 # The samphires (Tecticornia), Australia's glassworts, shrubs of jointed
 # shoots to the knee: the salt lakes' and the claypans' of its dry heart and
@@ -808,6 +817,9 @@ sites = { moist = 0.02, wet = 0.12, shore = 0.25 }
 size = [0.9, 1.3]
 realms = ["australia"]
 dry_months = [5, 12]
+coldest = [5, 99]  # Tasmania's salt marshes
+warmest = [-99, 36]  # the Pilbara's flats
+wetness = [0.03, 99]  # Lake Eyre's
 
 # The lowlands' rainforest of the Old World's tropics, the dipterocarps of
 # Singapore's: the Amazon has its own (Manaus's, at the end), and so names
@@ -822,7 +834,7 @@ realms = ["afrotropic", "indomalaya", "australasia", "oceania"]
 coldest = [15.5, 99]
 # the lowlands' rainforest, warm the year round: the cooler highlands' forest
 # is lower (the Atlantic forest's, below)
-warmest = [24, 99]
+warmest = [24, 31]  # the hottest of the Old World's rainforests, 29 °C
 wetness = [1.0, 99]
 dry_months = [0, 3]
 
@@ -864,6 +876,7 @@ realms = ["eastern brazil"]
 coldest = [15, 99]
 wetness = [0.6, 99]
 dry_months = [4, 7]
+warmest = [-99, 31]  # Cuiabá's cerrado, 28 °C
 
 # The oak (the pedunculate and the sessile, Quercus robur and petraea), the
 # most of the woods from Wales to the Baltic, into winters of -15 °C, and in
@@ -1090,6 +1103,7 @@ realms = ["neotropic"]
 coldest = [12, 99]
 wetness = [0.6, 99]
 dry_months = [2, 6]
+warmest = [-99, 32]  # the Pantanal's, 29 °C
 
 # The embaúba (a cecropia): the first tree up where the forest has been
 # opened, along the streams and the roads, its big leaves silver underneath.
@@ -1104,6 +1118,7 @@ realms = ["amazonia", "eastern brazil", "central america"]
 coldest = [12, 99]
 wetness = [0.9, 99]
 dry_months = [0, 5]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The candeia: small crooked trees in stands of their own where the forest
 # meets the campo on the high slopes, as all round Ouro Preto.
@@ -1133,6 +1148,7 @@ realms = ["eastern brazil"]
 coldest = [12, 99]
 wetness = [0.45, 99]
 dry_months = [3, 7]
+warmest = [-99, 31]  # Cuiabá's cerrado, 28 °C
 
 # The yew, dark and broad on the limestone, as on Lincoln Hill.
 [[plant]]
@@ -1290,7 +1306,7 @@ cover = 0.3
 size = [0.8, 1.15]
 realms = ["palearctic", "nearctic", "neotropic", "afrotropic", "indochina", "sundaland", "australasia", "oceania", "antarctic"]
 coldest = [15.5, 99]
-warmest = [26, 99]
+warmest = [26, 37]  # Khartoum's and Timbuktu's, 34 °C
 wetness = [0.2, 1.0]
 dry_months = [4, 12]
 
@@ -1312,7 +1328,7 @@ sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
 size = [0.85, 1.15]
 realms = ["palearctic", "afrotropic", "indochina", "sundaland", "australasia", "oceania"]
 coldest = [14, 99]
-warmest = [25, 99]
+warmest = [25, 36]  # the Sahel's doum palms, 34 °C
 wetness = [0.6, 99]
 
 # The canela-de-ema (a vellozia): a forked, fibrous stem with tufts of
@@ -1340,8 +1356,8 @@ cover = 0.05
 size = [0.8, 1.2]
 realms = ["nearctic", "neotropic"]
 coldest = [5, 99]
-warmest = [20, 99]
-wetness = [0, 0.2]
+warmest = [20, 38]  # the Sonoran desert's
+wetness = [0.01, 0.2]  # the Atacama's coast
 
 # The desert's shrubs: far apart on its gravel, sand and terraces, and a third
 # as thick on its scarps and cliffs, whose bare rock holds the little rain the
@@ -1361,8 +1377,8 @@ sites = { rock = 0.05 }
 size = [0.8, 1.3]
 realms = ["europe", "mediterranean", "siberia", "sahara and arabia", "china and japan", "nearctic", "neotropic", "afrotropic", "indomalaya", "australasia", "oceania", "antarctic"]
 coldest = [-15, 99]
-warmest = [15, 99]
-wetness = [0, 0.35]
+warmest = [15, 39]  # Death Valley's creosote
+wetness = [0.01, 0.35]  # the Sahara's
 
 # The low shrubs of the Arctic's warmer edge, the dwarf birch (Betula nana)
 # and the shrub willows to the knee and higher: where the summer is warmer
@@ -1377,6 +1393,7 @@ cover = 0.5
 size = [0.8, 1.3]
 realms = ["palearctic", "nearctic"]
 warmest = [9, 12]
+wetness = [0.3, 99]  # Kangerlussuaq's
 
 # The low shrubs of the north's open mires: dwarf birch, heather, bog
 # rosemary; on wet ground only.
@@ -1532,6 +1549,7 @@ size = [0.85, 1.1]
 realms = ["indomalaya"]
 coldest = [17, 27]
 warmest = [27, 32]
+wetness = [0.5, 99]  # a mangrove of the fresher water, the Bay of Bengal's
 
 # The passur (Xylocarpus), dark-barked, and the kankra (Bruguiera) on its
 # knee roots, along the channels: drawn as the sundari, as broad-crowned and
@@ -1546,6 +1564,7 @@ size = [0.65, 0.9]
 realms = ["indomalaya", "australasia", "afrotropic", "oceania"]
 coldest = [15, 28]
 warmest = [24, 32]
+wetness = [0.2, 99]  # Kenya's and the Pilbara's coasts
 
 # The baen (Avicennia: the officinal, the grey and the white), grey-green and
 # spreading over a carpet of pencil roots, on the mud nearest the sea; the
@@ -1561,6 +1580,7 @@ size = [0.85, 1.15]
 realms = ["indomalaya", "australasia", "afrotropic", "sahara and arabia"]
 coldest = [10, 28]
 warmest = [22, 35]
+wetness = [0.01, 99]  # the Red Sea's coasts: the tides water it
 
 # The gewa (Excoecaria), the commonest tree of the forest, on every kind of
 # ground; it sheds its leaves, red and yellow, for a while in the dry season.
@@ -1588,6 +1608,7 @@ size = [0.85, 1.15]
 realms = ["indomalaya", "australasia", "oceania"]
 coldest = [18, 99]
 wetness = [1.0, 99]
+warmest = [-99, 32]  # the Sundarbans' and New Guinea's, 30 °C
 
 # The hental, the mangrove's date palm, in clumps and belts on the highest
 # ground and the raised banks, where the tigers lie up.
@@ -1600,6 +1621,7 @@ sites = { rock = 0, dry = 0.5, moist = 0.2, wet = 0, shore = 0 }
 size = [0.8, 1.2]
 realms = ["indomalaya"]
 coldest = [18, 28]
+wetness = [0.6, 99]  # the Andamans' and Malaya's
 
 # The goran (Ceriops), the low thickets of the higher ground and of the saltier
 # basins, and the forest's firewood.
@@ -1612,6 +1634,7 @@ sites = { rock = 0, dry = 0.625, moist = 0.625, wet = 0.8, shore = 0 }
 size = [0.85, 1.2]
 realms = ["indomalaya", "australasia"]
 coldest = [18, 28]
+wetness = [0.15, 99]  # the Pilbara's coast
 
 # Ballarat's woods, the tallest first. The messmate (Eucalyptus obliqua) and
 # the scentbark (E. aromaphloia), with the brown stringybark drawn as them:
@@ -1754,8 +1777,9 @@ sites = { moist = 0.1, wet = 0.02, shore = 0.08 }
 size = [0.85, 1.15]
 realms = ["sahara and arabia", "afrotropic", "indomalaya"]
 coldest = [10, 99]
-warmest = [25, 99]
+warmest = [25, 39]  # Death Valley's and Basra's groves
 dry_months = [8, 12]
+wetness = [0.01, 99]  # the Sahara's oases
 blooms = [31, 24]
 
 # The sunt, the Nile acacia (Vachellia nilotica), along the canals and the
@@ -1772,8 +1796,9 @@ sites = { moist = 0.04, shore = 0.06 }
 size = [0.8, 1.1]
 realms = ["sahara and arabia", "afrotropic", "indomalaya"]
 coldest = [10, 99]
-warmest = [27, 99]
+warmest = [27, 38]  # Jacobabad's, 37 °C
 dry_months = [5, 12]
+wetness = [0.02, 99]  # the Nile at Cairo
 
 # The Nile tamarisk (Tamarix nilotica), a feathery grey-green shrub of a tree
 # "beside the river and the irrigation channels", in thickets on the banks, the
@@ -1787,8 +1812,9 @@ sites = { moist = 0.02, wet = 0.06, shore = 0.1 }
 size = [0.8, 1.2]
 realms = ["sahara and arabia", "afrotropic"]
 coldest = [7, 99]
-warmest = [25, 99]
+warmest = [25, 38]  # Arabia's wadis
 dry_months = [6, 12]
+wetness = [0.01, 99]  # the Sahara's wadis
 
 # The safsaf willow (Salix mucronata), on the banks and the islands' edges,
 # "sometimes even partially submerged": a twiggy, drooping crown of narrow
@@ -1803,8 +1829,9 @@ sites = { wet = 0.08, shore = 0.06 }
 size = [0.7, 0.95]
 realms = ["sahara and arabia", "afrotropic"]
 coldest = [5, 99]
-warmest = [24, 99]
+warmest = [24, 36]  # Khartoum's, 34 °C
 dry_months = [6, 12]
+wetness = [0.02, 99]  # the Nile at Cairo
 
 # ---- Manaus's (the Amazon's) ----
 #
@@ -1834,6 +1861,7 @@ realms = ["neotropic"]
 coldest = [20, 99]
 wetness = [0.5, 99]
 dry_months = [0, 6]
+warmest = [-99, 33]  # the kapok of the dry forests, 31 °C
 
 # The angelim-vermelho (Dinizia excelsa), the Amazon's tallest tree, 45 to 60
 # m and once 88, its feathery crown broad and flat high over the plateaus'
@@ -1856,6 +1884,7 @@ realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [0.9, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The buriti (Mauritia flexuosa), the great fan palm, 20 to 35 m, its round
 # crown of huge fans over a smooth grey stem, its maroon, scaly fruit hanging
@@ -1877,6 +1906,7 @@ realms = ["amazonia", "eastern brazil"]
 coldest = [19, 99]
 wetness = [0.5, 99]
 dry_months = [0, 7]
+warmest = [-99, 32]  # the llanos' palm swamps, 30 °C
 
 # The patauá (Oenocarpus bataua), the valleys' big feather palm, 15 to 25 m,
 # its leaves' bases hung with black fibres and its fruit a horse's tail of
@@ -1897,6 +1927,7 @@ realms = ["amazonia"]
 coldest = [19, 99]
 wetness = [1.0, 99]
 dry_months = [0, 3]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The açaí (Euterpe precatoria), the açaí-da-mata: a slender palm of one
 # smooth grey stem, 10 to 20 m, a green crownshaft under its drooping leaves
@@ -1917,6 +1948,7 @@ realms = ["amazonia"]
 coldest = [20, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The matamatás (Eschweilera coriacea and its kin, Lecythidaceae) and the
 # abiuranas (Pouteria, Sapotaceae), with the breus, the legumes and the
@@ -1940,6 +1972,7 @@ realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The capitari (Handroanthus barbatus), the igapó's ipê, 10 to 20 m, pink to
 # magenta with its trumpets on its bare crown about the low water, September to
@@ -1957,6 +1990,7 @@ realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [0.8, 99]
 dry_months = [0, 5]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The flooded forest's own: the arapari (Macrolobium acaciifolium), short
 # trunked under a wide umbrella of fine, acacia-like leaves, its bark dark
@@ -1981,6 +2015,7 @@ realms = ["amazonia"]
 coldest = [20, 99]
 wetness = [0.6, 99]
 dry_months = [0, 5]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The jauari (Astrocaryum jauari), a clump of spiny palm stems, 10 to 20 m,
 # along both rivers' banks, under water for months, its fruit eaten by the
@@ -1998,6 +2033,7 @@ realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [0.9, 99]
 dry_months = [0, 5]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # Ouro Preto's palms, which the palm stood for till the Amazon's round: the
 # macaúba (Acrocomia aculeata), spiny, on the open ground and the forest's
@@ -3185,6 +3221,7 @@ blooms = [21, 28]
 coldest = [-15, 4]
 warmest = [22, 34]
 dry_months = [6, 12]
+wetness = [0.02, 99]  # the Tarim's lower reaches
 realms = ["central asia"]
 
 # Svalbard's: the purple saxifrage (Saxifraga oppositifolia), the first to
@@ -3201,6 +3238,7 @@ lineage = "saxifrages"
 sites = { rock = 0.3, dry = 0.45, fresh = 0.12 }
 blooms = [0, 5]
 warmest = [2, 10]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 realms = ["palearctic", "nearctic"]
 
 # The tundra's summer flowers (round 163; Next 4 of Lexi's lists of 17
@@ -3226,6 +3264,7 @@ lineage = "poppies"
 sites = { rock = 0.12, dry = 0.13, fresh = 0.04 }
 blooms = { warm = 4, cool = 4 }
 warmest = [3, 8]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 realms = ["palearctic", "nearctic"]
 
 # The louseworts of the tundra (Pedicularis hirsuta of Svalbard's, the
@@ -3249,6 +3288,7 @@ lineage = "louseworts"
 sites = { dry = 0.05, fresh = 0.12, moist = 0.12, wet = 0.04 }
 blooms = { warm = 2, cool = 4 }
 warmest = [3, 13]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 realms = ["palearctic", "nearctic"]
 
 # The north's flowers of the seasons (Next 1 of Lexi's lists of 13 December
@@ -4165,6 +4205,7 @@ coldest = [-12, 10]
 # a summer under about 24 °C: in the south of Iberia it keeps to the sierras'
 # cooler heights (Cádiz's cork oak hills), and is none of Doñana's mammals
 warmest = [12, 22.5]
+wetness = [0.35, 99]  # Spain's dry interior
 
 [[animal]]
 name = "fox"
@@ -4184,6 +4225,7 @@ coldest = [-40, 25]
 # leaves the high Arctic to the arctic fox (Svalbard's, at the end), which it
 # drives out where they meet, and is none of Svalbard's
 warmest = [9, 32]
+wetness = [0.02, 99]  # the Nile at Cairo, and Arabia's sands
 
 # Lexi, 7 December 2026: "Add otter and capybara".
 #
@@ -4222,6 +4264,7 @@ coldest = [-35, 27]
 # Kola's, and not the high Arctic's, whose waters are frozen eight months of
 # the year: Svalbard has none)
 warmest = [10, 32]
+wetness = [0.03, 99]  # the Tarim's rivers: its river is its water
 
 # The capybara, the largest of the rodents, lives in groups by the water from
 # Panama to the Río de la Plata, in the Llanos, the Pantanal and along the
@@ -4258,6 +4301,7 @@ young_share = 0.35
 realms = ["neotropic"]
 coldest = [8, 28]
 warmest = [18, 32]
+wetness = [0.3, 99]  # the Chaco's
 grazes = true
 
 # Lexi, 7 December 2026: "Add Pittsburgh next".
@@ -4288,6 +4332,7 @@ young = 0.6
 realms = ["nearctic", "central america"]
 coldest = [-18, 27]
 warmest = [14, 32]
+wetness = [0.2, 99]  # Sonora's hills
 
 # The raccoon lives from southern Canada to Panama, along the streams and the
 # rivers' banks most of all, where it feels in the water for crayfish, frogs
@@ -4309,6 +4354,7 @@ winter_group = [1, 1]
 realms = ["nearctic", "central america"]
 coldest = [-15, 28]
 warmest = [15, 32]
+wetness = [0.1, 99]  # the desert's rivers, Arizona's
 
 # Lexi, 7 December 2026: "go for 2 and 7 from list one". The Sundarbans'.
 #
@@ -4341,6 +4387,7 @@ realms = ["india"]
 tides = true
 coldest = [10, 28]
 warmest = [24, 37]
+wetness = [0.35, 99]  # Rajasthan's forests, Sariska's
 
 # The wild boar, the Indian race, roots in the mud of the forest's floor
 # everywhere, most where the tides come seldom, in sounders of a few sows and
@@ -4366,6 +4413,7 @@ tides = true
 coldest = [-20, 28]
 # (to the Deccan's hot season: Tadoba's May at 36 °C)
 warmest = [12, 37]
+wetness = [0.2, 99]  # Rajasthan's
 
 # The rhesus macaque keeps to the trees of the banks and the keora, in troops
 # of some twenty (23 on average over 41 troops of the south-west), a third of
@@ -4426,6 +4474,7 @@ realms = ["indomalaya", "china and japan"]
 tides = true
 coldest = [-25, 28]
 warmest = [19, 37]
+wetness = [0.03, 99]  # the Caspian tiger's, in the Tarim's and the Amu Darya's riverine woods
 
 # The fishing cat hunts the creeks' banks and the mud, twice a house cat's
 # size: 44 to every hundred square kilometres on Lothian Island, some 0.15 to
@@ -4446,6 +4495,7 @@ realms = ["indomalaya"]
 tides = true
 coldest = [12, 28]
 warmest = [26, 35]
+wetness = [0.1, 99]  # the Indus' wetlands: its water is its marsh's
 
 # The water monitor, two metres of it with its tail, along the banks and in
 # the mud of the creeks: about six to the square kilometre by Bangladesh's
@@ -4463,6 +4513,7 @@ realms = ["indomalaya"]
 tides = true
 coldest = [15, 29]
 warmest = [26, 31]
+wetness = [0.4, 99]  # Sri Lanka's dry zone
 
 # Lexi, 7 December 2026: "go for 2 and 7 from list one". Ballarat's.
 #
@@ -4496,6 +4547,7 @@ males = 0.3
 realms = ["australia"]
 coldest = [0, 25]
 warmest = [12, 30]
+wetness = [0.25, 99]  # the Darling's western plains
 
 # The swamp wallaby, dark, keeps to the forest's thick undergrowth, the gullies
 # and the swamps' edges, the most recorded mammal round the town: about ten to
@@ -4566,6 +4618,7 @@ young = 0.65
 realms = ["australia"]
 coldest = [-3, 12]
 warmest = [9, 23]
+wetness = [0.5, 99]  # the drier woods of Victoria
 
 # The short-beaked echidna hunts the ants and the termites everywhere, the
 # most on the dry and the ordinary ground: some two to the square kilometre.
@@ -4581,8 +4634,9 @@ winter = { rock = 0.6, dry = 1.0, fresh = 0.9, moist = 0.6, wet = 0.1, shore = 0
 group = [1, 1]
 winter_group = [1, 1]
 realms = ["australia", "new guinea"]
-coldest = [-3, 27]
+coldest = [-1, 27]  # the Australian Alps' high plains, where it sleeps the winter
 warmest = [9, 34]
+wetness = [0.08, 99]  # the Simpson Desert's
 
 # The European rabbit, Iberia's, brought to Britain by the Normans and let go
 # at Barwon Park near Winchelsea at Christmas 1859, at Ballarat within a few
@@ -4650,6 +4704,7 @@ winter_group = [1, 4]
 realms = ["sahara and arabia", "west africa", "east africa"]
 coldest = [8, 28]
 warmest = [27, 35]
+wetness = [0.02, 99]  # the Nile at Cairo
 
 # The Egyptian mongoose, the ichneumon, out by day on the canals' banks, in
 # the reeds and along the fields by the water, never far from it: in Spain's
@@ -4675,6 +4730,7 @@ young = 0.6
 realms = ["sahara and arabia", "mediterranean", "west africa", "east africa", "southern africa"]
 coldest = [6, 28]
 warmest = [24, 35]
+wetness = [0.02, 99]  # the Nile at Cairo
 
 # The Cape hare, the desert's hare, small and sandy-grey with long black-tipped
 # ears, on the gravel plains and in the wadis by the scrub and along the
@@ -4697,6 +4753,7 @@ winter_group = [1, 1]
 realms = ["sahara and arabia", "west africa", "east africa", "southern africa"]
 coldest = [5, 28]
 warmest = [20, 36]
+wetness = [0.02, 99]  # the Sahara's
 
 # ---- Manaus's (the Amazon's) ----
 #
@@ -4741,6 +4798,7 @@ winter_group = [3, 8]
 realms = ["amazonia"]
 coldest = [25, 28]
 warmest = [27, 30]
+wetness = [0.9, 99]  # Manaus's forests
 
 # The red howler, the guariba (the Guianan Alouatta macconnelli north of the
 # Negro, Alouatta seniculus south of it), coppery red, the males' throats
@@ -4762,6 +4820,7 @@ winter_group = [4, 9]
 realms = ["amazonia"]
 coldest = [20, 99]
 wetness = [0.8, 99]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The squirrel monkeys (Saimiri: sciureus, ustus and cassiquiarensis, by the
 # rivers they live along), the macaco-de-cheiro, small, an olive-grey back,
@@ -4786,6 +4845,7 @@ winter_group = [20, 40]
 realms = ["amazonia", "central america"]
 coldest = [22, 99]
 wetness = [0.9, 99]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The sloths, the preguiça: the pale-throated three-toed sloth (Bradypus
 # tridactylus) north of the Amazon and in Ducke, the brown-throated (Bradypus
@@ -4808,6 +4868,7 @@ winter_group = [1, 1]
 realms = ["amazonia", "eastern brazil", "central america"]
 coldest = [20, 99]
 wetness = [0.8, 99]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # The red-rumped agouti (Dasyprocta leporina), the cutia: a long-legged rodent
 # the size of a hare, grizzled brown in front and bright orange-red over the
@@ -4829,6 +4890,7 @@ winter_group = [1, 2]
 realms = ["neotropic"]
 coldest = [20, 99]
 wetness = [0.8, 99]
+warmest = [-99, 31]  # the llanos' edge, 30 °C
 
 # The collared peccary (Pecari tajacu), the caititu: grizzled grey-black, a
 # pale collar from the shoulder round the throat, small tusks, in herds of five
@@ -4856,6 +4918,7 @@ winter_group = [5, 15]
 realms = ["western north america", "neotropic"]
 coldest = [8, 28]
 warmest = [20, 34]
+wetness = [0.1, 99]  # the Sonoran desert's
 
 # The spectacled caiman (Caiman crocodilus), the jacaretinga, olive to
 # grey-brown with dark bands, a bony ridge between its eyes: the commonest
@@ -4878,6 +4941,8 @@ group = [1, 3]
 winter_group = [1, 3]
 realms = ["amazonia", "central america"]
 coldest = [20, 99]
+warmest = [-99, 32]  # the llanos', 30 °C
+wetness = [0.4, 99]  # Central America's dry Pacific coast
 
 # ---- the Serengeti's ----
 #
@@ -5225,6 +5290,7 @@ group = [1, 4]
 realms = ["east africa"]
 coldest = [8, 28]
 warmest = [12, 22]
+wetness = [0.1, 99]  # the Afar's edge
 
 # ---- Doñana's ----
 #
@@ -6109,6 +6175,7 @@ winter_group = [1, 1]
 realms = ["mediterranean"]
 coldest = [5, 28]
 warmest = [20, 36]
+wetness = [0.25, 99]  # Iberia's driest, Almería's
 
 # ---------------------------------------------------------------------------
 # Hustai's (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
@@ -6153,6 +6220,7 @@ realms = ["central asia"]
 coldest = [-35, -10]
 warmest = [14, 26]
 growing = [900, 99999]
+wetness = [0.15, 99]  # the Gobi-Altai's rivers
 
 # The Asian white birch (Betula platyphylla), 10 to 15 m, less in the dying
 # stands: white bark marked dark, a light, open crown, its leaves out in late
@@ -6213,6 +6281,7 @@ realms = ["central asia"]
 coldest = [-40, -10]
 warmest = [13, 26]
 growing = [700, 99999]
+wetness = [0.15, 99]  # the Gobi-Altai's rivers
 
 # The pea shrubs of the steppe (Caragana microphylla and C. pygmaea), 0.3 to
 # 1 m, spiny and grey-green, their yellow pea flowers out from May to July,
@@ -6410,6 +6479,7 @@ winter_group = [1, 1]
 realms = ["central asia"]
 coldest = [-30, -10]
 warmest = [16, 30]
+wetness = [0.04, 99]  # the Gobi's
 
 # The Tarim's plants (the cold desert's; living.toml's place "Tarim"): the
 # tugai, the forest of the desert's rivers, as GBIF has the middle Tarim's
@@ -6455,6 +6525,7 @@ coldest = [-14, 4]
 warmest = [22, 34]
 growing = [2600, 99999]
 dry_months = [8, 12]
+wetness = [0.02, 99]  # the Tarim's lower reaches: its river waters it
 
 # The Russian olive (Elaeagnus angustifolia), 5 to 7 m: a crooked, often
 # many-stemmed small tree, thorny, its narrow leaves silver-grey, its small
@@ -6472,6 +6543,7 @@ realms = ["central asia"]
 coldest = [-15, 4]
 warmest = [21, 34]
 dry_months = [6, 12]
+wetness = [0.02, 99]  # the Tarim's lower reaches
 
 # The tamarisks (Tamarix ramosissima, T. hispida, T. leptostachya and their
 # kin, six in GBIF's records about the middle Tarim), 2 to 5 m: thickets of
@@ -6496,6 +6568,7 @@ realms = ["central asia"]
 coldest = [-18, 4]
 warmest = [21, 34]
 dry_months = [8, 12]
+wetness = [0.02, 99]  # the Tarim's lower reaches
 blooms = [17, 28]
 
 # The saxaul (Haloxylon ammodendron), 2 to 5 m: a small, gnarled tree of the
@@ -6515,7 +6588,7 @@ realms = ["central asia"]
 coldest = [-18, 4]
 warmest = [21, 34]
 growing = [2400, 99999]
-wetness = [0, 0.2]
+wetness = [0.02, 0.2]  # the Gobi's and the Karakum's sands
 
 # The camelthorn (Alhagi sparsifolia and A. pseudalhagi), 0.4 to 1 m: a
 # spiny green shrub of the floodplain's edge and the desert's flats, its
@@ -6533,7 +6606,7 @@ size = [0.5, 0.8]
 realms = ["central asia"]
 coldest = [-18, 4]
 warmest = [21, 34]
-wetness = [0, 0.35]
+wetness = [0.02, 0.35]  # the Taklamakan's edge
 dry_months = [6, 12]
 
 # The licorice (Glycyrrhiza inflata and G. uralensis) and the salt tree
@@ -6553,6 +6626,7 @@ realms = ["central asia"]
 coldest = [-18, 4]
 warmest = [21, 34]
 dry_months = [6, 12]
+wetness = [0.02, 99]  # the Tarim's lower reaches
 
 # The nitre bush and the saltworts (Nitraria tangutorum and N. sibirica, the
 # Caspian saltwort Halostachys caspica, Kalidium and the black wolfberry,
@@ -6570,7 +6644,7 @@ size = [0.6, 1.0]
 realms = ["central asia"]
 coldest = [-20, 4]
 warmest = [21, 34]
-wetness = [0, 0.3]
+wetness = [0.02, 0.3]  # Lop Nur's
 dry_months = [8, 12]
 
 # The calligonum (Calligonum mongolicum, C. roborowskii and their kin), 1 to
@@ -6589,7 +6663,7 @@ size = [0.7, 1.1]
 realms = ["central asia"]
 coldest = [-18, 4]
 warmest = [21, 34]
-wetness = [0, 0.25]
+wetness = [0.02, 0.25]  # the Taklamakan's sands
 dry_months = [6, 12]
 
 # The Tarim's animals: the Yarkand deer, the river's red deer, some thousands
@@ -6633,6 +6707,7 @@ realms = ["central asia"]
 coldest = [-15, 4]
 warmest = [21, 32]
 dry_months = [8, 12]
+wetness = [0.02, 99]  # the Tarim's lower reaches
 
 # The goitered gazelle, the jeyran (Gazella subgutturosa), 0.6 to 0.8 m at
 # the shoulder: sandy fawn over a white belly, paler in winter, its white
@@ -6658,7 +6733,7 @@ males = 0.15
 realms = ["central asia"]
 coldest = [-16, 6]
 warmest = [21, 34]
-wetness = [0, 0.2]
+wetness = [0.02, 0.2]  # the Taklamakan's edge
 
 # The Yarkand hare (Lepus yarkandensis), 35 to 43 cm: sandy grey-brown, white
 # below, smaller and paler than the tolai hare; the Tarim basin's own, in the
@@ -6679,6 +6754,7 @@ realms = ["central asia"]
 coldest = [-12, 2]
 warmest = [22, 32]
 dry_months = [8, 12]
+wetness = [0.02, 99]  # the Taklamakan's edge
 
 # The wild boar of Central Asia's desert rivers (Sus scrofa nigripes), in the
 # reeds and the thickets of the floodplain, rooting along the oxbows and the
@@ -6701,6 +6777,7 @@ realms = ["central asia"]
 coldest = [-15, 4]
 warmest = [21, 34]
 dry_months = [8, 12]
+wetness = [0.02, 99]  # the Tarim's lower reaches
 
 # Svalbard's plants (Adventdalen's: the place, above), the high Arctic's own,
 # each of the whole Arctic and so of the palearctic and the nearctic both: as
@@ -6739,6 +6816,7 @@ sites = { moist = 0.12, wet = 0.45, shore = 0.15 }
 size = [0.8, 1.2]
 realms = ["palearctic", "nearctic"]
 warmest = [2, 12]
+wetness = [0.2, 99]  # the polar desert's wet hollows, Ellesmere's
 blooms = [9, 5]
 
 # The arctic bell heather (Cassiope tetragona), 10 to 20 cm: dense tufts of
@@ -6757,6 +6835,7 @@ sites = { rock = 0.02, dry = 0.08, moist = 0.2, wet = 0.02, shore = 0.04 }
 size = [0.8, 1.2]
 realms = ["palearctic", "nearctic"]
 warmest = [5.5, 10]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The mountain avens (Dryas octopetala, and D. integrifolia in Greenland and
 # the nearctic's Arctic), a prostrate mat of small, scalloped, dark green
@@ -6777,6 +6856,7 @@ sites = { rock = 0.08, dry = 0.45, moist = 0.08, wet = 0, shore = 0.1 }
 size = [0.8, 1.25]
 realms = ["palearctic", "nearctic"]
 warmest = [5, 11]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 blooms = [3.5, 7.5]
 
 # The polar willow (Salix polaris, and the nearctic's S. arctica and S.
@@ -6795,6 +6875,7 @@ sites = { rock = 0.05, dry = 0.1, moist = 0.35, wet = 0.1, shore = 0.05 }
 size = [0.8, 1.2]
 realms = ["palearctic", "nearctic"]
 warmest = [2, 9]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # Svalbard's animals: the reindeer, the arctic fox, the rock ptarmigan and,
 # from May to September, the barnacle goose: the land's only three mammals
@@ -6832,6 +6913,7 @@ young = 0.6
 young_share = 0.35
 realms = ["palearctic", "nearctic"]
 warmest = [2, 12]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The arctic fox (Vulpes lagopus): smaller than the red fox, short in the
 # muzzle and the legs, its ears short and round, its fur the thickest of any
@@ -6855,6 +6937,7 @@ winter_group = [1, 1]
 drawn = 5
 realms = ["palearctic", "nearctic"]
 warmest = [0, 12]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The rock ptarmigan (Lagopus muta), Svalbard's race the largest and the only
 # bird that stays the winter: a plump grouse, 35 to 40 cm, its feet feathered;
@@ -6877,6 +6960,7 @@ group = [1, 2]
 winter_group = [2, 20]
 realms = ["palearctic", "nearctic"]
 warmest = [1, 12]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The barnacle goose (Branta leucopsis), small and neat: its face white under
 # a black crown and neck, its breast black, its back barred grey and black and
@@ -6904,6 +6988,7 @@ young = 0.75
 young_share = 0.45
 realms = ["europe", "siberia"]
 warmest = [2, 10]
+wetness = [0.2, 99]  # the polar desert's
 
 # ---------------------------------------------------------------------------
 # Tadoba's (the tropical dry forest's, Pink in Lexi's notes; Lexi, 9 December
@@ -6955,6 +7040,7 @@ realms = ["india"]
 coldest = [10, 99]
 wetness = [0.5, 99]
 dry_months = [2, 8]
+warmest = [-99, 37]  # central India's May, 36 °C
 blooms = [22.5, 30]
 roots = 300
 
@@ -6979,6 +7065,7 @@ realms = ["india"]
 coldest = [13, 99]
 wetness = [0.45, 1.6]
 dry_months = [3, 8]
+warmest = [-99, 37]  # central India's May, 36 °C
 blooms = "in the rains"
 roots = 400
 
@@ -7000,6 +7087,7 @@ realms = ["india"]
 coldest = [12, 99]
 wetness = [0.4, 1.6]
 dry_months = [3, 9]
+warmest = [-99, 37]  # central India's May, 36 °C
 roots = 450
 
 # The streams' and the lake's trees: the arjun (Terminalia arjuna), its
@@ -7020,6 +7108,7 @@ size = [0.8, 1.05]
 realms = ["india"]
 coldest = [10, 99]
 dry_months = [2, 9]
+warmest = [-99, 37]  # central India's May, 36 °C
 
 # The mahua (Madhuca longifolia), 15 to 20 m: a short dark stem under a
 # dense, round, dark crown; bare briefly in March, its new leaves copper,
@@ -7040,6 +7129,7 @@ realms = ["india"]
 coldest = [12, 99]
 wetness = [0.4, 1.6]
 dry_months = [4, 9]
+warmest = [-99, 37]  # Bundelkhand's May, 36 °C
 roots = 450
 
 # The rocky ridges' trees: the kulu, the ghost tree (Sterculia urens), its
@@ -7060,6 +7150,7 @@ realms = ["india"]
 coldest = [12, 99]
 wetness = [0.3, 1.4]
 dry_months = [4, 9]
+warmest = [-99, 37]  # central India's May, 36 °C
 
 # The lower trees: the tendu (Diospyros melanoxylon), its bark blackish and
 # cracked, 8 to 15 m and often coppice, whose leaves are picked in April for
@@ -7077,6 +7168,7 @@ realms = ["india"]
 coldest = [12, 99]
 wetness = [0.3, 1.4]
 dry_months = [4, 9]
+warmest = [-99, 37]  # Bundelkhand's May, 36 °C
 
 # The palash, the flame of the forest (Butea monosperma), 8 to 15 m: a
 # crooked, gnarled stem under an uneven crown of leaves in threes; bare from
@@ -7096,6 +7188,7 @@ realms = ["india"]
 coldest = [10, 99]
 wetness = [0.3, 1.6]
 dry_months = [3, 9]
+warmest = [-99, 37]  # central India's May, 36 °C
 blooms = [25, 32.5]
 roots = 300
 
@@ -7118,6 +7211,7 @@ realms = ["india"]
 coldest = [10, 99]
 wetness = [0.4, 1.8]
 dry_months = [3, 9]
+warmest = [-99, 37]  # central India's May, 36 °C
 roots = 450
 
 # Tadoba's animals: of the tiger's prey, the gaur, the sambar, the chital
@@ -7372,6 +7466,9 @@ sites = { rock = 0.1, dry = 0.2, fresh = 0.12, moist = 0.03 }
 size = [0.8, 1.2]
 realms = ["central asia"]
 dry_months = [8, 12]
+coldest = [-24, 99]  # the Gobi's basins
+warmest = [17, 34]  # the Gobi's and the Karakum's
+wetness = [0.02, 99]  # Ejin's, the Gobi's driest
 
 # The joint-firs (Ephedra), 30 cm to a metre: tufts of slender, jointed,
 # leafless green stems, green the year round, their fleshy cones red in their
@@ -7388,7 +7485,9 @@ cover = 0
 sites = { rock = 0.08, dry = 0.08, fresh = 0.03 }
 size = [0.8, 1.2]
 realms = ["central asia"]
-wetness = [0, 0.6]
+wetness = [0.02, 0.6]  # the Taklamakan's edge
+coldest = [-30, 99]  # Inner Mongolia's steppe
+warmest = [10, 33]  # Tibet's to the Karakum's
 blooms = [25, 12]
 
 # The Mediterranean's joint-firs (E. fragilis, E. distachya and E. major):
@@ -7404,8 +7503,10 @@ cover = 0
 sites = { rock = 0.08, dry = 0.08, fresh = 0.02 }
 size = [0.8, 1.2]
 realms = ["mediterranean"]
-wetness = [0, 0.7]
+wetness = [0.02, 0.7]  # the Sahara's edge
 dry_months = [3, 12]
+coldest = [-5, 99]  # Anatolia's and Iberia's uplands
+warmest = [18, 33]  # the Maghreb's
 blooms = [20, 26]
 
 # The American West's joint-firs, the Mormon teas (E. viridis, E. nevadensis,
@@ -7423,7 +7524,9 @@ cover = 0
 sites = { rock = 0.1, dry = 0.1, fresh = 0.03 }
 size = [0.8, 1.2]
 realms = ["western north america"]
-wetness = [0, 0.55]
+wetness = [0.03, 0.55]  # the Mojave's
+coldest = [-9, 99]  # the Great Basin's
+warmest = [17, 38]  # the Mojave's
 blooms = [14, 24]
 
 # Chile's joint-fir, the pingo-pingo (E. chilensis), of the matorral's dry
@@ -7440,6 +7543,9 @@ sites = { rock = 0.1, dry = 0.08, fresh = 0.02 }
 size = [0.8, 1.2]
 realms = ["patagonia"]
 dry_months = [4, 12]
+coldest = [-4, 99]  # the Patagonian steppe's
+warmest = [10, 28]  # the Monte's
+wetness = [0.03, 99]  # the Atacama's edge
 blooms = [16, 22]
 
 # The heather (Calluna vulgaris), 20 to 60 cm: low, dense mounds of tiny dark
@@ -7549,7 +7655,7 @@ young_share = 0.25
 realms = ["central asia"]
 coldest = [-25, 0]
 warmest = [18, 30]
-wetness = [0, 0.3]
+wetness = [0.02, 0.3]  # Lop Nur's
 
 # The dromedary (Camelus dromedarius), 1.8 to 2 m to its hump: sandy, one
 # hump, its legs longer and its coat shorter than the Bactrian's. No wild
@@ -7577,7 +7683,7 @@ young_share = 0.25
 realms = ["sahara and arabia", "mediterranean", "australia"]
 coldest = [8, 28]
 warmest = [26, 38]
-wetness = [0, 0.3]
+wetness = [0.01, 0.3]  # the Sahara's
 
 # The bison (Bison bison), the bull 1.7 to 1.9 m at his hump and the cow
 # 1.5: brown, its head, its hump and its forequarters under a cape of
@@ -7672,6 +7778,7 @@ young_share = 0.25
 realms = ["north american arctic", "siberia"]
 coldest = [-40, -8]
 warmest = [2, 10.5]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The guanaco (Lama guanicoe), 1.1 m at the shoulder: cinnamon, white
 # beneath, its face grey, its neck long and its head carried high. Of the
@@ -7808,6 +7915,7 @@ drawn = 1
 realms = ["north american arctic", "siberia"]
 coldest = [-45, -8]
 warmest = [3, 11]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The brown bear (Ursus arctos), 0.9 to 1.5 m at the shoulder: brown, from
 # blond to near black, a hump of muscle over its shoulders, grizzled paler
@@ -7948,6 +8056,7 @@ winter_group = [1, 3]
 realms = ["europe", "siberia", "china and japan"]
 coldest = [-45, 1]
 warmest = [9, 23]
+wetness = [0.3, 99]  # Mongolia's mountains
 
 # The arctic hare (Lepus arcticus), the mountain hare's sister of North
 # America's tundra, 55 to 70 cm: drawn as it, white in winter (in the high
@@ -7973,6 +8082,7 @@ winter_group = [1, 20]
 realms = ["north american arctic"]
 coldest = [-40, -8]
 warmest = [1, 12.5]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The snowshoe hare (Lepus americanus), 40 to 50 cm: rusty grey-brown in
 # summer and white in winter, its broad hind feet the snowshoes it runs over
@@ -8063,6 +8173,7 @@ drawn = 100.0
 realms = ["siberia", "north american arctic"]
 coldest = [-40, -8]
 warmest = [2, 13]
+wetness = [0.2, 99]  # the polar desert's edge
 
 # The Norway lemming (Lemmus lemmus): black over its head and shoulders and
 # down its back, yellow-brown about. Of the fells of Norway, Sweden and
@@ -8086,6 +8197,7 @@ drawn = 100.0
 realms = ["europe"]
 coldest = [-20, -4]
 warmest = [9.5, 13]
+wetness = [0.5, 99]  # the Scandinavian mountains' driest
 
 # The collared lemming (Dicrostonyx), grey with a dark stripe down its back
 # and a rusty collar in summer, and white in winter, the only rodent that
@@ -8110,6 +8222,7 @@ drawn = 100.0
 realms = ["siberia", "north american arctic"]
 coldest = [-45, -10]
 warmest = [1, 13]
+wetness = [0.2, 99]  # the polar desert's, Ellesmere's
 
 # The fifth of the missing biota's list (Lexi, 11 December 2026: "start
 # adding <3"): the shrubs of the temperate and the boreal lands. The shrub
@@ -8606,6 +8719,7 @@ realms = ["amazonia", "central america"]
 coldest = [15.5, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 
 # Of Africa's: the wild coffees (Psychotria; 5,715 records round Douala) and
 # the rinoreas (Rinorea, the violets' treelets; 2,019). Bamako's are the
@@ -8624,6 +8738,7 @@ realms = ["congo", "west africa"]
 coldest = [15.5, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Congo's and West Africa's forests, 29 °C
 
 # Of Asia's: the melastomes (1,707 records round Singapore, 134 round Hanoi),
 # the custard apples (756 and 380: Polyalthia, Goniothalamus) and the nutmegs
@@ -8643,6 +8758,7 @@ realms = ["sundaland", "indochina", "india", "new guinea"]
 coldest = [15.5, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Old World's rainforests, 29 °C
 
 # The giant herbs of the forest's floor (`in = "shade"`): a clump of paddle
 # blades on long stalks, the heliconias' red spikes among them (`blossom`)
@@ -8665,6 +8781,7 @@ realms = ["amazonia", "central america"]
 coldest = [15.5, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 blooms = "in the rains"
 
 # Of Africa's: the arrowroots (855 records round Douala), whose thickets are
@@ -8681,6 +8798,7 @@ realms = ["congo", "west africa"]
 coldest = [15.5, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Congo's and West Africa's forests, 29 °C
 blooms = "in the rains"
 
 # Of Asia's: the gingers (327 records round Singapore, 160 round Hanoi), the
@@ -8697,6 +8815,7 @@ realms = ["sundaland", "indochina", "india", "new guinea"]
 coldest = [15.5, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
+warmest = [-99, 31]  # the Old World's rainforests, 29 °C
 blooms = "in the rains"
 
 # The dwarf bamboo, the sasa of Japan's woods (Sasa, Pleioblastus,
@@ -8803,6 +8922,7 @@ realms = ["indochina"]
 coldest = [12, 99]
 wetness = [0.7, 99]
 dry_months = [0, 7]
+warmest = [-99, 33]  # Thailand's dry forests, 31 °C
 roots = 600
 
 # The guadua (Guadua: weberbaueri, sarcocarpa and angustifolia), the
@@ -8828,6 +8948,7 @@ realms = ["amazonia"]
 coldest = [18, 99]
 wetness = [1.0, 99]
 dry_months = [0, 5]
+warmest = [-99, 31]  # the Amazon's, 29 °C
 roots = 600
 
 # The Atlantic forest's treelets (`in = "shade"`): its melastomes (Miconia,
@@ -8849,6 +8970,7 @@ realms = ["eastern brazil"]
 coldest = [10, 99]
 wetness = [0.9, 99]
 dry_months = [0, 6]
+warmest = [-99, 30]  # Rio de Janeiro's, 27 °C
 
 # The bushwillows (Combretum glutinosum, micranthum and nigricans, with the
 # guiera and the piliostigma), bushes of a few crooked stems 2 to 6 m under a
@@ -8935,6 +9057,7 @@ grazes = true
 realms = ["europe", "siberia"]
 coldest = [-40, 0]
 warmest = [14, 20]
+wetness = [0.25, 99]  # Kazakhstan's steppe lakes
 
 # And its winter, in its coldest months alone (`visits`: Considering 2 of
 # Lexi's lists of 14 December, at her word 167): on the stubble, the dehesa's
@@ -8959,6 +9082,7 @@ grazes = true
 realms = ["europe", "mediterranean"]
 coldest = [5, 11]
 warmest = [21, 27]
+wetness = [0.1, 99]  # the Nile at Khartoum, where it winters
 
 # The sandhill crane (Antigone canadensis), 1 to 1.2 m tall: grey, often
 # stained rusty with the iron of the marshes' mud it preens into its
@@ -8985,6 +9109,7 @@ grazes = true
 realms = ["north american arctic", "eastern north america"]
 coldest = [-35, 0]
 warmest = [5, 20]
+wetness = [0.2, 99]  # the Great Basin's marshes
 
 # And its winter in the West, in its coldest months alone (`visits`, as the
 # common crane's): on the Central Valley's rice and corn stubble and the Rio
@@ -9135,6 +9260,7 @@ realms = ["europe", "mediterranean"]
 coldest = [-8, 0.5]
 warmest = [19, 30]
 growing = [1700, 9999]
+wetness = [0.3, 99]  # Spain's dry interior
 
 # And where the winter is mild, as in Iberia, the Maghreb, Bordeaux's and
 # Rome's, the year round: Doñana's nest from January, at the high water,
@@ -9180,6 +9306,7 @@ grazes = true
 realms = ["east africa", "southern africa"]
 coldest = [5, 30]
 warmest = [16, 32]
+wetness = [0.08, 99]  # the Sahel's, where it winters
 
 # The marabou stork (Leptoptilos crumenifer), 1.2 to 1.5 m: its back and
 # wings dark slate, its front white, its head and neck bare and pinkish, a
@@ -9222,6 +9349,7 @@ grazes = true
 tides = true
 realms = ["india", "indochina", "sundaland"]
 coldest = [19, 32]
+wetness = [0.4, 99]  # Sri Lanka's dry zone
 
 # The jabiru (Jabiru mycteria), the tallest of the Americas' birds that
 # fly, 1.2 to 1.4 m: white, its head and neck bare and black, a red band at
@@ -9314,6 +9442,7 @@ grazes = true
 realms = ["australia"]
 coldest = [11, 30]
 dry_months = [4.5, 12]
+wetness = [0.08, 99]  # the Simpson Desert's
 
 # The houbara (Chlamydotis undulata of North Africa, and Macqueen's bustard,
 # C. macqueenii, from Arabia and the Caspian to Mongolia's Gobi), 60 cm:
@@ -9333,7 +9462,7 @@ summer = { rock = 0.3, dry = 1.0, fresh = 0.5 }
 group = [1, 2]
 realms = ["sahara and arabia", "central asia"]
 coldest = [-10, 20]
-wetness = [0, 0.3]
+wetness = [0.01, 0.3]  # the Sahara's
 
 # The greater rhea (Rhea americana), the Americas' largest bird, 1.5 m:
 # grey-brown, the base of the cock's neck black, its wings large and soft
@@ -9390,6 +9519,9 @@ summer = { dry = 1.0, fresh = 1.0, moist = 0.5 }
 group = [1, 4]
 grazes = true
 realms = ["australia"]
+coldest = [2, 30]  # the Monaro's, 4 °C; none where the winter freezes
+warmest = [14, 37]  # the Pilbara's, 35 °C
+wetness = [0.1, 2]  # not the driest desert's heart, nor the rainforest
 
 # The wild turkey (Meleagris gallopavo), the cock 1.2 m long: dark, bronze
 # and green in the sun, his bare head blue and red, a wattle at his throat
@@ -9411,6 +9543,7 @@ winter_group = [4, 30]
 males = 0.15
 realms = ["eastern north america"]
 coldest = [-14, 12]
+wetness = [0.5, 99]  # the prairie's edge
 
 # And Merriam's turkey of the West's mountains, its tail tipped white: of
 # the ponderosa pine of Arizona, New Mexico and Colorado. GBIF has 39,571
@@ -9467,6 +9600,7 @@ realms = ["europe", "mediterranean", "central asia", "china and japan"]
 coldest = [-15, 9]
 warmest = [16, 30]
 growing = [1400, 9999]
+wetness = [0.05, 99]  # the Tarim's woods
 
 # The Indian peafowl (Pavo cristatus): the peacock blue in his neck and
 # breast, the train of his long tail coverts green and bronze with its eyes,
@@ -9487,6 +9621,7 @@ group = [1, 5]
 males = 0.2
 realms = ["india"]
 coldest = [10, 30]
+wetness = [0.2, 99]  # Rajasthan's villages
 
 # The red junglefowl (Gallus gallus), the wild bird the hen was tamed from:
 # the cock red-gold in his hackles, his arched tail black and green, his
@@ -9509,6 +9644,7 @@ males = 0.2
 tides = true
 realms = ["india", "indochina", "sundaland", "china and japan"]
 coldest = [12, 30]
+wetness = [0.45, 99]  # India's dry forests
 
 # ---------------------------------------------------------------------------
 # The rest of the missing biota (round 131; Lexi, 13 December 2026, "1, 2,
@@ -9555,6 +9691,7 @@ group = [1, 4]
 realms = ["europe"]
 coldest = [-30, 1]
 warmest = [13, 24]
+wetness = [0.2, 99]  # the Ebro's and the Volga's: its river is its water
 
 # And where the winter does not freeze its waters for long, seen the year
 # round (Considering 2 of Lexi's lists of 14 December, at her word 167). GBIF
@@ -9578,6 +9715,7 @@ group = [1, 4]
 realms = ["europe"]
 coldest = [4, 9]
 warmest = [13, 20]
+wetness = [0.2, 99]  # the Ebro's and the Volga's: its river is its water
 
 # The American beaver (Castor canadensis), the same and a little larger, of
 # the rivers, the lakes and the marshes from Alaska's and Canada's boreal
@@ -9606,6 +9744,7 @@ group = [1, 4]
 realms = ["eastern north america", "western north america", "north american arctic"]
 coldest = [-30, -4]
 warmest = [13, 30]
+wetness = [0.12, 99]  # the Great Basin's rivers
 
 # And where its winter is mild, its waters frozen only a while if at all,
 # seen the year round (Considering 2, as the Eurasian's): of the records
@@ -9626,6 +9765,7 @@ group = [1, 4]
 realms = ["eastern north america", "western north america", "north american arctic"]
 coldest = [-1, 12]
 warmest = [13, 30]
+wetness = [0.12, 99]  # the Great Basin's rivers
 
 # The ring-tailed lemur (Lemur catta), 40 cm and its tail longer: grey-brown,
 # its face white and black and its long tail ringed black and white, held up
@@ -9649,8 +9789,10 @@ density = 25.0
 summer = { rock = 0.5, dry = 0.8, fresh = 1.0, moist = 1.0, wet = 0.2, shore = 0.6 }
 group = [6, 18]
 realms = ["madagascar"]
-wetness = [0, 1.1]
+wetness = [0.12, 1.1]  # the spiny forest's
 dry_months = [6, 12]
+coldest = [8, 99]  # Andringitra's high plateau
+warmest = [-99, 31]  # Toliara's, 28 °C
 
 # The brown lemurs (Eulemur: the common brown lemur, Eulemur fulvus, of the
 # eastern rainforest and the north-west's dry forest, and the red-fronted
@@ -9673,6 +9815,7 @@ group = [4, 12]
 realms = ["madagascar"]
 coldest = [10, 99]
 wetness = [0.5, 99]
+warmest = [-99, 30]  # Madagascar's dry forests, 28 °C
 
 # The huemul (Hippocamelus bisulcus), the south Andean deer, stocky and
 # short-legged for its size, grey-brown, the black Y on its face, the buck's
@@ -9700,6 +9843,7 @@ drawn = 1
 realms = ["patagonia"]
 coldest = [-5, 4]
 warmest = [8, 16]
+wetness = [0.4, 99]  # the Patagonian steppe's edge
 
 # The southern pudú (Pudu puda), the smallest deer, a third of a metre at the
 # shoulder: round, reddish-brown, the buck's antlers short spikes. Of the
@@ -9820,6 +9964,7 @@ grazes = true
 realms = ["eastern north america", "western north america", "europe", "new zealand"]
 coldest = [-2.5, 16]
 warmest = [10, 33]
+wetness = [0.12, 99]  # the desert's lakes and rivers
 
 # And the Canada goose of the north, gone in its winter (the coldest month
 # under -5.5 °C or so, by degrees from -2.5): GBIF has 117,012 near Quebec
@@ -9843,6 +9988,7 @@ grazes = true
 realms = ["north american arctic", "eastern north america", "europe"]
 coldest = [-35, -5.5]
 warmest = [9, 22]
+wetness = [0.3, 99]  # the prairie's potholes
 
 # The swan goose (Anser cygnoides), as long as the greylag and slimmer, its
 # neck the longest of the geese: brown above, its crown and the back of its
@@ -9873,6 +10019,7 @@ grazes = true
 realms = ["central asia", "china and japan"]
 coldest = [-35, -10]
 warmest = [15, 24]
+wetness = [0.2, 99]  # Mongolia's steppe lakes
 
 # ---------------------------------------------------------------------------
 # The grouse of the northern woods and two more cranes (round 163; Lexi, 17
@@ -9921,6 +10068,7 @@ winter_group = [1, 3]
 realms = ["europe", "siberia"]
 coldest = [-30, 0]
 warmest = [12, 18]
+wetness = [0.6, 99]  # the taiga's drier edge
 
 # The black-billed capercaillie (Tetrao urogalloides), a little smaller, its
 # bill black and white spots on the cock's wings: of the larch and the
@@ -9943,6 +10091,7 @@ winter_group = [1, 3]
 realms = ["siberia", "central asia"]
 coldest = [-45, -21]
 warmest = [15, 20]
+wetness = [0.35, 99]  # Yakutia's taiga
 
 # The black grouse (Lyrurus tetrix): the cock 49 to 58 cm with his lyre,
 # blue-black with white under his tail and across his wing; the hen smaller,
@@ -9971,6 +10120,7 @@ realms = ["europe", "siberia"]
 coldest = [-40, 5]
 warmest = [13, 19]
 growing = [0, 1900]
+wetness = [0.3, 99]  # Kazakhstan's forest-steppe
 
 # The hazel grouse (Tetrastes bonasia), 35 to 39 cm, grey-brown mottled, the
 # smallest of them: of the thick spruce, the mixed woods and the alder and
@@ -9994,6 +10144,7 @@ winter_group = [1, 2]
 realms = ["europe", "siberia", "central asia", "china and japan"]
 coldest = [-40, 0]
 warmest = [14, 23]
+wetness = [0.35, 99]  # Yakutia's taiga
 
 # The ruffed grouse (Bonasa umbellus), 43 to 48 cm, brown with its black
 # ruffs and its banded tail, the cock drumming on a log in the spring: of
@@ -10019,6 +10170,7 @@ winter_group = [1, 2]
 realms = ["eastern north america", "north american arctic"]
 coldest = [-22, 2]
 warmest = [15, 23]
+wetness = [0.4, 99]  # Alaska's interior
 
 [[animal]]
 name = "ruffed grouse"
@@ -10054,6 +10206,7 @@ winter_group = [1, 4]
 realms = ["north american arctic", "eastern north america"]
 coldest = [-30, -10]
 warmest = [12, 20]
+wetness = [0.4, 99]  # Alaska's interior
 
 # The red-crowned crane (Grus japonensis), 1.5 m tall: white, its neck and
 # the plumes over its tail black, its crown bare and red. It breeds on the
@@ -10079,6 +10232,7 @@ grazes = true
 realms = ["china and japan"]
 coldest = [-8, -1]
 warmest = [19, 24]
+wetness = [0.35, 99]  # Dauria's steppe marshes
 
 # The blue crane (Grus paradisea), South Africa's national bird, 1 to 1.2 m
 # tall: pale blue-grey, its head full and pale, its long dark tertials
@@ -10102,6 +10256,7 @@ grazes = true
 realms = ["southern africa"]
 coldest = [5, 15]
 warmest = [18, 27]
+wetness = [0.15, 99]  # the Karoo's and Etosha's
 
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to

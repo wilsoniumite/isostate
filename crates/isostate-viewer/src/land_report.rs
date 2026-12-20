@@ -9,6 +9,11 @@
 //! land is read at four spots a cell, each its cell's place and its own kind of ground
 //! (`sites::site_at`), the towns' and the fields' land with the rest. Rows of one name are one
 //! kind. The last line has the counts alone, a tab between them, for a table of many planets.
+//!
+//! With `ISOSTATE_WILDS_CLIMATES` set it says too, of each row set out, the climates of the places
+//! it is set out at beside its own limits (`climates`): how a row's range on the planet was checked
+//! against the real one its limits keep it to (Stella, 20 December 2026: "true to the region it's
+//! in and from the generation setting").
 
 use std::collections::BTreeMap;
 
@@ -25,6 +30,7 @@ const SPOTS: usize = 2;
 /// on so much each, its flowers and its animals on all of it.
 struct OnPlace {
     land: f32,
+    climate: crate::living::Climate,
     plants: Vec<f32>,
     under: Vec<f32>,
     flowers: Vec<String>,
@@ -74,7 +80,7 @@ pub fn of(g: &Ground, cat: &Catalogue) -> String {
             let land = ground.iter().sum::<f32>();
             let flowers = cat.flowers_of(p).into_iter().filter(|&(_, w)| w > 0.0).map(|(f, _)| f.name.clone()).collect();
             let animals = Keeps::of_land(cat, k, p, ground).animals().collect();
-            OnPlace { land, plants, under, flowers, animals }
+            OnPlace { land, climate: c, plants, under, flowers, animals }
         })
         .collect();
     let land: f32 = on.iter().map(|o| o.land).sum();
@@ -123,7 +129,55 @@ pub fn of(g: &Ground, cat: &Catalogue) -> String {
     for (what, list) in [("plants", &plants), ("under the trees", &under), ("flowers", &flowers), ("animals", &animals)] {
         s.push_str(&format!("{what}: {}\n  {}\n", list.len(), shares(list, land)));
     }
+    if std::env::var_os("ISOSTATE_WILDS_CLIMATES").is_some() {
+        s.push_str(&climates(&on, cat));
+    }
     s.push_str(&format!("in a line:\t{:.0}\t{}\t{}\t{:.2}\t{}\t{}\t{}\t{}\n", land, on.len(), biomes.len(), even, plants.len(), under.len(), flowers.len(), animals.len()));
+    s
+}
+
+/// Of each row set out, the climates of the places it is set out at: its coldest and warmest
+/// months' means, °C, its wetness and its dry months, each from the least to the most, beside the
+/// row's own limits; and how much of its land lies in the soft edge past one of them, where it
+/// thins out (`living::EDGES`). None lies past an edge: a row is set out only where its climate
+/// suits it.
+fn climates(on: &[OnPlace], cat: &Catalogue) -> String {
+    let mut s = String::from("where each is set out, its climates there (coldest, warmest, wetness, dry months) and its own limits:\n");
+    let limits = |l: [Option<[f32; 2]>; 5]| {
+        let names = ["coldest", "warmest", "growing", "wetness", "dry months"];
+        l.iter().zip(names).filter_map(|(l, n)| l.map(|[a, b]| format!("{n} {}..{}", if a <= -90.0 { "".into() } else { format!("{a}") }, if b >= 90.0 { "".into() } else { format!("{b}") }))).collect::<Vec<_>>().join(", ")
+    };
+    let mut row = |kind: &str, name: &str, l: [Option<[f32; 2]>; 5], at: &dyn Fn(&OnPlace) -> bool, suits: &dyn Fn(&crate::living::Climate) -> f32| {
+        let (mut lo, mut hi, mut land, mut edge) = ([f32::MAX; 4], [f32::MIN; 4], 0.0f32, 0.0f32);
+        for o in on.iter().filter(|o| at(o)) {
+            let c = &o.climate;
+            for (k, v) in [c.coldest, c.warmest, c.wetness, c.dry_months].into_iter().enumerate() {
+                lo[k] = lo[k].min(v);
+                hi[k] = hi[k].max(v);
+            }
+            land += o.land;
+            if suits(&crate::living::Climate { spread: None, ..*c }) < 1.0 {
+                edge += o.land;
+            }
+        }
+        if land > 0.0 {
+            s.push_str(&format!("  {kind} {name}: coldest {:.1}..{:.1}, warmest {:.1}..{:.1}, wetness {:.2}..{:.2}, dry months {:.1}..{:.1}; {:.0}% in an edge; its limits {}\n", lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], lo[3], hi[3], 100.0 * edge / land, limits(l)));
+        }
+    };
+    for (i, p) in cat.plants.iter().enumerate() {
+        row("plant", &p.name, [p.coldest, p.warmest, p.growing, p.wetness, p.dry_months], &|o| o.plants[i] > 0.0 || o.under[i] > 0.0, &|c| p.suits(c));
+    }
+    for f in &cat.flowers {
+        let place = |c: &crate::living::Climate| -> f32 {
+            let l = [f.coldest, f.warmest, f.growing, f.wetness, f.dry_months];
+            let at = [c.coldest, c.warmest, c.growing, c.wetness, c.dry_months];
+            (0..5).map(|k| l[k].map_or(1.0, |[a, b]| crate::living::ease(at[k] - a, crate::living::EDGES[k]).min(crate::living::ease(b - at[k], crate::living::EDGES[k])))).product()
+        };
+        row("flower", &f.name, [f.coldest, f.warmest, f.growing, f.wetness, f.dry_months], &|o| o.flowers.contains(&f.name), &place);
+    }
+    for (i, a) in cat.animals.iter().enumerate() {
+        row("animal", &a.name, [a.coldest, a.warmest, a.growing, a.wetness, a.dry_months], &|o| o.animals.contains(&i), &|c| a.suits(c));
+    }
     s
 }
 

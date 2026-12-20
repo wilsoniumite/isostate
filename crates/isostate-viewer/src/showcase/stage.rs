@@ -400,7 +400,7 @@ struct WildBlossom {
 /// a week or two later in its marsh, and the Serengeti's sausages through its rains, from about
 /// the 12th of October to the end of May.
 fn wild_blossom(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildBlossom, &mut Visibility)>) {
-    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let ph = crate::living::phase_of(crate::season_phase(&clock, sm.and_then(|sm| sm.forced)));
     let cat = crate::living::Catalogue::standard();
     for (set, mut vis) in &mut sets {
         let out = cat.places[set.place].shows(set.blooms, ph, set.cold) >= 0.5;

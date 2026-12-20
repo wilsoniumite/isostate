@@ -45,9 +45,9 @@
 //! The season a player holds (the help card's slider, `--season`, a script's `season:`) is a season
 //! of the region's own year, 0 its midwinter and 0.5 its midsummer, so that held summer is summer
 //! on either side of the equator: it is turned into the date it falls on (`date_of`) where it is
-//! held, and named from it (`season_of`). Lexi's living land (the branch `biota`) reads each place's
-//! own months at the date (`Leafing::island_phase`, the ground's conditions): the date stays the
-//! date for it, and what is here reads the island's looks only.
+//! held, and named from it (`season_of`). Lexi's living land reads each place's own months at the
+//! date, turned into her phase of the year from midwinter (`living::phase_of`; `Leafing::island_phase`,
+//! the ground's conditions), and what is here reads the island's looks only.
 
 use crate::living::{smoothstep, warm_enough, Biome, Leafing, Place};
 use isostate_core::globeland::{EARTH_TILT_DEG, ISLAND_LAT_DEG, ISLAND_RAIN_MM, ISLAND_TEMP_C};
@@ -227,7 +227,7 @@ impl RegionYear {
     pub fn leaves(&self, date: f32) -> f32 {
         match self.leaves {
             Leaves::WithGrowth => self.isle(date),
-            Leaves::Own(l) => l.island_phase(date),
+            Leaves::Own(l) => l.island_phase(crate::living::phase_of(date)),
             Leaves::Evergreen => crate::living::Leafing::SUMMER,
         }
     }
@@ -292,8 +292,8 @@ impl RegionYear {
         let leaves = match self.leaves {
             Leaves::WithGrowth => "with the rest".to_string(),
             Leaves::Own(l) => {
-                // (Lexi's phase is from the 21st of December, `living::middle_of`)
-                let month = |p: f32| ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(((p - 0.024).rem_euclid(1.0) * 12.0) as usize).min(11)];
+                // (Lexi's phase is from the 21st of December, `living::phase_of`)
+                let month = |p: f32| ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(((p + crate::living::MIDWINTER).rem_euclid(1.0) * 12.0) as usize).min(11)];
                 format!("out in {}, turning in {}, bare in {}", month(l.out), month(l.turn), month(l.bare))
             }
             Leaves::Evergreen => "in leaf the year round".to_string(),

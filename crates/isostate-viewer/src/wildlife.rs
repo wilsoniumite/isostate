@@ -212,31 +212,98 @@ pub struct Arriving(pub YearAnimals);
 #[derive(Resource, Default)]
 pub(crate) struct OnLand(Option<usize>);
 
-/// A year's animals put on screen: last year's taken off, and each set of this year's spawned
-/// under one of its own, shown while it is out (`roam::animals_by_season`) and walking about
-/// (`roam::roam`), in a matt paint of their own.
-#[allow(clippy::too_many_arguments)]
-fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut on: ResMut<OnLand>, mut roaming: ResMut<Roaming>, data: Res<crate::Data>, look: Res<crate::TheLook>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut coat: Local<Option<Handle<StandardMaterial>>>) {
-    let Some(mut arriving) = arriving else { return };
-    let began = std::time::Instant::now();
-    let year = std::mem::take(&mut arriving.0);
-    commands.remove_resource::<Arriving>();
-    if let Some(was) = on.0.take() {
-        roaming.take_off(&mut commands, was);
+/// How long a frame may spend setting out a year's animals, ms (`arrive`); the rest wait for the
+/// next. All of a year's at once, tens of thousands on a planet's land, held the picture still at
+/// each year's turn: planet 7's 44,716 for 0.86 s.
+pub const SETTING_OUT_MS: f64 = 2.0;
+
+/// The most animals of a set spawned under one parent (`pieces`): a frame's share of the setting
+/// out ends between two pieces.
+pub const PIECE: usize = 256;
+
+/// How many of last year's pieces are despawned a frame (`Roaming::put_away`).
+pub const PUT_AWAY: usize = 8;
+
+/// A year's animals still to be set out (`arrive`): each set cut into pieces, and how far through
+/// them the setting out is; and for `ISOSTATE_TIMING`, what it says of them and how it went.
+#[derive(Resource, Default)]
+pub(crate) struct Coming {
+    pieces: Vec<(Shown, Vec<Beast>)>,
+    next: usize,
+    range: usize,
+    began: Option<std::time::Instant>,
+    frames: usize,
+    longest_ms: f64,
+    said: Option<String>,
+}
+
+/// Each set cut into pieces of about `PIECE` animals, each group of them whole (a group's first
+/// comes before the rest in its set: `Beast::leader`), its leaders counted from the piece's first.
+pub fn pieces(sets: Vec<(Shown, Vec<Beast>)>) -> Vec<(Shown, Vec<Beast>)> {
+    let mut out = Vec::new();
+    for (shown, beasts) in sets {
+        // the first of a group any animal from each on keeps with: a piece ends before one only
+        // where none after it keeps with one before it
+        let n = beasts.len();
+        let mut least = vec![usize::MAX; n + 1];
+        for i in (0..n).rev() {
+            least[i] = least[i + 1].min(beasts[i].leader.unwrap_or(i));
+        }
+        let mut start = 0;
+        for i in 1..=n {
+            if i == n || (i - start >= PIECE && least[i] >= i) {
+                out.push((shown, beasts[start..i].iter().map(|b| Beast { leader: b.leader.map(|l| l - start), ..*b }).collect()));
+                start = i;
+            }
+        }
     }
-    let timing = std::env::var_os("ISOSTATE_TIMING").is_some();
-    let (beasts, cells, kinds) = (year.beasts(), year.land.cells(), timing.then(|| year.kinds()));
-    let range = roaming.land(Bounds::Land(year.land), year.thicket);
-    on.0 = Some(range);
+    out
+}
+
+/// A year's animals put on screen: last year's taken off at once and despawned a few a frame
+/// (`Roaming::put_away`), and this year's set out a few pieces a frame (`pieces`, `SETTING_OUT_MS`),
+/// each spawned under one of its own, shown while it is out (`roam::animals_by_season`) and walking
+/// about (`roam::roam`), in a matt paint of their own.
+#[allow(clippy::too_many_arguments)]
+fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming: ResMut<Coming>, mut on: ResMut<OnLand>, mut roaming: ResMut<Roaming>, data: Res<crate::Data>, look: Res<crate::TheLook>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut coat: Local<Option<Handle<StandardMaterial>>>) {
+    let _t = crate::frames::span(crate::frames::Sys::Animals);
+    let began = std::time::Instant::now();
+    if let Some(mut arriving) = arriving {
+        let year = std::mem::take(&mut arriving.0);
+        commands.remove_resource::<Arriving>();
+        if let Some(was) = on.0.take() {
+            roaming.take_off(&mut commands, was);
+        }
+        let said = std::env::var_os("ISOSTATE_TIMING").is_some().then(|| format!("{} animals in {} sets on {:.0} cells of wild land; {}", year.beasts(), year.sets.len(), year.land.cells(), year.kinds()));
+        let range = roaming.land(Bounds::Land(year.land), year.thicket);
+        on.0 = Some(range);
+        *coming = Coming { pieces: pieces(year.sets), next: 0, range, began: Some(began), frames: 0, longest_ms: 0.0, said };
+    }
+    roaming.put_away(&mut commands, PUT_AWAY);
+    if coming.next >= coming.pieces.len() {
+        return;
+    }
     let coat = coat.get_or_insert_with(|| crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage)).clone();
     let g = &data.g;
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
-    for (shown, herd) in &year.sets {
+    let range = coming.range;
+    while coming.next < coming.pieces.len() {
+        let (shown, herd) = &coming.pieces[coming.next];
         let parent = commands.spawn((Transform::default(), Visibility::Hidden, AnimalSet(*shown))).id();
         roaming.add(&mut commands, parent, range, *shown, None, herd, &ground, &coat, &mut meshes, &look.0.palette);
+        coming.next += 1;
+        if began.elapsed().as_secs_f64() * 1e3 >= SETTING_OUT_MS {
+            break;
+        }
     }
-    if let Some(kinds) = kinds {
-        eprintln!("timing year animals: {beasts} animals in {} sets on {cells:.0} cells of wild land, spawned in {:.1} ms; {kinds}", year.sets.len(), began.elapsed().as_secs_f64() * 1e3);
+    coming.frames += 1;
+    coming.longest_ms = coming.longest_ms.max(began.elapsed().as_secs_f64() * 1e3);
+    if coming.next == coming.pieces.len() {
+        if let Some(said) = coming.said.take() {
+            eprintln!("timing year animals: {said}; set out over {} frames, the longest {:.1} ms, {:.0} ms from first to last", coming.frames, coming.longest_ms, coming.began.map_or(0.0, |b| b.elapsed().as_secs_f64() * 1e3));
+        }
+        coming.pieces = Vec::new();
+        coming.next = 0;
     }
 }
 
@@ -246,6 +313,7 @@ fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut on: Re
 pub fn plugin(app: &mut App) {
     app.init_resource::<Roaming>()
         .init_resource::<OnLand>()
+        .init_resource::<Coming>()
         .add_systems(Update, (arrive, roam::animals_by_season, roam::roam).chain().after(crate::year::rebuild_year).after(crate::season_clock).run_if(not(resource_exists::<crate::showcase::stage::Showcase>)));
 }
 
@@ -296,6 +364,42 @@ mod tests {
         eprintln!("{} animals: {} moose, {} wildebeest; {}", year.beasts(), moose.len(), wildebeest.len(), year.kinds());
         assert!(!moose.is_empty() && moose.iter().all(|b| b.place == west));
         assert!(!wildebeest.is_empty() && wildebeest.iter().all(|b| b.place != west));
+    }
+
+    /// A year's animals go out a few pieces a frame (`pieces`), each group whole in its piece: every
+    /// animal of its set in one, in the same order, keeping with the same first, and the pieces cut
+    /// only between groups, about `PIECE` animals each.
+    #[test]
+    fn a_year_s_animals_go_out_in_pieces_each_group_whole() {
+        let (_, year) = two_places();
+        let one = year.sets.iter().flat_map(|(_, b)| b).next().copied().unwrap();
+        // groups of one to seven, the first of each first, as `set_down_on` sets them down
+        let mut set = Vec::new();
+        for g in 0..400 {
+            let first = set.len();
+            for k in 0..1 + g % 7 {
+                set.push(Beast { leader: (k > 0).then_some(first), heading: g as f32, ..one });
+            }
+        }
+        let sets = vec![(Shown::Always, set.clone()), year.sets[0].clone()];
+        let ps = pieces(sets.clone());
+        let mut it = ps.iter();
+        for (shown, set) in &sets {
+            let mut at = 0;
+            while at < set.len() {
+                let (s, piece) = it.next().expect("every animal in a piece");
+                assert_eq!(s, shown);
+                assert!(piece.len() <= PIECE + 6 && (piece.len() >= PIECE || at + piece.len() == set.len()), "a piece of {}", piece.len());
+                for (k, b) in piece.iter().enumerate() {
+                    let was = &set[at + k];
+                    assert_eq!((b.kind, b.at, b.heading), (was.kind, was.at, was.heading));
+                    assert_eq!(b.leader.map(|l| l + at), was.leader);
+                    assert!(b.leader.is_none_or(|l| l < k));
+                }
+                at += piece.len();
+            }
+        }
+        assert!(it.next().is_none() && ps.len() > 2);
     }
 
     /// A game's animals are out in their own place's part of the year (`Shown`): the High Coast's

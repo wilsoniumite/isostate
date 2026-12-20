@@ -407,7 +407,8 @@ pub struct AnimalSet(pub Shown);
 /// months, and a game's by each of its places'; and none in a map's view, as the trees are not
 /// (`crate::show_trees`).
 pub fn animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, ov: Option<Res<crate::overlay::MapOverlay>>, mut sets: Query<(&AnimalSet, &mut Visibility)>) {
-    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let _t = crate::frames::span(crate::frames::Sys::Animals);
+    let ph = crate::living::phase_of(crate::season_phase(&clock, sm.and_then(|sm| sm.forced)));
     let cat = crate::living::Catalogue::standard();
     let aside = ov.is_some_and(|o| o.on());
     for (set, mut vis) in &mut sets {
@@ -442,6 +443,13 @@ struct Roamers {
     /// the set's own entity, which they are spawned under
     parent: Entity,
     beasts: Vec<Roamer>,
+    /// the corners of the ground they stand on, as far as any of them has walked, and the longest
+    /// of them, and how many are drawn: a set all of whose animals are left out and that lies too
+    /// far off for its longest to be made out is passed over whole (`roam`)
+    lo: Vec2,
+    hi: Vec2,
+    longest: f32,
+    drawn: usize,
 }
 
 /// Every set of animals walking about, and the meshes they are drawn by.
@@ -451,6 +459,8 @@ pub struct Roaming {
     ranges: Vec<Option<Range>>,
     looks: Vec<[Handle<Mesh>; POSES]>,
     keys: Vec<(Form, bool, bool, usize)>,
+    /// the sets taken off a land, out of sight, to be despawned a few a frame (`put_away`)
+    going: Vec<Entity>,
 }
 
 /// One of the animals, drawn.
@@ -535,16 +545,27 @@ impl Roaming {
         self.ranges.len() - 1
     }
 
-    /// Every set of animals on a land (`land`) despawned, and the land let go of.
+    /// Every set of animals on a land (`land`) put out of sight, to be despawned a few a frame
+    /// (`put_away`), and the land let go of.
     pub fn take_off(&mut self, commands: &mut Commands, range: usize) {
         self.herds.retain(|h| {
             if h.range == range {
-                commands.entity(h.parent).despawn();
+                commands.entity(h.parent).remove::<AnimalSet>().insert(Visibility::Hidden);
+                self.going.push(h.parent);
             }
             h.range != range
         });
         if let Some(r) = self.ranges.get_mut(range) {
             *r = None;
+        }
+    }
+
+    /// Up to `most` of the sets taken off (`take_off`) despawned: a game's year has tens of
+    /// thousands of animals, and all of them despawned at once held up the frame they went in.
+    pub fn put_away(&mut self, commands: &mut Commands, most: usize) {
+        let n = self.going.len().min(most);
+        for e in self.going.drain(..n) {
+            commands.entity(e).despawn();
         }
     }
 
@@ -589,7 +610,10 @@ impl Roaming {
             r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, crate::follow::Followable { what: crate::follow::Kind::Animal, size: r.length() }, called, ChildOf(parent))).id();
             beasts.push(r);
         }
-        self.herds.push(Roamers { shown, range, rises, parent, beasts });
+        let (lo, hi) = beasts.iter().fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(lo, hi), r| (lo.min(r.at), hi.max(r.at)));
+        let longest = beasts.iter().map(|r| r.length()).fold(0.0, f32::max);
+        let drawn = beasts.len();
+        self.herds.push(Roamers { shown, range, rises, parent, beasts, lo, hi, longest, drawn });
     }
 }
 
@@ -662,6 +686,7 @@ fn out_of_sight(r: &Roamer, at: Vec3, cam: Vec3, per: f32) -> bool {
 /// far off (wildlife.rs), and they cost a frame nothing but the reckoning of how far off they are.
 #[allow(clippy::too_many_arguments)]
 pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Option<Res<super::stage::Showcase>>, roaming: Option<ResMut<Roaming>>, cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
+    let _t = crate::frames::span(crate::frames::Sys::Animals);
     let Some(mut roaming) = roaming else { return };
     let dt = time.delta_secs().min(0.1);
     if dt <= 0.0 || roaming.herds.is_empty() {
@@ -672,7 +697,7 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
         Projection::Perspective(p) => Some((tf.translation(), crate::tree_fade::pixel_per_cell(p.fov, cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32)))),
         _ => None,
     });
-    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let ph = crate::living::phase_of(crate::season_phase(&clock, sm.and_then(|sm| sm.forced)));
     let cat = crate::living::Catalogue::standard();
     let g = &data.g;
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
@@ -680,6 +705,15 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
     for herd in herds.iter_mut() {
         if !herd.shown.at(ph, cat) {
             continue;
+        }
+        // a set all left out, too far off for any of it to be made out: as each of them would
+        // stand where it is, passed over whole (the ground's height left out, which only makes
+        // the camera nearer than it is)
+        if let Some((cam, per)) = sight {
+            let flat = Vec2::new(cam.x, cam.z);
+            if herd.drawn == 0 && flat.clamp(herd.lo, herd.hi).distance(flat) * per * LEAST_PIXELS > herd.longest {
+                continue;
+            }
         }
         let Some(Some(Range { bounds, thicket })) = ranges.get(herd.range) else { continue };
         let wild = match bounds {
@@ -711,6 +745,11 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
             if (under || far) != r.hidden {
                 r.hidden = under || far;
                 *vis = if r.hidden { Visibility::Hidden } else { Visibility::Inherited };
+                if r.hidden {
+                    herd.drawn -= 1;
+                } else {
+                    herd.drawn += 1;
+                }
             }
             if under || far {
                 continue;
@@ -723,6 +762,7 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
             }
             *t = placed(r, &ground);
             r.y = t.translation.y;
+            (herd.lo, herd.hi) = (herd.lo.min(r.at), herd.hi.max(r.at));
             if pose != r.pose {
                 r.pose = pose;
                 mesh.0 = looks[r.looks][pose].clone();

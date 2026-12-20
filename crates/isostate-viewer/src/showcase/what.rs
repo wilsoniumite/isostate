@@ -454,7 +454,7 @@ pub fn names(
     mut last: Local<Noted>,
 ) {
     let cat = Catalogue::standard();
-    let phase = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let phase = crate::living::phase_of(crate::season_phase(&clock, sm.and_then(|sm| sm.forced)));
     // the animal followed, if it is one of a real place's
     let seen = following.on.and_then(|e| Some((e, roaming.seen(e)?)));
     let animal = seen.as_ref().map(|&(e, _)| Clicked::Animal(e));

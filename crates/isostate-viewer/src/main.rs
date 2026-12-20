@@ -1572,7 +1572,7 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
             g.conditions.floods = one.water.cell_rivers().into_iter().map(|l| if l <= kept { l } else { 0 }).collect();
         }
         g.sites = world::timed("the land's kinds of ground", || sites::SiteGrid::over_field(&g));
-        eprintln!("the land's conditions: {} places over {} cells", g.conditions.places.len(), g.conditions.cells.iter().flatten().count());
+        eprintln!("the land's conditions: {} places over {} cells, at {:.2} times the steps, the lineages told in {} steps", g.conditions.places.len(), g.conditions.cells.iter().flatten().count(), g.conditions.coarse, g.conditions.lineage_steps);
         if args.wilds {
             print!("{}", land_report::of(&g, cat));
             return Err(Stopped::done());
@@ -2079,6 +2079,7 @@ fn game_resources(app: &mut App) {
     fresh::<showcase::roam::Roaming>(app);
     fresh::<showcase::what::Stands>(app);
     fresh::<wildlife::OnLand>(app);
+    fresh::<wildlife::Coming>(app);
     fresh::<what_here::Living>(app);
     fresh::<what_here::Named>(app);
     fresh::<old_ground::Old>(app);
@@ -3093,7 +3094,7 @@ fn show_trees(
             (None, None) => TreePart::Evergreen,
         };
         // (a real place's trees by its own year, read at the date)
-        let ph = own.map_or(leaf_ph, |o| o.0.island_phase(ph));
+        let ph = own.map_or(leaf_ph, |o| o.0.island_phase(living::phase_of(ph)));
         let far = matches!((reach, aabb), (Some((at, gone)), Some(b)) if tree_fade::out_of_reach(at, b, gone));
         vis.set_if_neq(if tree_part_shown(part, ph, aside) && !far { Visibility::Inherited } else { Visibility::Hidden });
     }
@@ -3112,7 +3113,7 @@ fn own_leaves(clock: Res<SeasonClock>, sm: Option<Res<SeasonMats>>, look: Res<Th
     *last = Some(step);
     for (year, m) in &own {
         if let Some(mut mat) = tree_mats.get_mut(&m.0) {
-            mat.base.base_color = leaf_tint(&look.0, year.0.island_phase(ph));
+            mat.base.base_color = leaf_tint(&look.0, year.0.island_phase(living::phase_of(ph)));
         }
     }
 }

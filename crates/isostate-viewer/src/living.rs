@@ -1877,7 +1877,19 @@ pub fn warm_enough(temperature: f32) -> f32 {
 /// The phase of the year at the middle of a month (0 January), where `year_at` reads that
 /// month's own value.
 pub fn middle_of(month: usize) -> f32 {
-    ((month as f32 + 0.5) / 12.0 - 0.976).rem_euclid(1.0)
+    phase_of((month as f32 + 0.5) / 12.0)
+}
+
+/// Midwinter, the 21st of December, as a date of the calendar's year (0 its turn, the 1st of
+/// January): a phase of the year here is from it (`middle_of`, `year_at`).
+pub const MIDWINTER: f32 = 0.976;
+
+/// The phase of the year (0 midwinter) on a date of the calendar's year (0 its turn), as a game's
+/// clock goes (main.rs `SeasonClock`, region_year.rs): what the living land is read at, so that its
+/// trees come out, its flowers open and its animals move on the day the top bar names, and not
+/// nine days after it.
+pub fn phase_of(date: f32) -> f32 {
+    (date - MIDWINTER).rem_euclid(1.0)
 }
 
 /// Twelve months' values at a phase of the year (0 midwinter, the 21st of December), read off
@@ -3490,7 +3502,7 @@ impl Plant {
 /// least and the most or none), 0 to 1: each limit eased over its edge (`EDGES`).
 /// How far a value is within a limit it is `d` inside of (outside, where less than nought), 0 to
 /// 1: wholly at the limit and within it, not at all `edge` outside it, by degrees between.
-fn ease(d: f32, edge: f32) -> f32 {
+pub fn ease(d: f32, edge: f32) -> f32 {
     (d / edge + 1.0).clamp(0.0, 1.0)
 }
 
@@ -7852,4 +7864,47 @@ mod tests {
         assert_eq!(animals(&cat, op, &[20.0, 33.0, 29.0, 15.0, 1.0, 3.0]), ["capybara", "collared peccary"]);
     }
 
+
+    /// Every plant, flower and animal says how cold, how hot and how dry a climate it lives in
+    /// (Stella, 20 December 2026: "just make sure it's following like the real climate and all the
+    /// real planets and stuff"). On a planet no realm keeps a row out, and its limits are all that
+    /// keep it to its own climates: a row that said none of one kind went everywhere of that kind,
+    /// as the emu, which said none, stood in the tundra of planet 7's north. Each is the real
+    /// extreme of the row's range, the driest place it lives in being a desert's river for a reed
+    /// or an otter, whose water is the river's and not the rain's.
+    #[test]
+    fn every_row_says_how_cold_how_hot_and_how_dry_it_lives() {
+        let cat = Catalogue::standard();
+        let says = |[c, w, g, wet, dm]: [Option<[f32; 2]>; 5]| {
+            let cold = c.is_some_and(|c| c[0] > -90.0) || w.is_some_and(|w| w[0] > -90.0) || g.is_some_and(|g| g[0] > 0.0);
+            let heat = w.is_some_and(|w| w[1] < 90.0) || c.is_some_and(|c| c[1] < 90.0);
+            let dry = wet.is_some_and(|w| w[0] > 0.0) || dm.is_some_and(|d| d[1] < 12.0);
+            [cold, heat, dry]
+        };
+        let mut lacking = Vec::new();
+        for (name, limits) in cat.plants.iter().map(|p| (&p.name, [p.coldest, p.warmest, p.growing, p.wetness, p.dry_months]))
+            .chain(cat.flowers.iter().map(|f| (&f.name, [f.coldest, f.warmest, f.growing, f.wetness, f.dry_months])))
+            .chain(cat.animals.iter().map(|a| (&a.name, [a.coldest, a.warmest, a.growing, a.wetness, a.dry_months])))
+        {
+            let s = says(limits);
+            if s.contains(&false) {
+                lacking.push(format!("{name} ({})", ["cold", "heat", "dry"].iter().zip(s).filter(|(_, h)| !h).map(|(k, _)| *k).collect::<Vec<_>>().join(", ")));
+            }
+        }
+        assert!(lacking.is_empty(), "rows with no limit of a kind: {lacking:?}");
+    }
+
+    /// Neither the emu nor the echidna lives where the winter freezes, on a planet as on the Earth:
+    /// Örnsköldsvik's months, its realm left out as a planet's are, keep neither, and Ballarat's
+    /// keep both.
+    #[test]
+    fn the_emu_and_the_echidna_keep_out_of_the_cold_north() {
+        let cat = Catalogue::standard();
+        let bare = |name: &str| Climate { realm: None, region: None, ..cat.place(name).unwrap().climate() };
+        for animal in ["emu", "echidna"] {
+            let a = cat.animals.iter().find(|a| a.name == animal).unwrap();
+            assert_eq!(a.suits(&bare("Örnsköldsvik")), 0.0, "the {animal} at Örnsköldsvik");
+            assert_eq!(a.suits(&bare("Ballarat")), 1.0, "the {animal} at Ballarat");
+        }
+    }
 }

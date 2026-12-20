@@ -139,6 +139,12 @@ pub struct Field {
     /// each cell's river whose floods reach it (`newland::one_ground::Water::cell_rivers`), by
     /// its line and one, nought where none does; none where the land keeps no stages
     pub floods: Vec<u32>,
+    /// how many times longer than `STEP_C` and the rest a game's land's steps are, one where its
+    /// places fit the field's texture at those (`of_land`)
+    pub coarse: f32,
+    /// in how many steps a game's land's cells' shares of the lineages are told apart (lineages.rs
+    /// `told`): by thirds, 3, where its places fit the field's texture so
+    pub lineage_steps: u8,
 }
 
 /// A broadleaf's year on a game's land, by its place (`Field::leaf`): one of the land's few years
@@ -258,7 +264,7 @@ impl LeafYears {
             .iter()
             .enumerate()
             .map(|(k, y)| {
-                let months: String = "JFMAMJJASOND".chars().enumerate().map(|(m, c)| if isostate_gen::trees::in_leaf(y.island_phase((m as f32 + 0.5) / 12.0), k) { c } else { '·' }).collect();
+                let months: String = "JFMAMJJASOND".chars().enumerate().map(|(m, c)| if isostate_gen::trees::in_leaf(y.island_phase(crate::living::middle_of(m)), k) { c } else { '·' }).collect();
                 format!("{months} for {} places", count(LeafYear::Group(k)))
             })
             .collect();
@@ -389,11 +395,17 @@ pub fn ragged_off(p: Vec2, r: f32) -> Vec2 {
 
 /// The steps a game's land's cells' conditions are told apart by (`of_land`): its months'
 /// temperatures brought down to the sea, °C; their rain, as a share of itself; the height they are
-/// kept at, m; and its latitude, degrees. Cells nearer alike than that share a place: their
-/// ground's colours differ by less than the eye tells, and the field keeps a few hundred places
-/// and not one to each of the map's thousands of cells. Where the land's conditions differ so
-/// widely that there would be more places than the field's texture has rows for (`MAX_PLACES`),
-/// the steps are taken twice as long until there are not.
+/// kept at, m; and its latitude, degrees. A cell within a step in each of them of the first cell
+/// of a place beside it shares that place, or else that of any first cell in the same steps: their
+/// ground's colours differ by less than the eye tells, and the field keeps some thousands of
+/// places and not one to each of the map's cells. (Each cell in steps of its own made a place of
+/// most cells of the bigger region of 20 December 2026, twice the land: the steps' edges cut each
+/// of its 24 months' smooth fields across it, and its months were taken in steps eleven times as
+/// long to fit, no longer the planet's.) Where the land's conditions differ so widely that there
+/// would be more places than the field's texture has rows for (`MAX_PLACES`), the lineages' shares
+/// are told apart more coarsely first, by halves and then only whether each lives there
+/// (`Field::lineage_steps`), and then the steps are taken longer, by the square root of two each
+/// time, until there are not (`Field::coarse`).
 pub const STEP_C: f32 = 0.5;
 pub const STEP_RAIN: f32 = 0.1;
 pub const STEP_M: f32 = 50.0;
@@ -409,7 +421,7 @@ pub const TEXTURE_SIDE: usize = 8192;
 impl Field {
     /// A field over a map of `w` by `h` cells with no conditions on it yet.
     pub fn new(w: usize, h: usize) -> Field {
-        Field { w, h, places: Vec::new(), cells: vec![None; w * h], ragged: 0.0, farmed: false, leaf: LeafYears::default(), stages: Vec::new(), floods: Vec::new() }
+        Field { w, h, places: Vec::new(), cells: vec![None; w * h], ragged: 0.0, farmed: false, leaf: LeafYears::default(), stages: Vec::new(), floods: Vec::new(), coarse: 1.0, lineage_steps: 3 }
     }
 
     /// Whether no cell has conditions.
@@ -744,45 +756,63 @@ pub fn size(field: &Field) -> Vec4 {
 /// out its waters do (`isostate_core::waters`): whether the tides cover half or more of it
 /// (`Place::tides`), and how far its level ground lies on a hardpan and its open ground is the
 /// forest-steppe's off its shaded slopes (`Place::pan`, `Place::steppe`), each to a quarter. Cells
-/// alike to within `STEP_C` and the rest, and their lineages to a third, share a place. The land's
+/// alike to within `STEP_C` and the rest, and their lineages to a third, share a place, each place
+/// of its first cell's own months. The land's
 /// rivers' stages through the year go with it (`Field::stages`), as many as the field's texture
 /// has rows for under its places'.
 pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalogue) -> Field {
     let m = &living.months;
     let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, m, w, h);
     let cells: Vec<usize> = (0..w * h).filter(|&c| living.lith.get(c).is_some_and(|&r| r != 255) && c < m.temp_c.len()).collect();
-    let mut coarse = 1.0;
+    let (mut coarse, mut steps) = (1.0, 3u8);
     loop {
         let (step_c, step_m, step_lat, step_rain) = (STEP_C * coarse, STEP_M * coarse, STEP_LAT * coarse, (1.0 + STEP_RAIN).powf(coarse).ln());
-        let mut field = Field { ragged: RAGGED, farmed: true, ..Field::new(w, h) };
+        let mut field = Field { ragged: RAGGED, farmed: true, coarse, lineage_steps: steps, ..Field::new(w, h) };
         let mut known: std::collections::HashMap<Vec<i32>, usize> = std::collections::HashMap::new();
+        // each place's first cell's own: its months brought down to the sea, their rain's log, the
+        // height they are kept at and its latitude; and the rest of its key, which its cells share
+        let mut firsts: Vec<([f32; 12], [f32; 12], f32, f32, Vec<i32>)> = Vec::new();
         for &c in &cells {
             // its months brought down to the sea, as the field keeps them, and the height they are
-            // kept at, each to its step
-            let station = (m.station_m[c] / step_m).round();
-            let sea: [i32; 12] = std::array::from_fn(|i| ((m.temp_c[c][i] + crate::sites::LAPSE * m.station_m[c]) / step_c).round() as i32);
-            let rain: [i32; 12] = std::array::from_fn(|i| (m.rain_mm[c][i].max(0.0).ln_1p() / step_rain).round() as i32);
-            let lat = (m.lat_deg[c] / step_lat).round();
+            // kept at
+            let sea: [f32; 12] = std::array::from_fn(|i| m.temp_c[c][i] + crate::sites::LAPSE * m.station_m[c]);
+            let wet: [f32; 12] = std::array::from_fn(|i| m.rain_mm[c][i].max(0.0).ln_1p());
+            let (station, lat) = (m.station_m[c], m.lat_deg[c]);
             let rock = cat.rock_of(living.lith[c]);
             let waters = &living.waters;
             let quarter = |v: &[f32]| (v.get(c).copied().unwrap_or(0.0).clamp(0.0, 1.0) * 4.0).round() as i32;
             let (tides, pan, steppe) = ((waters.tidal.get(c).copied().unwrap_or(0.0) >= 0.5) as i32, quarter(&waters.hardpan), quarter(&waters.shade));
-            let key: Vec<i32> = [station as i32, lat as i32, cat.rocks.iter().position(|r| r.name == rock).unwrap_or(0) as i32, tides, pan, steppe]
-                .into_iter()
-                .chain(lineages.at(c).iter().map(|&t| t as i32))
-                .chain(sea)
-                .chain(rain)
-                .collect();
-            let k = *known.entry(key).or_insert_with(|| {
-                let height = station * step_m;
-                let temperature = sea.map(|t| t as f32 * step_c - crate::sites::LAPSE * height);
-                let rain = rain.map(|r| (r as f32 * step_rain).exp_m1());
-                let mut place = Place::of_months("the land".to_string(), lat * step_lat, temperature, rain, height, rock.to_string(), None, None);
-                (place.tides, place.pan, place.steppe) = (tides == 1, pan as f32 / 4.0, steppe as f32 / 4.0);
-                place.spread = Some(cat.spread_at(&lineages.shares(c, cat.lineages.len()), &place.climate()));
-                field.places.push(place);
-                field.places.len() - 1
-            });
+            let rest: Vec<i32> = [cat.rocks.iter().position(|r| r.name == rock).unwrap_or(0) as i32, tides, pan, steppe].into_iter().chain(lineages.at(c).iter().map(|&t| crate::lineages::told(t, steps) as i32)).collect();
+            // the place of a cell beside it already laid, where this one is within a step of its
+            // first cell in each month and the rest is the same: so that the steps' edges, which
+            // cut every month's smooth field across the land, do not cut it into a place a cell
+            let near = |k: usize| {
+                let (fs, fw, fst, fl, fr) = &firsts[k];
+                *fr == rest && (station - fst).abs() <= step_m && (lat - fl).abs() <= step_lat && (0..12).all(|i| (sea[i] - fs[i]).abs() <= step_c && (wet[i] - fw[i]).abs() <= step_rain)
+            };
+            let (x, z) = (c % w, c / w);
+            let beside = [(x > 0).then(|| c - 1), (z > 0).then(|| c - w), (x > 0 && z > 0).then(|| c - w - 1), (x + 1 < w && z > 0).then(|| c + 1 - w)];
+            let k = match beside.into_iter().flatten().filter_map(|b| field.cells[b].map(|(k, _)| k)).find(|&k| near(k)) {
+                Some(k) => k,
+                None => {
+                    // or the place whose first cell is in the same steps, wherever it is
+                    let key: Vec<i32> = [(station / step_m).round() as i32, (lat / step_lat).round() as i32]
+                        .into_iter()
+                        .chain(rest.iter().copied())
+                        .chain(sea.map(|t| (t / step_c).round() as i32))
+                        .chain(wet.map(|r| (r / step_rain).round() as i32))
+                        .collect();
+                    *known.entry(key).or_insert_with(|| {
+                        let rain = m.rain_mm[c].map(|r| r.max(0.0));
+                        let mut place = Place::of_months("the land".to_string(), lat, m.temp_c[c], rain, station, rock.to_string(), None, None);
+                        (place.tides, place.pan, place.steppe) = (tides == 1, pan as f32 / 4.0, steppe as f32 / 4.0);
+                        place.spread = Some(cat.spread_at(&lineages.shares_by(c, cat.lineages.len(), steps), &place.climate()));
+                        field.places.push(place);
+                        firsts.push((sea, wet, station, lat, rest.clone()));
+                        field.places.len() - 1
+                    })
+                }
+            };
             field.cells[c] = Some((k, TONED));
         }
         if field.places.len() <= MAX_PLACES || coarse >= 64.0 {
@@ -791,7 +821,11 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
             field.stages = living.waters.stage.iter().take(room).copied().collect();
             return field;
         }
-        coarse *= 2.0;
+        if steps > 1 {
+            steps -= 1;
+        } else {
+            coarse *= std::f32::consts::SQRT_2;
+        }
     }
 }
 
@@ -931,22 +965,24 @@ mod tests {
             assert_eq!((toned, p.rock.as_str()), (TONED, cat.rock_of(living.lith[c])));
             assert_eq!((p.realm, p.region), (None, None));
             let bare = Place { spread: None, ..p.clone() };
-            assert_eq!(p.spread, Some(cat.spread_at(&lineages.shares(c, cat.lineages.len()), &bare.climate())), "cell {c}");
+            assert_eq!(p.spread, Some(cat.spread_at(&lineages.shares_by(c, cat.lineages.len(), field.lineage_steps), &bare.climate())), "cell {c}");
             lived += lineages.at(c).iter().any(|&t| t > 0) as usize;
-            assert!((p.station() - m.station_m[c]).abs() <= 0.5 * STEP_M + 1e-3, "cell {c}: kept at {} for {}", p.station(), m.station_m[c]);
-            assert!((p.latitude - m.lat_deg[c]).abs() <= 0.5 * STEP_LAT + 1e-4);
+            // (each within a step of its place's, as long as the field took them: `Field::coarse`)
+            let k = field.coarse;
+            assert!((p.station() - m.station_m[c]).abs() <= STEP_M * k + 1e-3, "cell {c}: kept at {} for {}", p.station(), m.station_m[c]);
+            assert!((p.latitude - m.lat_deg[c]).abs() <= STEP_LAT * k + 1e-4);
             for i in 0..12 {
                 let sea = |t: f32, at: f32| t + crate::sites::LAPSE * at;
                 let (t, want) = (sea(p.temperature[i], p.station()), sea(m.temp_c[c][i], m.station_m[c]));
-                assert!((t - want).abs() <= 0.5 * STEP_C + 1e-3, "cell {c}, month {i}: {t} at the sea for {want}");
+                assert!((t - want).abs() <= STEP_C * k + 1e-3, "cell {c}, month {i}: {t} at the sea for {want}");
                 let (r, want) = (p.rain[i].ln_1p(), m.rain_mm[c][i].max(0.0).ln_1p());
-                assert!((r - want).abs() <= 0.5 * (1.0 + STEP_RAIN).ln() + 1e-4, "cell {c}, month {i}: {} mm of rain for {}", p.rain[i], m.rain_mm[c][i]);
+                assert!((r - want).abs() <= k * (1.0 + STEP_RAIN).ln() + 1e-4, "cell {c}, month {i}: {} mm of rain for {}", p.rain[i], m.rain_mm[c][i]);
             }
         }
         assert!(land > 0 && lived * 10 >= land * 9, "{land} cells of land, {lived} with a lineage");
         assert!(field.places.len() <= land.min(MAX_PLACES) && field.ragged == RAGGED && field.farmed);
         assert_eq!(size(&field), Vec4::new(a.w as f32, a.h as f32, RAGGED, 1.0));
-        eprintln!("{} places over {land} cells of land", field.places.len());
+        eprintln!("{} places over {land} cells of land, at {:.2} times the steps, the lineages told in {}", field.places.len(), field.coarse, field.lineage_steps);
         // and its broadleaves' years, no more of them than the year's meshes have groups, each
         // place's the nearest of them to its own (`LeafYears`)
         let leaf = &field.leaf;
@@ -1041,17 +1077,18 @@ mod tests {
     }
 
     /// Cells alike to within the steps share a place, and a land of more unlike cells than the
-    /// field's texture has rows for is told apart by steps twice as long, as few times as will do;
-    /// a land with no history grows nothing.
+    /// field's texture has rows for is told apart by its lineages more coarsely and then by longer
+    /// steps, as few times as will do; a land with no history grows nothing.
     #[test]
     fn alike_cells_share_a_place_and_the_places_fit_the_texture() {
         let cat = Catalogue::standard();
-        // ninety rows of a hundred cells, each a half degree warmer than the one before it across,
-        // and a tenth wetter than the row before it; the last cell under the sea
+        // ninety rows of a hundred cells, of a hundred warmths a half degree apart and ninety rains
+        // each a tenth wetter than the one before, shuffled so that no cell is near the one beside
+        // it; the last cell under the sea
         let (w, h) = (100, 90);
         let mut months = isostate_core::globeland::Months { w, h, ..Default::default() };
         for c in 0..w * h {
-            let (t, r) = (-20.0 + 0.5 * (c % w) as f32, 1.1f32.powi((c / w) as i32) - 1.0 + 20.0);
+            let (t, r) = (-20.0 + 0.5 * ((c % w) * 37 % w) as f32, 1.1f32.powi(((c / w) * 37 % h) as i32) - 1.0 + 20.0);
             months.temp_c.push([t; 12]);
             months.rain_mm.push([r; 12]);
             months.lat_deg.push(45.0);
@@ -1072,6 +1109,36 @@ mod tests {
         assert!(field.places.len() <= MAX_PLACES && field.places.len() > 2000, "{} places", field.places.len());
         assert!(field.cells[w * h - 1].is_none() && field.cells[..w * h - 1].iter().all(Option::is_some));
         assert!(field.places.iter().all(|p| p.realm.is_none() && p.spread == Some(crate::living::Spread::NONE) && p.rock == cat.rock_of(0)));
+    }
+
+    /// A land whose months change smoothly across it, as a planet's do, is told apart by its
+    /// steps and not by their edges: fifty cells each a tenth of a degree warmer than the one before
+    /// it in every month, whose months' steps' edges fall each at a cell of its own, so that every
+    /// cell would be a place of its own were each told by the steps it is in, share some ten.
+    #[test]
+    fn a_smooth_land_shares_its_places_along_it() {
+        let cat = Catalogue::standard();
+        let (w, h) = (50, 1);
+        let mut months = isostate_core::globeland::Months { w, h, ..Default::default() };
+        for c in 0..w {
+            months.temp_c.push(std::array::from_fn(|i| 10.0 + 0.1 * c as f32 + 0.043 * i as f32));
+            months.rain_mm.push([40.0; 12]);
+            months.lat_deg.push(45.0);
+            months.station_m.push(200.0);
+        }
+        let none = isostate_core::globeland::lineage::NONE;
+        let history = isostate_core::globeland::lineage::History { n: 0, radius_km: 1.0, eras: 1, era_myr: 50.0, cell: vec![], area_km2: vec![], climate: vec![], piece: vec![], way_at: vec![0], way_to: vec![], way_rad: vec![], way_sea: vec![] };
+        let in_steps: std::collections::HashSet<Vec<i32>> = months.temp_c.iter().map(|t| t.iter().map(|&t| ((t + crate::sites::LAPSE * 200.0) / STEP_C).round() as i32).collect()).collect();
+        let field = of_land(&crate::newland::Living { months: months.clone(), history, node: vec![none; w], lith: vec![0; w], waters: Default::default() }, w, h, cat);
+        assert!(in_steps.len() >= 45, "{} cells in steps of their own", in_steps.len());
+        assert!((8..=12).contains(&field.places.len()), "{} places", field.places.len());
+        assert_eq!(field.coarse, 1.0);
+        // each cell's place within a step of it in every month, the places' along it in order
+        for c in 0..w {
+            let p = &field.places[field.cells[c].unwrap().0];
+            assert!((0..12).all(|i| (p.temperature[i] - months.temp_c[c][i]).abs() <= STEP_C + 1e-4), "cell {c}");
+        }
+        assert!(field.cells.windows(2).all(|p| p[0].unwrap().0 <= p[1].unwrap().0));
     }
 
     /// What the core worked out a game's land's waters do (`isostate_core::waters`), in its places

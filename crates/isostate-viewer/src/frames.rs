@@ -155,9 +155,12 @@ pub enum Sys {
     Hud,
     /// handover::feed: the year's meshes let go to the renderer
     HandOver,
+    /// a game's wild animals: set out, shown in their part of the year and walking about
+    /// (wildlife.rs `arrive`, showcase/roam.rs `animals_by_season` and `roam`)
+    Animals,
 }
 
-const SYS: [&str; 9] = ["pump", "scenery", "pegs", "panel", "mapview", "seasons", "traffic", "hud", "handover"];
+const SYS: [&str; 10] = ["pump", "scenery", "pegs", "panel", "mapview", "seasons", "traffic", "hud", "handover", "animals"];
 
 static ON: AtomicBool = AtomicBool::new(false);
 static SPANS: [AtomicU64; SYS.len()] = [const { AtomicU64::new(0) }; SYS.len()];

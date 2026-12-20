@@ -127,13 +127,26 @@ impl Land {
     }
 
     /// Cell `c`'s share of each of the catalogue's `nl` lineages, 0 to 1.
+    #[cfg(test)]
     pub fn shares(&self, c: usize, nl: usize) -> Vec<f32> {
+        self.shares_by(c, nl, 3)
+    }
+
+    /// Cell `c`'s share of each of the catalogue's `nl` lineages, told in `steps` steps (`told`):
+    /// by thirds at 3, by halves at 2, and at 1 whether it lives there or not.
+    pub fn shares_by(&self, c: usize, nl: usize, steps: u8) -> Vec<f32> {
         let mut out = vec![0.0f32; nl];
         for (&l, &t) in self.lineages.iter().zip(self.at(c)) {
-            out[l] = t as f32 / 3.0;
+            out[l] = told(t, steps) as f32 / steps as f32;
         }
         out
     }
+}
+
+/// A share kept by thirds (`Land::thirds`, 0 to 3) told in `steps` steps, the nearest: a third is a
+/// half by halves and none at 1, two thirds a half and all of it.
+pub fn told(thirds: u8, steps: u8) -> u8 {
+    ((thirds as u32 * steps as u32 + 1) / 3) as u8
 }
 
 #[cfg(test)]
@@ -517,6 +530,55 @@ mod tests {
         assert!(recall >= 0.85 && precision >= 0.55, "recall {recall}, precision {precision}");
         for (name, _) in APART.iter().chain(&NOT_IN) {
             assert!(cat.lineages.iter().any(|l| l.name == *name), "{name}");
+        }
+    }
+
+    /// Why a region has the trees it has (run by hand: `--ignored`, a minute or two to make the
+    /// planet): of each lineage of the broadleaves and the conifers, how many of the region's nodes
+    /// its rows suit, where it began and in which eras that land lay with the region's, and how far
+    /// it lives there with the rest and alone. Planet 7's north at 57° N, 120° E, or the region
+    /// `ISOSTATE_AUDIT_AT=lat,lon` of planet `ISOSTATE_AUDIT_SEED`. There (20 December 2026) the
+    /// pines, the spruces, the firs, the larches and the hemlocks suit half its nodes, but each
+    /// began on the southern land, which never lay with the north in any era, over a sea wider than
+    /// they cross: its conifers are the yews, which began in it, and its woods its birches and
+    /// alders. The planet's history, as the spreading means it.
+    #[test]
+    #[ignore]
+    fn why_a_region_has_the_trees_it_has() {
+        let cat = Catalogue::standard();
+        let at = std::env::var("ISOSTATE_AUDIT_AT").ok().and_then(|s| s.split_once(',').map(|(a, b)| (a.parse::<f64>().unwrap(), b.parse::<f64>().unwrap()))).unwrap_or((57.0, 120.0));
+        let seed: u64 = std::env::var("ISOSTATE_AUDIT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(7);
+        let a = isostate_core::globeland::make_at(seed, &Default::default(), Some(at)).unwrap();
+        let h = &a.history;
+        let nodes = h.nodes();
+        let mut here: Vec<usize> = a.node.iter().filter(|&&n| n != lineage::NONE && (n as usize) < nodes).map(|&n| n as usize).collect();
+        here.sort();
+        here.dedup();
+        let lats: Vec<f32> = here.iter().map(|&n| h.climate[n].lat_deg).collect();
+        eprintln!("planet {seed} at {at:?}: {} nodes of {nodes}, latitudes {:.1} to {:.1}; {} eras of {} Myr", here.len(), lats.iter().cloned().fold(f32::MAX, f32::min), lats.iter().cloned().fold(f32::MIN, f32::max), h.eras, h.era_myr);
+        let spreading = cat.spreading();
+        let fit = fits(cat, h);
+        let begins = lineage::origins(h, &spreading, &fit, h.seed());
+        let all = lineage::spread(h, &spreading, &fit, h.seed(), None);
+        let nl = cat.lineages.len();
+        let role = |name: &str| crate::living::ROLES.iter().position(|r| r.name == name).unwrap();
+        let roles = [role("conifer"), role("broadleaf")];
+        for (l, lin) in cat.lineages.iter().enumerate().filter(|(_, lin)| roles.contains(&lin.role)) {
+            let f = &fit[l * nodes..(l + 1) * nodes];
+            let suits = here.iter().filter(|&&n| f[n] >= lineage::PASS).count();
+            let best = here.iter().map(|&n| f[n]).fold(0.0f32, f32::max);
+            let with = here.iter().map(|&n| all[n * nl + l]).sum::<f32>() / here.len() as f32;
+            // alone: its own lineage, nothing to keep it off
+            let alone = lineage::spread(h, &spreading[l..l + 1], f, h.seed(), Some(&begins[l..l + 1]));
+            let by_itself = here.iter().map(|&n| alone[n]).sum::<f32>() / here.len() as f32;
+            let k0 = h.era_of(lin.age as f64);
+            let origin = begins[l].map(|o| {
+                let pieces: Vec<u32> = (0..h.eras).map(|k| h.piece[o * h.eras + k]).collect();
+                let ours: Vec<u32> = (0..h.eras).map(|k| h.piece[here[0] * h.eras + k]).collect();
+                let together = (0..h.eras).filter(|&k| pieces[k] != lineage::NONE && pieces[k] == ours[k]).map(|k| k.to_string()).collect::<Vec<_>>().join(",");
+                format!("began at {:.0}° in era {k0} (pieces {pieces:?}; ours {ours:?}; one land in eras [{together}])", h.climate[o].lat_deg)
+            }).unwrap_or_else(|| "began nowhere".into());
+            eprintln!("{:<14} {:<9} age {:>5.0}: suits {suits:>3} of {} here (best {best:.2}); lives here {with:.2} with the rest, {by_itself:.2} alone; {origin}", lin.name, crate::living::ROLES[lin.role].name, lin.age, here.len());
         }
     }
 }
