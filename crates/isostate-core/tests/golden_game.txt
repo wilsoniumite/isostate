@@ -11,8 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: crops from the climate and fish landed on main (goods.md, piece 5)
+# Taken: crops from the climate and fish landed on main (goods.md, piece 5),
+# merged with works-hidden, whose record's methods say each step's hands at
+# its least size for the viewer's line of twenty hands (run.bin)
 1750-1775 economy  0x7cb7ce1a327fef57
 1750-1775 books    0x87d5cb3d1c4a113e
 1750-1775 news     0x5e0fba0a6b54e4d7
-1750-1775 run.bin  0xcd0ef3238e95be4f
+1750-1775 run.bin  0x95aac691874acfac
