@@ -7,11 +7,17 @@
 //!
 //! plays each planet on each start asked for, several at once, and prints for
 //! each history its figures at every fiftieth year and the last, then the run's
-//! own: whether the money check held, the slowest year in processor seconds,
-//! and, once for all, the process's peak memory. Where history gives a range
+//! own: whether the money check held, the slowest year by the clock, and, once
+//! for all, the process's peak memory. Where history gives a range
 //! for a figure (`data/history_ranges.toml`, each with its source), the range
 //! is printed beside it. It is for reading: it fails only when a run stops,
 //! which is also what an unbalanced month of money does (`sim::check_money`).
+//!
+//! A year is timed by the clock, since the core works part of it on threads
+//! of its own (`threads`), whose processor time the history's thread does not
+//! count; the processor's seconds of that thread are kept beside. The clock
+//! counts whatever else the machine does: to time the years, play one history
+//! at a time (`--jobs 1`) on a quiet machine.
 
 use std::fmt::Write as _;
 use std::sync::Mutex;
@@ -82,12 +88,14 @@ pub const BASKET: (&str, &str) = ("basket_1750", "1750 basket");
 pub const MORE: [&(&str, &str); 4] = [&GRAIN, &LAND, &ALLEN, &BASKET];
 
 /// One history's year: the figures of `FIGURES`, then grain a head, the share on the land, Allen's ratio
-/// and the wage over the basket of 1750.
+/// and the wage over the basket of 1750; and the seconds it took to play, the processor's on the
+/// history's own thread, where the platform says, and the clock's, which count the core's threads too.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Year {
     pub year: i64,
     pub v: [f64; 20],
     pub cpu_seconds: Option<f64>,
+    pub clock_seconds: Option<f64>,
 }
 
 /// One history played: its planet, its start, its years, and why it stopped if it did.
@@ -360,6 +368,7 @@ pub fn read_year(sim: &Sim, hungry: usize, baskets: &crate::basket::Sums, cpu_se
             mean("real_wage"),
         ],
         cpu_seconds,
+        clock_seconds: None,
     }
 }
 
@@ -399,7 +408,7 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
         let mut watch = crate::supply::Watch::default();
         let mut sim = sim::try_start(&P, Rules::Game.content())?;
         while sim.year <= sim.end_year {
-            let cpu0 = thread_cpu_seconds();
+            let (cpu0, clock0) = (thread_cpu_seconds(), std::time::Instant::now());
             let mut hungry = 0;
             let mut baskets = crate::basket::Sums::default();
             for month in 0..12 {
@@ -408,8 +417,8 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
                 baskets.add_month(&sim.st, &sim.content, &sim.params);
             }
             sim::end_year(&mut sim);
-            let cpu = thread_cpu_seconds().zip(cpu0).map(|(b, a)| b - a);
-            h.years.push(read_year(&sim, hungry, &baskets, cpu));
+            let (cpu, clock) = (thread_cpu_seconds().zip(cpu0).map(|(b, a)| b - a), clock0.elapsed().as_secs_f64());
+            h.years.push(Year { clock_seconds: Some(clock), ..read_year(&sim, hungry, &baskets, cpu) });
             h.ores.read(&sim);
             if h.crops.is_empty() || sim.year > sim.end_year {
                 h.crops.push(Crops::read(&sim));
@@ -486,13 +495,14 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
         let side = if v < r.low { "below" } else if v > r.high { "above" } else { "inside" };
         let _ = writeln!(out, "  history: {what} = {v:.2}, range {} to {}, {side} ({})", r.low, r.high, r.source);
     }
-    let slow = h.years.iter().filter_map(|y| y.cpu_seconds.map(|s| (s, y.year))).max_by(|a, b| a.0.total_cmp(&b.0));
+    let slow = h.years.iter().filter_map(|y| y.clock_seconds.map(|s| (s, y.year, y.cpu_seconds))).max_by(|a, b| a.0.total_cmp(&b.0));
     let money = match &h.stopped {
         Some(e) if e.contains("money") => format!("money check FAILED: {e}"),
         Some(e) => format!("STOPPED: {e}"),
         None => "money check held every month".into(),
     };
-    let _ = writeln!(out, "  {money}; slowest year {}", slow.map_or("-".into(), |(s, y)| format!("{y}, {s:.2} s of processor")));
+    let processor = |cpu: Option<f64>| cpu.map_or(String::new(), |c| format!(" ({c:.2} s of processor on the history's own thread)"));
+    let _ = writeln!(out, "  {money}; slowest year {}", slow.map_or("-".into(), |(s, y, cpu)| format!("{y}, {s:.2} s by the clock{}", processor(cpu))));
     let _ = writeln!(out, "{}", h.ores.line());
     for c in &h.crops {
         let _ = writeln!(out, "{}", c.line());
@@ -692,9 +702,9 @@ pub fn summary(hs: &[History]) -> String {
         let q = |f: f64| spells[((spells.len() - 1) as f64 * f).round() as usize];
         let _ = writeln!(out, "  gaps over 2x   all histories: {} spells, years median {}, ninth tenth {}, most {}", spells.len(), q(0.5), q(0.9), q(1.0));
     }
-    let slow = hs.iter().flat_map(|h| h.years.iter().filter_map(move |y| y.cpu_seconds.map(|s| (s, y.year, h.seed, &h.start)))).max_by(|a, b| a.0.total_cmp(&b.0));
+    let slow = hs.iter().flat_map(|h| h.years.iter().filter_map(move |y| y.clock_seconds.map(|s| (s, y.year, h.seed, &h.start)))).max_by(|a, b| a.0.total_cmp(&b.0));
     if let Some((s, y, seed, start)) = slow {
-        let _ = writeln!(out, "  slowest year: {y} on planet {seed}, {start}, {s:.2} s of processor");
+        let _ = writeln!(out, "  slowest year: {y} on planet {seed}, {start}, {s:.2} s by the clock");
     }
     if let Some(m) = peak_memory() {
         let _ = writeln!(out, "  peak memory: {:.0} MB", m as f64 / 1e6);
@@ -709,14 +719,15 @@ pub fn csv(hs: &[History]) -> String {
         out.push(',');
         out.push_str(name);
     }
-    out.push_str(",cpu_seconds\n");
+    out.push_str(",cpu_seconds,clock_seconds\n");
     for h in hs {
         for y in &h.years {
             let _ = write!(out, "{},{},{}", h.seed, h.start, y.year);
             for x in y.v {
                 let _ = write!(out, ",{x}");
             }
-            let _ = writeln!(out, ",{}", y.cpu_seconds.map_or(String::new(), |s| format!("{s:.3}")));
+            let secs = |s: Option<f64>| s.map_or(String::new(), |s| format!("{s:.3}"));
+            let _ = writeln!(out, ",{},{}", secs(y.cpu_seconds), secs(y.clock_seconds));
         }
     }
     out
@@ -888,6 +899,9 @@ mod tests {
         assert!((y.v[2] - 1.0).abs() < 0.5 && (y.v[19] - 1.0).abs() < 0.5, "{y:?}");
         let text = table(&h, &ranges());
         assert!(text.contains("planet 7, settled") && text.contains("money check held"), "{text}");
+        // every year timed by the clock, and the slowest read by it
+        assert!(h.years.iter().all(|y| y.clock_seconds.is_some_and(|s| s > 0.0)), "{:?}", h.years);
+        assert!(text.contains("s by the clock"), "{text}");
         assert!(text.contains("real wage") && text.contains("1750 basket"), "{text}");
         assert_eq!(csv(std::slice::from_ref(&h)).lines().count(), 4);
         assert!(summary(&[h]).starts_with("1 histories, 0 stopped"));

@@ -62,3 +62,6 @@ What a managing session would otherwise find out again. Cut down on 17 December 
 - Before starting a piece, look for design work in other sessions that covers the same ground. The fixed price was stopped half built when supply.md took its place.
 - A test that waits for "a save that holds X" must wait for the last save asked for, not for any save that holds X. Under load it reads the one before. The keeper counts its saves now: wait with `Table::saved`, then read the file.
 - Timing bounds in tests fail on a machine running six builds. Make the bound tell the fault apart (a planet takes minutes), not the machine's mood.
+- A year timed with sixteen histories at once measures the machine. The "12 s year" was 5 s with three at once. Time main and the branch side by side, with few histories, by the clock.
+- To prove a test of a hidden rule, break the rule on purpose and watch the test fail. The threads test was proved so, and a mode that runs in turn was added because one thread alone did not catch a lost wait.
+- When a round fails, its own diagnosis is usually the next round's heart. The turn's round two found works asking for inputs whatever they cost; round three is built on that, not on a new guess.

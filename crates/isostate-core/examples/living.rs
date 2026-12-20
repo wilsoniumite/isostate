@@ -81,7 +81,7 @@ fn main() {
         let mut w_pop = 0.0;
         // the prices of the basket's goods over grain's, weighted by the people of the towns that price them
         let mut rel = vec![(0.0, 0.0); WATCH.len()];
-        let cpu0 = report::thread_cpu_seconds();
+        let t0 = std::time::Instant::now();
         for month in 0..12 {
             sim::run_month(&mut sim, month).expect("a month");
             let st = &sim.st;
@@ -119,7 +119,8 @@ fn main() {
         hungry_total += hungry;
         let year = sim.year;
         sim::end_year(&mut sim);
-        let secs = report::thread_cpu_seconds().zip(cpu0).map_or(f64::NAN, |(b, a)| b - a);
+        // (by the clock: the core works part of a year on threads of its own, `threads`)
+        let secs = t0.elapsed().as_secs_f64();
         if secs > slowest.0 {
             slowest = (secs, year);
         }
@@ -219,7 +220,7 @@ fn main() {
             );
         }
     }
-    println!("hungry months in all: {hungry_total}; slowest year {} at {:.2} s of processor", slowest.1, slowest.0);
+    println!("hungry months in all: {hungry_total}; slowest year {} at {:.2} s by the clock", slowest.1, slowest.0);
     println!("the baskets, rations of grain a head a month (Allen's: a man's a year over twelve); Allen's welfare ratio, a hand's year over a family's baskets:");
     for l in &lines {
         println!("{l}");
