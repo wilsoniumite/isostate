@@ -89,13 +89,12 @@ pub struct Was {
 
 /// The line has settled when no price moved by more than this, in logs, and
 /// no town's households' choice moved by more than this, since the goods that
-/// read them were found: the search's tolerance, a hundredth of a per cent. (A
-/// floor two goods serve at a hair's difference in price flips from one to the
-/// other, and the two can swing by a few parts in ten million for ever. Since
-/// round three the month starts from last month's line and its passes leave
-/// prices moving by a hundredth to a quarter; a good is found again only when
-/// what it reads moved by more than this, which is most of the passes' cost.)
-pub const SETTLED: f64 = 1e-4;
+/// read them were found: the search's tolerance. (A floor two goods serve at
+/// a hair's difference in price flips from one to the other, and the two can
+/// swing by a few parts in ten million for ever; a millionth sits above it.
+/// A ten-thousandth was tried in round three to find fewer goods again: on
+/// planet 2's half start the output a head of 1750 read 32 against 2.3.)
+pub const SETTLED: f64 = 1e-6;
 
 /// The hours at home asked of a town are its own when they are within this
 /// share of the hours it has: the search's tolerance for a home hour's price,
@@ -1561,8 +1560,6 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         let mut new_curve: Vec<Vec<Asked>> = vec![Vec::new(); T * G];
         let mut mix = vec![0.0; fuels_made.len()];
         let mut fp = vec![0.0; fuels_made.len()];
-        let mut mixed = vec![false; T];
-        let mut mixes = vec![0.0; T * fuels_made.len()];
         for (j, k) in kept.iter().enumerate() {
             let g = order[j];
             let Some((solved, ways)) = k else { continue };
@@ -1574,7 +1571,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             // sets the price)
             let mut room_at: Vec<Vec<f64>> = vec![Vec::new(); T];
             for (v, o) in ways.iter().enumerate() {
-                if o.cap - solved.gives[v] > 0.0 {
+                if o.cap - solved.gives[v] > 0.0 && !o.cost.is_nan() {
                     room_at[o.town].push(o.cost);
                 }
             }
@@ -1589,17 +1586,17 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 let t = way.town;
                 // what a unit of the good costs this way, the way's runs that give `q`, and
                 // the goods and heat a run takes
-                let (x, per, inputs, heat): (f64, f64, &[(usize, f64)], f64) = match (way.from, h) {
+                let (x, per, inputs, heat, cell): (f64, f64, &[(usize, f64)], f64, Option<usize>) = match (way.from, h) {
                     (From::Works(f), _) => {
                         // a works asks for its run's goods and heat for the runs that give what
                         // the line gave of it, as the month's hiring will ask them (econ's
-                        // `q_des`)
+                        // `q_des`), its heat in the mix its fuels' prices at its cell make
                         let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) else { continue };
-                        (q / (r.yld * r.fill.max(0.05)), r.yld * (1.0 - spread), &r.inputs, r.heat)
+                        (q / (r.yld * r.fill.max(0.05)), r.yld * (1.0 - spread), &r.inputs, r.heat, Some(r.cell))
                     }
                     (From::Hand, Some(h)) => {
                         home_asked[t] += q * h.labor;
-                        (q, 1.0 - spread, &h.inputs, h.heat)
+                        (q, 1.0 - spread, &h.inputs, h.heat, None)
                     }
                     _ => continue,
                 };
@@ -1643,25 +1640,23 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 for &(k, v) in inputs {
                     add(k, x * v, v / per);
                 }
-                // (the heat in the mix the fuels' prices at the town's market make, read once a
-                // town and pass: a works' own cell moves its mix a little, and the month's asks
-                // follow its cell's)
                 if heat > 0.0 && !fuels_made.is_empty() {
-                    let n = fuels_made.len();
-                    if !mixed[t] {
-                        for (i, &k) in fuels_made.iter().enumerate() {
-                            fp[i] = if priced(t, k) { p[t * G + k] } else { f64::INFINITY };
-                        }
-                        if fp.iter().any(|x| x.is_finite()) {
-                            crate::econ::heat_mix(&fp, &heat_of, P.heat_theta, &mut mix);
-                            mixes[t * n..(t + 1) * n].copy_from_slice(&mix);
-                        }
-                        mixed[t] = true;
-                    }
                     for (i, &k) in fuels_made.iter().enumerate() {
-                        let share = mixes[t * n + i];
-                        if share > 0.0 {
-                            add(k, x * heat * share / heat_of[i], heat * share / heat_of[i] / per);
+                        fp[i] = if !priced(t, k) {
+                            f64::INFINITY
+                        } else {
+                            match cell {
+                                Some(c) => (p[t * G + k] + st.delta[(k, c)]).max(0.25 * p[t * G + k]),
+                                None => p[t * G + k],
+                            }
+                        };
+                    }
+                    if fp.iter().any(|x| x.is_finite()) {
+                        crate::econ::heat_mix(&fp, &heat_of, P.heat_theta, &mut mix);
+                        for (i, &k) in fuels_made.iter().enumerate() {
+                            if mix[i] > 0.0 {
+                                add(k, x * heat * mix[i] / heat_of[i], heat * mix[i] / heat_of[i] / per);
+                            }
                         }
                     }
                 }
