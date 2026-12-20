@@ -146,7 +146,7 @@ pub fn dearth_depth(pp: &PeopleParams, food_min: f64) -> f64 {
 
 /// Deaths and sailings both answer to the same shortage. The newspaper
 /// separately reports whether the whole town ran short.
-pub(crate) fn town_dearth(st: &State, _P: &Params, t: usize) -> f64 {
+pub fn town_dearth(st: &State, _P: &Params, t: usize) -> f64 {
     st.engel.meals.peak_dearth(t)
 }
 
